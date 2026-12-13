@@ -20,7 +20,10 @@ export function useGlobalShortcuts(): void {
 
   useEffect(() => {
     const run: Readonly<
-      Record<Exclude<Shortcut, 'toggle-sidebar'>, () => void>
+      Record<
+        Exclude<Shortcut, 'toggle-sidebar' | 'find-in-conversation'>,
+        () => void
+      >
     > = {
       palette: actions.openPalette,
       shortcuts: actions.openShortcuts,
@@ -39,9 +42,12 @@ export function useGlobalShortcuts(): void {
         isShortcutBlocked(event)
       )
         return;
+      // Ctrl/⌘+F is taken from the browser only on a conversation's screen (chat-elements EL-10).
+      if (shortcut === 'find-in-conversation') {
+        if (!actions.findInConversation()) return;
+      } else run[shortcut]();
       event.preventDefault();
       event.stopPropagation();
-      run[shortcut]();
     };
     window.addEventListener('keydown', onKeyDown, { capture: true });
     return () =>

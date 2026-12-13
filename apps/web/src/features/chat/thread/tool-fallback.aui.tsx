@@ -1,15 +1,18 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { useMessages, useTranslations } from 'next-intl';
 import { PencilOffIcon } from 'lucide-react';
-import type {
-  ToolCallMessagePartComponent,
-  ToolCallMessagePartProps,
+import { useShallow } from 'zustand/react/shallow';
+import {
+  useAuiState,
+  type ToolCallMessagePartComponent,
+  type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import {
   ASK_USER_TOOL,
   ChipRecordSchema,
+  FileSummarySchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
   TRY_SCRIPT_TOOL,
@@ -22,6 +25,8 @@ import { ValueRows } from '@/features/chat/cards/value-rows';
 import { NO_RUN_VALUE, runCodeView } from '@/features/chat/cards/run-code';
 import { flatRows, valueRows } from '@/features/chat/cards/value-row-format';
 import { isRecordTool } from '@/features/chat/feed/to-feed';
+import { SourceChips, toolSourceOf } from '@/features/chat/content/source-link';
+import { CallFile } from './call-file';
 import { cn } from '@/lib/utils';
 import {
   CollapsibleRoot as Collapsible,
@@ -151,6 +156,7 @@ function ToolBlock({
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const tAgents = useTranslations('agents');
+  const tFormats = useTranslations('formats');
 
   const outcome =
     procedure === undefined
@@ -255,6 +261,21 @@ function ToolBlock({
     RecordedSchema.safeParse(field(artifact, 'recorded')).data ?? null;
   const savedRecord =
     ChipRecordSchema.safeParse(field(artifact, 'savedRecord')).data ?? null;
+  /** The file the call returned: only in its details, a picture «Малая» (`save_file`'s stands after the call). */
+  const file =
+    FileSummarySchema.safeParse(field(artifact, 'file')).data ?? null;
+  // The call's sources are the `source` parts right after it in its turn's message (chat-aui-model KD-6); the row
+  // subscribes to those parts only, so another call's progress does not re-render it.
+  const sourceParts = useAuiState(
+    useShallow((s) =>
+      s.message.parts.filter((part) => Reflect.get(part, 'callId') === callId),
+    ),
+  );
+  const sources = useMemo(
+    () => sourceParts.flatMap((part) => toolSourceOf(part) ?? []),
+    [sourceParts],
+  );
+  const sourceCount = tFormats('sourceCount', { count: sources.length });
 
   return (
     <Collapsible
@@ -267,11 +288,14 @@ function ToolBlock({
     >
       <CollapsibleTrigger
         data-slot="tool-fallback-trigger"
-        aria-label={tChat('tool.trigger', {
-          tool: toolLabel,
-          outcome: outcomeText,
-          time,
-        })}
+        aria-label={[
+          tChat('tool.trigger', {
+            tool: toolLabel,
+            outcome: outcomeText,
+            time,
+          }),
+          ...(sources.length === 0 ? [] : [sourceCount]),
+        ].join(', ')}
         className={TIMELINE_ROW_CLASS}
       >
         <FadeSlot swapKey={outcome} className={look.tone}>
@@ -311,6 +335,12 @@ function ToolBlock({
         <span className="flex shrink-0 items-center gap-1 text-caption whitespace-nowrap max-md:hidden">
           <span aria-hidden>·</span>
           <span className={look.tone}>{outcomeText}</span>
+          {sources.length > 0 && (
+            <>
+              <span aria-hidden>·</span>
+              <span data-slot="tool-call-source-count">{sourceCount}</span>
+            </>
+          )}
           <span aria-hidden>·</span>
           <time dateTime={at} className="tabular-nums">
             {time}
@@ -339,6 +369,8 @@ function ToolBlock({
         )}
       >
         <div className={DETAIL_BLOCK_CLASS}>
+          <SourceChips sources={sources} />
+          {file !== null && <CallFile file={file} size="small" />}
           {procedure !== undefined && (
             <ProcedureProgress procedure={procedure} />
           )}

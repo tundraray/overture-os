@@ -13,6 +13,7 @@ import {
   ToolOutcomeSchema,
   type ToolPair,
   type ToolRefusalReason,
+  type ToolSource,
 } from '@overture-os/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -49,6 +50,8 @@ export interface CallEnding {
   readonly file?: FileSummary;
   /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5). */
   readonly resourceUri?: string;
+  /** The call's sources, numbered by the tools step before the commit (chat-elements KD-2); none by default. */
+  readonly sources?: readonly ToolSource[];
   /** When the call went to its tool; the time of its `tool_sent` record wins. */
   readonly startedAt?: Date;
   readonly finishedAt?: Date;
@@ -153,6 +156,7 @@ function resultEntry(
       ...(ending.resourceUri === undefined
         ? {}
         : { resourceUri: ending.resourceUri }),
+      sources: [...(ending.sources ?? [])],
     },
   };
 }

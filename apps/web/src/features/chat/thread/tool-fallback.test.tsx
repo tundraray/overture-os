@@ -7,15 +7,24 @@ import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import type { ToolCallArtifact } from '@/features/chat/feed/to-feed';
 import { ShellServicesProvider } from '@/test/shell-services';
 
-// The block reads only the message time from the assistant-ui store; nothing else of the runtime is needed.
+const store = vi.hoisted(() => ({ parts: [] as readonly unknown[] }));
+
+// The block reads only the message time and the message's parts from the assistant-ui store.
 vi.mock('@assistant-ui/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@assistant-ui/react')>();
   return {
     ...actual,
     useAuiState: <T,>(
-      select: (state: { message: { createdAt: Date } }) => T,
+      select: (state: {
+        message: { createdAt: Date; parts: readonly unknown[] };
+      }) => T,
     ): T =>
-      select({ message: { createdAt: new Date('2026-11-16T10:00:00.000Z') } }),
+      select({
+        message: {
+          createdAt: new Date('2026-11-16T10:00:00.000Z'),
+          parts: store.parts,
+        },
+      }),
   };
 });
 
@@ -23,6 +32,7 @@ const AUTH_REQUIRED: ToolCallArtifact = {
   state: 'done',
   outcome: 'auth_required',
   server: 'backoffice',
+  stepSeq: 4,
   refusalReason: null,
   output: null,
   startedAt: '2026-11-16T10:00:00.000Z',
@@ -135,4 +145,62 @@ describe('ToolFallback', () => {
       expect(screen.getByRole('button', { name: trigger })).toBeInTheDocument();
     },
   );
+
+  // chat-aui-model AC-06.1, AC-06.2 (TL-07, MC-5): the collapsed row names the number of the call's own sources; the
+  // open row shows their chips as the first block of its details.
+  it.each([
+    {
+      name: 'a call with two sources',
+      sources: 2,
+      trigger: /^search: done, .+, 2 sources$/,
+      firstBlock: 'Sources',
+    },
+    {
+      name: 'a call without sources',
+      sources: 0,
+      trigger: /^search: done(?!.*source)/,
+      firstBlock: 'Arguments',
+    },
+  ])('$name', async ({ sources, trigger: name, firstBlock }) => {
+    const user = userEvent.setup();
+    const source = (callId: string, number: number) => ({
+      type: 'source',
+      id: `${callId}:${number}`,
+      url: `https://wiki.test/${number}`,
+      title: `Runbook ${number}`,
+      callId,
+      number,
+    });
+    store.parts = [
+      ...Array.from({ length: sources }, (_, index) => source('c4', index + 1)),
+      source('other', 9),
+    ];
+    render(
+      <ToolFallback
+        type="tool-call"
+        toolCallId="c4"
+        toolName="search"
+        args={{ q: 'runbook' }}
+        argsText={'{"q":"runbook"}'}
+        result="found"
+        isError={false}
+        artifact={{ ...AUTH_REQUIRED, outcome: 'success', server: 'wiki' }}
+        status={{ type: 'complete' }}
+        addResult={vi.fn()}
+        resume={vi.fn()}
+        respondToApproval={vi.fn<() => Promise<void>>()}
+      />,
+      { wrapper: ShellServicesProvider },
+    );
+
+    const trigger = screen.getByRole('button', { name });
+    expect(screen.queryByRole('region', { name: 'Sources' })).toBeNull();
+
+    await user.click(trigger);
+    const regions = screen
+      .getAllByRole('region')
+      .map((region) => region.getAttribute('aria-label'));
+    expect(regions[0]).toBe(firstBlock);
+    expect(screen.queryByRole('link', { name: /Runbook 9/ })).toBeNull();
+  });
 });

@@ -207,7 +207,9 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
     if (reply === null) return;
     // The reply's reasoning and calls fold into one chain of thought; opened, it shows them in Russian too.
     await user.click(
-      within(reply).getByRole('button', { name: '2 вызова инструментов' }),
+      within(reply).getByRole('button', {
+        name: '2 вызова инструментов · 1 с ошибкой',
+      }),
     );
     expect(
       await within(reply).findByRole('button', { name: /^Рассуждения/ }),

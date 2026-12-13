@@ -5,7 +5,7 @@ import { useStore } from 'zustand';
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import {
   CopyIcon,
-  FileText,
+  Hand,
   History,
   LoaderCircle,
   Pencil,
@@ -18,10 +18,13 @@ import type {
   ThreadDocumentsView,
 } from '@overture-os/contracts';
 import {
-  CompactCard,
-  type CompactCardState,
+  usePanelControls,
   type OpenCard,
 } from '@/features/chat/cards/compact-card';
+import {
+  ArtifactCard,
+  type ArtifactCardLine,
+} from '@/components/assistant-ui/elements/artifact-card';
 import { useReloadOnChange } from '@/components/session-task-list';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
@@ -34,6 +37,7 @@ import { DocumentEditor } from '@/features/chat/cards/document-editor';
 import {
   DocumentHistory,
   type HistoryView,
+  type VersionMode,
 } from '@/features/chat/cards/document-versions';
 import {
   ProposalBlock,
@@ -146,10 +150,10 @@ function Writing() {
 }
 
 /**
- * The document a report names, in the feed (compact-card.md, «Документ блокнота»): its title and description,
- * "Writing" while the run writes it, MC-8 while a proposal waits (document-coediting DE-08), "Document deleted" once
- * it is gone; an inherited one stays in the source conversation — "In a branch", without «Открыть», and not read
- * (feed-widgets KD-1).
+ * A notepad document in the feed (artifact-card.md; chat-aui-model KD-8, MC-8): its title and "Document · v{version} ·
+ * {time}", "Writing… · {N} characters" while the run writes it, the proposal's line while one waits (document-coediting
+ * DE-08); the whole card opens the document's tab. A deleted document and an inherited one — which stays in the source
+ * conversation and is not read (feed-widgets KD-1) — say so and do not open.
  */
 export function DocumentCompact({
   data,
@@ -158,40 +162,58 @@ export function DocumentCompact({
   data: DocumentPartData;
   onOpen: OpenCard;
 }) {
-  const t = useTranslations('chat.compactCard');
+  const t = useTranslations('chat');
   const tAgents = useTranslations('agents');
+  const format = useFormatter();
+  const controls = usePanelControls();
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   const documents = useThreadDocuments(data.inherited ? null : threadId);
   const listed = documents.data?.documents;
   const read =
     listed?.find((document) => document.id === data.documentId) ?? null;
   const gone = threadId !== null && listed !== undefined && read === null;
-  const state: CompactCardState = data.inherited
-    ? 'inBranch'
+  const title = read?.title ?? data.title;
+  const line: ArtifactCardLine | null = data.inherited
+    ? { kind: 'meta', text: tAgents('report.inBranch') }
     : gone
-      ? 'gone'
-      : read !== null && read.proposal !== null
-        ? 'proposal'
-        : read !== null && writingDirectly(read)
-          ? 'working'
-          : 'default';
-  const line =
-    state === 'inBranch'
-      ? tAgents('report.inBranch')
-      : state === 'gone'
-        ? t('documentDeleted')
-        : state === 'proposal'
-          ? t('proposal')
-          : state === 'working'
-            ? t('writing')
-            : (read?.description ?? null);
+      ? { kind: 'meta', text: t('compactCard.documentDeleted') }
+      : read === null
+        ? null
+        : read.proposal !== null
+          ? {
+              kind: 'meta',
+              text: t('compactCard.proposal'),
+              icon: (
+                <Hand aria-hidden className="text-approval size-3.5 shrink-0" />
+              ),
+            }
+          : writingDirectly(read)
+            ? {
+                kind: 'writing',
+                label: t('artifactCard.writing'),
+                count: t('artifactCard.chars', { count: read.chars }),
+              }
+            : {
+                kind: 'meta',
+                text: t('artifactCard.meta', {
+                  version: read.version,
+                  time: formatListTime(format, read.updatedAt),
+                }),
+              };
   return (
-    <CompactCard
-      Icon={FileText}
-      name={read?.title ?? data.title}
+    <ArtifactCard
+      title={title}
       line={line}
-      state={state}
-      onOpen={onOpen}
+      muted={gone}
+      open={
+        data.inherited || gone || onOpen === null
+          ? null
+          : {
+              label: t('compactCard.openLabel', { name: title }),
+              controls,
+              onOpen: (button) => onOpen(button, title),
+            }
+      }
     />
   );
 }
@@ -301,6 +323,8 @@ export function DocumentTab({
   const draft = useStore(editDrafts, (state) => state.drafts[draftKey]);
   const [answered, setAnswered] = useState<Answered | null>(null);
   const [view, setView] = useState<TabView>({ name: 'document' });
+  // «Changes · Text» of the view «Version» holds while the tab is open (version-history.md, «Документ»).
+  const [versionMode, setVersionMode] = useState<VersionMode>('changes');
   const shown =
     answered !== null && answered.over === document.data
       ? answered.document
@@ -401,6 +425,9 @@ export function DocumentTab({
                     : 'announce.changesRejected',
                 );
             }}
+            onRead={(fresh) =>
+              setAnswered({ over: document.data, document: fresh })
+            }
             onConflict={document.reload}
           />
         ) : draft === undefined &&
@@ -411,6 +438,8 @@ export function DocumentTab({
             document={data}
             view={view}
             onView={setView}
+            versionMode={versionMode}
+            onVersionMode={setVersionMode}
             onBack={() => {
               focusNext.current = 'versions';
               setView({ name: 'document' });

@@ -143,6 +143,9 @@ describe('feed-store - queue announcement (turn-context FR-11)', () => {
             retryable: false,
             compactable: false,
             waitReason,
+            contextTokens: null,
+            compactionThreshold: 180_000,
+            costUsd: 0,
           },
         });
       }),
@@ -287,6 +290,7 @@ function sendHarness(refused: string | undefined) {
   const store = createFeedStore({
     source: thread,
     api,
+    announcer: createAnnouncerStore(),
     logger: { info: vi.fn(), warn: vi.fn() },
   });
   const log: string[] = [];

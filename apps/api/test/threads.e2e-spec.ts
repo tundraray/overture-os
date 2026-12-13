@@ -107,7 +107,11 @@ async function createConversations(
  * conversation state works»): an answer without calls at seq 2, written as the step would, since no worker runs here.
  */
 async function answerAndWait(rootId: string): Promise<void> {
-  await entryAndWait(rootId, 'model_answer', { text: 'Done', toolCalls: [] });
+  await entryAndWait(rootId, 'model_answer', {
+    text: 'Done',
+    toolCalls: [],
+    firstTokenAt: null,
+  });
 }
 
 /** As {@link answerAndWait}, with the turn's `failed` event at seq 2 instead of an answer. */

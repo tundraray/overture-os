@@ -38,8 +38,6 @@ export const EMPTY_COMPONENTS: ThreadComponents = {};
 
 export const ThreadComponentsContext =
   createContext<ThreadComponents>(EMPTY_COMPONENTS);
-/** The task message is left out of the feed (a deep agent's nested feed). */
-export const TaskHiddenContext = createContext(false);
 /** `FeedMessageMeta.kind` of a feed message (features/chat/feed/to-feed.ts); undefined for any other runtime. */
 export const feedKindOf = (s: AssistantState): unknown =>
   s.message.metadata.custom['kind'];

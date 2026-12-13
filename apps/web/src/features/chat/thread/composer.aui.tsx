@@ -54,8 +54,13 @@ export const Composer: FC<{
   newThreadFailure?: SendFailure | null;
   /** Backspace in the empty field removes the last pill, else the chip (UXRD KD-2, composer-context MN-02); none without either. */
   onEmptyBackspace?: () => void;
-  /** The line under the field: the action chip's cap note (create-and-test MC-2); none without it. */
+  /** The line under the field that describes it: the action chip's cap note (create-and-test MC-2); none without it. */
   note?: ReactNode;
+  /**
+   * The quota line (chat-elements EL-05), last under the capsule. It may render nothing, so it does not describe the
+   * field: it is announced by itself when it appears.
+   */
+  quotaLine?: ReactNode;
   /** The composer's tiles (conversation-files KD-1): the seeded composer's. */
   files?: readonly ComposerFile[];
   /** The row of tiles, under the chip and above the text (CF-04). */
@@ -81,6 +86,7 @@ export const Composer: FC<{
   newThreadFailure = null,
   onEmptyBackspace,
   note,
+  quotaLine,
   files = NO_FILES,
   fileRow = null,
   fileLines = null,
@@ -261,6 +267,7 @@ export const Composer: FC<{
           {note}
         </p>
       )}
+      {quotaLine}
     </ComposerPrimitive.Root>
   );
   return mention === undefined ? (

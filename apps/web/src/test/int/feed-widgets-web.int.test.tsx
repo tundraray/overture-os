@@ -18,7 +18,6 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
   agentNode,
-  agentPageView,
   confirmation,
   conversationView,
   conversationWithTurns,
@@ -119,31 +118,19 @@ const document = (overrides: Partial<Document> = {}): Document => ({
 });
 
 describe('feed-widgets / web - integration (jsdom + MSW)', () => {
-  // AC-03.1, AC-03.2 (KD-6, Flow 3; agent-run-card.md). Catches: an open run row that shows no nested feed or reads it
-  //   without following the live stream; a row that opens the panel; a closed row that keeps its feed mounted.
-  it('FR-03: the sub-agent row opens its feed in place, takes new steps live and closes it again; the panel stays shut', async () => {
-    const subagent = agentNode({
-      agentId: 'a1',
-      description: 'Log reader',
-      status: 'working',
-      createdAt: fixtureTime(2),
-    });
-    const steps = [
-      historyEntry({
-        kind: 'task',
-        seq: 1,
-        content: { text: 'Read the export logs' },
-      }),
-      historyEntry({
-        kind: 'model_answer',
-        seq: 2,
-        content: { text: 'Reading the logs.' },
-      }),
-    ];
-    let page = agentPageView({
-      agent: { agentId: 'a1', description: 'Log reader', threadId: 'a' },
-      entries: steps,
-    });
+  // chat-aui-model AC-04.1, AC-04.2, AC-05.1 (KD-3; TL-04; agent-run-card.md). Catches: a subagent block whose item does
+  //   not link to the agent's page, a status that does not follow the agent's record without a reload, a block that reads
+  //   the agent's steps, and a block that opens the panel.
+  it("FR-03: the sub-agent's item links to its page and follows its status live without reading its steps; the panel stays shut", async () => {
+    const subagent = (status: 'working' | 'completed') =>
+      agentNode({
+        agentId: 'a1',
+        description: 'Log reader',
+        status,
+        createdAt: fixtureTime(2),
+      });
+    let agents = [subagent('working')];
+    // The block stands at the call that started the subagent (chat-aui-model KD-3, KD-4).
     serveThreads(() => ({
       a: conversationView({
         thread: THREAD,
@@ -153,71 +140,65 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
             seq: 1,
             content: { text: 'Why does the export fail?' },
           }),
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: {
+              text: '',
+              toolCalls: [
+                {
+                  callId: 'c1',
+                  tool: 'start_agent',
+                  server: null,
+                  args: {},
+                  state: 'done',
+                  agentIds: ['a1'],
+                },
+              ],
+            },
+          }),
+          historyEntry({
+            kind: 'tool_result',
+            seq: 3,
+            content: {
+              callId: 'c1',
+              tool: 'start_agent',
+              server: null,
+              text: 'Started',
+            },
+          }),
         ],
-        agents: [subagent],
+        agents,
       }),
     }));
+    let stepsRead = 0;
     server.use(
-      http.get(`${API}/api/agents/a1/history`, ({ request }) => {
-        const afterSeq = Number(
-          new URL(request.url).searchParams.get('afterSeq'),
-        );
-        return HttpResponse.json({
-          ...page,
-          entries: page.entries.filter((entry) => entry.seq > afterSeq),
-        });
+      http.get(`${API}/api/agents/a1/history`, () => {
+        stepsRead += 1;
+        return HttpResponse.json(undefined, { status: 500 });
       }),
     );
     const live = createTestLiveSource();
-    const user = userEvent.setup();
     renderWithRuntime({
       pathname: '/chat/a',
       media: DESKTOP,
       liveSource: live,
     });
 
-    const row = await screen.findByRole('button', {
-      name: 'Log reader: Working',
-    });
+    const block = await screen.findByRole('list', { name: 'One agent' });
     expect(
-      screen.queryByRole('group', { name: 'Run “Log reader”' }),
-    ).toBeNull();
+      within(block).getByRole('link', { name: 'Log reader' }),
+    ).toHaveAttribute('href', '/agents/a1');
+    expect(within(block).getByRole('img', { name: 'Working' })).toBeVisible();
 
-    await user.click(row);
-    const nested = await screen.findByRole('group', {
-      name: 'Run “Log reader”',
-    });
+    // The agent's record changes: the item follows it without a reload
+    agents = [subagent('completed')];
+    live.emit('change', { threadId: 'a', kind: 'state' });
     expect(
-      await within(nested).findByText('Reading the logs.'),
+      await within(block).findByRole('img', { name: 'Completed' }),
     ).toBeInTheDocument();
-    expect(
-      within(nested).getByText('Read the export logs'),
-    ).toBeInTheDocument();
-
-    // A new step of the subagent reaches the open row without a reload
-    page = {
-      ...page,
-      entries: [
-        ...steps,
-        historyEntry({
-          kind: 'model_answer',
-          seq: 3,
-          content: { text: 'Found a database timeout.' },
-        }),
-      ],
-    };
-    live.emit('change', { threadId: 'a', kind: 'entries', agentId: 'a1' });
-    expect(
-      await within(nested).findByText('Found a database timeout.'),
-    ).toBeInTheDocument();
+    expect(stepsRead).toBe(0);
     expect(panel()).toBeNull();
-
-    await user.click(row);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Run “Log reader”' }),
-      ).toBeNull(),
-    );
   });
 
   // AC-06.4, AC-05.7 (Invariant 1), then AC-04.1, AC-04.2 (KD-2, Flow 1). Catches: the panel opening by itself when a
@@ -290,8 +271,8 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       ],
     });
     live.emit('ready', {});
-    const card = await screen.findByRole('group', {
-      name: 'Export failure report',
+    const open = await screen.findByRole('button', {
+      name: 'Open “Export failure report” in panel',
     });
     expect(
       await screen.findByRole('region', { name: 'Waiting for your answer' }),
@@ -302,10 +283,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       'false',
     );
 
-    // «Open» of the card: the panel opens on the document's new tab
-    const open = within(card).getByRole('button', {
-      name: 'Open “Export failure report” in panel',
-    });
+    // The card opens: the panel opens on the document's new tab
     await user.click(open);
     const shown = await screen.findByRole('complementary', { name: 'Panel' });
     expect(pills(shown)).toEqual(['Export failure report (selected)']);

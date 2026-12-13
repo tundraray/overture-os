@@ -2,6 +2,8 @@ import {
   AgentMessageKindSchema,
   ASK_USER_TOOL,
   SessionTaskStatusSchema,
+  TASK_CREATE_TOOL,
+  TASK_LIST_TOOLS,
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
   TRY_SCRIPT_TOOL,
@@ -31,10 +33,6 @@ import type { StepPrelude } from '../agent/step/step-common';
 import type { TurnTools } from '../agent/step/turn-tools';
 import type { Attendance, ToolDeclaration } from '../tools/tool';
 import type { Session } from '../session/sessions';
-import {
-  TASK_CREATE_TOOL,
-  TASK_LIST_TOOLS,
-} from '../tools/task-list/task-list-tools';
 import { taskLine } from '../tools/task-list/task-list-rules';
 import type { AgentTool } from '../tools/tool';
 import { TrainerTools } from './trainer-tool-set';

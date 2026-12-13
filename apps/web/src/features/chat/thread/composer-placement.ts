@@ -19,8 +19,7 @@ export type ComposerPlacement = {
 };
 
 /**
- * Null in a feed without a field (composer-context KD-3): no selection panel, no "Quote", no text from a widget there; a
- * nested feed takes the field of the conversation around it.
+ * Null in a feed without a field (composer-context KD-3): no selection panel, no "Quote", no text from a widget there.
  */
 export const ComposerPlacementContext = createContext<ComposerPlacement | null>(
   null,

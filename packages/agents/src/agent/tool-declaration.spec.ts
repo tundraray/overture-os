@@ -3,6 +3,7 @@ import {
   type AgentVersion,
   type DeepAgentContent,
   NOTEPAD_TOOLS,
+  TASK_LIST_TOOLS,
 } from '@overture-os/contracts';
 import { type RecordHeader } from '../start/record-library';
 import {
@@ -20,7 +21,6 @@ import type { McpTool } from '../mcp/mcp-tool';
 import type { HistoryEntry } from '../session/history-entries';
 import type { Session } from '../session/sessions';
 import type { RunStart } from '../start/run-definition';
-import { TASK_LIST_TOOLS } from '../tools/task-list/task-list-tools';
 import { createConnectServerTool } from '../tools/connect-server';
 import type { AgentTool } from '../tools/tool';
 import {
@@ -543,6 +543,7 @@ describe('a step shows its MCP tools by the catalogue and the loaded ones, and r
         text: '',
         startedAt: null,
         finishedAt: null,
+        sources: [],
         file: null,
       },
     };

@@ -43,33 +43,40 @@ const SIGNATURES: readonly {
   readonly matches: (bytes: Uint8Array) => boolean;
   readonly kind: FileKind;
   readonly mediaType: string;
+  /** The extension a name the server builds gets for this type. */
+  readonly extension: string;
 }[] = [
   {
     matches: (bytes) => startsWith(bytes, '\x89PNG\r\n\x1a\n'),
     kind: 'image',
     mediaType: 'image/png',
+    extension: 'png',
   },
   {
     matches: (bytes) => startsWith(bytes, '\xff\xd8\xff'),
     kind: 'image',
     mediaType: 'image/jpeg',
+    extension: 'jpg',
   },
   {
     matches: (bytes) =>
       startsWith(bytes, 'GIF87a') || startsWith(bytes, 'GIF89a'),
     kind: 'image',
     mediaType: 'image/gif',
+    extension: 'gif',
   },
   {
     matches: (bytes) =>
       startsWith(bytes, 'RIFF') && startsWith(bytes, 'WEBP', 8),
     kind: 'image',
     mediaType: 'image/webp',
+    extension: 'webp',
   },
   {
     matches: (bytes) => startsWith(bytes, '%PDF-'),
     kind: 'pdf',
     mediaType: 'application/pdf',
+    extension: 'pdf',
   },
 ];
 
@@ -101,6 +108,15 @@ export function uploadedFileType(
     kind: isText(bytes) ? 'text' : 'other',
     mediaType: declaredType || 'application/octet-stream',
   };
+}
+
+/**
+ * The name the server gives a file it saves from bytes (chat-elements KD-3): `base` with the extension of the type its
+ * signature names, as is without one.
+ */
+export function signedFileName(base: string, bytes: Uint8Array): string {
+  const signed = SIGNATURES.find((signature) => signature.matches(bytes));
+  return signed === undefined ? base : `${base}.${signed.extension}`;
 }
 
 const SAVED_MEDIA_TYPES: Readonly<Record<string, string>> = {

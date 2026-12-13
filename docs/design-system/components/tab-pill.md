@@ -66,6 +66,7 @@
 - [docs/features/history-organisation/uxrd.md](../../features/history-organisation/uxrd.md) — вид беседы «Оглавление» в меню «+» и переключение вкладок клавишами (HO-12, HO-15).
 - [docs/features/document-coediting/uxrd.md](../../features/document-coediting/uxrd.md) — закрытие вкладки документа с несохранённой правкой (DE-03).
 - [docs/features/file-preview/uxrd.md](../../features/file-preview/uxrd.md) — вкладка файла беседы (FP-04).
+- [docs/features/chat-elements/uxrd.md](../../features/chat-elements/uxrd.md) — пункт «Память» в меню «+» (EL-12).
 
 ## Update History
 

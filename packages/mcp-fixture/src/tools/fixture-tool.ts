@@ -1,13 +1,19 @@
 import type {
+  CallToolResult,
   ElicitRequestFormParams,
   ElicitResult,
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { LogDataset } from '../dataset';
 
-/** Outcome of one tool call: a JSON result, or a rejection the server turns into an `isError` result. */
+/**
+ * Outcome of one tool call: a JSON result, the content blocks the server answers with as they are, or a rejection
+ * the server turns into an `isError` result.
+ */
 export type ToolCallOutcome =
-  { ok: true; result: Record<string, unknown> } | { ok: false; error: string };
+  | { ok: true; result: Record<string, unknown> }
+  | { ok: true; content: CallToolResult['content'] }
+  | { ok: false; error: string };
 
 /** A fixture tool as the server lists and calls it. */
 export interface FixtureTool {
@@ -82,14 +88,9 @@ export function defineTool<Schema extends z.ZodObject>(
           },
         }),
     call(args, dataset) {
-      const parsed = definition.argsSchema.safeParse(args ?? {});
-      if (!parsed.success) {
-        return {
-          ok: false,
-          error: `invalid arguments for ${definition.name}: ${z.prettifyError(parsed.error)}`,
-        };
-      }
-      const result = definition.run(parsed.data, dataset);
+      const parsed = parseArgs(definition, args);
+      if (!parsed.ok) return parsed;
+      const result = definition.run(parsed.args, dataset);
       if (typeof result === 'string') {
         return { ok: false, error: result };
       }
@@ -102,4 +103,20 @@ export function defineTool<Schema extends z.ZodObject>(
       return { ok: true, result };
     },
   };
+}
+
+/** The arguments of a call parsed by the tool's schema, or the rejection that names what is wrong. */
+export function parseArgs<Schema extends z.ZodType>(
+  tool: { readonly name: string; readonly argsSchema: Schema },
+  args: unknown,
+):
+  | { readonly ok: true; readonly args: z.output<Schema> }
+  | { readonly ok: false; readonly error: string } {
+  const parsed = tool.argsSchema.safeParse(args ?? {});
+  return parsed.success
+    ? { ok: true, args: parsed.data }
+    : {
+        ok: false,
+        error: `invalid arguments for ${tool.name}: ${z.prettifyError(parsed.error)}`,
+      };
 }

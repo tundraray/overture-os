@@ -15,7 +15,7 @@ function answer(seq: number): HistoryEntry {
     seq,
     kind: 'model_answer',
     createdAt,
-    content: { text: 'ok', toolCalls: [] },
+    content: { text: 'ok', toolCalls: [], firstTokenAt: null },
   };
 }
 
@@ -94,6 +94,7 @@ function toolResult(seq: number, text: string): HistoryEntry {
       text,
       startedAt: null,
       finishedAt: null,
+      sources: [],
       file: null,
     },
   };

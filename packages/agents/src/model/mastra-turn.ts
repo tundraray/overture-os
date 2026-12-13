@@ -172,6 +172,8 @@ export interface StreamTurnOptions {
   readonly onText: (text: string) => void;
   /** None: the reasoning parts go nowhere while the turn runs; they still come back with the generation. */
   readonly onReasoning?: (text: string) => void;
+  /** A part of a tool call's arguments arrived; none: nobody listens (the call still comes back with the generation). */
+  readonly onToolArgs?: () => void;
 }
 
 /**
@@ -328,12 +330,17 @@ function turnTools(
 }
 
 /**
- * Hands every non-empty text part of the full stream to `onText` and every non-empty reasoning part to
- * `onReasoning`, in order, until the stream ends; the other parts are read from the output's promises.
+ * Hands every non-empty text part of the full stream to `onText`, every non-empty reasoning part to
+ * `onReasoning` and every part of a tool call's arguments to `onToolArgs`, in order, until the stream ends; the
+ * other parts are read from the output's promises.
  */
 async function readParts(
   fullStream: AsyncIterable<ChunkType>,
-  { onText, onReasoning }: Pick<StreamTurnOptions, 'onText' | 'onReasoning'>,
+  {
+    onText,
+    onReasoning,
+    onToolArgs,
+  }: Pick<StreamTurnOptions, 'onText' | 'onReasoning' | 'onToolArgs'>,
 ): Promise<Map<string, string>> {
   const argsTexts = new Map<string, string>();
   for await (const part of fullStream) {
@@ -343,11 +350,13 @@ async function readParts(
       onReasoning?.(part.payload.text);
     else if (part.type === 'tool-call-delta') {
       const { toolCallId, argsTextDelta } = part.payload;
+      onToolArgs?.();
       argsTexts.set(
         toolCallId,
         (argsTexts.get(toolCallId) ?? '') + argsTextDelta,
       );
-    }
+      // A provider that does not stream the arguments gives the whole call at once.
+    } else if (part.type === 'tool-call') onToolArgs?.();
   }
   return argsTexts;
 }
@@ -381,7 +390,7 @@ function hasTokens(usage: CallUsage): boolean {
  */
 export function createMastraTurnClient(): AgentTurnModelClient {
   return {
-    async streamTurn(call, { signal, onText, onReasoning }) {
+    async streamTurn(call, { signal, onText, onReasoning, onToolArgs }) {
       const adapter = providerAdapter(call.connection.kind);
       const agent = new Agent({
         id: `agent-${call.agentName}`,
@@ -416,6 +425,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
       const argsTexts = await readParts(output.fullStream, {
         onText,
         onReasoning,
+        onToolArgs,
       });
       if (output.error !== undefined) {
         // Mastra still gives the usage the provider reported before the failure (build check A, model-catalogue KD-5).

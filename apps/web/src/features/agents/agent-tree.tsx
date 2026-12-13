@@ -14,7 +14,7 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AgentListNode, AgentNode } from '@overture-os/contracts';
 import { ChevronDownIcon, ChevronRightIcon, RotateCwIcon } from 'lucide-react';
 import { AgentStatus, agentStatusView } from '@/components/agent-status';
-import { runRecord } from '@/features/chat/cards/run-card';
+import { runRecord } from '@/features/chat/cards/launch-context';
 import { RecordLabel } from '@/features/library/record-label';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';

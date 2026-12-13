@@ -91,7 +91,7 @@ const answer = (seq: number, text: string): AgentHistoryEntry => ({
   seq,
   kind: 'model_answer',
   createdAt: AT,
-  content: { text, toolCalls: [], reasoning: null },
+  content: { text, toolCalls: [], reasoning: null, firstTokenAt: null },
 });
 
 // AC-01.2: a conversation's snapshot is the user's messages and the main agent's answers in order, under their

@@ -1,0 +1,218 @@
+'use client';
+
+import { useState, type FC } from 'react';
+import { TriangleAlertIcon } from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
+import type { ConversationView } from '@overture-os/contracts';
+
+import { Button } from '@/components/ui/button';
+import { HoverCard } from '@/components/ui/popover';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { pickerPlace } from '@/features/chat/model-choice';
+import type { Formatter } from '@/i18n/formats';
+import { NEW_THREAD_TARGET, type SeedTarget } from '@/lib/shell/composer-seed';
+import { cn } from '@/lib/utils';
+
+/** From this share of the compaction threshold the ring and the bar turn to warning (conversation-meter.md). */
+const SOON_SHARE = 0.8;
+
+/** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, 6 px between ring and cost (part 1). */
+const BUTTON =
+  'h-8 gap-1.5 rounded-md px-2 text-caption font-normal tabular-nums text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-hover touch:h-10';
+
+type Chat = ConversationView['chat'];
+
+/** The history's fill: none yet, compacted with no call since, or a share of the threshold (chat-elements KD-3). */
+type Fill =
+  | { kind: 'empty' }
+  | { kind: 'compacted' }
+  | { kind: 'share'; tokens: number; share: number };
+
+function fillOf(chat: Chat): Fill {
+  if (chat.contextTokens === null)
+    return chat.costUsd === 0 ? { kind: 'empty' } : { kind: 'compacted' };
+  return {
+    kind: 'share',
+    tokens: chat.contextTokens,
+    share: chat.contextTokens / chat.compactionThreshold,
+  };
+}
+
+/** The conversation's cost: «Money», and «< 0,01 $» under a cent (part 3). */
+function costText(format: Formatter, usd: number): string {
+  return usd > 0 && usd < 0.01
+    ? `< ${format.number(0.01, 'usd')}`
+    : format.number(usd, 'usd');
+}
+
+/**
+ * EL-04 (conversation-meter.md): the ring of the history's fill up to compaction and the conversation's cost, before
+ * the model picker of a started conversation's field; hover and focus show the card, a press pins it. The numbers are
+ * the `chat` fields of the view the feed store already reads again (KD-3). Nothing for a new conversation or an agent
+ * page; the skeleton while the view is unread.
+ */
+export const ConversationMeter: FC<{ target: SeedTarget }> = ({ target }) => {
+  const place = useFeedSelector(pickerPlace, pickerPlace(null));
+  const chat = useFeedSelector(
+    (state) => (state.view?.kind === 'thread' ? state.view.chat : null),
+    null,
+  );
+  if (target === NEW_THREAD_TARGET || place === 'none') return null;
+  if (chat === null) return <Skeleton className="h-4 w-14" />;
+  return <Meter chat={chat} />;
+};
+
+const Meter: FC<{ chat: Chat }> = ({ chat }) => {
+  const t = useTranslations('chat.meter');
+  const format = useFormatter();
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const fill = fillOf(chat);
+  const soon = fill.kind === 'share' && fill.share >= SOON_SHARE;
+  const percent = fill.kind === 'share' ? Math.round(fill.share * 100) : 0;
+  const cost = costText(format, chat.costUsd);
+  const label =
+    fill.kind === 'share'
+      ? t('label', { percent, cost })
+      : t(fill.kind === 'empty' ? 'labelEmpty' : 'labelCompacted', { cost });
+  const tone = soon ? 'text-warning' : 'text-muted-foreground';
+
+  const close = () => {
+    setPinned(false);
+    setOpen(false);
+  };
+
+  return (
+    <HoverCard
+      open={open}
+      onOpenChange={(next, reason) => {
+        // A press pins and unpins in `onClick`; a pinned card stays until Esc, a press outside or the button again.
+        if (reason === 'trigger-press') return;
+        if (next) setOpen(true);
+        else if (
+          !pinned ||
+          (reason !== 'trigger-hover' && reason !== 'trigger-blur')
+        )
+          close();
+      }}
+      trigger={
+        <Button
+          type="button"
+          variant="ghost"
+          className={BUTTON}
+          aria-label={label}
+          aria-expanded={pinned}
+        />
+      }
+      onClick={() => {
+        if (pinned) close();
+        else {
+          setPinned(true);
+          setOpen(true);
+        }
+      }}
+      align="end"
+      className="w-[280px] gap-2 p-3"
+      card={
+        <>
+          <p className="text-muted-foreground text-caption font-medium">
+            {t('title')}
+          </p>
+          {fill.kind === 'share' ? (
+            <>
+              <Row
+                label={t('history')}
+                value={t('historyValue', {
+                  tokens: fill.tokens,
+                  threshold: chat.compactionThreshold,
+                })}
+              />
+              <div className="flex items-center gap-2">
+                <div className="bg-border h-1 flex-1 overflow-hidden rounded-sm">
+                  <div
+                    className={cn(
+                      'h-full',
+                      soon ? 'bg-warning' : 'bg-muted-foreground',
+                    )}
+                    style={{ width: `${Math.min(fill.share, 1) * 100}%` }}
+                  />
+                </div>
+                <span className="text-muted-foreground text-caption tabular-nums">
+                  {format.number(fill.share, {
+                    style: 'percent',
+                    maximumFractionDigits: 0,
+                  })}
+                </span>
+              </div>
+              {soon && (
+                <p className="flex items-center gap-1.5 text-caption text-foreground">
+                  <TriangleAlertIcon
+                    aria-hidden
+                    className="text-warning size-3.5 shrink-0"
+                  />
+                  {t('soon')}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-foreground">
+              {t(fill.kind === 'empty' ? 'empty' : 'compacted')}
+            </p>
+          )}
+          <p className="text-muted-foreground line-clamp-2 text-caption">
+            {t('thresholdHint', { threshold: chat.compactionThreshold })}
+          </p>
+          <div className="border-t" />
+          <Row label={t('cost')} value={cost} />
+          <p className="text-muted-foreground line-clamp-2 text-caption">
+            {t('costScope')}
+          </p>
+        </>
+      }
+    >
+      <Ring share={fill.kind === 'share' ? fill.share : 0} tone={tone} />
+      <span aria-hidden className="@max-[30rem]:hidden">
+        {cost}
+      </span>
+    </HoverCard>
+  );
+};
+
+/** A line of the card: UI label on the left, the value in tabular figures on the right (part 5). */
+const Row: FC<{ label: string; value: string }> = ({ label, value }) => (
+  <p className="flex items-baseline justify-between gap-3 text-foreground">
+    <span>{label}</span>
+    <span className="tabular-nums">{value}</span>
+  </p>
+);
+
+/** The ring: 16 px, 2 px line, the `--border` track and an arc clockwise from the top as long as the share (part 2). */
+const Ring: FC<{ share: number; tone: string }> = ({ share, tone }) => (
+  <svg
+    aria-hidden
+    viewBox="0 0 16 16"
+    className={cn('size-4 shrink-0 -rotate-90', tone)}
+  >
+    <circle
+      cx="8"
+      cy="8"
+      r="7"
+      fill="none"
+      strokeWidth="2"
+      className="stroke-border"
+    />
+    {share > 0 && (
+      <circle
+        cx="8"
+        cy="8"
+        r="7"
+        fill="none"
+        strokeWidth="2"
+        stroke="currentColor"
+        pathLength={100}
+        strokeDasharray={`${Math.min(share, 1) * 100} 100`}
+      />
+    )}
+  </svg>
+);

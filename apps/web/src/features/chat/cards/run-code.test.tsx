@@ -18,15 +18,19 @@ import {
 } from '@/test/fixtures';
 import { ShellServicesProvider } from '@/test/shell-services';
 
-// The block reads only the message time from the assistant-ui store; nothing else of the runtime is needed.
+// The block reads only the message time and the message's parts from the assistant-ui store.
 vi.mock('@assistant-ui/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@assistant-ui/react')>();
   return {
     ...actual,
     useAuiState: <T,>(
-      select: (state: { message: { createdAt: Date } }) => T,
+      select: (state: {
+        message: { createdAt: Date; parts: readonly unknown[] };
+      }) => T,
     ): T =>
-      select({ message: { createdAt: new Date('2026-10-28T10:00:00.000Z') } }),
+      select({
+        message: { createdAt: new Date('2026-10-28T10:00:00.000Z'), parts: [] },
+      }),
   };
 });
 
@@ -112,7 +116,7 @@ function feed(): ThreadMessageLike[] {
       }),
     ],
   });
-  return toFeed(feedViewOf(view), null, []);
+  return toFeed(feedViewOf(view), null, [], new Map());
 }
 
 /** The open request of a `write` run, asked by the conversation's root. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type {
@@ -14,6 +14,8 @@ import {
   VersionList,
   VersionListSkeleton,
 } from '@/components/version-history';
+import { diffTextLines } from '@/components/line-diff';
+import { TextDiff } from '@/components/text-diff';
 import { Button } from '@/components/ui/button';
 import { useReloadOnChange } from '@/components/session-task-list';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -28,6 +30,9 @@ const REVERT_EVENT = '[web-feed] document revert';
 export type HistoryView =
   | { name: 'versions'; from: number | null }
   | { name: 'version'; version: number };
+
+/** The switch «Changes · Text» of the view «Version». */
+export type VersionMode = 'changes' | 'text';
 
 /** A view takes focus on its heading or on the row it was left from once that element is drawn. */
 const focusOnAttach = (element: HTMLElement | null): void => {
@@ -78,6 +83,8 @@ export function DocumentHistory({
   document,
   view,
   onView,
+  versionMode,
+  onVersionMode,
   onBack,
   onReverted,
   renderText,
@@ -87,6 +94,8 @@ export function DocumentHistory({
   document: Document;
   view: HistoryView;
   onView: (view: HistoryView) => void;
+  versionMode: VersionMode;
+  onVersionMode: (mode: VersionMode) => void;
   /** «Back to document». */
   onBack: () => void;
   /** The restore's answer and the restored version's time. */
@@ -130,6 +139,8 @@ export function DocumentHistory({
               document={document}
               version={view.version}
               list={list}
+              mode={versionMode}
+              onMode={onVersionMode}
               onReverted={onReverted}
               renderText={renderText}
             />
@@ -240,16 +251,49 @@ function VersionRow({
   );
 }
 
+/** «Changes · Text»: two `sm` buttons with `aria-pressed`, one pressed (version-history.md, «Документ»). */
+function VersionModeSwitch({
+  mode,
+  onMode,
+}: {
+  mode: VersionMode;
+  onMode: (mode: VersionMode) => void;
+}) {
+  const t = useTranslations('agents.documents.versions');
+  return (
+    <div className="flex gap-1 max-md:[&>*]:flex-1">
+      {(['changes', 'text'] as const).map((each) => (
+        <Button
+          key={each}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={mode === each}
+          className="aria-pressed:bg-state-active aria-pressed:text-foreground"
+          onClick={() => onMode(each)}
+        >
+          {t(each)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 /**
- * The view «Version»: the version line as its heading, the text drawn as in the tab and «Restore this version» under
- * it — except on the current version and on a read-only document (DC-6). A restore sends the version on screen as the
- * expected one (KD-4); a conflict or any failure is MC-7 under the text, the button available again.
+ * The view «Version» (version-history.md, «Документ»; chat-elements EL-15): the version line as its heading, versions
+ * N and N−1 read at once — versions only grow by one, so the previous is N−1 (immutable-versions.md) — and «Changes»,
+ * the comparison with the previous version, or «Text», the text drawn as in the tab; version 1 and a comparison past
+ * the limit show the text, the latter with MC-12. «Restore this version» under it, except on the current version and
+ * on a read-only document (DC-6). A restore sends the version on screen as the expected one (KD-4); a conflict or any
+ * failure is MC-7 under the text, the button available again.
  */
 function VersionView({
   threadId,
   document,
   version,
   list,
+  mode,
+  onMode,
   onReverted,
   renderText,
 }: {
@@ -257,6 +301,8 @@ function VersionView({
   document: Document;
   version: number;
   list: DocumentVersionsView;
+  mode: VersionMode;
+  onMode: (mode: VersionMode) => void;
   onReverted: (answer: Document, at: string) => void;
   renderText: (text: string) => ReactNode;
 }) {
@@ -264,21 +310,41 @@ function VersionView({
   const { apiClient } = useShellServices();
   const describe = useDescribeVersion(list);
   const read = useResource(
-    () => apiClient.getThreadDocumentVersion(threadId, document.id, version),
+    () =>
+      Promise.all([
+        apiClient.getThreadDocumentVersion(threadId, document.id, version),
+        version > 1
+          ? apiClient.getThreadDocumentVersion(
+              threadId,
+              document.id,
+              version - 1,
+            )
+          : null,
+      ]),
     `${threadId}|${document.id}|${version}`,
     'agents',
+  );
+  const [shownRead, previousRead] = read.data ?? [];
+  const shownText = shownRead?.text;
+  const previousText = previousRead?.text;
+  const diff = useMemo(
+    () =>
+      shownText === undefined || previousText === undefined
+        ? undefined
+        : diffTextLines(previousText, shownText),
+    [shownText, previousText],
   );
   const [reverting, setReverting] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  if (read.data === undefined)
+  if (shownRead === undefined)
     return read.status === 'error' ? (
       <TabError text={t('loadFailed')} onRetry={read.reload} />
     ) : (
       <TabLoading />
     );
 
-  const shown = read.data;
+  const shown = shownRead;
   const description = describe(shown);
   const current = shown.version === document.version;
 
@@ -324,7 +390,21 @@ function VersionView({
         </h2>
         {current && <CurrentVersionBadge />}
       </div>
-      <div className="mt-2">{renderText(shown.text)}</div>
+      {diff !== undefined && <VersionModeSwitch mode={mode} onMode={onMode} />}
+      {diff !== undefined && mode === 'changes' ? (
+        <div className="mt-2">
+          <TextDiff diff={diff} title={t('changesTitle')} />
+        </div>
+      ) : (
+        <>
+          {diff === undefined && previousRead != null && (
+            <p className="text-muted-foreground mt-2 text-caption">
+              {t('tooManyChanges')}
+            </p>
+          )}
+          <div className="mt-2">{renderText(shown.text)}</div>
+        </>
+      )}
       {!current && !document.readOnly && (
         <div className="flex justify-end py-2">
           <Button

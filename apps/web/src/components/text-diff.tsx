@@ -1,10 +1,11 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, ChevronsUpDown, Info, LoaderCircle } from 'lucide-react';
 import { CAPTION, FormChoice, FormError } from '@/components/admin-form';
-import { diffTextLines, type DiffLine } from '@/components/line-diff';
+import { Checkbox } from '@/components/ui/checkbox';
+import type { DiffLine, LineDiff } from '@/components/line-diff';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -22,18 +23,27 @@ type TextDiffDecision = {
   onKeepCurrent: () => void;
 };
 
+/** The marks «Keep» of the variant «Предложение» (text-diff.md, parts 9 and 10): the kept places and a mark's change. */
+type TextDiffSelection = {
+  kept: ReadonlySet<number>;
+  onToggle: (place: number) => void;
+};
+
+/** The line above the lines: «Обновилось» is polite, «Предложение дополнено» an alert (text-diff.md, States). */
+type TextDiffUpdate = { text: string; alert: boolean };
+
 type TextDiffProps = {
-  /** The saved text. */
-  before: string;
-  /** The text that would replace it. */
-  after: string;
+  /** The comparison of the saved text with the one that would replace it (`diffTextLines`); undefined — too large. */
+  diff: LineDiff | undefined;
   title: string;
-  backLabel: string;
-  onBack: () => void;
-  /** The line «updated» above the lines (state «Обновилось»); null — none. */
-  update?: string | null;
-  /** The variant «Предложение»; without it — «Ваша правка», whose choice lives in the edit's save row. */
+  /** The return to the view the comparison opened from (part 1); without it — the variant «Версия». */
+  back?: { label: string; onBack: () => void };
+  /** The line above the lines; null — none. */
+  update?: TextDiffUpdate | null;
+  /** The variant «Предложение»; without it — «Ваша правка» or «Версия», whose decisions live elsewhere. */
   decision?: TextDiffDecision;
+  /** The marks «Keep»: only with two changed places or more (part 9). */
+  selection?: TextDiffSelection;
 };
 
 /** The opened view and the first line of an opened fold take focus once drawn. */
@@ -71,16 +81,30 @@ const LINE_LOOK = {
   },
 } as const;
 
-/** One line of the source text: the sign hidden from a screen reader, which hears «Added:» or «Removed:» instead. */
-function Line({ line, focus }: { line: DiffLine; focus: boolean }) {
+/**
+ * One line of the source text: the sign hidden from a screen reader, which hears «Added:» or «Removed:» instead. A line
+ * of a dropped place loses its backing and goes muted (part 10).
+ */
+function Line({
+  line,
+  focus,
+  dropped = false,
+}: {
+  line: DiffLine;
+  focus: boolean;
+  dropped?: boolean;
+}) {
   const t = useTranslations('common.textDiff');
-  const { sign, look, tone } = LINE_LOOK[line.kind];
+  const { sign, look, tone } = dropped
+    ? { ...LINE_LOOK[line.kind], look: '', tone: 'text-muted-foreground' }
+    : LINE_LOOK[line.kind];
   return (
     <li
       ref={focus ? focusOnAttach : undefined}
       tabIndex={focus ? -1 : undefined}
       className={cn(
-        'text-foreground flex min-w-0 text-body outline-none',
+        'flex min-w-0 text-body outline-none',
+        dropped ? 'text-muted-foreground' : 'text-foreground',
         look,
       )}
     >
@@ -101,41 +125,73 @@ function Line({ line, focus }: { line: DiffLine; focus: boolean }) {
   );
 }
 
+/** Part 9: «Keep» on a 24 px row above the first line of its place, in the sign field. */
+function PlaceMark({
+  place,
+  total,
+  selection,
+}: {
+  place: number;
+  total: number;
+  selection: TextDiffSelection;
+}) {
+  const t = useTranslations('common.textDiff');
+  return (
+    <li className="flex h-6 items-center">
+      <label className={cn(CAPTION, 'flex items-center gap-1.5')}>
+        <Checkbox
+          aria-label={t('keepLabel', { current: place + 1, total })}
+          checked={selection.kept.has(place)}
+          onCheckedChange={() => selection.onToggle(place)}
+        />
+        <span aria-hidden>{t('keep')}</span>
+      </label>
+    </li>
+  );
+}
+
 /**
  * The comparison of two texts by lines (text-diff.md; design-web.md KD-5): one column of the source text with «+» and
  * «−», unchanged runs folded and opened in place. The variant «Предложение» adds the decision row stuck to the
- * bottom of the tab body, the choice and the decision's error. The lines and the summary come from one call per pair;
- * texts too large to compare show a line in their place, the decision row stays.
+ * bottom of the tab body, the choice, the decision's error and, with two places or more, the marks «Keep»; the
+ * variant «Версия» has neither the return nor the decision. Texts too large to compare show a line in their place,
+ * the decision row stays.
  */
 export function TextDiff({
-  before,
-  after,
+  diff,
   title,
-  backLabel,
-  onBack,
+  back,
   update = null,
   decision,
+  selection,
 }: TextDiffProps) {
   const t = useTranslations('common.textDiff');
   const headingId = useId();
-  const diff = useMemo(() => diffTextLines(before, after), [before, after]);
   // A fold is known by its lines, so a fold that stays the same stays open when the texts update.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [justOpened, setJustOpened] = useState<string | null>(null);
   const unchanged = diff !== undefined && diff.added + diff.removed === 0;
+  const marked = new Set<number>();
+  const dropped = (line: DiffLine): boolean =>
+    selection !== undefined &&
+    line.kind !== 'same' &&
+    !selection.kept.has(line.place);
 
   return (
     <section aria-labelledby={headingId} className="flex flex-1 flex-col gap-2">
-      <div>
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft aria-hidden className="size-3.5" />
-          {backLabel}
-        </Button>
-      </div>
+      {back !== undefined && (
+        <div>
+          <Button variant="ghost" size="sm" onClick={back.onBack}>
+            <ArrowLeft aria-hidden className="size-3.5" />
+            {back.label}
+          </Button>
+        </div>
+      )}
       <div className="flex min-w-0 items-start justify-between gap-3">
+        {/* The opened view takes focus on its heading; inside the view «Version» focus stays on its switch. */}
         <h2
           id={headingId}
-          ref={focusOnAttach}
+          ref={back === undefined ? undefined : focusOnAttach}
           tabIndex={-1}
           className="min-w-0 text-heading font-semibold outline-none"
         >
@@ -148,25 +204,53 @@ export function TextDiff({
       <div aria-live="polite">
         {update !== null && (
           <p
+            role={update.alert ? 'alert' : undefined}
             className={cn(
               CAPTION,
               'text-muted-foreground flex items-start gap-1.5',
             )}
           >
             <Info aria-hidden className="text-info mt-0.5 size-3.5 shrink-0" />
-            {update}
+            {update.text}
           </p>
         )}
       </div>
       {diff === undefined || unchanged ? (
         <p className="text-muted-foreground text-body">
-          {diff === undefined ? t('tooLarge') : t('noChanges')}
+          {diff !== undefined
+            ? t('noChanges')
+            : decision !== undefined
+              ? t('tooManyToChoose')
+              : t('tooLarge')}
         </p>
       ) : (
         <ul className="flex flex-col">
           {diff.rows.map((row, index) => {
-            if (row.kind !== 'folded')
+            if (row.kind === 'same')
               return <Line key={index} line={row} focus={false} />;
+            if (row.kind !== 'folded') {
+              const first = selection !== undefined && !marked.has(row.place);
+              marked.add(row.place);
+              const line = (
+                <Line
+                  key={index}
+                  line={row}
+                  focus={false}
+                  dropped={dropped(row)}
+                />
+              );
+              return first
+                ? [
+                    <PlaceMark
+                      key={`mark:${row.place}`}
+                      place={row.place}
+                      total={diff.places}
+                      selection={selection}
+                    />,
+                    line,
+                  ]
+                : line;
+            }
             const key = row.lines.join('\n');
             if (opened.has(key))
               return row.lines.map((text, at) => (
@@ -195,16 +279,37 @@ export function TextDiff({
           })}
         </ul>
       )}
-      {decision !== undefined && <DecisionRow decision={decision} />}
+      {decision !== undefined && (
+        <DecisionRow
+          decision={decision}
+          kept={
+            selection === undefined || diff === undefined
+              ? null
+              : { count: selection.kept.size, total: diff.places }
+          }
+        />
+      )}
     </section>
   );
 }
 
-/** Part 8 with the choice and the error above it (text-diff.md, States «Выбор», «Ошибка решения»). */
-function DecisionRow({ decision }: { decision: TextDiffDecision }) {
+/**
+ * Part 8 with the choice and the error above it (text-diff.md, States «Выбор», «Ошибка решения»); with a place dropped
+ * «Accept» names how many it applies and the choice takes the selected parts; with none kept «Accept» is unavailable
+ * and the line under the row says so. `kept` null — no marks.
+ */
+function DecisionRow({
+  decision,
+  kept,
+}: {
+  decision: TextDiffDecision;
+  kept: { count: number; total: number } | null;
+}) {
   const t = useTranslations('common.textDiff');
   const { deciding, choosing, failed } = decision;
   const busy = deciding !== null || choosing;
+  const partial = kept !== null && kept.count < kept.total;
+  const noneKept = kept !== null && kept.count === 0;
   const press = (action: () => void) => () => {
     if (!busy) action();
   };
@@ -222,7 +327,7 @@ function DecisionRow({ decision }: { decision: TextDiffDecision }) {
             {deciding === 'accept' && (
               <LoaderCircle aria-hidden className="animate-spin" />
             )}
-            {t('takeProposal')}
+            {partial ? t('takeSelected') : t('takeProposal')}
           </Button>
           <Button
             type="button"
@@ -262,17 +367,25 @@ function DecisionRow({ decision }: { decision: TextDiffDecision }) {
         <Button
           type="button"
           size="sm"
-          className="aria-disabled:opacity-50 max-md:h-9 max-md:flex-1"
-          aria-disabled={busy || undefined}
+          // «Accept selected: 1 of 2» wraps rather than truncates (uxrd.md, Responsive Behavior).
+          className="h-auto min-h-8 py-1 whitespace-normal aria-disabled:opacity-50 touch:h-auto touch:min-h-10 max-md:min-h-9 max-md:flex-1"
+          aria-disabled={busy || noneKept || undefined}
           aria-busy={(deciding === 'accept' && !choosing) || undefined}
-          onClick={press(decision.onAccept)}
+          onClick={noneKept ? undefined : press(decision.onAccept)}
         >
           {deciding === 'accept' && !choosing && (
             <LoaderCircle aria-hidden className="animate-spin" />
           )}
-          {t('accept')}
+          {partial
+            ? t('acceptSelected', { kept: kept.count, total: kept.total })
+            : t('accept')}
         </Button>
       </div>
+      {noneKept && (
+        <p className={cn(CAPTION, 'text-muted-foreground pb-2')}>
+          {t('noneKept')}
+        </p>
+      )}
     </div>
   );
 }

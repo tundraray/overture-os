@@ -172,17 +172,9 @@ describe('web rules (design-web.md)', () => {
 
     // «Note for the recipient» — plugins AC-25.2, MC-22
     [
-      "recipient note: a plugin's record, on its page and on the first run → the plugin and its lead",
-      () => [recipientNote(colleague), recipientNote(colleague, true)],
-      [
-        { plugin: 'sre-tools', lead: 'Anna' },
-        { plugin: 'sre-tools', lead: 'Anna' },
-      ],
-    ],
-    [
-      'recipient note: not the first run → none',
-      () => recipientNote(colleague, false),
-      null,
+      "recipient note: a plugin's record → the plugin and its lead",
+      () => recipientNote(colleague),
+      { plugin: 'sre-tools', lead: 'Anna' },
     ],
     [
       'recipient note: the viewer leads it (`canEdit`) → none',

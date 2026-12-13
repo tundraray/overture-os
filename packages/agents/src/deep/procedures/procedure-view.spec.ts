@@ -63,6 +63,7 @@ function result(callId: string): HistoryContent<'tool_result'> {
     text: 'preview',
     startedAt: null,
     finishedAt: null,
+    sources: [],
     file: null,
   };
 }

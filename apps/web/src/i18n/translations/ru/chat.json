@@ -227,6 +227,11 @@
       "sendBlocked": "Уберите файл, который не загрузился",
       "drop": "Отпустите, чтобы приложить",
       "dropHint": "До {max} МБ каждый файл"
+    },
+    "quota": {
+      "left": "Квота на {model}: осталось {remaining} из {quota} до {date}.",
+      "usedUp": "Квота на {model} исчерпана до {date}.",
+      "chooseModel": "Выбрать другую модель"
     }
   },
   "replying": "Ассистент отвечает…",
@@ -238,7 +243,12 @@
   },
   "activity": {
     "working": "Работает",
-    "worked": "Работал {duration}"
+    "worked": "Работал {duration}",
+    "failed": "{count} с ошибкой",
+    "workingStep": "Работает · {step}",
+    "thought": "Думал {duration}",
+    "failedAfter": "Сбой через {duration}",
+    "stoppedAfter": "Прервано через {duration}"
   },
   "reasoning": "Рассуждения",
   "reasoningWithDuration": "Рассуждения ({seconds} с)",
@@ -285,7 +295,8 @@
         "stopped": "Остановлено",
         "not_run": "Не выполнено"
       }
-    }
+    },
+    "sources": "Источники"
   },
   "files": {
     "download": "Скачать «{name}», {size}",
@@ -298,7 +309,10 @@
       "name": "Файл «{name}»",
       "opening": "Открываем файл…",
       "truncated": "Показаны первые 200 КБ из {size}. Чтобы прочитать весь файл, скачайте его.",
-      "text": "Текст файла «{name}»"
+      "text": "Текст файла «{name}»",
+      "enlarge": "Увеличить",
+      "enlargeLabel": "Увеличить «{name}»",
+      "imageFailed": "Картинка не загрузилась"
     },
     "card": {
       "download": "Скачать",
@@ -363,7 +377,6 @@
   "compactCard": {
     "open": "Открыть",
     "openLabel": "Открыть «{name}» в панели",
-    "writing": "Пишется",
     "documentDeleted": "Документ удалён",
     "proposal": "Предложение ждёт решения"
   },
@@ -448,5 +461,44 @@
       "warning": "Предупреждение",
       "error": "Ошибка"
     }
+  },
+  "source": {
+    "label": "Источник {number}: {title}",
+    "newTab": "открывается в новой вкладке",
+    "notWeb": "Этот адрес не открыть из беседы"
+  },
+  "meter": {
+    "label": "История заполнена на {percent}% до сжатия, беседа стоит {cost}",
+    "labelEmpty": "История пуста, беседа стоит {cost}",
+    "labelCompacted": "История сжата, беседа стоит {cost}",
+    "title": "Эта беседа",
+    "history": "История",
+    "historyValue": "{tokens, number} из {threshold, plural, one {# токена} few {# токенов} other {# токенов}}",
+    "thresholdHint": "Когда история дойдёт до {threshold, plural, one {# токена} few {# токенов} other {# токенов}}, агент сам сожмёт её и продолжит работу",
+    "soon": "Скоро история будет сжата",
+    "empty": "История пуста — агент ещё не отвечал",
+    "compacted": "История сжата — заполнение будет видно после следующего ответа",
+    "cost": "Стоимость",
+    "costScope": "Все агенты беседы с её начала"
+  },
+  "continue": {
+    "button": "Продолжить",
+    "message": "Продолжай"
+  },
+  "turnTime": {
+    "full": "Начал через {firstToken} · готово за {total}",
+    "total": "Готово за {total}"
+  },
+  "planCard": {
+    "progressNow": "Готово {done} из {total} · сейчас: {subject}",
+    "progress": "Готово {done} из {total}",
+    "more": "и ещё {count}",
+    "empty": "Задач нет",
+    "failed": "План не загрузился"
+  },
+  "artifactCard": {
+    "meta": "Документ · v{version} · {time}",
+    "writing": "Пишет…",
+    "chars": "{count, plural, one {# знак} few {# знака} many {# знаков} other {# знака}}"
   }
 }

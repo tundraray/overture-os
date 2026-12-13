@@ -129,6 +129,7 @@ function taskResult(
       text: null,
       startedAt: at.toISOString(),
       finishedAt: at.toISOString(),
+      sources: [],
       file: null,
     },
   } satisfies AgentHistoryEntry;

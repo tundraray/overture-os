@@ -27,6 +27,8 @@ export type SearchState = {
   loadMoreFailed: boolean;
   /** `matchKey` of the last opened match (the opened state, search-result.md); lives until the field is cleared. */
   openedKey: string | null;
+  /** The conversation searched alone (chat-elements KD-5): the find bar's; null — every conversation. */
+  threadId: string | null;
 };
 
 export type SearchStore = StoreApi<SearchState> & {
@@ -40,6 +42,11 @@ export type SearchStore = StoreApi<SearchState> & {
   loadMore: () => Promise<void>;
   /** A match was opened from the list at `position` (1-based): its place becomes the feed target. */
   open: (match: ConversationMatch, position: number) => void;
+  /**
+   * Searches only `threadId` from now on, or every conversation again with null; either way the text, the matches and
+   * the opened match go (chat-elements KD-5). Only the find bar's instance calls it.
+   */
+  scope: (threadId: string | null) => void;
 };
 
 type SearchLogger = Pick<typeof appLogger, 'info' | 'warn'>;
@@ -87,8 +94,26 @@ export function createSearchStore({
     loadingMore: false,
     loadMoreFailed: false,
     openedKey: null,
+    threadId: null,
   }));
   const { getState: get, setState: set } = store;
+
+  /** The query options of every page: the conversation searched alone, when there is one. */
+  const scopeOf = (): { threadId?: string } => {
+    const { threadId } = get();
+    return threadId === null ? {} : { threadId };
+  };
+
+  /**
+   * A page's matches. A scoped search drops the title: it is not a place in the feed, so the find bar neither counts
+   * nor opens it (chat-elements Flow 2).
+   */
+  const placesOf = (
+    matches: readonly ConversationMatch[],
+  ): readonly ConversationMatch[] =>
+    get().threadId === null
+      ? matches
+      : matches.filter((match) => match.place !== 'title');
 
   /** Bumped by every search and every reset: an answer to an older number is dropped. */
   let requestNo = 0;
@@ -111,13 +136,20 @@ export function createSearchStore({
     set({ status: 'loading', loadingMore: false, loadMoreFailed: false });
     const durationMs = startTimer();
     try {
-      const page = await api.searchConversations(q, { archived });
-      if (number !== requestNo) return;
-      set({
-        status: 'ready',
-        matches: page.matches,
-        nextCursor: page.nextCursor,
+      const page = await api.searchConversations(q, {
+        archived,
+        ...scopeOf(),
       });
+      if (number !== requestNo) return;
+      const matches = placesOf(page.matches);
+      set({ status: 'ready', matches, nextCursor: page.nextCursor });
+      // The find bar opens the newest match at once, and with none drops the old mark (conversation-find.md, States).
+      if (get().threadId === null) return;
+      const [newest] = matches;
+      if (newest === undefined) {
+        set({ openedKey: null });
+        feedTargets.open(null);
+      } else open(newest, 1);
     } catch (error) {
       if (number !== requestNo) return;
       // The query text is the user's own words: never logged (DD §Security).
@@ -169,10 +201,11 @@ export function createSearchStore({
       const page = await api.searchConversations(searched, {
         cursor: nextCursor,
         archived,
+        ...scopeOf(),
       });
       if (number !== requestNo) return;
       set((state) => ({
-        matches: [...state.matches, ...page.matches],
+        matches: [...state.matches, ...placesOf(page.matches)],
         nextCursor: page.nextCursor,
         loadingMore: false,
       }));
@@ -206,8 +239,16 @@ export function createSearchStore({
           : { kind: 'agent', agentId: match.agent.agentId },
       seq: match.seq,
       callId: match.callId,
-      opener: { kind: 'search', place: match.place, position },
+      opener:
+        get().threadId === null
+          ? { kind: 'search', place: match.place, position }
+          : { kind: 'find', position },
     });
+  }
+
+  function scope(threadId: string | null): void {
+    set({ threadId, query: '' });
+    reset();
   }
 
   return Object.assign(store, {
@@ -216,5 +257,6 @@ export function createSearchStore({
     retry: () => void search(),
     loadMore,
     open,
+    scope,
   });
 }

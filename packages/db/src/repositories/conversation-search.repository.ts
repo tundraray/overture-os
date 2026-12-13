@@ -47,6 +47,11 @@ export interface ConversationSearchInput {
   readonly loose: boolean;
   /** Only the places of archived conversations (history-organisation KD-3). */
   readonly archived: boolean;
+  /**
+   * Only the title of this root conversation and the entries of its root agent, not its subagents' (chat-elements
+   * KD-6); compared as text, so an id that is no uuid finds nothing instead of failing.
+   */
+  readonly threadId?: string;
   /** Places of the page; one more row is read to tell whether a next page exists. */
   readonly limit: number;
 }
@@ -194,7 +199,11 @@ export class ConversationSearchRepository {
    */
   private pageQuery(input: ConversationSearchInput): SQL {
     const query = WORDS_QUERY;
-    const live = sql`${task.taskId} = ${place.id} and ${seenByOwner(place, task, input.ownerId)}`;
+    const inThread =
+      input.threadId === undefined
+        ? sql``
+        : sql`and ${place.id}::text = ${input.threadId} and ${place.parentId} is null`;
+    const live = sql`${task.taskId} = ${place.id} and ${seenByOwner(place, task, input.ownerId)} ${inThread}`;
     /** A built-in start tool (an MCP tool of the same name has a server and is searched). */
     const notStartTool = (content: AnyPgColumn) =>
       sql`not ((${content} ->> 'server') is null and (${content} ->> 'tool') in (${sql.join(START_TOOLS.map(literal), sql`, `)}))`;

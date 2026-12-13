@@ -38,6 +38,9 @@
   "packageManager": "pnpm@10.9.0",
   "pnpm": {
     "overrides": {
+      "@assistant-ui/core": "0.3.40",
+      "@assistant-ui/store": "0.3.26",
+      "@assistant-ui/tap": "0.9.28",
       "@nestjs/mau>undici": "6.29.1",
       "@nestjs/mau>inquirer": "8.2.7"
     }

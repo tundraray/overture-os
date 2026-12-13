@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AgentStatus, agentStatusView } from '@/components/agent-status';
-import { runRecord } from '@/features/chat/cards/run-card';
+import { runRecord } from '@/features/chat/cards/launch-context';
 import { useLiveRecord } from '@/features/library/record-label';
 import { useLeaveThenGo } from '@/features/library/use-in-chat';
 import { Button } from '@/components/ui/button';

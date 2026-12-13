@@ -14,10 +14,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import { backOfficeOf } from './backoffice';
 import { canonicalJson } from './canonical-json';
-import { createLogDataset, type LogDataset } from './dataset';
+import { createLogDataset, LOG_SERVICES, type LogDataset } from './dataset';
 import type { ResultFaultRule } from './fault-schedule';
 import { aggregateLogsTool } from './tools/aggregate-logs';
 import { createIncidentNoteTool } from './tools/create-incident-note';
+import { findRunbooksTool } from './tools/find-runbooks';
 import type { FixtureTool } from './tools/fixture-tool';
 import { getOrderTool } from './tools/get-order';
 import { getTraceTool } from './tools/get-trace';
@@ -46,10 +47,15 @@ const WAIT_FOR_FILE_LIMIT_MS = 60_000;
 const SERVER_INFO = { name: 'overture-os-mcp-fixture', version: '1.0.0' };
 
 /**
- * What a fixture source serves: the payment logs, the back office of the same dataset, or the
- * tracker's tickets.
+ * What a fixture source serves: the payment logs, the back office of the same dataset, the
+ * tracker's tickets, or the services' runbooks with links and an image.
  */
-export const FixtureSourceSchema = z.enum(['logs', 'backoffice', 'tracker']);
+export const FixtureSourceSchema = z.enum([
+  'logs',
+  'backoffice',
+  'tracker',
+  'docs',
+]);
 export type FixtureSource = z.infer<typeof FixtureSourceSchema>;
 
 const TOOLS: Readonly<Record<FixtureSource, readonly FixtureTool[]>> = {
@@ -62,6 +68,7 @@ const TOOLS: Readonly<Record<FixtureSource, readonly FixtureTool[]>> = {
     getTicketTool,
     closeTicketTool,
   ],
+  docs: [findRunbooksTool],
 };
 
 /** The widgets the fixture serves by their `ui://` address; a source serves those its tools name. */
@@ -85,8 +92,9 @@ function declaresElicitation(body: unknown): boolean {
 }
 
 /**
- * MCP server over one synthetic dataset, serving its logs, its back office or the tracker, built on the low-level `Server` so the
- * fixture controls every result byte: results are canonical JSON. `search_tickets`, `search_orders`, `get_order` and
+ * MCP server over one synthetic dataset, serving its logs, its back office, the tracker or the runbooks, built on the low-level
+ * `Server` so the fixture controls every result byte: results are canonical JSON, but for `find_runbooks`, which answers
+ * with its own content blocks. `search_tickets`, `search_orders`, `get_order` and
  * `get_trace` list an `outputSchema` built from their result schema; the other tools declare none. Reading tools are
  * listed with `readOnlyHint: true`; the changing `create_incident_note` has no annotations (KD-4). Every source
  * reports the dataset's snapshot.
@@ -238,7 +246,7 @@ export class FixtureServer {
       : undefined;
   }
 
-  /** Items the source serves: log records, distinct orders or tickets. */
+  /** Items the source serves: log records, distinct orders, tickets or the services with runbooks. */
   private recordCount(): number {
     switch (this.source) {
       case 'logs':
@@ -247,6 +255,8 @@ export class FixtureServer {
         return backOfficeOf(this.dataset).orderCount;
       case 'tracker':
         return trackerTickets().length;
+      case 'docs':
+        return LOG_SERVICES.length;
     }
   }
 
@@ -285,6 +295,7 @@ export class FixtureServer {
     if (!outcome.ok) {
       return toolError(outcome.error);
     }
+    if ('content' in outcome) return { content: outcome.content };
     if (tool.elicitation !== undefined) {
       if (server.getClientCapabilities()?.elicitation === undefined)
         return toolError(`${name} asks the user, and the client cannot`);

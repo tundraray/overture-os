@@ -6,7 +6,7 @@ import type { History } from '../../session/history';
 
 /** What the partial answer reads and writes through. */
 export interface PartialAnswerDeps {
-  readonly modelClient: Pick<ModelClient, 'textOf'>;
+  readonly modelClient: Pick<ModelClient, 'partialOf'>;
   readonly history: Pick<History, 'append'>;
   readonly logger: Logger;
 }
@@ -26,10 +26,11 @@ export async function writePartialAnswer(
   task: TaskInterruptHookInput,
   cause: PartialAnswerCause,
 ): Promise<void> {
-  const text = deps.modelClient.textOf(task.taskId);
-  if (text === '') return;
+  const partial = deps.modelClient.partialOf(task.taskId);
+  if (partial === null) return;
+  const { text, firstTokenAt } = partial;
   await deps.history.append(task.taskId, [
-    { kind: 'model_answer', content: { text, toolCalls: [] } },
+    { kind: 'model_answer', content: { text, toolCalls: [], firstTokenAt } },
   ]);
   deps.logger.info('partial answer written', {
     agentId: task.taskId,

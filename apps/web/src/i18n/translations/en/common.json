@@ -65,7 +65,14 @@
     "takeProposal": "Take suggestion",
     "keepCurrent": "Keep current",
     "acceptFailed": "Couldn't accept the changes",
-    "rejectFailed": "Couldn't reject the changes"
+    "rejectFailed": "Couldn't reject the changes",
+    "keep": "Keep",
+    "keepLabel": "Keep change {current} of {total}",
+    "acceptSelected": "Accept selected: {kept} of {total}",
+    "noneKept": "Nothing is kept. To leave the document as it is, reject the suggestion.",
+    "extended": "The agent extended the suggestion. Choose the parts again.",
+    "takeSelected": "Take selected",
+    "tooManyToChoose": "Too many changes to choose parts — accept or reject the whole suggestion"
   },
   "modelList": {
     "find": "Find a model…",

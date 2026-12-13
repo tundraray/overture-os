@@ -89,6 +89,7 @@ function result(
     text: 'preview only',
     startedAt: null,
     finishedAt: null,
+    sources: [],
     file: null,
     procedureValue,
   };

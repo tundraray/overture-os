@@ -23,10 +23,8 @@ import {
   type FileSummary,
   type ScheduleMark,
 } from '@overture-os/contracts';
-import {
-  MessageFiles,
-  useMessageFiles,
-} from '@/features/chat/conversation-file';
+import { useMessageFiles } from '@/features/chat/conversation-file';
+import { MessageFiles } from '@/features/chat/feed-image';
 import {
   ActionBarPrimitive,
   MessagePrimitive,
@@ -39,7 +37,6 @@ import { MESSAGE_ACTIONS_CLASS } from './message-action';
 import { quotePieces } from '@/features/chat/quote';
 import {
   ThreadComponentsContext,
-  TaskHiddenContext,
   feedKindOf,
 } from '@/features/chat/thread/thread-context';
 import {
@@ -86,19 +83,11 @@ export const UserMessage: FC = () => {
   const sourceCaptionText = useSourceCaption();
   const caption = Brief ? t('caption.brief') : sourceCaptionText;
   const markProps = useMessageMarkProps();
-  const taskHidden = useContext(TaskHiddenContext);
   const files = useMessageFiles();
   const mentions = useMessageMentions();
   // CF-06: a message of files only has no bubble — the library draws its empty text part, which `:empty` misses.
   const textShown = useAuiState(hasVisibleText);
   const bubbleShown = textShown || Brief !== undefined || files.length === 0;
-  // A deep agent's run shows its task above the feed: only the task's files stay, first in the feed (CF-06).
-  if (isTask && taskHidden)
-    return files.length === 0 ? null : (
-      <MessagePrimitive.Root className="flex flex-col items-end">
-        <UserMessageFiles files={files} />
-      </MessagePrimitive.Root>
-    );
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"

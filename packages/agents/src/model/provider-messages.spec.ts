@@ -60,7 +60,7 @@ const answer = (
   seq,
   kind: 'model_answer',
   createdAt: AT,
-  content: { text, toolCalls },
+  content: { text, toolCalls, firstTokenAt: null },
 });
 const result = (seq: number, callId: string, text: string): HistoryEntry => ({
   seq,
@@ -77,6 +77,7 @@ const result = (seq: number, callId: string, text: string): HistoryEntry => ({
     text,
     startedAt: null,
     finishedAt: null,
+    sources: [],
     file: null,
   },
 });
@@ -473,6 +474,7 @@ describe('reasoning parts go back with their answer only to their own model and 
       text: '',
       toolCalls: [call('c1')],
       reasoning: [signed(HAIKU)],
+      firstTokenAt: null,
     },
   };
   const history: ProviderMessagesInput = {

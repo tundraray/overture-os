@@ -116,15 +116,20 @@ async function markAllSeen(): Promise<void> {
 
 /**
  * GET /api/search: one page of matches for `q`; `cursor` is the previous page's `nextCursor`, `archived` — only the
- * archived conversations (history-organisation KD-5).
+ * archived conversations (history-organisation KD-5), `threadId` — only that conversation (chat-elements KD-5).
  */
 async function searchConversations(
   q: string,
-  { cursor, archived = false }: { cursor?: string; archived?: boolean } = {},
+  {
+    cursor,
+    archived = false,
+    threadId,
+  }: { cursor?: string; archived?: boolean; threadId?: string } = {},
 ): Promise<ConversationSearchResponse> {
   const params = new URLSearchParams({ q });
   if (cursor !== undefined) params.set('cursor', cursor);
   if (archived) params.set('archived', 'true');
+  if (threadId !== undefined) params.set('threadId', threadId);
   return apiRequest({
     path: `/api/search?${params.toString()}`,
     schema: ConversationSearchResponseSchema,

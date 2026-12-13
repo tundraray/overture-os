@@ -441,8 +441,10 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       document({ id: 7, title: 'Plan', version: 2, writer: null }),
     ]);
     const { user, documentsChanged } = await renderConversation();
-    const card = await screen.findByRole('group', { name: 'Plan' });
-    expect(card).toHaveTextContent('The plan of the migration');
+    const card = await screen.findByRole('button', {
+      name: 'Open “Plan” in panel',
+    });
+    expect(card).toHaveTextContent('Document · v2');
 
     // DC-7: the agent's proposal arrives — the card says so without a reload
     const proposal = {

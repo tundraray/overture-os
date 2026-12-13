@@ -3,6 +3,8 @@ import { z } from 'zod';
 import {
   AGENTS_TOOL_CONFIRMATION,
   AgentStatusSchema,
+  type HistoryEntryKind,
+  type HistoryEvent,
   HistoryEventSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
@@ -705,6 +707,12 @@ export const AnswerToolCallSchema = z.object({
   args: z.unknown(),
   state: ToolCallStateSchema,
   procedure: ProcedureCallViewSchema.optional(),
+  /**
+   * The agents a `start_agent`, `start_deep_agent`, `start_trainer` or `task` call launched, in launch order (a
+   * list delegation: item order); each is an `agentId` of the history's `agents` tree. Absent when the call
+   * launched nothing.
+   */
+  agentIds: z.array(z.string().min(1)).min(1).optional(),
   ...ToolDisplayShape,
 });
 export type AnswerToolCall = z.infer<typeof AnswerToolCallSchema>;
@@ -719,6 +727,17 @@ export const ScheduleMarkSchema = z.object({
   manual: z.boolean(),
 });
 export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
+
+/**
+ * A source of a tool call (chat-elements KD-1): a link of the MCP server's answer with its number in the agent's turn,
+ * its title — the link's title, else its name — and its address, both masked and kept as text.
+ */
+export const ToolSourceSchema = z.object({
+  number: z.number().int().positive(),
+  title: z.string(),
+  url: z.string(),
+});
+export type ToolSource = z.infer<typeof ToolSourceSchema>;
 
 /**
  * One entry of an agent's history (design-agents.md, HistoryEntry) as the agents' `history` returns it:
@@ -773,6 +792,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       toolCalls: z.array(AnswerToolCallSchema),
       /** The model's reasoning text before the answer; `null` when it did not reason or the text is empty (turn-context KD-3). */
       reasoning: z.string().nullable(),
+      /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
+      firstTokenAt: z.iso.datetime().nullable(),
     }),
   ),
   entry(
@@ -797,6 +818,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       file: FileSummarySchema.nullable(),
       /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
       resourceUri: z.string().optional(),
+      /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
+      sources: z.array(ToolSourceSchema),
     }),
   ),
   entry(
@@ -835,6 +858,41 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   ),
 ]);
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
+
+/**
+ * The fields `endsTurn` reads: the storage form of `agents` and the screen form `HistoryEntry` both pass without
+ * mapping (chat-elements, «Правило конца хода `endsTurn`»).
+ */
+export type TurnEndInput =
+  | {
+      readonly kind: 'model_answer';
+      readonly content: { readonly toolCalls: readonly unknown[] };
+    }
+  | {
+      readonly kind: 'event';
+      readonly content: { readonly event: HistoryEvent };
+    }
+  | { readonly kind: Exclude<HistoryEntryKind, 'model_answer' | 'event'> };
+
+/** The events that end a turn: an interrupt, a stop and a failure write no answer of their own. */
+const TURN_END_EVENTS: readonly HistoryEvent[] = [
+  'interrupted',
+  'stopped',
+  'failed',
+];
+
+/**
+ * The entry ends an agent's turn (chat-elements KD-2): an answer without tool calls or an `interrupted`, `stopped` or
+ * `failed` event. A turn is the entries after the last entry this holds for; the tools step and the feed both split
+ * history by it.
+ */
+export function endsTurn(entry: TurnEndInput): boolean {
+  if (entry.kind === 'model_answer')
+    return entry.content.toolCalls.length === 0;
+  if (entry.kind === 'event')
+    return TURN_END_EVENTS.includes(entry.content.event);
+  return false;
+}
 
 /** A message not yet delivered to the agent, in queue order; the user's carries its files (conversation-files DC-5). */
 export const PendingMessageSchema = z.discriminatedUnion('source', [
@@ -1068,6 +1126,15 @@ export const ConversationViewSchema = z.object({
     compactable: z.boolean(),
     /** The root's `waitReason` (turn-context KD-7). */
     waitReason: AgentWaitReasonSchema.nullable(),
+    /**
+     * The input tokens of the root's last model call after its last compaction; `null` until a call follows the
+     * conversation's start or its last compaction (chat-elements KD-5).
+     */
+    contextTokens: z.number().int().nonnegative().nullable(),
+    /** The compaction threshold in tokens for the model of the next turn, `model` (context-window FR-02). */
+    compactionThreshold: z.number().int().positive(),
+    /** The cost in dollars of every model call of the tasks under this root; `0` before any (chat-elements KD-5). */
+    costUsd: z.number().nonnegative(),
   }),
   entries: z.array(HistoryEntrySchema).max(HISTORY_PAGE_SIZE),
   nextAfterSeq: NextAfterSeqSchema,

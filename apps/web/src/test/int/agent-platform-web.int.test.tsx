@@ -144,27 +144,52 @@ function textWithout(element: Element | null, selector: string): string {
   return text(copy);
 }
 
+/** The rows of a turn's message: the chain's summary, the rows on screen along it, the waiting call and the answer. */
+const ANSWER_ROW =
+  '[data-slot="chain-trigger"], [data-slot="tool-fallback-root"], [data-slot="subagent-list"], [data-slot="reasoning-root"], [data-slot="answer-text"], [data-slot="compact-card"], [data-slot="artifact-card"], [data-slot="agent-handoff"], [data-slot="agent-status-event"]';
+
 /**
- * An answer's rows in order (run-activity.md): a chain of thought by its row's text, a call row by its tool and
- * outcome, a reasoning row by its label, and each text — the turn's commentary and its answer — as it reads.
+ * A turn's message as rows in order (chat-aui-model TL-01): the chain by its summary, a call row by its tool and outcome,
+ * a subagent block by its accessible name and each item's name and status, a report handoff by its agent's name, a
+ * reasoning row by its label, each text as it reads.
  */
 function answerRows(content: Element | null): string[] {
   if (content === null) return [];
-  return Array.from(content.children).flatMap((row) => {
+  return Array.from(content.querySelectorAll(ANSWER_ROW)).flatMap((row) => {
     switch (row.getAttribute('data-slot')) {
-      case 'aui_message-source':
-      case 'aui_assistant-message-indicator':
-        return [];
-      case 'run-activity':
-        return [text(row.querySelector('[data-slot="chain-trigger-label"]'))];
+      case 'chain-trigger':
+        return [
+          `Chain: ${text(row.querySelector('[data-slot="chain-trigger-label"]'))}`,
+        ];
       case 'tool-fallback-root':
         return [
           `${text(row.querySelector('[data-slot="tool-fallback-trigger"] [title]'))} (${row.getAttribute('data-outcome') ?? '?'})`,
         ];
+      case 'subagent-list': {
+        // A handoff item reads as its own row (`agent-handoff`); a list of handoffs alone draws no block row.
+        const items = Array.from(row.querySelectorAll('li'))
+          .filter((item) => item.dataset.variant !== 'handoff')
+          .map(
+            (item) =>
+              `${text(item.querySelector('[title]'))} (${item.querySelector('[data-slot="agent-status"]')?.getAttribute('aria-label') ?? '?'})`,
+          );
+        return items.length === 0
+          ? []
+          : [
+              `Block ${row.getAttribute('aria-label') ?? '?'}: ${items.join(', ')}`,
+            ];
+      }
       case 'reasoning-root':
         return [
           text(row.querySelector('[data-slot="reasoning-trigger-label"]')),
         ];
+      case 'agent-handoff':
+        return [`Handoff: ${text(row.querySelector('a[data-agent-id]'))}`];
+      case 'compact-card':
+      case 'artifact-card':
+        return [row.getAttribute('aria-label') ?? '?'];
+      case 'agent-status-event':
+        return [`Event: ${textWithout(row, 'time, [aria-hidden]')}`];
       default: {
         const line = text(row);
         return line === '' ? [] : [line];
@@ -186,11 +211,9 @@ function describeFeedItem(item: HTMLElement): string {
       item.querySelector('[data-slot="aui_assistant-message-content"]'),
     ).join(' · ')}`;
   }
-  const run = item.querySelector('[data-slot="run-card"]');
-  if (run !== null) {
-    return `Run: ${run.querySelector('[data-agent-id]')?.getAttribute('aria-label') ?? '?'}`;
-  }
-  const card = item.querySelector('[data-slot="compact-card"]');
+  const card = item.querySelector(
+    '[data-slot="compact-card"], [data-slot="artifact-card"]',
+  );
   if (card !== null) return `${card.getAttribute('aria-label')}`;
   const event = item.querySelector('[data-slot="agent-status-event"]');
   if (event !== null)
@@ -345,19 +368,19 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
   // AC: DC-1 (design-web) "The feed after a re-read with afterSeq matches the feed built live: entries are neither repeated nor lost."
   // Behavior: open /chat/a (view: chat answer, an MCP tool call with its result, a confirmed brief, a deep agent run)
   //   → the event source delivers `ready`, then `delta` parts, then a `tree` note whose re-read (afterSeq = last seq) completes the run
-  //   and adds a report → the draft text is shown until its history entry arrives and is replaced by it; the run row stands for its
-  //   successful start with the run's status; the report is last; no entry appears twice
-  // Catches: toFeed places a decision or a run card by the wrong rule (KD-3), or a re-read with afterSeq duplicates or drops entries
-  //   (invariant 2), or the draft is left next to the entry that replaced it
+  //   and adds a report → the draft text is shown until its history entry arrives and is replaced by it; the subagent
+  //   block stands after the turn's chain at its call with the run's status, and the completed run's report is a
+  //   handoff in its place there (chat-aui-model KD-9); no entry appears twice
+  // Catches: toFeed places a decision or a subagent block by the wrong rule (chat-aui-model KD-3), or a re-read with afterSeq duplicates
+  //   or drops entries (invariant 2), or the draft is left next to the entry that replaced it
   // Verification items:
   // - draft visible before its history entry exists, gone (not duplicated) after the re-read that brings the entry
-  // - run row stands where its successful start was, with the run's status; the approved brief draws no line of its own
+  // - the subagent block stands where its start call was, with the run's status; the approved brief draws no line of its own
   // - `GET history` after the `tree` note carries afterSeq equal to the last seq of the first load
-  // - the successful start_agent / start_deep_agent tool call is not drawn (the run card replaces it, MC-23)
   // @category: core-functionality
-  // @dependency: LiveStore (injected event source), FeedStore, toFeed, useFeedRuntime, threadsApiClient, Thread, AssistantMessage, RunCard, MSW
+  // @dependency: LiveStore (injected event source), FeedStore, toFeed, useFeedRuntime, threadsApiClient, Thread, AssistantMessage, SubagentBlock, MSW
   // @complexity: high
-  it('AC-24.1 / AC-22.2 / DC-1: live draft is replaced by its history entry, the run row stands for its successful start, and the re-read repeats no entry', async () => {
+  it('AC-24.1 / AC-22.2 / DC-1: live draft is replaced by its history entry, the subagent block stands at its start call, and the re-read repeats no entry', async () => {
     // Arrange: a chat answer with an MCP call and its result, a confirmed brief, a deep agent run
     const briefArgs = {
       deepAgent: DEEP_AGENT_NAME,
@@ -432,6 +455,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
               server: null,
               args: briefArgs,
               state: 'done',
+              agentIds: ['w1'],
             },
           ],
         },
@@ -461,13 +485,19 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
           retryable: false,
           compactable: false,
           waitReason: null,
+          contextTokens: null,
+          compactionThreshold: 180_000,
+          costUsd: 0,
         },
         entries: firstEntries,
         decisions: [brief],
         agents: [run('working')],
       }),
     );
-    const { live } = await openConversation('Preparing a brief.');
+    // The intermediate texts are steps the collapsed chain hides: the task is what the first read shows.
+    const { live } = await openConversation(
+      'Find out why the nightly export fails',
+    );
 
     // Act: `ready` re-reads from the last seq; the root's answer streams in as `delta` parts
     live.emit('ready', {});
@@ -486,17 +516,13 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
       text: 'waiting for the report.',
     });
 
-    // Assert (live): the draft is last; the run row stands for its successful start, which is not drawn (MC-23)
-    // The turn's two answers are one message: its one call is its own row, the first answer's text stands under it.
-    const head = [
-      'You: Find out why the nightly export fails',
-      'Answer: search (success) · Looking at the logs. · Preparing a brief.',
-    ];
+    // Assert (live): the turn is one message — its collapsed chain, then the subagent block outside it with the working
+    // agent, the draft under them as the answer
+    const task = 'You: Find out why the nightly export fails';
     await waitFor(() =>
       expect(feedItems()).toEqual([
-        ...head,
-        'Run: Research: Working',
-        'Answer: Started the research, waiting for the report.',
+        task,
+        'Answer: Chain: Working · Block One agent: Research (Working) · Started the research, waiting for the report.',
       ]),
     );
 
@@ -531,13 +557,14 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
     };
     live.emit('change', { threadId: 'a', kind: 'state' });
 
-    // Assert (after the re-read): the draft gave way to its entry, the run's new status, the report last, no repeats
+    // Assert (after the re-read): the draft gave way to its entry, the completed run is its report's handoff in the
+    // block, the report draws no item of its own, no repeats
     await waitFor(() =>
       expect(feedItems()).toEqual([
-        ...head,
-        'Run: Research: Completed',
-        'Answer: Started the research, waiting for the report.',
-        'Report · Research',
+        task,
+        expect.stringMatching(
+          /^Answer: Chain: Worked .+ · 1 tool call · Handoff: Research · Started the research, waiting for the report\.$/,
+        ),
       ]),
     );
     expect(conversation.afterSeqs).toEqual([0, 5, 5]);
@@ -591,6 +618,9 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
           retryable: false,
           compactable: false,
           waitReason: null,
+          contextTokens: null,
+          compactionThreshold: 180_000,
+          costUsd: 0,
         },
         entries: firstEntries,
       }),
@@ -700,7 +730,8 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
         'You: Build a sales report',
         'Answer: Starting.',
         `You: ${queued}`,
-        'Event: Interrupted by you',
+        // The interrupt ends the turn the queued message opened: its event line is that turn's message.
+        'Answer: Event: Interrupted by you',
       ]),
     );
     expect(interruptBodies).toEqual(['']);
@@ -786,6 +817,9 @@ describe('Agent platform web: the decision card (UC-3)', () => {
           retryable: false,
           compactable: false,
           waitReason: null,
+          contextTokens: null,
+          compactionThreshold: 180_000,
+          costUsd: 0,
         },
         entries: [
           historyEntry({
@@ -1006,6 +1040,9 @@ describe('Agent platform web: the decision card (UC-3)', () => {
           retryable: false,
           compactable: false,
           waitReason: null,
+          contextTokens: null,
+          compactionThreshold: 180_000,
+          costUsd: 0,
         },
         entries: [
           historyEntry({
@@ -1270,7 +1307,8 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
     await waitFor(() =>
       expect(feedItems()).toEqual([
         'You: Find errors in the logs',
-        'Answer: search (success) · Looking at the logs.',
+        // The open turn's text and call are steps of its collapsed chain.
+        'Answer: Chain: Working',
       ]),
     );
     live.emit('ready', {});
@@ -1287,9 +1325,10 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
     });
     await user.click(control);
 
-    // Assert: «Stopped by you» ends the history; the same button now reads «Start over» and keeps focus (AC-23.2)
+    // Assert: «Stopped by you» ends the history — the last part of the turn it ended; the same button now reads «Start over»
+    // and keeps focus (AC-23.2)
     await waitFor(() =>
-      expect(feedItems().at(-1)).toBe('Event: Stopped by you'),
+      expect(feedItems().at(-1)).toMatch(/· Event: Stopped by you$/),
     );
     expect(within(agentHeader()).getByText('Stopped')).toBeInTheDocument();
     expect(
@@ -1393,6 +1432,9 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
           retryable: false,
           compactable: false,
           waitReason: null,
+          contextTokens: null,
+          compactionThreshold: 180_000,
+          costUsd: 0,
         },
         entries: firstEntries,
         pending: [
@@ -1455,7 +1497,7 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
     // Assert (back): the line goes, the recovery is announced once, the feed adds the answer once in place of the draft
     await waitFor(() => expect(screen.queryByText(CONNECTION_LINE)).toBeNull());
     await waitFor(() =>
-      // The turn's two answers are one message: «Starting.» is its commentary, above the later answer.
+      // An answer without calls ends the work so far, not the turn: the later answer stays in the turn until the next user message.
       expect(feedItems()).toEqual([
         'You: Build a sales report',
         'Answer: Starting. · Preparing the result.',

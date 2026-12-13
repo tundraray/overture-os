@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Workflow } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type {
-  AgentTasksView,
   Confirmation,
   ConversationTraining,
   RecordFocus,
@@ -15,7 +14,8 @@ import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel } from '@/features/library/record-label';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useResource, type Resource } from '@/hooks/use-resource';
+import { useResource } from '@/hooks/use-resource';
+import type { ChatTasks } from '@/lib/shell/chat-tasks';
 import { isApiRequestError } from '@/lib/api/api-request';
 import {
   useFeedSelector,
@@ -50,15 +50,6 @@ const selectThread = (state: FeedState): string | null =>
 export const selectRun = (state: FeedState): ConversationTraining => {
   const training = state.view?.training ?? null;
   return training?.isRoot === true || training?.run != null ? training : null;
-};
-
-/** The conversation's own task list as the panel's tab «Plan» and its menu «+» read it. */
-export type ChatTasks = {
-  /** The conversation's root; null off a conversation and before its first read. */
-  rootAgentId: string | null;
-  tasks: Resource<AgentTasksView>;
-  /** «Plan» is in the menu «+»: it comes with the conversation's first task and stays (feed-widgets FW-01). */
-  tabShown: boolean;
 };
 
 /**

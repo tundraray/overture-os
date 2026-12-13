@@ -56,6 +56,20 @@ const {
   done,
 } = ToolCallStateSchema.enum;
 
+/**
+ * The agents a call launched, in launch order (chat-aui-model design-timeline.md KD-4): the child of its result
+ * (`start_agent`, `start_deep_agent`, `start_trainer`, a single `task`), otherwise the subagents its `tool_sent`
+ * names, in item order for a list; `undefined` when nothing was launched.
+ */
+export function launchedAgentIds(
+  call: Pick<CallState, 'result' | 'delegation'>,
+): string[] | undefined {
+  const childTaskId = call.result?.childTaskId;
+  if (childTaskId !== undefined) return [childTaskId];
+  const taskIds = call.delegation?.taskIds ?? [];
+  return taskIds.length === 0 ? undefined : [...taskIds];
+}
+
 /** A sent `task` call: never closed as unknown or interrupted, only with how its subagents stand. */
 export function isDelegated(call: Pick<CallState, 'delegation'>): boolean {
   return call.delegation !== null;

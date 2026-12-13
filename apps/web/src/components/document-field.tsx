@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ComponentProps,
@@ -22,6 +23,7 @@ import {
   OverflowError,
   textOverflow,
 } from '@/components/instruction-field';
+import { diffTextLines } from '@/components/line-diff';
 import { TextDiff } from '@/components/text-diff';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -209,6 +211,12 @@ export function DocumentField({
   // A closed choice takes its comparison with it, so the next choice opens over the field.
   if (comparing && !choosing) setComparing(false);
   const comparison = comparing ? changedUnder : null;
+  const comparisonText = comparison?.text ?? null;
+  const comparisonDiff = useMemo(
+    () =>
+      comparisonText === null ? undefined : diffTextLines(comparisonText, text),
+    [comparisonText, text],
+  );
 
   const save = (): void => {
     if (saving || !changed) return;
@@ -252,14 +260,15 @@ export function DocumentField({
       {comparison !== null ? (
         // «−» — lines of the current text the edit drops, «+» — the edit's own (uxrd KD-5).
         <TextDiff
-          before={comparison.text}
-          after={text}
+          diff={comparisonDiff}
           title={tDocument('compareTitle')}
-          backLabel={tDocument('backToEditing')}
-          onBack={() => {
-            // The button comes back with the field: it is drawn before focus returns to it.
-            flushSync(() => setComparing(false));
-            compareRef.current?.focus();
+          back={{
+            label: tDocument('backToEditing'),
+            onBack: () => {
+              // The button comes back with the field: it is drawn before focus returns to it.
+              flushSync(() => setComparing(false));
+              compareRef.current?.focus();
+            },
           }}
         />
       ) : (

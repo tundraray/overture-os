@@ -16,7 +16,15 @@ import {
 import rehypeKatex, { type Options as KatexOptions } from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { type FC, memo, useMemo, useState } from 'react';
+import {
+  type ComponentProps,
+  type FC,
+  createContext,
+  memo,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 import type { TextMessagePartProps } from '@assistant-ui/react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -30,6 +38,7 @@ import {
 import { cn } from '@/lib/utils';
 import { ACTION_BUTTON_CLASS } from '@/features/chat/thread/message-action';
 import { HighlightedCode } from './code-highlight';
+import { SourceMark } from './source-link';
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
@@ -73,8 +82,9 @@ const KATEX_OPTIONS: KatexOptions = {
 
 type MdNode = {
   type: string;
+  value?: string;
   children?: MdNode[];
-  data?: { hProperties?: { className?: string[] } };
+  data?: { hName?: string; hProperties?: Record<string, unknown> };
 };
 
 /**
@@ -94,7 +104,51 @@ const markLoneFormula = (node: MdNode) => {
 };
 const remarkLoneFormulaAsDisplay = () => markLoneFormula;
 
-const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkLoneFormulaAsDisplay];
+/** `[n]` of digits: a source number (chat-elements KD-1); `[1, 3]` and `[^1]` are not. */
+const SOURCE_NUMBER = /\[(\d+)\]/g;
+
+/** Nodes whose text never becomes a source mark: a link's own text. Code and formulas hold no text nodes. */
+const KEEPS_NUMBERS = new Set(['link', 'linkReference']);
+
+/** A text node's pieces: its text around each `[n]`, and each `[n]` as a `data` element that carries `n`. */
+const sourceNumberPieces = (text: string): MdNode[] => {
+  const pieces: MdNode[] = [];
+  let from = 0;
+  for (const match of text.matchAll(SOURCE_NUMBER)) {
+    if (match.index > from)
+      pieces.push({ type: 'text', value: text.slice(from, match.index) });
+    pieces.push({
+      type: 'sourceNumber',
+      data: { hName: 'data', hProperties: { value: match[1] } },
+      children: [{ type: 'text', value: match[0] }],
+    });
+    from = match.index + match[0].length;
+  }
+  if (from < text.length)
+    pieces.push({ type: 'text', value: text.slice(from) });
+  return pieces;
+};
+
+const markSourceNumbers = (node: MdNode) => {
+  if (node.children === undefined || KEEPS_NUMBERS.has(node.type)) return;
+  node.children = node.children.flatMap((child) => {
+    if (child.type === 'text') return sourceNumberPieces(child.value ?? '');
+    markSourceNumbers(child);
+    return [child];
+  });
+};
+/**
+ * `[n]` in text outside code and links becomes its own element; whether it is a mark decides the element by the
+ * sources its answer provides, so the parse is the same for every text (chat-elements KD-1).
+ */
+const remarkSourceNumbers = () => markSourceNumbers;
+
+const REMARK_PLUGINS = [
+  remarkGfm,
+  remarkMath,
+  remarkLoneFormulaAsDisplay,
+  remarkSourceNumbers,
+];
 const REHYPE_PLUGINS: NonNullable<MarkdownTextPrimitiveProps['rehypePlugins']> =
   [[rehypeKatex, KATEX_OPTIONS]];
 
@@ -104,6 +158,31 @@ const REHYPE_PLUGINS: NonNullable<MarkdownTextPrimitiveProps['rehypePlugins']> =
  */
 export const preprocessMath = (text: string) =>
   escapeCurrencyDollars(normalizeMathDelimiters(text));
+
+/** The smoothed status of the text the markdown shows, as its container gets it (chat-elements KD-7); null outside one. */
+const MarkdownStatusContext = createContext<string | null>(null);
+
+/**
+ * The markdown's container: `MarkdownTextPrimitive` hands it the smoothed status as `data-status`, and the blocks inside
+ * read it from the context; a change of the status re-renders the container, so they follow it.
+ */
+function StatusContainer(
+  props: ComponentProps<'div'> & { 'data-status': string },
+) {
+  return (
+    <MarkdownStatusContext value={props['data-status']}>
+      <div {...props} />
+    </MarkdownStatusContext>
+  );
+}
+
+/** The text around the block is still being written: a fence inside it may not be closed yet. */
+export function useMarkdownWriting(): boolean {
+  const status = useContext(MarkdownStatusContext);
+  if (status === null)
+    throw new Error('useMarkdownWriting must be used inside MarkdownText');
+  return status === 'running';
+}
 
 const MarkdownTextImpl: FC<MarkdownTextProps> = ({
   components,
@@ -131,6 +210,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
       // The answer text (foundations, Typography): Reading here, so a report or a document reads like an answer whatever
       // wraps it. Its blocks stand in normal flow, so the larger of two neighbouring gaps wins.
       className="aui-md text-reading"
+      containerComponent={StatusContainer}
       components={markdownComponents}
       componentsByLanguage={stableComponentsByLanguage}
       // The library's smooth reveal (on by default) evens out text still arriving: the first text shows at once, a
@@ -442,6 +522,10 @@ const defaultComponents = memoizeMarkdownComponents({
       />
     );
   },
+  // Only `remarkSourceNumbers` yields `data`: the markdown's own HTML is never rendered.
+  data: ({ value, children }) => (
+    <SourceMark number={Number(value)}>{children}</SourceMark>
+  ),
   CodeHeader,
   SyntaxHighlighter: CodeBody,
 });

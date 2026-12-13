@@ -1,6 +1,9 @@
-import { RUN_CODE_TOOL, scriptNameOf } from '@overture-os/contracts';
+import {
+  RUN_CODE_TOOL,
+  scriptNameOf,
+  TASK_LIST_TOOLS,
+} from '@overture-os/contracts';
 
-import { TASK_LIST_TOOLS } from './task-list/task-list-tools';
 import { isMcp, type SessionTool } from './tool-registry';
 import type { ToolCaller } from './tool';
 

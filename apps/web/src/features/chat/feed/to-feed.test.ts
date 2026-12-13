@@ -19,13 +19,15 @@ import {
 } from '@/test/fixtures';
 
 import {
-  commentarySeqOf,
   applyDraftPart,
+  briefQuestionOf,
   canFork,
   draftAfterRead,
   feedViewOf,
   isOwnTextMessage,
+  launchNodesOf,
   newDividerSeq,
+  reasoningTimesAfterRead,
   scheduleCardOf,
   stripAgents,
   taskCardOf,
@@ -34,36 +36,127 @@ import {
   waitingDecisions,
   type Draft,
   type DraftPart,
+  type FeedMessageMeta,
+  type ToolCallArtifact,
   type OptimisticEntry,
   type ToolCallOf,
   type AnswerRefusedPartData,
+  type DocumentPartData,
   type EventPartData,
   type TrainingCardPartData,
   type TrainingRoundPartData,
 } from './to-feed';
 
-/** `id` and the non-text parts of each message: `tool:<name>#<callId>` or the `data-*` part type. */
+type Part = Exclude<ThreadMessageLike['content'], string>[number];
+
+const partsOf = (message: ThreadMessageLike): readonly Part[] =>
+  typeof message.content === 'string' ? [] : message.content;
+
+/**
+ * A part as the summary names it: `text~` an intermediate text, `tool:<name>#<callId>` (`[file:<name>]` after it when
+ * the call's details carry a file), `source:<callId>:<number>`, `file:<name>`, `data-document@<stepSeq>` a document in a step's subagent block, else the part's type.
+ */
+function mark(part: Part): string {
+  switch (part.type) {
+    case 'text':
+      return 'intermediate' in part ? 'text~' : 'text';
+    case 'tool-call': {
+      const { file } = part.artifact as ToolCallArtifact;
+      return `tool:${part.toolName}#${part.toolCallId}${file === undefined ? '' : `[file:${file.name}]`}`;
+    }
+    case 'source':
+      return `source:${part.id}`;
+    case 'file':
+      return `file:${part.filename ?? ''}`;
+    case 'data-document': {
+      const { stepSeq } = part.data as DocumentPartData;
+      return stepSeq === undefined ? part.type : `${part.type}@${stepSeq}`;
+    }
+    case 'data-answer-refused':
+      return `${part.type}:${(part.data as AnswerRefusedPartData).missingReport}`;
+    default:
+      return part.type;
+  }
+}
+
+/** Each message as `id(status)` with its parts; a complete message has no status. */
 function summary(messages: readonly ThreadMessageLike[]): string[] {
   return messages.map((message) => {
-    const parts = typeof message.content === 'string' ? [] : message.content;
-    const marks = parts.flatMap((part) => {
-      if (part.type === 'text') {
-        const seq = commentarySeqOf(part);
-        return seq === null ? [] : [`commentary:${seq}`];
-      }
-      if (part.type === 'tool-call')
-        return [`tool:${part.toolName}#${part.toolCallId}`];
-      if (part.type === 'data-answer-refused') {
-        const data = part.data as AnswerRefusedPartData;
-        return [`${part.type}:${data.missingReport}`];
-      }
-      return [part.type];
-    });
-    return [message.id, ...marks].join(' ');
+    const status = message.status?.type ?? 'complete';
+    const id = status === 'complete' ? message.id : `${message.id}(${status})`;
+    return [id, ...partsOf(message).map(mark)].join(' ');
   });
 }
 
 const task = historyEntry({ kind: 'task', seq: 1 });
+
+/** A user's `task` or `user_message` at `seq`, sent at `sentAt` seconds. */
+function message(
+  kind: 'task' | 'user_message',
+  seq: number,
+  sentAt: number,
+): HistoryEntry {
+  return historyEntry({
+    kind,
+    seq,
+    content: { sentAt: fixtureTime(sentAt) },
+  });
+}
+
+/**
+ * A model answer at `seq` with calls `callId` or `callId:tool` (an MCP search by default), its first piece at
+ * `firstTokenAt` seconds when given.
+ */
+function turnAnswer(
+  seq: number,
+  calls: readonly string[] = [],
+  firstTokenAt?: number,
+): HistoryEntry {
+  return historyEntry({
+    kind: 'model_answer',
+    seq,
+    content: {
+      text: 'Reply [1]',
+      firstTokenAt:
+        firstTokenAt === undefined ? null : fixtureTime(firstTokenAt),
+      toolCalls: calls.map((call) => {
+        const [callId, tool] = call.split(':');
+        return {
+          callId,
+          tool: tool ?? 'find_runbooks',
+          server: tool === undefined ? 'docs' : null,
+          args: {},
+          state: 'done' as const,
+        };
+      }),
+    },
+  });
+}
+
+/** The result of call `callId` at `seq` with its sources `[number, title]` and its file. */
+function sourced(
+  seq: number,
+  callId: string,
+  sources: ReadonlyArray<[number: number, title: string]>,
+  file: FileSummary | null = null,
+): HistoryEntry {
+  return historyEntry({
+    kind: 'tool_result',
+    seq,
+    content: {
+      callId,
+      file,
+      sources: sources.map(([number, title]) => ({
+        number,
+        title,
+        url: `https://docs.example/${number}`,
+      })),
+    },
+  });
+}
+
+const seconds = (ms: number): number =>
+  (ms - Date.parse(fixtureTime(0))) / 1000;
 
 /** A built-in call with `args` that succeeded with `result`, as its part carries it. */
 const succeeded = (
@@ -76,22 +169,25 @@ const succeeded = (
   artifact: { server: null, outcome: 'success' },
 });
 
-/** A model answer at `seq` with text and finished calls `calls` (callId, tool). */
+/** A model answer at `seq` with text and finished calls `calls` (callId, tool, the agents a launch started). */
 function answer(
   seq: number,
-  calls: ReadonlyArray<[callId: string, tool: string]> = [],
+  calls: ReadonlyArray<
+    [callId: string, tool: string, agentIds?: readonly string[]]
+  > = [],
 ): HistoryEntry {
   return historyEntry({
     kind: 'model_answer',
     seq,
     content: {
       text: 'Reply',
-      toolCalls: calls.map(([callId, tool]) => ({
+      toolCalls: calls.map(([callId, tool, agentIds]) => ({
         callId,
         tool,
         server: null,
         args: {},
         state: 'done' as const,
+        ...(agentIds === undefined ? {} : { agentIds: [...agentIds] }),
       })),
     },
   });
@@ -115,6 +211,25 @@ function result(
     },
   });
 }
+
+/** The report `text` of agent `a1` at `seq`, naming notepad document 7 when `document`. */
+const report = (seq: number, document: boolean, text = 'Done'): HistoryEntry =>
+  historyEntry({
+    kind: 'child_report',
+    seq,
+    content: {
+      agentId: 'a1',
+      text,
+      document: document ? { id: 7, title: 'Findings' } : null,
+    },
+  });
+
+const event = (
+  seq: number,
+  name: Extract<HistoryEntry, { kind: 'event' }>['content']['event'],
+  reason: string | null = null,
+): HistoryEntry =>
+  historyEntry({ kind: 'event', seq, content: { event: name, reason } });
 
 /** The form of the chat's `ask_user` call: one step with options. */
 const ASKED = {
@@ -161,6 +276,22 @@ const questionCard = (agentId: string) =>
     args: ASKED,
     content: ASKED,
     createdAt: fixtureTime(2.5),
+  });
+/** The chat's decision on its `create_ticket` call: open, or approved and closed. */
+const ticketDecision = (open: boolean) =>
+  confirmation({
+    decisionId: 'd1',
+    agentId: 'root',
+    tool: 'create_ticket',
+    server: null,
+    createdAt: fixtureTime(2.5),
+    ...(open
+      ? {}
+      : {
+          status: 'resolved',
+          resolution: { approve: true, args: {} },
+          resolvedAt: fixtureTime(2.6),
+        }),
   });
 
 const notice: HistoryEntry = {
@@ -214,62 +345,61 @@ const answerDraft = (text: string): Draft => ({
   reasoningAt: null,
 });
 
+/** The chat of a conversation whose root works; `agent_limit` — it waits for a place. */
+const workingChat = (waitReason: 'agent_limit' | null = null) => ({
+  status: 'working' as const,
+  failureReason: null,
+  rootAgentId: 'root',
+  model: 'claude-haiku-4-5',
+  reasoning: 'off' as const,
+  retryable: false,
+  compactable: false,
+  waitReason,
+  contextTokens: null,
+  compactionThreshold: 180_000,
+  costUsd: 0,
+});
+
+/** The first test run of a trainer's conversation: round 1 started by call `c1`. */
+const testRunTraining = {
+  agentId: fixtureId(1),
+  trainingId: fixtureId(2),
+  isRoot: true,
+  testRun: true,
+  run: {
+    phase: 'working' as const,
+    status: 'running' as const,
+    capped: false,
+    step: null,
+    agent: null,
+    rounds: [
+      { startCallId: 'c1', passed: null, total: null, requested: false },
+    ],
+    taken: null,
+  },
+  closedReason: null,
+  agentName: 'Payments',
+  round: 1,
+};
+
 describe('toFeed', () => {
-  // KD-3, KD-4, Invariants 2 and 3 (the rule): order and content of the feed and the tray. `toolFree` — the answers
-  // «Ask aside» may cut after (improvements KD-3), checked where the row names them.
+  // chat-aui-model KD-1, KD-2, KD-5, DC-1, Invariants 1, 2, AC-01.1, AC-01.2, AC-01.6, AC-02.1, AC-02.2, AC-03.3,
+  // AC-08.1, AC-08.2 (the rule): one message per turn, its parts in entry order with each call's results right after
+  // the call, the waiting call under the chain; and the tray. Catches a card message between a turn's opening message
+  // and its answer, a message of the user that does not split the turn, a result away from its call, a waiting call
+  // left in the chain or not back in place, and a failed turn that is not `incomplete`.
   it.each<{
     name: string;
     view: ReturnType<typeof conversationView>;
-    draft: Draft | null;
-    optimistic: OptimisticEntry[];
+    draft?: Draft;
+    optimistic?: OptimisticEntry[];
     feed: string[];
-    tray: string[];
-    toolFree?: string[];
+    tray?: string[];
+    /** The data of the last turn's message: its entries and its final answer. */
+    turn?: { seqs: number[]; answerSeq: number | null };
   }>([
     {
-      // feed-widgets AC-05.1, Invariant 5: the waiting call keeps its row; neither its decision nor a subagent's is drawn.
-      name: 'a call waiting for its decision keeps its row and no decision is drawn',
-      view: conversationView({
-        entries: [
-          task,
-          historyEntry({
-            kind: 'model_answer',
-            seq: 2,
-            content: {
-              text: 'Reply',
-              toolCalls: [
-                {
-                  callId: 'c1',
-                  tool: 'create_ticket',
-                  server: 'backoffice',
-                  args: {},
-                  state: 'awaiting_confirmation' as const,
-                },
-              ],
-            },
-          }),
-        ],
-        decisions: [
-          confirmation({
-            decisionId: 'd1',
-            agentId: 'root',
-            createdAt: fixtureTime(2.5),
-          }),
-          confirmation({
-            decisionId: 'd2',
-            agentId: 'a1',
-            createdAt: fixtureTime(2.6),
-          }),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2 tool:create_ticket#c1'],
-      tray: [],
-    },
-    {
-      // improvements KD-3, AC-09.1: a fork the server refuses must not be offered after an answer with calls.
-      name: 'only an answer without tool calls is tool-free',
+      name: 'a turn is one message: the text before a call is intermediate, the final answer last',
       view: conversationView({
         entries: [
           task,
@@ -278,90 +408,179 @@ describe('toFeed', () => {
           answer(4),
         ],
       }),
-      draft: null,
-      optimistic: [],
-      // A turn's answers are one message: the earlier text is commentary, the id and flags are the last answer's.
-      feed: ['seq-1', 'seq-4 tool:create_ticket#c1 commentary:2'],
-      tray: [],
-      toolFree: ['seq-4'],
+      feed: ['seq-1', 'turn-1 text~ tool:create_ticket#c1 text'],
+      turn: { seqs: [2, 3, 4], answerSeq: 4 },
     },
     {
-      name: 'the deep agent run row stands for its successful start',
+      // improvements KD-3: a turn without an answer without calls has no boundary for a branch.
+      name: 'a turn not ended yet has no final answer',
+      view: conversationView({
+        entries: [task, answer(2, [['c1', 'create_ticket']])],
+      }),
+      feed: ['seq-1', 'turn-1 text~ tool:create_ticket#c1'],
+      turn: { seqs: [2], answerSeq: null },
+    },
+    {
+      // DC-1: the message mid-turn stands in its place; each half has its own chain.
+      name: "a user's message mid-turn splits the turn into two messages",
       view: conversationView({
         entries: [
           task,
-          answer(2, [['c2', 'start_deep_agent']]),
-          result(3, 'c2', 'start_deep_agent', 'success'),
-          answer(4),
-        ],
-        decisions: [
-          confirmation({
-            decisionId: 'brief',
-            agentId: 'root',
-            kind: 'agents.brief',
-            tool: 'start_deep_agent',
-            server: null,
-            status: 'resolved',
-            resolution: { approve: true, args: {} },
-            createdAt: fixtureTime(2.2),
-            resolvedAt: fixtureTime(2.4),
-          }),
-        ],
-        agents: [
-          agentNode({
-            agentId: 'w1',
-            name: 'Research',
-            origin: deepAgentOrigin(),
-            createdAt: fixtureTime(2.5),
-          }),
+          answer(2, [['c1', 'create_ticket']]),
+          result(3, 'c1', 'create_ticket', 'success'),
+          message('user_message', 4, 3.5),
+          answer(5),
         ],
       }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2', 'agent-w1 data-run-card', 'seq-4'],
-      tray: [],
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:create_ticket#c1',
+        'seq-4',
+        'turn-4 text',
+      ],
     },
     {
-      // feed-widgets KD-5: only a successful start is its run row; a refused or rejected start keeps its call row.
-      name: 'a successful start_agent is not drawn, a refused and a rejected one are',
+      // KD-5, KD-6: sources and the file `save_file` saved stand right after their own call — not at the end of the
+      // turn; a file another call returned is only in that call's details, no part of the chain.
+      name: "a call's sources and saved file stand right after it; a returned file stays in the call",
+      view: conversationView({
+        entries: [
+          task,
+          turnAnswer(2, ['c1', 'c2:save_file']),
+          sourced(
+            3,
+            'c1',
+            [
+              [1, 'A'],
+              [2, 'B'],
+            ],
+            fileSummary(1, 'diagram.png'),
+          ),
+          sourced(4, 'c2', [], fileSummary(2, 'errors.csv')),
+          turnAnswer(5),
+        ],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:find_runbooks#c1[file:diagram.png] source:c1:1 source:c1:2 tool:save_file#c2 file:errors.csv text',
+      ],
+    },
+    {
+      // KD-3, KD-5, KD-9, TL-04: a launch call is drawn; the document of its agent's report stands after it in the
+      // step's block, and the report itself draws nothing — the block shows it as a handoff; the answer the report woke
+      // stays in the turn.
+      name: "a launch call is drawn and its agent's report document stands after it in its step's block",
+      view: conversationView({
+        entries: [
+          task,
+          answer(2, [['c1', 'start_agent', ['a1']]]),
+          result(3, 'c1', 'start_agent', 'success'),
+          answer(4),
+          report(5, true),
+          answer(6),
+        ],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:start_agent#c1 data-document@2 text text',
+      ],
+    },
+    {
+      // KD-5, TL-05: the documents of a step's launches follow its last launch call, so the step's launches stay one
+      // subagent block.
+      name: "a step's report documents stand after its last launch call",
       view: conversationView({
         entries: [
           task,
           answer(2, [
-            ['c1', 'start_agent'],
-            ['c2', 'start_agent'],
-            ['c3', 'start_agent'],
+            ['c1', 'start_agent', ['a1']],
+            ['c2', 'start_agent', ['a2']],
           ]),
           result(3, 'c1', 'start_agent', 'success'),
-          result(4, 'c2', 'start_agent', 'refused'),
-          result(5, 'c3', 'start_agent', 'rejected'),
+          result(4, 'c2', 'start_agent', 'success'),
+          answer(5),
+          report(6, true),
         ],
-        agents: [agentNode({ agentId: 'a1', createdAt: fixtureTime(2.5) })],
       }),
-      draft: null,
-      optimistic: [],
       feed: [
         'seq-1',
-        'seq-2 tool:start_agent#c2 tool:start_agent#c3',
-        'agent-a1 data-run-card',
+        'turn-1 text~ tool:start_agent#c1 tool:start_agent#c2 data-document@2 text',
       ],
-      tray: [],
     },
     {
-      // feed-widgets KD-5: the chat's successful start of the trainer is its run row, not a call row.
-      name: 'a successful start_trainer call is the run row, not a call row',
+      name: 'a report whose launch call lies above the window draws only its document, in its turn',
+      view: conversationView({
+        hasOlder: true,
+        entries: [report(5, true), answer(6)],
+      }),
+      feed: ['turn-5 data-document text'],
+    },
+    {
+      name: 'a report without a document whose launch call lies above the window draws nothing',
+      view: conversationView({
+        hasOlder: true,
+        entries: [report(5, false), answer(6)],
+      }),
+      feed: ['turn-5 text'],
+    },
+    {
+      // AC-08.2: the test run card stands right after the call that started its round.
+      name: 'a test run card stands after the call that started its round',
+      view: conversationView({
+        training: testRunTraining,
+        entries: [
+          task,
+          answer(2, [
+            ['c1', 'create_agent'],
+            ['c2', 'create_ticket'],
+          ]),
+          result(3, 'c1', 'create_agent', 'success'),
+          result(4, 'c2', 'create_ticket', 'success'),
+          answer(5),
+        ],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:create_agent#c1 data-test-run-card tool:create_ticket#c2 text',
+      ],
+    },
+    {
+      // AC-02.1: the waiting call stands under the chain, after the steps that came after it.
+      name: 'a call waiting for its decision stands under the chain; no decision is drawn',
       view: conversationView({
         entries: [
           task,
-          answer(2, [['c1', 'start_trainer']]),
-          result(3, 'c1', 'start_trainer', 'success'),
+          answer(2, [
+            ['c1', 'create_ticket'],
+            ['c2', 'find_runbooks'],
+          ]),
+          result(3, 'c2', 'find_runbooks', 'success'),
         ],
-        agents: [agentNode({ agentId: 'a1', createdAt: fixtureTime(2.5) })],
+        decisions: [ticketDecision(true)],
       }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2', 'agent-a1 data-run-card'],
-      tray: [],
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:find_runbooks#c2 tool:create_ticket#c1',
+      ],
+    },
+    {
+      // AC-02.2: once the decision is closed the call is back in its place.
+      name: 'a call whose decision is closed is back in its place',
+      view: conversationView({
+        entries: [
+          task,
+          answer(2, [
+            ['c1', 'create_ticket'],
+            ['c2', 'find_runbooks'],
+          ]),
+          result(3, 'c2', 'find_runbooks', 'success'),
+        ],
+        decisions: [ticketDecision(false)],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:create_ticket#c1 tool:find_runbooks#c2',
+      ],
     },
     {
       // feed-widgets AC-05.1: the question card waits in the stack, its call keeps the row in the feed.
@@ -370,43 +589,132 @@ describe('toFeed', () => {
         entries: [task, askAnswer(2, 'c1')],
         decisions: [questionCard('root')],
       }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2 tool:ask_user#c1'],
-      tray: [],
+      feed: ['seq-1', 'turn-1 text~ tool:ask_user#c1'],
+    },
+    {
+      // AC-01.6: the chat's failure is the turn's error, not a message of its own.
+      name: "a turn the chat's failure ended is incomplete",
+      view: conversationView({
+        entries: [
+          task,
+          answer(2, [['c1', 'create_ticket']]),
+          result(3, 'c1', 'create_ticket', 'success'),
+          event(4, 'failed', 'provider_unavailable'),
+        ],
+      }),
+      feed: ['seq-1', 'turn-1(incomplete) text~ tool:create_ticket#c1'],
+    },
+    {
+      name: 'an interrupt ends its turn as its last line; an event between turns is a message of its own',
+      view: conversationView({
+        entries: [
+          task,
+          answer(2, [['c1', 'create_ticket']]),
+          result(3, 'c1', 'create_ticket', 'success'),
+          event(4, 'interrupted'),
+          event(5, 'continued'),
+          message('user_message', 6, 5.5),
+          answer(7),
+        ],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:create_ticket#c1 data-event',
+        'seq-5 data-event',
+        'seq-6',
+        'turn-6 text',
+      ],
     },
     {
       name: 'notice and compaction stay out of the feed',
       view: conversationView({
         entries: [task, notice, compaction, answer(4)],
       }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-4'],
-      tray: [],
+      feed: ['seq-1', 'turn-1 text'],
     },
     {
       // uxrd.md MC-15, deep-agents AC-05.1: the refusal for a lacking final report names the subagent from the entry.
-      name: 'a notice over a lacking final report is a feed line with the subagent name',
-      view: conversationView({ entries: [task, answer(4), reportNotice] }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-4', 'seq-6 data-answer-refused:answer'],
-      tray: [],
+      name: 'a notice over a lacking final report is a step of its turn, also after its answer',
+      view: conversationView({
+        entries: [
+          task,
+          answer(2, [['c1', 'create_ticket']]),
+          result(3, 'c1', 'create_ticket', 'success'),
+          reportNotice,
+          answer(7),
+          { ...reportNotice, seq: 8, createdAt: fixtureTime(8) },
+        ],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:create_ticket#c1 data-answer-refused:answer data-answer-refused:answer text',
+      ],
     },
     {
-      name: 'a feed entry whose messageId is queued stays at the end and out of the tray; the draft is last',
+      // Owner 2026-12-13: an answer without calls does not end the turn; the texts after the last call are one answer,
+      // last, and the reasoning and the line between them stand in the chain above it.
+      name: 'an answer without calls, a notice, then reasoning and text: one message with its final texts last',
       view: conversationView({
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: null,
-        },
+        entries: [
+          task,
+          answer(2),
+          { ...reportNotice, seq: 3, createdAt: fixtureTime(3) },
+          historyEntry({
+            kind: 'model_answer',
+            seq: 4,
+            content: { text: 'Reply', reasoning: 'Check', toolCalls: [] },
+          }),
+        ],
+      }),
+      feed: ['seq-1', 'turn-1 data-answer-refused:answer reasoning text text'],
+      turn: { seqs: [2, 3, 4], answerSeq: 4 },
+    },
+    {
+      name: 'the text of an answer without calls that a later call follows is a step of the chain',
+      view: conversationView({
+        entries: [
+          task,
+          answer(2),
+          answer(3, [['c1', 'create_ticket']]),
+          result(4, 'c1', 'create_ticket', 'success'),
+          answer(5),
+        ],
+      }),
+      feed: ['seq-1', 'turn-1 text~ text~ tool:create_ticket#c1 text'],
+      turn: { seqs: [2, 3, 4, 5], answerSeq: 5 },
+    },
+    {
+      // KD-1: a window that begins inside a turn draws it from its first entry in the window.
+      name: 'a window that begins inside a turn',
+      view: conversationView({
+        hasOlder: true,
+        entries: [
+          answer(50, [['c1', 'create_ticket']]),
+          result(51, 'c1', 'create_ticket', 'success'),
+          message('user_message', 52, 51.5),
+          answer(53),
+        ],
+      }),
+      feed: ['turn-50 text~ tool:create_ticket#c1', 'seq-52', 'turn-52 text'],
+    },
+    {
+      // KD-1, KD-2, AC-01.3: the step being written ends the open turn, which runs while the chat works.
+      name: 'the draft ends the open turn, which is running',
+      view: conversationView({
+        chat: workingChat(),
+        entries: [
+          task,
+          answer(2, [['c1', 'create_ticket']]),
+          result(3, 'c1', 'create_ticket', 'success'),
+        ],
+      }),
+      draft: answerDraft('Writing the answer'),
+      feed: ['seq-1', 'turn-1(running) text~ tool:create_ticket#c1 text'],
+    },
+    {
+      name: 'the draft of a turn whose opening entry is not read yet is its own message, last; a queued feed entry stays out of the tray',
+      view: conversationView({
+        chat: workingChat(),
         entries: [task, answer(2)],
         pending: [
           pendingMessage({ messageId: 'm1', text: 'And attach the links' }),
@@ -415,66 +723,45 @@ describe('toFeed', () => {
       }),
       draft: answerDraft('Writing the answer'),
       optimistic: [sentLocally],
-      feed: ['seq-1', 'seq-2', 'local-o1', 'draft'],
+      feed: ['seq-1', 'turn-1 text', 'local-o1', 'draft text'],
       tray: ['m2'],
     },
     {
       // turn-context KD-5, AC-11.1: the root waiting for a place shows the queued row at the end of the feed.
       name: 'the root queued at the limit without a draft ends the feed with the queued row',
       view: conversationView({
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: 'agent_limit',
-        },
+        chat: workingChat('agent_limit'),
         entries: [task, answer(2)],
       }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2', 'queued data-queued'],
-      tray: [],
+      feed: ['seq-1', 'turn-1 text', 'queued data-queued'],
     },
     {
       // turn-context KD-5, AC-11.3: once the answer is being written the queued row is gone.
       name: 'a draft replaces the queued row',
       view: conversationView({
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: 'agent_limit',
-        },
+        chat: workingChat('agent_limit'),
         entries: [task, answer(2)],
       }),
       draft: answerDraft('Writing the answer'),
-      optimistic: [],
-      feed: ['seq-1', 'seq-2', 'draft'],
-      tray: [],
+      feed: ['seq-1', 'turn-1 text', 'draft text'],
     },
   ])(
-    'toFeed places entries by seq and run rows after the last entry created not later than them: $name',
-    ({ view, draft, optimistic, feed, tray, toolFree }) => {
+    'toFeed draws one message per turn: $name',
+    ({ view, draft = null, optimistic = [], feed, tray = [], turn }) => {
       const feedView = feedViewOf(view);
-      const messages = toFeed(feedView, draft, optimistic);
+      const messages = toFeed(feedView, draft, optimistic, new Map());
 
       expect(summary(messages)).toEqual(feed);
-      if (toolFree !== undefined)
+      if (turn !== undefined) {
+        const custom = messages.findLast(
+          (m) => m.id?.startsWith('turn-') === true,
+        )?.metadata?.custom as FeedMessageMeta | undefined;
         expect(
-          messages
-            .filter(
-              (message) => message.metadata?.custom?.['toolFree'] === true,
-            )
-            .map((message) => message.id),
-        ).toEqual(toolFree);
+          custom?.kind === 'answer'
+            ? { seqs: custom.seqs, answerSeq: custom.answerSeq }
+            : null,
+        ).toEqual(turn);
+      }
       expect(
         trayEntries(feedView, optimistic).entries.map((entry) => entry.id),
       ).toEqual(tray);
@@ -587,7 +874,7 @@ describe('toFeed', () => {
       files: ['c.pdf'],
     },
   ])('toFeed carries the files of $name', ({ view, optimistic, id, files }) => {
-    const message = toFeed(view, null, optimistic).find(
+    const message = toFeed(view, null, optimistic, new Map()).find(
       (feedMessage) => feedMessage.id === id,
     );
     const carried = message?.metadata?.custom?.['files'] as
@@ -662,7 +949,7 @@ describe('toFeed', () => {
           unavailableMentions: unavailable,
         }),
       );
-      const custom = toFeed(view, null, []).find(
+      const custom = toFeed(view, null, [], new Map()).find(
         (message) => message.id === 'seq-2',
       )?.metadata?.custom;
       expect(custom?.['mentions']).toEqual([pill]);
@@ -725,6 +1012,7 @@ describe('toFeed', () => {
       ),
       null,
       [],
+      new Map(),
     );
     const call = messages
       .flatMap((message) =>
@@ -799,6 +1087,7 @@ describe('toFeed', () => {
       ),
       null,
       [],
+      new Map(),
     );
     const call = messages
       .flatMap((message) =>
@@ -812,89 +1101,41 @@ describe('toFeed', () => {
     ).toEqual(saved);
   });
 
-  // UXRD run card part 4: the deep agent card shows the question of the brief that started it; data-model KD-5:
+  // UXRD run card part 4: the deep agent's run shows the question of the brief that started it; data-model KD-5:
   // the brief names its deep agent by name (here in another case), and another deep agent's brief is not its.
-  it('the deep agent run card carries the question the brief ran with', () => {
-    const view = conversationView({
-      decisions: [
-        confirmation({
-          decisionId: 'brief',
-          agentId: 'root',
-          kind: 'agents.brief',
-          args: {
-            deepAgent: 'research',
-            question: 'Original',
-            boundaries: '',
-            result: '',
-          },
-          content: {
-            deepAgent: 'research',
-            question: 'Original',
-            boundaries: '',
-            result: '',
-          },
-          status: 'resolved',
-          resolution: {
-            approve: true,
-            args: {
-              deepAgent: 'research',
-              question: 'Corrected',
-              boundaries: '',
-              result: '',
-            },
-          },
-          createdAt: fixtureTime(2.2),
-          resolvedAt: fixtureTime(2.4),
-        }),
-        confirmation({
-          decisionId: 'other-brief',
-          agentId: 'root',
-          kind: 'agents.brief',
-          args: {
-            deepAgent: 'Log research',
-            question: 'Someone else',
-            boundaries: '',
-            result: '',
-          },
-          content: {
-            deepAgent: 'Log research',
-            question: 'Someone else',
-            boundaries: '',
-            result: '',
-          },
-          status: 'resolved',
-          resolution: {
-            approve: true,
-            args: {
-              deepAgent: 'Log research',
-              question: 'Someone else',
-              boundaries: '',
-              result: '',
-            },
-          },
-          createdAt: fixtureTime(2.3),
-          resolvedAt: fixtureTime(2.35),
-        }),
-      ],
-      agents: [
-        agentNode({
-          agentId: 'w1',
-          name: DEEP_AGENT_NAME,
-          origin: deepAgentOrigin(),
-          createdAt: fixtureTime(2.5),
-        }),
-      ],
+  it('a deep agent run takes the question its brief ran with', () => {
+    const brief = (
+      decisionId: string,
+      deepAgent: string,
+      asked: string,
+      ran: string,
+      at: number,
+    ) => {
+      const args = { deepAgent, question: asked, boundaries: '', result: '' };
+      return confirmation({
+        decisionId,
+        agentId: 'root',
+        kind: 'agents.brief',
+        args,
+        content: args,
+        status: 'resolved',
+        resolution: { approve: true, args: { ...args, question: ran } },
+        createdAt: fixtureTime(at),
+        resolvedAt: fixtureTime(at + 0.05),
+      });
+    };
+    const decisions = [
+      brief('brief', 'research', 'Original', 'Corrected', 2.2),
+      brief('other-brief', 'Log research', 'Someone else', 'Someone else', 2.3),
+    ];
+    const run = agentNode({
+      agentId: 'w1',
+      name: DEEP_AGENT_NAME,
+      origin: deepAgentOrigin(),
+      createdAt: fixtureTime(2.5),
     });
 
-    const card = toFeed(feedViewOf(view), null, [])
-      .flatMap((message) =>
-        typeof message.content === 'string' ? [] : message.content,
-      )
-      .find((part) => part.type === 'data-run-card');
-
-    expect(card).toMatchObject({
-      data: { agentId: 'w1', briefQuestion: 'Corrected' },
-    });
+    expect(briefQuestionOf(decisions, run)).toBe('Corrected');
   });
 
   // chat-scheduling KD-1, tracker-chat KD-4 and design-extras KD-5 (AC-07.1, AC-07.5, AC-09.2): what a tool record's card
@@ -1101,7 +1342,7 @@ describe('toFeed', () => {
         ],
       }),
     );
-    const content = toFeed(view, null, []).at(-1)?.content;
+    const content = toFeed(view, null, [], new Map()).at(-1)?.content;
     expect(
       typeof content === 'string'
         ? []
@@ -1111,63 +1352,141 @@ describe('toFeed', () => {
     ).toEqual(parts);
   });
 
-  // conversation-files KD-5, AC-09.2: the agent's file card stands right under the answer that saved it, not at the
-  // end of the turn; a save that wrote no file has no card.
+  // chat-aui-model KD-6, chat-elements KD-4 / AC-14.1, AC-14.2, KD-2 / AC-16.1: the turn's time in `metadata.timing`
+  // and its first task-list call. Catches a time on a turn a report woke or on an answer before an interrupt, a time
+  // from the wrong start, and a second task-list call of a turn marked as the plan's place.
   it.each<{
     name: string;
-    calls: ReadonlyArray<[callId: string, tool: string]>;
-    file: FileSummary | null;
-    feed: string[];
+    entries: HistoryEntry[];
+    hasOlder?: boolean;
+    turns: string[];
   }>([
     {
-      name: 'a saved file is its card right after the answer, before the next answer',
-      calls: [['c1', 'save_file']],
-      file: fileSummary(1, 'errors-by-hour.csv'),
-      feed: ['seq-1', 'seq-2 tool:save_file#c1', 'file-c1 data-file', 'seq-4'],
+      name: 'a turn a message opened runs from its send through its final answer',
+      entries: [
+        message('task', 1, 0.5),
+        turnAnswer(2, ['c1'], 1.5),
+        sourced(3, 'c1', []),
+        turnAnswer(4),
+      ],
+      turns: ['turn-1 time:0.5+1+3.5'],
     },
     {
-      name: 'with two calls in the answer the card stands under the last call row',
-      calls: [
-        ['c1', 'save_file'],
-        ['c2', 'create_ticket'],
+      name: 'a turn an agent message opened is timed from it to its last answer, past a report that woke it',
+      entries: [
+        historyEntry({ kind: 'agent_message', seq: 1 }),
+        turnAnswer(2),
+        historyEntry({ kind: 'child_report', seq: 3 }),
+        turnAnswer(4),
       ],
-      file: fileSummary(1, 'errors-by-hour.csv'),
-      feed: [
-        'seq-1',
-        'seq-2 tool:save_file#c1 tool:create_ticket#c2',
-        'file-c1 data-file',
-        'seq-4',
-      ],
+      turns: ['turn-1 time:1+-+3'],
     },
     {
-      name: 'a save without a file has no card',
-      calls: [['c1', 'save_file']],
-      file: null,
-      feed: ['seq-1', 'seq-4 tool:save_file#c1 commentary:2'],
+      name: 'an answer an interrupt follows has no time',
+      entries: [
+        message('task', 1, 0.5),
+        turnAnswer(2),
+        event(3, 'interrupted'),
+      ],
+      turns: ['turn-1'],
     },
-  ])('$name', ({ calls, file, feed }) => {
+    {
+      name: 'a window that starts inside a turn has no time until the next turn',
+      hasOlder: true,
+      entries: [
+        turnAnswer(51),
+        message('user_message', 52, 51.5),
+        turnAnswer(53),
+      ],
+      turns: ['turn-51', 'turn-52 time:51.5+-+1.5'],
+    },
+    {
+      name: "only a turn's first task-list call is the plan's place",
+      entries: [
+        message('task', 1, 0.5),
+        turnAnswer(2, ['c1:task_create', 'c2:task_update']),
+        sourced(3, 'c1', []),
+        sourced(4, 'c2', []),
+        turnAnswer(5, ['c3:task_update']),
+        sourced(6, 'c3', []),
+        turnAnswer(7),
+        message('user_message', 8, 7.5),
+        turnAnswer(9, ['c4:task_list']),
+        sourced(10, 'c4', []),
+        turnAnswer(11),
+      ],
+      turns: ['turn-1 plan:c1 time:0.5+-+6.5', 'turn-8 plan:c4 time:7.5+-+3.5'],
+    },
+  ])('toFeed times the turn: $name', (row) => {
     const view = feedViewOf(
       conversationView({
+        entries: row.entries,
+        hasOlder: row.hasOlder ?? false,
+      }),
+    );
+    const turns = toFeed(view, null, [], new Map()).flatMap((feedMessage) => {
+      if (feedMessage.id?.startsWith('turn-') !== true) return [];
+      const plan = partsOf(feedMessage).flatMap((part) =>
+        part.type === 'tool-call' &&
+        (part.artifact as ToolCallArtifact).firstTaskListCall === true
+          ? [`plan:${part.toolCallId}`]
+          : [],
+      );
+      const timing = feedMessage.metadata?.timing;
+      const time =
+        timing?.totalStreamTime === undefined
+          ? []
+          : [
+              `time:${seconds(timing.streamStartTime)}+${timing.firstTokenTime === undefined ? '-' : timing.firstTokenTime / 1000}+${timing.totalStreamTime / 1000}`,
+            ];
+      return [[feedMessage.id, ...plan, ...time].join(' ')];
+    });
+
+    expect(turns).toEqual(row.turns);
+  });
+
+  // chat-aui-model KD-2, KD-4: every call carries its run — start and end from its result, a running call from its
+  // answer's time — the agents it launched and their last reports (KD-5, KD-9). Catches a running call without a start
+  // (no «Worked» time), a launch call that loses its agents or their order, a handoff showing an earlier report, and a
+  // fork's copied launch call that names agents the fork has not (a subagent block item spinning forever).
+  it.each([
+    ['own conversation', null, ['c1 0-1 a2,a1,a3 a1:Final', 'c2 2- - -']],
+    [
+      "a fork's inherited calls launched no agents",
+      { threadId: null, title: null, throughSeq: 3 },
+      ['c1 0-1 - -', 'c2 2- - -'],
+    ],
+  ] as const)('%s', (_, forkedFrom, expected) => {
+    const view = feedViewOf(
+      conversationView({
+        thread: threadSummary({ id: 't1', forkedFrom }),
         entries: [
           task,
-          answer(2, calls),
-          historyEntry({
-            kind: 'tool_result',
-            seq: 3,
-            content: {
-              callId: 'c1',
-              tool: 'save_file',
-              server: null,
-              outcome: file === null ? 'tool_error' : 'success',
-              file,
-            },
-          }),
-          answer(4),
+          answer(2, [
+            ['c1', 'task', ['a2', 'a1', 'a3']],
+            ['c2', 'create_ticket'],
+          ]),
+          result(3, 'c1', 'task', 'success'),
+          report(4, false, 'Draft'),
+          report(5, false, 'Final'),
         ],
       }),
     );
+    const calls = toFeed(view, null, [], new Map())
+      .flatMap(partsOf)
+      .flatMap((part) => {
+        if (part.type !== 'tool-call') return [];
+        const { startedAt, completedAt } = part.timing ?? {};
+        const { agentIds, reports } = part.artifact as ToolCallArtifact;
+        const reported = reports?.map(
+          ({ agentId, text }) => `${agentId}:${text}`,
+        );
+        return [
+          `${part.toolCallId} ${startedAt === undefined ? '-' : seconds(startedAt)}-${completedAt === undefined ? '' : seconds(completedAt)} ${agentIds?.join(',') ?? '-'} ${reported?.join(',') ?? '-'}`,
+        ];
+      });
 
-    expect(summary(toFeed(view, null, []))).toEqual(feed);
+    expect(calls).toEqual(expected);
   });
 
   // KD-2: a `delta` that arrives after its stored answer was read leaves no draft behind the answer; a draft whose
@@ -1178,7 +1497,7 @@ describe('toFeed', () => {
       name: 'a late delta after the stored answer is dropped by the next read that finds the chat idle',
       atStart: answerDraft('Note '),
       atEnd: answerDraft('Note '),
-      feed: ['seq-1', 'seq-2'],
+      feed: ['seq-1', 'turn-1 text'],
     },
     {
       name: 'a draft whose reasoning alone changed during the read stays',
@@ -1189,7 +1508,7 @@ describe('toFeed', () => {
         textAt: null,
         reasoningAt: 3,
       },
-      feed: ['seq-1', 'seq-2', 'draft reasoning'],
+      feed: ['seq-1', 'turn-1 text', 'draft reasoning'],
     },
   ])('the read replaces the draft: $name', ({ atStart, atEnd, feed }) => {
     const view = feedViewOf(
@@ -1203,6 +1522,9 @@ describe('toFeed', () => {
           retryable: false,
           compactable: false,
           waitReason: null,
+          contextTokens: null,
+          compactionThreshold: 180_000,
+          costUsd: 0,
         },
         entries: [task, answer(2)],
       }),
@@ -1215,7 +1537,7 @@ describe('toFeed', () => {
       view,
     });
 
-    expect(summary(toFeed(view, draft, []))).toEqual(feed);
+    expect(summary(toFeed(view, draft, [], new Map()))).toEqual(feed);
   });
 
   // chat-forms KD-5, AC-05.1, «Часть вызова в ленте»: only a successful MCP call whose result names a `ui://` widget
@@ -1265,16 +1587,17 @@ describe('toFeed', () => {
         ],
       }),
     );
-    const parts = toFeed(view, null, []).flatMap((message) =>
+    const parts = toFeed(view, null, [], new Map()).flatMap((message) =>
       typeof message.content === 'string' ? [] : message.content,
     );
     const part = parts.find((p) => p.type === 'tool-call');
     expect(part?.type === 'tool-call' ? part.mcp?.app : null).toEqual(app);
   });
 
-  // trainer-continue KD-5, DC-3, AC-03.5, AC-08.4, Invariant 4: a card per training of the read window — the first at
-  // the history's start, each next one right under the answer whose `retrain` succeeded; a training's result notice
-  // is the trainer's line and its own card's result; numbers count back from `training.round`.
+  // trainer-continue KD-5, DC-3, AC-03.5, AC-08.4, Invariant 4, chat-aui-model KD-5, AC-08.1, AC-08.3: a card per
+  // training of the read window — the first at the history's start, a message of its own; each next one right after
+  // the `retrain` call that succeeded, in its turn; a training's result notice is the trainer's line — a step of the
+  // open turn, else a line of its own — and its own card's result; numbers count back from `training.round`.
   describe('training cards', () => {
     const roundNotice = (seq: number, version: number): HistoryEntry => ({
       seq,
@@ -1324,23 +1647,26 @@ describe('toFeed', () => {
           },
         }),
       );
-    /** Ids, with each training card as `card:<number>:<name>:<last>:<result version>` and each result line. */
+    /** Each message's id with its training cards as `card:<number>:<name>:<last>:<result version>` and result lines. */
     const cards = (view: ReturnType<typeof trainingView>) =>
-      toFeed(view, null, []).flatMap((message) => {
-        const part =
-          typeof message.content === 'string' ? undefined : message.content[0];
-        if (part?.type === 'data-training-card') {
-          const data = part.data as TrainingCardPartData;
-          return [
-            `card:${data.number}:${data.name}:${data.last}:${data.result?.version ?? '-'}`,
-          ];
-        }
-        if (part?.type === 'data-training-round')
-          return [
-            `result:${(part.data as TrainingRoundPartData).result?.version ?? 'none'}`,
-          ];
-        return [String(message.id)];
-      });
+      toFeed(view, null, [], new Map()).map((feedMessage) =>
+        [
+          feedMessage.id,
+          ...partsOf(feedMessage).flatMap((part) => {
+            if (part.type === 'data-training-card') {
+              const data = part.data as TrainingCardPartData;
+              return [
+                `card:${data.number}:${data.name}:${data.last}:${data.result?.version ?? '-'}`,
+              ];
+            }
+            if (part.type === 'data-training-round')
+              return [
+                `result:${(part.data as TrainingRoundPartData).result?.version ?? 'none'}`,
+              ];
+            return [];
+          }),
+        ].join(' '),
+      );
 
     it.each<{
       name: string;
@@ -1350,15 +1676,15 @@ describe('toFeed', () => {
       {
         name: 'the window holds the start: the first card stands first',
         view: trainingView([task, answer(2)]),
-        feed: ['card:1:Payments:true:-', 'seq-1', 'seq-2'],
+        feed: ['training-card-start card:1:Payments:true:-', 'seq-1', 'turn-1'],
       },
       {
         name: 'the window misses the start: no first card',
         view: trainingView([answer(2)], { hasOlder: true }),
-        feed: ['seq-2'],
+        feed: ['turn-2'],
       },
       {
-        name: 'a successful retrain puts a card under its answer, a refused one none; the result notice is a line and its card result',
+        name: 'a successful retrain puts a card after its call, a refused one none; the result notice is a step and its card result',
         view: trainingView(
           [
             task,
@@ -1372,19 +1698,17 @@ describe('toFeed', () => {
           { round: 2 },
         ),
         feed: [
-          'card:1:Payments:false:2',
+          'training-card-start card:1:Payments:false:2',
           'seq-1',
-          'result:2',
+          'turn-1 result:2',
           'seq-3',
-          'seq-4',
+          'turn-3',
           'seq-6',
-          'seq-7',
-          'card:2:Payments:true:-',
-          'seq-9',
+          'turn-6 card:2:Payments:true:-',
         ],
       },
       {
-        name: 'a training that ended without a version leaves its line',
+        name: 'a training that ended without a version after its answer leaves a line in its turn',
         view: trainingView([
           task,
           answer(2),
@@ -1395,7 +1719,11 @@ describe('toFeed', () => {
             content: { text: 'No version', trainingRound: null },
           },
         ]),
-        feed: ['card:1:Payments:true:-', 'seq-1', 'seq-2', 'result:none'],
+        feed: [
+          'training-card-start card:1:Payments:true:-',
+          'seq-1',
+          'turn-1 result:none',
+        ],
       },
       {
         name: 'three cards number 1, 2, 3 back from training.round; the name survives the agent',
@@ -1410,14 +1738,12 @@ describe('toFeed', () => {
           { round: 3, agentId: null },
         ),
         feed: [
-          'card:1:Payments:false:-',
+          'training-card-start card:1:Payments:false:-',
           'seq-1',
           'seq-2',
-          'seq-3',
-          'card:2:Payments:false:-',
+          'turn-2 card:2:Payments:false:-',
           'seq-5',
-          'seq-6',
-          'card:3:Payments:true:-',
+          'turn-5 card:3:Payments:true:-',
         ],
       },
       {
@@ -1426,7 +1752,7 @@ describe('toFeed', () => {
           hasOlder: true,
           round: 4,
         }),
-        feed: ['seq-10', 'seq-11', 'card:4:Payments:true:-'],
+        feed: ['seq-10', 'turn-10 card:4:Payments:true:-'],
       },
     ])('$name', ({ view, feed }) => {
       expect(cards(view)).toEqual(feed);
@@ -1508,6 +1834,9 @@ describe('canFork', () => {
     retryable: false,
     compactable: false,
     waitReason: null,
+    contextTokens: null,
+    compactionThreshold: 180_000,
+    costUsd: 0,
   });
 
   // improvements KD-3, AC-14.2, AC-09.3: the branch buttons hide exactly when the server would refuse the fork.
@@ -1657,6 +1986,42 @@ describe('stripAgents', () => {
   });
 });
 
+// chat-aui-model DC-3, AC-04.5, AC-05.4, AC-05.5: the nodes a launch call's row draws, by its `agentIds` in the feed's tree;
+// `none` is an agent the tree does not hold yet — the row is the call's «running» row.
+describe('launchNodesOf', () => {
+  const tree = [
+    agentNode({
+      agentId: 'deep',
+      name: 'Incident review',
+      children: [
+        agentNode({ agentId: 'sub-1', parentId: 'deep', name: 'Logs' }),
+        agentNode({ agentId: 'sub-2', parentId: 'deep', name: 'Logs' }),
+      ],
+    }),
+    agentNode({ agentId: 'item-1', name: 'Check' }),
+    agentNode({ agentId: 'item-2', name: 'Check' }),
+    agentNode({ agentId: 'item-3', name: 'Check' }),
+  ];
+
+  it.each([
+    [
+      'an agent deeper in the tree, the second of two runs of one agent',
+      ['sub-2'],
+      ['sub-2'],
+    ],
+    ['an agent not in the tree yet', ['late'], ['none']],
+    [
+      'a delegation of three items keeps their order',
+      ['item-3', 'item-1', 'item-2'],
+      ['item-3', 'item-1', 'item-2'],
+    ],
+  ] as const)('%s', (_, agentIds, expected) => {
+    expect(
+      launchNodesOf(tree, agentIds).map((node) => node?.agentId ?? 'none'),
+    ).toEqual(expected);
+  });
+});
+
 describe('newDividerSeq', () => {
   const schedule = { scheduleId: 's1', name: 'Summary', manual: false };
   const ownMessage = (seq: number) =>
@@ -1666,7 +2031,7 @@ describe('newDividerSeq', () => {
     range: { afterSeq: number; throughSeq: number },
   ) =>
     newDividerSeq(
-      toFeed(feedViewOf(conversationView({ entries })), null, []),
+      toFeed(feedViewOf(conversationView({ entries })), null, [], new Map()),
       range,
       null,
     );
@@ -1691,6 +2056,18 @@ describe('newDividerSeq', () => {
       ],
       range: { afterSeq: 0, throughSeq: 2 },
       expected: 1,
+    },
+    {
+      // chat-aui-model KD-1: a turn's message holds every entry of its turn.
+      name: 'before the turn whose unread entry lies inside it',
+      entries: [
+        task,
+        answer(2, [['c1', 'create_ticket']]),
+        result(3, 'c1', 'create_ticket', 'success'),
+        answer(4),
+      ],
+      range: { afterSeq: 2, throughSeq: 4 },
+      expected: 3,
     },
     {
       name: "none in the user's new conversation",
@@ -1824,12 +2201,15 @@ describe('a failed event carries the model of the failed call', () => {
       expected: { line: 'anthropic/claude-sonnet-5-5' },
     },
   ])('$name', ({ view, expected }) => {
-    const message = toFeed(view, null, []).find(
-      (candidate) => candidate.id === 'seq-2',
+    // The failure ends the turn the task opened: its error, or its last line.
+    const message = toFeed(view, null, [], new Map()).find(
+      (candidate) => candidate.id === 'turn-1',
     );
     const status = message?.status;
     const part =
-      typeof message?.content === 'string' ? undefined : message?.content?.[0];
+      message === undefined
+        ? undefined
+        : partsOf(message).find((each) => each.type === 'data-event');
     const line =
       part?.type === 'data-event'
         ? (part.data as EventPartData).model
@@ -1838,5 +2218,63 @@ describe('a failed event carries the model of the failed call', () => {
       ...(status?.type === 'incomplete' && { error: status.error }),
       ...(line !== undefined && { line }),
     }).toEqual(expected);
+  });
+});
+
+// chat-elements KD-4, Invariant 5, AC-14.3, AC-14.4. Catches: the live reasoning's duration lost when its stored step
+//   replaces the draft, or put under the wrong answer (an answer without reasoning, a later one), or a duration shown
+//   for a reasoning the feed never saw live.
+describe('reasoningTimesAfterRead', () => {
+  const draft = (over: Partial<Draft>): Draft => ({
+    text: '',
+    reasoning: 'Check',
+    textAt: null,
+    reasoningAt: 1_000,
+    ...over,
+  });
+  const answer = (seq: number, reasoning: string | null): HistoryEntry =>
+    historyEntry({ kind: 'model_answer', seq, content: { reasoning } });
+  const kept = new Map([[2, { startedAt: 10, completedAt: 20 }]]);
+
+  it.each([
+    {
+      name: 'reasoning then text: until the text, under the first new answer with reasoning',
+      draft: draft({ text: 'Found', textAt: 7_000 }),
+      added: [answer(5, null), answer(6, 'Check'), answer(7, 'Again')],
+      expected: [
+        [2, { startedAt: 10, completedAt: 20 }],
+        [6, { startedAt: 1_000, completedAt: 7_000 }],
+      ],
+    },
+    {
+      name: 'reasoning without text: until the read',
+      draft: draft({}),
+      added: [answer(5, 'Check')],
+      expected: [
+        [2, { startedAt: 10, completedAt: 20 }],
+        [5, { startedAt: 1_000, completedAt: 9_000 }],
+      ],
+    },
+    {
+      name: 'no reasoning seen live',
+      draft: draft({ reasoning: '', reasoningAt: null, text: 'Hi', textAt: 3 }),
+      added: [answer(5, 'Check')],
+      expected: [[2, { startedAt: 10, completedAt: 20 }]],
+    },
+    {
+      name: 'no new answer with reasoning',
+      draft: draft({}),
+      added: [answer(5, null)],
+      expected: [[2, { startedAt: 10, completedAt: 20 }]],
+    },
+  ])('$name', ({ draft: live, added, expected }) => {
+    expect([
+      ...reasoningTimesAfterRead({
+        times: kept,
+        draft: live,
+        added,
+        now: 9_000,
+      }),
+    ]).toEqual(expected);
   });
 });

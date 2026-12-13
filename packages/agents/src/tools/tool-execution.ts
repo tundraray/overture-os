@@ -14,7 +14,14 @@ import type {
 import type { McpElicitations } from '../mcp/mcp-elicitations';
 import type { McpFailureReason } from '../mcp/mcp-failure';
 import { sendToMcp } from '../mcp/mcp-send';
-import { type McpOutcome, scriptValueOf, toOutcome } from '../mcp/mcp-outcome';
+import {
+  answerParts,
+  type McpImage,
+  type McpLink,
+  type McpOutcome,
+  scriptValueOf,
+  toOutcome,
+} from '../mcp/mcp-outcome';
 import type { StoredToolResult } from '@overture-os/db';
 import type { SkillRead } from '../session/history-entries';
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
@@ -50,6 +57,10 @@ export type ToolExecution =
       readonly file?: FileSummary;
       /** The `ui://` widget the listing of a direct MCP call's tool named (chat-forms KD-5). */
       readonly resourceUri?: string;
+      /** The links of a direct MCP call's answer, masked; the tools step numbers them (chat-elements KD-1, KD-2). */
+      readonly links?: readonly McpLink[];
+      /** The images of a direct MCP call's answer; the closing in the step's commit saves them as files (chat-elements KD-3). */
+      readonly images?: readonly McpImage[];
     }
   | {
       readonly kind: 'refused';
@@ -114,6 +125,8 @@ export function callLog(
           outcome: execution.outcome,
           reason: execution.failureReason ?? null,
           resultChars: execution.text.length,
+          sources: execution.links?.length ?? 0,
+          images: execution.images?.length ?? 0,
         },
       };
     case 'refused':
@@ -242,7 +255,8 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
   /**
    * A direct call's answer for the model (tool-result-reading R-1, R-3, R-4): the text masked; a `success`
    * longer than `storeFromChars` becomes the wrapper, a `tool_error` is cut there; `success` and `empty`
-   * carry their full result for the step's commit.
+   * carry their full result for the step's commit. The answer's links and images go apart from the text and the full
+   * result (chat-elements KD-1, KD-3); the outcome is the whole answer's, so an answer of links only is a `success`.
    */
   async function directExecution(
     call: McpCall,
@@ -250,25 +264,32 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     logger: Logger,
   ): Promise<ToolExecution> {
     const { server, tool, readOnly, resourceUri } = call.tool.mcp;
-    const result = toOutcome(response, { server, readOnly });
+    const parts =
+      response.kind === 'result'
+        ? answerParts(response.result, maskSecrets)
+        : undefined;
+    const result = toOutcome(response, { server, readOnly }, parts?.shown);
     const done = {
       kind: 'done',
       outcome: result.outcome,
       ...(result.reason === undefined ? {} : { failureReason: result.reason }),
       ...(resourceUri === undefined ? {} : { resourceUri }),
     } as const;
-    if (response.kind !== 'result') return { ...done, text: result.text };
+    if (parts === undefined) return { ...done, text: result.text };
+    const { shown, links, images } = parts;
     const text = maskSecrets(result.text);
     const stored = (): StoredToolResult => ({
-      value: maskValue(scriptValueOf(response.result), maskSecrets),
+      value: maskValue(scriptValueOf(shown), maskSecrets),
       text,
     });
-    if (result.outcome === 'empty') return { ...done, text, stored: stored() };
+    const answered = { ...done, links, images } as const;
+    if (result.outcome === 'empty')
+      return { ...answered, text, stored: stored() };
     const settings = await resultSettings();
     if (result.outcome === 'tool_error')
-      return { ...done, text: cutText(text, settings.storeFromChars) };
+      return { ...answered, text: cutText(text, settings.storeFromChars) };
     if (text.length <= settings.storeFromChars)
-      return { ...done, text, stored: stored() };
+      return { ...answered, text, stored: stored() };
     logger.info('tool result wrapped', {
       callId: call.callId,
       server,
@@ -277,7 +298,7 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
       previewChars: settings.previewChars,
     });
     return {
-      ...done,
+      ...answered,
       text: wrapperText({
         callId: call.callId,
         text,

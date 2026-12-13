@@ -25,3 +25,19 @@ export function safeHref(url: string | undefined): string | undefined {
   }
   return RELATIVE.test(trimmed) ? trimmed : undefined;
 }
+
+/** A web page's link and the address shown for it, both from one parse of the URL. */
+export type WebPage = {
+  href: string;
+  /** Host and path, with no scheme, credentials, query or fragment: what the reader can trust (source-link.md, part 3). */
+  address: string;
+};
+
+/** `url` as a web page when it is an absolute `http:` or `https:` address; `null` for any other scheme or a non-URL. */
+export function webPageHref(url: string): WebPage | null {
+  const parsed = parse(url.trim());
+  return parsed !== undefined &&
+    (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+    ? { href: parsed.href, address: `${parsed.host}${parsed.pathname}` }
+    : null;
+}

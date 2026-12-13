@@ -35,6 +35,7 @@ const actions: ShellActions = {
   selectAdjacentTab: vi.fn(),
   reopenClosedTab: vi.fn(),
   importFromFile: vi.fn(),
+  findInConversation: vi.fn(),
 };
 
 function Harness({ services }: { services: ShellServices }) {

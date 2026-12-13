@@ -26,6 +26,12 @@ export type ShellActions = {
   selectAdjacentTab: (step: 1 | -1) => void;
   /** The palette in a conversation: the panel's last closed tab comes back. */
   reopenClosedTab: () => void;
+  /**
+   * Ctrl/⌘+F, the header button and the palette (chat-elements EL-10): opens the find bar over the open conversation,
+   * or puts focus in its field with the text selected while it is open. False off a conversation's screen, where the
+   * browser keeps its own find.
+   */
+  findInConversation: () => boolean;
   /** The button by "New chat" and the palette (HO-10): the file choice; the imported conversation then opens. */
   importFromFile: () => void;
 };

@@ -305,7 +305,12 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     toolCalls: 0,
     durationMs: 1000,
   },
-  model_answer: { text: 'Reply', toolCalls: [], reasoning: null },
+  model_answer: {
+    text: 'Reply',
+    toolCalls: [],
+    reasoning: null,
+    firstTokenAt: null,
+  },
   tool_result: {
     callId: 'c1',
     tool: 'search',
@@ -318,6 +323,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     startedAt: FIXTURE_TIME,
     finishedAt: fixtureTime(1),
     file: null,
+    sources: [],
   },
   event: { event: 'interrupted', reason: null, model: null },
 };
@@ -426,6 +432,9 @@ export function conversationView(
       retryable: false,
       compactable: false,
       waitReason: null,
+      contextTokens: null,
+      compactionThreshold: 180_000,
+      costUsd: 0,
     },
     entries: [],
     nextAfterSeq: null,

@@ -7,6 +7,7 @@ import {
   GitBranchIcon,
   MenuIcon,
   PanelRightIcon,
+  SearchIcon,
   SquarePenIcon,
   WorkflowIcon,
 } from 'lucide-react';
@@ -78,6 +79,8 @@ export type ChatHeaderViewProps = {
   showWorkspaceToggle?: boolean;
   /** The open conversation's actions before the panel button: a test run's "Open agent" and "Progress and outcome" (KD-6). */
   action?: ReactNode;
+  /** «Find in conversation» before the panel button (chat-elements EL-10); none without an open conversation. */
+  onFind?: () => void;
   /** The notification bell before «New chat», below 768 px only (attention-push AP-08). */
   bell?: ReactNode;
   /** An unseen "What's new" entry: the dot on "Menu", where the rail hides below 768 px (D-21). */
@@ -106,6 +109,7 @@ export function ChatHeaderView({
   heading,
   showWorkspaceToggle = true,
   action,
+  onFind,
   bell,
   hasNews = false,
 }: ChatHeaderViewProps) {
@@ -114,6 +118,7 @@ export function ChatHeaderView({
   const menuButtonProps = { [MENU_BUTTON_ATTRIBUTE]: '' };
   const sidebarShortcut = useShortcutLabel('toggle-sidebar');
   const newChatShortcut = useShortcutLabel('new-chat');
+  const findShortcut = useShortcutLabel('find-in-conversation');
 
   return (
     <header
@@ -145,6 +150,20 @@ export function ChatHeaderView({
       </WithTooltip>
       {heading ?? <PageTitle title={title} />}
       {action}
+      {onFind !== undefined && (
+        <WithTooltip label={t('find.openTooltip', { shortcut: findShortcut })}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className={ICON_BUTTON}
+            aria-label={t('find.open')}
+            aria-keyshortcuts="Control+F Meta+F"
+            onClick={onFind}
+          >
+            <SearchIcon aria-hidden />
+          </Button>
+        </WithTooltip>
+      )}
       {showWorkspaceToggle && (
         <Button
           variant="ghost"
@@ -247,7 +266,8 @@ export function ChatHeader({
   workspaceOpen,
   onToggleWorkspace,
 }: ChatHeaderProps) {
-  const { newChat } = useShellActions();
+  const { newChat, findInConversation } = useShellActions();
+  const { mainRemoteId } = useMainViewState();
   const hasNews = useHasNews();
   const t = useTranslations('shell.page');
   const tChat = useTranslations('chat');
@@ -309,6 +329,13 @@ export function ChatHeader({
             )}
           </>
         )
+      }
+      onFind={
+        route.kind === 'chat' && mainRemoteId !== undefined
+          ? () => {
+              findInConversation();
+            }
+          : undefined
       }
       showWorkspaceToggle={route.kind === 'chat' && run === null}
       workspaceOpen={workspaceOpen}

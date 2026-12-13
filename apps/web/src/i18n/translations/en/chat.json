@@ -227,6 +227,11 @@
       "sendBlocked": "Remove the file that failed to upload",
       "drop": "Drop to attach",
       "dropHint": "Up to {max} MB per file"
+    },
+    "quota": {
+      "left": "{model} quota: {remaining} of {quota} left until {date}.",
+      "usedUp": "{model} quota is used up until {date}.",
+      "chooseModel": "Choose another model"
     }
   },
   "replying": "Assistant is replying…",
@@ -238,7 +243,12 @@
   },
   "activity": {
     "working": "Working",
-    "worked": "Worked for {duration}"
+    "worked": "Worked for {duration}",
+    "failed": "{count} failed",
+    "workingStep": "Working · {step}",
+    "thought": "Thought for {duration}",
+    "failedAfter": "Failed after {duration}",
+    "stoppedAfter": "Stopped after {duration}"
   },
   "reasoning": "Reasoning",
   "reasoningWithDuration": "Reasoning ({seconds} s)",
@@ -285,7 +295,8 @@
         "stopped": "Stopped",
         "not_run": "Not run"
       }
-    }
+    },
+    "sources": "Sources"
   },
   "files": {
     "download": "Download “{name}”, {size}",
@@ -298,7 +309,10 @@
       "name": "File “{name}”",
       "opening": "Opening file…",
       "truncated": "Showing the first 200 KB of {size}. Download the file to read all of it.",
-      "text": "Text of “{name}”"
+      "text": "Text of “{name}”",
+      "enlarge": "Enlarge",
+      "enlargeLabel": "Enlarge “{name}”",
+      "imageFailed": "Image didn't load"
     },
     "card": {
       "download": "Download",
@@ -363,7 +377,6 @@
   "compactCard": {
     "open": "Open",
     "openLabel": "Open “{name}” in panel",
-    "writing": "Writing",
     "documentDeleted": "Document deleted",
     "proposal": "Suggestion awaits your decision"
   },
@@ -448,5 +461,44 @@
       "warning": "Warning",
       "error": "Failed"
     }
+  },
+  "source": {
+    "label": "Source {number}: {title}",
+    "newTab": "opens in a new tab",
+    "notWeb": "This address can't be opened from the conversation"
+  },
+  "meter": {
+    "label": "History {percent}% of the way to compaction, conversation cost {cost}",
+    "labelEmpty": "History empty, conversation cost {cost}",
+    "labelCompacted": "History compacted, conversation cost {cost}",
+    "title": "This conversation",
+    "history": "History",
+    "historyValue": "{tokens, number} of {threshold, plural, one {# token} other {# tokens}}",
+    "thresholdHint": "At {threshold, plural, one {# token} other {# tokens}} the agent compacts the history itself and keeps working",
+    "soon": "History will be compacted soon",
+    "empty": "History is empty — the agent hasn't answered yet",
+    "compacted": "History compacted — fill shows after the next answer",
+    "cost": "Cost",
+    "costScope": "All agents of the conversation since it began"
+  },
+  "continue": {
+    "button": "Continue",
+    "message": "Continue"
+  },
+  "turnTime": {
+    "full": "Started in {firstToken} · done in {total}",
+    "total": "Done in {total}"
+  },
+  "planCard": {
+    "progressNow": "{done} of {total} done · now: {subject}",
+    "progress": "{done} of {total} done",
+    "more": "and {count} more",
+    "empty": "No tasks",
+    "failed": "Plan didn't load"
+  },
+  "artifactCard": {
+    "meta": "Document · v{version} · {time}",
+    "writing": "Writing…",
+    "chars": "{count, plural, one {# character} other {# characters}}"
   }
 }

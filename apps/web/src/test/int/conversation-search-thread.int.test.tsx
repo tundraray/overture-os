@@ -21,6 +21,7 @@ import {
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  agentNode,
   agentPageView,
   conversationMatch,
   conversationView,
@@ -36,18 +37,26 @@ const API = 'http://api.test';
 
 const thread = threadSummary({ id: 't-1', title: 'Payment failures' });
 
-/** A done call of the model answer at `seq`. */
+/** A done call of the model answer at `seq`; a launch call names the agents it started. */
 const answerWithCall = (
   seq: number,
   text: string,
   call: { callId: string; tool: string; server: string | null },
+  agentIds?: [string, ...string[]],
 ) =>
   historyEntry({
     kind: 'model_answer',
     seq,
     content: {
       text,
-      toolCalls: [{ ...call, args: { query: 'payment' }, state: 'done' }],
+      toolCalls: [
+        {
+          ...call,
+          args: { query: 'payment' },
+          state: 'done',
+          ...(agentIds === undefined ? {} : { agentIds }),
+        },
+      ],
     },
   });
 
@@ -66,7 +75,7 @@ const AGENT_CALL = { callId: 'c-agent', tool: START_AGENT_TOOL, server: null };
 
 /**
  * The conversation over two windows of history: seq 2 calls a tool, drawn as its own call row; seq 6 starts a
- * sub-agent and is drawn as its card, not as a call block.
+ * sub-agent and is drawn as an item of its subagent block, not as a call block (chat-aui-model KD-3).
  */
 const FIRST_PAGE = [
   historyEntry({
@@ -91,7 +100,7 @@ const SECOND_PAGE = [
     seq: 5,
     content: { text: 'Check the gateway' },
   }),
-  answerWithCall(6, 'Starting the analysis.', AGENT_CALL),
+  answerWithCall(6, 'Starting the analysis.', AGENT_CALL, ['a2']),
   resultOf(7, AGENT_CALL),
   historyEntry({
     kind: 'model_answer',
@@ -103,6 +112,15 @@ const SECOND_PAGE = [
 /** The history route answers windows of this many entries: the first read holds only the second page. */
 const WINDOW = 4;
 const HISTORY = [...FIRST_PAGE, ...SECOND_PAGE];
+
+/** The sub-agent seq 6 started: the conversation's tree holds it, so its call is an item of the subagent block. */
+const AGENTS = [
+  agentNode({
+    agentId: 'a2',
+    description: 'Gateway analysis',
+    status: 'completed',
+  }),
+];
 
 const SUB_AGENT_CALL = { callId: 'c-sub', tool: 'search', server: 'logs' };
 
@@ -162,6 +180,7 @@ describe('Thread: the target of an opened match (UC-3)', () => {
             conversationView({
               thread,
               entries: HISTORY.filter((entry) => entry.seq > Number(afterSeq)),
+              agents: AGENTS,
               seenThroughSeq: 8,
             }),
           );
@@ -176,6 +195,7 @@ describe('Thread: the target of an opened match (UC-3)', () => {
             thread,
             entries,
             hasOlder: entries.length < older.length,
+            agents: AGENTS,
             seenThroughSeq: 8,
           }),
         );
@@ -222,10 +242,11 @@ describe('Thread: the target of an opened match (UC-3)', () => {
     // Act (row 1): an old message of the first history page
     await openMatch(0, '/chat/t-1');
 
-    // Assert (row 1): the answer of seq 4 is scrolled to, marked and focused, with the second page in too
+    // Assert (row 1): the answer of seq 4 — the final text of its turn's message — is scrolled to, marked and focused, with
+    // the second page in too
     const answer = (
       await screen.findByText('The logs show a payment-service timeout.')
-    ).closest('[data-role="assistant"]');
+    ).closest('[data-seq="4"]');
     await waitFor(() => expect(answer).toHaveFocus());
     expect(screen.getByText('Done.')).toBeInTheDocument();
     expect(markedElements()).toEqual([answer]);
@@ -268,11 +289,10 @@ describe('Thread: the target of an opened match (UC-3)', () => {
         .some((link) => link.getAttribute('href') === '/chat/t-1'),
     ).toBe(true);
 
-    // Act (row 3): the start of a sub-agent, which the conversation draws as its card
+    // Act (row 3): the start of a sub-agent, which the conversation draws in its subagent block
     await openMatch(3, '/chat/t-1');
 
-    // Assert (row 3): the conversation is open as usual, nothing is marked or scrolled, the previous mark is gone; the
-    // turn's earlier text «Starting the analysis.» is commentary above its later answer
+    // Assert (row 3): the conversation is open as usual, nothing is marked or scrolled, the previous mark is gone
     expect(await screen.findByText('Done.')).toBeInTheDocument();
     // Gives the feed the frames in which it would look for the target.
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -282,10 +302,10 @@ describe('Thread: the target of an opened match (UC-3)', () => {
     ).toBeNull();
     expect(scrolled.mock.contexts).toEqual([answer, task, block]);
 
-    // Act (row 4): an earlier answer of a turn, drawn as commentary in the turn's joined message
+    // Act (row 4): an earlier answer of a turn, an intermediate text in the turn's collapsed chain
     await openMatch(4, '/chat/t-1');
 
-    // Assert (row 4): the commentary itself, not its message, is marked and focused
+    // Assert (row 4): the chain opens and the text itself, not its message, is marked and focused
     const commentary = (await screen.findByText('Checking the logs.')).closest(
       '[data-seq="2"]',
     );

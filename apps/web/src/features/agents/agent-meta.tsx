@@ -4,7 +4,10 @@ import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AgentPageView, RunOrigin } from '@overture-os/contracts';
 import { AgentStatus, agentStatusView } from '@/components/agent-status';
-import { ChangedAfterRun, runRecord } from '@/features/chat/cards/run-card';
+import {
+  ChangedAfterRun,
+  runRecord,
+} from '@/features/chat/cards/launch-context';
 import { RecordLabel, useLiveRecord } from '@/features/library/record-label';
 import { formatModel } from '@/lib/agent-format';
 import { builtinName } from '@/i18n/builtin-name';

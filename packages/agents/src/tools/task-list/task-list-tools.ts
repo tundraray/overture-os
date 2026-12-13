@@ -1,6 +1,12 @@
 import type { ConversationTasksRepository, SessionTask } from '@overture-os/db';
 import type { Logger } from '@overture-os/common';
-import { SessionTaskStatusSchema } from '@overture-os/contracts';
+import {
+  SessionTaskStatusSchema,
+  TASK_CREATE_TOOL,
+  TASK_GET_TOOL,
+  TASK_LIST_TOOL,
+  TASK_UPDATE_TOOL,
+} from '@overture-os/contracts';
 import { z } from 'zod';
 
 import { descriptionLine } from '../../start/chat-listing';
@@ -13,19 +19,6 @@ import {
   type TaskUpdateArgs,
 } from './task-list-rules';
 import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
-
-export const TASK_CREATE_TOOL = 'task_create';
-const TASK_UPDATE_TOOL = 'task_update';
-const TASK_GET_TOOL = 'task_get';
-const TASK_LIST_TOOL = 'task_list';
-
-/** The four task-list tools every agent declares (design-task-list.md KD-2). */
-export const TASK_LIST_TOOLS = [
-  TASK_CREATE_TOOL,
-  TASK_UPDATE_TOOL,
-  TASK_GET_TOOL,
-  TASK_LIST_TOOL,
-] as const;
 
 /** Field limits of the tools contract. */
 const SUBJECT_MAX_LENGTH = 200;

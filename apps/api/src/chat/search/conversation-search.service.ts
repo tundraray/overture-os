@@ -72,11 +72,12 @@ export class ConversationSearchService {
 
   /**
    * A malformed cursor → 400 `INVALID_CURSOR`; the owner is always the session's (KD-4). `archived` keeps only the
-   * places of archived conversations, in the strict and the loose query alike (history-organisation KD-3).
+   * places of archived conversations and `threadId` the places of that one conversation, in the strict and the loose
+   * query alike (history-organisation KD-3, chat-elements KD-6); the cursor does not carry the conversation.
    */
   async search(
     ownerId: string,
-    { q, cursor, archived }: ConversationSearchQuery,
+    { q, cursor, archived, threadId }: ConversationSearchQuery,
   ): Promise<ConversationSearchResponse> {
     const position =
       cursor === undefined
@@ -91,6 +92,7 @@ export class ConversationSearchService {
       limit: SEARCH_PAGE_SIZE,
       loose: position?.l === true,
       archived: archived === 'true',
+      threadId,
     };
     let rows = await this.rows.search(input);
     let loose = input.loose;

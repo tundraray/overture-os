@@ -1,6 +1,5 @@
 'use client';
 
-import { INTERNAL } from '@assistant-ui/react';
 import type {
   CodeHeaderProps,
   MarkdownTextPrimitiveProps,
@@ -24,7 +23,10 @@ import {
 } from 'react';
 
 import { StatusGlyph } from '@/components/agent-status';
-import { PlainCodeBlock } from '@/features/chat/content/markdown-text';
+import {
+  PlainCodeBlock,
+  useMarkdownWriting,
+} from '@/features/chat/content/markdown-text';
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 import { ReportFence } from '@/features/chat/presentation/report-fence';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -400,9 +402,7 @@ const InlineVisualization: FC<SyntaxHighlighterProps> = ({
   code,
 }) => {
   const { closed, offsets } = useFenceInText(node);
-  const running = INTERNAL.useSmoothStatus(
-    (status) => status.type === 'running',
-  );
+  const running = useMarkdownWriting();
   const writing = !closed && running;
 
   if (!writing && (!closed || code.trim() === '')) {

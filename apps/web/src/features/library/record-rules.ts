@@ -93,16 +93,13 @@ export type RecipientNote = { plugin: string; lead: string };
 
 /**
  * The note to the recipient (plugins AC-25.2) on a plugin, or a plugin's record, that the viewer does not lead (no
- * `canEdit`) and that is in the live list. The lead
- * is the author; an owner whose right to lead plugins was taken reads it as a recipient. The record
- * page shows it always (`firstRun` defaults to `true`); a run card passes its agent's `firstRun`.
+ * `canEdit`) and that is in the live list. The lead is the author; an owner whose right to lead plugins was taken
+ * reads it as a recipient.
  */
 export function recipientNote(
   live: LiveRecord<'kind' | 'name' | 'canEdit' | 'author' | 'plugin'>,
-  firstRun = true,
 ): RecipientNote | null {
-  if (!firstRun || live == null || live.canEdit || live.author === null)
-    return null;
+  if (live == null || live.canEdit || live.author === null) return null;
   const plugin = live.kind === 'plugin' ? live.name : live.plugin?.name;
   return plugin === undefined ? null : { plugin, lead: live.author.name };
 }

@@ -75,6 +75,7 @@ export type {
 export { ControlOperations } from './operations/control-operations';
 export { agentTask } from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';
+export { compactionThreshold } from './agent/rules/compaction-rules';
 export {
   type ConversationExport,
   ConversationOperations,

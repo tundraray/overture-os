@@ -5,6 +5,7 @@ import {
   exceedsFileLimit,
   FileNameSchema,
   savedFileMediaType,
+  signedFileName,
   uploadedFileType,
 } from './file-rules';
 
@@ -126,6 +127,18 @@ describe('savedFileMediaType reads the extension of an agent file', () => {
     ['no-extension', 'text/plain'],
   ])('%s -> %s', (name, mediaType) => {
     expect(savedFileMediaType(name)).toBe(mediaType);
+  });
+});
+
+// chat-elements KD-3, NFR-02: an image an MCP call brought is named by its signature, never by the type the server
+// named; bytes with no known signature get no extension.
+describe('signedFileName extends a name by the signature of the bytes', () => {
+  it.each([
+    ['PNG', PNG, 'find_runbooks image 1.png'],
+    ['JPEG', JPEG, 'find_runbooks image 1.jpg'],
+    ['unknown bytes', bytes(0x00, 0x01), 'find_runbooks image 1'],
+  ])('%s', (_row, content, name) => {
+    expect(signedFileName('find_runbooks image 1', content)).toBe(name);
   });
 });
 

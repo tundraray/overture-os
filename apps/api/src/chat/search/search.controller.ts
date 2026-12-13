@@ -27,11 +27,12 @@ export class SearchController {
     validFields(
       ConversationSearchQuerySchema,
       query,
-      ({ q, cursor, archived }) => ({
+      ({ q, cursor, archived, threadId }) => ({
         queryLength: q.length,
         wordCount: q.split(/\s+/).length,
         hasCursor: cursor !== undefined,
         archived: archived === 'true',
+        threadId: threadId ?? null,
       }),
     ),
   )

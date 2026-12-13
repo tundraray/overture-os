@@ -15,7 +15,11 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
 import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
-import { feedSeqOf, type FeedView } from '@/features/chat/feed/to-feed';
+import {
+  feedSeqOf,
+  messageSeqsOf,
+  type FeedView,
+} from '@/features/chat/feed/to-feed';
 import { isMobileViewport } from '@/hooks/use-mobile';
 import { logger } from '@/lib/logger';
 import type { FeedTarget } from '@/features/chat/feed/feed-target-store';
@@ -31,14 +35,26 @@ const SearchMarkContext = createContext<SearchMark | null>(null);
 /** Hands the feed's mark to its messages and tool-call blocks; null — nothing is marked. */
 export const SearchMarkProvider = SearchMarkContext.Provider;
 
-/** The scroll margin that keeps an element `alignInUpperThird` scrolls to in the feed's upper third. */
-export const UPPER_THIRD_CLASS = 'scroll-mt-16';
+/**
+ * The scroll margin that keeps an element `alignInUpperThird` scrolls to in the feed's upper third: 96 px, clear of
+ * the find bar over the feed (8 px down, up to about 80 px tall with its snippet line).
+ */
+export const UPPER_THIRD_CLASS = 'scroll-mt-24';
 
 /**
  * search-result.md, the match target: `--muted` across the element and a 2 px `--ring` bar on the left, static
- * (no transition).
+ * (no transition). The bar stands 6 px out of the element's left edge, the gap in `--muted`, so it covers no text
+ * and moves nothing; a message root holding a marked element drops its paint containment for it
+ * (`SEARCH_MARK_ROOT_CLASS`).
  */
-export const SEARCH_MARK_CLASS = `${UPPER_THIRD_CLASS} data-search-target:bg-muted data-search-target:shadow-[inset_2px_0_0_0_var(--color-ring)]`;
+export const SEARCH_MARK_CLASS = `${UPPER_THIRD_CLASS} data-search-target:bg-muted data-search-target:shadow-[-6px_0_0_0_var(--color-muted),-8px_0_0_0_var(--color-ring)]`;
+
+/**
+ * On a message root with `content-visibility: auto`: its paint containment would clip the bar of a marked element
+ * inside it. A marked element is on screen, so the root loses nothing by drawing without it then.
+ */
+export const SEARCH_MARK_ROOT_CLASS =
+  'has-data-[search-target]:[content-visibility:visible]';
 
 /**
  * A user's message: a band across it would hide its tinted bubble. The bubble takes a 2 px
@@ -65,9 +81,13 @@ export function useMessageMarkProps() {
   };
 }
 
-/** The props of an earlier answer's text inside a joined message: its own `data-seq` and the mark when it is the target. */
-export function useSeqMarkProps(seq: number) {
+/**
+ * The props of a text inside a turn's message: its own `data-seq` and the mark when it is the target; none for a text
+ * without an entry (the draft's).
+ */
+export function useSeqMarkProps(seq: number | null) {
   const mark = useContext(SearchMarkContext);
+  if (seq === null) return {};
   return { 'data-seq': seq, ...markedProps(mark?.seq === seq) };
 }
 
@@ -113,11 +133,11 @@ function selectorOf(mark: SearchMark): string | null {
   return null;
 }
 
-/** The lowest `seq` among the drawn feed messages; null while none draws an entry. */
+/** The lowest `seq` among the drawn feed messages, a turn's message included; null while none draws an entry. */
 const firstDrawnSeq = (s: AssistantState): number | null => {
   for (const message of s.thread.messages) {
-    const seq = feedSeqOf(message.id);
-    if (seq !== null) return seq;
+    const [seq] = messageSeqsOf(message);
+    if (seq !== undefined) return seq;
   }
   return null;
 };
@@ -251,9 +271,12 @@ export function useFeedSearchMark(
     }
     const feed = containerRef.current;
     if (feed === null) return;
-    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed (DC-13).
-    if (applied.target.opener.kind !== 'outline' || isMobileViewport())
-      element.focus({ preventScroll: true });
+    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed (DC-13). The
+    // find bar keeps focus in its field on every step (conversation-find.md, Accessibility).
+    const { kind } = applied.target.opener;
+    const keepsFocus =
+      kind === 'find' || (kind === 'outline' && !isMobileViewport());
+    if (!keepsFocus) element.focus({ preventScroll: true });
     return alignInUpperThird(element, feed);
   }, [applied, containerRef]);
 

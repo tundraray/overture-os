@@ -41,7 +41,7 @@ type StatusLook = { Icon: LucideIcon; tone: string };
  * What the status component shows for an agent: one of the six statuses, or «Queued» — a working agent waiting for a
  * place under the running-agents limit (turn-context KD-5). Not a seventh status: the contract's enum stays as is.
  */
-type AgentStatusView = AgentStatusValue | 'queued';
+export type AgentStatusView = AgentStatusValue | 'queued';
 
 /** The one way to «Queued» (turn-context Invariant 3): `working` with `agent_limit`; every other pair shows its status. */
 export function agentStatusView(agent: {
@@ -175,7 +175,11 @@ type AgentStatusBaseProps = { status: AgentStatusView; className?: string };
 
 export type AgentStatusProps =
   | (AgentStatusBaseProps & { variant: 'label' })
-  | (AgentStatusBaseProps & { variant: 'icon' })
+  | (AgentStatusBaseProps & {
+      variant: 'icon';
+      /** Text the hint adds after the label below 480 px, where its row has no room for it (agent-run-card.md: the model). */
+      narrowHint?: string;
+    })
   | (AgentStatusBaseProps & {
       variant: 'event';
       /** The MC-14 event text, without the time. */
@@ -203,6 +207,7 @@ export function AgentStatus(props: AgentStatusProps) {
         variant={props.variant}
         look={look}
         label={label}
+        narrowHint={props.variant === 'icon' ? props.narrowHint : undefined}
         status={status}
         spinning={status === 'working'}
         className={className}
@@ -411,6 +416,7 @@ type StatusViewProps = {
   variant: 'label' | 'icon';
   look: StatusLook;
   label: string;
+  narrowHint?: string;
   status: string;
   spinning: boolean;
   className?: string;
@@ -424,6 +430,7 @@ function StatusView({
   variant,
   look,
   label,
+  narrowHint,
   status,
   spinning,
   className,
@@ -447,7 +454,12 @@ function StatusView({
         >
           {glyph}
         </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
+        <TooltipContent>
+          {label}
+          {narrowHint !== undefined && (
+            <span className="min-[30rem]:hidden"> · {narrowHint}</span>
+          )}
+        </TooltipContent>
       </Tooltip>
     );
   }

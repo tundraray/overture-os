@@ -53,6 +53,7 @@ const answer = (seq: number, text: string, closes = false): HistoryEntry => ({
     toolCalls: closes
       ? [{ callId: `c${seq}`, tool: 'task_update', server: null, args: {} }]
       : [],
+    firstTokenAt: null,
   },
 });
 

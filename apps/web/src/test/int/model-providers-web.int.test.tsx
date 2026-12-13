@@ -1306,6 +1306,9 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
           retryable: false,
           compactable: false,
           waitReason: null,
+          contextTokens: null,
+          compactionThreshold: 180_000,
+          costUsd: 0,
         },
         entries,
       });

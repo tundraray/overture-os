@@ -6,7 +6,9 @@ import { testFormatter, testTranslator } from '@/test/intl';
 // Intl separates a Russian amount and its currency sign with U+00A0.
 import {
   quotaFailureText,
+  quotaResetDay,
   quotaRowOf,
+  quotaWarningOf,
   refusalText,
   replyFailureText,
 } from '@/features/account/access-texts';
@@ -209,5 +211,74 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
     expect(quotaRowOf(models, 'anthropic/claude-sonnet-5-5', at)).toEqual(
       expected,
     );
+  });
+
+  // chat-elements AC-08.1, AC-08.4: the composer's quota line shows from a tenth of the quota left down, and used up.
+  it.each([
+    {
+      name: 'a tenth left',
+      remainingUsd: 2,
+      exhausted: false,
+      quotaUsd: 20,
+      expected: 'low',
+    },
+    {
+      name: 'less than a tenth left',
+      remainingUsd: 1.2,
+      exhausted: false,
+      quotaUsd: 20,
+      expected: 'low',
+    },
+    {
+      name: 'more than a tenth left',
+      remainingUsd: 2.01,
+      exhausted: false,
+      quotaUsd: 20,
+      expected: null,
+    },
+    {
+      name: 'used up',
+      remainingUsd: 0,
+      exhausted: true,
+      quotaUsd: 20,
+      expected: 'usedUp',
+    },
+    {
+      name: 'no limit',
+      remainingUsd: null,
+      exhausted: false,
+      quotaUsd: null,
+      expected: null,
+    },
+  ])(
+    'quotaWarningOf: $name',
+    ({ remainingUsd, exhausted, quotaUsd, expected }) => {
+      expect(
+        quotaWarningOf({
+          ...SONNET,
+          spentUsd: 18,
+          remainingUsd,
+          exhausted,
+          quotaUsd,
+        }),
+      ).toBe(expected);
+    },
+  );
+
+  // AC-08.3: the quota resets on the first of the next month by UTC, whatever the viewer's local day is.
+  it.each([
+    {
+      name: 'mid-December',
+      now: '2026-12-15T12:00:00Z',
+      expected: '2027-01-01',
+    },
+    {
+      // Already December in the test time zone (Europe/Berlin), still November by UTC.
+      name: 'the last half hour of a UTC month',
+      now: '2026-11-30T23:30:00Z',
+      expected: '2026-12-01',
+    },
+  ])('quotaResetDay: $name', ({ now, expected }) => {
+    expect(quotaResetDay(new Date(now))).toBe(expected);
   });
 });

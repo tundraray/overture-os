@@ -9,7 +9,10 @@ import {
   type ChatRecordTool,
   type ChipRecord,
 } from '@overture-os/contracts';
-import { useCardThread, useRecordNamed } from '@/features/chat/cards/run-card';
+import {
+  useCardThread,
+  useRecordNamed,
+} from '@/features/chat/cards/launch-context';
 import { useLiveRecord } from '@/features/library/record-label';
 import { canUseInChat } from '@/features/library/record-rules';
 import { useInChat } from '@/features/library/use-in-chat';

@@ -40,3 +40,5 @@
 - [attention-push/design-server.md](../../features/attention-push/design-server.md) — правило уровня уведомлений `levelAllows` в `contracts` для вкладки и push (KD-5)
 - [tracker-extras/design-server.md](../../features/tracker-extras/design-server.md) — текст задачи чата с приоритетом, сроком, метками, родителем и подзадачами для стартового сообщения и снимка упоминания (KD-5)
 - [context-compaction/design-core.md](../../features/context-compaction/design-core.md) — выбор работы шага, граница хвоста и разбор сводки по заголовкам (KD-1, KD-4, KD-5)
+- [chat-elements/design-api.md](../../features/chat-elements/design-api.md) — правило конца хода `endsTurn` в `contracts` для нумерации источников шага инструментов (KD-2); порог сжатия `compactionThreshold` для вида беседы (KD-5)
+- [chat-elements/design-web.md](../../features/chat-elements/design-web.md) — `endsTurn` из `contracts` для карты источников ленты (KD-1); изменённые места и сборка текста предложения в `line-diff.ts` (KD-6)

@@ -160,6 +160,7 @@ const answer = {
   content: {
     text: '',
     toolCalls: [{ callId: 'c1', tool: 'run_code', server: null, args: {} }],
+    firstTokenAt: null,
   },
 };
 const record = (seq: number, kind: string, content: object) => ({

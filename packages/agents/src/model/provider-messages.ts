@@ -138,11 +138,32 @@ export function resultText(
     : cutText(text, previewChars);
 }
 
+/**
+ * A result's text and its source lines, `[n] title — address` (chat-elements KD-1): the lines go after the text, so
+ * a cut by the compaction rule never drops them.
+ */
+function withSourceLines(
+  text: string,
+  sources: HistoryContent<'tool_result'>['sources'],
+): string {
+  return [
+    text,
+    ...sources.map(
+      (source) => `[${source.number}] ${source.title} — ${source.url}`,
+    ),
+  ]
+    .filter((part) => part !== '')
+    .join('\n');
+}
+
 function toolResultOf(
   result: HistoryContent<'tool_result'>,
   previewChars: number | undefined,
 ): AgentToolResult {
-  const text = resultText(result.text ?? '', previewChars);
+  const text = withSourceLines(
+    resultText(result.text ?? '', previewChars),
+    result.sources,
+  );
   const data =
     result.outcome === 'success'
       ? text

@@ -1,13 +1,23 @@
 import { diffLines } from 'diff';
 
-/** One line of the compared text with its sign (text-diff.md, parts 4–6). */
-export type DiffLine = { kind: 'same' | 'added' | 'removed'; text: string };
+/**
+ * One line of the compared text with its sign (text-diff.md, parts 4–6). A changed line carries its place: the number,
+ * from 0, of the run of «+» and «−» lines between unchanged ones it belongs to (part 9).
+ */
+export type DiffLine =
+  | { kind: 'same'; text: string }
+  | { kind: 'added' | 'removed'; text: string; place: number };
 
 /** A line, or an unchanged run folded in place (text-diff.md, part 7). */
 export type DiffRow = DiffLine | { kind: 'folded'; lines: string[] };
 
-/** The compared lines and the summary «+{added} −{removed}»; no rows when nothing changed. */
-export type LineDiff = { rows: DiffRow[]; added: number; removed: number };
+/** The compared lines, the summary «+{added} −{removed}» and the number of changed places. */
+export type LineDiff = {
+  rows: DiffRow[];
+  added: number;
+  removed: number;
+  places: number;
+};
 
 /** An unchanged run longer than this folds (text-diff.md). */
 const LONGEST_OPEN_RUN = 7;
@@ -27,12 +37,19 @@ const terminated = (text: string): string => (text === '' ? '' : `${text}\n`);
 
 function signedLines(before: string, after: string): DiffLine[] | undefined {
   const changes = diffLines(terminated(before), terminated(after), DIFF_LIMITS);
-  return changes?.flatMap((change) => {
-    const kind = change.added ? 'added' : change.removed ? 'removed' : 'same';
-    return change.value
-      .slice(0, -1)
-      .split('\n')
-      .map((text) => ({ kind, text }));
+  if (changes === undefined) return undefined;
+  let place = -1;
+  let previousSame = true;
+  return changes.flatMap<DiffLine>((change) => {
+    const texts = change.value.slice(0, -1).split('\n');
+    if (!change.added && !change.removed) {
+      previousSame = true;
+      return texts.map((text) => ({ kind: 'same' as const, text }));
+    }
+    if (previousSame) place += 1;
+    previousSame = false;
+    const kind = change.added ? ('added' as const) : ('removed' as const);
+    return texts.map((text) => ({ kind, text, place }));
   });
 }
 
@@ -49,7 +66,8 @@ export function diffTextLines(
   if (signed === undefined) return undefined;
   const added = signed.filter((line) => line.kind === 'added').length;
   const removed = signed.filter((line) => line.kind === 'removed').length;
-  if (added + removed === 0) return { rows: [], added, removed };
+  const last = signed.findLast((line) => line.kind !== 'same');
+  const places = last === undefined ? 0 : last.place + 1;
 
   const rows: DiffRow[] = [];
   let start = 0;
@@ -77,5 +95,18 @@ export function diffTextLines(
     }
     start = end;
   }
-  return { rows, added, removed };
+  return { rows, added, removed, places };
+}
+
+/**
+ * The opened text with the kept places applied (KD-6, Invariant 3): unchanged lines as they are, folded ones included,
+ * a kept place its «+» lines, a dropped one its «−» lines. All kept — the second text; none — the first.
+ */
+export function keptText(diff: LineDiff, kept: ReadonlySet<number>): string {
+  const texts = diff.rows.flatMap((row) => {
+    if (row.kind === 'folded') return row.lines;
+    if (row.kind === 'same') return [row.text];
+    return kept.has(row.place) === (row.kind === 'added') ? [row.text] : [];
+  });
+  return texts.join('\n');
 }

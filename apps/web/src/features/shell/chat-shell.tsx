@@ -33,7 +33,6 @@ import { redirectToLogin } from '@/features/auth/session-redirect';
 import {
   FeedProvider,
   useFeedSelector,
-  useFeedStoreSelector,
 } from '@/features/chat/feed/feed-context';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { useThreadDocuments } from '@/features/chat/cards/notepad-document';
@@ -50,6 +49,7 @@ import { Announcer } from '@/components/announcer';
 import { AppSidebar } from './app-sidebar';
 import { ChatHeader } from './chat-header';
 import { ChatRuntimeProvider } from './chat-runtime-provider';
+import { ConversationFind } from './conversation-find';
 import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
 import { MainView } from './main-view';
@@ -61,12 +61,8 @@ import { PanelTabs } from './workspace/panel-tabs';
 import { CommandPalette } from './palette/command-palette';
 import { ShortcutsDialog } from './palette/shortcut-keys';
 import { Tour } from './tour';
-import {
-  selectFocus,
-  selectRun,
-  useChatTasks,
-  type ChatTasks,
-} from './workspace/schema-panel';
+import { selectFocus, selectRun, useChatTasks } from './workspace/schema-panel';
+import { ChatTasksContext, type ChatTasks } from '@/lib/shell/chat-tasks';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ThemeSync } from './theme-sync';
 import { TimeZoneSync } from './time-zone-sync';
@@ -180,13 +176,8 @@ function ShellMain({ children }: { children: ReactNode }) {
   const sidebarOpenRef = useRef(sidebarOpen);
   const sidebarFoldedRef = useRef(false);
   const feed = useConversationFeed();
-  // A test run's or a training's own conversation: no "Plan" (KD-6).
-  const runRoot = useFeedStoreSelector(
-    feed,
-    (state) => state.view?.training?.isRoot === true,
-    false,
-  );
-  const chatTasks = useChatTasks(workspaceAllowed && !runRoot ? feed : null);
+  // Every conversation's plan cards read its list; the tab «Plan» is left out of a run's conversation (KD-6).
+  const chatTasks = useChatTasks(workspaceAllowed ? feed : null);
 
   // The panel follows the conversation on screen: its saved tabs come back (feed-widgets KD-3, Flow 1).
   const { mainRemoteId } = useMainViewState();
@@ -307,8 +298,17 @@ function ShellMain({ children }: { children: ReactNode }) {
                 />
                 <ConnectionBar live={live} />
               </PageTop>
+              {/* EL-10: the find bar's anchor right under the header, so the bar does not scroll with the feed. */}
+              {route.kind === 'chat' && (
+                <div className="@container relative h-0 shrink-0">
+                  <ConversationFind />
+                </div>
+              )}
               <div className="min-h-0 flex-1">
-                <MainView />
+                {/* The main conversation's plan cards read the list the panel reads (chat-elements KD-2). */}
+                <ChatTasksContext value={chatTasks}>
+                  <MainView />
+                </ChatTasksContext>
               </div>
             </div>
           </RouteFeedProvider>

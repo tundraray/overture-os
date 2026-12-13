@@ -7,7 +7,7 @@ import {
 } from '@overture-os/contracts';
 import { InfoIcon } from 'lucide-react';
 import { z } from 'zod';
-import { useRecordNamed } from '@/features/chat/cards/run-card';
+import { useRecordNamed } from '@/features/chat/cards/launch-context';
 import { RecordLabel } from '@/features/library/record-label';
 import { useResource } from '@/hooks/use-resource';
 import { BRIEF_PARTS } from '@/lib/agent-format';

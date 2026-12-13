@@ -17,6 +17,7 @@ import {
   ControlOperations,
   StartOperations,
   isRetryable,
+  compactionThreshold,
 } from '@overture-os/agents';
 import {
   type AgentNode,
@@ -62,6 +63,7 @@ import {
   DelayedMessagesRepository,
   MessagesRepository,
   type RootPosition,
+  RuntimeModelCallsRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
   TrackerTasksRepository,
@@ -218,6 +220,9 @@ export class ConversationsService {
     /** Whether the root answered since its last compaction (context-compaction KD-10). */
     @Inject(MessagesRepository)
     private readonly messageRows: MessagesRepository,
+    /** The conversation's cost: the token log summed by its root (chat-elements KD-5). */
+    @Inject(RuntimeModelCallsRepository)
+    private readonly modelCalls: RuntimeModelCallsRepository,
     /** The rule of a trainer's conversation: whether it takes a message or a retry (trainer-continue KD-1). */
     private readonly training: TrainingService,
     @Inject(LOGGER) logger: Logger,
@@ -962,6 +967,7 @@ export class ConversationsService {
       tracked,
       conversation,
       delayed,
+      costUsd,
     ] = await Promise.all([
       this.tasks.get(threadId, ownerId),
       this.views.list(threadId, ownerId),
@@ -977,10 +983,12 @@ export class ConversationsService {
       this.trackerTasks.findByConversation(threadId),
       this.conversations.find(threadId),
       this.delayedRows.listOfConversation(threadId, ownerId),
+      this.modelCalls.sumTree(threadId),
     ]);
     const root = views.find((view) => view.agentId === threadId);
     if (root === undefined || conversation === undefined)
       throw new Error(`Conversation ${threadId} has no view of its root`);
+    const nextTurn = nextTurnOf(conversation);
     const decisions = confirmations.map((confirmation) =>
       toConfirmation(confirmation, views),
     );
@@ -993,12 +1001,14 @@ export class ConversationsService {
       starredSeqs,
       closedReason,
       compactable,
+      limits,
     ] = await Promise.all([
       this.selection(threadId, ownerId, focusTools(rootDecisions)),
       this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
       this.prompts.starredSeqs(threadId, ownerId, window.entries),
       training === undefined ? null : this.training.closedReason(training),
       this.compactable(threadId, task, training !== undefined),
+      this.access.contextLimits(nextTurn.model),
     ]);
     return {
       thread,
@@ -1006,11 +1016,16 @@ export class ConversationsService {
         // A trainer's conversation is an ordinary one while it takes a message (trainer-continue KD-1).
         ...chatStatus({ root, task, training: closedReason !== null }),
         rootAgentId: threadId,
-        ...nextTurnOf(conversation),
+        ...nextTurn,
         // A trainer's failed turn is retried while its conversation takes one; the rights come with the answer.
         retryable: closedReason === null && isRetryable(root),
         compactable,
         waitReason: root.waitReason,
+        // The root's last call after its last compaction: the compaction clears it (context-compaction KD-7).
+        contextTokens: conversation.lastInputTokens,
+        // The step's own rule, by the model of the next turn (chat-elements KD-5, Invariant 4).
+        compactionThreshold: compactionThreshold(limits.contextWindowTokens),
+        costUsd: Number(costUsd),
       },
       ...toWindowFields(window, query),
       pending: toPending(messages, views, confirmations),

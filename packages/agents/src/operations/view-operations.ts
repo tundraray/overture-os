@@ -35,7 +35,7 @@ import {
 import { reportOf } from '../agent/step/deliver';
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
-import { foldCalls, openCalls } from '../session/call-state';
+import { foldCalls, launchedAgentIds, openCalls } from '../session/call-state';
 import { procedureView } from '../deep/procedures/procedure-view';
 import type { RecordLibrary } from '../start/record-library';
 import { History, type PageEntry } from '../session/history';
@@ -76,6 +76,7 @@ const { queued, running, waiting, stopped, completed, failed } =
 const { children } = WaitReasonSchema.enum;
 const { interrupt } = AgentMessageKindSchema.enum;
 
+/** `childTaskId` stays out of the shown result: the same ids come in the call's `agentIds` and the `agents` tree. */
 function shownResult(entry: StoredResult): ShownResult {
   const {
     childTaskId: _childTaskId,
@@ -398,6 +399,7 @@ export class ViewOperations {
               text: entry.content.text,
               toolCalls: calls.get(entry.seq) ?? [],
               reasoning: reasoningText(entry.content),
+              firstTokenAt: entry.content.firstTokenAt,
             },
           }
         : entry;
@@ -704,6 +706,7 @@ export class ViewOperations {
       const definition = content?.procedures.find(
         (procedure) => procedure.name === name,
       );
+      const agentIds = launchedAgentIds(call);
       ofAnswer.push({
         callId: call.callId,
         tool: call.tool,
@@ -715,6 +718,7 @@ export class ViewOperations {
         ...(definition === undefined
           ? {}
           : { procedure: procedureView(definition, call, all, shownClosed) }),
+        ...(agentIds === undefined ? {} : { agentIds }),
       });
       byAnswer.set(call.answerSeq, ofAnswer);
     }

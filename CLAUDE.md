@@ -71,6 +71,7 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 
 - Clean repository: everything committed is our own work or used under a licence that allows it. Other products are studied outside the repository; only our own description of their behaviour enters it. PRDs, designs, plans, code, prompts and tool descriptions are written from that description by agents that do not open the studied source, copy no code, text, prompt, structure or asset from it, and do not name it. Third-party code, fonts, icons and other assets enter only as a declared dependency or under a permissive licence with its notice kept.
 - Size the chain to the change: a change with no new table, column, right, contract or screen goes plan → code → one review; PRD, UXRD and Design Doc are for changes that add one of those.
+- Reworking how an existing screen looks needs no UXRD: while the owner iterates, code goes first and only the touched `docs/design-system/` component spec is kept current; PRD, UXRD and Design Doc are brought to the current state once, when the feature's look settles.
 - Keep documents and review rounds to what blocks building. Do not propagate "affected decisions" marks into neighbouring documents, and do not spend fix rounds on recommended-level findings.
 - Write in Russian for a reader with no preparation; technical terms and code stay English. Diagrams carry the explanation: how it works now and where the change plugs in.
 - The body holds only what is built and how it works: no decision history, rejected options or repeats.

@@ -6,6 +6,8 @@ import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 /** Where a feed target was opened from, written to the open log (history-organisation KD-3). */
 export type FeedTargetOpener =
   | { kind: 'search'; place: ConversationMatch['place']; position: number }
+  /** The find bar of the open conversation (chat-elements KD-5): as `search`, but focus stays in the bar's field. */
+  | { kind: 'find'; position: number }
   | { kind: 'link' }
   | { kind: 'outline' };
 

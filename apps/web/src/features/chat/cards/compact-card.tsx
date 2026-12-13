@@ -1,9 +1,9 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import {
+  CircleXIcon,
   DownloadIcon,
-  Hand,
   LoaderCircle,
   type LucideIcon,
 } from 'lucide-react';
@@ -12,6 +12,8 @@ import { useStore } from 'zustand';
 import type { FileSummary } from '@overture-os/contracts';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { FileName as FileNameSlot } from '@/components/assistant-ui/elements/file';
 import { FileName } from '@/features/chat/conversation-file';
 import { useFileDownload } from '@/features/chat/open-file';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -19,14 +21,20 @@ import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 import { cn } from '@/lib/utils';
 
 /**
- * compact-card.md, States: the work is going on, the item is gone, a document's proposal waits for the user, a
- * document stayed in the source conversation.
+ * compact-card.md, States: the work is going on, the item is gone, the item is being read (a skeleton in place of the
+ * line), the item did not read (the line is the error).
  */
 export type CompactCardState =
-  'default' | 'working' | 'gone' | 'proposal' | 'inBranch';
+  'default' | 'working' | 'gone' | 'loading' | 'failed';
 
 /** «Открыть» of a compact card: gets the button and the name the card shows, which the tab keeps for its pill (KD-4). */
 export type OpenCard = ((button: HTMLElement, name: string) => void) | null;
+
+/** The panel's id for `aria-controls` of a control that opens a tab: only while the panel is open. */
+export function usePanelControls(): string | undefined {
+  const { panel } = useShellServices();
+  return useStore(panel, (s) => s.open) ? WORKSPACE_ID : undefined;
+}
 
 /** «Скачать» of a file card (conversation-files KD-5): the file and the conversation it downloads from. */
 export type DownloadCard = { file: FileSummary; threadId: string };
@@ -58,6 +66,8 @@ export type CompactCardProps = {
   /** The line about the item; null while it is not known yet. */
   line: string | null;
   state?: CompactCardState;
+  /** Rows under the line: only the «Plan» kind's task rows (compact-card.md, parts 5 and 6). */
+  children?: ReactNode;
 } & CardAction;
 
 /**
@@ -74,11 +84,11 @@ export function CompactCard({
   openLabel,
   download,
   opensInPanel,
+  children,
 }: CompactCardProps) {
   const t = useTranslations('chat.compactCard');
   const tFiles = useTranslations('chat.files');
-  const { panel } = useShellServices();
-  const panelOpen = useStore(panel, (s) => s.open);
+  const panelControls = usePanelControls();
   const downloadFile = useFileDownload();
   const lineId = useId();
   const muted = state === 'gone';
@@ -105,10 +115,11 @@ export function CompactCard({
             {name}
           </span>
         ) : (
-          // A file's name is cut in the middle, so its extension shows (compact-card.md, «Файл»).
-          <span title={name} className="flex min-w-0 flex-1 font-medium">
+          // A file's name is cut in the middle, so its extension shows (compact-card.md, «Файл»); the slot is the File
+          // element's (chat-aui-model KD-7).
+          <FileNameSlot title={name} className="flex font-medium">
             <FileName name={name} />
-          </span>
+          </FileNameSlot>
         )}
         {download !== undefined && opens && (
           <TooltipIconButton
@@ -140,8 +151,8 @@ export function CompactCard({
             className="h-7 shrink-0 touch:h-9"
             aria-label={openLabel ?? t('openLabel', { name })}
             aria-controls={
-              panelOpen && (download === undefined || opensInPanel === true)
-                ? WORKSPACE_ID
+              download === undefined || opensInPanel === true
+                ? panelControls
                 : undefined
             }
             onClick={(event) => onOpen(event.currentTarget, name)}
@@ -150,7 +161,8 @@ export function CompactCard({
           </Button>
         )}
       </div>
-      <p
+      {/* A div, not a p: the loading state draws a Skeleton, a div. */}
+      <div
         id={lineId}
         title={line ?? undefined}
         className="text-muted-foreground flex min-h-[18px] min-w-0 items-center gap-1 ps-6 text-caption"
@@ -161,15 +173,23 @@ export function CompactCard({
             className="size-3.5 shrink-0 animate-spin"
           />
         )}
-        {state === 'proposal' && (
-          <Hand aria-hidden className="text-approval size-3.5 shrink-0" />
+        {state === 'failed' && (
+          <CircleXIcon
+            aria-hidden
+            className="text-destructive size-3.5 shrink-0"
+          />
         )}
-        <span
-          className={cn('min-w-0 truncate', state === 'working' && 'shimmer')}
-        >
-          {line}
-        </span>
-      </p>
+        {state === 'loading' ? (
+          <Skeleton className="h-3 w-2/3" />
+        ) : (
+          <span
+            className={cn('min-w-0 truncate', state === 'working' && 'shimmer')}
+          >
+            {line}
+          </span>
+        )}
+      </div>
+      {children}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { DownloadIcon, InfoIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { DownloadIcon, InfoIcon, Maximize2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ThreadFile } from '@overture-os/contracts';
 import { DocumentMarkdown } from '@/features/chat/cards/notepad-document';
 import { FileName } from '@/features/chat/conversation-file';
+import { EnlargedImage } from '@/features/chat/enlarged-image';
 import { useFileDownload } from '@/features/chat/open-file';
 import { useFileLine } from '@/features/chat/files-tab';
 import {
@@ -61,6 +62,12 @@ export function FileTab({
   const [image, setImage] = useState<'loading' | 'loaded' | 'failed'>(
     'loading',
   );
+  const [enlarged, setEnlarged] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const enlarge = (event: MouseEvent<HTMLElement>): void => {
+    opener.current = event.currentTarget;
+    setEnlarged(true);
+  };
   const data = preview.data;
   const missing = preview.status === 'ready' && data === null;
   const imageFailed = image === 'failed';
@@ -117,6 +124,12 @@ export function FileTab({
         </h2>
         <p className="text-muted-foreground text-caption">{lineOf(file)}</p>
         <div className="flex items-center gap-1 py-2">
+          {text === null && (
+            <Button variant="ghost" size="sm" onClick={enlarge}>
+              <Maximize2 aria-hidden className="size-3.5" />
+              {t('tab.enlarge')}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -127,15 +140,33 @@ export function FileTab({
           </Button>
         </div>
         {text === null ? (
-          // The file's address on the API: next/image cannot fetch it with the session.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={threadFileUrl(threadId, file.id)}
-            alt={file.name}
-            onLoad={() => setImage('loaded')}
-            onError={() => setImage('failed')}
-            className="h-auto max-w-full self-start rounded-md border"
-          />
+          <>
+            {/* A press on the picture enlarges it, as «Enlarge» does (conversation-file, part 11). */}
+            <button
+              type="button"
+              aria-label={t('tab.enlargeLabel', { name: file.name })}
+              onClick={enlarge}
+              className="focus-visible:ring-ring max-w-full cursor-zoom-in self-start rounded-md outline-none focus-visible:ring-2"
+            >
+              {/* The file's address on the API: next/image cannot fetch it with the session. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={threadFileUrl(threadId, file.id)}
+                alt={file.name}
+                onLoad={() => setImage('loaded')}
+                onError={() => setImage('failed')}
+                className="block h-auto max-w-full rounded-md border"
+              />
+            </button>
+            <EnlargedImage
+              open={enlarged}
+              onOpenChange={setEnlarged}
+              name={file.name}
+              src={threadFileUrl(threadId, file.id)}
+              opener={() => opener.current}
+              onDownload={() => download(threadId, file)}
+            />
+          </>
         ) : (
           <div className="flex flex-col gap-3">
             {note}

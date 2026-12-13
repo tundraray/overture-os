@@ -63,6 +63,7 @@ const result = (seq: number, saved: FileSummary | null): HistoryEntry => ({
     text: 'done',
     startedAt: null,
     finishedAt: null,
+    sources: [],
     file: saved,
   },
 });

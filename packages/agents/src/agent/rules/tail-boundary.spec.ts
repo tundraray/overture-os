@@ -23,6 +23,7 @@ function answer(seq: number, callIds: readonly string[]): HistoryEntry {
         server: null,
         args: {},
       })),
+      firstTokenAt: null,
     },
   };
 }
@@ -44,6 +45,7 @@ function result(seq: number, callId: string, tokens: number): HistoryEntry {
       text: 'x'.repeat(tokens * 4),
       startedAt: null,
       finishedAt: null,
+      sources: [],
       file: null,
     },
   };

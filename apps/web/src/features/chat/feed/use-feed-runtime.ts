@@ -246,7 +246,12 @@ export function useFeedRuntime(
     () =>
       state === null || state.view === null
         ? NO_MESSAGES
-        : toFeed(state.view, state.draft, state.optimistic),
+        : toFeed(
+            state.view,
+            state.draft,
+            state.optimistic,
+            state.reasoningTimes,
+          ),
     [state],
   );
   const queue = useMemo(() => feedQueue(send), [send]);

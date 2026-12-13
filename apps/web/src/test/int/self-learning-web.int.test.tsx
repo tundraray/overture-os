@@ -133,6 +133,9 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
               retryable: false,
               compactable: false,
               waitReason: null,
+              contextTokens: null,
+              compactionThreshold: 180_000,
+              costUsd: 0,
             },
             training: {
               agentId: AGENT_ID,
@@ -210,6 +213,9 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
             retryable: false,
             compactable: false,
             waitReason: null,
+            contextTokens: null,
+            compactionThreshold: 180_000,
+            costUsd: 0,
           },
           training: {
             agentId: AGENT_ID,

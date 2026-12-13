@@ -2,6 +2,7 @@ import {
   AgentMessageKindSchema,
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
+  endsTurn,
   type FormAnswers,
   ScheduleAccessSchema,
   ToolCallStateSchema,
@@ -9,6 +10,7 @@ import {
   type ToolPair,
   type ToolRefusalReason,
   ToolRefusalReasonSchema,
+  type ToolSource,
 } from '@overture-os/contracts';
 import {
   type Question,
@@ -20,6 +22,7 @@ import {
 import { z } from 'zod';
 
 import { OwnerDisabledError } from '../../access-gate';
+import { saveCallImages, type SavedImages } from '../../files/call-images';
 import {
   type CallState,
   isDelegated,
@@ -88,6 +91,24 @@ function pastCallOf(call: CallState): PastCall {
     server: call.server,
     args: call.args,
   };
+}
+
+/**
+ * How many sources the closed calls of the agent's current turn hold (chat-elements KD-2, folded-call-count.md): the
+ * calls of the answers after the last entry of the visible history that ends a turn.
+ */
+function turnSourceCount(
+  entries: readonly HistoryEntry[],
+  calls: readonly CallState[],
+): number {
+  const turnEnd = entries.findLast((entry) => endsTurn(entry))?.seq ?? 0;
+  return calls.reduce(
+    (count, call) =>
+      call.answerSeq > turnEnd && call.result !== null
+        ? count + call.result.sources.length
+        : count,
+    0,
+  );
 }
 
 /**
@@ -247,6 +268,30 @@ function endingOf(
       : { resourceUri: execution.resourceUri }),
     startedAt,
     finishedAt,
+  };
+}
+
+/**
+ * A call's ending with the images its closing saved (chat-elements KD-3): the first saved one is its `file`, and a line
+ * about each image follows the server's text; `undefined` — the call brought none.
+ */
+function withImages(
+  ending: CallEnding,
+  images: SavedImages | undefined,
+): CallEnding {
+  if (images === undefined) return ending;
+  return {
+    ...appended(ending, images.lines.join('\n')),
+    ...(images.file === null ? {} : { file: images.file }),
+  };
+}
+
+/** The ending with `addition` after its result text, a blank line between them. */
+function appended(ending: CallEnding, addition: string): CallEnding {
+  const text = ending.resultText ?? '';
+  return {
+    ...ending,
+    resultText: text === '' ? addition : `${text}\n\n${addition}`,
   };
 }
 
@@ -460,9 +505,19 @@ export async function runToolStep(
   const marks = new Map<string, string>();
   const marked = (call: CallState, ending: CallEnding): CallEnding => {
     const mark = marks.get(call.callId);
-    if (mark === undefined) return ending;
-    const text = ending.resultText ?? '';
-    return { ...ending, resultText: text === '' ? mark : `${text}\n\n${mark}` };
+    return mark === undefined ? ending : appended(ending, mark);
+  };
+  // The numbered sources of the turn so far (KD-2): those of its closed calls, then each call of this step adds its
+  // own right after it ran, in call order. Numbered here, before the commit, which may repeat whole.
+  let turnSources = turnSourceCount(state.entries, calls);
+  const numbered = (execution: ToolExecution): readonly ToolSource[] => {
+    if (execution.kind !== 'done' || execution.links === undefined) return [];
+    const sources = execution.links.map((link, index) => ({
+      number: turnSources + index + 1,
+      ...link,
+    }));
+    turnSources += sources.length;
+    return sources;
   };
   const close =
     (call: CallState, ending: CallEnding): CallClosing =>
@@ -478,6 +533,8 @@ export async function runToolStep(
     call: CallState,
     run: {
       readonly execution: ToolExecution;
+      /** The call's sources, numbered before the commit. */
+      readonly sources: readonly ToolSource[];
       readonly startedAt: Date;
       readonly finishedAt: Date;
     },
@@ -490,12 +547,28 @@ export async function runToolStep(
       (execution.outcome === 'success' || execution.outcome === 'empty')
         ? agent.operationValue(state, call, execution.fullResult?.value)
         : undefined;
-    const ending = endingOf(execution, run.startedAt, run.finishedAt);
+    const ending = withImages(
+      endingOf(execution, run.startedAt, run.finishedAt),
+      execution.kind === 'done' && execution.images?.length
+        ? await saveCallImages(
+            agent.files,
+            {
+              ownerId: caller.ownerId,
+              agentId: caller.agentId,
+              callId: call.callId,
+              tool: call.tool,
+              images: execution.images,
+            },
+            ctx.logger,
+          )
+        : undefined,
+    );
     const closed = await agent.callRecords.close(
       ctx.taskId,
       call,
       marked(call, {
         ...ending,
+        sources: run.sources,
         ...(procedureValue === undefined ? {} : { procedureValue }),
       }),
       decided === undefined
@@ -532,9 +605,10 @@ export async function runToolStep(
       const attempt = await effects.savepoint(async () => {
         const execution = await run(effects);
         if (execution.kind === 'not_sent') return undefined;
+        // An in-commit tool is never an MCP call: it has no links to number.
         return closeExecuted(
           call,
-          { execution, startedAt, finishedAt: new Date() },
+          { execution, sources: [], startedAt, finishedAt: new Date() },
           decided,
         );
       });
@@ -546,6 +620,7 @@ export async function runToolStep(
         call,
         {
           execution: runner.toolError(resolved, error, ctx.logger),
+          sources: [],
           startedAt,
           finishedAt: new Date(),
         },
@@ -940,10 +1015,11 @@ export async function runToolStep(
         if (execution.kind === 'aborted')
           return abandon('signal aborted during the confirmed call');
         const finishedAt = new Date();
+        const sources = numbered(execution);
         closings.push(() =>
           closeExecuted(
             call,
-            { execution, startedAt, finishedAt },
+            { execution, sources, startedAt, finishedAt },
             callDecision,
           ),
         );
@@ -962,8 +1038,9 @@ export async function runToolStep(
       if (execution.kind === 'aborted')
         return abandon('signal aborted during the call');
       const finishedAt = new Date();
+      const sources = numbered(execution);
       closings.push(() =>
-        closeExecuted(call, { execution, startedAt, finishedAt }),
+        closeExecuted(call, { execution, sources, startedAt, finishedAt }),
       );
     }
 

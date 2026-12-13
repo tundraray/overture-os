@@ -208,6 +208,9 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         retryable: false,
         compactable: false,
         waitReason: null,
+        contextTokens: null,
+        compactionThreshold: 180_000,
+        costUsd: 0,
       },
       entries: [
         historyEntry({
@@ -273,7 +276,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
   // Catches: a deep agent shown as working while its subagent waits (and so a strip that leads nowhere useful), and a choice whose focus
   //   never reaches the card - the rule's rows in to-feed.test.ts do not see the anchors and the focus in the real feed.
   // @category: core-functionality
-  // @dependency: Thread, FeedTray, AgentsStrip, stripAgents, RunCard, DecisionCard, FeedStore, MSW, next/navigation mock
+  // @dependency: Thread, FeedTray, AgentsStrip, stripAgents, DecisionCard, FeedStore, MSW, next/navigation mock
   // @complexity: low
   it('UC-8: the strip shows the waiting deep agent first and choosing it moves focus to its subagent decision card', async () => {
     // Arrange: a working agent and a deep agent with a waiting subagent and its open decision
@@ -289,6 +292,9 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         retryable: false,
         compactable: false,
         waitReason: null,
+        contextTokens: null,
+        compactionThreshold: 180_000,
+        costUsd: 0,
       },
       entries: [
         historyEntry({
@@ -301,12 +307,14 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         agentNode({
           agentId: 'logs',
           name: 'Log review',
+          description: 'Log review',
           status: 'working',
           createdAt: fixtureTime(1),
         }),
         agentNode({
           agentId: DEEP_RUN_ID,
           name: DEEP_AGENT_NAME,
+          description: DEEP_AGENT_NAME,
           origin: deepOrigin(),
           status: 'working',
           createdAt: fixtureTime(1.5),

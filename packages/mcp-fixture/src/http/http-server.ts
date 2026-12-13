@@ -38,7 +38,9 @@ export const FIXTURE_SHARED_TOKEN = 'overture-os-fixture-shared-token';
  * `/<source>/mcp` (shared token), `/<source>/oauth/mcp` (tokens of the fixture's authorization server) and
  * `/<source>/token/mcp` (personal tokens issued by `/_control/personal-token`).
  */
-const MCP_PATH = /^\/(logs|backoffice|tracker)\/(?:(oauth|token)\/)?mcp$/;
+const MCP_PATH = new RegExp(
+  `^/(${FixtureSourceSchema.options.join('|')})/(?:(oauth|token)/)?mcp$`,
+);
 const PROTECTED_RESOURCE_PREFIX = '/.well-known/oauth-protected-resource';
 const CONTROL_PREFIX = '/_control/';
 
@@ -59,7 +61,7 @@ interface Caller {
 }
 
 /**
- * One fixture process over HTTP: the three sources at their two paths each, the fixture's authorization
+ * One fixture process over HTTP: the four sources at their two paths each, the fixture's authorization
  * server and the test controls. Every MCP request gets its own sessionless transport, and a client that declares
  * elicitation a session (`FixtureServer.handleHttp`).
  */

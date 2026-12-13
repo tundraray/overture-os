@@ -25,6 +25,8 @@ const TabSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('documents') }),
   /** The conversation's files (conversation-files KD-6): the panel's conversation is its only param. */
   z.object({ kind: z.literal('files') }),
+  /** The user's own memory (chat-elements EL-12): shared by all conversations, so it has no param. */
+  z.object({ kind: z.literal('memory') }),
   z.object({ kind: z.literal('run') }),
   /**
    * Another conversation of the user beside the one on screen (feed-widgets design-beside.md, KD-1): one per panel,
@@ -44,13 +46,6 @@ const TabSchema = z.discriminatedUnion('kind', [
     seq: z.number().int(),
     start: z.number().int(),
     end: z.number().int(),
-    name: z.string(),
-  }),
-  /** A subagent's report: its feed's source and the `child_report` entry's `seq`. */
-  z.object({
-    kind: z.literal('report'),
-    source: SourceSchema,
-    seq: z.number().int(),
     name: z.string(),
   }),
   /**
@@ -98,6 +93,7 @@ const CONVERSATION_VIEWS: ReadonlySet<PanelTabKind> = new Set([
   'tasks',
   'documents',
   'files',
+  'memory',
   'run',
   'beside',
 ]);
@@ -110,8 +106,6 @@ export function tabKey(tab: PanelTab): string {
       return `document:${tab.threadId}:${tab.documentId}`;
     case 'visualization':
       return `visualization:${sourceKeyOf(tab.source)}:${tab.seq}:${tab.start}:${tab.end}`;
-    case 'report':
-      return `report:${sourceKeyOf(tab.source)}:${tab.seq}`;
     case 'mcp_app':
       return `mcp_app:${sourceKeyOf(tab.source)}:${tab.callId}`;
     case 'schedule':

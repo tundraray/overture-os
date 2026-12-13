@@ -179,12 +179,15 @@ export const SEARCH_PAGE_SIZE = 20;
 
 /**
  * Query of GET /api/search: `q` is 2–200 characters after trimming; `cursor` is the previous page's `nextCursor`;
- * `archived=true` — only the matches of archived conversations (history-organisation KD-3).
+ * `archived=true` — only the matches of archived conversations (history-organisation KD-3); `threadId` — only the
+ * title of this root conversation and the history of its root agent, an id that names none of the user's live
+ * conversations gives an empty page (chat-elements KD-6).
  */
 export const ConversationSearchQuerySchema = z.object({
   q: z.string().trim().min(2).max(200),
   cursor: PageQuerySchema.shape.cursor,
   archived: z.literal('true').optional(),
+  threadId: ThreadIdSchema.optional(),
 });
 export type ConversationSearchQuery = z.infer<
   typeof ConversationSearchQuerySchema

@@ -26,10 +26,12 @@ import { Button } from '@/components/ui/button';
 import { focusShellTarget, isFinePointer } from '@/lib/focus';
 import { threadPath } from '@/lib/shell-route';
 import { BesideTabContext, type BesideTab } from '@/lib/shell/beside-tab';
+import { ChatTasksContext } from '@/lib/shell/chat-tasks';
 import { leaveThenGo } from '@/lib/shell/leave-guard';
 import { useShellServices, useShellStatus } from '@/lib/shell/shell-services';
 import { THREAD_COMPONENTS } from '../main-view';
 import { BranchFromAnswerButton } from './branch-from-here';
+import { useChatTasks } from './schema-panel';
 
 /**
  * The beside conversation's tab (feed-widgets design-beside.md, KD-1 – KD-3, KD-5; UXRD FW-11): another conversation of
@@ -106,6 +108,8 @@ export function BesideTabBody({
     (state) => state.history[threadId] === 'deleted',
   );
   // KD-2: the message goes with the field's chip, pills, tiles and plan mode of this conversation.
+  // The beside conversation's plan cards read its own list (chat-elements KD-2).
+  const chatTasks = useChatTasks(feed);
   const runtime = useFeedRuntime(feed, (text) =>
     sendFromSeat(feed, text, { composerSeed, target: threadId }),
   );
@@ -142,26 +146,28 @@ export function BesideTabBody({
 
   return (
     <BesideTabContext value={tab}>
-      <FeedProvider feed={feed}>
-        <div
-          data-slot="beside-tab"
-          className="flex h-full min-h-0 flex-col gap-2"
-        >
-          <BesideRow threadId={threadId} title={title} onClose={onClose} />
-          <div className="min-h-0 flex-1">
-            <MessageEditProvider>
-              <FeedRuntimeProvider runtime={runtime}>
-                <Thread
-                  components={BESIDE_COMPONENTS}
-                  // Until the store has read the conversation: the feed's skeleton, sending blocked (FW-11, Loading).
-                  historyPending={!loaded}
-                  seedTarget={threadId}
-                />
-              </FeedRuntimeProvider>
-            </MessageEditProvider>
+      <ChatTasksContext value={chatTasks}>
+        <FeedProvider feed={feed}>
+          <div
+            data-slot="beside-tab"
+            className="flex h-full min-h-0 flex-col gap-2"
+          >
+            <BesideRow threadId={threadId} title={title} onClose={onClose} />
+            <div className="min-h-0 flex-1">
+              <MessageEditProvider>
+                <FeedRuntimeProvider runtime={runtime}>
+                  <Thread
+                    components={BESIDE_COMPONENTS}
+                    // Until the store has read the conversation: the feed's skeleton, sending blocked (FW-11, Loading).
+                    historyPending={!loaded}
+                    seedTarget={threadId}
+                  />
+                </FeedRuntimeProvider>
+              </MessageEditProvider>
+            </div>
           </div>
-        </div>
-      </FeedProvider>
+        </FeedProvider>
+      </ChatTasksContext>
     </BesideTabContext>
   );
 }

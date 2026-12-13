@@ -23,14 +23,17 @@ import {
   READ_FILE_TOOL,
   SAVE_FILE_TOOL,
   SCHEDULE_ACCESS_DROPPED_LINE,
-  ScheduleToolActionSchema,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   START_TRAINER_TOOL,
+  TASK_TOOL,
+  ScheduleToolActionSchema,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
   TrainerPlanCardSchema,
   TaskToolActionSchema,
+  TASK_LIST_TOOLS,
+  endsTurn,
   type AgentNode,
   type AgentPageView,
   type AgentStatus,
@@ -43,6 +46,7 @@ import {
   type Confirmation,
   type ConversationView,
   type DeltaKind,
+  FileSummarySchema,
   type FileSummary,
   type Form,
   type HistoryEntry,
@@ -285,6 +289,37 @@ export function applyDraftPart(
     : draft;
 }
 
+/** A reasoning the feed saw live (chat-elements KD-4, Invariant 5): when it began and ended, ms. */
+export type ReasoningTime = { startedAt: number; completedAt: number };
+
+/**
+ * The reasoning times after a read that brought `added` entries: once they take the draft's place, the draft's
+ * reasoning goes under the first new model answer with reasoning — its stored step — and lasts until the answer's
+ * first part, or until `now` when the step ended without text.
+ */
+export function reasoningTimesAfterRead({
+  times,
+  draft,
+  added,
+  now,
+}: {
+  times: ReadonlyMap<number, ReasoningTime>;
+  draft: Draft | null;
+  added: readonly HistoryEntry[];
+  now: number;
+}): ReadonlyMap<number, ReasoningTime> {
+  const startedAt = draft?.reasoningAt ?? null;
+  if (draft === null || startedAt === null) return times;
+  const answer = added.find(
+    (entry) =>
+      entry.kind === 'model_answer' && entry.content.reasoning !== null,
+  );
+  if (answer === undefined) return times;
+  const completedAt =
+    draft.textAt !== null && draft.textAt >= startedAt ? draft.textAt : now;
+  return new Map(times).set(answer.seq, { startedAt, completedAt });
+}
+
 const sameDraft = (a: Draft | null, b: Draft | null): boolean =>
   a?.text === b?.text && a?.reasoning === b?.reasoning;
 
@@ -312,12 +347,10 @@ export function draftAfterRead({
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Data parts: what the feed components (RunCard, AgentReport, EventLine) receive
+// Data parts: what the feed components (DocumentCompact, EventLine) receive
 
 /** Names of the `data-*` parts; a component is picked by `MessagePrimitive.Parts` `data.by_name`. */
 export const FEED_PART = {
-  runCard: 'run-card',
-  report: 'report',
   document: 'document',
   event: 'event',
   answerRefused: 'answer-refused',
@@ -325,11 +358,8 @@ export const FEED_PART = {
   trainingCard: 'training-card',
   trainingRound: 'training-round',
   queued: 'queued',
-  file: 'file',
 } as const;
 
-/** The deep agent card also shows the question of the brief that started it (agent-run-card.md, part 4). */
-export type RunCardPartData = AgentNode & { briefQuestion?: string };
 /** The record tools that change a record: their refusal reads "Not saved:" and the platform's text (KD-4). */
 export const RECORD_CHANGE_TOOLS: ReadonlySet<string> = new Set<ChatRecordTool>(
   [CREATE_RECORD_TOOL, EDIT_RECORD_TOOL, DELETE_RECORD_TOOL],
@@ -348,25 +378,17 @@ export function recordCardOf(
   const card = LibraryRecordCardSchema.safeParse(confirmation.content);
   return card.success ? card.data : null;
 }
-export type ReportPartData = Extract<
-  HistoryEntry,
-  { kind: 'child_report' }
->['content'] & {
-  createdAt: string;
-  /** The report's entry: with the feed's source it is the key of its tab (feed-widgets KD-4). */
-  seq: number;
-  /** Copied into a fork: its agent's conversation and document stay with the source (KD-9). */
-  inherited: boolean;
-};
 
 /**
- * The notepad document a report names, a part of its own right after the report (feed-widgets KD-1): its card reads
- * the document of the feed's conversation; an inherited one stays with the source conversation and is not read.
+ * The notepad document a report names (feed-widgets KD-1): its card reads the document of the feed's conversation; an
+ * inherited one stays with the source conversation and is not read.
  */
 export type DocumentPartData = {
   documentId: number;
   title: string;
   inherited: boolean;
+  /** The step whose launch named the report's agent: the card stands in that step's subagent block (chat-aui-model KD-5). */
+  stepSeq?: number;
 };
 
 /** A test run card (KD-5): its rounds, numbered from 1; `last` shows the run's status and step. */
@@ -407,6 +429,8 @@ export type ScheduleCardData = {
   /** The result's second line is `SCHEDULE_ACCESS_DROPPED_LINE`: the change took full access away. */
   accessDropped: boolean;
 };
+/** The plan card carries nothing: it shows the conversation's current list (chat-elements KD-2). */
+export type PlanCardData = Record<string, never>;
 /** The task card of a successful `manage_task` call (tracker-chat KD-4), read from the call and its result. */
 export type TaskCardData = {
   /** The task of the call: the first line of its result, `Task <id>: <title>`. */
@@ -437,15 +461,10 @@ export type AnswerRefusedPartData = {
 /** The queued row (turn-context KD-5) carries nothing: `toFeed` places it by `chat.waitReason`. */
 export type QueuedPartData = Record<string, never>;
 
-/** The file a `save_file` call saved (conversation-files KD-5): its card downloads it from the feed's conversation. */
-export type FilePartData = { file: FileSummary };
-
 export type FeedPartName = (typeof FEED_PART)[keyof typeof FEED_PART];
 
 /** What each part of the feed carries; the registry and the parts built here are both checked against it. */
 export type FeedPartData = {
-  [FEED_PART.runCard]: RunCardPartData;
-  [FEED_PART.report]: ReportPartData;
   [FEED_PART.document]: DocumentPartData;
   [FEED_PART.event]: EventPartData;
   [FEED_PART.answerRefused]: AnswerRefusedPartData;
@@ -453,7 +472,6 @@ export type FeedPartData = {
   [FEED_PART.trainingCard]: TrainingCardPartData;
   [FEED_PART.trainingRound]: TrainingRoundPartData;
   [FEED_PART.queued]: QueuedPartData;
-  [FEED_PART.file]: FilePartData;
 };
 
 /**
@@ -469,6 +487,13 @@ export type ToolCallOf = Pick<
 >;
 
 /** What the view of each tool that has a record in the registry reads from its call (feed-widgets KD-1). */
+/** The four tools that start agents: their calls are items of the step's subagent block (chat-aui-model KD-3). */
+type LaunchTool =
+  | typeof START_AGENT_TOOL
+  | typeof START_DEEP_AGENT_TOOL
+  | typeof START_TRAINER_TOOL
+  | typeof TASK_TOOL;
+
 export type FeedToolData = {
   [ASK_USER_TOOL]: Form;
   [MANAGE_SCHEDULE_TOOL]: ScheduleCardData;
@@ -476,7 +501,71 @@ export type FeedToolData = {
   [NOTEPAD_CREATE_TOOL]: DocumentPartData;
   [PRESENT_TOOL]: GenerativeUISpec;
   [PROCEDURE_TOOL]: ProcedureCallView;
+} & { [K in (typeof TASK_LIST_TOOLS)[number]]: PlanCardData } & {
+  [K in LaunchTool]: LaunchData;
 };
+
+/** A subagent's last report as its launch call carries it (KD-5): what the report handoff shows (KD-9). */
+export type LaunchReport = Pick<
+  Extract<HistoryEntry, { kind: 'child_report' }>['content'],
+  'agentId' | 'text' | 'toolCalls' | 'durationMs'
+> & { createdAt: string };
+
+/**
+ * What the subagent block reads from a launch call: the agents it started, in launch order (KD-4), and the last
+ * reports of those of them whose report the feed holds (KD-5).
+ */
+export type LaunchData = {
+  agentIds: readonly string[];
+  reports: readonly LaunchReport[];
+};
+
+const isLaunchReport = (value: unknown): value is LaunchReport =>
+  isJsonObject(value) &&
+  typeof value['agentId'] === 'string' &&
+  (typeof value['text'] === 'string' || value['text'] === null) &&
+  typeof value['toolCalls'] === 'number' &&
+  typeof value['durationMs'] === 'number' &&
+  typeof value['createdAt'] === 'string';
+
+/**
+ * A launch call's data (KD-3): the call's `agentIds` and its agents' reports; null for a call that started none — a
+ * refusal, an error before the start, the moment before the start is recorded — which the general call row draws.
+ */
+export function launchOf({
+  artifact,
+}: Pick<ToolCallOf, 'artifact'>): LaunchData | null {
+  if (!isJsonObject(artifact)) return null;
+  const ids = artifact['agentIds'];
+  const reports = artifact['reports'];
+  return Array.isArray(ids) &&
+    ids.length > 0 &&
+    ids.every((id) => typeof id === 'string')
+    ? {
+        agentIds: ids,
+        reports: Array.isArray(reports) ? reports.filter(isLaunchReport) : [],
+      }
+    : null;
+}
+
+/**
+ * The nodes of a launch call's agents in the tree of its feed (KD-3, DC-3): each id in `agentIds` order, found at any
+ * depth; null for an agent the tree does not hold yet.
+ */
+export function launchNodesOf(
+  children: readonly AgentNode[],
+  agentIds: readonly string[],
+): (AgentNode | null)[] {
+  const byId = new Map<string, AgentNode>();
+  const walk = (nodes: readonly AgentNode[]): void => {
+    for (const node of nodes) {
+      byId.set(node.agentId, node);
+      walk(node.children);
+    }
+  };
+  walk(children);
+  return agentIds.map((id) => byId.get(id) ?? null);
+}
 
 /**
  * `error` of the reply error block TH-08: the root's failure reason (MC-11) and the model of the failed call from
@@ -499,6 +588,12 @@ export type ToolCallArtifact = {
   /** The code of a saved script, on a call of that script. */
   scriptCode?: AnswerToolCall['scriptCode'];
   procedure?: AnswerToolCall['procedure'];
+  /** The agents a launch call started, in launch order (chat-aui-model KD-4); absent when it started none. */
+  agentIds?: AnswerToolCall['agentIds'];
+  /** The last reports of the agents in `agentIds` the feed holds (KD-5); absent when it holds none. */
+  reports?: readonly LaunchReport[];
+  /** The `seq` of the model answer that made the call: the launches of one step are one subagent block (KD-2). */
+  stepSeq: number;
   /** Copied into a fork: the item the call made stays with the source conversation (KD-9). */
   inherited?: true;
   refusalReason: ToolRefusalReason | null;
@@ -520,6 +615,13 @@ export type ToolCallArtifact = {
    * summaries the feed holds; absent or null for other tools and when the feed does not know the file.
    */
   fileName?: string | null;
+  /**
+   * The file a call's result carries, shown only in the call's expanded details; absent for a call without one and for
+   * `save_file`, whose file is a part of its own right after the call (`resultParts`).
+   */
+  file?: FileSummary;
+  /** The first task-list call of its turn: the plan card's place (chat-elements KD-2); absent on every other call. */
+  firstTaskListCall?: true;
   startedAt: string | null;
   finishedAt: string | null;
 };
@@ -563,8 +665,6 @@ function mentionsAndTiles(
 /**
  * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, what
  * the user chose for his message (KD-5) and the schedule that sent it (schedules SH-07).
- * `toolFree` marks an answer without tool calls, the only boundary `throughSeq` takes (improvements KD-3); the
- * fork boundary itself is the message's `seq`, read from its id by `feedSeqOf`.
  */
 export type FeedMessageMeta =
   | {
@@ -592,27 +692,85 @@ export type FeedMessageMeta =
       senderDescription: string | null;
     }
   | {
+      /** A turn's message (chat-aui-model KD-1): everything the agent did in the turn and its final answer. */
       kind: 'answer';
+      /** AV-04: on an agent page a turn that ends in an answer without tool calls is the agent's report. */
       report: boolean;
-      toolFree: boolean;
-      /** The `seq` of each model answer the message joins, in order; its id is the last one's (`joinAnswers`). */
+      /** The `seq` of every entry the message draws, in order. */
       seqs: readonly number[];
-      /** A failure's error block: it joins no answer next to it. */
-      failed: boolean;
+      /**
+       * The `seq` of the turn's final answer without tool calls, the only boundary `throughSeq` takes (improvements
+       * KD-3); null — the turn has none.
+       */
+      answerSeq: number | null;
     }
+  /** The draft of a turn whose opening entry the store has not read yet (KD-1). */
   | { kind: 'draft' }
   | { kind: 'part' };
 
 type LikePart = Exclude<ThreadMessageLike['content'], string>[number];
 type ToolCallLikePart = Extract<LikePart, { type: 'tool-call' }>;
 type JsonObject = NonNullable<ToolCallLikePart['args']>;
+type MessageTiming = NonNullable<
+  NonNullable<ThreadMessageLike['metadata']>['timing']
+>;
 
-/** A successful start is its run row instead of the call row (feed-widgets KD-5); any other outcome keeps the row. */
-const STARTS = new Set<string>([
-  START_AGENT_TOOL,
-  START_DEEP_AGENT_TOOL,
-  START_TRAINER_TOOL,
-]);
+/**
+ * A text part of a turn's message (KD-1, KD-2): `id` is `seq-{seq}` of its answer, `draft` for the draft's;
+ * `intermediate` — more steps of the turn follow it, so it is no final answer.
+ */
+export type FeedTextPart = {
+  type: 'text';
+  id: string;
+  text: string;
+  intermediate?: true;
+};
+
+/** A source of a call's result, right after the call (KD-6): it knows its call and its number. */
+export type FeedSourcePart = {
+  type: 'source';
+  sourceType: 'url';
+  /** `{callId}:{number}`. */
+  id: string;
+  url: string;
+  title: string;
+  callId: string;
+  number: number;
+};
+
+/**
+ * The file a `save_file` call saved, right after the call (KD-5): the library's `file` part with the file's id, type and
+ * name, and the file's kind and size besides.
+ */
+export type FeedFilePart = {
+  type: 'file';
+  /** The call that saved the file. */
+  id: string;
+  /** The file's id in the feed's conversation. */
+  data: string;
+  sourceType: 'id';
+  mimeType: string;
+  filename: string;
+  kind: FileSummary['kind'];
+  size: number;
+};
+
+/** The conversation file a `file` part names (KD-5); null for any other part. */
+export function feedFileOf(part: {
+  readonly type: string;
+}): FileSummary | null {
+  if (part.type !== 'file') return null;
+  return (
+    FileSummarySchema.safeParse({
+      id: Reflect.get(part, 'data'),
+      name: Reflect.get(part, 'filename'),
+      mediaType: Reflect.get(part, 'mimeType'),
+      kind: Reflect.get(part, 'kind'),
+      size: Reflect.get(part, 'size'),
+    }).data ?? null
+  );
+}
+
 const ERROR_OUTCOMES = new Set<ToolOutcome>([
   'tool_error',
   'transport_failure',
@@ -639,6 +797,9 @@ function meta(custom: FeedMessageMeta): ThreadMessageLike['metadata'] {
   return { custom };
 }
 
+/** The `id` of a part an entry gives: its text, reasoning, event or notice line (KD-1). */
+const seqPartId = (seq: number): string => `seq-${seq}`;
+
 /**
  * The name a record tool's call reads by: the `name` it writes, or the name its record has on the feed's latest
  * record card (a delete or a read names only the id; a deleted record is in no library list).
@@ -658,21 +819,55 @@ function recordNameOf(
   return (card?.next ?? card?.previous)?.name ?? null;
 }
 
+/**
+ * The call's run (KD-2): start and end from its result; a call without a result started when its answer was written,
+ * so a chain of thought tells how long its running steps take.
+ */
+function callTimingOf(
+  result: ToolResult | undefined,
+  answeredAt: string,
+): NonNullable<ToolCallLikePart['timing']> {
+  const startedAt = time(result?.startedAt ?? answeredAt);
+  const finishedAt = result?.finishedAt ?? null;
+  return finishedAt === null
+    ? { startedAt }
+    : { startedAt, completedAt: time(finishedAt) };
+}
+
+/** The agents a call launched; none for an inherited call, since a fork copies no child agents. */
+const launchedIdsOf = (
+  call: AnswerToolCall,
+  inherited: boolean,
+): NonNullable<AnswerToolCall['agentIds']> =>
+  inherited ? [] : (call.agentIds ?? []);
+
 function toolCallPart(
   call: AnswerToolCall,
   result: ToolResult | undefined,
   {
+    answeredAt,
     recordName,
     savedRecord,
     fileName,
+    reports = [],
     awaiting,
     inherited,
-  }: Pick<ToolCallArtifact, 'recordName' | 'savedRecord' | 'fileName'> & {
+    firstTaskListCall,
+    stepSeq,
+  }: Pick<
+    ToolCallArtifact,
+    'recordName' | 'savedRecord' | 'fileName' | 'reports' | 'stepSeq'
+  > & {
+    /** When the answer that made the call was written. */
+    answeredAt: string;
     awaiting: boolean;
     inherited: boolean;
+    firstTaskListCall: boolean;
   },
 ): ToolCallLikePart {
   const outcome = result?.outcome ?? null;
+  const agentIds = launchedIdsOf(call, inherited);
+  const file = result?.file ?? null;
   const artifact: ToolCallArtifact = {
     state:
       result !== undefined
@@ -686,6 +881,9 @@ function toolCallPart(
     argLabels: call.argLabels,
     scriptCode: call.scriptCode,
     ...(call.procedure === undefined ? {} : { procedure: call.procedure }),
+    ...(agentIds.length === 0 ? {} : { agentIds }),
+    ...(reports.length === 0 ? {} : { reports }),
+    stepSeq,
     ...(inherited ? { inherited: true as const } : {}),
     refusalReason: result?.refusalReason ?? null,
     refusalDetail: result?.refusalDetail ?? null,
@@ -694,6 +892,8 @@ function toolCallPart(
     recordName,
     savedRecord,
     fileName,
+    ...(file === null || savesFile(call) ? {} : { file }),
+    ...(firstTaskListCall ? { firstTaskListCall: true as const } : {}),
     startedAt: result?.startedAt ?? null,
     finishedAt: result?.finishedAt ?? null,
   };
@@ -708,17 +908,7 @@ function toolCallPart(
     isError: outcome !== null && ERROR_OUTCOMES.has(outcome),
     artifact,
     ...mcpAppOf(call, result),
-    // The call's run, so a chain of thought tells how long its steps took (run-activity.md, «Готово»).
-    ...(result === undefined || result.startedAt === null
-      ? {}
-      : {
-          timing: {
-            startedAt: time(result.startedAt),
-            ...(result.finishedAt === null
-              ? {}
-              : { completedAt: time(result.finishedAt) }),
-          },
-        }),
+    timing: callTimingOf(result, answeredAt),
   };
 }
 
@@ -750,19 +940,25 @@ export function mcpAppCallOf(
   callId: string,
 ): ToolCallLikePart | null {
   let call: AnswerToolCall | undefined;
+  let answer: { createdAt: string; seq: number } = { createdAt: '', seq: 0 };
   let result: ToolResult | undefined;
   for (const entry of entries) {
-    if (entry.kind === 'model_answer')
-      call ??= entry.content.toolCalls.find(
+    if (entry.kind === 'model_answer' && call === undefined) {
+      call = entry.content.toolCalls.find(
         (candidate) => candidate.callId === callId,
       );
+      answer = entry;
+    }
     if (entry.kind === 'tool_result' && entry.content.callId === callId)
       result = entry.content;
   }
   if (call === undefined || result === undefined) return null;
   const part = toolCallPart(call, result, {
+    answeredAt: answer.createdAt,
+    stepSeq: answer.seq,
     awaiting: false,
     inherited: false,
+    firstTaskListCall: false,
   });
   return part.mcp === undefined ? null : part;
 }
@@ -825,7 +1021,7 @@ export function taskCardOf(call: ToolCallOf): TaskCardData | null {
 /**
  * The document card of the chat agent's `notepad_create` call (document-coediting KD-7); null outside a conversation's
  * feed, before the result, for a call that did not succeed and for a result whose first line names no document — those
- * stay the call's row. A subagent's or deep agent's document comes under its report instead.
+ * stay the call's row. A subagent's or deep agent's document comes under its launch call or its report instead.
  */
 export function documentCardOf(
   call: ToolCallOf,
@@ -843,6 +1039,21 @@ export function documentCardOf(
       };
 }
 
+/**
+ * The plan card of a task-list call (chat-elements KD-2, AC-16.1, AC-16.5): only the first call of its turn in a
+ * conversation's feed; every other call, and every call in an agent's feed, stays the call's row.
+ */
+export function planCardOf(
+  { artifact }: ToolCallOf,
+  feedKind: FeedView['kind'] | null,
+): PlanCardData | null {
+  return feedKind === 'thread' &&
+    isJsonObject(artifact) &&
+    artifact['firstTaskListCall'] === true
+    ? {}
+    : null;
+}
+
 /** The operations of a procedure call (agent-procedures KD-2); null when its projection is missing or unreadable. */
 export function procedureOf({
   artifact,
@@ -854,24 +1065,21 @@ export function procedureOf({
   );
 }
 
-/** Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except a successful start: its run row. */
-function isDrawnCall(
-  call: AnswerToolCall,
-  result: ToolResult | undefined,
-): boolean {
-  return !(STARTS.has(call.tool) && result?.outcome === 'success');
-}
-
 /** A part with the data its name carries. */
 type DataPart = {
   [K in FeedPartName]: { name: K; data: FeedPartData[K] };
 }[FeedPartName];
 
-/** A feed message of `data-*` parts, drawn by the feed widget registry. */
+/** A `data-*` part of the feed, drawn by the feed widget registry; `id` keys it among its message's parts. */
+function dataPart(id: string, { name, data }: DataPart): LikePart {
+  return { type: `data-${name}`, id, data };
+}
+
+/** A feed message of `data-*` parts of its own: a report's document, a line between turns, the first training card. */
 function partsMessage(
   id: string,
   createdAt: string,
-  parts: readonly { name: FeedPartName; data: unknown }[],
+  parts: readonly DataPart[],
 ): ThreadMessageLike {
   return {
     id,
@@ -880,15 +1088,6 @@ function partsMessage(
     content: parts.map(({ name, data }) => ({ type: `data-${name}`, data })),
     metadata: meta({ kind: 'part' }),
   };
-}
-
-function dataMessage<K extends FeedPartName>(
-  id: string,
-  createdAt: string,
-  name: K,
-  data: FeedPartData[K],
-): ThreadMessageLike {
-  return partsMessage(id, createdAt, [{ name, data }]);
 }
 
 /** The feed line of a deep agent's refused answer; null for a notice meant for the model only. */
@@ -900,281 +1099,24 @@ function answerRefusedOf(
   return missingReport === undefined ? null : { missingReport, createdAt };
 }
 
-/** What `entryMessage` needs besides the entry, computed once per feed. */
-type EntryContext = {
-  results: ReadonlyMap<string, ToolResult>;
-  cards: readonly LibraryRecordCard[];
-  /** Calls of approved record cards by the record they created or changed (`savedRecordsOf`). */
-  savedRecords: ReadonlyMap<string, ChipRecord>;
-  /** The tools the feed's agent waits on an open decision for (`toolKey`). */
-  awaitedTools: ReadonlySet<string>;
-  /** The names of the files the feed's entries carry, by id: what a `read_file` row names. */
-  fileNames: ReadonlyMap<string, string>;
-  /** Entries up to this `seq` are a fork's copy; 0 — none. */
-  inheritedThrough: number;
-  /** When the entry's step began: the entry before it in its turn; null for a turn's first entry or before any turn. */
-  stepStartedAt: string | null;
-};
-
-/** The `parentId` prefix of an earlier answer's text in a joined message: the turn's commentary, with its `seq`. */
-const COMMENTARY_PREFIX = 'commentary:';
-
-/** The `seq` of the answer a commentary text part came from; null for the message's own answer text or any other part. */
-export function commentarySeqOf(part: {
-  readonly parentId?: string;
-}): number | null {
-  return part.parentId?.startsWith(COMMENTARY_PREFIX) === true
-    ? Number(part.parentId.slice(COMMENTARY_PREFIX.length))
-    : null;
-}
-
-/** A model answer that joins the answers next to it: not a failure's error block. */
-function isJoinedAnswer(message: ThreadMessageLike): boolean {
-  const custom = message.metadata?.custom as FeedMessageMeta | undefined;
-  return custom?.kind === 'answer' && !custom.failed;
-}
-
 /**
- * Two answers of one turn as one feed message: its reasoning and calls fold into chains of thought between the answers'
- * texts (run-activity.md). The earlier answer's text becomes commentary marked with its `seq`; the later answer's
- * text stays the message's answer. The message keeps the later answer's id, flags and end, and the turn's start.
+ * The line a notice gives (MC-15, trainer-continue KD-5): a training's result is the trainer's line, a refusal over a
+ * lacking final report names the subagent; null for a notice meant for the model only.
  */
-function joinAnswers(
-  earlier: ThreadMessageLike,
-  later: ThreadMessageLike,
-): ThreadMessageLike {
-  const first = earlier.metadata?.custom as Extract<
-    FeedMessageMeta,
-    { kind: 'answer' }
-  >;
-  const last = later.metadata?.custom as Extract<
-    FeedMessageMeta,
-    { kind: 'answer' }
-  >;
-  const commentary = `${COMMENTARY_PREFIX}${first.seqs.at(-1)}`;
-  const earlierParts = (earlier.content as readonly LikePart[]).map((part) =>
-    part.type === 'text' && part.parentId === undefined
-      ? { ...part, parentId: commentary }
-      : part,
-  );
-  return {
-    ...later,
-    content: [...earlierParts, ...(later.content as readonly LikePart[])],
-    metadata: meta({
-      ...last,
-      seqs: [...first.seqs, ...last.seqs],
-    }),
-  };
+function noticeLineOf(
+  content: NoticeContent,
+  createdAt: string,
+): DataPart | null {
+  if (content.trainingRound !== undefined)
+    return {
+      name: FEED_PART.trainingRound,
+      data: { createdAt, result: content.trainingRound },
+    };
+  const refused = answerRefusedOf(content, createdAt);
+  return refused === null
+    ? null
+    : { name: FEED_PART.answerRefused, data: refused };
 }
-
-function entryMessage(
-  view: FeedView,
-  entry: HistoryEntry,
-  context: EntryContext,
-): ThreadMessageLike | null {
-  const {
-    results,
-    cards,
-    savedRecords,
-    awaitedTools,
-    fileNames,
-    inheritedThrough,
-    stepStartedAt,
-  } = context;
-  const id = `seq-${entry.seq}`;
-  const starred =
-    view.kind === 'thread' && view.starredSeqs.includes(entry.seq)
-      ? { starred: true as const }
-      : {};
-  const createdAt = new Date(entry.createdAt);
-  const unavailable = view.kind === 'thread' ? view.unavailableMentions : [];
-  switch (entry.kind) {
-    case 'task': {
-      // A task carries tools only at the conversation's root, whose task is the conversation's first message.
-      const atRoot =
-        view.kind === 'thread' || view.agent.agentId === view.agent.rootId;
-      const tools = atRoot ? entry.content.tools : [];
-      const schedule = atRoot ? entry.content.schedule : null;
-      return {
-        id,
-        role: 'user',
-        createdAt,
-        content: entry.content.text,
-        metadata: meta({
-          kind: 'task',
-          tools,
-          schedule,
-          ...mentionsAndTiles(entry.content, unavailable),
-          ...starred,
-        }),
-      };
-    }
-    case 'user_message': {
-      const { tools, schedule } = entry.content;
-      return {
-        id,
-        role: 'user',
-        createdAt,
-        content: entry.content.text,
-        metadata: meta({
-          kind: 'user',
-          tools,
-          schedule,
-          ...mentionsAndTiles(entry.content, unavailable),
-          ...starred,
-        }),
-      };
-    }
-    case 'agent_message': {
-      const sender = entry.content.agentId;
-      const rootId =
-        view.kind === 'thread' ? view.chat.rootAgentId : view.agent.rootId;
-      const senderDescription =
-        view.kind === 'agent' && sender === view.agent.parentId
-          ? (view.agent.parentDescription ?? null)
-          : null;
-      return {
-        id,
-        role: 'user',
-        createdAt,
-        content: entry.content.text,
-        metadata: meta({
-          kind: 'parent',
-          fromConversation: sender === rootId,
-          senderDescription,
-        }),
-      };
-    }
-    case 'model_answer': {
-      const parts: LikePart[] = [];
-      // turn-context AC-02.6: the model's reasoning stands before its answer, drawn by the reasoning row.
-      // The model reasons from the step's start until its answer is stored: the reasoning row's duration.
-      if (entry.content.reasoning !== null)
-        parts.push({
-          type: 'reasoning',
-          text: entry.content.reasoning,
-          ...(stepStartedAt === null
-            ? {}
-            : {
-                timing: {
-                  startedAt: time(stepStartedAt),
-                  completedAt: time(entry.createdAt),
-                },
-              }),
-        });
-      for (const call of entry.content.toolCalls) {
-        const result = results.get(call.callId);
-        if (isDrawnCall(call, result))
-          parts.push(
-            toolCallPart(call, result, {
-              recordName: recordNameOf(call, cards),
-              savedRecord: savedRecords.get(call.callId) ?? null,
-              fileName: fileNameOf(call, fileNames),
-              awaiting: awaitedTools.has(toolKey(call)),
-              inherited: entry.seq <= inheritedThrough,
-            }),
-          );
-      }
-      // The text after the calls: the step's work folds into a chain of thought above it (run-activity.md).
-      if (entry.content.text !== '')
-        parts.push({ type: 'text', text: entry.content.text });
-      if (parts.length === 0) return null;
-      const toolFree = entry.content.toolCalls.length === 0;
-      // AV-04: on an agent page the answer that ends a turn without calls is the agent's report.
-      const report = view.kind === 'agent' && toolFree;
-      return {
-        id,
-        role: 'assistant',
-        createdAt,
-        content: parts,
-        metadata: meta({
-          kind: 'answer',
-          report,
-          toolFree,
-          seqs: [entry.seq],
-          failed: false,
-        }),
-      };
-    }
-    case 'child_report': {
-      const inherited = entry.seq <= inheritedThrough;
-      const data: ReportPartData = {
-        ...entry.content,
-        createdAt: entry.createdAt,
-        seq: entry.seq,
-        inherited,
-      };
-      const parts: DataPart[] = [{ name: FEED_PART.report, data }];
-      const named = entry.content.document;
-      // The report and the document it names are two items: two parts in a row (feed-widgets KD-1).
-      if (named !== null) {
-        const document: DocumentPartData = {
-          documentId: named.id,
-          title: named.title,
-          inherited,
-        };
-        parts.push({ name: FEED_PART.document, data: document });
-      }
-      return partsMessage(id, entry.createdAt, parts);
-    }
-    case 'event': {
-      const { event, reason, model } = entry.content;
-      // A copied `forked` marks the source's own fork: only this conversation's boundary is a divider (KD-9).
-      if (event === 'forked' && entry.seq <= inheritedThrough) return null;
-      // TH-08: a model failure of the conversation's root, or its model refused by access (MC-11), is the
-      // answer's error block; a spent quota and a disabled owner stay event lines (QS-01, MC-14).
-      if (
-        view.kind === 'thread' &&
-        event === 'failed' &&
-        isChatFailureReason(reason)
-      ) {
-        const error: ReplyErrorData = { reason, model };
-        return {
-          id,
-          role: 'assistant',
-          createdAt,
-          content: [],
-          status: { type: 'incomplete', reason: 'error', error },
-          // The failure is an event, not a model answer: no fork boundary.
-          metadata: meta({
-            kind: 'answer',
-            report: false,
-            toolFree: false,
-            seqs: [entry.seq],
-            failed: true,
-          }),
-        };
-      }
-      const data: EventPartData = {
-        event,
-        reason,
-        model,
-        createdAt: entry.createdAt,
-      };
-      return dataMessage(id, entry.createdAt, FEED_PART.event, data);
-    }
-    case 'notice': {
-      // MC-15: a refusal over open tasks or a lacking final report is a feed line built from the entry's fields; a
-      // training's result is the trainer's line (trainer-continue KD-5); other notices are for the model only.
-      const { trainingRound } = entry.content;
-      if (trainingRound !== undefined)
-        return dataMessage(id, entry.createdAt, FEED_PART.trainingRound, {
-          createdAt: entry.createdAt,
-          result: trainingRound,
-        });
-      const data = answerRefusedOf(entry.content, entry.createdAt);
-      return data === null
-        ? null
-        : dataMessage(id, entry.createdAt, FEED_PART.answerRefused, data);
-    }
-    case 'tool_result':
-    case 'compaction':
-      // A result is a part of its call; compaction summaries are for the model only.
-      return null;
-  }
-}
-
-type Floating = { createdAt: string; message: ThreadMessageLike };
 
 /** A string field of an unknown value. */
 function stringField(value: unknown, key: string): string | undefined {
@@ -1186,10 +1128,10 @@ function stringField(value: unknown, key: string): string | undefined {
 /**
  * The question of the confirmed brief that started a deep agent: the last approved brief created not later than
  * it whose confirmed deep agent name is the run's, without case (data-model design-agents.md, KD-5: a temporary
- * deep agent has no record, only its name). The run card stands right under that brief. The built `AgentNode`
- * carries no brief, so the feed's own decisions are the source.
+ * deep agent has no record, only its name). The built `AgentNode` carries no brief, so the feed's own decisions are
+ * the source. Undefined for a run that is no deep agent's and when no brief matches.
  */
-function briefQuestionOf(
+export function briefQuestionOf(
   decisions: readonly Confirmation[],
   node: AgentNode,
 ): string | undefined {
@@ -1211,84 +1153,79 @@ function briefQuestionOf(
   );
 }
 
+/** A test run card as `testRunCardsOf` places it; the answer of its call gives its time. */
+type TestRunCard = Omit<TestRunCardPartData, 'createdAt'> & { key: string };
+
 /**
- * The test run's cards of the calls in one trainer's answer (KD-4, KD-5, Invariant 3): the first test run card at the
- * call that started round 1 (`create_agent`) with the rounds not asked for; a card of its own at the call that started
- * each round asked for after the summary.
+ * The test run's cards by the call they stand right after (KD-4, KD-5, Invariant 3): the first card at the call that
+ * started round 1 (`create_agent`) with the rounds not asked for; a card of its own at the call that started each round
+ * asked for after the summary.
  */
-function runParts(
-  run: TestRunSummary,
-  entry: HistoryEntry,
-): ThreadMessageLike[] {
-  if (entry.kind !== 'model_answer') return [];
+function testRunCardsOf(
+  run: TestRunSummary | null,
+): Map<string, TestRunCard[]> {
+  const cards = new Map<string, TestRunCard[]>();
+  if (run === null) return cards;
   const rounds = run.rounds.map((round, index) => ({
     ...round,
     number: index + 1,
   }));
   const asked = rounds.filter((round) => round.requested);
-  const at = entry.createdAt;
-  const card = (
-    id: string,
-    first: boolean,
-    cardRounds: TestRunCardPartData['rounds'],
-    last: boolean,
-  ): ThreadMessageLike =>
-    dataMessage(`test-run-${id}`, at, FEED_PART.testRunCard, {
-      createdAt: at,
-      first,
-      last,
-      rounds: cardRounds,
-    } satisfies TestRunCardPartData);
-  const parts: ThreadMessageLike[] = [];
-  for (const call of entry.content.toolCalls) {
-    if (rounds[0]?.startCallId === call.callId) {
-      const first = rounds.filter((round) => !round.requested);
-      parts.push(card('first', true, first, asked.length === 0));
-    }
-    const round = asked.find((r) => r.startCallId === call.callId);
-    if (round !== undefined)
-      parts.push(
-        card(
-          `${round.number}`,
-          false,
-          [round],
-          round === asked[asked.length - 1],
-        ),
-      );
-  }
-  return parts;
+  const place = (callId: string, card: TestRunCard) =>
+    cards.set(callId, [...(cards.get(callId) ?? []), card]);
+  const [first] = rounds;
+  if (first !== undefined)
+    place(first.startCallId, {
+      key: 'test-run-first',
+      first: true,
+      last: asked.length === 0,
+      rounds: rounds.filter((round) => !round.requested),
+    });
+  asked.forEach((round, index) =>
+    place(round.startCallId, {
+      key: `test-run-${round.number}`,
+      first: false,
+      last: index === asked.length - 1,
+      rounds: [round],
+    }),
+  );
+  return cards;
 }
 
 /** The trainer's tool that starts the next training of the conversation (trainer-continue design-server.md, KD-4). */
 const RETRAIN_TOOL = 'retrain' satisfies (typeof TRAINER_TOOLS)[number];
 
+/** The training cards of a feed: the first at the start of the feed, each next one by the `retrain` call it follows. */
+type TrainingCards = {
+  start: TrainingCardPartData | null;
+  byCall: ReadonlyMap<string, TrainingCardPartData>;
+};
+
 /**
- * The training cards of a training's own conversation by where they stand (KD-5, Invariant 4): -1 — the start of the
- * feed, which only a window holding the history's start shows; otherwise the `seq` of the answer whose `retrain` call
- * succeeded. A `notice` with `trainingRound` gives its result to the card before it. Empty outside a training's root.
+ * The training cards of a training's own conversation by where they stand (KD-5, Invariant 4): the first one at the
+ * start of the feed, which only a window holding the history's start shows; each next one right after the `retrain`
+ * call that succeeded. A `notice` with `trainingRound` gives its result to the card before it. None outside a
+ * training's root.
  */
 function trainingCardsOf(
   view: FeedView,
   entries: readonly HistoryEntry[],
   results: ReadonlyMap<string, ToolResult>,
-): Map<number, TrainingCardPartData> {
+): TrainingCards {
   const training = view.kind === 'thread' ? view.training : null;
   if (training === null || training.testRun || !training.isRoot)
-    return new Map();
-  const cards: { at: number; result: TrainingRound | null }[] = view.hasOlder
-    ? []
-    : [{ at: -1, result: null }];
+    return { start: null, byCall: new Map() };
+  const cards: { callId: string | null; result: TrainingRound | null }[] =
+    view.hasOlder ? [] : [{ callId: null, result: null }];
   for (const entry of entries) {
-    if (
-      entry.kind === 'model_answer' &&
-      entry.content.toolCalls.some(
-        (call) =>
+    if (entry.kind === 'model_answer')
+      for (const call of entry.content.toolCalls)
+        if (
           call.tool === RETRAIN_TOOL &&
           call.server === null &&
-          results.get(call.callId)?.outcome === 'success',
-      )
-    )
-      cards.push({ at: entry.seq, result: null });
+          results.get(call.callId)?.outcome === 'success'
+        )
+          cards.push({ callId: call.callId, result: null });
     const last = cards.at(-1);
     if (
       entry.kind === 'notice' &&
@@ -1298,41 +1235,36 @@ function trainingCardsOf(
       last.result = entry.content.trainingRound;
   }
   const latest = training.round ?? cards.length;
-  return new Map(
-    cards.map(({ at, result }, index) => [
-      at,
-      {
-        number: latest - (cards.length - 1 - index),
-        name: training.agentName ?? '',
-        last: index === cards.length - 1,
-        result,
-      },
-    ]),
-  );
+  const data = cards.map(({ callId, result }, index) => ({
+    callId,
+    card: {
+      number: latest - (cards.length - 1 - index),
+      name: training.agentName ?? '',
+      last: index === cards.length - 1,
+      result,
+    },
+  }));
+  return {
+    start: data.find(({ callId }) => callId === null)?.card ?? null,
+    byCall: new Map(
+      data.flatMap(({ callId, card }) =>
+        callId === null ? [] : [[callId, card] as const],
+      ),
+    ),
+  };
 }
 
-function trainingCardMessage(
-  at: number,
-  createdAt: string,
-  data: TrainingCardPartData,
-): ThreadMessageLike {
-  return dataMessage(
-    `training-card-${at === -1 ? 'start' : at}`,
-    createdAt,
-    FEED_PART.trainingCard,
-    data,
-  );
-}
+/** A `save_file` call: the file it saved is a file the agent made for the user, a part of its own after the call. */
+const savesFile = (call: AnswerToolCall): boolean =>
+  call.server === null && call.tool === SAVE_FILE_TOOL;
 
 /** The file a file tool's call names: `save_file` writes `name`, `read_file` reads `fileId`; null for other calls. */
 function fileNameOf(
   call: AnswerToolCall,
   fileNames: ReadonlyMap<string, string>,
 ): string | null {
-  if (call.server !== null) return null;
-  if (call.tool === SAVE_FILE_TOOL)
-    return stringField(call.args, 'name') ?? null;
-  if (call.tool !== READ_FILE_TOOL) return null;
+  if (savesFile(call)) return stringField(call.args, 'name') ?? null;
+  if (call.server !== null || call.tool !== READ_FILE_TOOL) return null;
   const fileId = stringField(call.args, 'fileId');
   return fileId === undefined ? null : (fileNames.get(fileId) ?? null);
 }
@@ -1350,28 +1282,6 @@ function fileNamesOf(entries: readonly HistoryEntry[]): Map<string, string> {
     for (const file of files) names.set(file.id, file.name);
   }
   return names;
-}
-
-/**
- * The file cards of one answer's `save_file` calls (conversation-files KD-5), in call order: each stands right under
- * the answer, so under its last call row, not at the end of the turn. A save that wrote no file has none.
- */
-function fileCards(
-  entry: HistoryEntry,
-  results: ReadonlyMap<string, ToolResult>,
-): ThreadMessageLike[] {
-  if (entry.kind !== 'model_answer') return [];
-  return entry.content.toolCalls.flatMap((call) => {
-    const file =
-      call.tool === SAVE_FILE_TOOL && call.server === null
-        ? (results.get(call.callId)?.file ?? null)
-        : null;
-    return file === null
-      ? []
-      : dataMessage(`file-${call.callId}`, entry.createdAt, FEED_PART.file, {
-          file,
-        });
-  });
 }
 
 /** A finished call of the feed's own agent, in `seq` order: its id, its tool, its result and when the result was written. */
@@ -1434,41 +1344,46 @@ function awaitedToolsOf(view: FeedView): Set<string> {
   );
 }
 
-/**
- * A run row created before the feed's first entry while older entries exist (live-feed KD-3): it belongs above the
- * window and is not drawn, unless its subagent still works or waits.
- */
-function olderThanWindow(view: FeedView, createdAt: string): boolean {
-  const first = view.entries[0];
-  return (
-    view.hasOlder &&
-    first !== undefined &&
-    time(createdAt) < time(first.createdAt)
-  );
-}
+/** What the window's reports of one subagent give its launch call (chat-aui-model KD-5). */
+type AgentReports = {
+  /** The notepad documents its reports name, in order. */
+  documents: DocumentPartData[];
+  /** Its last report. */
+  last: LaunchReport;
+};
 
-/** The run rows of the direct children, by creation time; equal times keep the API's list order. */
-function runRows(view: FeedView): Floating[] {
-  const shown = view.children.filter(
-    (node) => isActive(node.status) || !olderThanWindow(view, node.createdAt),
-  );
-  const rows = shown.map((node) => {
-    const data: RunCardPartData = {
-      ...node,
-      briefQuestion: briefQuestionOf(view.decisions, node),
-    };
-    return {
-      createdAt: node.createdAt,
-      message: dataMessage(
-        `agent-${node.agentId}`,
-        node.createdAt,
-        FEED_PART.runCard,
-        data,
-      ),
-    };
-  });
-  // Array.prototype.sort is stable: ties keep the API order.
-  return rows.sort((a, b) => time(a.createdAt) - time(b.createdAt));
+/**
+ * The window's `child_report` entries by the reporting agent (KD-5, KD-9): the documents they name, which stand after the
+ * last launch call of the step that launched the agent when the call is in the feed, else in the report's place; and
+ * the last report, which the launch call carries to the block's report handoff.
+ */
+function agentReportsOf(
+  entries: readonly HistoryEntry[],
+  inheritedThrough: number,
+): Map<string, AgentReports> {
+  const reports = new Map<string, AgentReports>();
+  for (const entry of entries) {
+    if (entry.kind !== 'child_report') continue;
+    const { agentId, text, toolCalls, durationMs, document } = entry.content;
+    const documents = reports.get(agentId)?.documents ?? [];
+    if (document !== null)
+      documents.push({
+        documentId: document.id,
+        title: document.title,
+        inherited: entry.seq <= inheritedThrough,
+      });
+    reports.set(agentId, {
+      documents,
+      last: {
+        agentId,
+        text,
+        toolCalls,
+        durationMs,
+        createdAt: entry.createdAt,
+      },
+    });
+  }
+  return reports;
 }
 
 function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
@@ -1491,27 +1406,39 @@ function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
 }
 
 /**
- * The draft is complete for assistant-ui: the agent's work reaches the library as the runtime's `isRunning`
- * (`useFeedRuntime`), not as a message status, so the draft's status tells nothing. The reasoning row reads that the
- * reasoning is still going from a draft without answer text (model-catalogue KD-5).
- * The reasoning stands before the answer; it ends when the answer's first part came after it.
+ * The parts of the step being written (model-catalogue KD-5): its reasoning, which ends when the answer's first part
+ * came after it, then its text. They end the open turn's message, or make the draft message while the store has not
+ * read the turn's opening entry (KD-1).
  */
-function draftMessage(draft: Draft): ThreadMessageLike {
-  const content: LikePart[] = [];
+function draftParts(draft: Draft): LikePart[] {
+  const parts: LikePart[] = [];
   if (draft.reasoning !== '' && draft.reasoningAt !== null)
-    content.push({
+    parts.push({
       type: 'reasoning',
+      id: 'draft',
       text: draft.reasoning,
       timing:
         draft.textAt !== null && draft.textAt >= draft.reasoningAt
           ? { startedAt: draft.reasoningAt, completedAt: draft.textAt }
           : { startedAt: draft.reasoningAt },
     });
-  if (draft.text !== '') content.push({ type: 'text', text: draft.text });
+  if (draft.text !== '') {
+    const text: FeedTextPart = { type: 'text', id: 'draft', text: draft.text };
+    parts.push(text);
+  }
+  return parts;
+}
+
+/**
+ * The draft as a message of its own: complete for assistant-ui, since the agent's work reaches the library as the
+ * runtime's `isRunning` (`useFeedRuntime`). The reasoning row reads that the reasoning is still going from a draft
+ * without answer text (model-catalogue KD-5).
+ */
+function draftMessage(parts: readonly LikePart[]): ThreadMessageLike {
   return {
     id: 'draft',
     role: 'assistant',
-    content,
+    content: parts,
     status: { type: 'complete', reason: 'unknown' },
     metadata: meta({ kind: 'draft' }),
   };
@@ -1532,32 +1459,528 @@ function queuedMessage(): ThreadMessageLike {
   };
 }
 
-/** Entries that end the trainer's turn: what the person or a parent says next. */
-const OPENS_TURN = new Set<HistoryEntry['kind']>([
-  'task',
-  'user_message',
-  'agent_message',
+const TASK_LIST_TOOL_NAMES: ReadonlySet<string> = new Set(TASK_LIST_TOOLS);
+
+/** The events after which a turn's answer gets no time (EL-08) and «Continue» is offered (EL-06): the user cut the turn short. */
+export const STOP_EVENTS: ReadonlySet<string> = new Set([
+  'interrupted',
+  'stopped',
 ]);
 
+/** When an opening entry started its turn: a message's send time; null — a report opens it without a time. */
+function turnStartOf(entry: HistoryEntry): number | null {
+  switch (entry.kind) {
+    case 'task':
+    case 'user_message':
+      return time(entry.content.sentAt ?? entry.createdAt);
+    case 'agent_message':
+      return time(entry.createdAt);
+    default:
+      return null;
+  }
+}
+
+/** A turn as `toFeed` gathers its message (KD-1): built in entry order, then drawn once by `turnMessage`. */
+type Turn = {
+  /** `turn-{seq}` of the entry that opened it, or of its first entry in the window. */
+  id: string;
+  createdAt: string;
+  /** The chain: reasoning, text, calls with their results, lines, in entry order. */
+  parts: LikePart[];
+  /** The calls that wait for the user, in call order: under the chain, before the final answer (KD-2). */
+  awaiting: LikePart[];
+  /** The event that ended the turn: under the chain, after the final answer. */
+  end: LikePart | null;
+  seqs: number[];
+  answerSeq: number | null;
+  /** The chat's failure that ended the turn (TH-08): the message's error. */
+  failure: ReplyErrorData | null;
+  /** When the message that opened the turn was sent; null — a report or a start above the window opened it. */
+  startedAt: number | null;
+  /** The first piece of the turn's first model answer: undefined before that answer, null — not recorded. */
+  firstTokenAt: number | null | undefined;
+  /** The final answer's time when the turn is timed (chat-elements KD-4). */
+  endedAt: number | null;
+  calls: number;
+  taskListCalled: boolean;
+};
+
+const newTurn = (
+  seq: number,
+  createdAt: string,
+  startedAt: number | null,
+): Turn => ({
+  id: `turn-${seq}`,
+  createdAt,
+  parts: [],
+  awaiting: [],
+  end: null,
+  seqs: [],
+  answerSeq: null,
+  failure: null,
+  startedAt,
+  firstTokenAt: undefined,
+  endedAt: null,
+  calls: 0,
+  taskListCalled: false,
+});
+
+/** A turn draws a message once it holds a part or a failure: a turn opened a moment ago has none yet. */
+const drawsMessage = (turn: Turn): boolean =>
+  turn.parts.length > 0 ||
+  turn.awaiting.length > 0 ||
+  turn.end !== null ||
+  turn.failure !== null;
+
 /**
- * Feed messages with stable ids (`seq-*`, `agent-*`, `local-*`, `draft`): entries
- * by `seq`; each direct child after the last entry created not later than it (KD-3); a test run's
- * cards and the schedule cards at the end of the turn that made their calls, a file card and the chat agent's new
- * document card right after the answer that made them; optimistic feed entries, then the draft, last.
+ * The turn's message (KD-1, KD-2): the chain, the waiting calls, the final answer, the event that ended the turn.
+ * `running` while the feed's agent works on the open turn, so a call without a result reads «running»; a chat's
+ * failure is `incomplete` with the error block's data.
+ */
+function turnMessage(
+  turn: Turn,
+  { view, running }: { view: FeedView; running: boolean },
+): ThreadMessageLike {
+  // The final answer is every text after the turn's last call: it stands last, as one text, so the reasoning between
+  // its pieces joins the chain above it. An answer's text a later call follows is a step of the chain.
+  const answerFrom =
+    turn.parts.findLastIndex((part) => part.type === 'tool-call') + 1;
+  const isFinal = (part: LikePart, index: number): boolean =>
+    index >= answerFrom && part.type === 'text' && !('intermediate' in part);
+  const final = turn.parts.filter(isFinal);
+  const chain = turn.parts.flatMap((part, index): LikePart[] => {
+    if (isFinal(part, index)) return [];
+    if (part.type !== 'text') return [part];
+    const step = { ...part, intermediate: true as const };
+    return [step];
+  });
+  const timing: MessageTiming | null =
+    turn.startedAt === null || turn.endedAt === null
+      ? null
+      : {
+          streamStartTime: turn.startedAt,
+          ...(turn.firstTokenAt == null
+            ? {}
+            : { firstTokenTime: turn.firstTokenAt - turn.startedAt }),
+          totalStreamTime: turn.endedAt - turn.startedAt,
+          totalChunks: 0,
+          toolCallCount: turn.calls,
+        };
+  return {
+    id: turn.id,
+    role: 'assistant',
+    createdAt: new Date(turn.createdAt),
+    content: [
+      ...chain,
+      ...turn.awaiting,
+      ...final,
+      ...(turn.end === null ? [] : [turn.end]),
+    ],
+    status:
+      turn.failure !== null
+        ? { type: 'incomplete', reason: 'error', error: turn.failure }
+        : running
+          ? { type: 'running' }
+          : { type: 'complete', reason: 'unknown' },
+    metadata: {
+      custom: {
+        kind: 'answer',
+        report: view.kind === 'agent' && turn.answerSeq !== null,
+        seqs: turn.seqs,
+        answerSeq: turn.answerSeq,
+      } satisfies FeedMessageMeta,
+      ...(timing === null ? {} : { timing }),
+    },
+  };
+}
+
+/** What a call gives besides its own part, computed once per feed. */
+type CallContext = {
+  results: ReadonlyMap<string, ToolResult>;
+  cards: readonly LibraryRecordCard[];
+  /** Calls of approved record cards by the record they created or changed (`savedRecordsOf`). */
+  savedRecords: ReadonlyMap<string, ChipRecord>;
+  /** The tools the feed's agent waits on an open decision for (`toolKey`). */
+  awaitedTools: ReadonlySet<string>;
+  /** The names of the files the feed's entries carry, by id: what a `read_file` row names. */
+  fileNames: ReadonlyMap<string, string>;
+  /** Entries up to this `seq` are a fork's copy; 0 — none. */
+  inheritedThrough: number;
+  testRunCards: ReadonlyMap<string, readonly TestRunCard[]>;
+  trainingCards: TrainingCards;
+  agentReports: ReadonlyMap<string, AgentReports>;
+  /** The reasoning times the feed's store measured live, by the answer's `seq` (KD-6). */
+  reasoningTimes: ReadonlyMap<number, ReasoningTime>;
+};
+
+/**
+ * What stands right after a call, in the order of KD-5: its sources, the file `save_file` saved, the test run cards and the training card
+ * it started. The documents of the agents a step launched stand after its last launch call (`launchDocumentParts`).
+ */
+function resultParts(
+  call: AnswerToolCall,
+  answeredAt: string,
+  context: CallContext,
+): LikePart[] {
+  const result = context.results.get(call.callId);
+  const parts: LikePart[] = (result?.sources ?? []).map((source) => {
+    const part: FeedSourcePart = {
+      type: 'source',
+      sourceType: 'url',
+      id: `${call.callId}:${source.number}`,
+      url: source.url,
+      title: source.title,
+      callId: call.callId,
+      number: source.number,
+    };
+    return part;
+  });
+  const file = result?.file ?? null;
+  if (file !== null && savesFile(call)) {
+    const part: FeedFilePart = {
+      type: 'file',
+      id: call.callId,
+      data: file.id,
+      sourceType: 'id',
+      mimeType: file.mediaType,
+      filename: file.name,
+      kind: file.kind,
+      size: file.size,
+    };
+    parts.push(part);
+  }
+  for (const { key, ...card } of context.testRunCards.get(call.callId) ?? [])
+    parts.push(
+      dataPart(key, {
+        name: FEED_PART.testRunCard,
+        data: { ...card, createdAt: answeredAt },
+      }),
+    );
+  const training = context.trainingCards.byCall.get(call.callId);
+  if (training !== undefined)
+    parts.push(
+      dataPart(`training-card-${call.callId}`, {
+        name: FEED_PART.trainingCard,
+        data: training,
+      }),
+    );
+  return parts;
+}
+
+/**
+ * The documents of the agents a step's launch calls started: after the step's last launch call, each with the step's
+ * `seq`, so it joins the step's subagent block (KD-5).
+ */
+const launchDocumentParts = (
+  agentIds: readonly string[],
+  stepSeq: number,
+  context: CallContext,
+): LikePart[] =>
+  agentIds.flatMap((agentId) =>
+    (context.agentReports.get(agentId)?.documents ?? []).map((document) =>
+      dataPart(`document-${document.documentId}`, {
+        name: FEED_PART.document,
+        data: { ...document, stepSeq },
+      }),
+    ),
+  );
+
+/** A model answer joins its turn: its reasoning and text, then each call with what it gave (KD-1, KD-5). */
+function addAnswer(
+  turn: Turn,
+  entry: Extract<HistoryEntry, { kind: 'model_answer' }>,
+  context: CallContext,
+): void {
+  const { reasoning, text, toolCalls, firstTokenAt } = entry.content;
+  turn.seqs.push(entry.seq);
+  if (turn.firstTokenAt === undefined)
+    turn.firstTokenAt = firstTokenAt === null ? null : time(firstTokenAt);
+  // turn-context AC-02.6: the model's reasoning stands before its answer. Only a reasoning the feed saw live has a
+  // duration (chat-elements KD-4, Invariant 5).
+  if (reasoning !== null) {
+    const timing = context.reasoningTimes.get(entry.seq);
+    turn.parts.push({
+      type: 'reasoning',
+      id: seqPartId(entry.seq),
+      text: reasoning,
+      ...(timing === undefined ? {} : { timing }),
+    });
+  }
+  if (text !== '') {
+    // The model writes its text before its calls: an answer with calls has more steps after its text.
+    const part: FeedTextPart = {
+      type: 'text',
+      id: seqPartId(entry.seq),
+      text,
+      ...(toolCalls.length === 0 ? {} : { intermediate: true as const }),
+    };
+    turn.parts.push(part);
+  }
+  const taskListCall = turn.taskListCalled
+    ? undefined
+    : toolCalls.find(
+        (call) => call.server === null && TASK_LIST_TOOL_NAMES.has(call.tool),
+      );
+  turn.taskListCalled ||= taskListCall !== undefined;
+  const inherited = entry.seq <= context.inheritedThrough;
+  const stepLaunches = toolCalls.flatMap((call) =>
+    launchedIdsOf(call, inherited),
+  );
+  const lastLaunch = toolCalls.findLast(
+    (call) => launchedIdsOf(call, inherited).length > 0,
+  );
+  for (const call of toolCalls) {
+    const result = context.results.get(call.callId);
+    const awaiting =
+      result === undefined && context.awaitedTools.has(toolKey(call));
+    const part = toolCallPart(call, result, {
+      answeredAt: entry.createdAt,
+      recordName: recordNameOf(call, context.cards),
+      savedRecord: context.savedRecords.get(call.callId) ?? null,
+      fileName: fileNameOf(call, context.fileNames),
+      reports: launchedIdsOf(call, inherited).flatMap(
+        (agentId) => context.agentReports.get(agentId)?.last ?? [],
+      ),
+      awaiting,
+      inherited,
+      firstTaskListCall: call === taskListCall,
+      stepSeq: entry.seq,
+    });
+    turn.calls += 1;
+    if (awaiting) turn.awaiting.push(part);
+    else turn.parts.push(part, ...resultParts(call, entry.createdAt, context));
+    // The documents follow the step's last launch, so they never split its subagent block (KD-5).
+    if (call === lastLaunch)
+      turn.parts.push(...launchDocumentParts(stepLaunches, entry.seq, context));
+  }
+  if (toolCalls.length === 0) turn.answerSeq = entry.seq;
+}
+
+/** A message of the user or of an agent: the entry that opens a turn (KD-1). */
+function openingMessage(
+  view: FeedView,
+  entry: Extract<
+    HistoryEntry,
+    { kind: 'task' | 'user_message' | 'agent_message' }
+  >,
+): ThreadMessageLike {
+  const id = seqPartId(entry.seq);
+  const createdAt = new Date(entry.createdAt);
+  if (entry.kind === 'agent_message') {
+    const sender = entry.content.agentId;
+    const rootId =
+      view.kind === 'thread' ? view.chat.rootAgentId : view.agent.rootId;
+    const senderDescription =
+      view.kind === 'agent' && sender === view.agent.parentId
+        ? (view.agent.parentDescription ?? null)
+        : null;
+    return {
+      id,
+      role: 'user',
+      createdAt,
+      content: entry.content.text,
+      metadata: meta({
+        kind: 'parent',
+        fromConversation: sender === rootId,
+        senderDescription,
+      }),
+    };
+  }
+  const starred =
+    view.kind === 'thread' && view.starredSeqs.includes(entry.seq)
+      ? { starred: true as const }
+      : {};
+  const unavailable = view.kind === 'thread' ? view.unavailableMentions : [];
+  // A task carries tools only at the conversation's root, whose task is the conversation's first message.
+  const atRoot =
+    entry.kind === 'user_message' ||
+    view.kind === 'thread' ||
+    view.agent.agentId === view.agent.rootId;
+  return {
+    id,
+    role: 'user',
+    createdAt,
+    content: entry.content.text,
+    metadata: meta({
+      kind: entry.kind === 'task' ? 'task' : 'user',
+      tools: atRoot ? entry.content.tools : [],
+      schedule: atRoot ? entry.content.schedule : null,
+      ...mentionsAndTiles(entry.content, unavailable),
+      ...starred,
+    }),
+  };
+}
+
+/**
+ * What a subagent's report draws in its turn (KD-9, Invariant 5): nothing while its agent's launch call is in the
+ * feed — the block shows the report as a handoff — else only the document it names, in its place (KD-5).
+ */
+function reportDocument(
+  entry: Extract<HistoryEntry, { kind: 'child_report' }>,
+  {
+    inheritedThrough,
+    launched,
+  }: { inheritedThrough: number; launched: ReadonlySet<string> },
+): DataPart | null {
+  const named = entry.content.document;
+  if (named === null || launched.has(entry.content.agentId)) return null;
+  return {
+    name: FEED_PART.document,
+    data: {
+      documentId: named.id,
+      title: named.title,
+      inherited: entry.seq <= inheritedThrough,
+    },
+  };
+}
+
+/** The turn's message once the turn closes (KD-1); null — the next entry finds no turn open. */
+function closeTurn(
+  turn: Turn | null,
+  { view, messages }: { view: FeedView; messages: ThreadMessageLike[] },
+): null {
+  if (turn !== null && drawsMessage(turn))
+    messages.push(turnMessage(turn, { view, running: false }));
+  return null;
+}
+
+/** A line of an event or a notice: a step of the open turn, or a message of its own between turns. */
+function placeLine(
+  turn: Turn | null,
+  entry: HistoryEntry,
+  line: DataPart,
+  messages: ThreadMessageLike[],
+): void {
+  if (turn === null) {
+    messages.push(partsMessage(seqPartId(entry.seq), entry.createdAt, [line]));
+    return;
+  }
+  turn.seqs.push(entry.seq);
+  const part = dataPart(seqPartId(entry.seq), line);
+  if (endsTurn(entry)) turn.end = part;
+  else turn.parts.push(part);
+}
+
+/**
+ * One entry into the feed (KD-1): an opening entry closes the turn before it, draws its own message and opens the
+ * next turn; any other entry joins the open turn, or starts one when the window began inside a turn. Returns the turn
+ * open after the entry.
+ */
+function placeEntry(
+  turn: Turn | null,
+  entry: HistoryEntry,
+  next: HistoryEntry | undefined,
+  feed: {
+    view: FeedView;
+    messages: ThreadMessageLike[];
+    context: CallContext;
+    launched: ReadonlySet<string>;
+  },
+): Turn | null {
+  const { view, messages, context } = feed;
+  const turnAt = (): Turn => turn ?? newTurn(entry.seq, entry.createdAt, null);
+  switch (entry.kind) {
+    case 'task':
+    case 'user_message':
+    case 'agent_message':
+      closeTurn(turn, feed);
+      messages.push(openingMessage(view, entry));
+      return newTurn(entry.seq, entry.createdAt, turnStartOf(entry));
+    case 'child_report': {
+      // The report wakes the agent inside its open turn: only the document it may name joins the turn.
+      const current = turnAt();
+      current.seqs.push(entry.seq);
+      const document = reportDocument(entry, {
+        inheritedThrough: context.inheritedThrough,
+        launched: feed.launched,
+      });
+      if (document !== null)
+        current.parts.push(dataPart(seqPartId(entry.seq), document));
+      return current;
+    }
+    case 'model_answer': {
+      const current = turnAt();
+      addAnswer(current, entry, context);
+      // An answer without calls ends the agent's work so far, not the turn: a report or a notice may wake it again.
+      // EL-08: an answer an interrupt or a stop follows gets no time.
+      if (endsTurn(entry))
+        current.endedAt =
+          next?.kind === 'event' && STOP_EVENTS.has(next.content.event)
+            ? null
+            : time(entry.createdAt);
+      return current;
+    }
+    case 'tool_result':
+      // A result is a part right after its call; the entry still belongs to the turn.
+      turn?.seqs.push(entry.seq);
+      return turn;
+    case 'event': {
+      const { event, reason, model } = entry.content;
+      // A copied `forked` marks the source's own fork: only this conversation's boundary is a divider (KD-9).
+      if (event === 'forked' && entry.seq <= context.inheritedThrough)
+        return turn;
+      // TH-08: a model failure of the conversation's root, or its model refused by access (MC-11), is the turn's
+      // error block; a spent quota and a disabled owner stay event lines (QS-01, MC-14).
+      if (
+        view.kind === 'thread' &&
+        event === 'failed' &&
+        isChatFailureReason(reason)
+      ) {
+        const current = turnAt();
+        current.seqs.push(entry.seq);
+        current.failure = { reason, model };
+        return closeTurn(current, feed);
+      }
+      placeLine(
+        turn,
+        entry,
+        {
+          name: FEED_PART.event,
+          data: { event, reason, model, createdAt: entry.createdAt },
+        },
+        messages,
+      );
+      return endsTurn(entry) ? closeTurn(turn, feed) : turn;
+    }
+    case 'notice': {
+      const line = noticeLineOf(entry.content, entry.createdAt);
+      if (line !== null) placeLine(turn, entry, line, messages);
+      return turn;
+    }
+    case 'compaction':
+      // Compaction summaries are for the model only.
+      return turn;
+  }
+}
+
+/**
+ * Feed messages with stable ids (chat-aui-model KD-1): each opening entry its own message (`seq-*`), then one message
+ * per turn (`turn-*`) with the turn's parts in entry order, each call's results right after it; lines between turns
+ * (`seq-*`); the first training card first; optimistic feed entries, then the draft or the queued row, last.
  */
 export function toFeed(
   view: FeedView,
   draft: Draft | null,
   optimistic: readonly OptimisticEntry[],
+  reasoningTimes: ReadonlyMap<number, ReasoningTime>,
 ): ThreadMessageLike[] {
   const entries = [...view.entries].sort((a, b) => a.seq - b.seq);
   const results = new Map<string, ToolResult>();
   const toolOf = new Map<string, string>();
   const calls: FinishedCall[] = [];
+  const launched = new Set<string>();
+  const inheritedThrough =
+    view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0;
   for (const entry of entries) {
     if (entry.kind === 'model_answer') {
-      for (const call of entry.content.toolCalls)
+      for (const call of entry.content.toolCalls) {
         toolOf.set(call.callId, call.tool);
+        for (const agentId of launchedIdsOf(
+          call,
+          entry.seq <= inheritedThrough,
+        ))
+          launched.add(agentId);
+      }
     }
     if (entry.kind === 'tool_result') {
       results.set(entry.content.callId, entry.content);
@@ -1571,8 +1994,8 @@ export function toFeed(
         });
     }
   }
-  const run = view.training?.run ?? null;
-  const context: EntryContext = {
+  const trainingCards = trainingCardsOf(view, entries, results);
+  const context: CallContext = {
     results,
     cards: view.decisions.flatMap(
       (confirmation) => recordCardOf(confirmation) ?? [],
@@ -1580,70 +2003,53 @@ export function toFeed(
     savedRecords: savedRecordsOf(view, calls),
     awaitedTools: awaitedToolsOf(view),
     fileNames: fileNamesOf(entries),
-    inheritedThrough:
-      view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0,
-    stepStartedAt: null,
+    inheritedThrough,
+    testRunCards: testRunCardsOf(view.training?.run ?? null),
+    trainingCards,
+    agentReports: agentReportsOf(entries, inheritedThrough),
+    reasoningTimes,
   };
-
-  // Anchor −1 places an item before every entry.
-  const anchored = new Map<number, ThreadMessageLike[]>();
-  for (const item of runRows(view)) {
-    const at = time(item.createdAt);
-    let anchor = -1;
-    entries.forEach((entry, index) => {
-      if (time(entry.createdAt) <= at) anchor = index;
-    });
-    anchored.set(anchor, [...(anchored.get(anchor) ?? []), item.message]);
-  }
-
-  const trainingCards = trainingCardsOf(view, entries, results);
-  const startCard = trainingCards.get(-1);
-  const messages: ThreadMessageLike[] = [
-    ...(startCard === undefined || entries[0] === undefined
+  const first = entries[0];
+  const messages: ThreadMessageLike[] =
+    trainingCards.start === null || first === undefined
       ? []
-      : [trainingCardMessage(-1, entries[0].createdAt, startCard)]),
-    ...(anchored.get(-1) ?? []),
-  ];
-  // The trainer's cards wait for the end of the turn: the agent's text, often in a later answer, explains them first,
-  // so a card stands under the reply.
-  let turnCards: ThreadMessageLike[] = [];
-  let inTurn = false;
-  entries.forEach((entry, index) => {
-    const opensTurn = OPENS_TURN.has(entry.kind);
-    const stepStartedAt =
-      inTurn && !opensTurn ? (entries[index - 1]?.createdAt ?? null) : null;
-    if (opensTurn) {
-      messages.push(...turnCards);
-      turnCards = [];
-      inTurn = true;
-    }
-    const message = entryMessage(view, entry, { ...context, stepStartedAt });
-    const previous = messages.at(-1);
-    if (
-      message !== null &&
-      previous !== undefined &&
-      isJoinedAnswer(previous) &&
-      isJoinedAnswer(message)
-    )
-      messages[messages.length - 1] = joinAnswers(previous, message);
-    else if (message !== null) messages.push(message);
-    // A training card stands right under the answer that started the training, not at the end of its long turn.
-    const trainingCard = trainingCards.get(entry.seq);
-    if (trainingCard !== undefined)
+      : [
+          partsMessage('training-card-start', first.createdAt, [
+            { name: FEED_PART.trainingCard, data: trainingCards.start },
+          ]),
+        ];
+
+  const feed = { view, messages, context, launched };
+  let turn: Turn | null = null;
+  for (let index = 0; index < entries.length; index += 1)
+    turn = placeEntry(turn, entries[index], entries[index + 1], feed);
+
+  const live = draft === null ? [] : draftParts(draft);
+  // After an answer without calls the agent's next step answers a message the store has not read yet: the draft is
+  // its own message, and the turn before it is not running.
+  const last = entries.at(-1);
+  const answered =
+    last !== undefined && last.kind === 'model_answer' && endsTurn(last);
+  const draftJoins = turn !== null && !answered;
+  if (turn !== null) {
+    if (draftJoins) turn.parts.push(...live);
+    if (drawsMessage(turn))
       messages.push(
-        trainingCardMessage(entry.seq, entry.createdAt, trainingCard),
+        turnMessage(turn, {
+          view,
+          running: !answered && statusOf(view) === 'working',
+        }),
       );
-    messages.push(...fileCards(entry, results));
-    if (run !== null) turnCards.push(...runParts(run, entry));
-    messages.push(...(anchored.get(index) ?? []));
-  });
-  messages.push(...turnCards);
+  }
   for (const entry of optimistic) {
     if (entry.place === 'feed') messages.push(optimisticMessage(entry));
   }
-  if (draft !== null && (draft.text !== '' || draft.reasoning !== ''))
-    messages.push(draftMessage(draft));
-  else if (view.kind === 'thread' && view.chat.waitReason === 'agent_limit')
+  if (!draftJoins && live.length > 0) messages.push(draftMessage(live));
+  else if (
+    live.length === 0 &&
+    view.kind === 'thread' &&
+    view.chat.waitReason === 'agent_limit'
+  )
     messages.push(queuedMessage());
   return messages;
 }
@@ -1713,7 +2119,7 @@ export const feedThreadIdOf = (view: FeedView | null): string | null =>
       ? view.threadId
       : view.agent.threadId;
 
-/** The agent whose feed this is: a conversation's root, or the agent of an agent page or a nested feed. */
+/** The agent whose feed this is: a conversation's root, or the agent of an agent page. */
 export const feedAgentIdOf = (view: FeedView): string =>
   view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
 
@@ -1737,7 +2143,7 @@ const awaitsDecision = (view: FeedView | null): boolean =>
 export const isBusy = (view: FeedView | null): boolean =>
   canInterrupt(view) || awaitsDecision(view);
 
-const isActive = (status: ChatStatus | AgentStatus): boolean =>
+export const isActive = (status: ChatStatus | AgentStatus): boolean =>
   status === 'working' || status === 'awaiting_confirmation';
 
 const treeActive = (nodes: readonly AgentNode[]): boolean =>
@@ -1783,9 +2189,8 @@ export type UnreadRange = { afterSeq: number; throughSeq: number };
 const SEQ_ID = /^seq-(\d+)$/;
 
 /**
- * The `seq` of the history entry a feed message draws (its id `seq-N`); null for any other message.
- * `useExternalStoreRuntime` with `convertMessage` converts the feed one message at a time and never joins adjacent
- * answers, so every drawn entry keeps its own id.
+ * The `seq` of the history entry a feed message or a part of a turn's message draws (its id `seq-N`); null for any
+ * other id.
  */
 export function feedSeqOf(messageId: string): number | null {
   const match = SEQ_ID.exec(messageId);
@@ -1800,8 +2205,21 @@ type FeedMessageRef = {
 };
 
 /**
- * The `seq` of the message the new-messages divider stands before (improvements KD-4, UXRD IM-10): the first message of the
- * range the user did not send from the composer — a schedule's message counts; null when there is none.
+ * The history entries a feed message draws: a turn's message names them in its data (chat-aui-model KD-1), any other
+ * message is the one entry its id `seq-N` names; none for a message that draws no entry.
+ */
+export function messageSeqsOf(message: FeedMessageRef): readonly number[] {
+  const seqs: unknown = message.metadata?.custom?.['seqs'];
+  if (Array.isArray(seqs))
+    return seqs.filter((seq): seq is number => typeof seq === 'number');
+  const seq = message.id === undefined ? null : feedSeqOf(message.id);
+  return seq === null ? [] : [seq];
+}
+
+/**
+ * The `seq` the new-messages divider stands before (improvements KD-4, UXRD IM-10): the first entry of the range in the
+ * first message among whose entries the range has one and that the user did not send from the composer — a
+ * schedule's message counts; null when there is none. The divider stands before the message that draws that entry.
  * `windowStart` — `windowStartOf` the feed: a window that starts after the seen-through mark has no divider, since
  * the first unread message may lie above it (live-feed KD-3, AC-07.2).
  */
@@ -1813,10 +2231,11 @@ export function newDividerSeq(
   if (range === null) return null;
   if (windowStart !== null && windowStart > range.afterSeq) return null;
   for (const message of messages) {
-    const seq = message.id === undefined ? null : feedSeqOf(message.id);
-    if (seq === null || seq <= range.afterSeq || seq > range.throughSeq)
-      continue;
-    if (!isComposerMessage(message.metadata?.custom)) return seq;
+    const seq = messageSeqsOf(message).find(
+      (each) => each > range.afterSeq && each <= range.throughSeq,
+    );
+    if (seq !== undefined && !isComposerMessage(message.metadata?.custom))
+      return seq;
   }
   return null;
 }
@@ -1838,7 +2257,8 @@ const subtreeIds = (node: AgentNode): string[] => [
   ...node.children.flatMap(subtreeIds),
 ];
 
-const subtreeWaits = (node: AgentNode): boolean =>
+/** The agent or an agent under it waits for the user (strip "Conversation agents", subagent block «Waiting for you»). */
+export const subtreeWaits = (node: AgentNode): boolean =>
   node.status === 'awaiting_confirmation' || node.children.some(subtreeWaits);
 
 /**
@@ -1857,7 +2277,7 @@ export function stripAgents(view: FeedView | null): StripAgent[] {
       );
       return {
         agentId: node.agentId,
-        name: node.name,
+        name: node.description,
         builtinKey: node.origin?.builtinKey ?? null,
         status: subtreeWaits(node) ? 'awaiting_confirmation' : 'working',
         waitReason: node.waitReason,

@@ -83,6 +83,8 @@ export type ShellServices = {
   readonly archiveSearch: SearchStore;
   /** The command palette's search of conversations, archived ones included (KD-5); created on first read. */
   readonly paletteSearch: SearchStore;
+  /** The find bar's search of the open conversation (chat-elements KD-5); scoped while the bar is open; created on first read. */
+  readonly conversationFind: SearchStore;
   /** The place a feed scrolls to and marks: search, a message link and the outline set it (history-organisation KD-3). */
   feedTargets: FeedTargetStore;
   /** Chip and template text carried to a conversation's composer (KD-5), and each field saved (composer-context KD-1). */

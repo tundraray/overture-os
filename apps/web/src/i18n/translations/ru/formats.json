@@ -20,5 +20,7 @@
   "defaultModelUnset": "Модель по умолчанию — не выбрана",
   "defaultModelNamed": "Модель по умолчанию · {model}",
   "todayAt": "сегодня, {time}",
-  "tomorrowAt": "завтра, {time}"
+  "tomorrowAt": "завтра, {time}",
+  "sourceCount": "{count, plural, one {# источник} few {# источника} many {# источников} other {# источника}}",
+  "callCount": "{count, plural, one {# вызов} few {# вызова} many {# вызовов} other {# вызова}}"
 }

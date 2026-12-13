@@ -10,20 +10,14 @@ import {
   type SearchMark,
 } from '@/features/chat/feed/search-target';
 import { NewDivider } from '@/features/chat/cards/event-line';
-import { NestedFeedContext } from '@/features/chat/cards/run-card';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useShellServices } from '@/lib/shell/shell-services';
-import {
-  FeedRuntimeProvider,
-  useFeed,
-  useFeedSelector,
-} from '@/features/chat/feed/feed-context';
+import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useSeenMark } from '@/features/chat/feed/use-seen-mark';
-import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import {
-  feedSeqOf,
+  messageSeqsOf,
   newDividerSeq,
   windowStartOf,
   type UnreadRange,
@@ -47,7 +41,6 @@ import {
   useLayoutEffect,
   useRef,
   type FC,
-  type ReactNode,
   type RefObject,
 } from 'react';
 import { PageFade, pageColumn, useScrolled } from '@/components/page-container';
@@ -57,7 +50,6 @@ import {
   type ThreadComponents,
   EMPTY_COMPONENTS,
   ThreadComponentsContext,
-  TaskHiddenContext,
   feedKindOf,
 } from '@/features/chat/thread/thread-context';
 import {
@@ -143,14 +135,12 @@ export const Thread: FC<ThreadProps> = ({
 
   return (
     <ThreadComponentsContext.Provider value={components}>
-      <NestedFeedContext.Provider value={renderNestedFeed}>
-        <ThreadRoot
-          isEmpty={isNewChat && !historyPending}
-          historyPending={historyPending}
-          placeholder={composerPlaceholder ?? t('placeholder')}
-          seedTarget={seedTarget}
-        />
-      </NestedFeedContext.Provider>
+      <ThreadRoot
+        isEmpty={isNewChat && !historyPending}
+        historyPending={historyPending}
+        placeholder={composerPlaceholder ?? t('placeholder')}
+        seedTarget={seedTarget}
+      />
     </ThreadComponentsContext.Provider>
   );
 };
@@ -266,7 +256,9 @@ const ThreadRoot: FC<{
                         data-slot="aui_message-group"
                         className="feed mb-4 empty:hidden"
                       >
-                        <FeedMessages />
+                        <ThreadPrimitive.Messages>
+                          {() => <ThreadMessage />}
+                        </ThreadPrimitive.Messages>
                       </div>
                     </>
                   )}
@@ -371,48 +363,6 @@ const FeedSelectionActions: FC = () => {
 /** The `seq` of the message the "New messages" divider stands before; null — no divider. */
 const NewDividerContext = createContext<number | null>(null);
 
-/** The feed's message list (feed-widgets KD-6): the conversation's feed, the agent page and a run's nested feed draw it. */
-const FeedMessages: FC = () => (
-  <ThreadPrimitive.Messages>{() => <ThreadMessage />}</ThreadPrimitive.Messages>
-);
-
-/**
- * A run's nested feed (feed-widgets KD-6, Flow 3): the message list on a second runtime over the feed store
- * around it — the agent's, from `AgentFeedProvider`. The conversation's own components, search mark and
- * "New messages" divider stop here: they belong to the feed of the screen. `withoutTask` drops the task message: a deep
- * agent's run shows its task line above the feed instead (agent-run-card.md, part 4).
- */
-const NestedFeed: FC<{ withoutTask: boolean }> = ({ withoutTask }) => {
-  const feed = useFeed();
-  if (feed === null)
-    throw new Error('NestedFeed must be used inside a FeedProvider');
-  const runtime = useFeedRuntime(feed);
-  return (
-    <FeedRuntimeProvider runtime={runtime}>
-      <ThreadComponentsContext.Provider value={EMPTY_COMPONENTS}>
-        <SearchMarkProvider value={null}>
-          <NewDividerContext.Provider value={null}>
-            <TaskHiddenContext.Provider value={withoutTask}>
-              <div
-                data-slot="nested-feed"
-                className="flex min-w-0 flex-col gap-y-2"
-              >
-                <ThreadLoadEarlier />
-                <FeedMessages />
-              </div>
-            </TaskHiddenContext.Provider>
-          </NewDividerContext.Provider>
-        </SearchMarkProvider>
-      </ThreadComponentsContext.Provider>
-    </FeedRuntimeProvider>
-  );
-};
-
-/** What `RunCard` draws under an open row: the thread hands it down (run-card.tsx, `NestedFeedContext`). */
-const renderNestedFeed = (withoutTask: boolean): ReactNode => (
-  <NestedFeed withoutTask={withoutTask} />
-);
-
 const NEW_DIVIDER_SELECTOR = '[data-slot="feed-divider"][data-variant="new"]';
 
 /**
@@ -464,7 +414,7 @@ const ThreadMessage: FC = () => {
   const isFeedPart = useAuiState((s) => feedKindOf(s) === 'part');
   const dividerSeq = useContext(NewDividerContext);
   const afterDivider = useAuiState(
-    (s) => dividerSeq !== null && feedSeqOf(s.message.id) === dividerSeq,
+    (s) => dividerSeq !== null && messageSeqsOf(s.message).includes(dividerSeq),
   );
 
   const message = isFeedPart ? (
@@ -503,8 +453,7 @@ const nextFocusable = (start: Element) => {
 const LOAD_EARLIER_SELECTOR = '[data-slot="aui_thread-load-earlier"]';
 
 /**
- * MC-41 "Show earlier messages" (live-feed UXRD LF-01). A failed window shows MC-1 with "Retry" in its
- * place, focus on "Retry"; the retry asks the library again, so the button comes back with its loading caption.
+ * MC-41 "Show earlier messages" (live-feed UXRD LF-01). A failed window shows MC-1 with "Retry" in its place, focus on "Retry"; the retry asks the library again, so the button comes back with its loading caption.
  */
 const ThreadLoadEarlier: FC = () => {
   const t = useTranslations('chat');

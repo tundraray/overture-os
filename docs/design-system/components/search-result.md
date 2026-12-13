@@ -75,6 +75,7 @@
 
 - [docs/features/schedules-search-memory/uxrd.md](../../features/schedules-search-memory/uxrd.md) — поиск по беседам в сайдбаре (SR-02) и найденное место (SR-03).
 - [docs/features/history-organisation/uxrd.md](../../features/history-organisation/uxrd.md) — метка архива в поиске (HO-07), строки бесед палитры (HO-11), найденное место для ссылки на сообщение и оглавления (HO-14, HO-15).
+- [docs/features/chat-elements/uxrd.md](../../features/chat-elements/uxrd.md) — цель совпадения и фрагмент в поиске по открытой беседе (EL-10).
 
 ## Update History
 

@@ -147,7 +147,11 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
               conversationId: childId,
               seq: 2,
               kind: 'model_answer',
-              content: { text: 'Reading the logs.', toolCalls: [] },
+              content: {
+                text: 'Reading the logs.',
+                toolCalls: [],
+                firstTokenAt: null,
+              },
               callId: null,
             },
             {
@@ -158,6 +162,7 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
                 callId,
                 tool: 'search_logs',
                 text: `[stored result] ${RESULT_TEXT.slice(0, 200)}`,
+                sources: [],
               },
               callId,
             },

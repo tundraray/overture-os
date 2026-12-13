@@ -29,11 +29,39 @@ import {
 import { FieldPill, mentionKey } from '@/features/chat/thread/mention-pill';
 import { useStore } from 'zustand';
 import { useAuiState } from '@assistant-ui/react';
-import { useEffect, type FC } from 'react';
+import { useEffect, useState, type FC, type ReactNode } from 'react';
+import { ConversationMeter } from './conversation-meter';
+import { QuotaLine } from './quota-line';
 import { NO_FILES } from './composer-field';
 import { Composer, NO_PILLS } from './composer.aui';
 
 const NO_CHIPS: readonly SeedChip[] = [];
+
+/**
+ * The row's right group and the quota line of a conversation's field (EL-04, EL-05): the conversation's numbers before
+ * the model picker, and the quota line whose «Choose another model» opens that picker's menu.
+ */
+function useModelNodes(target: SeedTarget): {
+  picker: ReactNode;
+  quota: ReactNode;
+} {
+  const [menuOpen, setMenuOpen] = useState(false);
+  return {
+    picker: (
+      <>
+        <ConversationMeter target={target} />
+        <ModelPicker
+          target={target}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+        />
+      </>
+    ),
+    quota: (
+      <QuotaLine target={target} onChooseModel={() => setMenuOpen(true)} />
+    ),
+  };
+}
 
 /** Chips already announced (MC-19): a remounted composer, or the chip following a new conversation, stays quiet. */
 const announcedChips = new WeakSet<SeedChip>();
@@ -84,6 +112,7 @@ export const SeededComposer: FC<{
   const fieldOwner = useAuiState(
     (s) => selectMainItem(s)?.remoteId ?? NEW_THREAD_TARGET,
   );
+  const model = useModelNodes(target);
   // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
   useEffect(() => {
@@ -148,7 +177,7 @@ export const SeededComposer: FC<{
           {action === null && <PlanToggle target={target} />}
         </>
       }
-      picker={<ModelPicker target={target} />}
+      picker={model.picker}
       mention={mention}
       chip={
         chips.length === 0 && pills.length === 0 ? null : (
@@ -184,6 +213,7 @@ export const SeededComposer: FC<{
           ? undefined
           : t('composer.testRun.note', { cap: format.number(capUsd, 'usd') })
       }
+      quotaLine={model.quota}
       files={files}
       fileRow={
         <ComposerFileRow target={target} files={files} className="order-2" />
@@ -210,13 +240,15 @@ export const TrainerComposer: FC<{
     (state) => state.files.get(target) ?? NO_FILES,
   );
   const attach = useAttachFiles(target);
+  const model = useModelNodes(target);
   return (
     <Composer
       sendBlocked={sendBlocked}
       placeholder={placeholder}
       chip={null}
       actions={<ComposerActions target={target} />}
-      picker={<ModelPicker target={target} />}
+      picker={model.picker}
+      quotaLine={model.quota}
       files={files}
       fileRow={
         <ComposerFileRow target={target} files={files} className="order-2" />

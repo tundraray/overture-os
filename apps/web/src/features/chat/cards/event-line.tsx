@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useResource } from '@/hooks/use-resource';
 import type {
   AgentStatus as AgentStatusValue,
   HistoryEvent,
-  MyModel,
 } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -14,6 +14,7 @@ import {
   FoldVerticalIcon,
   GitBranchIcon,
   HistoryIcon,
+  PlayIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { AgentStatus, StatusGlyph } from '@/components/agent-status';
@@ -33,12 +34,14 @@ import {
   type ModelNames,
   type ProviderFailureReason,
 } from '@/lib/agent-format';
-import { describeApiError } from '@/lib/api/api-request';
 import { formatListTime } from '@/i18n/formats';
-import { useFeedSelector } from '@/features/chat/feed/feed-context';
-import type {
-  EventPartData,
-  AnswerRefusedPartData,
+import { useAuiState } from '@assistant-ui/react';
+import { Button } from '@/components/ui/button';
+import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  STOP_EVENTS,
+  type EventPartData,
+  type AnswerRefusedPartData,
 } from '@/features/chat/feed/to-feed';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
@@ -110,13 +113,55 @@ export function EventLine({ data }: { data: EventPartData }) {
     );
   }
 
-  return (
+  const line = (
     <AgentStatus
       variant="event"
       status={EVENT_STATUS[event]}
       text={tAgents(`event.${event}`)}
       at={createdAt}
     />
+  );
+  if (!STOP_EVENTS.has(event)) return line;
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1">
+      {line}
+      <ContinueButton />
+    </div>
+  );
+}
+
+/**
+ * EL-06, Flow 4: «Continue» under the user's own interruption or stop while that line ends the feed and the agent is
+ * idle. The press sends MC-4 the way a typed message goes, so a refusal stands under the
+ * field as any send's does, and the button comes back.
+ */
+function ContinueButton() {
+  const t = useTranslations('chat.continue');
+  const feed = useFeed();
+  const isLast = useAuiState((s) => s.message.isLast);
+  const running = useAuiState((s) => s.thread.isRunning);
+  const [sending, setSending] = useState(false);
+  if (feed === null || !isLast || running || sending) return null;
+  const send = async () => {
+    setSending(true);
+    try {
+      await feed.send(t('message'));
+    } catch {
+      // Handled by the store: logged once by its command and kept as `sendFailure` under the field.
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => void send()}
+      className="animate-in fade-in-0 slide-in-from-top-1 duration-(--duration-fast) motion-reduce:animate-none"
+    >
+      <PlayIcon aria-hidden />
+      {t('button')}
+    </Button>
   );
 }
 
@@ -254,10 +299,6 @@ export function QueuedLine() {
   );
 }
 
-type QuotaRead =
-  | { status: 'loading' }
-  | { status: 'ready'; row: MyModel | null; month: string };
-
 /**
  * QS-01 (enterprise-access UXRD, KD-4): the quota failure with the model of the failed call (turn-context KD-8),
  * the spend and the quota of the month from the user's row of that model, read when the line is shown (one
@@ -270,43 +311,28 @@ function QuotaFailureLine({ data }: { data: EventPartData }) {
   const format = useFormatter();
   const t = useTranslations('errors');
   const { feedModels } = useShellServices();
-  const [fetched, setFetched] = useState<QuotaRead>({ status: 'loading' });
-  const read: QuotaRead =
-    model === null ? { status: 'ready', row: null, month: '' } : fetched;
-
+  // An event without the failed call's model has no row to read.
+  const read = useResource(
+    () => (model === null ? Promise.resolve(null) : feedModels()),
+    model ?? '',
+    'feed: quota failure',
+  );
+  const settled = read.status !== 'loading';
+  const models = read.data ?? null;
+  const row =
+    model === null || models === null
+      ? null
+      : quotaRowOf(models, model, createdAt);
+  const missingRow = models !== null && row === null;
   useEffect(() => {
-    if (model === null) return;
-    let current = true;
-    feedModels().then(
-      (models) => {
-        if (!current) return;
-        const row = quotaRowOf(models, model, createdAt);
-        if (row === null)
-          logger.warn("feed: quota failure without the model's spent row", {
-            model,
-            at: createdAt,
-          });
-        setFetched({ status: 'ready', row, month: models.month });
-      },
-      (error: unknown) => {
-        if (!current) return;
-        logger.error('feed: access models read failed for a quota failure', {
-          model,
-          ...describeApiError(error),
-        });
-        setFetched({ status: 'ready', row: null, month: '' });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [feedModels, model, createdAt]);
+    if (missingRow)
+      logger.warn("feed: quota failure without the model's spent row", {
+        model,
+        at: createdAt,
+      });
+  }, [missingRow, model, createdAt]);
 
-  const row = read.status === 'ready' ? read.row : null;
-  const text =
-    read.status === 'ready'
-      ? quotaFailureText(t, format, row, read.month)
-      : quotaFailureText(t, format, null, '');
+  const text = quotaFailureText(t, format, row, models?.month ?? '');
   return (
     <div data-slot="quota-failure" className="flex min-w-0 flex-col">
       <AgentStatus variant="event" status="failed" text={text} at={createdAt} />
@@ -314,14 +340,11 @@ function QuotaFailureLine({ data }: { data: EventPartData }) {
         {t('quota.hint')}
       </p>
       <span aria-live="polite" className="sr-only">
-        {read.status === 'ready' ? quotaFailureAnnouncement(t, row) : ''}
+        {settled ? quotaFailureAnnouncement(t, row) : ''}
       </span>
     </div>
   );
 }
-
-type NamesRead =
-  { status: 'loading' } | { status: 'ready'; names: ModelNames | undefined };
 
 /**
  * A provider failure (model-providers UXRD MP-09, MC-9, MC-10): "Failed: {reason}" naming the model by its
@@ -339,34 +362,11 @@ function ProviderFailureLine({
   const { createdAt, model } = data;
   const t = useTranslations('errors');
   const { feedModels } = useShellServices();
-  const [read, setRead] = useState<NamesRead>({ status: 'loading' });
+  const read = useResource(feedModels, model ?? '', 'feed: provider failure');
+  const names: ModelNames | undefined =
+    read.data === undefined ? undefined : { models: read.data.models };
 
-  useEffect(() => {
-    let current = true;
-    feedModels().then(
-      (models) => {
-        if (current)
-          setRead({ status: 'ready', names: { models: models.models } });
-      },
-      (error: unknown) => {
-        if (!current) return;
-        logger.error('feed: access models read failed for a provider failure', {
-          model,
-          failure: reason,
-          ...describeApiError(error),
-        });
-        setRead({ status: 'ready', names: undefined });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [feedModels, model, reason]);
-
-  const label =
-    model === null
-      ? undefined
-      : formatModel(model, read.status === 'ready' ? read.names : undefined);
+  const label = model === null ? undefined : formatModel(model, names);
   const text = providerFailureText(t, reason, label);
   return (
     <div data-slot="provider-failure" className="flex min-w-0 flex-col">
@@ -380,9 +380,9 @@ function ProviderFailureLine({
         {providerFailureHint(t, reason)}
       </p>
       <span aria-live="polite" className="sr-only">
-        {read.status === 'ready'
-          ? t('failedAnnouncement', { reason: text })
-          : ''}
+        {read.status === 'loading'
+          ? ''
+          : t('failedAnnouncement', { reason: text })}
       </span>
     </div>
   );

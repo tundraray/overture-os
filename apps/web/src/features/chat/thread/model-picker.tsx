@@ -79,14 +79,21 @@ const SKELETON = <Skeleton className="h-4 w-20" />;
  * started conversation's button stands only where the user writes, its skeleton only while the view is unread
  * (trainer-continue KD-4).
  */
-export function ModelPicker({ target }: { target: SeedTarget }) {
+export function ModelPicker(props: MenuProps) {
   const place = useFeedSelector(pickerPlace, pickerPlace(null));
-  if (target !== NEW_THREAD_TARGET && place !== 'button')
+  if (props.target !== NEW_THREAD_TARGET && place !== 'button')
     return place === 'skeleton' ? SKELETON : null;
-  return <ModelMenu target={target} />;
+  return <ModelMenu {...props} />;
 }
 
-function ModelMenu({ target }: { target: SeedTarget }) {
+/** The menu opens from its button, or from outside — «Choose another model» of the quota line (EL-05) — when held there. */
+type MenuProps = {
+  target: SeedTarget;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
+
+function ModelMenu({ target, open: heldOpen, onOpenChange }: MenuProps) {
   const t = useTranslations('chat.composer.model');
   const tErrors = useTranslations('errors');
   const tReasons = useTranslations('admin.models.unavailable');
@@ -110,7 +117,9 @@ function ModelMenu({ target }: { target: SeedTarget }) {
   );
   // read-on-open: read when the composer appears and again on each opening of the menu (KD-1).
   const list = useResource(accessApi.models, 'access-models', 'chat');
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = heldOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [submenu, setSubmenu] = useState<Exclude<MenuPart, 'menu'> | null>(
     null,
   );

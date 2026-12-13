@@ -28,6 +28,7 @@ export type GoTarget =
  * it carries only which action and, for a toggle, what it does now.
  */
 export type PaletteCommand =
+  | { kind: 'find-in-conversation' }
   | { kind: 'pin' }
   | { kind: 'unpin' }
   | { kind: 'move' }
@@ -98,6 +99,8 @@ export function commandShortcut(command: PaletteCommand): Shortcut | null {
       return 'toggle-sidebar';
     case 'shortcuts':
       return 'shortcuts';
+    case 'find-in-conversation':
+      return 'find-in-conversation';
     default:
       return null;
   }
@@ -142,6 +145,7 @@ export function paletteGroups({
     thread === null
       ? []
       : [
+          { kind: 'find-in-conversation' },
           // An archived conversation keeps its place until it is restored: no pin and no section.
           ...(thread.archived
             ? []

@@ -172,7 +172,6 @@
   },
   "failedEvent": "Сбой: {reason}",
   "failedAnnouncement": "Работа завершена сбоем: {reason}",
-  "reportReason": "Причина: {reason}",
   "platformFailure": "ошибка платформы",
   "failureReason": {
     "turn_limit": "исчерпан предел ходов",

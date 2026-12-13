@@ -36,6 +36,7 @@ import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 import {
   applyDraftPart,
   draftAfterRead,
+  reasoningTimesAfterRead,
   drawsPending,
   feedViewOf,
   isBusy,
@@ -45,6 +46,7 @@ import {
   waitingTitleOf,
   type Draft,
   type DraftPart,
+  type ReasoningTime,
   type FeedView,
   type OptimisticEntry,
 } from './to-feed';
@@ -88,6 +90,11 @@ export type FeedState = {
   earlierFailed: boolean;
   /** The observed agent's answer and reasoning assembled from `delta` parts. */
   draft: Draft | null;
+  /**
+   * How long each reasoning the feed saw live took, by its answer's `seq` (chat-elements KD-4): kept while the store
+   * lives, so a reload shows none.
+   */
+  reasoningTimes: ReadonlyMap<number, ReasoningTime>;
   optimistic: readonly OptimisticEntry[];
   /** The first read succeeded, or the conversation was created in this tab and has nothing to load. */
   loaded: boolean;
@@ -218,8 +225,7 @@ export type CreateFeedStoreInput = {
   api: ThreadsApiClient;
   /** The shell's history statuses: a conversation writes `loading`, `ready`, `not_found`, `load_failed`, `deleted`. */
   status?: ShellStatusStore;
-  /** Absent for a run's nested feed: the feed of the screen already announces its decisions and reports (feed-widgets KD-5). */
-  announcer?: AnnouncerStore;
+  announcer: AnnouncerStore;
   logger: FeedLogger;
   /** A message was accepted: the conversation rises in the list. */
   onActivity?: () => void;
@@ -249,6 +255,7 @@ export function createFeedStore({
     lastSeq: 0,
     earlierFailed: false,
     draft: null,
+    reasoningTimes: new Map(),
     optimistic: [],
     loaded: createdHere,
     loadError: null,
@@ -282,7 +289,6 @@ export function createFeedStore({
     next: FeedView,
     added: readonly HistoryEntry[],
   ): void {
-    if (announcer === undefined) return;
     // turn-context MC-8: once, when the root starts to wait for a place; its return to work is not announced.
     if (
       previous.kind === 'thread' &&
@@ -362,13 +368,15 @@ export function createFeedStore({
     const updated = new Map<number, HistoryEntry>();
     try {
       result = await readToEnd(refreshing ? before.lastSeq : null);
-      // A procedure's model answer stays at its original seq while its
-      // committed operations change. Re-read only the loaded open parents.
+      // A model answer stays at its original seq while its calls' records
+      // change: a call gets its result and the agents it launched, a
+      // procedure commits operations. Re-read the loaded answers still open.
       const parents = (before.view?.entries ?? []).filter(
         (entry) =>
           entry.kind === 'model_answer' &&
           entry.content.toolCalls.some(
-            ({ procedure }) =>
+            ({ state, procedure }) =>
+              state !== 'done' ||
               procedure?.status === 'pending' ||
               procedure?.status === 'running',
           ),
@@ -428,6 +436,12 @@ export function createFeedStore({
         draft: current.draft,
         added: added.length,
         view,
+      }),
+      reasoningTimes: reasoningTimesAfterRead({
+        times: current.reasoningTimes,
+        draft: current.draft,
+        added,
+        now: Date.now(),
       }),
       optimistic: remaining(current.optimistic, eligible, view),
       loaded: true,

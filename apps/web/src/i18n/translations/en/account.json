@@ -108,7 +108,8 @@
   },
   "memory": {
     "title": "My memory",
-    "empty": "Agents haven't remembered anything about you yet"
+    "empty": "Agents haven't remembered anything about you yet",
+    "intro": "What agents remembered about you. This memory is shared by all your conversations."
   },
   "password": {
     "heading": "Password",

@@ -110,6 +110,9 @@ export function usePaletteChoice({
           // A failure is logged by the store; 409 re-reads the view and the command goes (context-compaction KD-10).
           feed?.compact().catch(() => undefined);
           return;
+        case 'find-in-conversation':
+          actions.findInConversation();
+          return;
         case 'new-chat':
           actions.newChat();
           return;

@@ -84,3 +84,31 @@ describe('inline visualization — messages of the frame (KD-6, KD-9)', () => {
     ]);
   });
 });
+
+describe('inline visualization — the answer’s status (chat-elements KD-7)', () => {
+  // AC-11.1, AC-11.2, Invariant 4. Catches: the block reading no status from the markdown's container, so a fence still
+  //   written shows its raw code instead of the status line, or a cut-off fence keeps the status line for ever.
+  it.each([
+    { running: true, statusLine: true },
+    { running: false, statusLine: false },
+  ])(
+    'an unclosed fence while the answer is written: $running → status line $statusLine',
+    async ({ running, statusLine }) => {
+      render(
+        <ShellServicesContext.Provider value={createShellServices()}>
+          <TextMessagePartProvider
+            text={'```inline-vis Errors by day\n<svg>'}
+            isRunning={running}
+          >
+            <MarkdownText componentsByLanguage={visualizationLanguages} />
+          </TextMessagePartProvider>
+        </ShellServicesContext.Provider>,
+      );
+      // The smooth reveal shows the fence after its first frame.
+      await screen.findByText(
+        statusLine ? 'Drawing a visualization…' : '<svg>',
+      );
+      expect(screen.queryByRole('status') !== null).toBe(statusLine);
+    },
+  );
+});

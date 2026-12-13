@@ -91,3 +91,71 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## assistant-ui
+
+Copyright (c) 2026 AgentbaseAI Inc. MIT License. Source: https://github.com/assistant-ui/assistant-ui (the registry at https://r.assistant-ui.com).
+
+Used in this repository — elements copied from the registry and adapted here; the registry files carry no licence header:
+
+- `apps/web/src/components/assistant-ui/elements/run-activity.tsx` — from `elements-run-activity`.
+- `apps/web/src/components/assistant-ui/elements/subagent-list.tsx` — from `elements-subagent-list`, with `pct` of `range`.
+- `apps/web/src/components/assistant-ui/elements/artifact-card.tsx` — from `elements-artifact-card`.
+- `apps/web/src/components/assistant-ui/elements/agent-handoff.tsx` — from `elements-agent-handoff`.
+- `apps/web/src/components/assistant-ui/elements/image.tsx` — from `image`.
+- `apps/web/src/components/assistant-ui/elements/file.tsx` — from `file`.
+- `apps/web/src/components/collapsible-root.tsx` — from `elements-collapsible-root`.
+- `apps/web/src/components/surfaces.tsx` — the shimmer label of `elements-surfaces`.
+
+MIT License
+
+Copyright (c) 2026 AgentbaseAI Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Tool UI
+
+Copyright (c) 2025 AgentbaseAI Inc. MIT License. Source: https://github.com/assistant-ui/tool-ui.
+
+Used in this repository — components adapted here; each file also keeps the notice in its header:
+
+- `apps/web/src/components/tool-ui/option-list/option-list.tsx` — from `option-list`.
+- `apps/web/src/components/tool-ui/question-flow/question-flow.tsx` — from `question-flow`.
+
+MIT License
+
+Copyright (c) 2025 AgentbaseAI Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -15,10 +15,17 @@ import {
   MANAGE_TASK_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
+  START_AGENT_TOOL,
+  START_DEEP_AGENT_TOOL,
+  START_TRAINER_TOOL,
+  TASK_CREATE_TOOL,
+  TASK_GET_TOOL,
+  TASK_LIST_TOOL,
+  TASK_TOOL,
+  TASK_UPDATE_TOOL,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
 } from '@overture-os/contracts';
-import { ReportCompact } from '@/features/chat/cards/agent-report';
 import { ConnectCard } from '@/features/chat/cards/connect-card';
 import { DecisionCard } from '@/features/chat/cards/decision/decision-card';
 import {
@@ -28,12 +35,12 @@ import {
 } from '@/features/chat/cards/event-line';
 import { InstructionsCard } from '@/features/chat/cards/instructions-card';
 import { DocumentCompact } from '@/features/chat/cards/notepad-document';
+import { PlanCompact } from '@/features/chat/cards/plan-compact';
 import {
   ElicitationCard,
   QuestionCard,
 } from '@/features/chat/cards/question-card';
 import { QuestionReceipt } from '@/features/chat/cards/question-receipt';
-import { RunCard } from '@/features/chat/cards/run-card';
 import {
   feedPartComponents,
   feedToolkit,
@@ -42,6 +49,8 @@ import {
 import {
   documentCardOf,
   FEED_PART,
+  launchOf,
+  planCardOf,
   PROCEDURE_TOOL,
   procedureOf,
   scheduleCardOf,
@@ -51,7 +60,6 @@ import {
 import { presentationSpec } from '@/features/chat/presentation/presentation-spec';
 import { PresentationView } from '@/features/chat/presentation/presentation-view';
 import { ProcedureRow } from '@/features/chat/thread/tool-fallback.aui';
-import { FileCompact } from '@/features/chat/file-compact';
 import { ScheduleCard } from '@/features/schedules/schedule-card';
 import { TaskCard } from '@/features/tracker/task-card';
 import { OfferCard } from '@/features/training/offer-card';
@@ -79,25 +87,35 @@ const documentTab = (
     : { kind: 'document', threadId, documentId: data.documentId, name };
 
 /**
+ * Each of the four tools that start agents (chat-aui-model KD-3): the step's subagent block draws its calls, so the call
+ * with `agentIds` draws nothing of its own; without the record the general call row would draw it inside the block.
+ */
+const LAUNCH_ROW = {
+  class: 'row',
+  dataOf: launchOf,
+  Row: () => null,
+} satisfies FeedWidgets['tools'][typeof START_AGENT_TOOL];
+
+/**
+ * The plan card under each of the four task-list tools (chat-elements KD-2): the turn's first call in a conversation's
+ * feed; «Открыть» selects the conversation's one tab «Plan».
+ */
+const PLAN_CARD = {
+  class: 'card',
+  dataOf: planCardOf,
+  Compact: PlanCompact,
+  tab: () => ({ kind: 'tasks' }),
+} satisfies FeedWidgets['tools'][typeof TASK_LIST_TOOL];
+
+/**
  * The registry of feed widget kinds (feed-widgets design-web.md, KD-1; code-system feed-widget.md): each part and
  * decision kind to the views of the area that owns it. Its shape is chat's `FeedWidgets`.
  */
 const FEED_WIDGETS = {
-  [FEED_PART.runCard]: { class: 'row', Row: RunCard },
   [FEED_PART.event]: { class: 'row', Row: EventLine },
   [FEED_PART.answerRefused]: { class: 'row', Row: AnswerRefusedLine },
   [FEED_PART.queued]: { class: 'row', Row: QueuedLine },
   [FEED_PART.trainingRound]: { class: 'row', Row: TrainingRoundLine },
-  [FEED_PART.report]: {
-    class: 'card',
-    Compact: ReportCompact,
-    tab: (data, name, { source }) => ({
-      kind: 'report',
-      source,
-      seq: data.seq,
-      name,
-    }),
-  },
   [FEED_PART.document]: {
     class: 'card',
     Compact: DocumentCompact,
@@ -115,9 +133,6 @@ const FEED_WIDGETS = {
     Compact: TrainingCompact,
     tab: () => ({ kind: 'run' }),
   },
-  // A file's card opens it by its kind itself — a panel tab, a new browser tab or the download — so the registry builds
-  // no tab for it (file-preview KD-5).
-  [FEED_PART.file]: { class: 'card', Compact: FileCompact, tab: () => null },
   [AGENTS_TOOL_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
@@ -150,7 +165,7 @@ const FEED_WIDGETS = {
       Compact: TaskCard,
       tab: (data, name) => ({ kind: 'task', taskId: data.taskId, name }),
     },
-    // Only the chat agent's document is a card: a subagent's comes under its report (document-coediting KD-7).
+    // Only the chat agent's document is a card: a subagent's comes in its launch's subagent block (document-coediting KD-7; chat-aui-model KD-5).
     [NOTEPAD_CREATE_TOOL]: {
       class: 'card',
       dataOf: documentCardOf,
@@ -163,6 +178,14 @@ const FEED_WIDGETS = {
       Answer: PresentationView,
     },
     [PROCEDURE_TOOL]: { class: 'row', dataOf: procedureOf, Row: ProcedureRow },
+    [TASK_CREATE_TOOL]: PLAN_CARD,
+    [TASK_UPDATE_TOOL]: PLAN_CARD,
+    [TASK_GET_TOOL]: PLAN_CARD,
+    [TASK_LIST_TOOL]: PLAN_CARD,
+    [START_AGENT_TOOL]: LAUNCH_ROW,
+    [START_DEEP_AGENT_TOOL]: LAUNCH_ROW,
+    [START_TRAINER_TOOL]: LAUNCH_ROW,
+    [TASK_TOOL]: LAUNCH_ROW,
     // The receipt of a closed question (chat-forms C3 web): its form from the call's arguments.
     [ASK_USER_TOOL]: {
       class: 'row',

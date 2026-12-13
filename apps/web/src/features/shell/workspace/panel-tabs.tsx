@@ -15,9 +15,9 @@ import {
 } from 'react';
 import {
   AppWindow,
+  BookMarked,
   ChartColumn,
   ClockIcon,
-  FileCheck,
   FileText,
   Files,
   FlaskConical,
@@ -43,12 +43,12 @@ import { SessionTaskList } from '@/components/session-task-list';
 import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
 import { FilesTab } from '@/features/chat/files-tab';
-import { ReportTab } from '@/features/chat/cards/agent-report';
 import { McpAppTab } from '@/features/chat/mcp-app/mcp-app-tab';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
 import { TaskTab } from '@/features/tracker/task-card';
 import { VisualizationTab } from '@/features/chat/inline-vis/visualization-tab';
 import { RunTab } from '@/features/training/run-tab';
+import { MyMemoryTable } from '@/features/account/my-memory-table';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -78,7 +78,8 @@ import {
   type PanelTab,
   type PanelTabKind,
 } from '@/lib/shell/panel-store';
-import { FocusSchema, type ChatTasks } from './schema-panel';
+import type { ChatTasks } from '@/lib/shell/chat-tasks';
+import { FocusSchema } from './schema-panel';
 import { selectedPillElement, toggleElement } from './workspace-panel';
 
 /** What the tabs of the conversation on screen read besides their params. */
@@ -126,7 +127,7 @@ type AnyTabView = {
 function ViewName({
   view,
 }: {
-  view: 'schema' | 'outline' | 'tasks' | 'documents' | 'files';
+  view: 'schema' | 'outline' | 'tasks' | 'documents' | 'files' | 'memory';
 }) {
   const t = useTranslations('shell.panel.views');
   return t(view);
@@ -141,6 +142,17 @@ function RunName() {
 /** An item's pill: the name its card or list showed, kept in the tab's params (KD-4); it reads nothing. */
 function ItemName({ tab }: { tab: { name: string } }) {
   return tab.name;
+}
+
+/** The view «Memory» (EL-12): the MC-9 line over the table of «My memory». */
+function MemoryBody() {
+  const t = useTranslations('account.memory');
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-muted-foreground text-caption">{t('intro')}</p>
+      <MyMemoryTable threadId={usePanelData().threadId} />
+    </div>
+  );
 }
 
 /**
@@ -189,6 +201,11 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
       return <FilesTab threadId={usePanelData().threadId} />;
     },
   },
+  memory: {
+    Icon: BookMarked,
+    Label: () => <ViewName view="memory" />,
+    Body: MemoryBody,
+  },
   run: {
     Icon: FlaskConical,
     Label: RunName,
@@ -230,11 +247,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Body: ({ tab, onClose }) => (
       <VisualizationTab visualization={tab} onClose={onClose} />
     ),
-  },
-  report: {
-    Icon: FileCheck,
-    Label: ItemName,
-    Body: ({ tab, onClose }) => <ReportTab report={tab} onClose={onClose} />,
   },
   mcp_app: {
     Icon: AppWindow,
@@ -301,8 +313,8 @@ export function menuViews({
   if ((documents.data?.documents.length ?? 0) > 0)
     views.push({ kind: 'documents' });
   if (run !== null) views.push({ kind: 'run' });
-  // Every conversation has its files view, always last (conversation-files DC-11).
-  views.push({ kind: 'files' });
+  // Every conversation has its files view (conversation-files DC-11) and, after it, the user's memory (EL-12).
+  views.push({ kind: 'files' }, { kind: 'memory' });
   return views;
 }
 

@@ -56,10 +56,8 @@ import { useMatchText } from '@/features/search/search-result';
 import { useNow } from '@/lib/shell/use-now';
 import { menuViews } from '@/features/shell/workspace/panel-tabs';
 import type { PanelTab } from '@/lib/shell/panel-store';
-import {
-  selectRun,
-  type ChatTasks,
-} from '@/features/shell/workspace/schema-panel';
+import { selectRun } from '@/features/shell/workspace/schema-panel';
+import type { ChatTasks } from '@/lib/shell/chat-tasks';
 import { matchShortcut } from '@/lib/keyboard-shortcuts';
 import { foldForMatch } from '@/lib/fold-for-match';
 import { plainLine } from '@/lib/plain-line';
@@ -99,6 +97,7 @@ const GROUP_LABEL =
 const COMMAND_ICONS: Readonly<
   Record<Exclude<PaletteCommand['kind'], 'view' | 'go' | 'setting'>, LucideIcon>
 > = {
+  'find-in-conversation': SearchIcon,
   pin: PinIcon,
   unpin: PinOffIcon,
   move: FolderInputIcon,
@@ -294,6 +293,7 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
           case 'tasks':
           case 'documents':
           case 'files':
+          case 'memory':
             return t(`panel.views.${command.view}`);
           case 'run':
             return tLibrary(

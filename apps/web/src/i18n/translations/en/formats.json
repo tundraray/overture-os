@@ -20,5 +20,7 @@
   "defaultModelUnset": "Default model — not chosen",
   "defaultModelNamed": "Default model · {model}",
   "todayAt": "today, {time}",
-  "tomorrowAt": "tomorrow, {time}"
+  "tomorrowAt": "tomorrow, {time}",
+  "sourceCount": "{count, plural, one {# source} other {# sources}}",
+  "callCount": "{count, plural, one {# call} other {# calls}}"
 }

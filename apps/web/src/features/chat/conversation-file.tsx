@@ -382,45 +382,26 @@ const FileOpenTarget: FC<{
 };
 
 /**
- * A file of a sent message (conversation-file.md, variant «In a message»): an image is its preview fitted into
- * 240 × 160 px, any other file — or an image whose preview did not load («No preview») — a file tile with the name and
- * size. The whole tile opens the file by its kind (file-preview FP-01); the name is text, never markup.
+ * A file of a sent message other than a picture (conversation-file.md, variant «In a message»): a file tile with the
+ * kind icon, the name and size. The whole tile opens the file by its kind (file-preview FP-01); the name is text, never
+ * markup. A picture is the feed's picture (`FeedImage`).
  */
-const MessageFileTile: FC<{ file: FileSummary; threadId: string }> = ({
+export const MessageFileTile: FC<{ file: FileSummary; threadId: string }> = ({
   file,
   threadId,
 }) => {
   const tFormats = useTranslations('formats');
-  const [previewFailed, setPreviewFailed] = useState(false);
-  const image = file.kind === 'image';
-  const preview = image && !previewFailed;
   return (
     <FileOpenTarget
       file={file}
       threadId={threadId}
-      className={cn(
-        'relative shrink-0 overflow-hidden rounded-lg border',
-        preview
-          ? 'block after:pointer-events-none after:absolute after:inset-0 hover:after:bg-state-hover'
-          : 'bg-surface-recessed hover:bg-state-hover flex h-14 max-w-60 min-w-40 items-center gap-2 px-3',
-      )}
+      className="bg-surface-recessed hover:bg-state-hover relative flex h-14 max-w-60 min-w-40 shrink-0 items-center gap-2 overflow-hidden rounded-lg border px-3"
     >
-      {preview ? (
-        // The file's address on the API: next/image cannot fetch it with the session.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={threadFileUrl(threadId, file.id)}
-          alt=""
-          onError={() => setPreviewFailed(true)}
-          className="block h-auto max-h-40 w-auto max-w-60 object-contain max-[480px]:max-w-50"
-        />
-      ) : (
-        <FileTileText
-          icon={image ? ImageIcon : fileKindIcon(file.name)}
-          name={file.name}
-          info={formatFileSize(tFormats, file.size)}
-        />
-      )}
+      <FileTileText
+        icon={fileKindIcon(file.name)}
+        name={file.name}
+        info={formatFileSize(tFormats, file.size)}
+      />
     </FileOpenTarget>
   );
 };
@@ -495,18 +476,6 @@ export const FileListRow: FC<{
     </div>
   );
 };
-
-/** The files of a sent message or a subagent's task, wrapping, at the edge of the bubble (CF-06). */
-export const MessageFiles: FC<{
-  files: readonly FileSummary[];
-  threadId: string;
-}> = ({ files, threadId }) => (
-  <div className="flex max-w-full flex-wrap justify-end gap-2">
-    {files.map((file) => (
-      <MessageFileTile key={file.id} file={file} threadId={threadId} />
-    ))}
-  </div>
-);
 
 const MessageFilesSchema = z.array(FileSummarySchema);
 const NO_MESSAGE_FILES: readonly FileSummary[] = [];

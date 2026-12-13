@@ -8,6 +8,7 @@ import {
 } from '@assistant-ui/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Thread } from '@/features/chat/thread/thread.aui';
+import type { ThreadComponents } from '@/features/chat/thread/thread-context';
 import { Announcer } from '@/components/announcer';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { Toaster } from '@/components/ui/sonner';
@@ -34,17 +35,19 @@ function Harness({
   adapter,
   initialMessages,
   services,
+  components,
 }: {
   adapter: ChatModelAdapter;
   initialMessages: readonly ThreadMessageLike[];
   services: ShellServices;
+  components?: ThreadComponents;
 }) {
   const runtime = useLocalRuntime(adapter, { initialMessages });
   return (
     <ShellServicesContext.Provider value={services}>
       <AssistantRuntimeProvider runtime={runtime}>
         <TooltipProvider>
-          <Thread />
+          <Thread components={components} />
         </TooltipProvider>
       </AssistantRuntimeProvider>
       <div data-testid="announcer">
@@ -57,6 +60,7 @@ function Harness({
 function renderThread(
   initialMessages: readonly ThreadMessageLike[],
   adapter: ChatModelAdapter = IDLE_ADAPTER,
+  components?: ThreadComponents,
 ) {
   const services = createShellServices();
   return {
@@ -65,6 +69,7 @@ function renderThread(
         adapter={adapter}
         initialMessages={initialMessages}
         services={services}
+        components={components}
       />,
     ),
     services,

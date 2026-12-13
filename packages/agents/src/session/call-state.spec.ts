@@ -1,5 +1,5 @@
 import { procedureToolName } from '@overture-os/contracts';
-import { foldCalls } from './call-state';
+import { foldCalls, launchedAgentIds } from './call-state';
 import type { HistoryContent, HistoryEntry } from './history-entries';
 
 // Invariants 1, 2 (design-agents.md): the state of a call is which of its records exist — the rule the
@@ -28,6 +28,7 @@ const answer = (seq: number, ...callIds: string[]): HistoryEntry =>
       server: 'logs',
       args: { days: 30 },
     })),
+    firstTokenAt: null,
   });
 const confirmation = (seq: number, callId: string) =>
   entry(seq, 'tool_confirmation', { callId, questionId: `q-${callId}` });
@@ -56,6 +57,7 @@ const RESULT: Content<'tool_result'> = {
   text: 'purged',
   startedAt: SENT_AT,
   finishedAt: '2026-11-20T10:00:06.000Z',
+  sources: [],
   file: null,
 };
 
@@ -149,6 +151,7 @@ describe('procedure operation records', () => {
         args: {},
       },
     ],
+    firstTokenAt: null,
   });
   const operation = (seq: number, callId: string) =>
     entry(seq, 'procedure_operation', {
@@ -188,5 +191,53 @@ describe('procedure operation records', () => {
       operation(3, 'c1'),
     ]);
     expect(calls.map(({ callId }) => callId)).toEqual(['parent']);
+  });
+});
+
+// chat-aui-model design-timeline.md KD-4, AC-04.5, AC-05.4: a launching call names the agents it started, in
+// launch order, from its own records; a call that started nothing names none.
+describe('the agents a call launched', () => {
+  const sentTask = (seq: number, callId: string, taskIds: string[]) =>
+    entry(seq, 'tool_sent', { callId, startedAt: SENT_AT, taskIds });
+
+  it.each<[string, HistoryEntry[], string[] | undefined]>([
+    [
+      'a single launch names the child of its result',
+      [
+        answer(1, 'c1'),
+        entry(2, 'tool_result', { ...RESULT, childTaskId: 'agent-a' }),
+      ],
+      ['agent-a'],
+    ],
+    [
+      'a list delegation names its subagents in item order while it runs',
+      [answer(1, 'c1'), sentTask(2, 'c1', ['item-3', 'item-1', 'item-2'])],
+      ['item-3', 'item-1', 'item-2'],
+    ],
+    [
+      'a closed list delegation keeps the item order',
+      [
+        answer(1, 'c1'),
+        sentTask(2, 'c1', ['item-3', 'item-1', 'item-2']),
+        entry(3, 'tool_result', RESULT),
+      ],
+      ['item-3', 'item-1', 'item-2'],
+    ],
+    [
+      'a delegation that sent no subagent names none',
+      [answer(1, 'c1'), sentTask(2, 'c1', [])],
+      undefined,
+    ],
+    [
+      'another tool, or a launch refused before the start, names none',
+      [
+        answer(1, 'c1'),
+        entry(2, 'tool_result', { ...RESULT, outcome: 'refused', text: null }),
+      ],
+      undefined,
+    ],
+  ])('%s', (_title, entries, expected) => {
+    const [call] = foldCalls(entries);
+    expect(call && launchedAgentIds(call)).toEqual(expected);
   });
 });

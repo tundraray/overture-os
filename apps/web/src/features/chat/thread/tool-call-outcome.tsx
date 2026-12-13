@@ -54,6 +54,15 @@ export type CallOutcome =
 
 type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
 
+/**
+ * The outcomes a chain counts as failed (run-activity.md, «С ошибками»; chat-elements AC-10.2): the tool's error and
+ * the lost server; a refusal and a rejection are the user's or the rights' answer, not a failure.
+ */
+export const FAILED_OUTCOMES: ReadonlySet<CallOutcome> = new Set<CallOutcome>([
+  'tool_error',
+  'transport_failure',
+]);
+
 /** Icons and colour roles of the outcomes (tool-call.md, States); the MC-22 texts are `chat.tool.outcome`. */
 export const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {
   running: { ...agentStatusGlyph('working'), showsResult: false },

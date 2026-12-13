@@ -220,6 +220,11 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       keys: { code: 'BracketRight', key: 'ъ', altKey: true },
       expected: 'next-tab',
     },
+    // chat-elements EL-10: Ctrl/⌘+F by its physical key.
+    {
+      keys: { code: 'KeyF', key: 'а', metaKey: true },
+      expected: 'find-in-conversation',
+    },
     // Alt with Ctrl is AltGr, a typing key; Alt with Shift is another combination.
     {
       keys: {

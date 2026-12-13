@@ -178,6 +178,11 @@ export interface ModelAnswer {
   readonly usage: CallUsage;
   readonly modelCallId: string;
   /**
+   * When the first part of the answer of any kind (text, reasoning, tool call arguments) arrived, ISO 8601 in UTC
+   * by the client's clock (chat-elements KD-4); `null` — no part arrived.
+   */
+  readonly firstTokenAt: string | null;
+  /**
    * The provider ended the answer at the output length limit (finish reason `length`, KD-3). Not a model
    * error: the caller decides what a cut answer means.
    */
@@ -297,8 +302,11 @@ interface Connected {
   readonly connection: ProviderConnection;
 }
 
-/** The receivers of the text and reasoning parts of one request. */
-type PartReceivers = Pick<StreamTurnOptions, 'onText' | 'onReasoning'>;
+/** The receivers of the text, reasoning and tool-arguments parts of one request. */
+type PartReceivers = Pick<
+  StreamTurnOptions,
+  'onText' | 'onReasoning' | 'onToolArgs'
+>;
 
 /** What one model request sends; `onText` gets its text parts, `onReasoning` its reasoning parts. */
 interface SentRequest extends PartReceivers {
@@ -309,10 +317,24 @@ interface SentRequest extends PartReceivers {
   readonly record: (usage: CallUsage) => Promise<{ readonly callId: string }>;
 }
 
-/** The text a running agent call has streamed so far, and the signal of its step. */
-interface HeldText {
+/**
+ * The state of a running agent call: the text it has streamed so far, when its first part of any kind arrived, and
+ * the signal of its step.
+ */
+interface HeldCall {
   text: string;
+  firstTokenAt: Date | null;
   readonly signal: AbortSignal;
+}
+
+/**
+ * What a running agent call has written so far (chat-elements KD-4): its text and when its first part arrived. A
+ * call with text has had a first part, so the time is always there.
+ */
+export interface PartialText {
+  readonly text: string;
+  /** ISO 8601 in UTC. */
+  readonly firstTokenAt: string;
 }
 
 /** The answer of the provider with the id of its ledger row, or the provider's error. */
@@ -499,14 +521,15 @@ function isBilled(cut: {
  * against the quota. A request the provider rejected before any output is not billed and leaves no row
  * (`isBilled`); a failed request whose provider reported usage is recorded with it (model-catalogue KD-5). Each
  * text and reasoning part of an agent's answer goes to `onTextDelta` with its kind and its running `offset`, and the
- * text of the running answer is held by task until the call ends (`textOf`, runtime-fixes KD-2).
+ * text of the running answer with the time of its first part is held by task until the call ends (`partialOf`,
+ * runtime-fixes KD-2, chat-elements KD-4).
  */
 @Injectable()
 export class ModelClient {
   /** The package logger: `completeText` runs outside any step. */
   private readonly logger: Logger;
-  /** The text of each running agent call whose parts go to the feed, by task (KD-2). */
-  private readonly heldTexts = new Map<string, HeldText>();
+  /** The state of each running agent call whose parts go to the feed, by task (KD-2). */
+  private readonly heldCalls = new Map<string, HeldCall>();
 
   constructor(
     /** The seam of the model: Mastra in production, a scripted double in tests (plan Notes 9). */
@@ -568,32 +591,35 @@ export class ModelClient {
         connection: connected.connection,
       },
     );
-    const result = await this.holdingText(request, (receivers) =>
-      this.generate({
-        call: {
-          purpose: 'agent_turn',
-          agentName: request.agentName,
-          model: request.model,
-          connection: connected.connection,
-          instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
-          messages,
-          tools: request.tools,
-          maxOutputTokens,
-          reasoning,
-        },
-        signal: request.signal,
-        logger: request.logger,
-        ...receivers,
-        record: (usage) =>
-          this.ledger.record({
-            // The platform's spend has no owner: no user's month counts it.
-            ownerId: request.payerId,
-            taskId: request.taskId,
+    const sentAt = this.clock.now().getTime();
+    const { sent: result, firstTokenAt } = await this.holdingCall(
+      request,
+      (receivers) =>
+        this.generate({
+          call: {
+            purpose: 'agent_turn',
+            agentName: request.agentName,
             model: request.model,
-            price: verdict.price,
-            usage,
-          }),
-      }),
+            connection: connected.connection,
+            instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
+            messages,
+            tools: request.tools,
+            maxOutputTokens,
+            reasoning,
+          },
+          signal: request.signal,
+          logger: request.logger,
+          ...receivers,
+          record: (usage) =>
+            this.ledger.record({
+              // The platform's spend has no owner: no user's month counts it.
+              ownerId: request.payerId,
+              taskId: request.taskId,
+              model: request.model,
+              price: verdict.price,
+              usage,
+            }),
+        }),
     );
     if (result.kind === 'model_error') return result;
     const { generation, callId, durationMs } = result;
@@ -602,6 +628,8 @@ export class ModelClient {
     // The level and the number of reasoning parts; never their text (turn-context Security).
     request.logger.info('model call answered', {
       model: request.model,
+      firstTokenMs:
+        firstTokenAt === null ? null : firstTokenAt.getTime() - sentAt,
       provider: connected.connection.name,
       reasoning,
       requestedReasoning: request.reasoning,
@@ -632,6 +660,7 @@ export class ModelClient {
       toolCalls: generation.toolCalls,
       usage,
       modelCallId: callId,
+      firstTokenAt: firstTokenAt?.toISOString() ?? null,
       cutOff,
     };
   }
@@ -822,6 +851,9 @@ export class ModelClient {
         ...(sent.onReasoning === undefined
           ? {}
           : { onReasoning: sent.onReasoning }),
+        ...(sent.onToolArgs === undefined
+          ? {}
+          : { onToolArgs: sent.onToolArgs }),
       });
     } catch (thrown) {
       const reported = thrown instanceof ReportedUsageError ? thrown : null;
@@ -907,38 +939,60 @@ export class ModelClient {
   }
 
   /**
-   * The text the model has written so far in the task's running agent call (KD-2): its text parts only, never
-   * a tool call; `''` when no such call runs or its step's signal was aborted.
+   * What the model has written so far in the task's running agent call (KD-2, chat-elements KD-4): its text parts
+   * only, never a tool call, with the time of the call's first part of any kind; `null` when no such call runs, its
+   * step's signal was aborted, or no text has arrived yet.
    */
-  textOf(taskId: string): string {
-    const held = this.heldTexts.get(taskId);
-    return held === undefined || held.signal.aborted ? '' : held.text;
+  partialOf(taskId: string): PartialText | null {
+    const held = this.heldCalls.get(taskId);
+    if (
+      held === undefined ||
+      held.signal.aborted ||
+      held.text === '' ||
+      held.firstTokenAt === null
+    )
+      return null;
+    return { text: held.text, firstTokenAt: held.firstTokenAt.toISOString() };
   }
 
   /**
-   * Runs one request of an agent call with its text and reasoning parts going to the feed and, when the call
-   * streams its text (`streamsText`), its answer's text held by task until the call ends in any way (KD-2). A call
-   * of a cut-off step that ends after the task's next call began releases only its own text.
+   * Runs one request of an agent call with its text and reasoning parts going to the feed and the time of its first
+   * part of any kind taken by the client's clock (chat-elements KD-4). When the call streams its text
+   * (`streamsText`), its answer's text and that time are held by task until the call ends in any way (KD-2); a
+   * compaction call is not held. A call of a cut-off step that ends after the task's next call began releases only
+   * its own state.
    */
-  private async holdingText<T>(
+  private async holdingCall<T>(
     request: ModelCallRequest,
     send: (receivers: PartReceivers) => Promise<T>,
-  ): Promise<T> {
+  ): Promise<{ readonly sent: T; readonly firstTokenAt: Date | null }> {
     const feed = this.deltaReceivers(request);
-    if (!request.streamsText) return send(feed);
-    const held: HeldText = { text: '', signal: request.signal };
-    this.heldTexts.set(request.taskId, held);
+    const held: HeldCall = {
+      text: '',
+      firstTokenAt: null,
+      signal: request.signal,
+    };
+    const arrived = (): void => {
+      held.firstTokenAt ??= this.clock.now();
+    };
+    const receivers: PartReceivers = {
+      onText: (text) => {
+        arrived();
+        held.text += text;
+        feed.onText(text);
+      },
+      onReasoning: (text) => {
+        arrived();
+        feed.onReasoning?.(text);
+      },
+      onToolArgs: arrived,
+    };
+    if (request.streamsText) this.heldCalls.set(request.taskId, held);
     try {
-      return await send({
-        ...feed,
-        onText: (text) => {
-          held.text += text;
-          feed.onText(text);
-        },
-      });
+      return { sent: await send(receivers), firstTokenAt: held.firstTokenAt };
     } finally {
-      if (this.heldTexts.get(request.taskId) === held)
-        this.heldTexts.delete(request.taskId);
+      if (this.heldCalls.get(request.taskId) === held)
+        this.heldCalls.delete(request.taskId);
     }
   }
 

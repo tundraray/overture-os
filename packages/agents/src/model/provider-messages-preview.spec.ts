@@ -27,7 +27,7 @@ const answer = (seq: number, calls: AnswerCall[]): HistoryEntry => ({
   seq,
   kind: 'model_answer',
   createdAt: AT,
-  content: { text: '', toolCalls: calls },
+  content: { text: '', toolCalls: calls, firstTokenAt: null },
 });
 const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
   seq,
@@ -44,9 +44,25 @@ const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
     text,
     startedAt: null,
     finishedAt: null,
+    sources: [],
     file: null,
   },
 });
+/** The result with two numbered sources (chat-elements KD-1). */
+const sourced = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
+  const entry = result(seq, made, text);
+  if (entry.kind !== 'tool_result') throw new Error('not a tool result');
+  return {
+    ...entry,
+    content: {
+      ...entry.content,
+      sources: [
+        { number: 1, title: 'Runbook', url: 'https://runbooks.example/1' },
+        { number: 2, title: 'dashboard', url: 'https://dash.example/2' },
+      ],
+    },
+  };
+};
 const userMessage = (seq: number, text: string): HistoryEntry => ({
   seq,
   kind: 'user_message',
@@ -133,6 +149,20 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       expected: toolMessages(
         'abcdefghij\nresult cut by 5 characters',
         'abcdefghij\nresult cut by 7 characters',
+      ),
+    },
+    {
+      // chat-elements AC-01.1: the model reads every source's number, title and address after a cut result.
+      row: 'mark set: a cut result still ends with every source line',
+      previewChars: PREVIEW_CHARS,
+      entries: [
+        answer(1, [mcp, page]),
+        sourced(2, mcp, long),
+        result(3, page, 'short'),
+      ],
+      expected: toolMessages(
+        'abcdefghij\nresult cut by 5 characters\n[1] Runbook — https://runbooks.example/1\n[2] dashboard — https://dash.example/2',
+        'short',
       ),
     },
     {

@@ -3,7 +3,7 @@ import type {
   ProcedureDefinition,
 } from '@overture-os/contracts';
 
-import type { CallState } from '../../session/call-state';
+import { type CallState, launchedAgentIds } from '../../session/call-state';
 
 type OperationView = ProcedureCallView['operations'][number];
 
@@ -66,7 +66,7 @@ export function procedureView(
     const call = own.get(operation.id);
     if (call === undefined)
       return { ...identity, status: closed ? 'not_run' : 'pending' };
-    const childTaskId = call.result?.childTaskId ?? call.delegation?.taskIds[0];
+    const childTaskId = launchedAgentIds(call)?.[0];
     const started = {
       ...identity,
       callId: call.callId,

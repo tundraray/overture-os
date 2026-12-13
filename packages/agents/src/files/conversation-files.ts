@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   CHAT_TASK_TYPE,
+  type FileKind,
   FileKindSchema,
   type FileSummary,
   parseSettingsValue,
@@ -17,6 +18,7 @@ import { agentFiles, givenFiles } from './agent-files';
 import {
   exceedsFileLimit,
   savedFileMediaType,
+  signedFileName,
   uploadedFileType,
 } from './file-rules';
 
@@ -50,6 +52,18 @@ export interface FileSave {
   readonly agentId: string;
   readonly name: string;
   readonly content: string;
+}
+
+/**
+ * Bytes an agent's call brought, saved as a file (chat-elements KD-3): `baseName` gets the extension of the type the
+ * bytes' signature names; `declaredType` — the type the source named, taken only where the bytes decide nothing.
+ */
+export interface BytesSave {
+  readonly ownerId: string;
+  readonly agentId: string;
+  readonly baseName: string;
+  readonly bytes: Buffer;
+  readonly declaredType: string;
 }
 
 /** The text of one of the agent's files, or why there is none: not among its files, or not a text. */
@@ -148,22 +162,57 @@ export class ConversationFiles {
    * Writes a text an agent saves (KD-5, AC-04.1–AC-04.4): its UTF-8 bytes against the limit read now, kind `text`,
    * media type by the name's extension; a second save under the same name is a second file.
    */
-  async save({
+  save({ ownerId, agentId, name, content }: FileSave): Promise<FileWrite> {
+    return this.writeOfAgent({
+      ownerId,
+      agentId,
+      name,
+      bytes: Buffer.from(content, 'utf8'),
+      type: { kind: 'text', mediaType: savedFileMediaType(name) },
+    });
+  }
+
+  /**
+   * Writes bytes an agent's call brought (chat-elements KD-3, NFR-02): against the limit read now, kind and type by the
+   * bytes, as an upload's, named by `signedFileName`.
+   */
+  saveBytes({
+    ownerId,
+    agentId,
+    baseName,
+    bytes,
+    declaredType,
+  }: BytesSave): Promise<FileWrite> {
+    return this.writeOfAgent({
+      ownerId,
+      agentId,
+      name: signedFileName(baseName, bytes),
+      bytes,
+      type: uploadedFileType(bytes, declaredType),
+    });
+  }
+
+  /** Writes a file the agent added, unless it is larger than the limit read for this write. */
+  private async writeOfAgent({
     ownerId,
     agentId,
     name,
-    content,
-  }: FileSave): Promise<FileWrite> {
+    bytes,
+    type,
+  }: {
+    readonly ownerId: string;
+    readonly agentId: string;
+    readonly name: string;
+    readonly bytes: Buffer;
+    readonly type: { kind: FileKind; mediaType: string };
+  }): Promise<FileWrite> {
     const limitMb = await this.maxFileMb();
-    if (exceedsFileLimit(content, limitMb))
-      return { kind: 'too_large', limitMb };
-    const bytes = Buffer.from(content, 'utf8');
+    if (exceedsFileLimit(bytes, limitMb)) return { kind: 'too_large', limitMb };
     const row = await this.rows.insert({
       ownerId,
       addedBy: agentId,
       name,
-      mediaType: savedFileMediaType(name),
-      kind: 'text',
+      ...type,
       size: bytes.byteLength,
       bytes,
     });

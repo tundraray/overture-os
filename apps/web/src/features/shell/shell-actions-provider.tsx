@@ -16,6 +16,7 @@ import {
   focusShellTarget,
   isFinePointer,
 } from '@/lib/focus';
+import { mainItemOf } from '@/lib/shell/main-thread';
 import { leaveThenGo } from '@/lib/shell/leave-guard';
 import {
   adjacentThread,
@@ -146,6 +147,17 @@ export function ShellActionsProvider({
           services.panel.reopenClosed();
       },
       importFromFile: () => importInput.current?.click(),
+      findInConversation: () => {
+        if (parseShellRoute(pathname).kind !== 'chat') return false;
+        const threadId = mainItemOf(aui.threads.getState())?.remoteId;
+        if (threadId === undefined) return false;
+        const find = services.conversationFind;
+        // An open bar keeps its text, a closed one opens. The field is focused after the next paint, as every shell
+        // target: a window the command came from (the palette) returns focus on closing and would take it back.
+        if (find.getState().threadId !== threadId) find.scope(threadId);
+        focusShellTarget('conversation-find');
+        return true;
+      },
     }),
     [aui, pathname, router, services],
   );

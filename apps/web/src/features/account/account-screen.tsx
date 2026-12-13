@@ -4,9 +4,7 @@ import { useEffect, useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type { CurrentUserStore } from '@/features/auth/current-user';
-import { accessApi } from '@/features/account/access-api';
-import { MemoryTable } from '@/components/memory-table';
-import { useResource } from '@/hooks/use-resource';
+import { MyMemoryTable } from '@/features/account/my-memory-table';
 import {
   focusShellTarget,
   hashFocusTarget,
@@ -61,7 +59,6 @@ export function AccountScreen({
 function MemorySection() {
   const headingId = useId();
   const t = useTranslations('account.memory');
-  const memory = useResource(accessApi.memory, 'my-memory', 'account');
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
@@ -72,15 +69,7 @@ function MemorySection() {
       >
         {t('title')}
       </h2>
-      <MemoryTable
-        caption={t('title')}
-        memory={memory}
-        empty={{ title: t('empty') }}
-        remove={accessApi.deleteMemory}
-        history={accessApi.memoryHistory}
-        revert={accessApi.revertMemory}
-        author="you"
-      />
+      <MyMemoryTable threadId={null} />
     </section>
   );
 }

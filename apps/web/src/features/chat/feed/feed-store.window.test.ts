@@ -7,7 +7,13 @@
 // the generation report), id stability `seq-N` (existing to-feed rule), "a match the feed already holds reads nothing" (the
 // rule of search-target.tsx, shown by the second match of conversation-search-thread.int.test.tsx).
 
-import type { ConversationView, HistoryQuery } from '@overture-os/contracts';
+import {
+  START_AGENT_TOOL,
+  type AnswerToolCall,
+  type ConversationView,
+  type HistoryEntry,
+  type HistoryQuery,
+} from '@overture-os/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
@@ -184,50 +190,77 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
   });
 });
 
-// A late operation changes the projection of an existing answer, not its seq.
-it('refreshes an open procedure in an older loaded answer without appending it', async () => {
-  const parent = (done: boolean) =>
-    historyEntry({
-      kind: 'model_answer',
-      seq: 10,
-      content: {
-        toolCalls: [
+// A late operation or a late launch changes the projection of an existing answer, not its seq.
+// Catches: a refresh that re-reads only answers with an open procedure, so a live read that landed between the model step's
+//   commit and the tool step's commit keeps the launch call without `agentIds` and its subagent block never appears until a reload.
+it.each<{
+  row: string;
+  call: (done: boolean) => AnswerToolCall;
+  next: HistoryEntry;
+}>([
+  {
+    row: 'an open procedure',
+    call: (done) => ({
+      callId: 'procedure-call',
+      tool: 'procedure__investigate',
+      server: null,
+      args: {},
+      state: done ? 'done' : 'requested',
+      procedure: {
+        name: 'investigate',
+        description: 'Investigate the failure',
+        status: done ? 'completed' : 'running',
+        operations: [
           {
-            callId: 'procedure-call',
-            tool: 'procedure__investigate',
-            server: null,
-            args: {},
-            state: done ? 'done' : 'requested',
-            procedure: {
-              name: 'investigate',
-              description: 'Investigate the failure',
-              status: done ? 'completed' : 'running',
-              operations: [
-                {
-                  id: 'analyze',
-                  title: 'analyze',
-                  kind: 'task',
-                  callId: 'operation',
-                  status: done ? 'completed' : 'running',
-                },
-              ],
-            },
+            id: 'analyze',
+            title: 'analyze',
+            kind: 'task',
+            callId: 'operation',
+            status: done ? 'completed' : 'running',
           },
         ],
       },
-    });
-  const { store, queries } = storeOver([
-    () => conversationView({ entries: [parent(false), ...answers(11)] }),
-    () => conversationView({ entries: answers(12) }),
-    () => conversationView({ entries: [parent(true), ...answers(11, 12)] }),
-    () => conversationView({ entries: [] }),
-  ]);
-  await store.load();
-  await store.load();
-  expect(seqsOf(store)).toEqual([10, 11, 12]);
-  expect(store.getState().view?.entries[0]).toEqual(parent(true));
-  expect(queries).toEqual([{}, { afterSeq: 11 }, { afterSeq: 9 }]);
-  await store.load();
-  expect(queries.at(-1)).toEqual({ afterSeq: 12 });
-  expect(queries).toHaveLength(4);
-});
+    }),
+    next: historyEntry({ kind: 'model_answer', seq: 12 }),
+  },
+  {
+    row: 'a launch call read before its tool step committed',
+    call: (done) => ({
+      callId: 'launch-call',
+      tool: START_AGENT_TOOL,
+      server: null,
+      args: {},
+      state: done ? 'done' : 'requested',
+      ...(done ? { agentIds: ['agent-1'] } : {}),
+    }),
+    next: historyEntry({
+      kind: 'tool_result',
+      seq: 12,
+      content: { callId: 'launch-call', tool: START_AGENT_TOOL, server: null },
+    }),
+  },
+])(
+  'refreshes $row in an older loaded answer without appending it',
+  async ({ call, next }) => {
+    const parent = (done: boolean) =>
+      historyEntry({
+        kind: 'model_answer',
+        seq: 10,
+        content: { toolCalls: [call(done)] },
+      });
+    const { store, queries } = storeOver([
+      () => conversationView({ entries: [parent(false), ...answers(11)] }),
+      () => conversationView({ entries: [next] }),
+      () => conversationView({ entries: [parent(true), ...answers(11), next] }),
+      () => conversationView({ entries: [] }),
+    ]);
+    await store.load();
+    await store.load();
+    expect(seqsOf(store)).toEqual([10, 11, 12]);
+    expect(store.getState().view?.entries[0]).toEqual(parent(true));
+    expect(queries).toEqual([{}, { afterSeq: 11 }, { afterSeq: 9 }]);
+    await store.load();
+    expect(queries.at(-1)).toEqual({ afterSeq: 12 });
+    expect(queries).toHaveLength(4);
+  },
+);

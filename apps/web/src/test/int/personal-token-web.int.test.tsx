@@ -156,6 +156,9 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
               retryable: false,
               compactable: false,
               waitReason: null,
+              contextTokens: null,
+              compactionThreshold: 180_000,
+              costUsd: 0,
             },
             entries: [
               historyEntry({

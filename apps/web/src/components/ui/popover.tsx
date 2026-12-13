@@ -1,5 +1,6 @@
 'use client';
 
+import { useId, type ReactElement, type ReactNode } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
@@ -86,4 +87,81 @@ function PopoverContent({
   );
 }
 
-export { Popover, PopoverContent };
+/** Why a hover card opens or closes: Base UI's reasons, and the trigger's own focus and blur. */
+export type HoverCardReason =
+  PopoverPrimitive.Root.ChangeEventReason | 'trigger-focus-in' | 'trigger-blur';
+
+type HoverCardProps = {
+  open: boolean;
+  onOpenChange: (open: boolean, reason: HoverCardReason) => void;
+  /** The element the trigger renders as; it gets the card's description while the card is open. */
+  trigger: ReactElement;
+  /** The trigger's own content. */
+  children: ReactNode;
+  /** The card's content, drawn as text: it takes no focus on open and returns none on close. */
+  card: ReactNode;
+  nativeButton?: boolean;
+  role?: string;
+  onClick?: () => void;
+  align?: PopoverPrimitive.Positioner.Props['align'];
+  className?: string;
+};
+
+/**
+ * A card above its trigger that hover and focus show (source-link.md, conversation-meter.md): it stays while focus
+ * moves into it, and describes the trigger while open. The caller owns `open`, so it can keep the card pinned.
+ */
+function HoverCard({
+  open,
+  onOpenChange,
+  trigger,
+  children,
+  card,
+  nativeButton,
+  role,
+  onClick,
+  align,
+  className,
+}: HoverCardProps) {
+  const cardId = useId();
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next, details) => onOpenChange(next, details.reason)}
+    >
+      <PopoverPrimitive.Trigger
+        openOnHover
+        closeDelay={150}
+        nativeButton={nativeButton}
+        role={role}
+        render={trigger}
+        aria-describedby={open ? cardId : undefined}
+        onClick={onClick}
+        onFocus={() => onOpenChange(true, 'trigger-focus-in')}
+        onBlur={(event) => {
+          const next = event.relatedTarget;
+          if (
+            next instanceof Node &&
+            document.getElementById(cardId)?.contains(next)
+          )
+            return;
+          onOpenChange(false, 'trigger-blur');
+        }}
+      >
+        {children}
+      </PopoverPrimitive.Trigger>
+      <PopoverContent
+        id={cardId}
+        side="top"
+        align={align}
+        initialFocus={false}
+        finalFocus={false}
+        className={className}
+      >
+        {card}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export { HoverCard, Popover, PopoverContent };

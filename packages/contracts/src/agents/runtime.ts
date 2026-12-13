@@ -68,3 +68,16 @@ export const SessionTaskStatusSchema = z.enum([
   'completed',
 ]);
 export type SessionTaskStatus = z.infer<typeof SessionTaskStatusSchema>;
+
+export const TASK_CREATE_TOOL = 'task_create';
+export const TASK_UPDATE_TOOL = 'task_update';
+export const TASK_GET_TOOL = 'task_get';
+export const TASK_LIST_TOOL = 'task_list';
+
+/** The four task-list tools every agent declares (deep-agents design-task-list.md KD-2). */
+export const TASK_LIST_TOOLS = [
+  TASK_CREATE_TOOL,
+  TASK_UPDATE_TOOL,
+  TASK_GET_TOOL,
+  TASK_LIST_TOOL,
+] as const;

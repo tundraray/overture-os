@@ -8,6 +8,7 @@ import {
   MessageToolSchema,
   ScheduleMarkSchema,
   ToolRefusalReasonSchema,
+  ToolSourceSchema,
   TrainingRoundSchema,
   type HistoryEntryKind,
 } from '@overture-os/contracts';
@@ -134,6 +135,8 @@ export const HistoryContentSchemas = {
     text: z.string(),
     toolCalls: z.array(AnswerCallSchema),
     reasoning: z.array(ReasoningPartSchema).optional(),
+    /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
+    firstTokenAt: z.iso.datetime().nullable(),
   }),
   /** A call opened by the procedure's code, rather than a model answer. */
   procedure_operation: z.object({
@@ -206,6 +209,8 @@ export const HistoryContentSchemas = {
     file: FileSummarySchema.nullable(),
     /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
     resourceUri: z.string().optional(),
+    /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
+    sources: z.array(ToolSourceSchema),
   }),
   /** A message of the package's code to the model, such as a refusal to finish. */
   notice: z.object({

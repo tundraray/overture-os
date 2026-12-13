@@ -323,6 +323,7 @@ export async function runModelStep(
       ...(result.reasoning.length === 0
         ? {}
         : { reasoning: [...result.reasoning] }),
+      firstTokenAt: result.firstTokenAt,
     },
   };
   const callPatch: SessionPatch = {

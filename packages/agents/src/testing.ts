@@ -346,7 +346,7 @@ function resolveWaiters(
  */
 async function streamAnswer(
   answer: ScriptedAnswer,
-  { signal, onText }: StreamTurnOptions,
+  { signal, onText, onToolArgs }: StreamTurnOptions,
   toolCalls: () => AgentToolCall[],
 ): Promise<AgentTurnGeneration> {
   await answer.latch?.pass(signal);
@@ -359,6 +359,7 @@ async function streamAnswer(
   await answer.latchAfterText?.pass(signal);
   signal.throwIfAborted();
   const calls = toolCalls();
+  if (calls.length > 0) onToolArgs?.();
   return {
     finishReason: answer.cutOff
       ? 'length'

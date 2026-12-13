@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  '@assistant-ui/core': 0.3.40
+  '@assistant-ui/store': 0.3.26
+  '@assistant-ui/tap': 0.9.28
   '@nestjs/mau>undici': 6.29.1
   '@nestjs/mau>inquirer': 8.2.7
 
@@ -737,8 +740,8 @@ packages:
   '@assistant-ui/core@0.3.40':
     resolution: {integrity: sha512-UOzwP1DJ17GfR2cgOI7aqWKnQGb6nI7QvBqajAzRM5Oq/oTsA82G3ZFToiQZL3J/k05rpJwewhF1fg9vqZKqSw==}
     peerDependencies:
-      '@assistant-ui/store': ^0.3.26
-      '@assistant-ui/tap': ^0.9.28
+      '@assistant-ui/store': 0.3.26
+      '@assistant-ui/tap': 0.9.28
       '@types/react': '*'
       react: ^18 || ^19
     peerDependenciesMeta:
@@ -773,7 +776,7 @@ packages:
   '@assistant-ui/store@0.3.26':
     resolution: {integrity: sha512-4wkdkBcHzkdxL8cltYTvqMrxSTRS9ZhU+pdfGdBYxSEfveydW+rzABw+TQLqJdTXphQpBszl7+8qSynPj948Ag==}
     peerDependencies:
-      '@assistant-ui/tap': ^0.9.28
+      '@assistant-ui/tap': 0.9.28
       '@types/react': '*'
       react: ^18 || ^19
     peerDependenciesMeta:

@@ -313,10 +313,10 @@
       "documents": "Documents",
       "files": "Files",
       "document": "Document",
-      "report": "Report",
       "plan": "Plan",
       "offer": "Similar agent",
-      "schedule": "Schedule"
+      "schedule": "Schedule",
+      "memory": "Memory"
     }
   },
   "section": {
@@ -402,7 +402,8 @@
       "shortcuts": "Keyboard shortcuts",
       "reopen-tab": "Reopen closed tab",
       "compact": "Compact context",
-      "tour": "Take the tour again"
+      "tour": "Take the tour again",
+      "find-in-conversation": "Find in conversation"
     },
     "steps": {
       "findSection": "Find a section…",
@@ -456,7 +457,8 @@
       "next-thread": "Next conversation",
       "composer": "Put cursor in message field",
       "previous-tab": "Previous panel tab",
-      "next-tab": "Next panel tab"
+      "next-tab": "Next panel tab",
+      "find-in-conversation": "Find in conversation"
     },
     "keys": {
       "ctrl": "Ctrl",
@@ -522,5 +524,18 @@
         "text": "Overture OS will tell you when an agent finishes or needs your decision. You can change this later in My access."
       }
     }
+  },
+  "find": {
+    "open": "Find in conversation",
+    "openTooltip": "Find in conversation · {shortcut}",
+    "count": "{current} of {total}",
+    "countMore": "{current} of {total}+",
+    "searching": "Searching…",
+    "none": "No matches",
+    "failed": "Search failed",
+    "previous": "Previous match",
+    "next": "Next match",
+    "close": "Close search",
+    "announce": "Match {current} of {total}"
   }
 }

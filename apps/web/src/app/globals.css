@@ -712,7 +712,7 @@
 }
 
 /*
- * An agent's turn (foundations, Conversation): its rows 8 px apart, and 16 px from a chain, call or reasoning row to the text
+ * An agent's turn (foundations, Conversation): its rows 8 px apart, and 16 px from a chain, call or reasoning row to the text, and between two pieces of the answer
  * under it. The steps of an open chain stand together inside the chain's own row.
  */
 @utility turn {
@@ -725,7 +725,8 @@
       [data-slot='reasoning-root'],
       [data-slot='tool-fallback-root']
     )
-    + [data-slot='answer-text'] {
+    + [data-slot='answer-text'],
+  & > [data-slot='answer-text'] + [data-slot='answer-text'] {
     margin-top: 0.5rem;
   }
 }

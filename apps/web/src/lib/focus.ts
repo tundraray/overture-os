@@ -12,6 +12,7 @@ import {
 export type FocusTarget =
   | 'composer'
   | 'beside-composer'
+  | 'conversation-find'
   | 'page-title'
   | 'theme-picker'
   | `heading:${SettingsAnchor}`;

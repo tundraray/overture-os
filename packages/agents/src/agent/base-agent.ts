@@ -4,6 +4,7 @@ import {
   type AttentionEvent,
   type ModelChoice,
   READ_SKILL_TOOL,
+  TASK_LIST_TOOLS,
   ToolCallStateSchema,
 } from '@overture-os/contracts';
 import {
@@ -53,7 +54,6 @@ import {
   Sessions,
 } from '../session/sessions';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
-import { TASK_LIST_TOOLS } from '../tools/task-list/task-list-tools';
 import { memoryTarget } from '../tools/memory/memory-tools';
 import type {
   AgentTool,
@@ -238,9 +238,12 @@ export abstract class BaseAgent {
   /** The spending cap of a training tree, asked before each of its model calls (`callModel`). */
   @Inject(TrainingBudget)
   readonly trainingBudget!: Pick<TrainingBudget, 'ensure'>;
-  /** The agent's files: the state message of every model call lists them (context-compaction KD-6), `task` checks the files it hands (DC-11). */
+  /** The agent's files: the state message of every model call lists them (context-compaction KD-6), `task` checks the files it hands (DC-11), the closing of an MCP call saves its images (chat-elements KD-3). */
   @Inject(ConversationFiles)
-  readonly files!: Pick<ConversationFiles, 'listOfAgent' | 'ofAgent'>;
+  readonly files!: Pick<
+    ConversationFiles,
+    'listOfAgent' | 'ofAgent' | 'saveBytes'
+  >;
   /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); its ancestors mark a training. */
   @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
   /** `child_finished` notices still pending in the agent's queue (plan Notes 6). */

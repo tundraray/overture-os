@@ -71,7 +71,18 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       name: 'a conversation in the date groups',
       context: IN_CONVERSATION,
       expected: [
-        ['thread', ['pin', 'move', 'archive', 'rename', 'export', 'copy-link']],
+        [
+          'thread',
+          [
+            'find-in-conversation',
+            'pin',
+            'move',
+            'archive',
+            'rename',
+            'export',
+            'copy-link',
+          ],
+        ],
         ['general', GENERAL_IN_CONVERSATION],
         ['views', ['view:schema', 'view:files']],
         ['goTo', GO_TO],
@@ -89,7 +100,15 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       expected: [
         [
           'thread',
-          ['unpin', 'move', 'archive', 'rename', 'export', 'copy-link'],
+          [
+            'find-in-conversation',
+            'unpin',
+            'move',
+            'archive',
+            'rename',
+            'export',
+            'copy-link',
+          ],
         ],
         [
           'general',
@@ -120,6 +139,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
         [
           'thread',
           [
+            'find-in-conversation',
             'pin',
             'move',
             'archive',
@@ -142,7 +162,10 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
         thread: { pinned: false, archived: true, compactable: false },
       },
       expected: [
-        ['thread', ['restore', 'rename', 'export', 'copy-link']],
+        [
+          'thread',
+          ['find-in-conversation', 'restore', 'rename', 'export', 'copy-link'],
+        ],
         ['general', GENERAL_IN_CONVERSATION],
         ['views', ['view:schema', 'view:files']],
         ['goTo', GO_TO],

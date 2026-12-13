@@ -54,11 +54,13 @@
     "open": "Open"
   },
   "report": {
-    "title": "<prefix>Report · </prefix><link>{description}</link>",
-    "label": "Report: {description}",
-    "stopped": "{withParent, select, yes {stopped with its parent} other {stopped by you}}",
     "empty": "No report.",
-    "inBranch": "The document stayed in the source conversation"
+    "inBranch": "The document stayed in the source conversation",
+    "to": "Chat",
+    "handoffDescription": "{status}. Report to “{to}”. {work}",
+    "toggle": "Report of {name}",
+    "openChat": "Open chat",
+    "openChatLabel": "Open chat: {name}"
   },
   "interrupt": "Interrupt",
   "values": {
@@ -229,16 +231,12 @@
     "delete_record": "Delete “{name}”"
   },
   "run": {
-    "label": "{name}: {status}",
-    "open": "Open",
-    "openLabel": "Open agent “{description}”",
-    "openRun": "Open run",
-    "rerun": "Run again",
     "changedAfterRun": "The {kind, select, agent {agent} other {deep agent}} changed after the run: now version {version}",
-    "notCalled": "not called",
-    "nestedFeed": "Run “{name}”",
-    "loadFailed": "Couldn't load the run.",
-    "retry": "Try again"
+    "parallel": "{count, plural, =1 {One agent} one {In parallel: # agent} other {In parallel: # agents}}",
+    "delegation": "{subagent} × {count}",
+    "delegationDone": "{done} of {count} done",
+    "delegationFailed": "{count} failed",
+    "delegationBar": "{subagent} × {count}: {done} of {count} done"
   },
   "event": {
     "interrupted": "Interrupted by you",
@@ -330,7 +328,11 @@
       "backToVersions": "Back to versions",
       "revert": "Restore this version",
       "revertFailed": "Couldn't restore the version",
-      "loadFailed": "Couldn't load versions"
+      "loadFailed": "Couldn't load versions",
+      "changes": "Changes",
+      "text": "Text",
+      "changesTitle": "Changes since the previous version",
+      "tooManyChanges": "Too many changes to compare — showing the version text"
     },
     "proposal": {
       "suggests": "{agent} suggests changes · {at}",

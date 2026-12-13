@@ -1,6 +1,7 @@
-// design-steps.md KD-2, AC-01.6 (rule), AC-01.7 (the release half). `ModelClient` over the scripted seam with the ledger and gate doubles, as model-client.spec.ts.
+// design-steps.md KD-2, AC-01.6 (rule), AC-01.7 (the release half); chat-elements KD-4 (the time of the first part).
+// `ModelClient` over the scripted seam with the ledger and gate doubles, as model-client.spec.ts.
 import type { Logger } from '@overture-os/common';
-import { systemClock } from '@overture-os/runtime';
+import { type Clock, systemClock } from '@overture-os/runtime';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -73,7 +74,10 @@ function loggerDouble(): Logger {
   return logger;
 }
 
-function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
+function modelClientOver(
+  turnClient: AgentTurnModelClient,
+  clock: Clock = systemClock,
+): ModelClient {
   const logger = loggerDouble();
   return new ModelClient(
     turnClient,
@@ -97,7 +101,7 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
     },
     createProviderRegistryDouble({ anthropic: 'ready' }),
     async () => {},
-    systemClock,
+    clock,
     { bytesOf: async () => undefined },
   );
 }
@@ -125,19 +129,24 @@ function startCall(
   });
 }
 
+/** The held text of the task's running call; `''` when `partialOf` answers `null`. */
+function textOf(client: ModelClient, taskId: string): string {
+  return client.partialOf(taskId)?.text ?? '';
+}
+
 interface Row {
   readonly parts: readonly string[];
   readonly toolCall: boolean;
   readonly streamsText: boolean;
   readonly end: CallEnd;
-  /** What `textOf` answers while the call is held. */
+  /** The text `partialOf` answers while the call is held; `''` — it answers `null`. */
   readonly whileRunning: string;
   /** What the call gives once it ends. */
   readonly result: ModelCallResult['kind'] | 'aborted';
 }
 
 describe('ModelClient holds the text of a running agent call until the call ends', () => {
-  // Rows (what the seam streams / how the call ends -> what `textOf(task)` answers before and after).
+  // Rows (what the seam streams / how the call ends -> what `partialOf(task)` answers before and after).
   // Catches: a stale text of a finished call that a later interrupt would write as a partial answer (a duplicate of the full one); a tool call leaking into the text (AC-01.6);
   //   the compaction summary written as an answer.
   // @category: edge-case  @dependency: ModelClient  @complexity: low
@@ -216,11 +225,11 @@ describe('ModelClient holds the text of a running agent call until the call ends
       signal: controller.signal,
     });
     await held.reached();
-    expect(client.textOf('agent-1')).toBe(row.whileRunning);
+    expect(textOf(client, 'agent-1')).toBe(row.whileRunning);
 
     if (row.end === 'abort') {
       controller.abort(new Error('interrupted'));
-      expect(client.textOf('agent-1')).toBe('');
+      expect(client.partialOf('agent-1')).toBeNull();
     } else {
       held.open();
     }
@@ -229,7 +238,7 @@ describe('ModelClient holds the text of a running agent call until the call ends
       () => 'aborted' as const,
     );
     expect(outcome).toBe(row.result);
-    expect(client.textOf('agent-1')).toBe('');
+    expect(client.partialOf('agent-1')).toBeNull();
   });
 
   it('keeps the text of each of two running calls by its own task', async () => {
@@ -265,17 +274,104 @@ describe('ModelClient holds the text of a running agent call until the call ends
     const callB = startCall(client, 'agent-b', { streamsText: true, signal });
     await Promise.all([heldA.reached(), heldB.reached()]);
 
-    expect([client.textOf('agent-a'), client.textOf('agent-b')]).toEqual([
+    expect([textOf(client, 'agent-a'), textOf(client, 'agent-b')]).toEqual([
       'Answer A',
       'Answer B',
     ]);
     heldA.open();
     await callA;
-    expect([client.textOf('agent-a'), client.textOf('agent-b')]).toEqual([
+    expect([textOf(client, 'agent-a'), textOf(client, 'agent-b')]).toEqual([
       '',
       'Answer B',
     ]);
     heldB.open();
     await callB;
+  });
+});
+
+/** A part of the answer as the port streams it, at the clock's time `at`. */
+interface TimedPart {
+  readonly kind: 'text' | 'reasoning' | 'toolArgs';
+  readonly at: string;
+}
+
+/** The clock the port moves: each part arrives at its own time, the call ends at `END`. */
+function movedClock(): Clock & { set(iso: string): void } {
+  let now = new Date('2026-12-12T10:00:00.000Z');
+  return {
+    now: () => now,
+    setTimer: (...args) => systemClock.setTimer(...args),
+    set(iso) {
+      now = new Date(iso);
+    },
+  };
+}
+
+const END = '2026-12-12T10:00:09.000Z';
+
+describe('ModelClient takes the time of the first part of any kind (chat-elements KD-4)', () => {
+  // Rows (the parts in order -> `firstTokenAt` of the answer and of the held partial text).
+  // Catches: the time taken from the first text part only, or from the end of the call (AC-12.1, the partial answer).
+  // @category: core-functionality  @dependency: ModelClient  @complexity: low
+  it.each<[string, readonly TimedPart[], string]>([
+    [
+      'text first',
+      [
+        { kind: 'text', at: '2026-12-12T10:00:01.000Z' },
+        { kind: 'reasoning', at: '2026-12-12T10:00:02.000Z' },
+      ],
+      '2026-12-12T10:00:01.000Z',
+    ],
+    [
+      'reasoning first, text later',
+      [
+        { kind: 'reasoning', at: '2026-12-12T10:00:02.000Z' },
+        { kind: 'text', at: '2026-12-12T10:00:05.000Z' },
+      ],
+      '2026-12-12T10:00:02.000Z',
+    ],
+    [
+      'tool call arguments first, text later',
+      [
+        { kind: 'toolArgs', at: '2026-12-12T10:00:03.000Z' },
+        { kind: 'text', at: '2026-12-12T10:00:06.000Z' },
+      ],
+      '2026-12-12T10:00:03.000Z',
+    ],
+  ])('%s', async (_, parts, firstTokenAt) => {
+    const clock = movedClock();
+    const held = createLatch();
+    const port: AgentTurnModelClient = {
+      async streamTurn(_call, { onText, onReasoning, onToolArgs, signal }) {
+        for (const part of parts) {
+          clock.set(part.at);
+          if (part.kind === 'text') onText('Answer');
+          else if (part.kind === 'reasoning') onReasoning?.('Thinking');
+          else onToolArgs?.();
+        }
+        await held.pass(signal);
+        clock.set(END);
+        return {
+          finishReason: 'stop',
+          text: 'Answer',
+          reasoning: [],
+          toolCalls: [],
+          usage: USAGE,
+        };
+      },
+    };
+    const client = modelClientOver(port, clock);
+
+    const running = startCall(client, 'agent-1', {
+      streamsText: true,
+      signal: new AbortController().signal,
+    });
+    await held.reached();
+    expect(client.partialOf('agent-1')).toEqual({
+      text: 'Answer',
+      firstTokenAt,
+    });
+    held.open();
+    expect(await running).toMatchObject({ kind: 'answer', firstTokenAt });
   });
 });

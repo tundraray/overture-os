@@ -324,6 +324,7 @@ export function createShellServices({
   let search: SearchStore | undefined;
   let archiveSearch: SearchStore | undefined;
   let paletteSearch: SearchStore | undefined;
+  let conversationFind: SearchStore | undefined;
   const feedTargets = createFeedTargetStore();
   const leaveGuard = createLeaveGuard();
 
@@ -380,6 +381,14 @@ export function createShellServices({
         logger,
       });
       return paletteSearch;
+    },
+    get conversationFind() {
+      conversationFind ??= createSearchStore({
+        api: apiClient,
+        feedTargets,
+        logger,
+      });
+      return conversationFind;
     },
     feedTargets,
     composerSeed: createComposerSeed({ currentUser, logger }),

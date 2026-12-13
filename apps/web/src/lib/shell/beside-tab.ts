@@ -3,7 +3,7 @@ import type { FocusTarget } from '@/lib/focus';
 
 /**
  * What works differently inside the beside conversation's tab (feed-widgets design-beside.md, KD-5, «Контекст вкладки
- * беседы рядом»). Only the tab's body provides it; in the main area, on an agent page and in a nested feed there is none,
+ * беседы рядом»). Only the tab's body provides it; in the main area and on an agent page there is none,
  * and the code that reads it behaves as without the tab.
  */
 export type BesideTab = {

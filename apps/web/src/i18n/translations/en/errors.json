@@ -172,7 +172,6 @@
   },
   "failedEvent": "Failed: {reason}",
   "failedAnnouncement": "Work failed: {reason}",
-  "reportReason": "Reason: {reason}",
   "platformFailure": "platform error",
   "failureReason": {
     "turn_limit": "turn limit reached",

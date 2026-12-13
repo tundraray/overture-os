@@ -1,6 +1,6 @@
 /**
- * The global shortcuts of the shell (chat-shell UXRD 7.3, FR-22; history-organisation HO-12); no other combination is
- * taken from the browser.
+ * The global shortcuts of the shell (chat-shell UXRD 7.3, FR-22; history-organisation HO-12; chat-elements EL-10); no
+ * other combination is taken from the browser.
  */
 export type Shortcut =
   | 'palette'
@@ -11,7 +11,8 @@ export type Shortcut =
   | 'next-thread'
   | 'composer'
   | 'previous-tab'
-  | 'next-tab';
+  | 'next-tab'
+  | 'find-in-conversation';
 
 /** A combination: Ctrl/⌘ or Alt, maybe Shift, and the key by its position (`event.code`) with the label it shows. */
 type Combination = {
@@ -56,6 +57,12 @@ const COMBINATIONS: Readonly<Record<Shortcut, Combination>> = {
     code: 'BracketRight',
     key: ']',
   },
+  'find-in-conversation': {
+    modifier: 'primary',
+    shift: false,
+    code: 'KeyF',
+    key: 'F',
+  },
 };
 
 /** The rows of the "Keyboard shortcuts" window by group (HO-13), in the order of HO-12. */
@@ -75,6 +82,7 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{
       'composer',
       'previous-tab',
       'next-tab',
+      'find-in-conversation',
     ],
   },
 ];
