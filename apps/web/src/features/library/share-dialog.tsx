@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import type {
   RecordAudience,
   RecordDetail,
+  RecordKind,
   RecordSummary,
   RoleList,
 } from '@overture-os/contracts';
@@ -115,38 +116,82 @@ export function AudienceButton({
   record: ShareRecord;
   onSaved: (saved: RecordDetail) => void;
 }) {
-  const t = useTranslations('library');
-  const locale = useLocale();
-  const { currentUser } = useShellServices();
-  const isAdmin = useStore(
-    currentUser,
-    (state) => state.user?.isAdmin === true,
-  );
   const [open, setOpen] = useState(false);
-  const holders = audienceText(t, record.audience, locale);
-  const text =
-    holders === null
-      ? t('share.buttonOnlyYou')
-      : t('share.button', { holders });
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        title={text}
-        className="min-w-0 max-w-full shrink md:max-w-80"
+      <AudienceTrigger
+        audience={record.audience}
         onClick={() => setOpen(true)}
-      >
-        <span className="truncate">{text}</span>
-      </Button>
-      <ShareDialog
+      />
+      <ShareRecordDialog
         record={record}
-        variant={isAdmin ? 'admin' : 'user'}
         open={open}
         onOpenChange={setOpen}
         onSaved={onSaved}
       />
     </>
+  );
+}
+
+/** The button "Who can see it: …" that opens the share dialog, narrowing so the actions beside it keep their place. */
+export function AudienceTrigger({
+  audience,
+  onClick,
+}: {
+  audience: RecordAudience;
+  onClick: () => void;
+}) {
+  const t = useTranslations('library');
+  const locale = useLocale();
+  const text = audienceButtonText(t, audience, locale);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      title={text}
+      className="min-w-0 max-w-full shrink md:max-w-80"
+      onClick={onClick}
+    >
+      <span className="truncate">{text}</span>
+    </Button>
+  );
+}
+
+/** "Who can see it: {holders}", or "Who can see it: only you" when the record is shared with no one. */
+export function audienceButtonText(
+  t: LibraryTranslator,
+  audience: RecordAudience,
+  locale: Locale,
+): string {
+  const holders = audienceText(t, audience, locale);
+  return holders === null
+    ? t('share.buttonOnlyYou')
+    : t('share.button', { holders });
+}
+
+/**
+ * The share dialog opened by an action of its own (a row's "Share", a page's menu): an administrator gets the administrator's
+ * variant, the owner without that right the user's.
+ */
+export function ShareRecordDialog({
+  record,
+  open,
+  onOpenChange,
+  onSaved,
+}: Omit<ShareDialogProps, 'variant'>) {
+  const { currentUser } = useShellServices();
+  const isAdmin = useStore(
+    currentUser,
+    (state) => state.user?.isAdmin === true,
+  );
+  return (
+    <ShareDialog
+      record={record}
+      variant={isAdmin ? 'admin' : 'user'}
+      open={open}
+      onOpenChange={onOpenChange}
+      onSaved={onSaved}
+    />
   );
 }
 
@@ -325,7 +370,7 @@ function AdminAudience({ record, onDone }: AudienceProps) {
             />
           </>
         )}
-        <Consequence own={ownRecord(record)} />
+        <Consequence kind={record.kind} />
       </fieldset>
       {error !== null && <FormError>{error}</FormError>}
       <ShareActions
@@ -386,7 +431,7 @@ function UserAudience({ record, onDone }: AudienceProps) {
             )
           }
         />
-        <Consequence own={ownRecord(record)} />
+        <Consequence kind={record.kind} />
       </fieldset>
       {error !== null && <FormError>{error}</FormError>}
       <ShareActions saving={saving} disabled={!changed} />
@@ -562,15 +607,20 @@ function HolderRows({
   );
 }
 
-/** Part 5: a plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it. */
-function Consequence({ own }: { own: boolean }) {
+/**
+ * Part 5: a plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it; an app's
+ * add records to it.
+ */
+function Consequence({ kind }: { kind: RecordKind }) {
   const t = useTranslations('library');
   return (
     <p
       className={cn(CAPTION, 'flex items-start gap-1.5 text-muted-foreground')}
     >
       <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      {t(own ? 'share.consequenceOwn' : 'share.consequence')}
+      {kind === 'plugin'
+        ? t('share.consequence')
+        : t('share.consequenceOwn', { kind })}
     </p>
   );
 }

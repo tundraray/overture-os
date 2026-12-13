@@ -400,7 +400,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
 
   function textPartsOf(agentId: string): string[] {
     return textDeltas
-      .filter((delta) => delta.agentId === agentId)
+      .filter((delta) => delta.agentId === agentId && delta.kind === 'text')
       .map((delta) => delta.text);
   }
 

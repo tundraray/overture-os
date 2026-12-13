@@ -7,6 +7,7 @@ import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   ALL_SERVERS,
+  isStartable,
   type CopyResult,
   type MissingRight,
   type RecordDetail,
@@ -58,7 +59,7 @@ const droppedOf = (rights: readonly MissingRight[]): PartServers[] =>
     .map(({ subagent, servers }) => ({ subagent, servers }));
 
 const hasAllServers = (record: RecordDetail): boolean =>
-  record.kind !== 'skill' &&
+  isStartable(record) &&
   (record.content.servers.includes(ALL_SERVERS) ||
     (record.kind === 'deep_agent' &&
       record.content.subagents.some((subagent) =>

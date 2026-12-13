@@ -58,6 +58,9 @@ const nextConfig: NextConfig = {
     ];
   },
   turbopack: {
+    resolveAlias: {
+      '@openuidev/devtools': './src/lib/no-openui-devtools.ts',
+    },
     rules: {
       '*.css': {
         loaders: ['@tailwindcss/turbopack'],

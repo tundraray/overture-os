@@ -8,28 +8,33 @@
 import { Buffer } from 'node:buffer';
 
 const KIB = 1024;
-const MIB = 1024 * KIB;
 
-/** A frame body from the executor: at most this, or the result limit plus `FRAME_RESULT_MARGIN_BYTES` when that is larger. */
-export const FRAME_MAX_BYTES = 1 * MIB;
 const FRAME_RESULT_MARGIN_BYTES = 64 * KIB;
-/** All frames from the executor in one run, headers included. */
-export const RUN_FRAMES_MAX_BYTES = 4 * MIB;
-/** Arguments of one `call`, as JSON. */
-export const CALL_ARGS_MAX_BYTES = 64 * KIB;
-/** Arguments of all `call`s of one run, as JSON. */
-export const RUN_ARGS_MAX_BYTES = 1 * MIB;
-/** Data the API process hands to the script in one run (reply frames); more ends the run with `memory` (DC-12). */
-export const RUN_DATA_MAX_BYTES = 64 * MIB;
 /** Script output kept for one run; the last `output` frame carries `OUTPUT_TRUNCATED_MARK`. */
 const OUTPUT_MAX_BYTES = 16 * KIB;
 const OUTPUT_TRUNCATED_MARK = '[output truncated]';
 
 const HEADER_BYTES = 4;
 
-export interface RunLimits {
+/** The byte budgets the API process holds the executor's protocol to in one run; the caller sets them per run. */
+export interface RunBudgets {
+  /** A frame body from the executor: at most this, or the result limit plus `FRAME_RESULT_MARGIN_BYTES` when that is larger. */
+  frameMaxBytes: number;
+  /** All frames from the executor in one run, headers included. */
+  runFramesMaxBytes: number;
+  /** Arguments of one `call`, as JSON. */
+  callArgsMaxBytes: number;
+  /** Arguments of all `call`s of one run, as JSON. */
+  runArgsMaxBytes: number;
+  /** Data the API process hands to the script in one run (reply frames); more ends the run with `memory`. */
+  runDataMaxBytes: number;
+}
+
+/** The limits of one run: the script's time, memory and result, and the protocol's byte budgets. */
+export interface RunLimits extends RunBudgets {
   timeoutMs: number;
   memoryMb: number;
+  /** The script's result as JSON text. */
   resultMaxBytes: number;
 }
 
@@ -156,9 +161,12 @@ export function createOutputLimit(onLine: (line: string) => void): {
   };
 }
 
-/** The largest frame body the API process accepts from the executor in a run with this result limit. */
-export function frameMaxBytes(resultMaxBytes: number): number {
-  return Math.max(FRAME_MAX_BYTES, resultMaxBytes + FRAME_RESULT_MARGIN_BYTES);
+/** The largest frame body the API process accepts from the executor in a run with these limits. */
+export function frameLimitOf(limits: RunLimits): number {
+  return Math.max(
+    limits.frameMaxBytes,
+    limits.resultMaxBytes + FRAME_RESULT_MARGIN_BYTES,
+  );
 }
 
 /** Four bytes of body length (big-endian), then the JSON body. */

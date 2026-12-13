@@ -1,5 +1,6 @@
 import {
   AgentStatusSchema,
+  AppRefSchema,
   HistoryEventSchema,
   ToolOutcomeSchema,
   DocumentRefSchema,
@@ -209,6 +210,8 @@ export const HistoryContentSchemas = {
     file: FileSummarySchema.nullable(),
     /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
     resourceUri: z.string().optional(),
+    /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
+    app: AppRefSchema.optional(),
     /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
     sources: z.array(ToolSourceSchema),
   }),

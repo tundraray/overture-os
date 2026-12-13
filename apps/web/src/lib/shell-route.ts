@@ -62,6 +62,9 @@ const ADMIN_PATH_PREFIX = `${ADMIN_PATH}/`;
 const REGISTER_SERVER_PATH = `${ADMIN_PATH_PREFIX}register-server`;
 const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
 const SCHEDULES_PATH = '/schedules';
+/** "My apps" and an app's page. */
+const APPS_PATH = '/apps';
+const APPS_PATH_PREFIX = `${APPS_PATH}/`;
 /** The user's tracker (task-tracker KD-1); free, since an agent's tab sits under `/agents/<id>/tasks`. */
 const TRACKER_PATH = '/tasks';
 const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
@@ -142,10 +145,12 @@ export type ShellRoute =
   | { kind: 'schedule'; scheduleId: string }
   | { kind: 'tracker' }
   | { kind: 'trackerTask'; taskId: string }
+  | { kind: 'apps' }
+  | { kind: 'app'; appId: string }
   | { kind: 'admin'; section: AdminSection; page: AdminPage };
 
 /**
- * A screen with its own `PageHeader` and no composer: the panel, the library, the schedules and the tracker. The shell header
+ * A screen with its own `PageHeader` and no composer: the panel, the library, the schedules, the tracker and the apps. The shell header
  * gives it the header slot, the skip link leads to its `h1`, and it titles the tab itself.
  */
 export const isPageRoute = (route: ShellRoute): boolean =>
@@ -154,7 +159,9 @@ export const isPageRoute = (route: ShellRoute): boolean =>
   route.kind === 'schedules' ||
   route.kind === 'schedule' ||
   route.kind === 'tracker' ||
-  route.kind === 'trackerTask';
+  route.kind === 'trackerTask' ||
+  route.kind === 'apps' ||
+  route.kind === 'app';
 
 /** The only way a thread path is built: Link href, replaceState, pathname comparison. */
 export const threadPath = (threadId: string): string =>
@@ -206,6 +213,13 @@ export const schedulesPath = (): string => SCHEDULES_PATH;
 /** The only way a schedule page path is built (UXRD SH-05); an unknown or foreign id shows SH-08 there. */
 export const schedulePath = (id: string): string =>
   `${SCHEDULES_PATH_PREFIX}${encodeURIComponent(id)}`;
+
+/** The only way the path of "My apps" is built. */
+export const appsPath = (): string => APPS_PATH;
+
+/** The only way an app's page path is built; an unknown, deleted or closed app shows "not found" there. */
+export const appPath = (id: string): string =>
+  `${APPS_PATH_PREFIX}${encodeURIComponent(id)}`;
 
 /** The query parameter of the list filtered by a label (tracker-extras KD-2); `parseShellRoute` does not read it. */
 export const TRACKER_LABEL_PARAM = 'label';
@@ -363,6 +377,11 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
     return scheduleId === undefined
       ? { kind: 'schedules' }
       : { kind: 'schedule', scheduleId };
+  }
+  // `/apps`, an id after it; any other path under it opens the list.
+  if (pathname === APPS_PATH || pathname.startsWith(APPS_PATH_PREFIX)) {
+    const appId = singleSegment(pathname, APPS_PATH_PREFIX);
+    return appId === undefined ? { kind: 'apps' } : { kind: 'app', appId };
   }
   // `/tasks`, an id after it; any other path under it opens the list.
   if (pathname === TRACKER_PATH || pathname.startsWith(TRACKER_PATH_PREFIX)) {

@@ -42,3 +42,4 @@
 - [context-compaction/design-core.md](../../features/context-compaction/design-core.md) — выбор работы шага, граница хвоста и разбор сводки по заголовкам (KD-1, KD-4, KD-5)
 - [chat-elements/design-api.md](../../features/chat-elements/design-api.md) — правило конца хода `endsTurn` в `contracts` для нумерации источников шага инструментов (KD-2); порог сжатия `compactionThreshold` для вида беседы (KD-5)
 - [chat-elements/design-web.md](../../features/chat-elements/design-web.md) — `endsTurn` из `contracts` для карты источников ленты (KD-1); изменённые места и сборка текста предложения в `line-diff.ts` (KD-6)
+- [app-builder/design-api.md](../../features/app-builder/design-api.md) — проверка программы приложения по набору компонентов при сохранении (KD-3); пределы запуска функции и её ответ маршруту (KD-5)

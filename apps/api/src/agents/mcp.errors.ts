@@ -1,5 +1,15 @@
-import { McpError, type McpRefusalCode } from '@overture-os/agents';
-import { apiError } from '../common/api-error';
+import {
+  McpError,
+  type McpAppToolAnswer,
+  type McpRefusalCode,
+} from '@overture-os/agents';
+import type {
+  AppToolRefusedError,
+  McpAppRefusalReason,
+  McpAppToolResult,
+} from '@overture-os/contracts';
+import type { HttpException } from '@nestjs/common';
+import { apiError, httpError, httpErrorWith } from '../common/api-error';
 
 /** HTTP status of each refusal of the MCP registry and accounts (design-mcp-connect.md, Error handling). */
 const STATUS_OF: Record<McpRefusalCode, number> = {
@@ -28,5 +38,31 @@ export async function mcpAnswer<T>(operation: Promise<T>): Promise<T> {
       error.message,
       error.reason,
     );
+  }
+}
+
+/** 409 `MCP_APP_REFUSED`: why the rights refused an MCP call of a widget or an app, and which call, `mcp__<server>__<tool>`. */
+export function mcpAppRefused(
+  reason: McpAppRefusalReason,
+  tool: string,
+): HttpException {
+  return httpErrorWith('MCP_APP_REFUSED', {
+    reason,
+    tool,
+  } satisfies Pick<AppToolRefusedError, 'reason' | 'tool'>);
+}
+
+/** The HTTP answer of an MCP tool call of a widget or an app: its result, 409 naming the call, or 502 with the reason. */
+export function mcpAppToolResult(
+  answer: McpAppToolAnswer,
+  tool: string,
+): McpAppToolResult {
+  switch (answer.kind) {
+    case 'result':
+      return answer.result;
+    case 'refused':
+      throw mcpAppRefused(answer.reason, tool);
+    case 'failed':
+      throw httpError('MCP_APP_FAILED', answer.reason);
   }
 }

@@ -266,6 +266,12 @@ export const ScriptCodeSchema = z
     }
   });
 
+/** The name of a saved script, and of an app's function. */
+export const ScriptNameSchema = z
+  .string()
+  .max(48)
+  .regex(/^[A-Za-z][A-Za-z0-9_]*$/);
+
 /**
  * The `files` of a tool call (conversation-files KD-6, KD-7): ids of the caller's files, at most 20. Any string is
  * taken, so an id the caller does not see answers "file not found", not an argument error.

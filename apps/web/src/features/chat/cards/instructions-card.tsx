@@ -34,8 +34,10 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
   const content = SetPersonalInstructionsArgsSchema.safeParse(
     confirmation.content,
   );
-  const { pressed, busy, failed, decide, clearFailure } =
-    useDecisionSend<Pressed>(onDecide);
+  const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
+    Pressed,
+    DecisionRequest
+  >(onDecide);
   const [tooLong, setTooLong] = useState(false);
   const { draft, setDraft, fieldRef, editButtonRef, start, cancel, onKeyDown } =
     useCardEdit<string>({

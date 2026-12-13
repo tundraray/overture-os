@@ -1,5 +1,6 @@
 import type { Logger } from '@overture-os/common';
 import type {
+  AppRef,
   FileSummary,
   SettingsValue,
   ToolRefusalReason,
@@ -55,6 +56,8 @@ export type ToolExecution =
       readonly skill?: SkillRead;
       /** The file a `save_file` call saved (conversation-files DC-10). */
       readonly file?: FileSummary;
+      /** The app a `create_app` or `edit_app` call saved. */
+      readonly app?: AppRef;
       /** The `ui://` widget the listing of a direct MCP call's tool named (chat-forms KD-5). */
       readonly resourceUri?: string;
       /** The links of a direct MCP call's answer, masked; the tools step numbers them (chat-elements KD-1, KD-2). */

@@ -2,6 +2,7 @@ import { STATUS_CODES } from 'node:http';
 import { HttpException } from '@nestjs/common';
 import type {
   AccessErrorCode,
+  AppsErrorCode,
   ForkRefusalReason,
   GrantInvalidReason,
   GrantTargetUnknownReason,
@@ -9,6 +10,7 @@ import type {
   IdentityValidationReason,
   LibraryErrorCode,
   LibraryRejectReason,
+  McpAppFailureReason,
   McpAppRefusalReason,
   ModelRefusedReason,
   ProviderCheckFailure,
@@ -24,6 +26,7 @@ import type {
 /** Every error code the API answers with a constant message: the union of the areas' codes of `contracts`. */
 type ApiErrorCode =
   | AccessErrorCode
+  | AppsErrorCode
   | IdentityErrorCode
   | LibraryErrorCode
   | SchedulesErrorCode
@@ -94,6 +97,18 @@ const API_ERRORS: Record<
   RECORD_NAME_TAKEN: { status: 409, message: 'Record name is taken' },
   RECORD_REJECTED: { status: 422, message: 'Record is rejected' },
   MEMORY_FORBIDDEN: { status: 403, message: 'Memory is not open to you' },
+
+  // Open apps.
+  APP_RECORD_NOT_FOUND: { status: 404, message: 'App record not found' },
+  APP_FUNCTION_NOT_FOUND: { status: 404, message: 'App function not found' },
+  APP_FUNCTION_FAILED: {
+    status: 422,
+    message: 'App function returned no value',
+  },
+  APP_CONSENT_REQUIRED: {
+    status: 403,
+    message: 'Consent to this version of the app is required',
+  },
 
   // Schedules (design-schedules.md, «Error handling»).
   SCHEDULE_NOT_FOUND: { status: 404, message: 'Schedule not found' },
@@ -206,6 +221,7 @@ interface ApiErrorReasons {
   FORK_REFUSED: ForkRefusalReason;
   MODEL_REFUSED: ModelRefusedReason;
   MCP_APP_REFUSED: McpAppRefusalReason;
+  MCP_APP_FAILED: McpAppFailureReason;
   START_REFUSED: StartRefusedError['reason'];
   TRAINER_NOT_ACCEPTING: TrainerClosedReason;
 }

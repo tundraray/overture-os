@@ -1,8 +1,11 @@
 'use client';
 
-import type { PresentBlock } from '@overture-os/contracts';
+import {
+  isPlainMermaidDiagram,
+  type PresentBlock,
+} from '@overture-os/contracts';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 
 import { logger } from '@/lib/logger';
 
@@ -125,24 +128,32 @@ export function DiagramDrawing({ svg, label }: { svg: string; label: string }) {
 }
 
 /**
- * A `diagram` block: the title, the drawing, the text alternative and the source. The contract already admits only a
- * plain diagram of a supported type without links, styles or directives.
+ * A `diagram` block: the title, the drawing, the text alternative and the source. A `present` report is checked by
+ * its contract; an app builds its source from data, so the source is checked here and a refused one is not drawn.
  */
 export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
   const t = useTranslations('chat.presentation');
-  const svg = useDiagramDrawing(diagram.source);
+  const admitted = isPlainMermaidDiagram(diagram.source);
+  const sourceChars = diagram.source.length;
+  useEffect(() => {
+    if (!admitted) logger.warn('chat: diagram refused', { sourceChars });
+  }, [admitted, sourceChars]);
+  const failed = (
+    <p className="text-muted-foreground mt-2 text-caption">
+      {t('diagramFailed')}
+    </p>
+  );
   return (
     <figure className="min-w-0">
       <figcaption className="font-medium">{diagram.title}</figcaption>
-      {typeof svg === 'string' && (
-        <div className="mt-2">
-          <DiagramDrawing svg={svg} label={diagram.description} />
-        </div>
-      )}
-      {svg === null && (
-        <p className="text-muted-foreground mt-2 text-caption">
-          {t('diagramFailed')}
-        </p>
+      {admitted ? (
+        <DrawnDiagram
+          source={diagram.source}
+          label={diagram.description}
+          failed={failed}
+        />
+      ) : (
+        failed
       )}
       <p className="text-muted-foreground mt-2 break-words">
         {diagram.description}
@@ -156,5 +167,25 @@ export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
         </pre>
       </details>
     </figure>
+  );
+}
+
+/** The drawing of an admitted source: nothing while it draws, `failed` when Mermaid refused it. */
+function DrawnDiagram({
+  source,
+  label,
+  failed,
+}: {
+  source: string;
+  label: string;
+  failed: ReactNode;
+}) {
+  const svg = useDiagramDrawing(source);
+  if (svg === undefined) return null;
+  if (svg === null) return failed;
+  return (
+    <div className="mt-2">
+      <DiagramDrawing svg={svg} label={label} />
+    </div>
   );
 }

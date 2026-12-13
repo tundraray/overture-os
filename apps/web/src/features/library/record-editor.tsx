@@ -551,9 +551,13 @@ export function RecordEditor({
   );
 }
 
-/** The editor saves only agents and skills: a route that answers with a deep agent or a plugin breaks the contract. */
+/** The editor saves only agents and skills: a route that answers with a deep agent, a plugin or an app breaks the contract. */
 function editorRecordOf(record: RecordDetail): EditorRecord {
-  if (record.kind === 'deep_agent' || record.kind === 'plugin')
+  if (
+    record.kind === 'deep_agent' ||
+    record.kind === 'plugin' ||
+    record.kind === 'app'
+  )
     throw new Error(
       `library: the editor got a ${record.kind} record ${record.id}`,
     );

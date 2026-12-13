@@ -22,6 +22,7 @@ import {
   VersionSchema,
 } from '../agents/library';
 import { SessionTaskStatusSchema, TaskStatusSchema } from '../agents/runtime';
+import { AppRefSchema } from './apps';
 import { FormAnswersSchema, FormSchema, FormViolationSchema } from './form';
 import {
   ApiErrorSchema,
@@ -818,6 +819,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       file: FileSummarySchema.nullable(),
       /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
       resourceUri: z.string().optional(),
+      /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
+      app: AppRefSchema.optional(),
       /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
       sources: z.array(ToolSourceSchema),
     }),
@@ -1303,25 +1306,44 @@ const LiveAttentionEventSchema = z.object({
   }),
 });
 
-/** What a text part of a running model call is: the answer's text or the model's reasoning (model-catalogue KD-6). */
-export const DeltaKindSchema = z.enum(['text', 'reasoning']);
+/**
+ * What a part of a running model call is: the answer's text, the model's reasoning, or the raw JSON text of a tool
+ * call's arguments.
+ */
+export const DeltaKindSchema = z.enum(['text', 'reasoning', 'tool_args']);
 export type DeltaKind = z.infer<typeof DeltaKindSchema>;
+
+const deltaFields = {
+  agentId: z.string().min(1),
+  /**
+   * Where the part starts in its text: the text of its kind in the current model call, each kind counting from 0;
+   * for `tool_args`, the arguments text of its tool call.
+   */
+  offset: z.number().int().nonnegative(),
+  text: z.string(),
+};
+
+/** The data of a `delta` event: a part of the running model call; a `tool_args` part names its call and tool. */
+export const LiveDeltaSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...deltaFields,
+    kind: DeltaKindSchema.exclude(['tool_args']),
+  }),
+  z.object({
+    ...deltaFields,
+    kind: z.literal('tool_args'),
+    callId: z.string().min(1),
+    tool: z.string().min(1),
+  }),
+]);
+export type LiveDelta = z.infer<typeof LiveDeltaSchema>;
 
 /** An event of GET /events: `type` is the SSE event name, `data` its JSON body. */
 export const LiveEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), data: z.object({}) }),
   LiveChangeEventSchema,
   LiveAttentionEventSchema,
-  z.object({
-    type: z.literal('delta'),
-    data: z.object({
-      agentId: z.string().min(1),
-      kind: DeltaKindSchema,
-      /** Where the part starts in the text of its kind in the current model call; each kind counts from 0. */
-      offset: z.number().int().nonnegative(),
-      text: z.string(),
-    }),
-  }),
+  z.object({ type: z.literal('delta'), data: LiveDeltaSchema }),
   z.object({ type: z.literal('ping'), data: z.object({}) }),
 ]);
 export type LiveEvent = z.infer<typeof LiveEventSchema>;

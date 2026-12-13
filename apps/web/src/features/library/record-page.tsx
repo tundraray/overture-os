@@ -101,6 +101,9 @@ function RecordBody({
   // plugins KD-1: a plugin opens its page — to its lead and an administrator (`canEdit`) as the lead's, else to read.
   if (record.kind === 'plugin')
     return <PluginPage plugin={record} reload={reload} />;
+  // An app has a page of its own; the record page does not show it.
+  if (record.kind === 'app')
+    return <ThreadNotice variant="library-not-found" />;
   // An own record its owner may edit, or a plugin's record its lead edits: an agent or a skill opens in the editor
   // (agent-guidance KD-5), a deep agent in its card (DA-13); company records change only in the panel (Invariant 3).
   // A plugin's record without `canEdit` is read like any record the viewer does not edit.

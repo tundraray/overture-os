@@ -4,11 +4,7 @@
 // so it imports only `node:` built-ins and the executor-side modules of the package.
 import { Buffer } from 'node:buffer';
 import { prepareProcess } from '#executor/prepare-process';
-import {
-  FRAME_MAX_BYTES,
-  createFrameDecoder,
-  encodeFrame,
-} from '#executor/protocol';
+import { createFrameDecoder, encodeFrame } from '#executor/protocol';
 
 prepareProcess();
 
@@ -26,7 +22,7 @@ function rawFrame(body: string): Buffer {
   return Buffer.concat([header, bytes]);
 }
 
-function breakProtocol(mode: BrokenMode): void {
+function breakProtocol(mode: BrokenMode, frameMaxBytes: number): void {
   switch (mode) {
     case 'hang':
       // Busy, not idle: the host must kill a process that never yields to its event loop.
@@ -34,10 +30,10 @@ function breakProtocol(mode: BrokenMode): void {
     case 'crash':
       throw new Error('The broken entry crashes on start');
     case 'oversized_frame':
-      // A well-formed `output` frame just over the 1 MiB limit; the process then waits to be killed.
+      // A well-formed `output` frame just over the run's frame limit; the process then waits to be killed.
       process.stdout.write(
         rawFrame(
-          JSON.stringify({ op: 'output', line: 'x'.repeat(FRAME_MAX_BYTES) }),
+          JSON.stringify({ op: 'output', line: 'x'.repeat(frameMaxBytes) }),
         ),
       );
       return;
@@ -65,6 +61,9 @@ process.stdin.on('data', (chunk: Buffer) => {
     const message: unknown = frame;
     if (started || Reflect.get(Object(message), 'op') !== 'start') continue;
     started = true;
-    breakProtocol(Reflect.get(Object(message), 'script') as BrokenMode);
+    breakProtocol(
+      Reflect.get(Object(message), 'script') as BrokenMode,
+      Reflect.get(Object(message), 'limits').frameMaxBytes as number,
+    );
   }
 });

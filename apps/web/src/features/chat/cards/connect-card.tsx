@@ -12,7 +12,10 @@ import {
 import { useTranslations } from 'next-intl';
 import { LoaderCircleIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { McpConnectCardSchema } from '@overture-os/contracts';
+import {
+  McpConnectCardSchema,
+  type DecisionRequest,
+} from '@overture-os/contracts';
 import { StatusGlyph } from '@/components/agent-status';
 import { TokenField } from '@/components/secret-field';
 import { buttonVariants } from '@/components/ui/button';
@@ -85,7 +88,10 @@ export function ConnectCard({
   const [token, setToken] = useState('');
   const [sent, setSent] = useState<Pressed | null>(null);
   const [signingIn, setSigningIn] = useState(false);
-  const { pressed, busy, failed, decide } = useDecisionSend<Pressed>(onDecide);
+  const { pressed, busy, failed, decide } = useDecisionSend<
+    Pressed,
+    DecisionRequest
+  >(onDecide);
   const { mcpConnections } = useShellServices();
 
   if (!content.success) {

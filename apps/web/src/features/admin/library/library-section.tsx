@@ -45,6 +45,7 @@ import { SelfLearningSettingsForm } from './self-learning-settings-form';
 import { LibrarySettingsForm } from './library-settings-form';
 import { RunningAgentsSettingsForm } from './running-agents-settings-form';
 import { useCreatedHandoff } from '@/features/library/record-editor';
+import { shownInLibrary } from '@/features/library/record-rules';
 import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 
 type SectionTranslator = ReturnType<typeof useTranslations<'admin.library'>>;
@@ -104,8 +105,8 @@ function LibraryRecord({ id }: { id: string }) {
       />
     );
   }
-  // The plugin page is the web part's (plugins design-plugins.md); no plugin is read here before it.
-  if (record.data.kind === 'plugin')
+  // A plugin and an app have pages of their own in the library, never in the panel.
+  if (record.data.kind === 'plugin' || record.data.kind === 'app')
     return <ThreadNotice variant="record-not-found" section="library" />;
   // A system record: AL-02, the administrator edits it.
   return <SystemRecordPage record={record.data} created={created} />;
@@ -235,7 +236,7 @@ function SystemTab({ caption, list }: TabProps) {
   const locale = useLocale();
   const state = resourceTableState(list, t('loadFailed'), (records) => ({
     rows: records
-      .filter((record) => record.kind !== 'plugin')
+      .filter((record) => record.kind !== 'plugin' && shownInLibrary(record))
       .map((record) => systemRow(record, { t, tLibrary, locale })),
   }));
   return (

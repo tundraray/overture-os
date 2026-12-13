@@ -4,6 +4,7 @@ import {
   choosesTrainer,
   chosenRecords,
   type ConversationView,
+  type LiveDelta,
   type AgentPageView,
   type DecisionRequest,
   type DelayedRefusal,
@@ -45,7 +46,6 @@ import {
   waitingDecisions,
   waitingTitleOf,
   type Draft,
-  type DraftPart,
   type ReasoningTime,
   type FeedView,
   type OptimisticEntry,
@@ -139,7 +139,8 @@ export type FeedStore = StoreApi<FeedState> & {
    * the end (live-feed KD-4); never rejects: a failure is logged and keeps the feed.
    */
   openAt: (seq: number) => Promise<void>;
-  applyDelta: (part: Omit<DraftPart, 'at'>) => void;
+  /** Takes a part of the observed model call: the answer's text, the reasoning or a tool call's arguments. */
+  applyDelta: (part: LiveDelta) => void;
   /**
    * Rejects when the server did not accept the message. `tools` — what the user chose in the
    * composer (KD-5, Invariant 4): a message without any sends no `tools` field. `quiet` — a card's button sent it: a refusal
@@ -820,13 +821,8 @@ export function createFeedStore({
     load: () => reads.request(),
     loadEarlier: () => inQueue(readEarlier),
     openAt: (seq: number) => inQueue(() => readAround(seq)),
-    applyDelta: ({ kind, offset, text }: Omit<DraftPart, 'at'>) => {
-      const draft = applyDraftPart(get().draft, {
-        kind,
-        offset,
-        text,
-        at: Date.now(),
-      });
+    applyDelta: (part: LiveDelta) => {
+      const draft = applyDraftPart(get().draft, { ...part, at: Date.now() });
       if (draft !== get().draft) set({ draft });
     },
     send: (text: string, options: SendOptions = {}) => {

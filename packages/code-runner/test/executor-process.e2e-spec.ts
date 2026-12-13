@@ -121,6 +121,11 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
       timeoutMs: 10_000,
       memoryMb: 64,
       resultMaxBytes: 64 * 1024,
+      frameMaxBytes: 1024 * 1024,
+      runFramesMaxBytes: 4 * 1024 * 1024,
+      callArgsMaxBytes: 64 * 1024,
+      runArgsMaxBytes: 1024 * 1024,
+      runDataMaxBytes: 64 * 1024 * 1024,
     };
     const reached = { tcp: 0, udp: 0, localSocket: 0 };
     const savedEnv = new Map<string, string | undefined>();
@@ -266,6 +271,11 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
       timeoutMs: 1000,
       memoryMb: 16,
       resultMaxBytes: 64 * 1024,
+      frameMaxBytes: 1024 * 1024,
+      runFramesMaxBytes: 4 * 1024 * 1024,
+      callArgsMaxBytes: 64 * 1024,
+      runArgsMaxBytes: 1024 * 1024,
+      runDataMaxBytes: 64 * 1024 * 1024,
     };
     const ANSWERED: RunOutcome = {
       status: 'returned',

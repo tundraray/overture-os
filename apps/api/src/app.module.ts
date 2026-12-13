@@ -11,6 +11,7 @@ import { ChatModule } from './chat/chat.module';
 import { IdentityModule } from './identity/identity.module';
 import { AccessModule } from './access/access.module';
 import { AccessAdminModule } from './access/access-admin.module';
+import { AppsModule } from './apps/apps.module';
 import { LibraryApiModule } from './library/library-api.module';
 import { MemoryApiModule } from './memory/memory-api.module';
 import { PushModule } from './push/push.module';
@@ -38,6 +39,7 @@ import { RouteLoggingInterceptor } from './common/route-logging.interceptor';
     AgentsModule,
     AccessAdminModule,
     LibraryApiModule,
+    AppsModule,
     MemoryApiModule,
     TrainingApiModule,
     ChatModule,

@@ -133,19 +133,19 @@ export function LibraryRow({ record, showSource }: LibraryRowProps) {
  * The background of a row opens the page for a mouse or a touch; the keyboard has the name's link. Menus and
  * dialogs are portalled: their clicks reach this handler through React but not the row's DOM.
  */
-function useOpenFromRow(recordId: string) {
+export function useOpenFromRow(href: string) {
   const router = useRouter();
   return (event: MouseEvent<HTMLLIElement>): void => {
     const target = event.target;
     if (!(target instanceof Element) || !event.currentTarget.contains(target))
       return;
     if (target.closest('a, button, label, [role="switch"]') !== null) return;
-    router.push(recordPath(recordId));
+    router.push(href);
   };
 }
 
 /** A row of the list card (library-row, Anatomy): 12 px above and below, rows split by `--border`. */
-const ROW_CLASS =
+export const ROW_CLASS =
   'border-border -mx-4 flex cursor-pointer items-start gap-2 border-b px-4 py-3 last:border-b-0 hover:bg-state-hover';
 
 function RowNotes({ notes }: { notes: RowNote[] }) {
@@ -166,7 +166,7 @@ function RowNotes({ notes }: { notes: RowNote[] }) {
 }
 
 /** The description; the row's icon shows the kind, which only a screen reader hears in words. */
-function KindLine({ record }: { record: RecordSummary }) {
+export function KindLine({ record }: { record: RecordSummary }) {
   const t = useTranslations('library');
   return (
     <p className="text-foreground line-clamp-2 text-ui">
@@ -183,7 +183,7 @@ function RecordRow({ record, showSource }: LibraryRowProps) {
   const [deleting, setDeleting] = useState(false);
   const [adding, setAdding] = useState(false);
   const errorId = useId();
-  const openFromRow = useOpenFromRow(record.id);
+  const openFromRow = useOpenFromRow(recordPath(record.id));
   const KindIcon = RECORD_KIND_ICON[record.kind];
   const t = useTranslations('library');
   const locale = useLocale();
@@ -264,7 +264,7 @@ function RecordRow({ record, showSource }: LibraryRowProps) {
 function PluginRow({ record }: { record: RecordSummary }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
-  const openFromRow = useOpenFromRow(record.id);
+  const openFromRow = useOpenFromRow(recordPath(record.id));
   const t = useTranslations('library');
   const locale = useLocale();
   const name = builtinName(record, locale);
@@ -324,7 +324,7 @@ function PluginRow({ record }: { record: RecordSummary }) {
   );
 }
 
-function MenuTrigger({
+export function MenuTrigger({
   name,
   pending = false,
   describedBy,

@@ -364,10 +364,14 @@ const hasActionRow = (s: AssistantState) =>
   feedKindOf(s) === 'draft' ||
   s.message.status?.type === 'running';
 
-/** The feed's draft is `complete` for the library, so its reasoning is going while the answer has no text (model-catalogue KD-5). */
+/**
+ * The feed's draft is `complete` for the library, so its reasoning is going while the answer has no text and no call.
+ */
 const reasonsInDraft = (s: AssistantState) =>
   feedKindOf(s) === 'draft' &&
-  !s.message.parts.some((part) => part.type === 'text');
+  !s.message.parts.some(
+    (part) => part.type === 'text' || part.type === 'tool-call',
+  );
 
 /**
  * TH-10: the action bar stays rendered (and in Tab order) on every message while the agent is idle. Only the last

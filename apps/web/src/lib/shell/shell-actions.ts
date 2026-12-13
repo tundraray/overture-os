@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { PanelTab } from './panel-store';
 
 export type ShellActions = {
   /** Asks MC-11 first while unsaved changes are held (KD-4); the shortcut calls it too. */
@@ -34,6 +35,12 @@ export type ShellActions = {
   findInConversation: () => boolean;
   /** The button by "New chat" and the palette (HO-10): the file choice; the imported conversation then opens. */
   importFromFile: () => void;
+  /**
+   * A button of an app's page: creates a conversation as the composer's first message does, sends
+   * `text` to it, writes `tab` selected into its saved panel and goes there, focus in its message field. Rejects when
+   * the conversation was not created or the message did not go; a created conversation stays.
+   */
+  newChatWith: (text: string, tab: PanelTab) => Promise<void>;
 };
 
 /** Exported for `ShellLink`, which also renders outside the shell (a link without a guard there). */

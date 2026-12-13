@@ -30,6 +30,13 @@ describe('agents configuration refuses to start naming the variable', () => {
         maxConcurrent: 4,
         maxConcurrentPerUser: 2,
         resultMaxBytes: 16_384,
+        budgets: {
+          frameMaxBytes: 1_048_576,
+          runFramesMaxBytes: 4_194_304,
+          callArgsMaxBytes: 65_536,
+          runArgsMaxBytes: 1_048_576,
+          runDataMaxBytes: 67_108_864,
+        },
       },
     };
 

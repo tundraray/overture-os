@@ -63,6 +63,13 @@ export * from './agent-shares';
 export * from './plugin-enablements';
 
 // ---------------------------------------------------------------------------------------------
+// App stores: one row per record of an app's collection, and a viewer's consents to run another's app by
+// version; both go with the app by cascade.
+// ---------------------------------------------------------------------------------------------
+export * from './app-records';
+export * from './app-consents';
+
+// ---------------------------------------------------------------------------------------------
 // Memory of self-learning deep agents (self-learning/design-memory.md, KD-1): a record belongs to an agent or
 // a user and goes with it by cascade. Its texts live in immutable versions, which go with the record by
 // cascade (schedules-search-memory/design-memory-hygiene.md, KD-1).

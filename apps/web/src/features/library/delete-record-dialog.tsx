@@ -3,14 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import type { RecordSummary } from '@overture-os/contracts';
+import type { RecordKind, RecordSummary } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { libraryClientOf } from '@/features/library/library-api';
 import { failedText } from '@/i18n/server-text';
 import { recordAction } from '@/features/library/record-action';
-import { adminLibraryTabPath, libraryPath } from '@/lib/shell-route';
+import { adminLibraryTabPath, appsPath, libraryPath } from '@/lib/shell-route';
 import type { EditorMode } from './agent-fields';
 
 /** What the dialog reads of a record: a library row and a record page both fit. */
@@ -23,13 +23,19 @@ export type DeleteRecordDialogProps = {
   /** `system` — the administrator deletes a system record he created, in the panel (deep-agents DA-14). */
   mode?: EditorMode;
   /**
-   * The editor and the record page: after the deletion their unsaved hold is dropped and the shell goes to the
-   * library, or to the panel's tab "System" in mode `system`.
+   * The editor, the record page and the app page: after the deletion their unsaved hold is dropped and the shell goes
+   * to the record's list — the library, "My apps" for an app, or the panel's tab "System" in mode `system`.
    */
-  leaveToLibrary?: boolean;
+  leaveToList?: boolean;
   /** After a successful delete: a list not fed by `libraryIndex` re-reads itself. */
   onDeleted?: () => void;
 };
+
+/** The list a deleted record's page leaves to. */
+function listPathOf(kind: RecordKind, mode: EditorMode): string {
+  if (mode === 'system') return adminLibraryTabPath('system');
+  return kind === 'app' ? appsPath() : libraryPath();
+}
 
 /**
  * LB-04: confirms deleting the viewer's own record, a plugin its lead deletes (plugins MC-24), or a system record the
@@ -42,7 +48,7 @@ export function DeleteRecordDialog({
   open,
   onOpenChange,
   mode = 'user',
-  leaveToLibrary = false,
+  leaveToList = false,
   onDeleted,
 }: DeleteRecordDialogProps) {
   const { libraryIndex, leaveGuard } = useShellServices();
@@ -61,13 +67,13 @@ export function DeleteRecordDialog({
       () => libraryClientOf(mode).remove(record.id),
     );
     void libraryIndex.refresh();
-    toast.success(tLibrary('delete.deleted', { kind: record.kind }));
+    toast.success(
+      tLibrary('delete.deleted', { kind: record.kind, name: record.name }),
+    );
     onDeleted?.();
-    if (leaveToLibrary) {
+    if (leaveToList) {
       leaveGuard.release(SCREEN_EDIT);
-      router.push(
-        mode === 'system' ? adminLibraryTabPath('system') : libraryPath(),
-      );
+      router.push(listPathOf(record.kind, mode));
     }
   }
 

@@ -5,6 +5,8 @@ import {
   agentTask,
   McpApps,
   type McpAppAnswer,
+  type McpAppScope,
+  mcpToolName,
   ViewOperations,
   ConversationOperations,
   ControlOperations,
@@ -28,6 +30,7 @@ import {
   type InheritedHistory,
   type InterruptResponse,
   type McpAppRequest,
+  type McpAppResource,
   type McpAppResponse,
   type RestartResponse,
   type SendMessageRequest,
@@ -42,7 +45,7 @@ import {
   SendKeysRepository,
 } from '@overture-os/db';
 import { Inbox, monthOf, TaskControl, TokenLedger } from '@overture-os/runtime';
-import { mcpAnswer } from '../agents/mcp.errors';
+import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
@@ -373,15 +376,20 @@ export class AgentControlService {
     if (!isUuid(agentId)) throw agentNotFound();
     await agentTask(this.taskControl, agentId, ownerId);
     if (request.method === 'resources/list') return { resources: [] };
-    const scope = { ownerId, agentId, server: request.params.serverId };
+    const scope: McpAppScope = {
+      ownerId,
+      server: request.params.serverId,
+      source: { kind: 'widget', agentId },
+    };
     if (request.method === 'tools/call')
-      return mcpAppResult(
+      return mcpAppToolResult(
         await this.mcpApps.callTool(scope, {
           tool: request.params.name,
           args: request.params.arguments ?? {},
         }),
+        mcpToolName(scope.server, request.params.name),
       );
-    return mcpAppResult(
+    return mcpAppResourceResult(
       await this.mcpApps.readResource(scope, request.params.uri),
     );
   }
@@ -422,8 +430,10 @@ export class AgentControlService {
   }
 }
 
-/** The HTTP answer of a widget's request: its result, 409 `MCP_APP_REFUSED`, 400 or 502. */
-function mcpAppResult<T>(answer: McpAppAnswer<T>): T {
+/** The HTTP answer of a widget's resource read: its widget, 409 `MCP_APP_REFUSED`, 400 or 502, each with its reason. */
+function mcpAppResourceResult(
+  answer: McpAppAnswer<McpAppResource>,
+): McpAppResource {
   switch (answer.kind) {
     case 'result':
       return answer.result;
@@ -432,7 +442,7 @@ function mcpAppResult<T>(answer: McpAppAnswer<T>): T {
     case 'not_app_resource':
       throw httpError('VALIDATION_FAILED');
     case 'failed':
-      throw httpError('MCP_APP_FAILED');
+      throw httpError('MCP_APP_FAILED', answer.reason);
   }
 }
 

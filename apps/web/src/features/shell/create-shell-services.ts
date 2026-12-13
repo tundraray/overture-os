@@ -315,6 +315,7 @@ export function createShellServices({
   const listAdapter = createThreadListAdapter({
     api: apiClient,
     status,
+    live,
     places,
   });
   let agentList: AgentListStore | undefined;

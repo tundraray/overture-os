@@ -188,6 +188,7 @@ describe('UC-N2: the empty script returns within 2 s (p95)', () => {
         timeoutMs: defaults.codeRun.timeoutMs,
         memoryMb: defaults.codeRun.memoryMb,
         resultMaxBytes: defaults.codeRun.resultMaxBytes,
+        ...defaults.codeRun.budgets,
       };
 
       // When: 50 empty scripts run one after another

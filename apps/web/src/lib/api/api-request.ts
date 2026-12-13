@@ -2,6 +2,8 @@ import { z, type ZodType } from 'zod';
 import {
   AnswersInvalidErrorSchema,
   ApiErrorSchema,
+  AppFunctionFailedErrorSchema,
+  AppToolRefusedErrorSchema,
   ExportTooLargeErrorSchema,
   FileSummarySchema,
   FileTooLargeErrorSchema,
@@ -37,6 +39,12 @@ type ApiRequestErrorInit = {
   fileName?: string;
   /** The violations by the id of a step or a field, of a 400 `answers_invalid` (chat-forms KD-2). */
   violations?: FormViolation[];
+  /** The refused call `mcp__<server>__<tool>` of a 409 `MCP_APP_REFUSED`. */
+  tool?: string;
+  /** The script's message of a 422 `APP_FUNCTION_FAILED`, `null` when the reason carries none. */
+  text?: string | null;
+  /** The run's time limit in seconds of a 422 `APP_FUNCTION_FAILED`. */
+  timeoutSeconds?: number;
 };
 
 export class ApiRequestError extends Error {
@@ -52,6 +60,9 @@ export class ApiRequestError extends Error {
   readonly limitMb?: number;
   readonly fileName?: string;
   readonly violations?: FormViolation[];
+  readonly tool?: string;
+  readonly text?: string | null;
+  readonly timeoutSeconds?: number;
 
   constructor({
     kind,
@@ -66,6 +77,9 @@ export class ApiRequestError extends Error {
     limitMb,
     fileName,
     violations,
+    tool,
+    text,
+    timeoutSeconds,
   }: ApiRequestErrorInit) {
     super(
       bodyMessage ??
@@ -83,6 +97,9 @@ export class ApiRequestError extends Error {
     this.limitMb = limitMb;
     this.fileName = fileName;
     this.violations = violations;
+    this.tool = tool;
+    this.text = text;
+    this.timeoutSeconds = timeoutSeconds;
   }
 }
 
@@ -239,8 +256,9 @@ async function bodyOf(response: Response): Promise<unknown> {
 }
 
 /**
- * Code, reason and message of an ApiError body, its `model`, running test run, size limit and the file over it, and the
- * violations of refused answers when the body has them; a body that is not an ApiError has none.
+ * Code, reason and message of an ApiError body, its `model`, running test run, size limit and the file over it, the
+ * violations of refused answers, and an app call's refused tool or its function's message and time limit when the body
+ * has them; a body that is not an ApiError has none.
  */
 function errorDetailsOf(
   data: unknown,
@@ -251,6 +269,8 @@ function errorDetailsOf(
   const model = ErrorModelSchema.safeParse(data);
   const running = TestRunRunningErrorSchema.safeParse(data);
   const answersInvalid = AnswersInvalidErrorSchema.safeParse(data);
+  const toolRefused = AppToolRefusedErrorSchema.safeParse(data);
+  const functionFailed = AppFunctionFailedErrorSchema.safeParse(data);
   const tooLarge = z
     .union([
       FileTooLargeErrorSchema,
@@ -277,6 +297,13 @@ function errorDetailsOf(
       : {}),
     ...(answersInvalid.success
       ? { violations: answersInvalid.data.violations }
+      : {}),
+    ...(toolRefused.success ? { tool: toolRefused.data.tool } : {}),
+    ...(functionFailed.success
+      ? {
+          text: functionFailed.data.text,
+          timeoutSeconds: functionFailed.data.timeoutSeconds,
+        }
       : {}),
   };
 }

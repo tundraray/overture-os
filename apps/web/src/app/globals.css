@@ -629,6 +629,13 @@
   html {
     @apply font-sans;
   }
+  /*
+    An app's screen shows each block's failure in its place: the renderer hides its whole content on any query
+    error, and this rule, in the same layer as the reset that hides `[hidden]`, keeps the content shown.
+  */
+  .app-content[hidden] {
+    display: block !important;
+  }
   /* Lucide's 2 px line looks bolder than 13 px text (design system, Iconography). */
   .lucide {
     stroke-width: 1.75;

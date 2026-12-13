@@ -359,7 +359,12 @@ async function streamAnswer(
   await answer.latchAfterText?.pass(signal);
   signal.throwIfAborted();
   const calls = toolCalls();
-  if (calls.length > 0) onToolArgs?.();
+  for (const call of calls)
+    onToolArgs?.({
+      callId: call.toolCallId,
+      tool: call.toolName,
+      text: JSON.stringify(call.args),
+    });
   return {
     finishReason: answer.cutOff
       ? 'length'
@@ -722,7 +727,7 @@ export function scriptedSummary(done: string): string {
   ].join('\n\n');
 }
 
-/** The MCP tool names the `load_tools` catalogue of a call lists, in its order (deferred-tools KD-5); none without `load_tools`. */
+/** The deferred tool names the `load_tools` catalogue of a call lists, in its order; none without `load_tools`. */
 export function catalogueOf(call: RecordedModelCall): string[] {
   return (call.toolDescriptions[LOAD_TOOLS_TOOL] ?? '')
     .split('\n')
@@ -731,7 +736,7 @@ export function catalogueOf(call: RecordedModelCall): string[] {
 }
 
 /**
- * The tools the model of a call can reach: the names it is shown, with `load_tools` in place of the MCP tools its
+ * The tools the model of a call can reach: the names it is shown, with `load_tools` in place of the deferred tools its
  * catalogue lists — what an access test compares, whether an MCP tool is loaded or only listed.
  */
 export function availableTools(call: RecordedModelCall | undefined): string[] {

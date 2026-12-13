@@ -7,6 +7,7 @@
     "tasks": "Tasks",
     "agents": "Agents",
     "library": "Library",
+    "apps": "My apps",
     "schedules": "Schedules",
     "awaiting": "{section}, decisions waiting: {count}",
     "archive": "Archive"
@@ -265,7 +266,16 @@
     "toList": "Back to list",
     "toLibrary": "Go to library",
     "toSchedules": "Back to schedules",
-    "toTasks": "Back to tasks"
+    "toTasks": "Back to tasks",
+    "appNotFound": {
+      "title": "App not found",
+      "description": "It was deleted, is no longer shared with you, or never existed."
+    },
+    "appLoadError": {
+      "title": "Couldn't load the app.",
+      "description": "Check your connection and try again."
+    },
+    "toApps": "To apps"
   },
   "panel": {
     "name": "Panel",
@@ -276,7 +286,7 @@
     "tabHint": "Delete — close tab",
     "addView": "Open conversation view",
     "loading": "Loading…",
-    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
+    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} app {App unavailable} conversation {This conversation no longer exists} other {This no longer exists}}",
     "closeTab": "Close tab",
     "loadError": "Couldn't load.",
     "retry": "Try again",

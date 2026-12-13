@@ -193,6 +193,20 @@ export function isMcpToolName(name: string): boolean {
   return name.startsWith(`${MCP_TOOL_PREFIX}__`);
 }
 
+/**
+ * The server and the tool of a name in the shape `mcpToolName` builds; `null` for any other name. A server's name
+ * is kebab-case, so the first `__` after the prefix ends it.
+ */
+export function mcpToolNameParts(
+  name: string,
+): { readonly server: string; readonly tool: string } | null {
+  if (!isMcpToolName(name)) return null;
+  const rest = name.slice(`${MCP_TOOL_PREFIX}__`.length);
+  const split = rest.indexOf('__');
+  if (split <= 0 || split + 2 === rest.length) return null;
+  return { server: rest.slice(0, split), tool: rest.slice(split + 2) };
+}
+
 /** The MCP Apps part of a listed tool's `_meta` (chat-forms KD-5); a malformed one is read as absent. */
 const ToolUiMetaSchema = z.object({
   ui: z.object({

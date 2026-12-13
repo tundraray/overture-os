@@ -1404,7 +1404,9 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     await waitFor(() => expect(fresh.current()?.url).toBe(watchUrl));
     fresh.emit('ready', {});
     await waitFor(() =>
-      expect(newChat.router.replace).toHaveBeenCalledWith('/'),
+      expect(
+        api.requests.slice(mark).map((request) => request.method),
+      ).toContain('DELETE'),
     );
     newChat.setPathname('/');
 

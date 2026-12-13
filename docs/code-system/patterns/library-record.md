@@ -32,3 +32,4 @@
 
 - [design-plugins.md](../../features/plugins/design-plugins.md) — плагин как вид записи, его версия — выпуск, записи плагина через `plugin_id` (KD-1 – KD-4)
 - [design-library.md](../../features/custom-agents/design-library.md) — держатели личной записи и плагина одним решением, системная запись без владельца (KD-10, KD-11)
+- [app-builder/design-api.md](../../features/app-builder/design-api.md) — приложение как вид записи `app` с программой и функциями в содержимом; сохранение инструментами сборки без карточки, открытие по условию видимости библиотеки (KD-1, KD-4)

@@ -8,7 +8,9 @@ import {
   ASK_USER_TOOL,
   ChatRecordToolSchema,
   FormSchema,
+  CREATE_APP_TOOL,
   CREATE_RECORD_TOOL,
+  EDIT_APP_TOOL,
   DELETE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
   LIBRARY_RECORD_CONFIRMATION,
@@ -40,6 +42,7 @@ import {
   type AgentView,
   type AgentWaitReason,
   type AnswerToolCall,
+  type AppRef,
   type ChatRecordTool,
   type ChatStatus,
   type ChipRecord,
@@ -76,6 +79,7 @@ import type {
   ThreadMessageLike,
   ToolCallMessagePartProps,
 } from '@assistant-ui/react';
+import { parsePartialJsonObject } from 'assistant-stream/utils';
 import type { Pill } from '@/lib/shell/composer-seed';
 import {
   isChatFailureReason,
@@ -239,23 +243,34 @@ export type OptimisticEntry = {
   createdAt: string;
 };
 
-/** A part of `delta`: `offset` is the length of its kind's text before it, `at` — when it came (ms). */
-export type DraftPart = {
-  kind: DeltaKind;
-  offset: number;
-  text: string;
+/**
+ * A part of `delta`: `offset` is the length of its text before it — of its kind's, or of its tool call's arguments —
+ * `at` — when it came (ms).
+ */
+export type DraftPart = { offset: number; text: string; at: number } & (
+  | { kind: Exclude<DeltaKind, 'tool_args'> }
+  | { kind: 'tool_args'; callId: string; tool: string }
+);
+
+/** A tool call the model is writing: the raw JSON text of its arguments so far and when its first part came (ms). */
+export type DraftCall = {
+  callId: string;
+  tool: string;
+  args: string;
   at: number;
 };
 
 /**
  * The observed model call as its parts arrive (model-catalogue KD-5): the answer's text and the reasoning, each with
- * the time its first part came — the reasoning row's duration until the step is stored.
+ * the time its first part came — the reasoning row's duration until the step is stored — and the tool calls being
+ * written, in the order their first parts came.
  */
 export type Draft = {
   text: string;
   reasoning: string;
   textAt: number | null;
   reasoningAt: number | null;
+  calls: readonly DraftCall[];
 };
 
 const EMPTY_DRAFT: Draft = {
@@ -263,17 +278,41 @@ const EMPTY_DRAFT: Draft = {
   reasoning: '',
   textAt: null,
   reasoningAt: null,
+  calls: [],
 };
 
+/** A call's arguments part by the same offset rule as a text: starts the call anew, appends, or is dropped. */
+function applyCallPart(
+  draft: Draft | null,
+  part: Extract<DraftPart, { kind: 'tool_args' }>,
+): Draft | null {
+  const current = draft ?? EMPTY_DRAFT;
+  const index = current.calls.findIndex((call) => call.callId === part.callId);
+  const call = current.calls[index];
+  if (part.offset !== 0 && part.offset !== call?.args.length) return draft;
+  const next: DraftCall =
+    part.offset === 0
+      ? { callId: part.callId, tool: part.tool, args: part.text, at: part.at }
+      : { ...call, args: call.args + part.text };
+  return {
+    ...current,
+    calls:
+      index === -1
+        ? [...current.calls, next]
+        : current.calls.map((other, at) => (at === index ? next : other)),
+  };
+}
+
 /**
- * For each kind on its own: `offset` 0 starts that kind anew, an `offset` equal to its length appends, any other
- * part is dropped — a part delivered twice or after a gap neither doubles nor loses text, and the answer's first
- * part keeps the reasoning before it.
+ * For each kind on its own, and for each tool call's arguments on their own: `offset` 0 starts that text anew, an
+ * `offset` equal to its length appends, any other part is dropped — a part delivered twice or after a gap neither
+ * doubles nor loses text, and the answer's first part keeps the reasoning before it.
  */
 export function applyDraftPart(
   draft: Draft | null,
   part: DraftPart,
 ): Draft | null {
+  if (part.kind === 'tool_args') return applyCallPart(draft, part);
   const current = draft ?? EMPTY_DRAFT;
   if (part.kind === 'text') {
     if (part.offset === 0)
@@ -320,8 +359,20 @@ export function reasoningTimesAfterRead({
   return new Map(times).set(answer.seq, { startedAt, completedAt });
 }
 
+const sameCalls = (
+  a: readonly DraftCall[] = [],
+  b: readonly DraftCall[] = [],
+): boolean =>
+  a.length === b.length &&
+  a.every(
+    (call, index) =>
+      call.callId === b[index].callId && call.args === b[index].args,
+  );
+
 const sameDraft = (a: Draft | null, b: Draft | null): boolean =>
-  a?.text === b?.text && a?.reasoning === b?.reasoning;
+  a?.text === b?.text &&
+  a?.reasoning === b?.reasoning &&
+  sameCalls(a?.calls, b?.calls);
 
 /**
  * The draft after a successful read: new entries replace it, and a view whose agent is not `working`
@@ -443,6 +494,36 @@ export type TaskCardData = {
   /** The agent of a delegation by the result's second line: its name, `null` — the chat agent; absent otherwise. */
   agent?: string | null;
 };
+/**
+ * Where an app's build group of a turn stands: writing while the turn runs, fixing
+ * errors after an `invalid_arguments` refusal, saved by its last call, not saved when the turn ended on a refusal, and
+ * stopped when the turn ended before the last call answered.
+ */
+export type AppBuildStage =
+  'building' | 'fixing' | 'saved' | 'not_saved' | 'stopped';
+
+/**
+ * The app card of a build group: on the group's first `create_app` or `edit_app` call; the
+ * other calls of the group are rows of the chain.
+ */
+export type AppBuildData = {
+  /** The app's id: known from an edit or from a call that saved it; null — the group never saved the app. */
+  appId: string | null;
+  /** The last name the group's calls wrote; null — none did. */
+  name: string | null;
+  stage: AppBuildStage;
+  /** The version the group's last success saved, and whether that call was an edit; null — none saved. */
+  saved: { version: number; edited: boolean } | null;
+  /**
+   * What the group's last call writes while the turn builds: a new app's program, or an edit's patch over the
+   * app's current program; null once the group has an outcome to show, and for an edit whose app is not named yet.
+   */
+  preview: AppPreviewSource | null;
+};
+
+/** The program text an app card previews: a whole program, or a patch over the current program of `appId`. */
+export type AppPreviewSource =
+  { program: string } | { appId: string; patch: string };
 /** The event's `model` is the model of a `failed` event's call, which QS-01 and the provider line name (turn-context KD-8). */
 export type EventPartData = Extract<
   HistoryEntry,
@@ -496,6 +577,8 @@ type LaunchTool =
 
 export type FeedToolData = {
   [ASK_USER_TOOL]: Form;
+  [CREATE_APP_TOOL]: AppBuildData;
+  [EDIT_APP_TOOL]: AppBuildData;
   [MANAGE_SCHEDULE_TOOL]: ScheduleCardData;
   [MANAGE_TASK_TOOL]: TaskCardData;
   [NOTEPAD_CREATE_TOOL]: DocumentPartData;
@@ -622,6 +705,10 @@ export type ToolCallArtifact = {
   file?: FileSummary;
   /** The first task-list call of its turn: the plan card's place (chat-elements KD-2); absent on every other call. */
   firstTaskListCall?: true;
+  /** The app a successful `create_app` or `edit_app` call saved (its result's `app`); absent for every other call. */
+  app?: AppRef;
+  /** The first call of an app's build group: the app card's place and its state; absent otherwise. */
+  appBuild?: AppBuildData;
   startedAt: string | null;
   finishedAt: string | null;
 };
@@ -901,6 +988,7 @@ function toolCallPart(
     fileName,
     ...(file === null || savesFile(call) ? {} : { file }),
     ...(firstTaskListCall ? { firstTaskListCall: true as const } : {}),
+    ...(result?.app === undefined ? {} : { app: result.app }),
     startedAt: result?.startedAt ?? null,
     finishedAt: result?.finishedAt ?? null,
   };
@@ -1058,6 +1146,13 @@ export function planCardOf(
     isJsonObject(artifact) &&
     artifact['firstTaskListCall'] === true
     ? {}
+    : null;
+}
+
+/** The app card of a build group's first call; null for every other call, which stays a row. */
+export function appBuildOf({ artifact }: ToolCallOf): AppBuildData | null {
+  return isJsonObject(artifact) && isJsonObject(artifact['appBuild'])
+    ? (artifact['appBuild'] as AppBuildData)
     : null;
 }
 
@@ -1407,33 +1502,72 @@ function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
  */
 function draftParts(draft: Draft): LikePart[] {
   const parts: LikePart[] = [];
-  if (draft.reasoning !== '' && draft.reasoningAt !== null)
+  const { reasoningAt } = draft;
+  if (draft.reasoning !== '' && reasoningAt !== null) {
+    // The reasoning ends when the answer's text or a tool call started after it.
+    const answeredAt = [draft.textAt, ...draft.calls.map((call) => call.at)]
+      .filter((at): at is number => at !== null && at >= reasoningAt)
+      .sort((a, b) => a - b)[0];
     parts.push({
       type: 'reasoning',
       id: 'draft',
       text: draft.reasoning,
       timing:
-        draft.textAt !== null && draft.textAt >= draft.reasoningAt
-          ? { startedAt: draft.reasoningAt, completedAt: draft.textAt }
-          : { startedAt: draft.reasoningAt },
+        answeredAt === undefined
+          ? { startedAt: reasoningAt }
+          : { startedAt: reasoningAt, completedAt: answeredAt },
     });
+  }
   if (draft.text !== '') {
     const text: FeedTextPart = { type: 'text', id: 'draft', text: draft.text };
     parts.push(text);
   }
+  parts.push(...draft.calls.map(draftCallPart));
   return parts;
+}
+
+/**
+ * A call the model is writing: a running call with the raw text of its arguments and what of them already
+ * parses; its id is the call's, so the answer's stored call takes its place.
+ */
+function draftCallPart({
+  callId,
+  tool,
+  args,
+  at,
+}: DraftCall): ToolCallLikePart {
+  const artifact: ToolCallArtifact = {
+    state: 'requested',
+    outcome: null,
+    server: null,
+    // The step is not stored yet; its launches still group together.
+    stepSeq: 0,
+    refusalReason: null,
+    output: null,
+    startedAt: null,
+    finishedAt: null,
+  };
+  return {
+    type: 'tool-call',
+    toolCallId: callId,
+    toolName: tool,
+    args: parsePartialJsonObject(args) ?? {},
+    argsText: args,
+    artifact,
+    timing: { startedAt: at },
+  };
 }
 
 /**
  * The draft as a message of its own: complete for assistant-ui, since the agent's work reaches the library as the
  * runtime's `isRunning` (`useFeedRuntime`). The reasoning row reads that the reasoning is still going from a draft
- * without answer text (model-catalogue KD-5).
+ * without answer text and without calls; an app being built has its card here too.
  */
-function draftMessage(parts: readonly LikePart[]): ThreadMessageLike {
+function draftMessage(parts: LikePart[]): ThreadMessageLike {
   return {
     id: 'draft',
     role: 'assistant',
-    content: parts,
+    content: withAppBuilds(parts, true),
     status: { type: 'complete', reason: 'unknown' },
     metadata: meta({ kind: 'draft' }),
   };
@@ -1527,6 +1661,133 @@ const drawsMessage = (turn: Turn): boolean =>
   turn.end !== null ||
   turn.failure !== null;
 
+const APP_BUILD_TOOLS: ReadonlySet<string> = new Set([
+  CREATE_APP_TOOL,
+  EDIT_APP_TOOL,
+]);
+
+/** An app's build group of a turn: its calls in order and the app's id once known. */
+type AppBuildGroup = { appId: string | null; calls: ToolCallLikePart[] };
+
+/** What a call's part carries, read where it is: a draft's call has no artifact yet. */
+const artifactOf = (part: ToolCallLikePart): Partial<ToolCallArtifact> =>
+  isJsonObject(part.artifact)
+    ? (part.artifact as Partial<ToolCallArtifact>)
+    : {};
+
+/**
+ * The turn's build groups: `edit_app` joins its `appId`'s group; `create_app` calls up to and including the
+ * first success are one group, and the next `create_app` starts another; a call whose app is known joins that app.
+ */
+function appBuildGroups(parts: readonly LikePart[]): AppBuildGroup[] {
+  const groups: AppBuildGroup[] = [];
+  const byApp = new Map<string, AppBuildGroup>();
+  let creating: AppBuildGroup | null = null;
+  for (const part of parts) {
+    if (part.type !== 'tool-call' || !APP_BUILD_TOOLS.has(part.toolName))
+      continue;
+    const artifact = artifactOf(part);
+    if (artifact.server != null) continue;
+    const editedId =
+      part.toolName === EDIT_APP_TOOL
+        ? (stringField(part.args, 'appId') ?? null)
+        : null;
+    const savedId = artifact.app?.appId ?? null;
+    const knownId = editedId ?? savedId;
+    let group: AppBuildGroup | undefined =
+      (knownId === null ? undefined : byApp.get(knownId)) ??
+      (part.toolName === CREATE_APP_TOOL ? (creating ?? undefined) : undefined);
+    if (group === undefined) {
+      group = { appId: null, calls: [] };
+      groups.push(group);
+      if (part.toolName === CREATE_APP_TOOL) creating = group;
+    }
+    group.calls.push(part);
+    if (knownId !== null && group.appId === null) {
+      group.appId = knownId;
+      byApp.set(knownId, group);
+    }
+    if (group === creating && savedId !== null) creating = null;
+  }
+  return groups;
+}
+
+/** A group's card, or null when every call was refused for a reason other than `invalid_arguments`. */
+function appBuildOfGroup(
+  { appId, calls }: AppBuildGroup,
+  running: boolean,
+): AppBuildData | null {
+  const outcomes = calls.map(artifactOf);
+  if (
+    outcomes.every(
+      (artifact) =>
+        artifact.outcome === 'refused' &&
+        artifact.refusalReason !== 'invalid_arguments',
+    )
+  )
+    return null;
+  let name: string | null = null;
+  let saved: AppBuildData['saved'] = null;
+  for (const [index, call] of calls.entries()) {
+    name = stringField(call.args, 'name') ?? name;
+    const { outcome, app } = outcomes[index];
+    if (outcome === 'success' && app !== undefined)
+      saved = { version: app.version, edited: call.toolName === EDIT_APP_TOOL };
+  }
+  const last = outcomes[outcomes.length - 1];
+  const answered =
+    last.outcome != null &&
+    last.outcome !== 'interrupted' &&
+    (last.outcome !== 'success' || last.app !== undefined);
+  const stage: AppBuildStage =
+    last.outcome === 'success' && last.app !== undefined
+      ? 'saved'
+      : answered
+        ? running
+          ? 'fixing'
+          : 'not_saved'
+        : running
+          ? 'building'
+          : 'stopped';
+  return {
+    appId,
+    name,
+    stage,
+    saved,
+    preview:
+      stage === 'building' || stage === 'fixing'
+        ? previewOf(calls[calls.length - 1])
+        : null,
+  };
+}
+
+/** What a build call's arguments give the preview so far. */
+function previewOf(call: ToolCallLikePart): AppPreviewSource | null {
+  if (call.toolName === CREATE_APP_TOOL)
+    return { program: stringField(call.args, 'program') ?? '' };
+  const appId = stringField(call.args, 'appId');
+  return appId === undefined
+    ? null
+    : { appId, patch: stringField(call.args, 'patch') ?? '' };
+}
+
+/** The turn's parts with each app card's state on its build group's first call. */
+function withAppBuilds(parts: LikePart[], running: boolean): LikePart[] {
+  const cards = new Map<ToolCallLikePart, AppBuildData>();
+  for (const group of appBuildGroups(parts)) {
+    const card = appBuildOfGroup(group, running);
+    if (card !== null) cards.set(group.calls[0], card);
+  }
+  if (cards.size === 0) return parts;
+  return parts.map((part) => {
+    if (part.type !== 'tool-call') return part;
+    const card = cards.get(part);
+    return card === undefined
+      ? part
+      : { ...part, artifact: { ...artifactOf(part), appBuild: card } };
+  });
+}
+
 /**
  * The turn's message (KD-1, KD-2): the chain, the waiting calls, the final answer, the training's result line after
  * it, the event that ended the turn.
@@ -1537,21 +1798,22 @@ function turnMessage(
   turn: Turn,
   { view, running }: { view: FeedView; running: boolean },
 ): ThreadMessageLike {
+  const parts = withAppBuilds(turn.parts, running);
   // The final answer is every text after the turn's last call: it stands last, as one text, so the reasoning between
   // its pieces joins the chain above it. An answer's text a later call follows is a step of the chain.
   const answerFrom =
-    turn.parts.findLastIndex((part) => part.type === 'tool-call') + 1;
+    parts.findLastIndex((part) => part.type === 'tool-call') + 1;
   const isFinal = (part: LikePart, index: number): boolean =>
     index >= answerFrom && part.type === 'text' && !('intermediate' in part);
-  const final = turn.parts.filter(isFinal);
+  const final = parts.filter(isFinal);
   // A training's result line a notice gave after the final answer stays under it, where the trainer's line reads.
-  const lastFinal = turn.parts.findLastIndex(isFinal);
+  const lastFinal = parts.findLastIndex(isFinal);
   const isClosingLine = (part: LikePart, index: number): boolean =>
     lastFinal !== -1 &&
     index > lastFinal &&
     part.type === `data-${FEED_PART.trainingRound}`;
-  const closing = turn.parts.filter(isClosingLine);
-  const chain = turn.parts.flatMap((part, index): LikePart[] => {
+  const closing = parts.filter(isClosingLine);
+  const chain = parts.flatMap((part, index): LikePart[] => {
     if (isFinal(part, index) || isClosingLine(part, index)) return [];
     if (part.type !== 'text') return [part];
     const step = { ...part, intermediate: true as const };

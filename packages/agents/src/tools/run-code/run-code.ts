@@ -41,7 +41,7 @@ import { ToolRunner } from '../tool-runner';
 import { canCallOf } from './can-call';
 
 /** What the texts of a run name: the run settings with its result limit. */
-type RunTextSettings = Omit<CodeRunConfig, 'maxConcurrent'>;
+type RunTextSettings = Omit<CodeRunConfig, 'maxConcurrent' | 'budgets'>;
 
 /** Every text a run gives the model (design-code-execution.md, «Error handling»): one table. */
 export interface RunTexts {
@@ -439,6 +439,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
         timeoutMs: deps.codeRun.timeoutMs,
         memoryMb: deps.codeRun.memoryMb,
         resultMaxBytes: deps.codeRun.resultMaxBytes,
+        ...deps.codeRun.budgets,
       },
       onRequest: async (request, runSignal) => {
         if (request.op === 'read') return answerRead(run, request);

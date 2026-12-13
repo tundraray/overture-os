@@ -116,7 +116,7 @@ export function EditorHeaderActions({
           mode={mode}
           open={deleting}
           onOpenChange={setDeleting}
-          leaveToLibrary
+          leaveToList
         />
       )}
     </div>

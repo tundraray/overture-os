@@ -1,7 +1,20 @@
+import type { RunBudgets } from '@overture-os/code-runner';
 import { z } from 'zod';
 
 /** The limit of a `run_code` result, bytes (AC-07.3): the executor's protocol, not a setting. */
 const CODE_RUN_RESULT_MAX_BYTES = 16_384;
+
+const KIB = 1024;
+const MIB = 1024 * KIB;
+
+/** The protocol's byte budgets of a `run_code` run: the executor's protocol, not settings. */
+const CODE_RUN_BUDGETS: RunBudgets = {
+  frameMaxBytes: 1 * MIB,
+  runFramesMaxBytes: 4 * MIB,
+  callArgsMaxBytes: 64 * KIB,
+  runArgsMaxBytes: 1 * MIB,
+  runDataMaxBytes: 64 * MIB,
+};
 
 /** An empty variable (`NAME=` in `.env`) means "not set": the default applies. */
 const unsetWhenEmpty = (value: unknown) => (value === '' ? undefined : value);
@@ -54,6 +67,8 @@ export interface CodeRunConfig {
   readonly maxConcurrentPerUser: number;
   /** The limit of a run's result, bytes: the executor's protocol, not a setting (AC-07.3). */
   readonly resultMaxBytes: number;
+  /** The protocol's byte budgets of a run: not settings. */
+  readonly budgets: RunBudgets;
 }
 
 /**
@@ -81,6 +96,7 @@ export function parseAgentsConfig(
       maxConcurrent: env.CODE_RUN_MAX_CONCURRENT,
       maxConcurrentPerUser: env.CODE_RUN_MAX_CONCURRENT_PER_USER,
       resultMaxBytes: CODE_RUN_RESULT_MAX_BYTES,
+      budgets: CODE_RUN_BUDGETS,
     },
   };
 }

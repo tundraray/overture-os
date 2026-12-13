@@ -1,6 +1,8 @@
 import type { Logger } from '@overture-os/common';
 import {
   ASK_USER_TOOL,
+  CREATE_APP_TOOL,
+  EDIT_APP_TOOL,
   PROPOSE_STEPS_TOOL,
   PRESENT_TOOL,
   READ_SKILL_TOOL,
@@ -61,7 +63,8 @@ export class ChatAgent extends BaseAgent {
    * plugins design-skills.md, KD-3); `propose_steps`, offered only in plan mode (turn-context KD-4); `start_trainer`,
    * offered only for a message that asks for the trainer; the notepad over
    * the whole conversation, without past documents (document-coediting KD-6); in a conversation a tracker delegation
-   * opened, `tracker_report` too (task-tracker KD-4), and outside one `manage_task` (tracker-chat design-extras.md).
+   * opened, `tracker_report` too, and outside one `manage_task`;
+   * the app build tools `create_app` and `edit_app`, which `apps/api` registers as deferred tools.
    */
   protected override get kindTools(): readonly string[] {
     return [
@@ -73,6 +76,8 @@ export class ChatAgent extends BaseAgent {
       ...NOTEPAD_TOOLS_WITHOUT_PAST,
       this.input.trackerTask === true ? TRACKER_REPORT_TOOL : MANAGE_TASK_TOOL,
       ...FILES_AND_CODE,
+      CREATE_APP_TOOL,
+      EDIT_APP_TOOL,
     ];
   }
 

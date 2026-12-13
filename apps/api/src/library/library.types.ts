@@ -1,4 +1,6 @@
 import type {
+  AppProgramProblem,
+  CreateLibraryBody,
   CreateRecordBody,
   LibraryRecordCard,
   LibraryRejectReason,
@@ -86,6 +88,10 @@ export type SaveRefusal =
   | 'invalid'
   | LibraryRejectReason;
 
+/** The body a save writes: a record with content or an app (a plugin's version is its release, not a save). */
+export type SaveBody =
+  CreateRecordBody | Extract<CreateLibraryBody, { readonly kind: 'app' }>;
+
 /** `plugin` — a record of a plugin, changed by its lead (plugins design-plugins.md, KD-9). */
 export type SaveScope = 'user' | 'system' | 'plugin';
 
@@ -96,7 +102,7 @@ interface SaveTarget {
 
 interface SaveRequestFields {
   readonly author: LibraryViewer;
-  readonly body: CreateRecordBody;
+  readonly body: SaveBody;
   /** Servers usable to the author (user, plugin) or the MCP registry (system). */
   readonly servers: readonly string[];
   /** The id of a new record chosen before the save (a chat card, deep-agents KD-3); absent — the database's. */
@@ -117,6 +123,11 @@ export type SaveRequest = SaveRequestFields &
     | {
         readonly scope: 'user';
         readonly target: SaveTarget | null;
+        /**
+         * The target as the author sees it, when the caller has already read it in this operation: the save checks
+         * it without reading it again.
+         */
+        readonly seen?: LibraryRecord;
       }
     | {
         readonly scope: 'system';
@@ -130,12 +141,21 @@ export type SaveRequest = SaveRequestFields &
       }
   );
 
-/** A refusal of the save, with the part of the record the rule is about when a rule of the content decided. */
-export interface Refused {
-  readonly outcome: 'refused';
-  readonly refusal: SaveRefusal;
-  readonly field?: RefusedField;
-}
+/**
+ * A refusal of the save: with the part of the record the rule is about when a rule of the content decided, or with
+ * every problem of an app's program.
+ */
+export type Refused =
+  | {
+      readonly outcome: 'refused';
+      readonly refusal: Exclude<SaveRefusal, 'program_invalid'>;
+      readonly field?: RefusedField;
+    }
+  | {
+      readonly outcome: 'refused';
+      readonly refusal: 'program_invalid';
+      readonly problems: readonly AppProgramProblem[];
+    };
 
 export type SaveResult =
   { readonly outcome: 'saved'; readonly record: LibraryRecord } | Refused;
@@ -187,7 +207,7 @@ export interface ChatContext {
  * administrator — or a system record he creates — (`admin_only`), the user's own record that has holders (`shared`).
  */
 export type ChatRefusalCode =
-  | SaveRefusal
+  | Exclude<SaveRefusal, 'program_invalid'>
   | 'script_owner'
   | 'procedure_reference'
   | 'admin_only'

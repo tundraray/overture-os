@@ -70,6 +70,8 @@ const APP_TABLES = [
   'agent_shares',
   'agent_versions',
   'agents',
+  'app_consents',
+  'app_records',
   'audit_events',
   'code_calls',
   'conversation_sections',

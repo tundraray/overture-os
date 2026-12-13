@@ -84,25 +84,101 @@ const ChoiceStepSchema = z.strictObject({
     .describe('Whether the user may write his own answer under "Other"'),
 });
 
-const FieldShape = {
-  id: FormIdSchema,
-  label: z.string().min(1).max(FORM_FIELD_LABEL_MAX_LENGTH),
+/** What a text field holds (a form's and the app's `TextField`). */
+export const FormTextFormatSchema = z.enum(['plain', 'email', 'url']);
+
+/**
+ * What bounds a field's settings: an `ask_user` form caps every text and list and gives defaults; an app's input
+ * field takes the same settings without limits or defaults.
+ */
+export interface FieldBounds<
+  Required extends z.ZodType,
+  Flag extends z.ZodType,
+  Format extends z.ZodType,
+> {
+  readonly hint: z.ZodOptional<z.ZodString>;
+  readonly required: Required;
+  /** A yes/no setting that is off unless set. */
+  readonly flag: Flag;
+  readonly format: Format;
+  /** A text field's `minLength` and `maxLength`. */
+  readonly length: z.ZodOptional<z.ZodNumber>;
+  readonly unit: z.ZodOptional<z.ZodString>;
+  readonly options: z.ZodArray<z.ZodString>;
+  /** A select's `minSelected` and `maxSelected`. */
+  readonly selected: z.ZodOptional<z.ZodNumber>;
+}
+
+/**
+ * The settings of each field kind after its label, in their order: one shape for the form's fields and the app's
+ * input fields.
+ */
+export function fieldSettings<
+  Required extends z.ZodType,
+  Flag extends z.ZodType,
+  Format extends z.ZodType,
+>(b: FieldBounds<Required, Flag, Format>) {
+  const base = { hint: b.hint, required: b.required };
+  const dateBound = z
+    .string()
+    .optional()
+    .describe('YYYY-MM-DD, or YYYY-MM-DDTHH:mm with time');
+  return {
+    base,
+    text: {
+      ...base,
+      format: b.format,
+      minLength: b.length,
+      maxLength: b.length,
+    },
+    number: {
+      ...base,
+      integer: b.flag,
+      min: z.number().optional(),
+      max: z.number().optional(),
+      unit: b.unit,
+    },
+    date: { ...base, withTime: b.flag, min: dateBound, max: dateBound },
+    select: {
+      ...base,
+      options: b.options,
+      multi: b.flag,
+      minSelected: b.selected,
+      maxSelected: b.selected,
+    },
+  };
+}
+
+const settings = fieldSettings({
   hint: z.string().min(1).max(FORM_FIELD_HINT_MAX_LENGTH).optional(),
   required: z.boolean().default(true),
+  flag: z.boolean().default(false),
+  format: FormTextFormatSchema.default('plain'),
+  length: z.number().int().min(1).max(FORM_TEXT_MAX_LENGTH).optional(),
+  unit: z.string().min(1).max(FORM_UNIT_MAX_LENGTH).optional(),
+  options: z
+    .array(z.string().min(1).max(FORM_OPTION_LABEL_MAX_LENGTH))
+    .min(FORM_SELECT_OPTIONS_MIN)
+    .max(FORM_SELECT_OPTIONS_MAX),
+  selected: SelectedCountSchema.optional(),
+});
+
+const FieldHead = {
+  id: FormIdSchema,
+  label: z.string().min(1).max(FORM_FIELD_LABEL_MAX_LENGTH),
 };
 
 const FieldSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('text'),
-    ...FieldShape,
-    format: z.enum(['plain', 'email', 'url']).default('plain'),
-    minLength: z.number().int().min(1).max(FORM_TEXT_MAX_LENGTH).optional(),
-    maxLength: z.number().int().min(1).max(FORM_TEXT_MAX_LENGTH).optional(),
+    ...FieldHead,
+    ...settings.text,
     default: z.string().max(FORM_TEXT_MAX_LENGTH).optional(),
   }),
   z.strictObject({
     kind: z.literal('multiline'),
-    ...FieldShape,
+    ...FieldHead,
+    ...settings.base,
     maxLength: z
       .number()
       .int()
@@ -113,42 +189,26 @@ const FieldSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('number'),
-    ...FieldShape,
-    integer: z.boolean().default(false),
-    min: z.number().optional(),
-    max: z.number().optional(),
-    unit: z.string().min(1).max(FORM_UNIT_MAX_LENGTH).optional(),
+    ...FieldHead,
+    ...settings.number,
     default: z.number().optional(),
   }),
   z.strictObject({
     kind: z.literal('date'),
-    ...FieldShape,
-    withTime: z.boolean().default(false),
-    min: z
-      .string()
-      .optional()
-      .describe('YYYY-MM-DD, or YYYY-MM-DDTHH:mm with time'),
-    max: z
-      .string()
-      .optional()
-      .describe('YYYY-MM-DD, or YYYY-MM-DDTHH:mm with time'),
+    ...FieldHead,
+    ...settings.date,
     default: z.string().optional(),
   }),
   z.strictObject({
     kind: z.literal('select'),
-    ...FieldShape,
-    options: z
-      .array(z.string().min(1).max(FORM_OPTION_LABEL_MAX_LENGTH))
-      .min(FORM_SELECT_OPTIONS_MIN)
-      .max(FORM_SELECT_OPTIONS_MAX),
-    multi: z.boolean().default(false),
-    minSelected: SelectedCountSchema.optional(),
-    maxSelected: SelectedCountSchema.optional(),
+    ...FieldHead,
+    ...settings.select,
     default: z.array(z.string().min(1)).optional(),
   }),
   z.strictObject({
     kind: z.literal('checkbox'),
-    ...FieldShape,
+    ...FieldHead,
+    ...settings.base,
     default: z.boolean().optional(),
   }),
 ]);

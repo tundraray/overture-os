@@ -2,5 +2,6 @@ packages:
   - 'apps/*'
   - 'packages/*'
 ignoredBuiltDependencies:
+  - '@openuidev/lang-core'
   - sharp
   - unrs-resolver

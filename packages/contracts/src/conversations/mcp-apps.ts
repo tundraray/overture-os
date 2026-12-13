@@ -80,5 +80,15 @@ export type McpAppResponse =
  * Why a widget's request is refused (KD-6): `no_access` — the server or the tool is not open to the user;
  * `not_read_only` — the tool's effective class changes something.
  */
-const McpAppRefusalReasonSchema = z.enum(['no_access', 'not_read_only']);
+export const McpAppRefusalReasonSchema = z.enum(['no_access', 'not_read_only']);
 export type McpAppRefusalReason = z.infer<typeof McpAppRefusalReasonSchema>;
+
+/**
+ * Why the server gave no answer (502 `MCP_APP_FAILED`): `transport_failure` — it did not answer; `auth_required` —
+ * the user has no account of it.
+ */
+export const McpAppFailureReasonSchema = z.enum([
+  'transport_failure',
+  'auth_required',
+]);
+export type McpAppFailureReason = z.infer<typeof McpAppFailureReasonSchema>;

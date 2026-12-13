@@ -58,7 +58,7 @@ flowchart LR
 ## Правила
 
 - Код делится по областям `src/features/<область>`: у области свои экраны и свой модуль клиента API со сторами. Обучение агентов — область `features/training/`.
-  - Области импортируют друг друга в одну сторону: `shell` собирает все области; `training`, `schedules`, `tracker` и `search` → `chat` → `library` → `account` → `auth`; `archive` → `search`, `agents` и `notification-centre` → `chat`, `admin` → `library`. Ни одна область не импортирует `shell`.
+  - Области импортируют друг друга в одну сторону: `shell` собирает все области; `training`, `schedules`, `apps` ([app-builder/design-web.md](../../features/app-builder/design-web.md), KD-2), `tracker` и `search` → `chat` → `library` → `account` → `auth`; `archive` → `search`, `agents` и `notification-centre` → `chat`, `admin` → `library`. Ни одна область не импортирует `shell`.
   - Что область берёт у оболочки, лежит в `src/lib/shell/`: типы, контексты и хуки `ShellServices` и `ShellActions` и сторы оболочки. Общие слои `lib`, `components` и `hooks` импортируют область только как `import type`.
   - То, что область рисует из области выше себя, приходит слотом `ShellServices.slots`: оболочка заполняет компоненты, которые одна область рисует из другой, — виджеты ленты, подвал беседы тренера, запуск проверки из поля сообщения, блок обучения на странице агента. Тип слота — компонент области-владельца.
   - Направление проверяет правило `no-restricted-imports` в `apps/web/eslint.config.mjs`.

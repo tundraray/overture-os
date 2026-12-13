@@ -348,7 +348,7 @@ export function useThreadFeedRuntime(
       // The chips, pills and plan mode follow their conversation: the created one's field holds them until the send is
       // accepted.
       if (carried) composerSeed.move(NEW_THREAD_TARGET, created);
-      await services.live.watch(`thread:${created}`);
+      // The created conversation is already watched (the list adapter's `initialize`), so its answer is not lost.
       const createdFeed = services.feeds.forThread(created, itemId);
       await sendToFeed(
         createdFeed,

@@ -6,6 +6,7 @@ import {
   ToolResultsRepository,
 } from '@overture-os/db';
 import {
+  type AppRef,
   type FileSummary,
   isCodeRunCall,
   TRY_SCRIPT_TOOL,
@@ -50,6 +51,8 @@ export interface CallEnding {
   readonly file?: FileSummary;
   /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5). */
   readonly resourceUri?: string;
+  /** The app a `create_app` or `edit_app` call saved. */
+  readonly app?: AppRef;
   /** The call's sources, numbered by the tools step before the commit (chat-elements KD-2); none by default. */
   readonly sources?: readonly ToolSource[];
   /** When the call went to its tool; the time of its `tool_sent` record wins. */
@@ -156,6 +159,7 @@ function resultEntry(
       ...(ending.resourceUri === undefined
         ? {}
         : { resourceUri: ending.resourceUri }),
+      ...(ending.app === undefined ? {} : { app: ending.app }),
       sources: [...(ending.sources ?? [])],
     },
   };

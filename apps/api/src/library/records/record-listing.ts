@@ -1,7 +1,7 @@
 import {
   isStartable,
+  type RecordBody,
   type StartableBody,
-  type StartableKind,
 } from '@overture-os/contracts';
 import type { LibraryRecord } from '../library.types';
 import { hasHolders, listedName } from './record-view';
@@ -19,20 +19,24 @@ import { hasHolders, listedName } from './record-view';
  */
 export type RecordOwnership = 'own' | 'plugin' | 'shared_with_you' | 'system';
 
+/** The body of a record the chat reads: an agent, a deep agent or an app. */
+type ChatBody = StartableBody | Extract<RecordBody, { kind: 'app' }>;
+
 /**
  * A record as the chat reads it: the header, whose it is, whether it is shared, and its content. The chat
- * reads no skill: its record tools answer a skill as a missing record (agent-guidance KD-5).
+ * reads no skill: its record tools answer a skill as a missing record. It reads an app,
+ * so `edit_app` in another conversation finds the app and its program.
  */
 export interface ChatRecord {
   readonly id: string;
-  readonly kind: StartableKind;
+  readonly kind: ChatBody['kind'];
   readonly name: string;
   readonly description: string;
   readonly version: number;
   readonly ownership: RecordOwnership;
   /** The record has at least one holder. */
   readonly shared: boolean;
-  readonly body: StartableBody;
+  readonly body: ChatBody;
 }
 
 /** A server the user may use and the names of its tools he has a right to call. */
@@ -60,7 +64,7 @@ export function chatRecordOf(
   viewerId: string,
 ): ChatRecord | null {
   const { body } = record;
-  if (!isStartable(body)) return null;
+  if (!isStartable(body) && body.kind !== 'app') return null;
   return {
     id: record.id,
     kind: body.kind,
@@ -167,10 +171,11 @@ export function recordText(record: ChatRecord): string {
   ].join('\n');
 }
 
-function splitFlag(body: StartableBody): {
+function splitFlag(body: ChatBody): {
   selfLearning: boolean | null;
   content: object;
 } {
+  if (body.kind === 'app') return { selfLearning: null, content: body.content };
   if (body.kind === 'agent') {
     const { skills: _skills, ...content } = body.content;
     return { selfLearning: null, content };

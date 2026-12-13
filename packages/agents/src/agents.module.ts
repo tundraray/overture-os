@@ -16,6 +16,7 @@ import {
   AGENTS_CONFIG,
   AGENTS_LOGGER,
   CODE_RUNNER,
+  APP_CODE_RUNNER,
   EMBEDDING_CLIENT,
   MASK_SECRETS,
 } from './agents.tokens';
@@ -25,6 +26,8 @@ import { AgentsEmbeddings } from './model/embeddings/embeddings';
 import { ConnectRequests } from './mcp/connect-requests';
 import { McpAccounts } from './mcp/mcp-accounts';
 import { McpApps } from './mcp/mcp-apps';
+import { AppStore } from './apps/app-store';
+import { AppFunctions } from './apps/app-functions';
 import { McpClient } from './mcp/mcp-client';
 import { McpElicitations } from './mcp/mcp-elicitations';
 import { McpRegistry } from './mcp/mcp-registry';
@@ -83,8 +86,12 @@ const PUBLIC_SERVICES = [
   // The MCP registry and the users' connections (ADR-0014).
   McpRegistry,
   McpAccounts,
-  // The bridge of MCP App widgets to their servers (chat-forms KD-5, KD-6).
+  // The bridge of MCP App widgets and open apps to MCP servers.
   McpApps,
+  // The store of an open app.
+  AppStore,
+  // The functions of an open app in the sandbox.
+  AppFunctions,
   // The model provider registry: the only entry point of `apps/api` to `model_providers` (ADR-0019).
   AgentsProviders,
   // Vectors on the default embedding model for the platform's own features (KD-6).
@@ -139,6 +146,15 @@ export class AgentsModule {
             createCodeRunner({
               maxConcurrent: config.codeRun.maxConcurrent,
               logger: logger.child({ service: 'agents.code-runner' }),
+            }),
+        },
+        {
+          provide: APP_CODE_RUNNER,
+          inject: [AGENTS_LOGGER],
+          useFactory: (logger: Logger): CodeRunner =>
+            createCodeRunner({
+              maxConcurrent: Number.POSITIVE_INFINITY,
+              logger: logger.child({ service: 'agents.app-code-runner' }),
             }),
         },
         Sessions,

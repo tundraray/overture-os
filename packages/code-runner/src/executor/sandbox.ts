@@ -40,7 +40,8 @@ export interface RunScriptInput {
   script: string;
   /** A JSON value the script sees as the global `input`. */
   input: unknown;
-  limits: RunLimits;
+  /** The sandbox holds the script to these; the protocol's byte budgets are the API process's. */
+  limits: Pick<RunLimits, 'timeoutMs' | 'memoryMb' | 'resultMaxBytes'>;
   bridge: SandboxBridge;
   /** The loaded QuickJS module; the executor imports it by absolute path, tests by package name. */
   quickJs: QuickJSWASMModule;

@@ -21,7 +21,8 @@ import { PresentationTable } from './presentation-table';
 import { PresentationTimeline } from './presentation-timeline';
 import { STATUS_TONE } from './presentation-tone';
 
-type Leaf = Exclude<PresentBlock, { kind: 'section' }>;
+/** A block of a report that holds data: every kind but the section. */
+export type Leaf = Exclude<PresentBlock, { kind: 'section' }>;
 
 function Report({ title, children }: PropsWithChildren<{ title?: string }>) {
   return (
@@ -32,7 +33,11 @@ function Report({ title, children }: PropsWithChildren<{ title?: string }>) {
   );
 }
 
-function Card({ title, children }: PropsWithChildren<{ title?: string }>) {
+/** A report's group: a titled frame around its blocks. */
+export function Card({
+  title,
+  children,
+}: PropsWithChildren<{ title?: string }>) {
   return (
     <section className="border-border flex min-w-0 flex-col gap-3 rounded-lg border p-3">
       {title && <h4 className="font-medium break-words">{title}</h4>}
@@ -41,7 +46,8 @@ function Card({ title, children }: PropsWithChildren<{ title?: string }>) {
   );
 }
 
-function LeafView({ block }: { block: Leaf }) {
+/** One data block of a report by its kind. */
+export function LeafView({ block }: { block: Leaf }) {
   const t = useTranslations('chat.presentation');
   const format = useFormatter();
   switch (block.kind) {

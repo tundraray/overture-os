@@ -7,4 +7,9 @@ export {
   type RunOutcome,
   type RunRequest,
 } from './code-runner';
-export type { FailReason, RunLimits, ScriptError } from './executor/protocol';
+export type {
+  FailReason,
+  RunBudgets,
+  RunLimits,
+  ScriptError,
+} from './executor/protocol';

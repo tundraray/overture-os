@@ -4,7 +4,10 @@ import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card
 import { useId, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
-import { TrainerPlanCardSchema } from '@overture-os/contracts';
+import {
+  TrainerPlanCardSchema,
+  type DecisionRequest,
+} from '@overture-os/contracts';
 import {
   ErrorLine,
   useCardEdit,
@@ -35,8 +38,10 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
     (state) => state.user?.trainingCapUsd ?? null,
   );
   const content = TrainerPlanCardSchema.safeParse(confirmation.content);
-  const { pressed, busy, failed, decide, clearFailure } =
-    useDecisionSend<Pressed>(onDecide);
+  const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
+    Pressed,
+    DecisionRequest
+  >(onDecide);
   const { draft, setDraft, fieldRef, editButtonRef, start, cancel, onKeyDown } =
     useCardEdit<string>({ busy, onCancel: clearFailure });
 

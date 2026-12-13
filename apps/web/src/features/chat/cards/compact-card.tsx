@@ -66,7 +66,7 @@ export type CompactCardProps = {
   /** The line about the item; null while it is not known yet. */
   line: string | null;
   state?: CompactCardState;
-  /** Rows under the line: only the «Plan» kind's task rows (compact-card.md, parts 5 and 6). */
+  /** Rows under the line: a plan card's task rows, an app card's preview. */
   children?: ReactNode;
 } & CardAction;
 

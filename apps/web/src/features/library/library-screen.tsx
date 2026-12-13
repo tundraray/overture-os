@@ -23,7 +23,7 @@ import type { Locale } from '@/i18n/pick-locale';
 import { newRecordPath, recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 import { LibraryRow } from './library-row';
-import { sharedWithViewer } from './record-rules';
+import { sharedWithViewer, shownInLibrary } from './record-rules';
 import { NewPluginDialog, useMayLeadPlugins } from './plugins/plugin-dialogs';
 import { useInChat } from './use-in-chat';
 import { PageContainer } from '@/components/page-container';
@@ -51,9 +51,11 @@ function groupsOf(
   records: ReadonlyMap<string, RecordSummary>,
   locale: Locale,
 ): Groups {
-  const rows = [...records.values()].sort((a, b) =>
-    builtinName(a, locale).localeCompare(builtinName(b, locale), locale),
-  );
+  const rows = [...records.values()]
+    .filter(shownInLibrary)
+    .sort((a, b) =>
+      builtinName(a, locale).localeCompare(builtinName(b, locale), locale),
+    );
   const plugins = rows.filter((record) => record.kind === 'plugin');
   return {
     mine: rows.filter(
@@ -110,19 +112,16 @@ export function LibraryScreen() {
         <NewPluginDialog open={creating} onOpenChange={setCreating} />
       )}
       {records === null && status === 'error' ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-ui">
-          <p role="alert">{t('screen.failed')}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void libraryIndex.refresh()}
-          >
-            <RotateCwIcon aria-hidden />
-            {t('retry')}
-          </Button>
-        </div>
+        <ListLoadError
+          text={t('screen.failed')}
+          retry={t('retry')}
+          onRetry={() => void libraryIndex.refresh()}
+        />
       ) : records === null ? (
-        <LoadingGroups />
+        <LoadingGroups
+          label={t('screen.loading')}
+          titles={[t('screen.mine'), t('screen.plugins'), t('screen.system')]}
+        />
       ) : (
         <LibraryGroups
           groups={groupsOf(records, locale)}
@@ -212,6 +211,29 @@ type GroupProps = {
 };
 
 function Group({ title, records, showSource, empty, action }: GroupProps) {
+  return (
+    <RecordGroup title={title} count={records.length} action={action}>
+      {records.length === 0 ? (
+        empty
+      ) : (
+        <Rows records={records} showSource={showSource} />
+      )}
+    </RecordGroup>
+  );
+}
+
+/** A group of a record list: the heading "{title} · {count}" with an action at its right, then its rows or its empty line. */
+export function RecordGroup({
+  title,
+  count,
+  action,
+  children,
+}: {
+  title: string;
+  count: number;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const t = useTranslations('library');
   const headingId = useId();
   return (
@@ -221,16 +243,21 @@ function Group({ title, records, showSource, empty, action }: GroupProps) {
           id={headingId}
           className="text-muted-foreground text-caption font-medium"
         >
-          {t('screen.groupCount', { title, count: records.length })}
+          {t('screen.groupCount', { title, count })}
         </h2>
         {action}
       </div>
-      {records.length === 0 ? (
-        empty
-      ) : (
-        <Rows records={records} showSource={showSource} />
-      )}
+      {children}
     </section>
+  );
+}
+
+/** The card the rows of a group stand in. */
+export function RowsCard({ children }: { children: ReactNode }) {
+  return (
+    <ul className="bg-card border-border flex flex-col overflow-hidden rounded-lg border px-4 py-1">
+      {children}
+    </ul>
   );
 }
 
@@ -242,11 +269,32 @@ function Rows({
   showSource: boolean;
 }) {
   return (
-    <ul className="bg-card border-border flex flex-col overflow-hidden rounded-lg border px-4 py-1">
+    <RowsCard>
       {records.map((record) => (
         <LibraryRow key={record.id} record={record} showSource={showSource} />
       ))}
-    </ul>
+    </RowsCard>
+  );
+}
+
+/** A list that could not be read: the reason and "Retry" in the middle of the area. */
+export function ListLoadError({
+  text,
+  retry,
+  onRetry,
+}: {
+  text: string;
+  retry: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-ui">
+      <p role="alert">{text}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        <RotateCwIcon aria-hidden />
+        {retry}
+      </Button>
+    </div>
   );
 }
 
@@ -310,29 +358,32 @@ function EmptyLine({ children }: { children: string }) {
   );
 }
 
-/** LB-02 Loading: the group headings and two skeleton rows in each; a screen reader hears MC-3. */
-function LoadingGroups() {
-  const t = useTranslations('library');
+/** A record list while it loads: the group headings and two skeleton rows in each; a screen reader hears `label`. */
+export function LoadingGroups({
+  label,
+  titles,
+}: {
+  label: string;
+  titles: readonly string[];
+}) {
   return (
     <>
       <p role="status" className="sr-only">
-        {t('screen.loading')}
+        {label}
       </p>
-      {[t('screen.mine'), t('screen.plugins'), t('screen.system')].map(
-        (title) => (
-          <section key={title} aria-hidden className="flex flex-col gap-1">
-            <h2 className="text-muted-foreground px-4 text-caption font-medium">
-              {title}
-            </h2>
-            {SKELETON_ROWS.map((row) => (
-              <div key={row} className="flex flex-col gap-2 px-4 py-3">
-                <Skeleton className="h-4 w-2/5" />
-                <Skeleton className="h-3 w-4/5" />
-              </div>
-            ))}
-          </section>
-        ),
-      )}
+      {titles.map((title) => (
+        <section key={title} aria-hidden className="flex flex-col gap-1">
+          <h2 className="text-muted-foreground px-4 text-caption font-medium">
+            {title}
+          </h2>
+          {SKELETON_ROWS.map((row) => (
+            <div key={row} className="flex flex-col gap-2 px-4 py-3">
+              <Skeleton className="h-4 w-2/5" />
+              <Skeleton className="h-3 w-4/5" />
+            </div>
+          ))}
+        </section>
+      ))}
     </>
   );
 }

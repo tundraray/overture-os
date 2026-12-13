@@ -9,7 +9,6 @@ import {
   type RecordBody,
 } from '@overture-os/contracts';
 import { AgentsRepository } from '@overture-os/db';
-import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { LibraryRecords, recordFields } from '../records/library-records';
 import { LibrarySave } from '../records/library-save';
@@ -46,6 +45,8 @@ function chatRefused(
 
 /** A refusal of the save rules, with the servers the request could choose from. */
 function chatRefusedBy(refused: Refused, request: SaveRequest): ChatRefusal {
+  if (refused.refusal === 'program_invalid')
+    throw new Error('a chat change saved an app, which the chat never does');
   return {
     ...chatRefused(refused.refusal, refused.field),
     allowedServers: request.servers,
@@ -271,13 +272,13 @@ export class LibraryChatService {
     return records;
   }
 
-  /** `read_record`: a record the chat may read, or `null` — missing or not seen, answered alike. */
+  /** `read_record`: a record the chat may read — an app among them — or `null`: missing or not seen, answered alike. */
   async chatRecord(
     context: ChatContext,
     recordId: string,
   ): Promise<ChatRecord | null> {
     const startedAt = Date.now();
-    const target = await this.chatTarget(context, recordId);
+    const target = await this.records.visibleOne(context.viewer, recordId);
     const record =
       target === undefined ? null : chatRecordOf(target, context.viewer.id);
     this.logger.info('library operation', {
@@ -466,7 +467,6 @@ export class LibraryChatService {
     context: ChatContext,
     recordId: string,
   ): Promise<LibraryRecord | undefined> {
-    if (!isUuid(recordId)) return undefined;
     const record = await this.records.visibleOne(context.viewer, recordId);
     return record !== undefined && isStartable(record.body)
       ? record
@@ -503,6 +503,7 @@ export class LibraryChatService {
       scope: 'user',
       author,
       target,
+      ...(previous === null ? {} : { seen: previous }),
       body,
       servers: context.servers.usableServers,
       models: context.allowedModels,

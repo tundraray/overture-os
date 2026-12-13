@@ -266,6 +266,7 @@ function endingOf(
     ...(execution.resourceUri === undefined
       ? {}
       : { resourceUri: execution.resourceUri }),
+    ...(execution.app === undefined ? {} : { app: execution.app }),
     startedAt,
     finishedAt,
   };

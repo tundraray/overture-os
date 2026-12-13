@@ -1,5 +1,6 @@
 import {
   AgentContentSchema,
+  AppContentSchema,
   DeepAgentContentSchema,
   PluginContentSchema,
   RecordKindSchema,
@@ -58,6 +59,8 @@ export function recordBody(kind: string, content: unknown): RecordBody {
       return { kind: 'skill', content: SkillContentSchema.parse(content) };
     case 'plugin':
       return { kind: 'plugin', content: PluginContentSchema.parse(content) };
+    case 'app':
+      return { kind: 'app', content: AppContentSchema.parse(content) };
   }
 }
 

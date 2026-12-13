@@ -1,0 +1,88 @@
+{
+  "title": "My apps",
+  "mine": "Created by you",
+  "shared": "Shared with you",
+  "noOwn": "Ask in a conversation for a dashboard, a list with a form or a summary — the chat builds the app and it shows up here.",
+  "askInChat": "Ask in chat",
+  "askTemplate": "Build an app: ",
+  "loading": "Loading apps…",
+  "failed": "Couldn't load apps.",
+  "retry": "Try again",
+  "share": "Share",
+  "refineTemplate": "Change the app “{name}”: ",
+  "pageLoading": "Loading app…",
+  "notDrawn": "{count, plural, one {# block not shown: the program has an error. Ask the chat to fix the app.} other {# blocks not shown: the program has an error. Ask the chat to fix the app.}}",
+  "block": {
+    "noData": "No data",
+    "noAccess": "No access to tool “{tool}”",
+    "noAccessNote": "This block's data is not shown to you.",
+    "readOnly": "The app only reads data",
+    "readOnlyNote": "The block calls “{tool}”, which changes data — such calls don't run.",
+    "timeout": "{seconds, plural, one {Calculation stopped: it ran longer than # second} other {Calculation stopped: it ran longer than # seconds}}",
+    "memory": "Calculation stopped: it ran out of memory",
+    "failed": "Couldn't get data",
+    "details": "Details",
+    "retry": "Try again",
+    "announce": "{text}",
+    "cause": {
+      "functionNotFound": "The app has no such function.",
+      "functionFailed": "The app's function stopped with an error.",
+      "serverDown": "The server didn't answer.",
+      "serverAccount": "Connect your account on the server first.",
+      "invalidCall": "The program calls it with invalid arguments.",
+      "recordGone": "The record no longer exists.",
+      "network": "No connection to the server.",
+      "other": "The server returned an error."
+    }
+  },
+  "control": {
+    "all": "All",
+    "delete": "Delete",
+    "deleteRow": "Delete “{row}”",
+    "rowAction": "{label}: {row}",
+    "deleteTitle": "Delete the record?",
+    "deleteBody": "It disappears for everyone who opens the app.",
+    "notSaved": "Not saved: {reason}",
+    "saved": "Saved",
+    "deleted": "Deleted",
+    "toChatDescription": "Sends a message to the conversation",
+    "sentToChat": "Sent to the conversation",
+    "toChatFailed": "Couldn't send. Try again."
+  },
+  "card": {
+    "unnamed": "App",
+    "building": "Building…",
+    "fixing": "Fixing errors…",
+    "saved": "App · version {version}",
+    "changed": "Changed · version {version}",
+    "changeNotSaved": "Change not saved: the program still has errors · version {version} is open",
+    "changeStopped": "Change stopped · version {version} is open",
+    "notBuilt": "App not built: the program still has errors",
+    "buildStopped": "Build stopped",
+    "unavailable": "App unavailable"
+  },
+  "tab": {
+    "version": "version {version}",
+    "openPage": "Open as page",
+    "openPageLabel": "Open “{name}” as page",
+    "updated": "App “{name}” updated to version {version}"
+  },
+  "consent": {
+    "lead": "Before it starts, confirm the app can:",
+    "readSystems": "read company system data under your rights",
+    "runFunctions": "run its own functions under your rights",
+    "writeStore": "write data to the app's shared store — everyone who opens the app sees it",
+    "note": "Your consent covers version {version}. If the author changes the app, you will be asked again.",
+    "confirm": "Confirm",
+    "decline": "Decline",
+    "declined": "The app is not running.",
+    "failed": "Couldn't save your consent. Try again.",
+    "running": "App “{name}” is running"
+  },
+  "sendCard": {
+    "source": "App “{name}” wants to send a message to the conversation:",
+    "message": "Message",
+    "context": "What the app adds to the message",
+    "group": "Decision needed: message from app “{name}”"
+  }
+}

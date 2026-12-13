@@ -4,20 +4,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Logger } from '@overture-os/common';
 import {
-  CALL_ARGS_MAX_BYTES,
   type ExecutorMessage,
   type FailReason,
   type HostMessage,
   type ProtocolViolation,
-  RUN_ARGS_MAX_BYTES,
-  RUN_DATA_MAX_BYTES,
-  RUN_FRAMES_MAX_BYTES,
   type RunLimits,
   type ScriptError,
   createFrameDecoder,
   createOutputLimit,
   encodeFrame,
-  frameMaxBytes,
+  frameLimitOf,
   parseExecutorMessage,
 } from './executor/protocol';
 
@@ -209,8 +205,8 @@ function runInProcess(
     const { limits, logger } = request;
     const startedAt = Date.now();
     const decoder = createFrameDecoder({
-      frameMaxBytes: frameMaxBytes(limits.resultMaxBytes),
-      totalMaxBytes: RUN_FRAMES_MAX_BYTES,
+      frameMaxBytes: frameLimitOf(limits),
+      totalMaxBytes: limits.runFramesMaxBytes,
     });
     const queue: BridgeRequest[] = [];
     const output = createOutput();
@@ -299,7 +295,7 @@ function runInProcess(
           : { op: 'reply', id, ok: false, error: answer.error };
       const frame = encodeFrame(message);
       dataBytes += frame.length;
-      if (dataBytes > RUN_DATA_MAX_BYTES) {
+      if (dataBytes > limits.runDataMaxBytes) {
         finish(failed('memory'), { dataBytes });
         return;
       }
@@ -317,9 +313,9 @@ function runInProcess(
         case 'call': {
           const bytes = Buffer.byteLength(JSON.stringify(message.args), 'utf8');
           argsBytes += bytes;
-          if (bytes > CALL_ARGS_MAX_BYTES)
+          if (bytes > limits.callArgsMaxBytes)
             return violate('call_args_too_large');
-          if (argsBytes > RUN_ARGS_MAX_BYTES)
+          if (argsBytes > limits.runArgsMaxBytes)
             return violate('run_args_too_large');
           logger.debug('code run request received', {
             pid: child.pid,

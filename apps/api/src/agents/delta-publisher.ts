@@ -19,19 +19,19 @@ export interface DeltaPublisherDeps {
   readonly logger: Logger;
 }
 
-/** The parts of one agent and kind waiting for the window's timer. */
+/** The parts of one agent and kind (of one tool call for `tool_args`) waiting for the window's timer. */
 interface AgentWindow {
   pending: TextDelta | null;
   cancel: CancelTimer;
 }
 
 /**
- * The receiver of the agents' text parts, `ON_TEXT_DELTA` (design-chat.md KD-3, C3): publishes an
- * agent's text and reasoning parts to NOTIFY, each kind in its own window (model-catalogue KD-6). A part
- * opening its text (`offset` 0) or arriving after a pause goes at once and opens a 100 ms window; the parts of
- * the same agent and kind arriving within the window go out as one coalesced part with the offset of its first
- * part, and that opens the next window. A part with `offset` 0 (a new call) drops the unsent parts of its kind
- * from the earlier call. Parts live only in this buffer (ADR-0001): a lost one
+ * The receiver of the agents' parts, `ON_TEXT_DELTA`: publishes an agent's text,
+ * reasoning and tool-arguments parts to NOTIFY, each kind in its own window and the arguments
+ * of each tool call in a window of their own. A part opening its text (`offset` 0) or arriving after a pause goes at
+ * once and opens a 100 ms window; the parts of the same window arriving within it go out as one coalesced part with
+ * the offset of its first part, and that opens the next window. A part with `offset` 0 (a new call) drops the unsent
+ * parts of its window from the earlier call. Parts live only in this buffer (ADR-0001): a lost one
  * is healed by the reader rereading the history, so a failed send is a `warn` and nothing more.
  */
 export class DeltaPublisher implements OnModuleDestroy {
@@ -42,7 +42,10 @@ export class DeltaPublisher implements OnModuleDestroy {
   constructor(private readonly deps: DeltaPublisherDeps) {}
 
   publish(delta: TextDelta): void {
-    const key = `${delta.agentId}:${delta.kind}`;
+    const key =
+      delta.kind === 'tool_args'
+        ? `${delta.agentId}:${delta.kind}:${delta.callId}`
+        : `${delta.agentId}:${delta.kind}`;
     const window = this.windows.get(key);
     if (window === undefined || delta.offset === 0) {
       window?.cancel();
@@ -97,7 +100,8 @@ export class DeltaPublisher implements OnModuleDestroy {
 }
 
 /**
- * The NOTIFY payloads of one part: JSON `{ownerId, rootId, agentId, kind, offset, text}` of at most
+ * The NOTIFY payloads of one part: JSON `{ownerId, rootId, agentId, kind, offset, text}`, with `callId` and `tool` for
+ * `tool_args`, of at most
  * `MAX_PAYLOAD_BYTES` UTF-8 bytes each. A longer part is split between code points, so a surrogate
  * pair is never cut; each piece carries its own offset. An empty part sends nothing.
  */
@@ -132,12 +136,5 @@ function notifyPayloads(delta: TextDelta): string[] {
 }
 
 function payload(delta: TextDelta, offset: number, text: string): string {
-  return JSON.stringify({
-    ownerId: delta.ownerId,
-    rootId: delta.rootId,
-    agentId: delta.agentId,
-    kind: delta.kind,
-    offset,
-    text,
-  });
+  return JSON.stringify({ ...delta, offset, text });
 }

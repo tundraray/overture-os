@@ -24,3 +24,5 @@ export const AGENT_TURN_CLIENT = Symbol('AGENT_TURN_CLIENT');
 export const EMBEDDING_CLIENT = Symbol('EMBEDDING_CLIENT');
 /** The seam of the code executor (`CodeRunner`): `createCodeRunner` with `CODE_RUN_MAX_CONCURRENT` by default. */
 export const CODE_RUNNER = Symbol('CODE_RUNNER');
+/** The code executor of open apps' functions (`CodeRunner`): `createCodeRunner` with no limit of runs at once. */
+export const APP_CODE_RUNNER = Symbol('APP_CODE_RUNNER');

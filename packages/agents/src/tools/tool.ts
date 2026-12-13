@@ -1,5 +1,6 @@
 import type { Logger } from '@overture-os/common';
 import type {
+  AppRef,
   DeepAgentContent,
   FileSummary,
   FormAnswers,
@@ -156,6 +157,8 @@ export type ToolRunResult =
       readonly skill?: SkillRead;
       /** The file a `save_file` call saved, kept in its result (conversation-files DC-10). */
       readonly file?: FileSummary;
+      /** The app a `create_app` or `edit_app` call saved, kept in its result. */
+      readonly app?: AppRef;
     }
   | {
       readonly kind: 'refused';
@@ -258,6 +261,11 @@ interface AgentToolBase<Args> {
   describe?(declaration: ToolDeclaration): ToolDescription<Args>;
   /** A conversation's root gets the tool without naming it, and nobody else does (KD-6, Invariant 4). */
   readonly rootOnly?: boolean;
+  /**
+   * The model sees the tool only as a line of the `load_tools` catalogue, as an MCP tool, until a `load_tools` call
+   * loads it: its description and schema stay out of the requests that do not need it.
+   */
+  readonly deferred?: boolean;
   /**
    * Only the user's own turn calls the tool (chat-scheduling KD-4): a schedule's run is not offered it
    * (`toolOffer`), and a call it makes anyway is refused `unattended` by the tools step before the tool runs.

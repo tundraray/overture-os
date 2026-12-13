@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ConversationChangeSignalSchema,
-  DeltaKindSchema,
+  LiveDeltaSchema,
   type LiveEvent,
   RuntimeTreeSignalSchema,
 } from '@overture-os/contracts';
@@ -44,14 +44,9 @@ const RECONNECT_MS = 1000;
 const PING_MS = 20_000;
 
 /** The payload of an `agent_text_delta` NOTIFY (`notifyPayloads` of `DeltaPublisher`). */
-const TextDeltaSchema = z.object({
-  ownerId: z.string().min(1),
-  rootId: z.string().min(1),
-  agentId: z.string().min(1),
-  kind: DeltaKindSchema,
-  offset: z.number().int().nonnegative(),
-  text: z.string(),
-});
+const TextDeltaSchema = z
+  .object({ ownerId: z.string().min(1), rootId: z.string().min(1) })
+  .and(LiveDeltaSchema);
 
 /** One open SSE stream: the filter's view of it plus where its events go. */
 interface HubStream extends LiveStream {
@@ -271,18 +266,11 @@ export class LiveHub
     for (const stream of targets) stream.subscriber.next(message);
   }
 
-  /** A text part: only to the owner's streams that watch its agent or the root's conversation. */
+  /** A model call's part: only to the owner's streams that watch its agent or the root's conversation. */
   private delta(payload: string): void {
     const delta = TextDeltaSchema.parse(JSON.parse(payload));
-    const event = messageEvent({
-      type: 'delta',
-      data: {
-        agentId: delta.agentId,
-        kind: delta.kind,
-        offset: delta.offset,
-        text: delta.text,
-      },
-    });
+    const { ownerId: _ownerId, rootId: _rootId, ...data } = delta;
+    const event = messageEvent({ type: 'delta', data });
     for (const stream of deltaTargets(delta, this.streams))
       stream.subscriber.next(event);
   }

@@ -385,7 +385,12 @@ function panelRecord(
  * default chat model.
  */
 function modelsOf(record: RecordDetail): (string | null)[] {
-  if (record.kind === 'skill' || record.kind === 'plugin') return [];
+  if (
+    record.kind === 'skill' ||
+    record.kind === 'plugin' ||
+    record.kind === 'app'
+  )
+    return [];
   return record.kind === 'agent'
     ? [record.content.model]
     : [
@@ -404,7 +409,11 @@ function withModels(
     description: record.description,
     version: record.version,
   };
-  if (record.kind === 'skill' || record.kind === 'plugin')
+  if (
+    record.kind === 'skill' ||
+    record.kind === 'plugin' ||
+    record.kind === 'app'
+  )
     throw new Error(
       `Record ${record.id} is a ${record.kind}, which has no model`,
     );

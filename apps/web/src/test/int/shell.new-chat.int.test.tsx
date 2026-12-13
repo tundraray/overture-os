@@ -290,7 +290,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
   // Defect: the conversation is created (POST /api/threads) before its first message is sent; when the server refused
   //   that message (409 `START_REFUSED`), the empty conversation stayed in the list.
   // Behavior: on / type + Enter → POST /api/threads (t-1) → POST /api/threads/t-1/messages answers 409 → DELETE /api/threads/t-1;
-  //   the row is gone, no «Chat deleted» toast, the URL goes back to / (router.replace), the new-chat composer holds the text
+  //   the row is gone, no «Chat deleted» toast, the URL stays /, the new-chat composer holds the text
   //   with the refusal under it; sending again creates a conversation again (t-2).
   // Fails when: the empty conversation stays in the list, the cleanup shows the delete toast, the text or the notice is lost
   //   with the removed conversation, or the list item cannot create a conversation a second time
@@ -365,7 +365,6 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
       await waitFor(() => expect(live.current()?.url).toBe(watchUrl));
       live.emit('ready', {});
       await waitFor(() => expect(deleteCalls).toContain(id));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
       setPathname('/');
     };
 

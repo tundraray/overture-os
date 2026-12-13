@@ -8,6 +8,8 @@ import {
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   ASK_USER_TOOL,
+  CREATE_APP_TOOL,
+  EDIT_APP_TOOL,
   FormSchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
@@ -26,6 +28,7 @@ import {
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
 } from '@overture-os/contracts';
+import { AppCard } from '@/features/apps/app-card';
 import { ConnectCard } from '@/features/chat/cards/connect-card';
 import { DecisionCard } from '@/features/chat/cards/decision/decision-card';
 import {
@@ -47,6 +50,7 @@ import {
   type FeedWidgets,
 } from '@/features/chat/feed/feed-widgets';
 import {
+  appBuildOf,
   documentCardOf,
   FEED_PART,
   launchOf,
@@ -106,6 +110,18 @@ const PLAN_CARD = {
   Compact: PlanCard,
   tab: () => ({ kind: 'tasks' }),
 } satisfies FeedWidgets['tools'][typeof TASK_LIST_TOOL];
+
+/**
+ * The app card under both build tools: on the first call of an app's build group of a turn; the
+ * group's other calls stay rows. «Открыть» opens the app's one tab once the app has an id.
+ */
+const APP_CARD = {
+  class: 'card',
+  dataOf: appBuildOf,
+  Compact: AppCard,
+  tab: ({ appId }, name) =>
+    appId === null ? null : { kind: 'app', appId, name },
+} satisfies FeedWidgets['tools'][typeof CREATE_APP_TOOL];
 
 /**
  * The registry of feed widget kinds (feed-widgets design-web.md, KD-1; code-system feed-widget.md): each part and
@@ -178,6 +194,8 @@ const FEED_WIDGETS = {
       Answer: PresentationView,
     },
     [PROCEDURE_TOOL]: { class: 'row', dataOf: procedureOf, Row: ProcedureRow },
+    [CREATE_APP_TOOL]: APP_CARD,
+    [EDIT_APP_TOOL]: APP_CARD,
     [TASK_CREATE_TOOL]: PLAN_CARD,
     [TASK_UPDATE_TOOL]: PLAN_CARD,
     [TASK_GET_TOOL]: PLAN_CARD,

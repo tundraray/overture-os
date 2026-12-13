@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import {
   Bot,
+  LayoutGrid,
   Package,
   ScrollText,
   Workflow,
@@ -164,6 +165,44 @@ export function RecordLabel(props: RecordLabelProps) {
   );
 }
 
+/**
+ * The label after a title that already names the record (an app page's header): its source, unless `showSource` is
+ * `false`, and its version, read as they show.
+ */
+export function RecordLabelRest({
+  summary,
+  showSource,
+}: {
+  summary: RecordSummary;
+  showSource: boolean;
+}) {
+  const t = useTranslations('library');
+  const data = useLabelData({ summary });
+  const source = showSource ? sourceOf(t, data) : null;
+  return (
+    <span className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 text-caption">
+      {source !== null && (
+        <span className="whitespace-nowrap">· {source.text}</span>
+      )}
+      <span className="whitespace-nowrap tabular-nums">
+        {t('label.version', { version: data.version })}
+      </span>
+    </span>
+  );
+}
+
+/** The source alone, under a title that already names the record (an app's consent screen and send card). */
+export function RecordSource({ summary }: { summary: RecordSummary }) {
+  const t = useTranslations('library');
+  const source = sourceOf(t, useLabelData({ summary }));
+  if (source === null) return null;
+  return (
+    <span className="text-muted-foreground text-caption font-medium break-words">
+      {source.text}
+    </span>
+  );
+}
+
 function RecordChip({
   data,
   onRemove,
@@ -260,6 +299,7 @@ export const RECORD_KIND_ICON: Record<RecordKind, LucideIcon> = {
   deep_agent: Workflow,
   skill: ScrollText,
   plugin: Package,
+  app: LayoutGrid,
 };
 
 /**
@@ -277,12 +317,16 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   }
   if (data.plugin !== null)
     return word(t('label.plugin', { name: data.plugin }));
-  if (data.mine) return word(t('label.mine'));
+  if (data.mine) return word(t('label.mine', { kind: data.kind }));
   if (data.shared !== null && data.author != null)
     return word(
       data.shared.role === null
-        ? t('label.shared', { name: data.author })
-        : t('label.sharedRole', { role: data.shared.role, name: data.author }),
+        ? t('label.shared', { kind: data.kind, name: data.author })
+        : t('label.sharedRole', {
+            kind: data.kind,
+            role: data.shared.role,
+            name: data.author,
+          }),
     );
   if (data.author !== null) return null;
   return {
@@ -305,8 +349,9 @@ function spokenRest(
   else if (data.shared !== null && data.author != null)
     parts.push(
       data.shared.role === null
-        ? t('label.spoken.shared', { name: data.author })
+        ? t('label.spoken.shared', { kind: data.kind, name: data.author })
         : t('label.spoken.sharedRole', {
+            kind: data.kind,
             role: data.shared.role,
             name: data.author,
           }),
@@ -318,22 +363,29 @@ function spokenRest(
 }
 
 /**
- * The live row of a record (KD-2): `undefined` — the library list is not read, `null` — not in it. A record the
- * read list lacks gets one more read: it may have been made after the read (a chat creating an agent).
+ * The live row of a record: `undefined` — not known yet, `null` — not in the library list. A record the read list
+ * lacks gets one more read first (it may have been made after the read, as a chat creating an agent) and is
+ * `undefined` until that read settles.
  */
 export function useLiveRecord(
   recordId: string | null,
 ): RecordSummary | null | undefined {
   const { libraryIndex } = useShellServices();
-  const live = useStore(libraryIndex, (state) => {
-    if (state.records === null) return undefined;
-    return recordId === null ? null : (state.records.get(recordId) ?? null);
-  });
-  const missingId = live === null ? recordId : null;
+  const live = useStore(
+    libraryIndex,
+    (state): RecordSummary | null | undefined | 'missing' => {
+      if (state.records === null) return undefined;
+      if (recordId === null) return null;
+      const row = state.records.get(recordId);
+      if (row !== undefined) return row;
+      return state.missingChecked.has(recordId) ? null : 'missing';
+    },
+  );
+  const missingId = live === 'missing' ? recordId : null;
   useEffect(() => {
     if (missingId !== null) libraryIndex.refreshMissing(missingId);
   }, [missingId, libraryIndex]);
-  return live;
+  return live === 'missing' ? undefined : live;
 }
 
 function useLabelData(props: RecordLabelSource): LabelData {

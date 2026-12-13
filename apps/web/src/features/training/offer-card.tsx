@@ -2,7 +2,10 @@
 
 import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
 import { useTranslations } from 'next-intl';
-import { TrainerOfferCardSchema } from '@overture-os/contracts';
+import {
+  TrainerOfferCardSchema,
+  type DecisionRequest,
+} from '@overture-os/contracts';
 import {
   ErrorLine,
   useDecisionSend,
@@ -23,7 +26,10 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
   const t = useTranslations('chat.testRun.offer');
   const tAgents = useTranslations('agents');
   const content = TrainerOfferCardSchema.safeParse(confirmation.content);
-  const { pressed, busy, failed, decide } = useDecisionSend<Pressed>(onDecide);
+  const { pressed, busy, failed, decide } = useDecisionSend<
+    Pressed,
+    DecisionRequest
+  >(onDecide);
 
   if (!content.success) {
     logger.error('[web-feed] trainer offer card outside the contract', {

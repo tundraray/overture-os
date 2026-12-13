@@ -58,6 +58,7 @@ import {
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   LiveEventSchema,
+  type LiveDelta,
   type AgentListNode,
   type AgentListPage,
   type AgentNode,
@@ -197,10 +198,8 @@ function linesOf(entries: readonly HistoryEntry[]): string[] {
   return entries.map(entryLine);
 }
 
-/** The text parts the stream carried, in arrival order (validated with the contract's `LiveEventSchema`). */
-function deltasOf(
-  events: readonly SseEvent[],
-): { agentId: string; offset: number; text: string }[] {
+/** The parts the stream carried, of every kind, in arrival order (validated with the contract's `LiveEventSchema`). */
+function deltasOf(events: readonly SseEvent[]): LiveDelta[] {
   return events.flatMap((event) => {
     if (event.type !== 'delta') return [];
     const parsed = LiveEventSchema.parse({
@@ -209,6 +208,11 @@ function deltasOf(
     });
     return parsed.type === 'delta' ? [parsed.data] : [];
   });
+}
+
+/** The answer's text parts the stream carried, in arrival order. */
+function textDeltasOf(events: readonly SseEvent[]): LiveDelta[] {
+  return deltasOf(events).filter((delta) => delta.kind === 'text');
 }
 
 /**
@@ -751,12 +755,12 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         // Then: the parts arrive as delta events from offset 0, the first part alone, the texts adding up to the answer
         await stream.until(
           (events) =>
-            deltasOf(events)
+            textDeltasOf(events)
               .map((delta) => delta.text)
               .join('') === 'The trace shows two errors.',
           'the whole first answer in delta events',
         );
-        const deltas = deltasOf(stream.events);
+        const deltas = textDeltasOf(stream.events);
         expect(deltas[0]).toMatchObject({ offset: 0, text: 'The trace ' });
         expect(deltas.map((delta) => delta.offset)).toEqual(
           deltas.map((_, index) =>
@@ -3028,7 +3032,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         );
         await aControl.until(
           (events) =>
-            deltasOf(events)
+            textDeltasOf(events)
               .map((delta) => delta.text)
               .join('') === writerParts.join(''),
           "the writer's text parts on A's stream",

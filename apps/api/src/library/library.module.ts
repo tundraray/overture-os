@@ -27,6 +27,8 @@ import { LibraryService } from './library.service';
     LibrarySettingsService,
   ],
   exports: [
+    LibraryRecords,
+    LibrarySave,
     LibraryService,
     LibraryPanelService,
     LibraryChatService,

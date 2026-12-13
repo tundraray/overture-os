@@ -28,6 +28,7 @@ import { SessionTaskList } from '@/components/session-task-list';
 import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
 import { FilesTab } from '@/features/chat/files-tab';
+import { AppTab } from '@/features/apps/app-tab';
 import { McpAppTab } from '@/features/chat/mcp-app/mcp-app-tab';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
 import { TaskTab } from '@/features/tracker/task-card';
@@ -240,6 +241,13 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Body: ({ tab, onClose }) => (
       // Another file's tab starts a fresh read and a fresh image state.
       <FileTab key={tab.fileId} tab={tab} onClose={onClose} />
+    ),
+  },
+  app: {
+    Label: ItemName,
+    Body: ({ tab, onClose }) => (
+      // Another app's tab starts a fresh read and a fresh screen.
+      <AppTab key={tab.appId} appId={tab.appId} onClose={onClose} />
     ),
   },
   task: {

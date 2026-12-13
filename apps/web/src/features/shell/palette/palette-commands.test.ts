@@ -34,6 +34,7 @@ const GO_TO = [
   'go:tasks',
   'go:agents',
   'go:library',
+  'go:apps',
   'go:schedules',
   'go:account',
 ];

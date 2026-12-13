@@ -84,8 +84,8 @@ export function DefinitionView({
   connectedSkills = [],
   skillsAction,
 }: DefinitionViewProps) {
-  // A plugin holds no definition of its own: its page is the web part's (plugins design-plugins.md).
-  if (definition.kind === 'plugin') return null;
+  // A plugin and an app hold no definition of an agent: their pages are their own.
+  if (definition.kind === 'plugin' || definition.kind === 'app') return null;
   const marks = marksOf(changes);
   if (definition.kind !== 'skill' && variant === 'schema')
     return <SchemaRows definition={definition} missingRights={missingRights} />;

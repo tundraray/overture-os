@@ -1,7 +1,9 @@
 import type {
   ChatCatalogModel,
+  McpAppRefusalReason,
   ModelReasoningLevel,
 } from '@overture-os/contracts';
+import type { FailReason } from '@overture-os/code-runner';
 import type { ModelPrice } from '@overture-os/runtime';
 
 /** A tool the gate is asked about: its server, its name and its effective class (access-levels KD-4). */
@@ -175,12 +177,70 @@ export interface McpAppToolCallEntry {
     'success' | 'tool_error' | 'transport_failure' | 'auth_required';
 }
 
+/**
+ * A store operation of an open app: how it ended, without the
+ * collection's data.
+ */
+export interface AppStoreCallEntry {
+  readonly kind: 'app_store_call';
+  readonly actor: string;
+  readonly objectType: 'app';
+  /** `<appId>/<operation>`. */
+  readonly objectId: string;
+  readonly outcome: 'success' | 'failed';
+}
+
+/**
+ * An open app's MCP call the rights refused before the server got it:
+ * why, with the call's arguments masked.
+ */
+export interface AppToolDeniedEntry {
+  readonly kind: 'access_denied';
+  readonly actor: string;
+  readonly objectType: 'app';
+  /** `<appId>/<server>/<tool>`. */
+  readonly objectId: string;
+  readonly outcome: 'rejected';
+  readonly reason: McpAppRefusalReason;
+  readonly after: Record<string, unknown>;
+}
+
+/** An open app's MCP call the rights let through: how it ended, with its arguments masked, without its result. */
+export interface AppToolCallEntry {
+  readonly kind: 'app_tool_call';
+  readonly actor: string;
+  readonly objectType: 'app';
+  /** `<appId>/<server>/<tool>`. */
+  readonly objectId: string;
+  readonly outcome: McpAppToolCallEntry['outcome'];
+  readonly after: Record<string, unknown>;
+}
+
+/**
+ * A function run of an open app: how it ended and why the run stopped,
+ * without its input, result or code.
+ */
+export interface AppFunctionCallEntry {
+  readonly kind: 'app_function_call';
+  readonly actor: string;
+  readonly objectType: 'app';
+  /** `<appId>/<function>`. */
+  readonly objectId: string;
+  readonly outcome: 'success' | 'failed';
+  /** The executor's reason the run stopped; absent for a function that returned. */
+  readonly reason?: FailReason;
+}
+
 /** A record the agents write to the audit. */
 export type AuditRecord =
   | AccessDeniedEntry
   | ToolCallRefusedEntry
   | McpTokenChangedEntry
-  | McpAppToolCallEntry;
+  | McpAppToolCallEntry
+  | AppStoreCallEntry
+  | AppToolDeniedEntry
+  | AppToolCallEntry
+  | AppFunctionCallEntry;
 
 /**
  * Writes an audit record; supplied by the upper part together with the gate. A refusal is written on its own,

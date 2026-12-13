@@ -375,10 +375,12 @@ export class LibraryRecords {
     };
   }
 
+  /** The record the viewer sees by `id`; an id that is not a UUID names none and is answered without the database. */
   async visibleOne(
     viewer: LibraryViewer,
     id: string,
   ): Promise<LibraryRecord | undefined> {
+    if (!isUuid(id)) return undefined;
     const [record] = await this.visible(viewer, id);
     return record;
   }
@@ -388,12 +390,11 @@ export class LibraryRecords {
     return record;
   }
 
-  /** A number that is not a UUID is answered without the database (DC-2). */
   async visibleOr404(
     viewer: LibraryViewer,
     id: string,
   ): Promise<LibraryRecord> {
-    const record = isUuid(id) ? await this.visibleOne(viewer, id) : undefined;
+    const record = await this.visibleOne(viewer, id);
     if (record === undefined) throw notFound();
     return record;
   }

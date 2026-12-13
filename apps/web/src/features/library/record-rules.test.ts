@@ -13,6 +13,7 @@ import {
   changedFields,
   recipientNote,
   recordNamed,
+  shownInLibrary,
   type AgentDefinition,
 } from './record-rules';
 
@@ -136,6 +137,11 @@ describe('web rules (design-web.md)', () => {
       false,
     ],
     [
+      'in chat: an own app → no: an app is opened, never used in chat',
+      () => inChat({ kind: 'app', mine: true }),
+      false,
+    ],
+    [
       'in chat: only missing servers or a subagent model → yes',
       () =>
         inChat({
@@ -145,6 +151,18 @@ describe('web rules (design-web.md)', () => {
             { subagent: 'Log collection', servers: [], model: MODEL },
           ],
         }),
+      true,
+    ],
+
+    // The library, a plugin's own records and the panel's library list no app: apps live in "My apps"
+    [
+      'library lists: an app → left out',
+      () => shownInLibrary({ kind: 'app' }),
+      false,
+    ],
+    [
+      'library lists: an agent → shown',
+      () => shownInLibrary({ kind: 'agent' }),
       true,
     ],
 

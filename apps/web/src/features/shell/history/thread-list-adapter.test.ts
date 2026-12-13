@@ -15,6 +15,7 @@ function setup() {
   const adapter = createThreadListAdapter({
     api: threadsApiClient,
     status,
+    live: { watch: () => Promise.resolve() },
     places: {
       readFirstPage: vi.fn(),
       markNextPage: vi.fn(),

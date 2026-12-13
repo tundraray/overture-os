@@ -1,6 +1,6 @@
 {
-  "id": "1d4a3b68-fc84-4f4a-bdf6-08346bed16d0",
-  "prevId": "21a13d8f-f8ac-4d51-ae5b-6bf827bb4b73",
+  "id": "7b11273b-ba9f-48ac-9f13-0d48b4406db6",
+  "prevId": "81b9a719-49ef-4c89-920e-a5fca7bd9aaf",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3053,7 +3053,7 @@
       "checkConstraints": {
         "agents_kind_check": {
           "name": "agents_kind_check",
-          "value": "\"app\".\"agents\".\"kind\" in ('agent', 'deep_agent', 'skill', 'plugin')"
+          "value": "\"app\".\"agents\".\"kind\" in ('agent', 'deep_agent', 'skill', 'plugin', 'app')"
         },
         "agents_builtin_key_check": {
           "name": "agents_builtin_key_check",
@@ -3412,6 +3412,171 @@
           "columns": [
             "user_id",
             "plugin_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.app_records": {
+      "name": "app_records",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "app_id": {
+          "name": "app_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "collection": {
+          "name": "collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "app_records_app_collection_idx": {
+          "name": "app_records_app_collection_idx",
+          "columns": [
+            {
+              "expression": "app_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "collection",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "app_records_app_id_agents_id_fk": {
+          "name": "app_records_app_id_agents_id_fk",
+          "tableFrom": "app_records",
+          "columnsFrom": [
+            "app_id"
+          ],
+          "tableTo": "agents",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.app_consents": {
+      "name": "app_consents",
+      "schema": "app",
+      "columns": {
+        "viewer_id": {
+          "name": "viewer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "app_id": {
+          "name": "app_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "app_consents_viewer_id_identity_users_id_fk": {
+          "name": "app_consents_viewer_id_identity_users_id_fk",
+          "tableFrom": "app_consents",
+          "columnsFrom": [
+            "viewer_id"
+          ],
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "app_consents_app_id_agents_id_fk": {
+          "name": "app_consents_app_id_agents_id_fk",
+          "tableFrom": "app_consents",
+          "columnsFrom": [
+            "app_id"
+          ],
+          "tableTo": "agents",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "app_consents_viewer_id_app_id_version_pk": {
+          "name": "app_consents_viewer_id_app_id_version_pk",
+          "columns": [
+            "viewer_id",
+            "app_id",
+            "version"
           ]
         }
       },

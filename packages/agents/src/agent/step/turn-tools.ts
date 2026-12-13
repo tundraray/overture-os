@@ -2,7 +2,7 @@ import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
-import { createLoadToolsTool, loadedMcpTools } from '../../tools/load-tools';
+import { createLoadToolsTool, loadedTools } from '../../tools/load-tools';
 import type { ToolDeclaration } from '../../tools/tool';
 import { procedureReadTool } from '../../tools/procedure-read-only';
 import {
@@ -85,12 +85,12 @@ export interface StepTools {
   readonly listed: readonly RecordHeader[];
   /**
    * The step's tools a call runs from (deferred-tools KD-3): the turn's list, described from `listed`, the tools of
-   * the loaded skills' scripts and `load_tools` — every allowed MCP tool, loaded or not.
+   * the loaded skills' scripts and `load_tools` — every allowed deferred tool, loaded or not.
    */
   readonly tools: readonly SessionTool[];
   /**
-   * What the model is shown, before the offer rules (`offeredTools`): `tools` without the MCP tools, then the
-   * loaded MCP tools in the order of first loading (KD-5).
+   * What the model is shown, before the offer rules (`offeredTools`): `tools` without the deferred tools, then the
+   * loaded deferred tools in the order of first loading.
    */
   readonly offered: readonly SessionTool[];
   readonly skills: StepSkills;
@@ -101,8 +101,8 @@ export interface StepTools {
  * the skill catalogue (`offeredDeclaration`) — and the scripts of the skills the step has loaded: the preloaded ones
  * and those a `read_skill` of the history read, so a skill read in this turn gives its scripts from the next step on
  * (plugins design-skills.md, KD-5). Which tools there are stays the turn's: a description changes, the set does not.
- * With an MCP tool on the step, `load_tools` carries their catalogue, and the model is shown only the MCP tools a
- * `load_tools` of the history loaded (deferred-tools KD-2–KD-5); a call still runs from every tool of the step. With a
+ * With a deferred tool on the step — an MCP tool or a tool registered `deferred` — `load_tools` carries their
+ * catalogue, and the model is shown only the deferred tools a `load_tools` of the history loaded; a call still runs from every tool of the step. With a
  * server the owner may connect, `connect_server` lists them next to `load_tools` (personal-token KD-2).
  */
 export async function stepToolsOf(
@@ -121,13 +121,13 @@ export async function stepToolsOf(
   const turnTools = turn.tools.map((tool) =>
     isMcp(tool) ? tool : sessionToolOf(tool.tool, tool.kind, declaration),
   );
-  const mcpTools = turnTools
-    .filter(isMcp)
+  const deferredTools = turnTools
+    .filter(isDeferred)
     .filter((tool) => procedureReadTool(tool, agent.caller) !== null);
   const loadTools =
-    mcpTools.length === 0
+    deferredTools.length === 0
       ? []
-      : [sessionToolOf(createLoadToolsTool(mcpTools), 'own', declaration)];
+      : [sessionToolOf(createLoadToolsTool(deferredTools), 'own', declaration)];
   const [firstConnectable, ...otherConnectable] = turn.connectable;
   const connectTools =
     firstConnectable === undefined
@@ -148,9 +148,9 @@ export async function stepToolsOf(
     declaration,
   );
   // The history the model sees, the fork's prefix included (KD-4).
-  const loaded = loadedMcpTools(
+  const loaded = loadedTools(
     [...(view.forkPrefix?.entries ?? []), ...view.entries],
-    mcpTools,
+    deferredTools,
   );
   ctx.logger.info('step list read', {
     agentId: ctx.taskId,
@@ -159,7 +159,7 @@ export async function stepToolsOf(
     stepNo: ctx.stepNo,
     listed: listed.length,
     loadedSkills: skills.loaded.length,
-    catalogueLines: mcpTools.length,
+    catalogueLines: deferredTools.length,
     loadedTools: loaded.map((tool) => tool.name),
     durationMs: Date.now() - startedAt,
   });
@@ -168,11 +168,16 @@ export async function stepToolsOf(
     skills,
     tools: [...turnTools, ...loadTools, ...connectTools, ...scriptTools],
     offered: [
-      ...turnTools.filter((tool) => !isMcp(tool)),
+      ...turnTools.filter((tool) => !isDeferred(tool)),
       ...loadTools,
       ...connectTools,
       ...scriptTools,
       ...loaded,
     ],
   };
+}
+
+/** A tool the model is shown only by its catalogue line until a `load_tools` call loads it. */
+function isDeferred(tool: SessionTool): boolean {
+  return isMcp(tool) || tool.tool.deferred === true;
 }

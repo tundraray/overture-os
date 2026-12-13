@@ -333,7 +333,8 @@ function FormCard({
   };
 
   const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
-    'answer' | 'refuse'
+    'answer' | 'refuse',
+    DecisionRequest
   >(async (decision) => {
     try {
       await onDecide(decision);

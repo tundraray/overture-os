@@ -23,9 +23,14 @@ import type { LibraryTranslator } from '@/i18n/catalog';
 type LiveRecord<K extends keyof RecordSummary> =
   Pick<RecordSummary, K> | null | undefined;
 
+/** The library, a plugin's own records and the panel's library list leave apps out: an app lives in "My apps". */
+export function shownInLibrary(record: Pick<RecordSummary, 'kind'>): boolean {
+  return record.kind !== 'app';
+}
+
 /**
- * "Use in chat" (AC-26.2, RV-01): a skill the viewer sees goes in as the message's chip whatever its
- * auto-invocation (plugins AC-06.1); an agent only when it is the viewer's or offered in chat.
+ * "Use in chat": a skill the viewer sees goes in as the message's chip whatever its auto-invocation; an agent only
+ * when it is the viewer's or offered in chat; an app never — it is opened, not run.
  */
 export function canUseInChat(
   record: Pick<
@@ -34,6 +39,7 @@ export function canUseInChat(
   >,
 ): boolean {
   if (record.kind === 'skill') return true;
+  if (record.kind === 'app') return false;
   if (
     record.builtinKey === CHAT_BUILTIN_KEY ||
     isTrainingBuiltin(record.builtinKey)
@@ -223,8 +229,8 @@ export type SkillDefinition = {
 /** What the record editor's form holds: an agent or a skill. */
 export type EditorDefinition = AgentDefinition | SkillDefinition;
 
-/** A saved record a library page shows; the plugin page is the web part's (plugins design-plugins.md). */
-export type ShownRecord = Exclude<RecordDetail, { kind: 'plugin' }>;
+/** A saved record a library page shows; a plugin and an app have pages of their own. */
+export type ShownRecord = Exclude<RecordDetail, { kind: 'plugin' | 'app' }>;
 
 /** A saved agent record. */
 export type AgentRecord = Extract<RecordDetail, { kind: 'agent' }>;

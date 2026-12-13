@@ -1,0 +1,674 @@
+# Конструктор приложений — дизайн части `api`
+
+**Status:** Approved · **Date:** 2026-12-13 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** nothing
+
+## Snapshot
+
+**Overview.** Часть `api` даёт главному чату инструменты сборки `create_app` и `edit_app`, а открытому приложению — вызовы данных без модели (PRD FR-01–FR-07, FR-12, FR-13). Приложение — запись библиотеки нового вида `app`: версия хранит программу на OpenUI Lang и функции приложения, а сохранение, выдача и удаление идут путями библиотеки. Перед сохранением сервер разбирает программу по набору компонентов из `contracts` и возвращает модели каждую ошибку со строкой. Открытое приложение зовёт `/api/apps/{appId}/...`: сервер проверяет, что смотрящий видит приложение, и выполняет операцию хранилища, функцию в песочнице или читающий MCP-инструмент с правами смотрящего; каждый вызов пишется в аудит. Функцию и инструмент MCP чужого приложения сервер выполняет только после согласия смотрящего на текущую версию приложения: согласие хранится по смотрящему, приложению и версии, а новая версия требует его заново. Аргументы программы идут в ленту тем же потоком, что текст ответа.
+
+- **Does not change**: визуальный отчёт `present` и его схема `PresentArgsSchema`; инструмент `run_code` агента со всеми его пределами; карточки подтверждения инструментов записей `create_record`, `edit_record`, `delete_record`.
+- **Biggest risk**: модель класса Haiku пишет программу, которая проходит разбор, но рисует пустой экран из-за неверных имён полей в данных (PRD, Assumptions and Risks); разбор ловит только ошибки формы.
+- **Open questions**: none.
+
+### Key Decisions
+
+#### KD-1: Приложение — запись библиотеки вида `app`, а сохраняют её инструменты сборки без карточки
+
+PRD требует, чтобы у приложения были версии, удаление, выдача и аудит записей библиотеки (PRD Constraints). Поэтому приложение — строка `agents` с `kind = app`, а версия `agent_versions` хранит программу и функции ([library-record.md](../../code-system/patterns/library-record.md)). Создание и правка идут через `LibrarySave`, как у остальных видов, и проверка программы — правило сохранения вида `app`: маршруты `/api/library` и инструменты сборки проходят одну проверку. Вид `app` не запускается, поэтому `StartableKindSchema` его исключает, и в старт, расписание, память, обучение и каталог чата приложение не попадает.
+
+Своя таблица повторила бы версии, выдачу и удаление библиотеки. `create_record` ждёт карточку подтверждения ([deep-agents design-agent-types.md](../deep-agents/design-agent-types.md), KD-3), а AC-01.1 требует готового приложения без шага Ани. Поэтому сборку делают два своих инструмента. `edit_app` проверяет владение правилом личной записи в `LibrarySave` и не применяет отказ `shared` из `chatScope`: владелец правит и приложение, выданное коллегам (AC-02.4, AC-12.1). Отказы обоих инструментов — причины инструментов записей (см. Contract Definitions). Чтение и поиск приложения по имени остаются у `list_records` и `read_record`.
+
+Удаляют приложение со страницы приложения или из списка «Мои приложения» (`uxrd.md` AB-03, AB-04, «Удаление») маршрутом библиотеки. Инструменты записей чата `edit_record` и `delete_record` считают приложение отсутствующей записью, а их карточки подтверждения не меняются.
+
+#### KD-2: Инструменты сборки — отложенные инструменты главного чата за `load_tools`
+
+AC-01.3 требует, чтобы описания инструментов сборки и набора компонентов не уходили в запрос, пока сотрудник не просит приложение. При этом просьба звучит обычными словами (AC-01.1, AC-12.1). `load_tools` уже откладывает инструменты MCP: каталог строк в его описании, полная схема со следующего шага после загрузки, загруженное читается из истории ([deferred-tools/design-agents.md](../deferred-tools/design-agents.md), KD-2–KD-5). Механизм расширен на инструменты, помеченные при регистрации отложенными: так помечены `create_app` и `edit_app`, а `load_tools` строится на шаге с инструментом MCP или отложенным.
+
+Метка сообщения из составителя ([message-mark.md](../../code-system/patterns/message-mark.md)) требует от Ани выбрать пункт меню и не срабатывает на обычную просьбу. Скилл через `read_skill` оставил бы инструменты сборки в каждом запросе, что нарушает AC-01.3.
+
+#### KD-3: Набор компонентов описан один раз в `contracts`, а сервер разбирает программу им через `@openuidev/lang-core`
+
+Программу читают две стороны: сервер — для описаний инструментов сборки и проверки при сохранении, веб — для отрисовки. Поэтому набор компонентов лежит в `@overture-os/contracts` как упорядоченный список: имя компонента, описание для модели и zod-схема свойств, порядок которых — порядок позиционных аргументов в программе. Корень программы — компонент `App`. Сервер строит из списка схему библиотеки для парсера `@openuidev/lang-core` и текст набора компонентов для описаний `create_app` и `edit_app`, веб строит из того же списка библиотеку `@openuidev/react-lang` со своими React-компонентами. Компоненты отображения — обёртки блоков `present` со свойствами его блоков ([generative-ui design.md](../generative-ui/design.md), KD-2), а поля ввода — обёртки полей формы `ask_user` ([chat-forms design.md](../chat-forms/design.md), KD-3).
+
+Сгенерированный файл спецификации из библиотеки веба был бы вторым источником, отстающим от кода. Отдельный пакет компонентов поменял бы правило «веб зависит только от `contracts` и `common`» ([README](../../code-system/README.md), Layer Map). `contracts` остаётся на zod; от `lang-core` зависят `apps/api` и `apps/web`.
+
+#### KD-4: Вызовы открытого приложения идут одним путём `/api/apps/{appId}/...` с правами смотрящего
+
+Открытое приложение не зовёт модель, а у вызова нет задачи агента. Каждый маршрут приложения сначала находит приложение, видимое смотрящему, тем же условием видимости, что библиотека ([ADR-0016](../../adr/ADR-0016-library-records-and-visibility.md)); невидимое, удалённое или не приложение отвечает как отсутствующая запись (AC-06.2, AC-03.6). Затем маршрут зовёт одну из трёх операций пакета `agents`: хранилище приложения, функцию в песочнице или `McpApps` — тот же мост, которым виджет MCP App читает свой сервер ([chat-forms design.md](../chat-forms/design.md), KD-6). `McpApps` проверяет право смотрящего через `AccessGate` и отказывает изменяющему инструменту и инструменту без пометки на каждом вызове. Источник вызова (`McpApps`) становится данными: виджет беседы или приложение, и от источника зависит только запись аудита.
+
+Маршрут виджета `POST /api/agents/:agentId/mcp-apps` привязан к задаче агента, которой у приложения нет. Вызов через агента тратил бы токены, что PRD исключает (Won't Have). Второй мост к MCP дал бы два места проверки прав, где смотрящий может получить больше выданного (PRD Assumptions and Risks).
+
+#### KD-5: Функция приложения идёт в той же песочнице через свой исполнитель, ограниченная только временем и памятью
+
+Функцию запускает приложение, а не модель, поэтому путь `run_code` с его `ToolCaller`, шагом и записью `code_calls` ей не подходит. Пакет `agents` запускает функцию своим исполнителем `createCodeRunner`, без предела одновременных запусков. Время и память запуска берутся из настроек песочницы `code-execution` (PRD Constraints). Предел размера итога и все байтовые бюджеты протокола исполнителя — кадры, аргументы вызовов, данные скрипту — для запуска приложения равны пределу памяти. Поэтому `RunLimits` несёт эти бюджеты на каждый запуск, а не константы; `run_code` передаёт прежние значения. Вызовы инструментов изнутри функции не считаются, а предел на сотрудника у этого пути отсутствует (AC-05.5).
+
+Снять пределы для всех запусков значило бы поменять `code-execution` без требования; отдельный исполнитель без песочницы нарушил бы PRD Constraints.
+
+#### KD-6: Хранилище приложения — таблица `app_records`, одна строка на запись коллекции
+
+Запись хранилища — объект JSON в строке с id приложения и именем коллекции. Коллекции не объявляются: первая запись создаёт коллекцию. Все смотрящие читают и пишут одни и те же строки (PRD Terms, «Хранилище приложения»). Удалённое приложение скрывает свои записи отметкой удаления строки `agents`, а внешний ключ с каскадом оставлен для будущей очистки. Правка программы записи не трогает (AC-02.2, PRD Won't Have).
+
+#### KD-7: Аргументы вызова инструмента идут в ленту живыми частями `tool_args`
+
+AC-08.1 требует рисовать экран, пока модель пишет программу, а программа — аргумент вызова. Клиент модели уже получает части аргументов и сейчас только отмечает время. Теперь он передаёт их тому же получателю, что части текста, и `DeltaPublisher` публикует их событием `delta` вида `tool_args` с id вызова и именем инструмента. Части идут для каждого вызова любого инструмента: веб сам выбирает, какие рисовать, и флажка «показывать аргументы» у инструмента нет. Части живут только в потоке; после записи ответа модели веб читает аргументы из истории, как сейчас.
+
+Отдельный вид события SSE дублировал бы окно склейки, деление по 7900 байтам и восстановление по истории; разбор неполного JSON на сервере повторил бы то, что веб и так делает при сборке частей.
+
+#### KD-8: Согласие смотрящего на чужое приложение — строка `app_consents` по смотрящему, приложению и версии, проверка в `AppsService`
+
+PRD требует, чтобы сервер не выполнял вызовы чужого приложения с правами смотрящего без согласия на текущую версию (FR-13). Согласие — строка таблицы `app_consents` с ключом из id смотрящего, id приложения и номера версии. Новая версия — новый ключ, поэтому согласие на версию 3 версию 4 не покрывает (AC-13.3). Проверка стоит в `AppsService` сразу после `visibleApp` в `callFunction` и `callTool` — единственных вызовах, которые идут с правами смотрящего; владелец приложения проходит без строки (AC-13.4). Маршруты коллекций согласия не требуют: хранилище не берёт прав смотрящего, а предупреждение о записи в общее хранилище показывает экран согласия (FR-14). Без согласия вызов отвечает 403 `APP_CONSENT_REQUIRED` и пишет одну запись аудита `access_denied` с причиной `no_consent` (AC-13.1). Новый код ошибки, а не причина `MCP_APP_REFUSED`: отказ функции не называет инструмента, а веб показывает экран согласия по этому коду отдельно от отказа прав.
+
+Согласие даёт `POST /api/apps/:appId/consent` с версией, которую смотрящий видел. Версия, не совпавшая с действующей, отвечает 409 `RECORD_VERSION_CONFLICT`: смотрящий не соглашается на версию, которой не читал. Состояние согласия веб читает маршрутом `GET /api/apps/:appId/consent`, а не полем чтения библиотеки: деталь записи общая для всех видов и ответов записи, а согласие относится к смотрящему и только к приложениям.
+
+Искали готовое хранилище согласия. Столбец `granted_tools` беседы ключуется корнем беседы и парой инструмента и не знает приложения и версии; `access_grants` — права администратора на сервер, инструмент и модель, а не выбор смотрящего. Ни одно не подходит, поэтому таблица новая.
+
+## Part
+
+- **Prerequisite ADRs**: [ADR-0011](../../adr/ADR-0011-code-runner-quickjs-process.md), [ADR-0012](../../adr/ADR-0012-closed-api-and-server-issued-employee-id.md), [ADR-0014](../../adr/ADR-0014-mcp-registry-owned-by-agents.md), [ADR-0015](../../adr/ADR-0015-access-gate-and-model-catalogue.md), [ADR-0016](../../adr/ADR-0016-library-records-and-visibility.md), [ADR-0022](../../adr/ADR-0022-one-database-and-nestjs-modules.md), [ADR-0024](../../adr/ADR-0024-every-reference-is-a-foreign-key.md)
+
+**Constraints**
+
+- Часть `web` строится только по `contracts` и Contract Definitions ниже.
+- Установка не запускает телеметрию `@openuidev/lang-core`: pnpm 10 не выполняет его скрипт установки, а пакет вносится в `ignoredBuiltDependencies` рядом с `sharp`.
+
+## Building-block Inventory
+
+Follows the [code system](../../code-system/README.md).
+
+| Building block | Pattern | Status | Note |
+|---|---|---|---|
+| Вид записи `app` и его содержимое | [library-record.md](../../code-system/patterns/library-record.md) | extended | новое значение `RecordKindSchema`, схема содержимого, правило сохранения |
+| Версии приложения | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | reused | сохранение — `createVersion` и `activateVersion` в `LibrarySave` |
+| `create_app`, `edit_app` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | new | внешние инструменты `apps/api`, регистрация в `onModuleInit`; `create_record` не подходит — ждёт карточку (KD-1) |
+| `load_tools` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | каталог и загрузка отложенных инструментов не только MCP (KD-2) |
+| Проверка программы | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция над программой и набором компонентов; искали среди правил сохранения библиотеки — разбора программы там нет |
+| Модуль маршрутов приложений в `apps/api` | [port-module-split.md](../../code-system/patterns/port-module-split.md), [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | модуль маршрутов: импортирует `AgentsModule` и `LibraryModule`, портов не даёт |
+| Запуск функции (`agents`, папка `apps/`) | — | new | искали `run_code` (`createCodeRun`): он требует `ToolCaller`, шаг и ключ `code_calls`, которых у вызова приложения нет (KD-5) |
+| Хранилище приложения (`agents`, папка `apps/`) | — | new | искали память агента, блокнот, версии записей: ни одно не даёт общих изменяемых записей (KD-6) |
+| `AppRecordsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | одна таблица — один репозиторий в `REPOSITORIES` |
+| Согласие смотрящего, `AppConsentsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | искали `conversations.granted_tools` (ключ — корень беседы и пара инструмента) и `access_grants` (права администратора на сервер, инструмент, модель): ни одно не хранит выбор смотрящего по приложению и версии (KD-8); один репозиторий в `REPOSITORIES` |
+| Проверка согласия и маршрут `/consent` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | `AppsService` и `AppsController`: проверка в `callFunction` и `callTool` после `visibleApp`, свой код ошибки в `API_ERRORS` (KD-8) |
+| Набор компонентов в `contracts` | — | new | искали `PresentArgsSchema` и схему формы: они остаются формой свойств компонентов, но не дают имён, описаний и порядка аргументов (KD-3) |
+| Ответ `McpApps` → HTTP | — | extended | одна функция в `apps/api` для маршрута виджета и маршрутов приложения (`mcpAppToolResult`) |
+| Логи всех вызовов | [logging.md](../../code-system/patterns/logging.md) | reused | — |
+
+## Acceptance Criteria
+
+### FR-01: Сборка в беседе
+
+- До первого `load_tools` с `create_app` или `edit_app` в беседе запрос к модели несёт из инструментов сборки только строки каталога `load_tools` для `create_app` и `edit_app`, каждая с именем инструмента и первой строкой его описания; описание набора компонентов идёт только в описаниях `create_app` и `edit_app`, чтобы правка из другой беседы знала имена компонентов и порядок аргументов (DC-1).
+- Программа с ошибкой не сохраняется: вызов заканчивается отказом `invalid_arguments`, а текст результата называет каждую ошибку — имя строки программы, код ошибки и сообщение. Ошибки разбора, оставшиеся неразрешёнными ссылки, отсутствие `App` в корне и имя вызова, которое не является операцией хранилища, функцией этой версии или именем инструмента MCP, — все ошибки (AC-01.2, DC-2).
+- Успешный вызов возвращает в результате id приложения и номер версии в поле `app` (DC-3).
+- `create_app` требует непустое описание приложения: оно становится описанием записи библиотеки, которое показывает список (`uxrd.md` AB-03, DC-4).
+
+### FR-02: Правка в беседе
+
+- `edit_app` сливает изменённые строки программы с действующей версией по именам строк; строка `имя = null` удаляет строку, а строки, до которых корень больше не дотягивается, отбрасываются. Функция с тем же именем заменяет прежнюю, а названные в списке удаления удаляются (AC-02.1, DC-5).
+- `edit_app` сотрудника, который видит приложение, но не владеет им, заканчивается отказом `read_only`, и версия не создаётся; владелец правит и приложение, выданное коллегам (AC-02.4, DC-6).
+
+### FR-03: Хранилище приложения
+
+- Список коллекции отбирает записи по равенству полей и сортирует по одному полю в заданном направлении; без сортировки записи идут по времени создания (AC-03.2, DC-7).
+- Поля `id`, `createdAt` и `updatedAt` в данных записи задаёт сервер; запись, которая их передаёт, отклоняется (DC-8).
+- Вызов хранилища не несёт id приложения: оно берётся из адреса маршрута или из запуска функции. Поэтому приложение Б не называет коллекцию дашборда Ани: одноимённая коллекция — своя, а аргумент вне схемы вызова отклоняется 400 `VALIDATION_FAILED` (AC-03.5, AC-05.3, DC-9).
+
+### FR-04: Данные внешних систем по правам смотрящего
+
+- Отказ правами или изменяющему инструменту отвечает 409 `MCP_APP_REFUSED` с причиной `no_access` или `not_read_only` и именем инструмента — так блок отличает отказ от пустых данных и называет инструмент (AC-04.2, AC-04.3, DC-10).
+
+### FR-05: Функции приложения
+
+- Функция получает параметры адреса глобальной переменной `input`: значение, которое читается как JSON, приходит разобранным, остальное — строкой (DC-11).
+- Остановка по времени или памяти и ошибка скрипта отвечают 422 `APP_FUNCTION_FAILED` с причиной, текстом ошибки скрипта и пределом времени запуска в секундах (AC-05.4, DC-12).
+- Функция, которая упала после отказа своему вызову MCP, отвечает так же, как прямой запрос к этому инструменту: 409 `MCP_APP_REFUSED` с причиной и именем первого отклонённого инструмента. Функция, которая обработала отказ и вернула значение, отвечает своим значением (AC-05.2, DC-13).
+
+### FR-06: Общий доступ
+
+- Каждый маршрут `/api/apps/{appId}/...` отвечает 404 `RECORD_NOT_FOUND` и пишет запись аудита `access_denied`, если смотрящий не видит приложение, оно удалено или id принадлежит записи другого вида (AC-06.2, AC-06.3, AC-03.6, DC-14).
+
+### FR-13: Согласие на чужое приложение
+
+- Вызов функции и вызов инструмента MCP приложения, которым владеет не смотрящий, без согласия на действующую версию отвечает 403 `APP_CONSENT_REQUIRED`: функция и инструмент не выполнены, запись аудита `access_denied` с причиной `no_consent` одна на вызов (AC-13.1, AC-13.5, DC-15).
+- Согласие на версию 3 не покрывает версию 4: после сохранения новой версии вызовы отвечают так же, пока смотрящий не даст согласие на неё (AC-13.3, DC-15).
+- Владелец вызывает функцию и инструмент без согласия; смотрящий с согласием на действующую версию — по правилам FR-04 и FR-05 без повторного запроса (AC-13.2, AC-13.4, DC-15).
+- Согласие на версию, которая не действующая, не сохраняется: ответ 409 `RECORD_VERSION_CONFLICT` (DC-16).
+
+## Design
+
+### Architecture (C1–C4)
+
+#### C2 · Containers
+
+```mermaid
+---
+title: "C2 · Containers — приложение открыто"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  flowchart:
+    curve: step
+  themeCSS: |
+    @keyframes litr_c2app{0%,15%{stroke:#1d4ed8;stroke-width:6px}16.67%,100%{stroke:#9ec1f7;stroke-width:2px}}
+---
+flowchart LR
+    entry(["▶ Борис открывает дашборд"])
+    subgraph os["Overture OS"]
+        web["1 · apps/web<br/>приложение во вкладке"]
+        api["2 · apps/api<br/>вызовы приложения и сборка"]
+        exec["3 · исполнитель кода<br/>QuickJS на запуск"]
+        pg[("Postgres<br/>записи, версии, хранилище, согласия")]
+    end
+    mcp(["MCP логов"])
+    llm(["провайдер модели"])
+    entry --> web
+    web e1@-->|"вызов приложения"| api
+    api e2@-->|"функция"| exec
+    exec e3@-->|"callTool"| api
+    api e4@-->|"читающий вызов"| mcp
+    mcp e5@-->|"результат"| api
+    api e6@-->|"данные"| web
+    api -->|"версия, записи, аудит"| pg
+    api -->|"сборка в ходе чата"| llm
+    classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
+    classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
+    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
+    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_c2app 7.2s linear 0s infinite
+    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_c2app 7.2s linear 1.2s infinite
+    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_c2app 7.2s linear 2.4s infinite
+    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_c2app 7.2s linear 3.6s infinite
+    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_c2app 7.2s linear 4.8s infinite
+    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_c2app 7.2s linear 6s infinite
+    class entry entry
+    class api,exec,pg changed
+    class web,mcp,llm unchanged
+    class e1 r1
+    class e2 r2
+    class e3 r3
+    class e4 r4
+    class e5 r5
+    class e6 r6
+```
+
+Исполнитель кода меняется только бюджетами запуска (KD-5); в Postgres появляются вид `app` и таблицы `app_records` и `app_consents`.
+
+#### C3 · Components: api
+
+**api — сборка приложения**
+
+```mermaid
+---
+title: "C3 · Components — api, сборка приложения"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  flowchart:
+    curve: step
+  themeCSS: |
+    @keyframes lit_c3build{0%,18%{stroke:#991b1b;stroke-width:6px}20%,100%{stroke:#f4a5a5;stroke-width:2px}}
+    @keyframes litr_c3build{0%,18%{stroke:#1d4ed8;stroke-width:6px}20%,100%{stroke:#9ec1f7;stroke-width:2px}}
+---
+flowchart TB
+    entry(["▶ Аня просит дашборд"])
+    subgraph apiBox["apps/api и packages/agents"]
+        chat["1 · ChatAgent<br/>шаг модели"]
+        load["load_tools<br/>каталог отложенных"]
+        build["2 · create_app, edit_app<br/>инструменты сборки"]
+        check["3 · проверка программы<br/>lang-core"]
+        save["4 · LibrarySave<br/>версия записи"]
+        delta["DeltaPublisher<br/>части tool_args"]
+    end
+    spec["набор компонентов<br/>contracts"]
+    pg[("Postgres<br/>agents, agent_versions")]
+    entry --> chat
+    chat e1@-->|"вызов"| build
+    build e2@-->|"программа"| check
+    check e3@-->|"верная программа"| save
+    save e4@-->|"запись и версия"| pg
+    build e5@-->|"итог или ошибки"| chat
+    chat -.->|"загрузка"| load
+    chat -->|"поток аргументов"| delta
+    spec --> check
+    spec -->|"описание"| build
+    classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
+    classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
+    classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
+    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
+    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 6s linear 0s infinite
+    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 6s linear 1.2s infinite
+    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 6s linear 2.4s infinite
+    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 6s linear 3.6s infinite
+    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3build 6s linear 4.8s infinite
+    class entry entry
+    class chat,load,save,delta,pg changed
+    class build,check,spec new
+    class e1 w1
+    class e2 w2
+    class e3 w3
+    class e4 w4
+    class e5 r1
+```
+
+`ChatAgent` называет `create_app` и `edit_app` в объявлении; модуль приложений `apps/api` регистрирует их отложенными, и схемы доходят до модели после `load_tools` (KD-2). Инструменты работают в коммите шага (`in_commit`), как инструменты записей чата: `LibrarySave` пишет запись, версию и аудит `library_*` в точке сохранения внутри транзакции коммита.
+
+**api — вызов открытого приложения**
+
+```mermaid
+---
+title: "C3 · Components — api, вызов приложения"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  flowchart:
+    curve: step
+  themeCSS: |
+    @keyframes litr_c3call{0%,10%{stroke:#1d4ed8;stroke-width:6px}11.11%,100%{stroke:#9ec1f7;stroke-width:2px}}
+---
+flowchart TB
+    entry(["▶ запрос /api/apps/appId/..."])
+    subgraph apiBox["apps/api и packages/agents"]
+        ctrl["1 · маршруты приложений<br/>защита и сигнал ухода"]
+        svc["2 · сервис приложений<br/>видимое приложение, вызовы"]
+        lib["LibraryRecords<br/>условие видимости"]
+        calls["3 · запуск функции<br/>мост callTool"]
+        store["хранилище приложения<br/>операции и аудит"]
+        mcpApps["4 · McpApps<br/>права смотрящего"]
+    end
+    exec["исполнитель кода"]
+    pg[("Postgres<br/>app_records, app_consents, audit_events")]
+    mcp(["MCP логов"])
+    entry --> ctrl
+    ctrl e1@-->|"вызов"| svc
+    svc e2@-->|"функция и input"| calls
+    calls e3@-->|"скрипт"| exec
+    exec e4@-->|"callTool"| calls
+    calls e5@-->|"имя mcp__"| mcpApps
+    mcpApps e6@-->|"читающий вызов"| mcp
+    mcp e7@-->|"результат"| mcpApps
+    mcpApps e8@-->|"результат"| calls
+    calls e9@-->|"итог функции"| svc
+    svc -->|"видит ли"| lib
+    calls -->|"имя store_"| store
+    ctrl -->|"коллекции"| store
+    svc -->|"прямой вызов mcp__"| mcpApps
+    store --> pg
+    mcpApps -->|"аудит"| pg
+    calls -->|"аудит функции"| pg
+    svc -->|"согласие, аудит отказа"| pg
+    classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
+    classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
+    classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
+    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
+    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 0s infinite
+    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 1.2s infinite
+    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 2.4s infinite
+    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 3.6s infinite
+    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 4.8s infinite
+    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 6s infinite
+    classDef r7 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 7.2s infinite
+    classDef r8 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 8.4s infinite
+    classDef r9 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3call 10.8s linear 9.6s infinite
+    class entry entry
+    class ctrl,svc,calls,store new
+    class mcpApps,exec,pg changed
+    class lib,mcp unchanged
+    class e1 r1
+    class e2 r2
+    class e3 r3
+    class e4 r4
+    class e5 r5
+    class e6 r6
+    class e7 r7
+    class e8 r8
+    class e9 r9
+```
+
+`AppsService` в `apps/api` находит приложение через `LibraryRecords`, читает действующую версию один раз, у чужого приложения проверяет согласие смотрящего на эту версию (KD-8) и исполняет вызов функции или инструмента MCP: возвращает значение или бросает HTTP-ошибку. Контроллер только отклоняет межсайтовый запрос, строит сигнал ухода клиента и зовёт сервис; маршруты коллекций после `visibleApp` зовут `AppStore` сами. Пакет `agents` получает id приложения, смотрящего и функцию и прав на приложение не проверяет. Хранилище и запуск функции живут в папке `apps/` пакета `agents`: только он зависит от исполнителя кода ([README](../../code-system/README.md), Module Boundaries).
+
+### Runtime Flows
+
+#### Flow 1: Сборка приложения
+
+**Starts when:** Аня просит в беседе дашборд, а модель уже загрузила `create_app` через `load_tools`, for AC-01.1, AC-01.2, AC-08.1
+
+```mermaid
+---
+title: "Сборка приложения"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_f1{0%,12.86%{stroke:#991b1b;stroke-width:6px}14.29%,100%{stroke:#37474f;stroke-width:2px}}
+    @keyframes litr_f1{0%,12.86%{stroke:#1d4ed8;stroke-width:6px}14.29%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_f1 8.4s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:litr_f1 8.4s linear 1.2s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_f1 8.4s linear 2.4s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:litr_f1 8.4s linear 3.6s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_f1 8.4s linear 4.8s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:litr_f1 8.4s linear 6s infinite}
+    .messageLine0[data-id='i10'],.messageLine1[data-id='i10']{animation:litr_f1 8.4s linear 7.2s infinite}
+---
+sequenceDiagram
+    participant Web as apps/web
+    box Overture OS
+        participant Chat as ChatAgent
+        participant Build as create_app
+        participant DB@{ "type": "database" } as Postgres
+    end
+    Web->>Chat: просьба о дашборде
+    Chat-->>Web: части tool_args, программа по мере написания
+    Chat->>Build: create_app, программа и функции
+    alt программа с ошибками
+        Build-->>Chat: отказ invalid_arguments, ошибки по строкам
+    else программа верна
+        Build->>DB: запись app и версия 1
+        Note over Build,DB: agents, agent_versions, audit library_create
+        Build-->>Chat: success, app с id и версией
+    end
+    Chat-->>Web: ответ и карточка приложения
+```
+
+После отказа модель исправляет программу и зовёт `create_app` снова в следующем шаге того же хода. Если верная программа так и не сохранена, приложения нет (при правке действующей остаётся прежняя версия, AC-02.3), а итог отказа виден в ленте как результат вызова. `edit_app` идёт тем же путём; перед проверкой он сливает строки с действующей версией, а не владельцу отвечает `read_only` до проверки программы (DC-6).
+
+#### Flow 2: Функция приложения с вызовом MCP
+
+**Starts when:** открытое приложение Бориса выполняет запрос данных к функции, for AC-05.1, AC-05.2, AC-04.2, AC-07.1, AC-07.2
+
+```mermaid
+---
+title: "Функция приложения с вызовом MCP"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_f2{0%,7.5%{stroke:#991b1b;stroke-width:6px}8.33%,100%{stroke:#37474f;stroke-width:2px}}
+    @keyframes litr_f2{0%,7.5%{stroke:#1d4ed8;stroke-width:6px}8.33%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:litr_f2 14.4s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:litr_f2 14.4s linear 1.2s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:litr_f2 14.4s linear 2.4s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:lit_f2 14.4s linear 3.6s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:litr_f2 14.4s linear 4.8s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:litr_f2 14.4s linear 6s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:litr_f2 14.4s linear 7.2s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:lit_f2 14.4s linear 8.4s infinite}
+    .messageLine0[data-id='i10'],.messageLine1[data-id='i10']{animation:litr_f2 14.4s linear 9.6s infinite}
+    .messageLine0[data-id='i12'],.messageLine1[data-id='i12']{animation:litr_f2 14.4s linear 10.8s infinite}
+    .messageLine0[data-id='i13'],.messageLine1[data-id='i13']{animation:lit_f2 14.4s linear 12s infinite}
+    .messageLine0[data-id='i14'],.messageLine1[data-id='i14']{animation:litr_f2 14.4s linear 13.2s infinite}
+---
+sequenceDiagram
+    participant Web as apps/web
+    box Overture OS
+        participant Api as apps/api
+        participant Run as исполнитель кода
+        participant DB@{ "type": "database" } as Postgres
+    end
+    participant Mcp as MCP логов
+    Web->>Api: GET /api/apps/appId/code/errorsByService
+    Api->>Run: функция и input
+    Run->>Api: callTool mcp__logs__search
+    alt нет права или инструмент изменяющий
+        Api->>DB: access_denied
+        Api-->>Run: ошибка refused
+    else право есть
+        Api->>Mcp: вызов с аккаунтом Бориса
+        Mcp-->>Api: записи лога
+        Api->>DB: app_tool_call
+        Api-->>Run: результат
+    end
+    Run-->>Api: итог функции
+    Api->>DB: app_function_call
+    Api-->>Web: value
+```
+
+Отказ внутри функции приходит в скрипт отвергнутым `callTool`; ответ маршрута после него — по DC-13. Прямой запрос к инструменту MCP идёт той же веткой `alt` без песочницы.
+
+#### Flow 3: Запись в хранилище из формы
+
+**Starts when:** Аня отправляет форму «Разбор», и программа выполняет изменение `store_create`, for AC-03.1, AC-03.4, AC-06.2
+
+```mermaid
+---
+title: "Запись в хранилище из формы"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_f3{0%,18%{stroke:#991b1b;stroke-width:6px}20%,100%{stroke:#37474f;stroke-width:2px}}
+    @keyframes litr_f3{0%,18%{stroke:#1d4ed8;stroke-width:6px}20%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_f3 6s linear 0s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_f3 6s linear 1.2s infinite}
+    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:litr_f3 6s linear 2.4s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:lit_f3 6s linear 3.6s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:litr_f3 6s linear 4.8s infinite}
+---
+sequenceDiagram
+    participant Web as apps/web
+    box Overture OS
+        participant Api as apps/api
+        participant DB@{ "type": "database" } as Postgres
+    end
+    Web->>Api: POST /api/apps/appId/collections/reviews
+    alt смотрящий не видит приложение
+        Api->>DB: access_denied
+        Api-->>Web: 404 RECORD_NOT_FOUND
+    else видит
+        Api->>DB: строка app_records
+        Note over Api,DB: audit app_store_call
+        Api-->>Web: запись с id и временем
+    end
+```
+
+Запись видна всем смотрящим при следующем чтении коллекции; для не видящего приложение отсутствует, как в библиотеке.
+
+#### Flow 4: Согласие на чужое приложение
+
+**Starts when:** Борис открывает дашборд Ани, for AC-13.1, AC-13.2, AC-13.3, AC-14.1, AC-14.2
+
+```mermaid
+---
+title: "Согласие на чужое приложение"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_f4{0%,9%{stroke:#991b1b;stroke-width:6px}10%,100%{stroke:#37474f;stroke-width:2px}}
+    @keyframes litr_f4{0%,9%{stroke:#1d4ed8;stroke-width:6px}10%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:litr_f4 12s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:litr_f4 12s linear 1.2s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:litr_f4 12s linear 2.4s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:lit_f4 12s linear 3.6s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:litr_f4 12s linear 4.8s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:lit_f4 12s linear 6s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:litr_f4 12s linear 7.2s infinite}
+    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:litr_f4 12s linear 8.4s infinite}
+    .messageLine0[data-id='i12'],.messageLine1[data-id='i12']{animation:litr_f4 12s linear 9.6s infinite}
+    .messageLine0[data-id='i13'],.messageLine1[data-id='i13']{animation:litr_f4 12s linear 10.8s infinite}
+---
+sequenceDiagram
+    participant Web as apps/web
+    box Overture OS
+        participant Api as apps/api
+        participant DB@{ "type": "database" } as Postgres
+    end
+    Web->>Api: GET /api/apps/appId/consent
+    Api->>DB: согласие Бориса на версию
+    Api-->>Web: version и consented false
+    Note over Web: экран согласия вместо дашборда
+    Web->>Api: POST /api/apps/appId/consent с version
+    alt версия не действующая
+        Api-->>Web: 409 RECORD_VERSION_CONFLICT
+    else версия действующая
+        Api->>DB: строка app_consents
+        Api-->>Web: version и consented true
+    end
+    Web->>Api: GET /api/apps/appId/code/errorsByService
+    Api->>DB: согласие Бориса на версию
+    Api-->>Web: значение функции
+```
+
+Без строки согласия тот же вызов функции или инструмента кончается 403 `APP_CONSENT_REQUIRED` и записью аудита `access_denied`; функция и сервер MCP его не получают (DC-15). Прямой запрос в обход экрана согласия отвечает так же (AC-13.5).
+
+### Contract Definitions
+
+Все схемы ниже лежат в `@overture-os/contracts`, в новом файле `conversations/apps.ts`; API и веб их не повторяют.
+
+**Маршруты открытого приложения.** Все стоят под `SessionGuard`, отвечают 401 без сессии вошедшего сотрудника (AC-05.6), 403 `ORIGIN_REJECTED` на межсайтовый запрос и 404 `RECORD_NOT_FOUND` с записью аудита `access_denied`, если смотрящий не видит приложение (DC-14).
+- **`GET /api/apps/:appId/consent`** — состояние согласия смотрящего на действующую версию. Возвращает `AppConsentState`: у владельца и у смотрящего с согласием `consented` равно `true`.
+- **`POST /api/apps/:appId/consent`** — сохраняет согласие смотрящего на версию из тела `{ version }`, то есть на ту, которую он видел. Возвращает `AppConsentState`. Повторное согласие на ту же версию — тот же ответ. Версия не действующая — 409 `RECORD_VERSION_CONFLICT` (DC-16). Владелец согласия не хранит и получает `consented` равное `true`.
+- **`GET /api/apps/:appId/code/:functionName`** — выполняет функцию действующей версии приложения. Параметры адреса становятся `input` функции по правилу `decodeAppCallParams` (DC-11). Возвращает `AppFunctionResult`. Чужое приложение без согласия смотрящего на действующую версию — 403 `APP_CONSENT_REQUIRED`, проверка идёт раньше поиска функции (DC-15). Нет функции с таким именем — 404 `APP_FUNCTION_NOT_FOUND`; функция остановлена или упала — 422 `AppFunctionFailedError`; упала после отказа своему вызову MCP — 409 `AppToolRefusedError` (DC-13).
+- **`GET /api/apps/:appId/tools/:tool`** — вызывает инструмент MCP с правами смотрящего; `tool` — имя вида `mcp__<сервер>__<инструмент>`, параметры адреса становятся аргументами по тому же правилу. Возвращает `McpAppToolResult` с замаскированными секретами. Ответ инструмента с `isError` приходит тем же результатом, и его текст — причина для блока. Чужое приложение без согласия — 403 `APP_CONSENT_REQUIRED`, проверка идёт раньше разбора имени (DC-15). Имя другого вида — 400 `VALIDATION_FAILED`; отказ правами или изменяющему инструменту — 409 `AppToolRefusedError`; сервер не ответил или у смотрящего нет аккаунта сервера — 502 `MCP_APP_FAILED` с `reason` `transport_failure` или `auth_required`.
+- **`GET /api/apps/:appId/collections/:collection`** — читает записи коллекции. Параметры: `where` — JSON-объект «поле — значение» для отбора по равенству, `orderBy` — поле сортировки, `order` — `asc` или `desc`, по умолчанию `asc`. Возвращает массив `AppStoreRecord`; пустая или несуществующая коллекция — пустой массив. Неверные параметры — 400 `VALIDATION_FAILED`.
+- **`POST /api/apps/:appId/collections/:collection`** — создаёт запись из тела `{ data }`, где `data` — объект JSON. Возвращает созданный `AppStoreRecord`. Данные с полями сервера — 400 `VALIDATION_FAILED` (DC-8).
+- **`PATCH /api/apps/:appId/collections/:collection/:recordId`** — меняет поля записи: поля тела `{ data }` заменяют одноимённые, остальные остаются. Возвращает запись после изменения. Записи нет в этой коллекции этого приложения — 404 `APP_RECORD_NOT_FOUND`.
+- **`DELETE /api/apps/:appId/collections/:collection/:recordId`** — удаляет запись, отвечает 204. Записи нет — 404 `APP_RECORD_NOT_FOUND`.
+
+**Маршруты библиотеки для приложения.** Список «Мои приложения», чтение приложения со страницы и вкладки, выдача и удаление — существующие маршруты библиотеки без новых полей: `GET /api/library` (записи вида `app` среди остальных, с автором), `GET /api/library/:id` (действующая версия с `AppContent`), `PUT /api/library/:id/audience`, `DELETE /api/library/:id`. `POST` и `PUT /api/library` для вида `app` проверяют программу так же, как инструменты сборки, и отвечают 422 `RECORD_REJECTED` с `reason` `program_invalid` и списком `problems`. `POST /api/library/:id/copy` для приложения отвечает 404 `RECORD_NOT_FOUND`, как для плагина.
+
+**Инструменты сборки.** Имена — `CREATE_APP_TOOL` (`create_app`) и `EDIT_APP_TOOL` (`edit_app`), схемы аргументов — в `contracts`, потому что веб читает аргументы из потока и истории. Описание каждого из двух инструментов несёт набор компонентов из `APP_COMPONENTS`: имена, описания и порядок аргументов (DC-1).
+
+- **`create_app`** — создаёт приложение Ани: аргументы `name`, `description` (обязательное непустое, DC-4), `program` и `functions`. Успех возвращает в `tool_result.app` id и версию. Отказы: `invalid_arguments` со списком ошибок программы; `name_taken`, если у Ани уже есть запись с этим именем.
+- **`edit_app`** — меняет приложение по `appId`: аргументы `patch` (только изменённые строки программы), `functions` (новые или заменяемые по имени), `removeFunctions` (имена), необязательные `name` и `description`. Успех — `tool_result.app` с новой версией. Отказы: `record_unavailable` для приложения, которого сотрудник не видит, и для id записи другого вида; `read_only` для не владельца — его даёт правило личной записи в `LibrarySave` раньше проверки программы; `name_taken` для занятого имени, в том числе системного (`system_name`); `version_conflict`, если приложение изменилось, пока модель правила его; `invalid_arguments` для ошибок программы.
+
+**Имена вызовов программы и функции.** Одни и те же имена принимают `Query` и `Mutation` в программе и `callTool` в функции:
+
+- `store_list` с аргументами `collection`, `where`, `orderBy`, `order` — как маршрут чтения коллекции;
+- `store_create` (`collection`, `data`), `store_update` (`collection`, `id`, `data`), `store_delete` (`collection`, `id`);
+- имя функции этой версии приложения — только в программе; функция не зовёт другие функции;
+- `mcp__<сервер>__<инструмент>` — читающий инструмент MCP, то же имя, под которым его знает главный чат.
+
+**Правило параметров адреса.** `encodeAppCallParams` (веб) и `decodeAppCallParams` (API) — пара чистых функций в `contracts`. Строка уходит как есть, остальные значения — их текстом JSON. На приёме значение, которое читается как JSON, разбирается, иначе остаётся строкой; повторённый параметр берёт последнее значение.
+
+**Событие `delta` вида `tool_args`.** `DeltaKindSchema` получает значение `tool_args`, а данные события `delta` становятся объединением по `kind`. Для `text` и `reasoning` всё остаётся как есть. Для `tool_args` событие несёт ещё `callId` и `tool`, а `offset` считается от начала текста аргументов этого вызова. Текст — сырые части JSON аргументов; веб собирает их и читает программу из неполного JSON.
+
+**`AppContent`** — содержимое версии вида `app`.
+
+- `program` — текст программы на OpenUI Lang, корень — компонент `App`.
+- `functions` — список функций; у каждой `name` (форма имени скрипта глубокого агента, уникально в версии), `description` (что функция принимает и возвращает) и `code` (форма кода скрипта).
+
+**`AppStoreRecord`** — запись хранилища, как её получают программа и функция.
+
+- `id`, `createdAt`, `updatedAt` — поля сервера;
+- остальные поля — данные записи как есть.
+
+**`AppConsentBody`** — тело `POST /api/apps/:appId/consent`: `version` — номер версии, которую видел смотрящий.
+
+**`AppConsentState`** — ответ маршрутов согласия: `version` — действующая версия приложения, `consented` — есть ли у смотрящего согласие на неё (у владельца всегда `true`).
+
+**`AppFunctionResult`** — `value`: значение, которое вернула функция, или `null`.
+
+**`tool_result.app`** — у записи результата вызова `create_app` и `edit_app` с успехом: `appId` и `version`; у других вызовов поля нет. Веб по нему открывает действующую версию приложения (AC-08.3).
+
+**Набор компонентов.** `APP_COMPONENTS` — упорядоченный список компонентов: имя, описание для модели и схема свойств; `APP_ROOT_COMPONENT` — `App`. Имена: `App` и `Section` — контейнеры с заголовком и детьми; `Text`, `Metrics`, `StatusList`, `Progress`, `Table`, `Chart`, `Timeline`, `Heatmap`, `Diagram` — блоки `present` со свойствами одноимённых блоков его схемы, в их порядке и без пределов статичного отчёта; `TextField`, `NumberField`, `DateField`, `Select`, `Checkbox` — поля формы `ask_user` со значением, связанным с переменной программы; `Form` — группа полей с кнопкой; `Button` — кнопка с действием; `RecordList` — список записей коллекции (ниже). Действие кнопки — шаги OpenUI: изменение, запуск запроса, смена переменной или сообщение в беседу (FR-10).
+
+`RecordList` — список записей коллекции (`uxrd.md` AB-07; [блок приложения](../../design-system/components/app-block.md), «Строка записи»). Свойства по порядку: `collection` — коллекция строк и записей контролов строки; `rows` — записи `AppStoreRecord`, обычно запрос `store_list`; `columns` — поля в порядке колонок, первое — имя строки; необязательное `check` — логическое поле отметки, переключение — `store_update` этого поля; необязательные `actions` — кнопки строки с подписью и действием `store_update` или `store_delete` (веб спрашивает подтверждение, `uxrd.md` MC-13). Id записи действию даёт строка, а не программа.
+
+**Error handling**
+
+- `RECORD_NOT_FOUND` — 404: приложение не видно смотрящему, удалено или id не приложения.
+- `APP_FUNCTION_NOT_FOUND` — 404: в действующей версии нет функции с этим именем.
+- `APP_FUNCTION_FAILED` — 422, тело `AppFunctionFailedError`: функция не вернула значение. `reason` — `timeout`, `memory`, `syntax`, `exception`, `result_not_json` или `crashed`; `text` — сообщение скрипта или `null`; `timeoutSeconds` — предел времени запуска. Остальные причины исполнителя кода маршрут сводит к этим: `result_too_large` отвечает `memory`, потому что предел итога равен пределу памяти (KD-5); `protocol`, `handler_failed`, `call_limit` и `busy` отвечают `crashed`: у запуска приложения нет счётчика вызовов и предела одновременных запусков. Запуск с причиной `aborted` — клиент ушёл — ответа не отправляет.
+- `APP_CONSENT_REQUIRED` — 403: смотрящий не давал согласия на действующую версию чужого приложения; тело — общее тело ошибки без полей. Веб показывает по нему экран согласия, а не отказ прав (KD-8).
+- `APP_RECORD_NOT_FOUND` — 404: записи с этим id нет в коллекции приложения.
+- `MCP_APP_REFUSED` — 409, тело `AppToolRefusedError`: `reason` `no_access` или `not_read_only` и `tool` — имя вызова `mcp__<сервер>__<инструмент>`.
+- `MCP_APP_FAILED` — 502: сервер MCP не ответил; `reason` — `transport_failure` или `auth_required`.
+
+Маршрут виджета `POST /api/agents/:agentId/mcp-apps` и маршруты приложения превращают ответ `McpApps` в HTTP одной функцией: отказ называет инструмент, 502 несёт причину в обоих.
+- `RECORD_REJECTED` с `reason` `program_invalid` — 422: программа не прошла проверку; `problems` — список ошибок с именем строки, кодом и сообщением.
+
+Блок приложения различает состояния по ответам: отказ — `MCP_APP_REFUSED`, предел — `APP_FUNCTION_FAILED` с `timeout` или `memory`, ошибка — остальные коды, пусто — успешный пустой ответ. Отказа «другое приложение» нет: по DC-9 запрос не называет коллекцию другого приложения.
+
+**Записи аудита.** Новые члены `AuditRecord` пакета `agents`; таблица `audit_events` не меняется.
+
+- `app_store_call` — `objectType` `app`, `objectId` `<appId>/<операция>`, `outcome` `success` или `failed`.
+- `app_function_call` — `objectType` `app`, `objectId` `<appId>/<функция>`, `outcome` `success` или `failed`, `reason` — причина остановки исполнителя; у функции, вернувшей значение, поля нет, а у значения не в JSON — `protocol`.
+- `app_tool_call` — `objectType` `app`, `objectId` `<appId>/<сервер>/<инструмент>`, `outcome` как у `mcp_app_tool_call`, `after` — аргументы вызова, замаскированные `MASK_SECRETS`.
+- `access_denied` от приложения — `objectType` `app`, `outcome` `rejected`. На отказ вызову MCP: `objectId` `<appId>/<сервер>/<инструмент>`, `reason` `no_access` или `not_read_only`, `after` — аргументы под `MASK_SECRETS`. На каждый ответ 404 `RECORD_NOT_FOUND`: `objectId` `<appId>`, `reason` `not_found`. На каждый ответ 403 `APP_CONSENT_REQUIRED`: `objectId` `<appId>`, `reason` `no_consent`.
+
+### Data Model
+
+```mermaid
+---
+title: "Хранение приложения"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+---
+erDiagram
+    agents ||--o{ agent_versions : "версии"
+    agents ||--o{ agent_shares : "держатели"
+    agents ||--o{ app_records : "хранилище"
+    agents ||--o{ app_consents : "согласия"
+    identity_users ||--o{ app_consents : "смотрящий"
+```
+
+- **`agents`** — строка приложения с `kind = app`; проверка вида в базе строится из `RecordKindSchema` и получает значение `app`.
+- **`agent_versions`** — неизменные версии с `AppContent`; смотрящий открывает активную.
+- **`app_records`** — запись хранилища: id, ссылка на приложение (внешний ключ с каскадом), имя коллекции, данные JSON, время создания и изменения. Индекс по приложению и коллекции держит чтение коллекции в бюджете NFR-03.
+
+- **`app_consents`** — согласие смотрящего: ключ из id смотрящего, id приложения и номера версии, время создания. Внешние ключи на смотрящего и на приложение с каскадом (ADR-0024); отдельного id и индекса нет, ключ покрывает проверку. Строки только добавляются: согласие не отзывается и не истекает.
+
+Схема меняется одной перегенерацией `0000_schema.sql`.
+
+## Security Considerations
+
+- **Authentication & Authorization**: каждый маршрут приложения — под `SessionGuard`, смотрящий берётся только из `req.user`, межсайтовый запрос отклоняет `refuseCrossSite`. Видимость приложения решает одно условие библиотеки, право на инструмент MCP — `AccessGate` в `McpApps` на каждом вызове, в том числе изнутри функции. Изменяющий инструмент и инструмент без пометки отклоняются до запроса к серверу. Менять приложение может только владелец: правило личной записи в `LibrarySave`. Функция и инструмент MCP чужого приложения не выполняются без согласия смотрящего на действующую версию: проверка стоит на сервере, а не в вебе, поэтому прямой запрос в обход экрана согласия отклоняется так же (KD-8). Согласие даёт только сам смотрящий из своей сессии, и оно не передаётся другому.
+- **Input Validation**: тела и параметры проверяются схемами `contracts`, программа — разбором по набору компонентов. Функция выполняется только в песочнице без сети и файлов ([ADR-0011](../../adr/ADR-0011-code-runner-quickjs-process.md)); она видит только `input` и `callTool`.
+- **Sensitive Data Handling**: результаты MCP маскируются так же, как у виджета. В лог и аудит идут id приложения, смотрящего и вызова, имена функции, коллекции, операции и инструмента, исход и длительность. Данные записей, результаты и код функции в лог и аудит не идут. Код функций виден каждому, кому выдано приложение, как содержимое любой выданной записи.
+
+## Risks and Mitigation
+
+- **Разбор пропускает программу, которая рисует пустой экран** — средний, вероятный для модели класса Haiku. Модель видит реальный вывод инструментов в том же ходе до записи программы, а проверка имён вызовов ловит опечатку в имени; качество проверяет ручной прогон PRD Success Criteria.
+- **Изменение свойств компонента ломает сохранённые программы** — высокий, если свойства переставить. Инвариант: свойства компонента только добавляются в конец, а новое обязательное свойство получает значение по умолчанию.
+- **Предположения о `lang-core`** — средний. Разбор по схеме библиотеки, список ошибок с кодом и строкой и слияние строк подтверждены документацией пакета ([lang-core README](https://github.com/thesysdev/openui/blob/main/packages/lang-core/README.md), [system prompts](https://github.com/thesysdev/openui/blob/main/docs/content/docs/openui-lang/system-prompts.mdx)). Сборка схемы библиотеки из `contracts` без React и разбор детей и действий проверяются на установленной версии; без нейтральной сборки API строит схему экспортом JSON Schema из тех же zod-схем.
+- **Имя инструмента в частях аргументов** — низкий. KD-7 предполагает, что поток Mastra называет инструмент вместе с частями аргументов; проверяется на установленной версии.
+- **Описание набора компонентов повторяется в истории** — низкий: оно стоит в описаниях обоих инструментов, а результат `load_tools` повторяет описание загруженного; при двух загруженных набор попадает в историю дважды.
+
+## Update History
+
+| Version | Date | Change |
+|---------|------|--------|
+| 1.0 | 2026-12-13 | Initial version |
+| 1.1 | 2026-12-13 | Отказы `create_app` и `edit_app` — причины инструментов записей; владелец правит выданное приложение; аргументы вызовов MCP в аудите; `access_denied` на невидимое приложение; причины исполнителя в `APP_FUNCTION_FAILED`; компонент `RecordList`; рёбра C3 |
+| 1.2 | 2026-12-13 | Набор компонентов в описаниях `create_app` и `edit_app`; действия `RecordList` — `store_update` и `store_delete`; рёбра аудита функции и отказа в C3; форматирование Contract Definitions; статус approved |
+| 1.3 | 2026-12-13 | Приведён к построенному: удаление приложения — маршрутом библиотеки, `edit_record` и `delete_record` не видят приложение; отказы `edit_app` `version_conflict` и `name_taken` для системного имени; `call_limit` и `busy` в `crashed`; `reason` аудита функции; общий ответ MCP → HTTP для виджета и приложения; логика маршрутов в `AppsService` |
+| 1.4 | 2026-12-13 | Согласие смотрящего на чужое приложение по версии (PRD FR-13): KD-8, таблица `app_consents`, маршруты `/consent`, код `APP_CONSENT_REQUIRED`, причина аудита `no_consent`, Flow 4 |

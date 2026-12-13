@@ -1,6 +1,7 @@
 import enAccount from './translations/en/account.json';
 import enAdmin from './translations/en/admin.json';
 import enAgents from './translations/en/agents.json';
+import enApps from './translations/en/apps.json';
 import enAnnounce from './translations/en/announce.json';
 import enChat from './translations/en/chat.json';
 import enCommon from './translations/en/common.json';
@@ -17,6 +18,7 @@ import enTracker from './translations/en/tracker.json';
 import ruAccount from './translations/ru/account.json';
 import ruAdmin from './translations/ru/admin.json';
 import ruAgents from './translations/ru/agents.json';
+import ruApps from './translations/ru/apps.json';
 import ruAnnounce from './translations/ru/announce.json';
 import ruChat from './translations/ru/chat.json';
 import ruCommon from './translations/ru/common.json';
@@ -41,6 +43,7 @@ const en = {
   account: enAccount,
   admin: enAdmin,
   agents: enAgents,
+  apps: enApps,
   announce: enAnnounce,
   chat: enChat,
   common: enCommon,
@@ -95,6 +98,7 @@ const ru: Messages = {
   account: ruAccount,
   admin: ruAdmin,
   agents: ruAgents,
+  apps: ruApps,
   announce: ruAnnounce,
   chat: ruChat,
   common: ruCommon,

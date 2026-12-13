@@ -3,9 +3,12 @@ import { z } from 'zod';
 import type { HistoryEntry } from '../session/history-entries';
 import { descriptionLine } from '../start/chat-listing';
 import type { OutsideAgentTool } from './tool';
-import type { McpSessionTool } from './tool-registry';
+import { isMcp, type SessionTool } from './tool-registry';
 
-/** The own tool that loads the schemas of the step's MCP tools (deferred-tools design-agents.md, KD-2). */
+/**
+ * The own tool that loads the schemas of the step's deferred tools: its MCP tools and the tools registered as
+ * `deferred`.
+ */
 export const LOAD_TOOLS_TOOL = 'load_tools';
 
 /** Arguments of `load_tools` (DD §Contract Definitions «`load_tools`»). */
@@ -24,8 +27,8 @@ const LOAD_RULE = [
   'Tools you may load, by name:',
 ].join('\n');
 
-/** A catalogue line (KD-5): the tool's name and the first line of its server's description, the name alone without one. */
-function catalogueLine(tool: McpSessionTool): string {
+/** A catalogue line: the tool's name and the first line of its description, the name alone without one. */
+function catalogueLine(tool: SessionTool): string {
   const firstLine = descriptionLine(
     tool.description.split('\n').find((line) => line.trim() !== '') ?? '',
   );
@@ -36,40 +39,55 @@ function catalogueLine(tool: McpSessionTool): string {
 /**
  * The catalogue's lines (mcp-source-notes KD-3): before the first tool of a server with a note, the line
  * `Server <name> — <note>`, the note on one line; the registry gives a server's tools together. A server
- * without a note adds nothing.
+ * without a note, and a tool of no server, add nothing.
  */
-function catalogueLines(mcpTools: readonly McpSessionTool[]): string[] {
-  return mcpTools.flatMap((tool, index) => {
+function catalogueLines(deferredTools: readonly SessionTool[]): string[] {
+  return deferredTools.flatMap((tool, index) => {
+    if (!isMcp(tool)) return [catalogueLine(tool)];
     const note = descriptionLine(tool.serverNote);
-    const firstOfServer = mcpTools[index - 1]?.mcp.server !== tool.mcp.server;
+    const previous = deferredTools[index - 1];
+    const firstOfServer =
+      previous === undefined ||
+      !isMcp(previous) ||
+      previous.mcp.server !== tool.mcp.server;
     return firstOfServer && note !== ''
       ? [`Server ${tool.mcp.server} — ${note}`, catalogueLine(tool)]
       : [catalogueLine(tool)];
   });
 }
 
+/** The JSON Schema of a tool's arguments: an MCP tool's as its server gave it, a zod schema as the model receives it. */
+function argumentsSchema(tool: SessionTool): unknown {
+  return isMcp(tool)
+    ? tool.inputSchema
+    : z.toJSONSchema(tool.inputSchema, {
+        io: 'input',
+        unrepresentable: 'any',
+      });
+}
+
 /** A loaded tool as the result reads it: its name, its description and its argument schema, as the model is shown them. */
-function toolReading(tool: McpSessionTool): string {
+function toolReading(tool: SessionTool): string {
   return [
     `Tool ${tool.name}`,
     tool.description,
-    `Arguments (JSON Schema): ${JSON.stringify(tool.inputSchema)}`,
+    `Arguments (JSON Schema): ${JSON.stringify(argumentsSchema(tool))}`,
   ].join('\n');
 }
 
 /**
- * `load_tools` of one step (KD-2): its description is the rule and the catalogue of the step's MCP tools, in the
- * registry's order; a call finds the names it gives among the same tools only, so a tool the user has no right to
- * is never found. Always a success: each found tool's reading, one line for each other name. Read-only, without a
- * card. The log carries ids and names, never schemas or descriptions.
+ * `load_tools` of one step: its description is the rule and the catalogue of the step's deferred tools, in the
+ * order of the step's list; a call finds the names it gives among the same tools only, so a tool the user has no
+ * right to is never found. Always a success: each found tool's reading, one line for each other name. Read-only,
+ * without a card. The log carries ids and names, never schemas or descriptions.
  */
 export function createLoadToolsTool(
-  mcpTools: readonly McpSessionTool[],
+  deferredTools: readonly SessionTool[],
 ): OutsideAgentTool<LoadToolsArgs> {
   return {
     name: LOAD_TOOLS_TOOL,
     readOnly: true,
-    description: [LOAD_RULE, ...catalogueLines(mcpTools)].join('\n'),
+    description: [LOAD_RULE, ...catalogueLines(deferredTools)].join('\n'),
     argsSchema: LoadToolsArgsSchema,
     mode: 'outside',
     async execute({ args, caller, callId, logger }) {
@@ -79,7 +97,9 @@ export function createLoadToolsTool(
       // An unknown name and a tool without a right read the same (AC-02.2).
       const text = [...new Set(args.names)]
         .map((name) => {
-          const tool = mcpTools.find((candidate) => candidate.name === name);
+          const tool = deferredTools.find(
+            (candidate) => candidate.name === name,
+          );
           if (tool === undefined) {
             notFound.push(name);
             return `There is no tool "${name}" among the tools available to you.`;
@@ -104,13 +124,13 @@ export function createLoadToolsTool(
 }
 
 /**
- * The step's MCP tools a successful `load_tools` among the entries named (KD-4, KD-5), in the order of first
- * loading, each once; a name the step's MCP tools lack is dropped.
+ * The step's deferred tools a successful `load_tools` among the entries named, in the order of first
+ * loading, each once; a name the step's deferred tools lack is dropped.
  */
-export function loadedMcpTools(
+export function loadedTools(
   entries: readonly HistoryEntry[],
-  mcpTools: readonly McpSessionTool[],
-): McpSessionTool[] {
+  deferredTools: readonly SessionTool[],
+): SessionTool[] {
   const names = entries.flatMap((entry) => {
     if (
       entry.kind !== 'tool_result' ||
@@ -123,6 +143,6 @@ export function loadedMcpTools(
     return args.success ? args.data.names : [];
   });
   return [...new Set(names)].flatMap(
-    (name) => mcpTools.find((tool) => tool.name === name) ?? [],
+    (name) => deferredTools.find((tool) => tool.name === name) ?? [],
   );
 }

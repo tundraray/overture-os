@@ -74,6 +74,12 @@ const TabSchema = z.discriminatedUnion('kind', [
     threadId: z.string(),
     name: z.string(),
   }),
+  /** An app, always in its current version: only its id and name are kept. */
+  z.object({
+    kind: z.literal('app'),
+    appId: z.string(),
+    name: z.string(),
+  }),
   /** A tracker task from its card in the feed (tracker-chat KD-5). */
   z.object({
     kind: z.literal('task'),
@@ -112,6 +118,8 @@ export function tabKey(tab: PanelTab): string {
       return `schedule:${tab.scheduleId}`;
     case 'task':
       return `task:${tab.taskId}`;
+    case 'app':
+      return `app:${tab.appId}`;
     case 'file':
       return `file:${tab.fileId}`;
     default:
@@ -220,6 +228,11 @@ export type PanelStore = StoreApi<PanelState> & {
     opener?: HTMLElement | null,
     focus?: PanelFocus,
   ) => void;
+  /**
+   * Puts `tab`, selected, in the saved panel of a conversation not on screen and leaves that panel hidden: below 768 px
+   * the conversation opens on its feed.
+   */
+  openHidden: (threadId: string, tab: PanelTab) => void;
   /** Selects the tab with the key, or Overview by null; a key the tabs do not hold changes nothing. */
   select: (key: string | null) => void;
   /** Alt+[ / Alt+]: the previous or next tab round Overview and the tabs, shown even from a hidden panel. */
@@ -345,6 +358,8 @@ export function createPanelStore({
       });
     },
     open,
+    openHidden: (threadId: string, tab: PanelTab): void =>
+      write(threadId, { ...withTab(read(threadId), tab), open: false }),
     select: (key: string | null): void =>
       change((panel) =>
         key === null || panel.tabs.some((tab) => tabKey(tab) === key)

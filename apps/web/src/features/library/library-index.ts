@@ -11,6 +11,8 @@ export type LibraryIndexState = {
   status: LibraryIndexStatus;
   /** The records the viewer sees, by id; `null` until a read succeeds. */
   records: ReadonlyMap<string, RecordSummary> | null;
+  /** Ids asked by `refreshMissing` whose extra read has settled: a record still missing then is unavailable. */
+  missingChecked: ReadonlySet<string>;
 };
 
 /**
@@ -44,6 +46,7 @@ export function createLibraryIndex({
   const store = createStore<LibraryIndexState>()(() => ({
     status: 'idle',
     records: null,
+    missingChecked: new Set(),
   }));
 
   async function readList(): Promise<void> {
@@ -70,7 +73,11 @@ export function createLibraryIndex({
     refreshMissing: (recordId: string): void => {
       if (missingAsked.has(recordId)) return;
       missingAsked.add(recordId);
-      void reads.request();
+      void reads.request().then(() =>
+        store.setState((state) => ({
+          missingChecked: new Set(state.missingChecked).add(recordId),
+        })),
+      );
     },
     summaryOf: (recordId: string): RecordSummary | null | undefined => {
       const { records } = store.getState();

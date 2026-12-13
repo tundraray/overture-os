@@ -28,6 +28,7 @@ import { focusShellTarget } from '@/lib/focus';
 import {
   AGENTS_PATH,
   adminPath,
+  appsPath,
   libraryPath,
   notificationsPath,
   parseShellRoute,
@@ -42,6 +43,7 @@ import { RailBadge } from './rail-badge';
 import { UserMenu } from './user-menu';
 import { WhatsNewButton } from './whats-new';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
+import { RECORD_KIND_ICON } from '@/features/library/record-label';
 
 /** `id` of SB-01, the card the rail's "Sidebar" button controls (rendered expanded and collapsed). */
 export const SIDEBAR_ID = 'shell-sidebar';
@@ -133,6 +135,13 @@ export function NavRail({ onMobilePick }: NavRailProps) {
             label={t('sidebar.library')}
             icon={LibraryBigIcon}
             current={route.kind === 'library'}
+            onPick={onPick}
+          />
+          <RailLink
+            href={appsPath()}
+            label={t('sidebar.apps')}
+            icon={RECORD_KIND_ICON.app}
+            current={route.kind === 'apps' || route.kind === 'app'}
             onPick={onPick}
           />
           <RailLink

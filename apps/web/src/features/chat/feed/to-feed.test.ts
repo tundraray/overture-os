@@ -343,6 +343,18 @@ const answerDraft = (text: string): Draft => ({
   reasoning: '',
   textAt: 0,
   reasoningAt: null,
+  calls: [],
+});
+
+/** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
+const callDraft = (
+  ...calls: ReadonlyArray<[callId: string, tool: string, args: string]>
+): Draft => ({
+  text: '',
+  reasoning: '',
+  textAt: null,
+  reasoningAt: null,
+  calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
 });
 
 /** The chat of a conversation whose root works; `agent_limit` — it waits for a place. */
@@ -725,6 +737,39 @@ describe('toFeed', () => {
       optimistic: [sentLocally],
       feed: ['seq-1', 'turn-1 text', 'local-o1', 'draft text'],
       tray: ['m2'],
+    },
+    {
+      // A call shows while the model writes its arguments, as a call of the turn, not as its reasoning.
+      name: 'a draft of reasoning and calls ends the open turn with the calls being written',
+      view: conversationView({
+        chat: workingChat(),
+        entries: [
+          task,
+          answer(2, [['c1', 'create_ticket']]),
+          result(3, 'c1', 'create_ticket', 'success'),
+        ],
+      }),
+      draft: {
+        ...callDraft(
+          ['c8', 'create_app', '{"name":"Err'],
+          ['c9', 'find_runbooks', ''],
+        ),
+        reasoning: 'Build it',
+        reasoningAt: 4,
+      },
+      feed: [
+        'seq-1',
+        'turn-1(running) text~ tool:create_ticket#c1 reasoning tool:create_app#c8 tool:find_runbooks#c9',
+      ],
+    },
+    {
+      name: 'a draft of calls whose turn opening is not read yet is its own message',
+      view: conversationView({
+        chat: workingChat(),
+        entries: [task, answer(2)],
+      }),
+      draft: callDraft(['c8', 'create_app', '{"name":"Err']),
+      feed: ['seq-1', 'turn-1 text', 'draft tool:create_app#c8'],
     },
     {
       // turn-context KD-5, AC-11.1: the root waiting for a place shows the queued row at the end of the feed.
@@ -1334,14 +1379,24 @@ describe('toFeed', () => {
   it.each<{
     name: string;
     draft: Draft | null;
-    part: Omit<DraftPart, 'at'>;
+    part: DraftPart extends infer P
+      ? P extends unknown
+        ? Omit<P, 'at'>
+        : never
+      : never;
     expected: Draft | null;
   }>([
     {
       name: 'offset 0 in the middle of an answer starts it anew',
       draft: answerDraft('Hello'),
       part: { kind: 'text', offset: 0, text: 'Again' },
-      expected: { text: 'Again', reasoning: '', textAt: 7, reasoningAt: null },
+      expected: {
+        text: 'Again',
+        reasoning: '',
+        textAt: 7,
+        reasoningAt: null,
+        calls: [],
+      },
     },
     {
       name: 'offset equal to the length appends',
@@ -1376,6 +1431,7 @@ describe('toFeed', () => {
         reasoning: 'Check the logs',
         textAt: null,
         reasoningAt: 7,
+        calls: [],
       },
     },
     {
@@ -1385,6 +1441,7 @@ describe('toFeed', () => {
         reasoning: 'Check the logs',
         textAt: null,
         reasoningAt: 3,
+        calls: [],
       },
       part: { kind: 'text', offset: 0, text: 'Found' },
       expected: {
@@ -1392,6 +1449,7 @@ describe('toFeed', () => {
         reasoning: 'Check the logs',
         textAt: 7,
         reasoningAt: 3,
+        calls: [],
       },
     },
     {
@@ -1401,6 +1459,7 @@ describe('toFeed', () => {
         reasoning: 'Check the logs',
         textAt: 4,
         reasoningAt: 3,
+        calls: [],
       },
       part: { kind: 'reasoning', offset: 0, text: 'Now metrics' },
       expected: {
@@ -1408,17 +1467,25 @@ describe('toFeed', () => {
         reasoning: 'Now metrics',
         textAt: 4,
         reasoningAt: 7,
+        calls: [],
       },
     },
     {
       name: 'reasoning at its own length appends while the answer has text',
-      draft: { text: 'Found', reasoning: 'Check', textAt: 4, reasoningAt: 3 },
+      draft: {
+        text: 'Found',
+        reasoning: 'Check',
+        textAt: 4,
+        reasoningAt: 3,
+        calls: [],
+      },
       part: { kind: 'reasoning', offset: 5, text: ' the logs' },
       expected: {
         text: 'Found',
         reasoning: 'Check the logs',
         textAt: 4,
         reasoningAt: 3,
+        calls: [],
       },
     },
     {
@@ -1428,6 +1495,7 @@ describe('toFeed', () => {
         reasoning: 'Check',
         textAt: 4,
         reasoningAt: 3,
+        calls: [],
       },
       part: { kind: 'reasoning', offset: 8, text: 'logs' },
       expected: {
@@ -1435,7 +1503,69 @@ describe('toFeed', () => {
         reasoning: 'Check',
         textAt: 4,
         reasoningAt: 3,
+        calls: [],
       },
+    },
+    {
+      // Each call's arguments gather by its id.
+      name: "a new call's first part joins after the calls being written",
+      draft: callDraft(['c1', 'create_app', '{"name"']),
+      part: {
+        kind: 'tool_args',
+        callId: 'c2',
+        tool: 'edit_app',
+        offset: 0,
+        text: '{"app',
+      },
+      expected: {
+        ...callDraft(['c1', 'create_app', '{"name"']),
+        calls: [
+          { callId: 'c1', tool: 'create_app', args: '{"name"', at: 5 },
+          { callId: 'c2', tool: 'edit_app', args: '{"app', at: 7 },
+        ],
+      },
+    },
+    {
+      name: "a call's part at its length appends to that call only",
+      draft: callDraft(
+        ['c1', 'create_app', '{"name"'],
+        ['c2', 'edit_app', '{"app'],
+      ),
+      part: {
+        kind: 'tool_args',
+        callId: 'c1',
+        tool: 'create_app',
+        offset: 7,
+        text: ':"Errors"}',
+      },
+      expected: callDraft(
+        ['c1', 'create_app', '{"name":"Errors"}'],
+        ['c2', 'edit_app', '{"app'],
+      ),
+    },
+    {
+      name: "a call's repeated part is dropped",
+      draft: callDraft(['c1', 'create_app', '{"name"']),
+      part: {
+        kind: 'tool_args',
+        callId: 'c1',
+        tool: 'create_app',
+        offset: 2,
+        text: 'name"',
+      },
+      expected: callDraft(['c1', 'create_app', '{"name"']),
+    },
+    {
+      name: "a call's part after a gap is dropped",
+      draft: callDraft(['c1', 'create_app', '{"name"']),
+      part: {
+        kind: 'tool_args',
+        callId: 'c1',
+        tool: 'create_app',
+        offset: 12,
+        text: 'rors"}',
+      },
+      expected: callDraft(['c1', 'create_app', '{"name"']),
     },
   ])(
     'draft parts follow the offset rule: $name',
@@ -1615,23 +1745,40 @@ describe('toFeed', () => {
   // KD-2: a `delta` that arrives after its stored answer was read leaves no draft behind the answer; a draft whose
   // answer or reasoning changed while the read was on the way belongs to the next step and stays (model-catalogue
   // KD-5).
+  const lateDraft: Draft = {
+    ...answerDraft('Note '),
+    calls: callDraft(['c8', 'create_app', '{"name":"Errors"}']).calls,
+  };
   it.each<{ name: string; atStart: Draft; atEnd: Draft; feed: string[] }>([
     {
-      name: 'a late delta after the stored answer is dropped by the next read that finds the chat idle',
-      atStart: answerDraft('Note '),
-      atEnd: answerDraft('Note '),
+      name: "a late delta or call's part after the stored answer is dropped by the next read that finds the chat idle",
+      atStart: lateDraft,
+      atEnd: lateDraft,
       feed: ['seq-1', 'turn-1 text'],
     },
     {
       name: 'a draft whose reasoning alone changed during the read stays',
-      atStart: { text: '', reasoning: 'Check', textAt: null, reasoningAt: 3 },
+      atStart: {
+        text: '',
+        reasoning: 'Check',
+        textAt: null,
+        reasoningAt: 3,
+        calls: [],
+      },
       atEnd: {
         text: '',
         reasoning: 'Check the logs',
         textAt: null,
         reasoningAt: 3,
+        calls: [],
       },
       feed: ['seq-1', 'turn-1 text', 'draft reasoning'],
+    },
+    {
+      name: "a draft whose call's arguments alone changed during the read stays",
+      atStart: callDraft(['c8', 'create_app', '{"name":"Err']),
+      atEnd: callDraft(['c8', 'create_app', '{"name":"Errors"}']),
+      feed: ['seq-1', 'turn-1 text', 'draft tool:create_app#c8'],
     },
   ])('the read replaces the draft: $name', ({ atStart, atEnd, feed }) => {
     const view = feedViewOf(
@@ -2355,6 +2502,7 @@ describe('reasoningTimesAfterRead', () => {
     reasoning: 'Check',
     textAt: null,
     reasoningAt: 1_000,
+    calls: [],
     ...over,
   });
   const answer = (seq: number, reasoning: string | null): HistoryEntry =>
@@ -2401,5 +2549,210 @@ describe('reasoningTimesAfterRead', () => {
         now: 9_000,
       }),
     ]).toEqual(expected);
+  });
+});
+
+// A build group of a turn is one app card on its first
+// call. Catches an attempt to fix errors drawing a second card, a refusal to a non-owner drawing a card, and an unsaved
+// change shown as ready.
+describe('app build groups', () => {
+  type AppCall = [
+    callId: string,
+    tool: 'create_app' | 'edit_app',
+    args: Record<string, unknown>,
+  ];
+  const appAnswer = (seq: number, calls: readonly AppCall[]): HistoryEntry =>
+    historyEntry({
+      kind: 'model_answer',
+      seq,
+      content: {
+        text: '',
+        toolCalls: calls.map(([callId, tool, args]) => ({
+          callId,
+          tool,
+          server: null,
+          args,
+          state: 'done' as const,
+        })),
+      },
+    });
+  /** The call's result: saved as `[appId, version]`, else refused with the reason. */
+  const appResult = (
+    seq: number,
+    callId: string,
+    outcome:
+      [appId: string, version: number] | 'invalid_arguments' | 'read_only',
+  ): HistoryEntry =>
+    historyEntry({
+      kind: 'tool_result',
+      seq,
+      content: {
+        callId,
+        server: null,
+        ...(typeof outcome === 'string'
+          ? { outcome: 'refused', refusalReason: outcome }
+          : {
+              outcome: 'success',
+              refusalReason: null,
+              app: { appId: outcome[0], version: outcome[1] },
+            }),
+      },
+    });
+  const create = (callId: string): AppCall => [
+    callId,
+    'create_app',
+    { name: 'Errors' },
+  ];
+  const edit = (callId: string, appId: string): AppCall => [
+    callId,
+    'edit_app',
+    { appId },
+  ];
+  const done = turnAnswer(20);
+
+  it.each<{
+    name: string;
+    entries: HistoryEntry[];
+    draft?: Draft;
+    working?: boolean;
+    calls: string[];
+  }>([
+    {
+      name: 'a create retried after invalid arguments up to its success is one card',
+      entries: [
+        appAnswer(2, [create('c1')]),
+        appResult(3, 'c1', 'invalid_arguments'),
+        appAnswer(4, [create('c2')]),
+        appResult(5, 'c2', ['a1', 1]),
+        done,
+      ],
+      calls: ['c1 a1 saved v1 Errors', 'c2'],
+    },
+    {
+      name: 'a create after a success starts another app',
+      entries: [
+        appAnswer(2, [create('c1')]),
+        appResult(3, 'c1', ['a1', 1]),
+        appAnswer(4, [create('c2')]),
+        appResult(5, 'c2', ['a2', 1]),
+        done,
+      ],
+      calls: ['c1 a1 saved v1 Errors', 'c2 a2 saved v1 Errors'],
+    },
+    {
+      name: 'an edit of the app the turn created joins its card',
+      entries: [
+        appAnswer(2, [create('c1')]),
+        appResult(3, 'c1', ['a1', 1]),
+        appAnswer(4, [edit('c2', 'a1')]),
+        appResult(5, 'c2', ['a1', 2]),
+        done,
+      ],
+      calls: ['c1 a1 saved v2-edited Errors', 'c2'],
+    },
+    {
+      name: 'edits of two apps are two cards',
+      entries: [
+        appAnswer(2, [edit('c1', 'a1'), edit('c2', 'a2')]),
+        appResult(3, 'c1', ['a1', 4]),
+        appResult(4, 'c2', ['a2', 2]),
+        done,
+      ],
+      calls: ['c1 a1 saved v4-edited -', 'c2 a2 saved v2-edited -'],
+    },
+    {
+      name: 'a group of read-only refusals has no card',
+      entries: [
+        appAnswer(2, [edit('c1', 'a1')]),
+        appResult(3, 'c1', 'read_only'),
+        appAnswer(4, [edit('c2', 'a1')]),
+        appResult(5, 'c2', 'read_only'),
+        done,
+      ],
+      calls: ['c1', 'c2'],
+    },
+    {
+      name: 'a turn ended after invalid arguments: an edit is not saved and keeps its app, a create has no app',
+      entries: [
+        appAnswer(2, [edit('c1', 'a1'), create('c2')]),
+        appResult(3, 'c1', 'invalid_arguments'),
+        appResult(4, 'c2', 'invalid_arguments'),
+        done,
+      ],
+      calls: ['c1 a1 not_saved - -', 'c2 - not_saved - Errors'],
+    },
+    {
+      name: 'a turn stopped before the call answered',
+      entries: [appAnswer(2, [create('c1')]), event(3, 'stopped')],
+      calls: ['c1 - stopped - Errors'],
+    },
+    {
+      name: 'a running turn whose last attempt was refused fixes errors',
+      entries: [
+        appAnswer(2, [create('c1')]),
+        appResult(3, 'c1', 'invalid_arguments'),
+      ],
+      working: true,
+      calls: ['c1 - fixing - Errors []'],
+    },
+    {
+      name: 'a running turn writing the next attempt builds',
+      entries: [
+        appAnswer(2, [create('c1')]),
+        appResult(3, 'c1', 'invalid_arguments'),
+        appAnswer(4, [create('c2')]),
+      ],
+      working: true,
+      calls: ['c1 - building - Errors []', 'c2'],
+    },
+    {
+      // The card previews the program while the model writes it.
+      name: 'a create being written builds with its program so far',
+      entries: [],
+      draft: callDraft([
+        'c1',
+        'create_app',
+        '{"name":"Errors","program":"root = App(\\"Err',
+      ]),
+      working: true,
+      calls: ['c1 - building - Errors [root = App("Err]'],
+    },
+    {
+      name: 'an edit being written previews its patch over its app',
+      entries: [],
+      draft: callDraft(['c1', 'edit_app', '{"appId":"a1","patch":"b = Te']),
+      working: true,
+      calls: ['c1 a1 building - - [a1 + b = Te]'],
+    },
+  ])('$name', ({ entries, draft = null, working = false, calls }) => {
+    const view = feedViewOf(
+      conversationView({
+        ...(working ? { chat: workingChat() } : {}),
+        entries: [task, ...entries],
+      }),
+    );
+    const drawn = toFeed(view, draft, [], new Map())
+      .flatMap(partsOf)
+      .flatMap((part) => {
+        if (part.type !== 'tool-call' || part.toolName === 'find_runbooks')
+          return [];
+        const card = (part.artifact as ToolCallArtifact).appBuild;
+        if (card === undefined) return [part.toolCallId];
+        const saved =
+          card.saved === null
+            ? '-'
+            : `v${card.saved.version}${card.saved.edited ? '-edited' : ''}`;
+        const preview =
+          card.preview === null
+            ? ''
+            : 'program' in card.preview
+              ? ` [${card.preview.program}]`
+              : ` [${card.preview.appId} + ${card.preview.patch}]`;
+        return [
+          `${part.toolCallId} ${card.appId ?? '-'} ${card.stage} ${saved} ${card.name ?? '-'}${preview}`,
+        ];
+      });
+
+    expect(drawn).toEqual(calls);
   });
 });

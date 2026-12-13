@@ -2,6 +2,8 @@ import type { RemoteThreadListAdapter } from '@assistant-ui/react';
 import type { ThreadListResponse, ThreadSummary } from '@overture-os/contracts';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
+import { startThread } from '@/features/chat/start-thread';
+import type { LiveStore } from '@/lib/live/live-store';
 import { describeApiError } from '@/lib/api/api-request';
 import type { ShellStatusStore } from '@/lib/shell/shell-status-store';
 import { createTitlePollStream } from './title-poller';
@@ -16,6 +18,8 @@ type RemoteThreadMetadata = Awaited<
 export type ThreadListAdapterDeps = {
   api: ThreadsApiClient;
   status: ShellStatusStore;
+  /** The stream a conversation created here is watched on before its first message. */
+  live: Pick<LiveStore, 'watch'>;
   /**
    * Page 1's pinned ones and sections go there, and the mark that a later page was loaded (KD-1); rename, delete and
    * archive are its operations.
@@ -77,6 +81,7 @@ export type ThreadListAdapter = RemoteThreadListAdapter & {
 export function createThreadListAdapter({
   api,
   status,
+  live,
   places,
 }: ThreadListAdapterDeps): ThreadListAdapter {
   const empty = new Set<string>();
@@ -123,10 +128,7 @@ export function createThreadListAdapter({
       }
     },
     async initialize() {
-      const thread = await api.createThread();
-      // A thread created in this tab has no stored history to load: mark it ready so the
-      // main view never treats it as a route thread still waiting for history.
-      status.getState().setHistory(thread.id, 'ready');
+      const thread = await startThread({ api, status, live });
       created.set(thread.id, customOf(thread));
       return { remoteId: thread.id };
     },

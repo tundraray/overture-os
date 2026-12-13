@@ -255,7 +255,7 @@ export function PluginPage({
           record={plugin}
           open={deleting}
           onOpenChange={setDeleting}
-          leaveToLibrary
+          leaveToList
         />
       )}
       <RecordLabel variant="under" summary={plugin} showVersion />

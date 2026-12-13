@@ -14,6 +14,7 @@ import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 import {
   adminPath,
   AGENTS_PATH,
+  appsPath,
   libraryPath,
   schedulesPath,
   trackerPath,
@@ -50,7 +51,11 @@ export type ThreadNoticeProps =
   /** task-tracker TT-12 (MC-14): a foreign, deleted or missing task. */
   | { variant: 'task-not-found' }
   /** task-tracker TT-08 «Error» (MC-6): the task could not be read. */
-  | { variant: 'task-load-error'; onRetry: () => void };
+  | { variant: 'task-load-error'; onRetry: () => void }
+  /** An app's page for a deleted, closed or missing app: one screen for all three, naming nothing of the app. */
+  | { variant: 'app-not-found' }
+  /** An app's page could not be read. */
+  | { variant: 'app-load-error'; onRetry: () => void };
 
 type ScreenVariant = Exclude<ThreadNoticeProps['variant'], 'deleted'>;
 
@@ -69,6 +74,8 @@ const COPY = {
   'schedule-load-error': 'scheduleLoadError',
   'task-not-found': 'taskNotFound',
   'task-load-error': 'taskLoadError',
+  'app-not-found': 'appNotFound',
+  'app-load-error': 'appLoadError',
 } as const satisfies Record<ThreadNoticeProps['variant'], string>;
 
 /**
@@ -148,9 +155,22 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           </Link>
         </NoticeScreen>
       );
+    case 'app-not-found':
+      return (
+        <NoticeScreen
+          variant={props.variant}
+          Icon={SearchXIcon}
+          tab={pageTitle(t('notice.appNotFound.title'))}
+        >
+          <Link href={appsPath()} className={buttonVariants()}>
+            {t('notice.toApps')}
+          </Link>
+        </NoticeScreen>
+      );
     case 'library-load-error':
     case 'schedule-load-error':
     case 'task-load-error':
+    case 'app-load-error':
       return (
         <NoticeScreen variant={props.variant}>
           <Button onClick={props.onRetry}>{t('notice.retry')}</Button>

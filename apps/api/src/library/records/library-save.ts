@@ -1,5 +1,5 @@
 import { type HttpException, Injectable } from '@nestjs/common';
-import type { CreateRecordBody, RecordDetail } from '@overture-os/contracts';
+import type { RecordDetail } from '@overture-os/contracts';
 import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
 import { isUuid } from '../../common/is-uuid';
 import {
@@ -13,8 +13,9 @@ import { kindChangedError } from '../library.errors';
 import type {
   LibraryActor,
   LibraryRecord,
+  Refused,
+  SaveBody,
   SaveCheck,
-  SaveRefusal,
   SaveRequest,
   SaveResult,
   SaveScope,
@@ -23,17 +24,25 @@ import type {
 import { inPlugin, isPersonalOf, leadsPlugin } from './plugin-rules';
 import type { ViewContext } from './record-view';
 import { decideSave, type SaveChoices, type SaveInput } from './save-rules';
-import { httpError } from '../../common/api-error';
+import { httpError, httpErrorWith } from '../../common/api-error';
 
 type ViewScope = ViewContext['scope'];
 
 /** Thrown inside a save transaction to roll it back; caught right outside it. */
 class SaveRefused {
-  constructor(readonly refusal: SaveRefusal) {}
+  constructor(
+    readonly refusal: 'not_found' | 'version_conflict' | 'name_taken',
+  ) {}
 }
 
-/** The HTTP answer of a refused save. */
-function saveRefusalError(refusal: SaveRefusal): HttpException {
+/** The HTTP answer of a refused save; an app's program names its problems in the body. */
+function saveRefusalError(refused: Refused): HttpException {
+  if (refused.refusal === 'program_invalid')
+    return httpErrorWith('RECORD_REJECTED', {
+      reason: refused.refusal,
+      problems: refused.problems,
+    });
+  const { refusal } = refused;
   switch (refusal) {
     case 'not_found':
       return notFound();
@@ -53,7 +62,7 @@ function saveRefusalError(refusal: SaveRefusal): HttpException {
 }
 
 /** A skill's body carries its auto-invocation (KD-3); an agent's save leaves the flag to the "Access" window. */
-function offerInChatOf(body: CreateRecordBody): boolean | undefined {
+function offerInChatOf(body: SaveBody): boolean | undefined {
   return body.kind === 'skill' ? body.offerInChat : undefined;
 }
 
@@ -101,9 +110,12 @@ export class LibrarySave {
     let previous: LibraryRecord | null = null;
     if (request.target !== null) {
       const { id } = request.target;
-      const record = isUuid(id)
-        ? await this.readOne(request.scope, request.author, id)
-        : undefined;
+      const seen = request.scope === 'user' ? request.seen : undefined;
+      const record =
+        seen ??
+        (isUuid(id)
+          ? await this.readOne(request.scope, request.author, id)
+          : undefined);
       if (record === undefined)
         return { outcome: 'refused', refusal: 'not_found' };
       const refusal = await this.changeRefusal(request, record);
@@ -124,6 +136,12 @@ export class LibrarySave {
         outcome: 'refused',
         refusal: decision.reason,
         field: { path: decision.path, values: decision.values },
+      };
+    if (decision.kind === 'program_invalid')
+      return {
+        outcome: 'refused',
+        refusal: 'program_invalid',
+        problems: decision.problems,
       };
     return { outcome: 'allowed', previous };
   }
@@ -288,7 +306,7 @@ export class LibrarySave {
     scope: ViewScope,
     facts: ServerFacts,
   ): Promise<RecordDetail> {
-    if (result.outcome === 'refused') throw saveRefusalError(result.refusal);
+    if (result.outcome === 'refused') throw saveRefusalError(result);
     return this.records.detail(result.record, author, actor, scope, facts);
   }
 

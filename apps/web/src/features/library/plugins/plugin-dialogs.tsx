@@ -53,6 +53,7 @@ import { recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 import { validateRecordText } from '../agent-fields';
 import { RECORD_KIND_ICON } from '../record-label';
+import { shownInLibrary } from '../record-rules';
 import { useLeaveThenGo } from '../use-in-chat';
 
 /**
@@ -373,7 +374,11 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
         ? ledPlugins
         : byShownName(
             [...(records?.values() ?? [])].filter(
-              (row) => row.mine && row.plugin === null && row.kind !== 'plugin',
+              (row) =>
+                row.mine &&
+                row.plugin === null &&
+                row.kind !== 'plugin' &&
+                shownInLibrary(row),
             ),
             locale,
           ),

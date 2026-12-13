@@ -1,5 +1,6 @@
 import {
   ALL_SERVERS,
+  type AppProgramProblem,
   FORK_AGENT,
   type LibraryRejectReason,
   type RecordBody,
@@ -12,6 +13,7 @@ import {
   isNameTaken,
   type ContentPart,
 } from './record-content';
+import { appProgramProblems } from './app-program';
 
 /** Agent records the content may start; only an agent holds them. */
 function contentAgents(body: RecordBody): readonly string[] {
@@ -79,8 +81,12 @@ export type SaveDecision =
     } & RefusedField)
   | ({
       readonly kind: 'refused';
-      readonly reason: LibraryRejectReason;
-    } & RefusedField);
+      readonly reason: Exclude<LibraryRejectReason, 'program_invalid'>;
+    } & RefusedField)
+  | {
+      readonly kind: 'program_invalid';
+      readonly problems: readonly AppProgramProblem[];
+    };
 
 /**
  * Whether the author may save the record (KD-4, Flow 1; DC-8–DC-10, AC-06.1, AC-06.2, AC-07.1–AC-07.3).
@@ -88,7 +94,8 @@ export type SaveDecision =
  * The model is checked whole, and only when the user has an allowed model at all; a new model must call
  * tools (model-catalogue KD-5). Rights stay
  * with `AccessGate` at every call; this keeps the record in step with the editor. A refusal names the
- * first part of the record that breaks the rule and the values that break it.
+ * first part of the record that breaks the rule and the values that break it. An app's program is checked whole,
+ * and its refusal names every problem.
  */
 export function decideSave(input: SaveInput): SaveDecision {
   const nameTaken = takenNameReason(input);
@@ -101,10 +108,20 @@ export function decideSave(input: SaveInput): SaveDecision {
     };
   const refused = contentRefusal(input);
   if (refused) return { kind: 'refused', ...refused };
-  return { kind: 'allowed' };
+  const { body } = input;
+  if (body.kind !== 'app') return { kind: 'allowed' };
+  const problems = appProgramProblems({
+    program: body.content.program,
+    functionNames: body.content.functions.map((fn) => fn.name),
+  });
+  return problems.length === 0
+    ? { kind: 'allowed' }
+    : { kind: 'program_invalid', problems };
 }
 
-type ContentRefusal = { readonly reason: LibraryRejectReason } & RefusedField;
+type ContentRefusal = {
+  readonly reason: Exclude<LibraryRejectReason, 'program_invalid'>;
+} & RefusedField;
 
 function takenNameReason({
   name,
@@ -233,7 +250,7 @@ function outside(
 function refusedIn(
   parts: readonly ContentPart[],
   field: 'servers' | 'model',
-  reason: LibraryRejectReason,
+  reason: ContentRefusal['reason'],
   breaks: (value: string) => boolean,
 ): ContentRefusal | null {
   for (const part of parts) {

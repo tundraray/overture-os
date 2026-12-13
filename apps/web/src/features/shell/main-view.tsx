@@ -6,6 +6,8 @@ import { useAuiState } from '@assistant-ui/react';
 import { AccountScreen } from '@/features/account/account-screen';
 import { AdminGate } from '@/features/admin/admin-gate';
 import { NotificationCentreScreen } from '@/features/notification-centre/notification-centre-screen';
+import { AppPage } from '@/features/apps/app-page';
+import { AppsScreen } from '@/features/apps/apps-screen';
 import { ArchiveScreen } from '@/features/archive/archive-screen';
 import { ArchivedStrip } from '@/features/archive/archived-strip';
 import { AgentScreen } from '@/features/agents/agent-screen';
@@ -86,7 +88,7 @@ const DELETED_THREAD_COMPONENTS: ThreadComponents = {
  * under the shell's `AgentFeedProvider`; `/account` — "My access"; a conversation — the feed (its skeleton
  * with a send-blocked composer while the URL thread resolves; E-8 notice once deleted), or TH-06 / TH-07;
  * `/admin/…` — the panel behind `AdminGate`; `/chat/archive` — the archive (history-organisation HO-07); `/notifications` — the notification centre (attention-push AP-09); `/library` — the library list; `/library/<id>` — the record page;
- * `/schedules` — the schedules list; `/schedules/<id>` — a schedule's page; `/tasks` — the tracker's list; `/tasks/<id>` — a task's screen.
+ * `/schedules` — the schedules list; `/schedules/<id>` — a schedule's page; `/tasks` — the tracker's list; `/tasks/<id>` — a task's screen; `/apps` — "My apps"; `/apps/<id>` — an app's page.
  */
 export function MainView() {
   const route = parseShellRoute(usePathname());
@@ -119,6 +121,10 @@ export function MainView() {
   // A new key per task: the dialogs, the comment draft and the switch of one never carry over to the next.
   if (route.kind === 'trackerTask')
     return <TaskScreen key={route.taskId} id={route.taskId} />;
+  if (route.kind === 'apps') return <AppsScreen />;
+  // A new key per app: the dialogs and the screen of one never carry over to the next.
+  if (route.kind === 'app')
+    return <AppPage key={route.appId} id={route.appId} />;
   if (route.kind === 'schedules') return <SchedulesScreen />;
   // A new key per schedule: the dialogs and the history of one never carry over to the next.
   if (route.kind === 'schedule')

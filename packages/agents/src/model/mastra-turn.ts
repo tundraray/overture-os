@@ -172,8 +172,15 @@ export interface StreamTurnOptions {
   readonly onText: (text: string) => void;
   /** None: the reasoning parts go nowhere while the turn runs; they still come back with the generation. */
   readonly onReasoning?: (text: string) => void;
-  /** A part of a tool call's arguments arrived; none: nobody listens (the call still comes back with the generation). */
-  readonly onToolArgs?: () => void;
+  /** Each part of a tool call's arguments; none: nobody listens (the call still comes back with the generation). */
+  readonly onToolArgs?: (part: ToolArgsPart) => void;
+}
+
+/** A part of the raw JSON text of a tool call's arguments, as the model writes it. */
+export interface ToolArgsPart {
+  readonly callId: string;
+  readonly tool: string;
+  readonly text: string;
 }
 
 /**
@@ -332,7 +339,8 @@ function turnTools(
 /**
  * Hands every non-empty text part of the full stream to `onText`, every non-empty reasoning part to
  * `onReasoning` and every part of a tool call's arguments to `onToolArgs`, in order, until the stream ends; the
- * other parts are read from the output's promises.
+ * other parts are read from the output's promises. The tool's name comes with the call's streaming start, before its
+ * argument parts.
  */
 async function readParts(
   fullStream: AsyncIterable<ChunkType>,
@@ -342,21 +350,35 @@ async function readParts(
     onToolArgs,
   }: Pick<StreamTurnOptions, 'onText' | 'onReasoning' | 'onToolArgs'>,
 ): Promise<Map<string, string>> {
+  const toolNames = new Map<string, string>();
   const argsTexts = new Map<string, string>();
   for await (const part of fullStream) {
     if (part.type === 'text-delta' && part.payload.text !== '')
       onText(part.payload.text);
     else if (part.type === 'reasoning-delta' && part.payload.text !== '')
       onReasoning?.(part.payload.text);
+    else if (part.type === 'tool-call-input-streaming-start')
+      toolNames.set(part.payload.toolCallId, part.payload.toolName);
     else if (part.type === 'tool-call-delta') {
       const { toolCallId, argsTextDelta } = part.payload;
-      onToolArgs?.();
+      const tool = part.payload.toolName ?? toolNames.get(toolCallId);
+      if (tool !== undefined)
+        onToolArgs?.({ callId: toolCallId, tool, text: argsTextDelta });
       argsTexts.set(
         toolCallId,
         (argsTexts.get(toolCallId) ?? '') + argsTextDelta,
       );
-      // A provider that does not stream the arguments gives the whole call at once.
-    } else if (part.type === 'tool-call') onToolArgs?.();
+    } else if (
+      part.type === 'tool-call' &&
+      !argsTexts.has(part.payload.toolCallId) &&
+      part.payload.args !== undefined
+    )
+      // A provider that does not stream the arguments gives the whole call at once: its arguments are one part.
+      onToolArgs?.({
+        callId: part.payload.toolCallId,
+        tool: part.payload.toolName,
+        text: JSON.stringify(part.payload.args),
+      });
   }
   return argsTexts;
 }

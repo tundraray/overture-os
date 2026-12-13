@@ -16,6 +16,10 @@ import {
   focusShellTarget,
   isFinePointer,
 } from '@/lib/focus';
+import { isMobileViewport } from '@/hooks/use-mobile';
+import { startThread } from '@/features/chat/start-thread';
+import { describeApiError } from '@/lib/api/api-request';
+import { logger } from '@/lib/logger';
 import { mainItemOf } from '@/lib/shell/main-thread';
 import { leaveThenGo } from '@/lib/shell/leave-guard';
 import {
@@ -147,6 +151,28 @@ export function ShellActionsProvider({
           services.panel.reopenClosed();
       },
       importFromFile: () => importInput.current?.click(),
+      newChatWith: async (text, tab) => {
+        let threadId: string;
+        try {
+          ({ id: threadId } = await startThread({
+            api: services.apiClient,
+            status: services.status,
+            live: services.live,
+          }));
+        } catch (error) {
+          logger.error('[web-shell] thread create failed', {
+            where: 'new_chat_with',
+            ...describeApiError(error),
+          });
+          throw error;
+        }
+        // A refused message leaves the conversation (logged by the store).
+        await services.feeds.forThread(threadId).send(text, { quiet: true });
+        if (isMobileViewport()) services.panel.openHidden(threadId, tab);
+        else services.panel.open(threadId, tab);
+        router.push(threadPath(threadId));
+        focusShellTarget('composer');
+      },
       findInConversation: () => {
         if (parseShellRoute(pathname).kind !== 'chat') return false;
         const threadId = mainItemOf(aui.threads.getState())?.remoteId;

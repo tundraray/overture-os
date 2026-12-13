@@ -646,8 +646,9 @@ export class LibraryService {
     const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const source = await this.records.visibleOr404(viewer, id);
-    // A plugin is no record to copy: a copy would be a plugin made without the right to lead plugins.
-    if (source.body.kind === 'plugin') throw notFound();
+    // A plugin is no record to copy: a copy would be a plugin made without the right to lead plugins. Neither is an app.
+    if (source.body.kind === 'plugin' || source.body.kind === 'app')
+      throw notFound();
     if (pluginId !== undefined && !isPersonalOf(source, viewer.id))
       throw notFound();
     const plugin =
@@ -888,12 +889,10 @@ export class LibraryService {
     recordId: string,
   ): Promise<ResolvedRecord | null> {
     const startedAt = Date.now();
-    const record = isUuid(recordId)
-      ? await this.records.visibleOne(
-          await this.records.viewerOf(viewerId),
-          recordId,
-        )
-      : undefined;
+    const record = await this.records.visibleOne(
+      await this.records.viewerOf(viewerId),
+      recordId,
+    );
     const resolved =
       record === undefined ? null : resolvedRecord(record, viewerId);
     this.logger.info('library operation', {

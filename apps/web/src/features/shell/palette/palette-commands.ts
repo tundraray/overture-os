@@ -4,6 +4,7 @@ import {
   ADMIN_SECTION_IDS,
   AGENTS_PATH,
   adminPath,
+  appsPath,
   libraryPath,
   schedulesPath,
   trackerPath,
@@ -19,6 +20,7 @@ export type GoTarget =
   | 'tasks'
   | 'agents'
   | 'library'
+  | 'apps'
   | 'schedules'
   | 'account'
   | { admin: AdminSection };
@@ -118,6 +120,8 @@ export function goTargetPath(target: GoTarget): string {
       return AGENTS_PATH;
     case 'library':
       return libraryPath();
+    case 'apps':
+      return appsPath();
     case 'schedules':
       return schedulesPath();
     case 'account':
@@ -130,6 +134,7 @@ const RAIL_TARGETS: readonly GoTarget[] = [
   'tasks',
   'agents',
   'library',
+  'apps',
   'schedules',
   'account',
 ];

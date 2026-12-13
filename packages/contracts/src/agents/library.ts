@@ -3,10 +3,12 @@ import { ModelIdSchema } from '../access/access';
 import {
   RunCodeArgsSchema,
   ScriptCodeSchema,
+  ScriptNameSchema,
   ScriptToolArgsSchema,
 } from './agents';
 import { BuiltinRoleKindSchema, LanguageSchema } from '../access/identity';
 import { McpServerNameSchema } from '../access/mcp';
+import { AppContentSchema, type AppContent } from '../conversations/apps';
 
 /**
  * Library of agents and deep agents (design-library.md, deep-agents design-agent-types.md, Contract Definitions). Lengths and shapes
@@ -132,6 +134,8 @@ export const LibraryRejectReasonSchema = z.enum([
   'skill_not_visible',
   'holder_not_found',
   'builtin',
+  /** An app's program does not pass the check; the body names the problems (`ProgramInvalidErrorSchema`). */
+  'program_invalid',
 ]);
 export type LibraryRejectReason = z.infer<typeof LibraryRejectReasonSchema>;
 
@@ -141,23 +145,26 @@ export type RecordNameTakenReason = z.infer<typeof RecordNameTakenReasonSchema>;
 
 /**
  * `skill` is a library record that never starts (agent-guidance design-server.md, KD-5); neither does `plugin`, the
- * record that holds a plugin's records and servers (plugins design-plugins.md, KD-1).
+ * record that holds a plugin's records and servers, nor `app`, a mini-app the
+ * user opens.
  */
 export const RecordKindSchema = z.enum([
   'agent',
   'deep_agent',
   'skill',
   'plugin',
+  'app',
 ]);
 export type RecordKind = z.infer<typeof RecordKindSchema>;
-/** The kinds a start, a schedule, a memory and a training take; a skill and a plugin are never among them. */
+/** The kinds a start, a schedule, a memory and a training take; a skill, a plugin and an app are never among them. */
 export const StartableKindSchema = RecordKindSchema.exclude([
   RecordKindSchema.enum.skill,
   RecordKindSchema.enum.plugin,
+  RecordKindSchema.enum.app,
 ]);
 export type StartableKind = z.infer<typeof StartableKindSchema>;
 
-/** The record is of a kind that starts: a skill or a plugin answers every start path as a missing record (KD-5). */
+/** The record is of a kind that starts: a skill, a plugin or an app answers every start path as a missing record. */
 export function isStartableKind(kind: RecordKind): kind is StartableKind {
   return StartableKindSchema.safeParse(kind).success;
 }
@@ -298,10 +305,7 @@ export type Subagent = z.infer<typeof SubagentSchema>;
 
 /** A saved script of a deep agent's version (self-learning design-scripts.md, Contract Definitions). */
 export const ScriptSchema = z.object({
-  name: z
-    .string()
-    .max(48)
-    .regex(/^[A-Za-z][A-Za-z0-9_]*$/),
+  name: ScriptNameSchema,
   /** When to call the script and what it returns. */
   description: nameSchema(1000),
   /** What the script takes as `input`, in words; may be empty. */
@@ -690,7 +694,8 @@ export type RecordBody =
   | { readonly kind: 'agent'; readonly content: AgentContent }
   | { readonly kind: 'deep_agent'; readonly content: DeepAgentContent }
   | { readonly kind: 'skill'; readonly content: SkillContent }
-  | { readonly kind: 'plugin'; readonly content: PluginContent };
+  | { readonly kind: 'plugin'; readonly content: PluginContent }
+  | { readonly kind: 'app'; readonly content: AppContent };
 /** The body of a record that starts: an agent or a deep agent. */
 export type StartableBody = Extract<RecordBody, { kind: StartableKind }>;
 
@@ -726,9 +731,16 @@ export const CreateRecordBodySchema = withContentByKind(
 );
 export type CreateRecordBody = z.infer<typeof CreateRecordBodySchema>;
 
+/** An app's name, description and content: the body of its save on the library's routes and by the build tools. */
+const appBodyFields = {
+  ...recordTextFields,
+  kind: z.literal(RecordKindSchema.enum.app),
+  content: AppContentSchema,
+};
+
 /**
- * Body of POST /api/library: a record with content, or a plugin — a name and a description, its first version
- * empty (plugins design-plugins.md, «`POST /api/library`»).
+ * Body of POST /api/library: a record with content, a plugin — a name and a description, its first version
+ * empty — or an app.
  */
 export const CreateLibraryBodySchema = z.discriminatedUnion('kind', [
   ...CreateRecordBodySchema.options,
@@ -736,6 +748,7 @@ export const CreateLibraryBodySchema = z.discriminatedUnion('kind', [
     ...recordTextFields,
     kind: z.literal(RecordKindSchema.enum.plugin),
   }),
+  z.object(appBodyFields),
 ]);
 export type CreateLibraryBody = z.infer<typeof CreateLibraryBodySchema>;
 
@@ -754,8 +767,8 @@ export const UpdateRecordBodySchema = withContentByKind(
 export type UpdateRecordBody = z.infer<typeof UpdateRecordBodySchema>;
 
 /**
- * Body of PUT /api/library/:id: a record's edit, or a plugin's release — the servers the lead added himself; the
- * server builds `records` from the plugin's records (plugins design-plugins.md, KD-4).
+ * Body of PUT /api/library/:id: a record's edit, a plugin's release — the servers the lead added himself; the
+ * server builds `records` from the plugin's records — or an app's new version.
  */
 export const UpdateLibraryBodySchema = z.discriminatedUnion('kind', [
   ...UpdateRecordBodySchema.options,
@@ -765,8 +778,57 @@ export const UpdateLibraryBodySchema = z.discriminatedUnion('kind', [
     kind: z.literal(RecordKindSchema.enum.plugin),
     content: PluginContentSchema.pick({ servers: true }),
   }),
+  z.object({ ...appBodyFields, version: VersionSchema }),
 ]);
 export type UpdateLibraryBody = z.infer<typeof UpdateLibraryBodySchema>;
+
+// ---------- Build tools of the main chat ----------
+
+/** The main chat's tool that builds a new app and saves it as the user's record. */
+export const CREATE_APP_TOOL = 'create_app';
+/** The main chat's tool that saves a new version of an app the user owns. */
+export const EDIT_APP_TOOL = 'edit_app';
+
+const AppFunctionsArgSchema = AppContentSchema.shape.functions
+  .default([])
+  .describe('The functions of the app; none by default');
+
+/** Arguments of `create_app`: the app's name, its description for the library list, its program and its functions. */
+export const CreateAppArgsSchema = z.object({
+  name: recordTextFields.name.describe('The name of the app in the library'),
+  description: recordTextFields.description.describe(
+    'What the app is for, one or two sentences: the library list shows it',
+  ),
+  program: AppContentSchema.shape.program.describe(
+    'The whole program in OpenUI Lang, starting with root = App(...)',
+  ),
+  functions: AppFunctionsArgSchema,
+});
+export type CreateAppArgs = z.infer<typeof CreateAppArgsSchema>;
+
+/**
+ * Arguments of `edit_app`: only the changed statements of the program, the new or replacing functions, the names of
+ * the functions to remove, and a new name or description when they change.
+ */
+export const EditAppArgsSchema = z.object({
+  appId: z.string().min(1).describe('The id of the app'),
+  patch: z
+    .string()
+    .default('')
+    .describe(
+      'Only the changed or new statements of the program; name = null removes a statement',
+    ),
+  functions: AppFunctionsArgSchema.describe(
+    'New functions and functions that replace the ones of the same name',
+  ),
+  removeFunctions: z
+    .array(ScriptNameSchema)
+    .default([])
+    .describe('The names of the functions to remove'),
+  name: recordTextFields.name.optional(),
+  description: recordTextFields.description.optional(),
+});
+export type EditAppArgs = z.infer<typeof EditAppArgsSchema>;
 
 /**
  * Body of PUT /api/library/:id/audience: the holders of a plugin — "all", roles, users (plugins
@@ -920,6 +982,11 @@ export const RecordDetailSchema = z.discriminatedUnion('kind', [
     ...recordViewFields,
     kind: z.literal(RecordKindSchema.enum.plugin),
     content: PluginContentSchema,
+  }),
+  z.object({
+    ...recordViewFields,
+    kind: z.literal(RecordKindSchema.enum.app),
+    content: AppContentSchema,
   }),
 ]);
 export type RecordDetail = z.infer<typeof RecordDetailSchema>;

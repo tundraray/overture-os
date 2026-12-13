@@ -3,8 +3,8 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 
 /**
- * The direction between areas (packages/web.md): `shell` composes every area; `training`, `schedules`, `tracker` and
- * `search` → `chat` → `library` → `account` → `auth`; `archive` → `search`; `agents` and `notification-centre` → `chat`; `admin` → `library`.
+ * The direction between areas: `shell` composes every area; `training`, `schedules`, `apps`, `tracker`
+ * and `search` → `chat` → `library` → `account` → `auth`; `archive` → `search`; `agents` and `notification-centre` → `chat`; `admin` → `library`.
  * An area imports the ones below it only, and never `shell`: what it takes from the shell lives in `src/lib/shell/`,
  * and what it renders of an area above it comes through `ShellServices.slots`, filled by the shell. Every area may also
  * import `lib`, `components` and `hooks`. Tests compose the shell themselves and are not checked.
@@ -18,6 +18,7 @@ const AREAS_BELOW = {
   agents: ['chat', 'library', 'account', 'auth'],
   training: ['chat', 'library', 'account', 'auth'],
   schedules: ['chat', 'library', 'account', 'auth'],
+  apps: ['chat', 'library', 'account', 'auth'],
   tracker: ['chat', 'library', 'account', 'auth'],
   search: ['chat', 'library', 'account', 'auth'],
   archive: ['search', 'chat', 'library', 'account', 'auth'],

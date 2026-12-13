@@ -104,18 +104,24 @@ export function outputLimitOf(verdict: {
 }
 
 /**
- * One text part of an agent's model call (KD-3): `kind` — the answer's text or the reasoning (model-catalogue
- * KD-6), `offset` — where the part starts in the text of its kind in the call; each kind counts from 0. Parts are
- * not stored anywhere.
+ * One part of an agent's model call: `kind` — the answer's text, the reasoning or a tool
+ * call's arguments, which name the call and its tool; `offset` — where the part starts in its text: the text of its
+ * kind in the call, each kind counting from 0, or the arguments text of its tool call. Parts are not stored anywhere.
  */
-export interface TextDelta {
+export type TextDelta = {
   readonly ownerId: string;
   readonly rootId: string;
   readonly agentId: string;
-  readonly kind: DeltaKind;
   readonly offset: number;
   readonly text: string;
-}
+} & (
+  | { readonly kind: Exclude<DeltaKind, 'tool_args'> }
+  | {
+      readonly kind: 'tool_args';
+      readonly callId: string;
+      readonly tool: string;
+    }
+);
 
 /** The receiver of text parts provided as `ON_TEXT_DELTA`; its failure is logged and never breaks the step. */
 export type OnTextDelta = (delta: TextDelta) => void;
@@ -985,7 +991,10 @@ export class ModelClient {
         arrived();
         feed.onReasoning?.(text);
       },
-      onToolArgs: arrived,
+      onToolArgs: (part) => {
+        arrived();
+        feed.onToolArgs?.(part);
+      },
     };
     if (request.streamsText) this.heldCalls.set(request.taskId, held);
     try {
@@ -997,29 +1006,49 @@ export class ModelClient {
   }
 
   /**
-   * The text and reasoning parts of an agent's call to the hook, each kind with its own offsets from 0
-   * (model-catalogue KD-6); a call that does not stream its text gives the hook neither kind.
+   * The text, reasoning and tool-arguments parts of an agent's call to the hook: text and reasoning each with its own
+   * offsets from 0, the arguments of each tool call with offsets from 0 of their own; a call
+   * that does not stream its text gives the hook no part.
    */
   private deltaReceivers(request: ModelCallRequest): PartReceivers {
     const onTextDelta = this.onTextDelta;
     if (onTextDelta === undefined || !request.streamsText)
-      return { onText: () => {}, onReasoning: () => {} };
-    const receiver = (kind: DeltaKind) => {
+      return { onText: () => {}, onReasoning: () => {}, onToolArgs: () => {} };
+    const { ownerId, rootId, taskId: agentId, logger } = request;
+    const receiver = (kind: 'text' | 'reasoning') => {
       let offset = 0;
       return (text: string) => {
-        const delta: TextDelta = {
-          ownerId: request.ownerId,
-          rootId: request.rootId,
-          agentId: request.taskId,
-          kind,
-          offset,
-          text,
-        };
+        deliver(
+          onTextDelta,
+          { ownerId, rootId, agentId, kind, offset, text },
+          logger,
+        );
         offset += text.length;
-        deliver(onTextDelta, delta, request.logger);
       };
     };
-    return { onText: receiver('text'), onReasoning: receiver('reasoning') };
+    const argsOffsets = new Map<string, number>();
+    return {
+      onText: receiver('text'),
+      onReasoning: receiver('reasoning'),
+      onToolArgs: ({ callId, tool, text }) => {
+        const offset = argsOffsets.get(callId) ?? 0;
+        argsOffsets.set(callId, offset + text.length);
+        deliver(
+          onTextDelta,
+          {
+            ownerId,
+            rootId,
+            agentId,
+            kind: 'tool_args',
+            callId,
+            tool,
+            offset,
+            text,
+          },
+          logger,
+        );
+      },
+    };
   }
 }
 

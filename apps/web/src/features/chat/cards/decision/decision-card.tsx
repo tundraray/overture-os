@@ -90,8 +90,10 @@ export function DecisionCard({
     record === null &&
     steps === null &&
     allowsInConversation(confirmation);
-  const { pressed, busy, failed, decide, clearFailure } =
-    useDecisionSend<Pressed>(onDecide);
+  const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
+    Pressed,
+    DecisionRequest
+  >(onDecide);
   const [emptyQuestion, setEmptyQuestion] = useState(false);
   const { draft, setDraft, fieldRef, editButtonRef, start, cancel, onKeyDown } =
     useCardEdit<BriefText>({

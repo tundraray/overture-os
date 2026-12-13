@@ -347,7 +347,7 @@ describe('ModelClient takes the time of the first part of any kind (chat-element
           clock.set(part.at);
           if (part.kind === 'text') onText('Answer');
           else if (part.kind === 'reasoning') onReasoning?.('Thinking');
-          else onToolArgs?.();
+          else onToolArgs?.({ callId: 'call-1', tool: 'search', text: '{' });
         }
         await held.pass(signal);
         clock.set(END);

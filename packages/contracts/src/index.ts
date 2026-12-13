@@ -9,6 +9,7 @@ export * from './agents/library';
 export * from './agents/memory';
 export * from './agents/runtime';
 export * from './agents/training';
+export * from './conversations/apps';
 export * from './conversations/chat';
 export * from './conversations/files';
 export * from './conversations/form';

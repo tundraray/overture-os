@@ -20,6 +20,16 @@ export { inRootLaunchSet } from './start/chat-listing';
 export { type AgentsConfig, parseAgentsConfig } from './config';
 export { AgentsModule } from './agents.module';
 export {
+  type AppStoreAnswer,
+  type AppStoreScope,
+  AppStore,
+} from './apps/app-store';
+export {
+  type AppFunctionRun,
+  type AppFunctionRunAnswer,
+  AppFunctions,
+} from './apps/app-functions';
+export {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENT_TURN_CLIENT,
@@ -45,8 +55,16 @@ export {
   type McpTokenSource,
   type UsableMcpServer,
 } from './mcp/mcp-accounts';
-export { McpApps, type McpAppAnswer, type McpAppScope } from './mcp/mcp-apps';
+export {
+  McpApps,
+  type McpAppAnswer,
+  type McpAppScope,
+  type McpAppSource,
+  type McpAppToolAnswer,
+} from './mcp/mcp-apps';
+export { mcpToolName, mcpToolNameParts } from './mcp/mcp-tool';
 export { McpError, type McpRefusalCode } from './mcp/mcp-errors';
+export { isMcpToolName } from './mcp/mcp-tool';
 export {
   McpRegistry,
   type McpConnectResult,
@@ -149,6 +167,11 @@ export type {
 export type { StartResolution } from './start/resolve-start';
 export { chainModel } from './start/resolve-start';
 export { WAITING_RULE } from './tools/agents/start-agent';
-export type { InCommitAgentTool, OutsideAgentTool } from './tools/tool';
+export type {
+  InCommitAgentTool,
+  OutsideAgentTool,
+  ToolCaller,
+  ToolRunResult,
+} from './tools/tool';
 export { skillScriptToolName } from './tools/script-tool-name';
 export { ToolRegistry } from './tools/tool-registry';

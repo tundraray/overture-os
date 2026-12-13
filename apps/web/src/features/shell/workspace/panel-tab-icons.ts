@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { MENTION_KIND_ICON } from '@/features/chat/thread/mention-pill';
+import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
 import type { PanelTabKind } from '@/lib/shell/panel-store';
 
@@ -33,5 +34,6 @@ export const PANEL_TAB_ICON: Record<PanelTabKind, LucideIcon> = {
   schedule: ClockIcon,
   // The pill of a file shows its own kind's icon; this one stands for the kind.
   file: FileText,
+  app: RECORD_KIND_ICON.app,
   task: TRACKER_ICON,
 };

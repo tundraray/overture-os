@@ -354,7 +354,7 @@ CREATE TABLE "app"."agents" (
 	"active_version_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "agents_kind_check" CHECK ("app"."agents"."kind" in ('agent', 'deep_agent', 'skill', 'plugin')),
+	CONSTRAINT "agents_kind_check" CHECK ("app"."agents"."kind" in ('agent', 'deep_agent', 'skill', 'plugin', 'app')),
 	CONSTRAINT "agents_builtin_key_check" CHECK ("app"."agents"."builtin_key" is null or ("app"."agents"."owner_id" is null and "app"."agents"."builtin_key" in ('chat', 'agent', 'deep_agent', 'trainer', 'judge'))),
 	CONSTRAINT "agents_plugin_id_check" CHECK ("app"."agents"."plugin_id" is null or ("app"."agents"."owner_id" is not null and "app"."agents"."builtin_key" is null and "app"."agents"."kind" <> 'plugin')),
 	CONSTRAINT "agents_deleted_at_check" CHECK ("app"."agents"."deleted_at" is null or "app"."agents"."builtin_key" is null)
@@ -389,6 +389,23 @@ CREATE TABLE "app"."plugin_enablements" (
 	"plugin_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "plugin_enablements_user_id_plugin_id_pk" PRIMARY KEY("user_id","plugin_id")
+);
+--> statement-breakpoint
+CREATE TABLE "app"."app_records" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"app_id" uuid NOT NULL,
+	"collection" text NOT NULL,
+	"data" jsonb NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "app"."app_consents" (
+	"viewer_id" uuid NOT NULL,
+	"app_id" uuid NOT NULL,
+	"version" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "app_consents_viewer_id_app_id_version_pk" PRIMARY KEY("viewer_id","app_id","version")
 );
 --> statement-breakpoint
 CREATE TABLE "app"."memories" (
@@ -645,6 +662,9 @@ ALTER TABLE "app"."agent_shares" ADD CONSTRAINT "agent_shares_role_id_identity_r
 ALTER TABLE "app"."agent_shares" ADD CONSTRAINT "agent_shares_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."plugin_enablements" ADD CONSTRAINT "plugin_enablements_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."plugin_enablements" ADD CONSTRAINT "plugin_enablements_plugin_id_agents_id_fk" FOREIGN KEY ("plugin_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."app_records" ADD CONSTRAINT "app_records_app_id_agents_id_fk" FOREIGN KEY ("app_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."app_consents" ADD CONSTRAINT "app_consents_viewer_id_identity_users_id_fk" FOREIGN KEY ("viewer_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."app_consents" ADD CONSTRAINT "app_consents_app_id_agents_id_fk" FOREIGN KEY ("app_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."memories" ADD CONSTRAINT "memories_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."memories" ADD CONSTRAINT "memories_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."memories" ADD CONSTRAINT "memories_current_version_fk" FOREIGN KEY ("id","current_version") REFERENCES "app"."memory_versions"("memory_id","version") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -718,6 +738,7 @@ CREATE INDEX "agents_plugin_idx" ON "app"."agents" USING btree ("plugin_id");-->
 CREATE INDEX "agent_versions_training_idx" ON "app"."agent_versions" USING btree ("training_id");--> statement-breakpoint
 CREATE INDEX "agent_shares_role_idx" ON "app"."agent_shares" USING btree ("role_id");--> statement-breakpoint
 CREATE INDEX "agent_shares_user_idx" ON "app"."agent_shares" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "app_records_app_collection_idx" ON "app"."app_records" USING btree ("app_id","collection");--> statement-breakpoint
 CREATE UNIQUE INDEX "memories_agent_description_idx" ON "app"."memories" USING btree ("agent_id","description");--> statement-breakpoint
 CREATE UNIQUE INDEX "memories_user_description_idx" ON "app"."memories" USING btree ("user_id","description");--> statement-breakpoint
 CREATE INDEX "documents_conversation_idx" ON "app"."documents" USING btree ("conversation_id");--> statement-breakpoint

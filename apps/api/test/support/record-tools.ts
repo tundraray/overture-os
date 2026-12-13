@@ -41,7 +41,7 @@ export function recordToolCall(
 
 /** The content as the chat sends it: the whole record of its kind without `selfLearning`, `scripts` and `skills`. */
 function chatContent(body: RecordBody): Record<string, unknown> {
-  if (body.kind === 'skill' || body.kind === 'plugin')
+  if (body.kind === 'skill' || body.kind === 'plugin' || body.kind === 'app')
     throw new Error(`The chat never sends a ${body.kind}`);
   if (body.kind === 'agent') {
     const { skills: _skills, ...content } = body.content;

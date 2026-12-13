@@ -1,4 +1,6 @@
 import { AccessGrantsRepository } from './access-grants.repository';
+import { AppConsentsRepository } from './app-consents.repository';
+import { AppRecordsRepository } from './app-records.repository';
 import { ModelsRepository } from './models.repository';
 import { CodeCallsRepository } from './code-calls.repository';
 import { MemoriesRepository } from './memories.repository';
@@ -32,6 +34,8 @@ import { TrackerTasksRepository } from './tracker-tasks.repository';
 import { TrainingsRepository } from './trainings.repository';
 
 export * from './access-grants.repository';
+export * from './app-consents.repository';
+export * from './app-records.repository';
 export * from './models.repository';
 export * from './code-calls.repository';
 export * from './memories.repository';
@@ -67,6 +71,8 @@ export * from './trainings.repository';
 /** Every repository class: `DbModule` provides and exports them all. */
 export const REPOSITORIES = [
   AccessGrantsRepository,
+  AppConsentsRepository,
+  AppRecordsRepository,
   ModelsRepository,
   CodeCallsRepository,
   MemoriesRepository,

@@ -39,3 +39,4 @@
 - [design-notepad.md](../../features/self-learning/design-notepad.md) — `runDefinition` глубокого агента и сабагента даёт инструменты блокнота и строку правила об отчёте (KD-3, KD-4)
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — запись памяти с указателем на текущую неизменную версию, правка и возврат только от ожидаемой версии (KD-1 – KD-3)
 - [document-coediting/design-server.md](../../features/document-coediting/design-server.md) — версии документа блокнота, предложение агента на строке, одна служба для инструментов и маршрутов, две проверки устаревания одной условной записью строки (KD-1 – KD-5)
+- [app-builder/design-api.md](../../features/app-builder/design-api.md) — каждая сборка и правка приложения — новая активная версия записи `app`; открытое приложение работает по активной версии, хранилище от версии не зависит (KD-1, KD-6)

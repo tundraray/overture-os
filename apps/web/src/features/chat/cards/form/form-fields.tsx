@@ -170,7 +170,7 @@ function FieldNotes({
  * A field's row (part 12): from a 560 px body the label stands in a 136 px column on the left, in line with the
  * input's first line; narrower, and always for a multiline field, it stands above the input.
  */
-function FieldRow({
+export function FieldRow({
   field,
   error,
   value,
