@@ -246,6 +246,7 @@
     "worked": "Работал {duration}",
     "failed": "{count} с ошибкой",
     "workingStep": "Работает · {step}",
+    "waiting": "Ждёт ответа",
     "thought": "Думал {duration}",
     "failedAfter": "Сбой через {duration}",
     "stoppedAfter": "Прервано через {duration}"

@@ -8,7 +8,7 @@ import {
   useMessageTiming,
   type PartState,
 } from '@assistant-ui/react';
-import { CircleXIcon, LoaderCircleIcon } from 'lucide-react';
+import { CircleXIcon } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { z } from 'zod';
 import {
@@ -39,6 +39,7 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { cn } from '@/lib/utils';
 import {
   FAILED_OUTCOMES,
+  OUTCOME_LOOK,
   field,
   outcomeOf,
   toolCallNaming,
@@ -282,8 +283,12 @@ export const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
     ? undefined
     : Math.round((timing.completedAt - timing.startedAt) / 1000);
 
-/** How the turn ended, for the summary's first part: going, failed, stopped by the user, or done. */
-type TurnEnd = 'running' | 'failed' | 'stopped' | 'done';
+/** How the turn ended, for the summary's first part: going, waiting for the user, failed, stopped by the user, or done. */
+type TurnEnd = 'running' | 'waiting' | 'failed' | 'stopped' | 'done';
+
+/** A call that is still running. */
+const runs = (part: TurnPart): boolean =>
+  part.type === 'tool-call' && partOutcomeOf(part) === 'running';
 
 /** How the turn's message ended: its status, else the event that ended it — `failed` outside the chat's error block. */
 export function turnEndOf({
@@ -293,7 +298,8 @@ export function turnEndOf({
   status?: { readonly type: string } | undefined;
   parts: readonly TurnPart[];
 }): TurnEnd {
-  if (status?.type === 'running' || parts.some(awaits)) return 'running';
+  if (parts.some(awaits)) return parts.some(runs) ? 'running' : 'waiting';
+  if (status?.type === 'running') return 'running';
   if (status?.type === 'incomplete') return 'failed';
   const last = parts.at(-1);
   const event = last === undefined ? null : eventOf(last);
@@ -305,18 +311,11 @@ export function turnEndOf({
 export type GoingStep = { toolName: string; artifact: unknown } | null;
 
 /**
- * The step the going turn is on: the call that waits for the user, else the chain's latest running call. Agents are no
+ * The step the going turn is on: the chain's latest running call. Agents are no
  * step of the summary: the subagent block shows them (KD-2).
  */
-export function goingStepOf(
-  messageParts: readonly TurnPart[],
-  chainParts: readonly TurnPart[],
-): GoingStep {
-  const step =
-    messageParts.find(awaits) ??
-    chainParts.findLast(
-      (part) => part.type === 'tool-call' && partOutcomeOf(part) === 'running',
-    );
+export function goingStepOf(chainParts: readonly TurnPart[]): GoingStep {
+  const step = chainParts.findLast(runs);
   if (step === undefined) return null;
   const toolName: unknown = Reflect.get(step, 'toolName');
   return {
@@ -368,12 +367,8 @@ function ChainSummary({
   const tFormats = useTranslations('formats');
   const { tools } = useMessages();
   const end = useAuiState((s) => turnEndOf(s.message));
-  const messageParts = useAuiState((s) => s.message.parts);
   const turnTiming = useMessageTiming();
-  const going = useMemo(
-    () => goingStepOf(messageParts, parts),
-    [messageParts, parts],
-  );
+  const going = useMemo(() => goingStepOf(parts), [parts]);
   const [open, setOpen] = useOpenOnMark((mark) =>
     parts.some(
       (part) =>
@@ -391,28 +386,34 @@ function ChainSummary({
   const worked = chainDurationOf(parts, turnTiming);
   const duration = worked === null ? null : formatDuration(tFormats, worked);
   const running = end === 'running';
-  // MC-1: «Working» or «Working · {step}», the call the turn is on.
-  const lead = running
-    ? going === null
-      ? t('working')
-      : t('workingStep', {
-          step: toolCallNaming(tools, going.toolName, going.artifact).name,
-        })
-    : duration === null
-      ? null
-      : t(
-          end === 'failed'
-            ? 'failedAfter'
-            : end === 'stopped'
-              ? 'stoppedAfter'
-              : counts.thoughtOnly
-                ? 'thought'
-                : 'worked',
-          { duration },
-        );
+  // The turn is not over yet: it works or waits for the user.
+  const unfinished = running || end === 'waiting';
+  const lead =
+    end === 'waiting'
+      ? t('waiting')
+      : running
+        ? // MC-1: «Working» or «Working · {step}», the call the turn is on.
+          going === null
+          ? t('working')
+          : t('workingStep', {
+              step: toolCallNaming(tools, going.toolName, going.artifact).name,
+            })
+        : duration === null
+          ? null
+          : t(
+              end === 'failed'
+                ? 'failedAfter'
+                : end === 'stopped'
+                  ? 'stoppedAfter'
+                  : counts.thoughtOnly
+                    ? 'thought'
+                    : 'worked',
+              { duration },
+            );
+  const look = OUTCOME_LOOK[running ? 'running' : 'awaiting_confirmation'];
   const label = [
     lead,
-    running || counts.calls === 0
+    unfinished || counts.calls === 0
       ? null
       : tFormats('toolCallCount', { count: counts.calls }),
   ]
@@ -423,7 +424,9 @@ function ChainSummary({
 
   return (
     <RunActivity
-      status={running ? 'running' : end === 'done' ? 'complete' : 'incomplete'}
+      status={
+        unfinished ? 'running' : end === 'done' ? 'complete' : 'incomplete'
+      }
       open={single || open}
       onOpenChange={setOpen}
       summaryHidden={single}
@@ -431,9 +434,14 @@ function ChainSummary({
       ariaLabel={failed === null ? undefined : `${label} · ${failed}`}
       statusLabel={
         <>
-          {running && (
-            <span className="text-info inline-flex size-4 shrink-0 items-center justify-center">
-              <StatusGlyph Icon={LoaderCircleIcon} spinning />
+          {unfinished && (
+            <span
+              className={cn(
+                'inline-flex size-4 shrink-0 items-center justify-center',
+                look.tone,
+              )}
+            >
+              <StatusGlyph Icon={look.Icon} spinning={running} />
             </span>
           )}
           {/* The start gives way first when the row truncates (UXRD, Responsive Behavior: 900 px). */}

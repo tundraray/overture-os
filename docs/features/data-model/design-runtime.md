@@ -529,7 +529,7 @@ sequenceDiagram
 **Операции движка** (`TaskControl`, `Inbox`)
 
 - `TaskControl.answer(questionId, ownerId, answer)` — ответ на вопрос в своей транзакции: `answered` — вопрос завершён `completed` с `answer` в `result`, и его конец прошёл правило KD-2; `already_answered` — вопрос уже отвечен или остановлен, ничего не записано. `TASK_NOT_FOUND` — вопроса нет, он другого сотрудника, из удалённого дерева или это не вопрос; `PAYLOAD_TOO_LARGE` — ответ больше `INBOX_PAYLOAD_MAX_BYTES`, ведь он идёт в `child_finished`.
-- `TaskControl.interrupt(taskId, ownerId, message)` — сообщение обязательно; `not_active` для законченной задачи, `waiting(children)` и `waiting(human)`.
+- `TaskControl.interrupt(taskId, ownerId, message)` — сообщение обязательно; `not_active` для законченной задачи, `waiting(children)` и `waiting(human)`; агента, который ждёт ответа на свой вопрос, верхний слой останавливает через `stop` вместо прерывания ([agent-platform, design-agents.md, KD-3](../agent-platform/design-agents.md#kd-3-прерывание-работающего-агента-приходит-сообщением-interrupt)).
 - `TaskControl.stop` и `deleteTree` останавливают вопросы как потомков. Код ошибки `DECISION_NOT_FOUND` отдаёт `apps/api`, а не движок.
 - `TaskControl.create` с вопросом в роли родителя отвечает `TASK_NOT_FOUND`: у вопроса не бывает детей.
 - `Inbox.enqueue` не принимает сведений о законченном ребёнке, которые читает правило пробуждения: их пишет только конец задачи вместе с `child_finished`.
@@ -712,3 +712,4 @@ erDiagram
 | 1.3 | 2026-11-23 | Часть построена; документ сверен с кодом: `effects.savepoint`, порядок `task_id` внутри уровня, сообщения упавшего шага (DC-50), захват без `deleted_at`, `errorText` и маскирование текста для модели, `seq` по всей очереди, точка сохранения коммита (DC-49), список тестов после аудита |
 | 1.4 | 2026-11-30 | Решение владельца: объект агента живёт один шаг, шаг делает обработчик типа задачи |
 | 1.5 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.6 | 2026-12-13 | Сверка с кодом: прерывание агента с открытым вопросом верхний слой заменяет остановкой |

@@ -13,9 +13,12 @@ import {
   McpConnectCardSchema,
   TaskStatusSchema,
   toToolChoice,
-  WaitReasonSchema,
 } from '@overture-os/contracts';
-import { isRetryable } from './control-rules';
+import {
+  type InterruptAction,
+  interruptActionOf,
+  isRetryable,
+} from './control-rules';
 import { Db, MessagesRepository } from '@overture-os/db';
 import {
   Inbox,
@@ -108,7 +111,7 @@ export class ControlOperations {
     @Inject(TaskControl)
     private readonly tasks: Pick<
       TaskControl,
-      'get' | 'interrupt' | 'stop' | 'answer'
+      'get' | 'interrupt' | 'stop' | 'answer' | 'listTree'
     >,
     @Inject(Inbox)
     private readonly inbox: Pick<Inbox, 'enqueue' | 'insertMessage'>,
@@ -298,7 +301,10 @@ export class ControlOperations {
     });
   }
 
-  /** Marks the agent "interrupted": it closes its open calls and waits for a message (KD-3). */
+  /**
+   * Interrupts the agent: an agent waiting for the user's answer is stopped with its tree, which ends its open request
+   * unanswered; any other active agent closes its open calls on its next step and waits for a message.
+   */
   async interrupt({
     agentId,
     ownerId,
@@ -307,27 +313,43 @@ export class ControlOperations {
     const task = await agentTask(this.tasks, agentId, ownerId);
     // An interrupted member of a training would wait for a message it never takes.
     if (await trainingMember(this.tasks, task)) throw agentNotFound(agentId);
-    // A free agent (waiting for messages) has no work to cut off: `not_active`, nothing changes (Flow 4).
-    const free =
-      task.status === waiting &&
-      task.waitReason === WaitReasonSchema.enum.messages;
-    // KD-3: the `interrupt` message makes the agent's next step close its calls and wait.
-    const outcome = free
-      ? 'not_active'
-      : await asAgent(
+    const action = interruptActionOf(
+      task,
+      await this.tasks.listTree(task.rootId, ownerId),
+    );
+    const outcome = await this.interruptBy(action, agentId, ownerId);
+    this.logger.info('agents.interrupt answered', {
+      agentId,
+      ownerId,
+      action,
+      outcome,
+      durationMs: Date.now() - startedAt,
+    });
+    return outcome;
+  }
+
+  /** Carries out the interrupt's action. */
+  private async interruptBy(
+    action: InterruptAction,
+    agentId: string,
+    ownerId: string,
+  ): Promise<'interrupted' | 'not_active'> {
+    switch (action) {
+      case 'nothing':
+        return 'not_active';
+      case 'stop': {
+        const stoppedIds = await asAgent(this.tasks.stop(agentId, ownerId));
+        return stoppedIds.length === 0 ? 'not_active' : 'interrupted';
+      }
+      case 'interrupt':
+        return asAgent(
           this.tasks.interrupt(agentId, ownerId, {
             kind: interrupt,
             payload: {},
             revive: false,
           }),
         );
-    this.logger.info('agents.interrupt answered', {
-      agentId,
-      ownerId,
-      outcome,
-      durationMs: Date.now() - startedAt,
-    });
-    return outcome;
+    }
   }
 
   async stop({ agentId, ownerId }: AgentRef): Promise<string[]> {

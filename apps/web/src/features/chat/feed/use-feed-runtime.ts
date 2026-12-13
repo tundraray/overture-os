@@ -47,7 +47,7 @@ import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { isQuoteInfo, quotedText } from '@/features/chat/quote';
 
 import type { FeedState, FeedStore } from './feed-store';
-import { canInterrupt, toFeed } from './to-feed';
+import { isBusy, toFeed } from './to-feed';
 
 const NO_MESSAGES: ThreadMessageLike[] = [];
 const noSubscription = (): (() => void) => () => {};
@@ -230,7 +230,7 @@ function feedQueue(
 /**
  * assistant-ui over a feed store (design-web.md, KD-1, Contract «useFeedRuntime»): messages from
  * `toFeed`, `onNew` → `send`, `isLoading` until the first read, `hasEarlier` and `onLoadEarlier` for an earlier window.
- * `isRunning` is the feed's own agent working (`canInterrupt`; background agents do not count); with it the library
+ * `isRunning` is the feed's own agent working or waiting for a decision (`isBusy`; background agents do not count); with it the library
  * would close "Send", so the `queue` keeps it open and takes the message straight to the server (FR-09). `onCancel`
  * interrupts this feed's agent: the composer's `ComposerPrimitive.Cancel` is "Interrupt" (agent-platform KD-1). No
  * `onEdit` or `onReload`.
@@ -260,7 +260,7 @@ export function useFeedRuntime(
     messages,
     convertMessage: (message) => message,
     isLoading: state !== null && !state.loaded && state.loadError === null,
-    isRunning: canInterrupt(state?.view ?? null),
+    isRunning: isBusy(state?.view ?? null),
     queue,
     // "Show earlier messages" (live-feed KD-2); the store keeps a failure itself and never rejects here.
     hasEarlier: state?.view?.hasOlder ?? false,

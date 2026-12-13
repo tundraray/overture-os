@@ -44,7 +44,7 @@ import { accessApi } from '@/features/account/access-api';
 import { modelChoiceFailureText } from '@/features/account/access-texts';
 import { NEW_THREAD_TARGET, type SeedTarget } from '@/lib/shell/composer-seed';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
-import { canInterrupt } from '@/features/chat/feed/to-feed';
+import { isBusy } from '@/features/chat/feed/to-feed';
 import {
   choiceFor,
   depthItems,
@@ -104,7 +104,7 @@ function ModelMenu({ target, open: heldOpen, onOpenChange }: MenuProps) {
     (state) => (state.view?.kind === 'thread' ? state.view.chat : null),
     null,
   );
-  const running = useFeedSelector((state) => canInterrupt(state.view), false);
+  const running = useFeedSelector((state) => isBusy(state.view), false);
   // The variant «Trainer's conversation» (trainer-continue KD-4): the root of a training tree.
   const trainer = useFeedSelector(
     (state) =>

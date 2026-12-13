@@ -320,7 +320,7 @@ const ComposerAction: FC<{
 };
 
 /**
- * "Interrupt" next to "Send" while the feed's own agent works (UXRD KD-2, CV-05, MC-13): the library's cancel, whose
+ * "Interrupt" next to "Send" while the feed's own agent works or waits for a decision (UXRD KD-2, CV-05, MC-13): the library's cancel, whose
  * `onCancel` interrupts this place's agent (agent-platform KD-1). The text in the field stays, and focus goes back to it.
  */
 const ComposerInterrupt: FC = () => {

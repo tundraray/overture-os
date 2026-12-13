@@ -246,6 +246,7 @@
     "worked": "Worked for {duration}",
     "failed": "{count} failed",
     "workingStep": "Working · {step}",
+    "waiting": "Waiting for you",
     "thought": "Thought for {duration}",
     "failedAfter": "Failed after {duration}",
     "stoppedAfter": "Stopped after {duration}"

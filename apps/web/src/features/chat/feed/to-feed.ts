@@ -869,14 +869,19 @@ function toolCallPart(
   const outcome = result?.outcome ?? null;
   // The arguments the call ran with — an approved request's, the user's edit included — else the model's (FR-11,
   // AC-12.1).
-  const ranArgs =
-    decision?.resolution?.approve === true
-      ? decision.resolution.args
-      : call.args;
+  const approvedAnswer =
+    decision?.resolution?.approve === true ? decision.resolution : null;
+  const ranArgs = approvedAnswer === null ? call.args : approvedAnswer.args;
   const agentIds = launchedIdsOf(call, inherited);
   const file = result?.file ?? null;
   const artifact: ToolCallArtifact = {
-    state: result === undefined ? call.state : 'done',
+    // An approved call the answer entry already marks done, whose result the feed has not read yet, still runs.
+    state:
+      result !== undefined
+        ? 'done'
+        : approvedAnswer !== null && call.state === 'done'
+          ? 'sending'
+          : call.state,
     outcome,
     server: call.server,
     toolTitle: call.toolTitle,
@@ -2115,17 +2120,17 @@ const statusOf = (view: FeedView | null): ChatStatus | AgentStatus | null =>
       ? view.chat.status
       : view.agent.status;
 
-/** "Interrupt" next to "Send": the agent works. */
-export const canInterrupt = (view: FeedView | null): boolean =>
-  statusOf(view) === 'working';
-
 /** The tray's hint "Waiting for your decision…" with "Go to request". */
 const awaitsDecision = (view: FeedView | null): boolean =>
   statusOf(view) === 'awaiting_confirmation';
 
-/** The agent works or waits for a decision: a new message goes to the tray (KD-4). */
-export const isBusy = (view: FeedView | null): boolean =>
-  canInterrupt(view) || awaitsDecision(view);
+/**
+ * The agent works or waits for a decision: "Interrupt" stands next to "Send", and a new message goes to the tray.
+ */
+export const isBusy = (view: FeedView | null): boolean => {
+  const status = statusOf(view);
+  return status !== null && isActive(status);
+};
 
 export const isActive = (status: ChatStatus | AgentStatus): boolean =>
   status === 'working' || status === 'awaiting_confirmation';

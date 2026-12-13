@@ -190,7 +190,7 @@ describe('chainDurationOf', () => {
 
 // UXRD TL-02, MC-1: the step the going summary names; agents are none of its steps.
 describe('goingStepOf', () => {
-  const running = call({ state: 'sending', outcome: null });
+  const running = call({ state: 'sending', outcome: null }, 'read_page');
   const waiting = call(
     { state: 'awaiting_confirmation', outcome: null },
     'create_ticket',
@@ -198,26 +198,52 @@ describe('goingStepOf', () => {
 
   it.each([
     [
-      'a waiting call wins over a running call',
+      'a running call is named beside a waiting one',
       [running, waiting],
-      [running],
-      'create_ticket',
+      'read_page',
     ],
-  ] as const)('%s', (_, messageParts, chainParts, expected) => {
-    expect(goingStepOf(messageParts, chainParts)?.toolName ?? null).toBe(
-      expected,
-    );
+    ['a waiting call alone names no step', [waiting], null],
+  ] as const)('%s', (_, chainParts, expected) => {
+    expect(goingStepOf(chainParts)?.toolName ?? null).toBe(expected);
   });
 });
 
-// UXRD TL-02, AC-01.6: a turn a `failed` event ended outside the chat's error block reads «Failed after».
 describe('turnEndOf', () => {
-  it('a failed event that ends the turn gives the failed summary', () => {
-    expect(
-      turnEndOf({
-        status: { type: 'complete' },
-        parts: [call({}), line('event', { event: 'failed' })],
-      }),
-    ).toBe('failed');
+  const running = call({ state: 'sending', outcome: null });
+  const waiting = call({ state: 'awaiting_confirmation', outcome: null });
+
+  it.each([
+    [
+      'a failed event that ends the turn gives the failed summary',
+      { type: 'complete' },
+      [call({}), line('event', { event: 'failed' })],
+      'failed',
+    ],
+    [
+      'a call waiting for the user alone gives the waiting summary',
+      { type: 'complete' },
+      [call({}), waiting],
+      'waiting',
+    ],
+    [
+      'a call waiting for the user while the turn streams gives the waiting summary',
+      { type: 'running' },
+      [waiting],
+      'waiting',
+    ],
+    [
+      'a running call beside a waiting one gives the working summary',
+      { type: 'complete' },
+      [running, waiting],
+      'running',
+    ],
+    [
+      'a running turn without a waiting call gives the working summary',
+      { type: 'running' },
+      [running],
+      'running',
+    ],
+  ] as const)('%s', (_, status, parts, expected) => {
+    expect(turnEndOf({ status, parts })).toBe(expected);
   });
 });

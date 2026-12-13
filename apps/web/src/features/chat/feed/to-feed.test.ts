@@ -1058,68 +1058,96 @@ describe('toFeed', () => {
   });
 
   // chat-aui-model AC-11.2, AC-12.1: the call's row shows the arguments the call ran with — the user's edit of an
-  // approved request, else the model's. Catches a row that shows the text the user corrected away.
-  it.each([
+  // approved request, else the model's. Catches a row that shows the text the user corrected away, and an approved
+  // call the answer entry marks done before its result is read, which would read «outcome unknown» instead of running.
+  it.each<{
+    name: string;
+    resolution: { approve: boolean; args: unknown };
+    callState: 'requested' | 'done';
+    args: unknown;
+    state: string;
+  }>([
     {
       name: 'an approval with an edit',
       resolution: { approve: true, args: { text: 'Answer in detail.' } },
+      callState: 'requested',
       args: { text: 'Answer in detail.' },
+      state: 'requested',
     },
     {
       name: 'a rejection',
       resolution: { approve: false, args: { text: 'Answer in detail.' } },
+      callState: 'requested',
       args: { text: 'Answer briefly.' },
+      state: 'requested',
     },
-  ])('the arguments of an answered call: $name', ({ resolution, args }) => {
-    const messages = toFeed(
-      feedViewOf(
-        conversationView({
-          entries: [
-            task,
-            historyEntry({
-              kind: 'model_answer',
-              seq: 2,
-              content: {
-                text: 'Reply',
-                toolCalls: [
-                  {
-                    callId: 'c1',
-                    tool: 'set_personal_instructions',
-                    server: null,
-                    args: { text: 'Answer briefly.' },
-                    state: 'requested' as const,
-                  },
-                ],
-              },
-            }),
-          ],
-          decisions: [
-            confirmation({
-              decisionId: 'i1',
-              agentId: 'root',
-              kind: 'identity.instructions',
-              tool: 'set_personal_instructions',
-              server: null,
-              args: { text: 'Answer briefly.' },
-              content: { text: 'Answer briefly.' },
-              status: 'resolved',
-              resolution,
-              resolvedAt: fixtureTime(2.6),
-            }),
-          ],
-        }),
-      ),
-      null,
-      [],
-      new Map(),
-    );
-    const call = messages
-      .flatMap((message) =>
-        typeof message.content === 'string' ? [] : message.content,
-      )
-      .find((part) => part.type === 'tool-call');
-    expect(call?.type === 'tool-call' ? call.args : null).toEqual(args);
-  });
+    {
+      name: 'an approval marked done before its result is read',
+      resolution: { approve: true, args: { text: 'Answer briefly.' } },
+      callState: 'done',
+      args: { text: 'Answer briefly.' },
+      state: 'sending',
+    },
+  ])(
+    'the call of an answered request: $name',
+    ({ resolution, callState, args, state }) => {
+      const messages = toFeed(
+        feedViewOf(
+          conversationView({
+            entries: [
+              task,
+              historyEntry({
+                kind: 'model_answer',
+                seq: 2,
+                content: {
+                  text: 'Reply',
+                  toolCalls: [
+                    {
+                      callId: 'c1',
+                      tool: 'set_personal_instructions',
+                      server: null,
+                      args: { text: 'Answer briefly.' },
+                      state: callState,
+                    },
+                  ],
+                },
+              }),
+            ],
+            decisions: [
+              confirmation({
+                decisionId: 'i1',
+                agentId: 'root',
+                kind: 'identity.instructions',
+                tool: 'set_personal_instructions',
+                server: null,
+                args: { text: 'Answer briefly.' },
+                content: { text: 'Answer briefly.' },
+                status: 'resolved',
+                resolution,
+                resolvedAt: fixtureTime(2.6),
+              }),
+            ],
+          }),
+        ),
+        null,
+        [],
+        new Map(),
+      );
+      const call = messages
+        .flatMap((message) =>
+          typeof message.content === 'string' ? [] : message.content,
+        )
+        .find((part) => part.type === 'tool-call');
+      expect(
+        call?.type === 'tool-call'
+          ? {
+              args: call.args,
+              state: Reflect.get(Object(call.artifact), 'state'),
+            }
+          : null,
+      ).toEqual({ args, state });
+    },
+  );
 
   // feed-widgets AC-05.4, KD-5: an approved record card's call offers "Use in chat" and "Open" by the record it saved,
   // paired by the `recordSaveOf` rule — the first call of its tool written after the decision.
