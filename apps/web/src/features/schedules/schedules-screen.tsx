@@ -13,16 +13,12 @@ import {
 } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
-import { useResource } from '@/hooks/use-resource';
 import type { SchedulesTranslator } from '@/i18n/catalog';
 import type { Formatter } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
-import { schedulesApi } from '@/lib/api/schedules-api';
 import { schedulePath, threadPath } from '@/lib/shell-route';
-import { ruleLine, useReloadAfterTerm } from './schedule-parts';
+import { nextRunLine, ruleLine, useScheduleList } from './schedule-parts';
 import { ScheduleDialog } from './schedule-dialog';
-import { formatRunTime } from '@/components/schedule-rule-field';
 import { PageContainer } from '@/components/page-container';
 
 /**
@@ -35,14 +31,8 @@ export function SchedulesScreen() {
   const t = useTranslations('schedules');
   const format = useFormatter();
   const router = useRouter();
-  const list = useResource(schedulesApi.list, 'schedules', 'schedules');
+  const list = useScheduleList();
   const [creating, setCreating] = useState(false);
-  useReloadOnAnyChange(list.reload);
-  useReloadAfterTerm(
-    earliestTerm(list.data?.schedules),
-    list.data,
-    list.reload,
-  );
 
   // UXRD, focus order: after the move to the page, and after a schedule was deleted, focus lands on its h1.
   useEffect(() => {
@@ -91,20 +81,6 @@ export function SchedulesScreen() {
   );
 }
 
-/** The nearest next term among the shown schedules; `undefined` when none has one. */
-function earliestTerm(
-  schedules: readonly ScheduleView[] | undefined,
-): string | undefined {
-  const terms = (schedules ?? []).flatMap((schedule) =>
-    schedule.nextRunAt === null ? [] : [schedule.nextRunAt],
-  );
-  return terms.length === 0
-    ? undefined
-    : terms.reduce((earliest, term) =>
-        Date.parse(term) < Date.parse(earliest) ? term : earliest,
-      );
-}
-
 /**
  * SP-03: where a row leads — the schedule's conversation, else the last run's (a new-conversation schedule), else the
  * schedule's page when there is no conversation yet or it is deleted (AC-09.3 – AC-09.5).
@@ -124,12 +100,8 @@ function rowOf(
   t: SchedulesTranslator,
   format: Formatter,
 ): Omit<DataTableRow, 'actions'> {
-  const when =
-    schedule.state === 'active' && schedule.nextRunAt !== null
-      ? formatRunTime(format, schedule.nextRunAt, schedule.timeZone)
-      : t(`state.${schedule.state}`);
   const line = [
-    when,
+    nextRunLine(t, format, schedule),
     ruleLine(t, format, schedule.rule),
     t(`dialog.access.${schedule.access}`),
   ].join(' · ');

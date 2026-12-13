@@ -298,7 +298,7 @@
       "tasks": "Plan · {count}"
     },
     "listLabel": "Plan",
-    "rowButton": "Step {number}: {subject}, {status}",
+    "more": "{count} more",
     "emptyTitle": "No plan yet",
     "emptyHint": "The plan's steps and the agent's delegations appear here.",
     "loading": "Loading the plan…",

@@ -24,8 +24,8 @@ function Tabs({
 
 /**
  * `default` — a segmented row on `--muted`; `line` — an underline; `pill` — the panel's tab row: 28 px pills 4 px
- * apart, never shrinking, scrolling sideways without a visible bar (design system,
- * tab-pill); the row's scroll clips outside the pills, so their focus ring stands inside.
+ * apart, never shrinking (design system, tab-pill). The row's caller puts the scrolling part inside the list; the
+ * scroll clips outside the pills, so their focus ring stands inside.
  */
 const tabsListVariants = cva(
   'group/tabs-list inline-flex w-fit items-center text-muted-foreground group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col',
@@ -35,7 +35,7 @@ const tabsListVariants = cva(
         default:
           'justify-center rounded-lg bg-muted p-1 group-data-[orientation=horizontal]/tabs:h-9',
         line: 'justify-center gap-1 bg-transparent p-1 group-data-[orientation=horizontal]/tabs:h-9',
-        pill: 'no-scrollbar max-w-full gap-1 overflow-x-auto',
+        pill: 'max-w-full gap-1',
       },
     },
     defaultVariants: {

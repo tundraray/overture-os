@@ -24,6 +24,7 @@ import {
   fixtureId,
   fixtureTime,
   historyEntry,
+  sessionTask,
   threadList,
   threadSummary,
 } from '@/test/fixtures';
@@ -47,7 +48,7 @@ const headerToggle = (): HTMLElement => {
 const panel = (): HTMLElement | null =>
   screen.queryByRole('complementary', { name: 'Panel' });
 
-/** The pills of the panel, left to right, each as «name» or «name (selected)». */
+/** The pills of the panel, left to right — the pinned Overview first — each as «name» or «name (selected)». */
 const pills = (inside: HTMLElement): string[] =>
   within(inside)
     .queryAllByRole('tab')
@@ -286,7 +287,10 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     // The card opens: the panel opens on the document's new tab
     await user.click(open);
     const shown = await screen.findByRole('complementary', { name: 'Panel' });
-    expect(pills(shown)).toEqual(['Export failure report (selected)']);
+    expect(pills(shown)).toEqual([
+      'Overview',
+      'Export failure report (selected)',
+    ]);
     const body = within(shown).getByRole('tabpanel');
     expect(
       await within(body).findByRole('heading', {
@@ -300,6 +304,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     // «Documents» from «+», then the same document from its list: the document's tab is selected, no second one
     await chooseView(user, 'Documents');
     expect(pills(shown)).toEqual([
+      'Overview',
       'Export failure report',
       'Documents (selected)',
     ]);
@@ -308,6 +313,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       within(list).getByRole('button', { name: /Export failure report/ }),
     );
     expect(pills(shown)).toEqual([
+      'Overview',
       'Export failure report (selected)',
       'Documents',
     ]);
@@ -316,6 +322,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     await user.click(within(shown).getByRole('tab', { name: 'Documents' }));
     await user.click(open);
     expect(pills(shown)).toEqual([
+      'Overview',
       'Export failure report (selected)',
       'Documents',
     ]);
@@ -400,7 +407,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     expect(opens).toHaveLength(2);
     await user.click(opens[0]);
     const shown = await screen.findByRole('complementary', { name: 'Panel' });
-    expect(pills(shown)).toEqual(['Payments summary (selected)']);
+    expect(pills(shown)).toEqual(['Overview', 'Payments summary (selected)']);
     const body = within(shown).getByRole('tabpanel');
     expect(
       await within(body).findByRole('heading', { name: 'Payments summary' }),
@@ -411,7 +418,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     await user.click(opens[1]);
-    expect(pills(shown)).toEqual(['Payments summary (selected)']);
+    expect(pills(shown)).toEqual(['Overview', 'Payments summary (selected)']);
   });
 
   // AC-08.1 – AC-08.3 (KD-3, Flow 1): the shell hands the store the conversation on screen. Catches: tabs lost after a
@@ -448,7 +455,11 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     const restored = await screen.findByRole('complementary', {
       name: 'Panel',
     });
-    expect(pills(restored)).toEqual(['Diagram', 'Documents (selected)']);
+    expect(pills(restored)).toEqual([
+      'Overview',
+      'Diagram',
+      'Documents (selected)',
+    ]);
 
     // Hidden in A; B has no tabs of A (AC-08.2)
     await user.click(headerToggle());
@@ -457,7 +468,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     expect(panel()).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Open panel' }));
     const inB = await screen.findByRole('complementary', { name: 'Panel' });
-    expect(pills(inB)).toEqual([]);
+    expect(pills(inB)).toEqual(['Overview (selected)']);
     await user.click(headerToggle());
 
     // Back in A and after a reload: still hidden, and opening it shows A's tabs (AC-08.2, AC-08.3)
@@ -471,6 +482,92 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     const reopened = await screen.findByRole('complementary', {
       name: 'Panel',
     });
-    expect(pills(reopened)).toEqual(['Diagram', 'Documents (selected)']);
+    expect(pills(reopened)).toEqual([
+      'Overview',
+      'Diagram',
+      'Documents (selected)',
+    ]);
+  });
+
+  // Catches: Overview not pinned first or closable, a widget that drops its items, a plan heading that opens no tab,
+  //   and closing the last tab hiding the panel instead of going back to Overview.
+  it('Overview: pinned first with the conversation widgets; the plan heading opens «Plan», closing it returns to Overview', async () => {
+    serveThreads(() => ({
+      a: conversationView({
+        thread: THREAD,
+        entries: [
+          historyEntry({
+            kind: 'task',
+            seq: 1,
+            content: { text: 'Why does the export fail?' },
+          }),
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: { text: 'Looking.' },
+          }),
+        ],
+        agents: [
+          agentNode({
+            agentId: 'a1',
+            description: 'Log reader',
+            status: 'working',
+            createdAt: fixtureTime(2),
+          }),
+        ],
+      }),
+    }));
+    server.use(
+      http.get(`${API}/api/agents/root/tasks`, () =>
+        HttpResponse.json({
+          tasks: [
+            sessionTask({
+              id: 1,
+              subject: 'Read the logs',
+              status: 'completed',
+            }),
+            sessionTask({ id: 2, subject: 'Find the cause' }),
+          ],
+          delegations: [],
+        }),
+      ),
+      http.get(`${API}/api/threads/a/documents`, () =>
+        HttpResponse.json({ documents: [document()] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
+    await screen.findByText('Looking.');
+
+    await user.click(screen.getByRole('button', { name: 'Open panel' }));
+    const shown = await screen.findByRole('complementary', { name: 'Panel' });
+    expect(pills(shown)).toEqual(['Overview (selected)']);
+    expect(
+      within(shown).getByRole('tab', { name: 'Overview' }),
+    ).not.toHaveAccessibleDescription();
+
+    const body = within(shown).getByRole('tabpanel');
+    expect(
+      await within(body).findByRole('link', { name: /^Log reader, Working/ }),
+    ).toHaveAttribute('href', '/agents/a1');
+    expect(
+      await within(body).findByRole('button', {
+        name: /^Export failure report, /,
+      }),
+    ).toBeInTheDocument();
+    const planHeading = await within(body).findByRole('button', {
+      name: 'Plan, 1 of 2',
+    });
+    expect(within(body).getByText('Find the cause')).toBeInTheDocument();
+
+    await user.click(planHeading);
+    expect(pills(shown)).toEqual(['Overview', 'Plan (selected)']);
+    const plan = within(shown).getByRole('tab', { name: 'Plan' });
+    expect(plan).toHaveAccessibleDescription('Delete — close tab');
+
+    plan.focus();
+    await user.keyboard('{Delete}');
+    expect(pills(shown)).toEqual(['Overview (selected)']);
+    expect(panel()).toBe(shown);
   });
 });

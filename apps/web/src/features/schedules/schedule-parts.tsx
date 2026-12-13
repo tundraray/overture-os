@@ -2,8 +2,16 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import type { ScheduleRule, ScheduleState } from '@overture-os/contracts';
+import type {
+  ScheduleListResponse,
+  ScheduleRule,
+  ScheduleState,
+  ScheduleView,
+} from '@overture-os/contracts';
 import { StateBadge, type StateBadgeState } from '@/components/state-badge';
+import { useResource, type Resource } from '@/hooks/use-resource';
+import { schedulesApi } from '@/lib/api/schedules-api';
+import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
 import type { SchedulesTranslator } from '@/i18n/catalog';
 import { formats, type Formatter } from '@/i18n/formats';
 import {
@@ -91,6 +99,46 @@ export function ruleLine(
 /** «Europe/Moscow (UTC+3)»: the zone every time of the schedule is shown in. */
 export function zoneLine(t: SchedulesTranslator, timeZone: string): string {
   return t('ruleLine.zone', { zone: timeZone, offset: utcOffset(timeZone) });
+}
+
+/** When a schedule runs next, in its zone; the state's word when it has no next run. */
+export function nextRunLine(
+  t: SchedulesTranslator,
+  format: Formatter,
+  schedule: ScheduleView,
+): string {
+  return schedule.state === 'active' && schedule.nextRunAt !== null
+    ? formatRunTime(format, schedule.nextRunAt, schedule.timeZone)
+    : t(`state.${schedule.state}`);
+}
+
+/** The nearest next term among the schedules; `undefined` when none has one. */
+function earliestTerm(
+  schedules: readonly ScheduleView[] | undefined,
+): string | undefined {
+  const terms = (schedules ?? []).flatMap((schedule) =>
+    schedule.nextRunAt === null ? [] : [schedule.nextRunAt],
+  );
+  return terms.length === 0
+    ? undefined
+    : terms.reduce((earliest, term) =>
+        Date.parse(term) < Date.parse(earliest) ? term : earliest,
+      );
+}
+
+/**
+ * The user's schedules in the server's order — active by the next run, then paused, then completed: read on mount, on
+ * every live change and shortly after the nearest next term, so a new trigger or a pause the pass made shows.
+ */
+export function useScheduleList(): Resource<ScheduleListResponse> {
+  const list = useResource(schedulesApi.list, 'schedules', 'schedules');
+  useReloadOnAnyChange(list.reload);
+  useReloadAfterTerm(
+    earliestTerm(list.data?.schedules),
+    list.data,
+    list.reload,
+  );
+  return list;
 }
 
 /** state-badge, state variant: "Active" — good, "Paused" — off, "Done" — neutral. */

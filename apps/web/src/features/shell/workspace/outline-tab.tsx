@@ -177,6 +177,7 @@ function OutlineList({
     // Below 768 px the panel covers the feed: it closes first, so the message can take focus.
     if (isMobileViewport() && panel.getState().open) panel.toggle();
     feedTargets.open({
+      kind: 'place',
       source: { kind: 'thread', threadId },
       seq,
       callId: null,

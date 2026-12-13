@@ -24,7 +24,7 @@ const HINT_CLASS = 'text-muted-foreground text-caption font-medium';
  * "Plan" (CT-08, MC-16) in the waiting stack: the card of a `trainer.plan` decision — the agent the trainer will create
  * and its tests. "Create and test" confirms the plan; "Change" opens a comment the trainer gets with the refusal.
  */
-export function PlanCard({ confirmation, onDecide }: WaitingCardProps) {
+export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
   const t = useTranslations('chat.testRun.plan');
   const tAgents = useTranslations('agents');
   const format = useFormatter();

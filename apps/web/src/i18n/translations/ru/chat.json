@@ -481,7 +481,13 @@
     "empty": "История пуста — агент ещё не отвечал",
     "compacted": "История сжата — заполнение будет видно после следующего ответа",
     "cost": "Стоимость",
-    "costScope": "Все агенты беседы с её начала"
+    "costScope": "Все агенты беседы с её начала",
+    "lineContext": "контекст {percent} %",
+    "lineEmpty": "контекст пуст",
+    "lineCompacted": "контекст сжат",
+    "lineLabel": "Модель {model}, контекст заполнен на {percent} %, беседа стоит {cost}",
+    "lineLabelEmpty": "Модель {model}, контекст пуст, беседа стоит {cost}",
+    "lineLabelCompacted": "Модель {model}, контекст сжат, беседа стоит {cost}"
   },
   "continue": {
     "button": "Продолжить",
@@ -494,7 +500,6 @@
   "planCard": {
     "progressNow": "Готово {done} из {total} · сейчас: {subject}",
     "progress": "Готово {done} из {total}",
-    "more": "и ещё {count}",
     "empty": "Задач нет",
     "failed": "План не загрузился"
   },

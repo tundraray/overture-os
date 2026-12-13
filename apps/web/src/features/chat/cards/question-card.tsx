@@ -502,10 +502,10 @@ function FormCard({
           <span className="max-[30rem]:sr-only">{t('back')}</span>
         </Button>
       )}
-      {/* The spacer that pushes the buttons right and holds the key hint or the error summary. */}
+      {/* The spacer that pushes the buttons right and holds the key hint or the error summary; the hint shows only where it fits. */}
       <span
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-1 text-caption',
+          '@container flex min-w-0 flex-1 items-center gap-1 text-caption',
           errorCount > 0 && 'max-[30rem]:order-first max-[30rem]:basis-full',
         )}
       >
@@ -518,7 +518,7 @@ function FormCard({
           step?.kind === 'choice' && (
             <span
               aria-hidden
-              className="text-muted-foreground hidden items-center gap-1 md:pointer-fine:flex"
+              className="text-muted-foreground hidden items-center gap-1 @min-[16rem]:md:pointer-fine:flex"
             >
               <KeyPlate>1</KeyPlate>–
               <KeyPlate>

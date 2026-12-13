@@ -24,6 +24,8 @@ import { isMobileViewport } from '@/hooks/use-mobile';
 import { logger } from '@/lib/logger';
 import type { FeedTarget } from '@/features/chat/feed/feed-target-store';
 
+type PlaceTarget = Extract<FeedTarget, { kind: 'place' }>;
+
 /**
  * The feed element an opened match marks (DD KD-7): a message by `seq`, or a tool-call block by `callId`. A new
  * object per opening: blocks compare it by identity to open once for each opening.
@@ -123,7 +125,7 @@ const sourceOf = (view: FeedView): FeedSource =>
     : { kind: 'agent', agentId: view.agent.agentId };
 
 /** The element a target points at: the call block of a tool result, else the message of its `seq`. */
-const markOf = ({ seq, callId }: FeedTarget): SearchMark =>
+const markOf = ({ seq, callId }: PlaceTarget): SearchMark =>
   callId !== null ? { seq: null, callId } : { seq, callId: null };
 
 function selectorOf(mark: SearchMark): string | null {
@@ -144,7 +146,7 @@ const firstDrawnSeq = (s: AssistantState): number | null => {
 
 type Applied = {
   mark: SearchMark;
-  target: FeedTarget;
+  target: PlaceTarget;
   /** `sourceKeyOf` the source whose feed took the target. */
   source: string;
   /** `openings` of the feed target store when the target was taken: a later opening drops the mark. */
@@ -215,7 +217,7 @@ export function useFeedSearchMark(
     if (view === null || !drawn || historyPending) return;
     const feedSource = sourceOf(view);
     const take = (): void => {
-      const taken = feedTargets.take(feedSource);
+      const taken = feedTargets.take(feedSource, 'place');
       if (taken === null) return;
       const next: Applied = {
         mark: markOf(taken),

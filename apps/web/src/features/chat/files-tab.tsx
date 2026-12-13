@@ -35,7 +35,7 @@ export function useFileLine(): (file: ThreadFile) => string {
  * The conversation's files (conversation-files KD-6), read again on its live changes, so a file an agent saves while
  * the view is open stands first; a null `threadId` reads as none, without a request.
  */
-function useThreadFiles(
+export function useThreadFiles(
   threadId: string | null,
 ): Resource<ThreadFilesResponse> {
   const { apiClient } = useShellServices();

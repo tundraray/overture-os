@@ -481,7 +481,13 @@
     "empty": "History is empty — the agent hasn't answered yet",
     "compacted": "History compacted — fill shows after the next answer",
     "cost": "Cost",
-    "costScope": "All agents of the conversation since it began"
+    "costScope": "All agents of the conversation since it began",
+    "lineContext": "context {percent}%",
+    "lineEmpty": "context empty",
+    "lineCompacted": "context compacted",
+    "lineLabel": "Model {model}, context {percent}% full, conversation cost {cost}",
+    "lineLabelEmpty": "Model {model}, context empty, conversation cost {cost}",
+    "lineLabelCompacted": "Model {model}, context compacted, conversation cost {cost}"
   },
   "continue": {
     "button": "Continue",
@@ -494,7 +500,6 @@
   "planCard": {
     "progressNow": "{done} of {total} done · now: {subject}",
     "progress": "{done} of {total} done",
-    "more": "and {count} more",
     "empty": "No tasks",
     "failed": "Plan didn't load"
   },

@@ -13,22 +13,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import {
-  AppWindow,
-  BookMarked,
-  ChartColumn,
-  ClockIcon,
-  FileText,
-  Files,
-  FlaskConical,
-  FolderOpen,
-  ListTodo,
-  PlusIcon,
-  TableOfContents,
-  Workflow,
-  XIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { LayoutGrid, PlusIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type {
@@ -67,11 +52,11 @@ import type { Resource } from '@/hooks/use-resource';
 import { cn } from '@/lib/utils';
 import { focusShellTarget } from '@/lib/focus';
 import { isHeld } from '@/lib/shell/leave-guard';
-import { TRACKER_ICON } from '@/features/tracker/task-card';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { MENTION_KIND_ICON } from '@/features/chat/thread/mention-pill';
 import { BesideName, BesideTabBody } from './beside-tab';
 import { OutlineTab } from './outline-tab';
+import { OverviewTab } from './overview-tab';
+import { PANEL_TAB_ICON } from './panel-tab-icons';
 import {
   selectedTabOf,
   tabKey,
@@ -105,11 +90,10 @@ type TabOf<K extends PanelTabKind> = Extract<PanelTab, { kind: K }>;
 type BodyProps<T> = { tab: T; onClose: () => void };
 
 /**
- * A kind of tab (feed-widgets design-web.md, «Вид вкладки»): its icon, the pill's name and the body; `Hint` — what the
+ * A kind of tab (feed-widgets design-web.md, «Вид вкладки»): the pill's name and the body, its icon in `PANEL_TAB_ICON`; `Hint` — what the
  * pill's tooltip always shows, where the name alone does not say it (a widget's server).
  */
 type TabView<K extends PanelTabKind> = {
-  Icon: LucideIcon;
   Label: FC<{ tab: TabOf<K> }>;
   Hint?: FC<{ tab: TabOf<K> }>;
   Body: FC<BodyProps<TabOf<K>>>;
@@ -117,7 +101,6 @@ type TabView<K extends PanelTabKind> = {
 
 /** One shape for any tab: every entry takes at least its own tab, so any entry fits it. */
 type AnyTabView = {
-  Icon: LucideIcon;
   Label: FC<{ tab: PanelTab }>;
   Hint?: FC<{ tab: PanelTab }>;
   Body: FC<BodyProps<PanelTab>>;
@@ -161,21 +144,18 @@ function MemoryBody() {
  */
 const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   schema: {
-    Icon: Workflow,
     Label: () => <ViewName view="schema" />,
     Body: function SchemaBody() {
       return <FocusSchema focus={usePanelData().focus} />;
     },
   },
   outline: {
-    Icon: TableOfContents,
     Label: () => <ViewName view="outline" />,
     Body: function OutlineBody() {
       return <OutlineTab threadId={usePanelData().threadId} />;
     },
   },
   tasks: {
-    Icon: ListTodo,
     Label: () => <ViewName view="tasks" />,
     Body: function TasksBody() {
       return (
@@ -187,7 +167,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     },
   },
   documents: {
-    Icon: Files,
     Label: () => <ViewName view="documents" />,
     Body: function DocumentsBody() {
       const { threadId, documents } = usePanelData();
@@ -195,19 +174,16 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     },
   },
   files: {
-    Icon: FolderOpen,
     Label: () => <ViewName view="files" />,
     Body: function FilesBody() {
       return <FilesTab threadId={usePanelData().threadId} />;
     },
   },
   memory: {
-    Icon: BookMarked,
     Label: () => <ViewName view="memory" />,
     Body: MemoryBody,
   },
   run: {
-    Icon: FlaskConical,
     Label: RunName,
     Body: function RunBody() {
       const { run, threadId } = usePanelData();
@@ -217,8 +193,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     },
   },
   beside: {
-    // The conversation's icon, as in a mention (tab-pill, Anatomy).
-    Icon: MENTION_KIND_ICON.conversation,
     Label: ({ tab }) => <BesideName threadId={tab.threadId} />,
     // Another conversation mounts a fresh runtime and field (design-beside.md, KD-1).
     Body: ({ tab, onClose }) => (
@@ -230,7 +204,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     ),
   },
   document: {
-    Icon: FileText,
     Label: ItemName,
     Body: ({ tab, onClose }) => (
       <DocumentTab
@@ -242,14 +215,12 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     ),
   },
   visualization: {
-    Icon: ChartColumn,
     Label: ItemName,
     Body: ({ tab, onClose }) => (
       <VisualizationTab visualization={tab} onClose={onClose} />
     ),
   },
   mcp_app: {
-    Icon: AppWindow,
     Label: ItemName,
     // The server's name is in the pill's tooltip (mcp-app-frame.md, «Во вкладке панели»).
     Hint: ({ tab }) => `${tab.name} · ${tab.server}`,
@@ -259,15 +230,12 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     ),
   },
   schedule: {
-    Icon: ClockIcon,
     Label: ItemName,
     Body: ({ tab, onClose }) => (
       <ScheduleTab scheduleId={tab.scheduleId} onClose={onClose} />
     ),
   },
   file: {
-    // The pill shows the file's own kind icon (PillIcon); this one stands for the kind.
-    Icon: FileText,
     Label: ItemName,
     Body: ({ tab, onClose }) => (
       // Another file's tab starts a fresh read and a fresh image state.
@@ -275,7 +243,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     ),
   },
   task: {
-    Icon: TRACKER_ICON,
     Label: ItemName,
     Body: function TaskTabBody({ tab, onClose }) {
       return (
@@ -297,7 +264,8 @@ const viewOf = (tab: PanelTab): AnyTabView =>
 
 /** A file's pill shows its kind's icon (file-preview FP-04); any other tab its kind's. */
 function PillIcon({ tab }: { tab: PanelTab }) {
-  const Icon = tab.kind === 'file' ? fileKindIcon(tab.name) : viewOf(tab).Icon;
+  const Icon =
+    tab.kind === 'file' ? fileKindIcon(tab.name) : PANEL_TAB_ICON[tab.kind];
   // eslint-disable-next-line react-hooks/static-components -- fileKindIcon only selects module-level icon components.
   return <Icon aria-hidden />;
 }
@@ -321,9 +289,12 @@ export function menuViews({
 const pillSelector = (key: string): string =>
   `[data-panel-pill="${CSS.escape(key)}"]`;
 
+/** The pinned Overview's value in the row: no tab key is a bare `overview`, and the store holds it as null. */
+const OVERVIEW = 'overview';
+
 /**
- * The panel's content (feed-widgets UXRD FW-01, FW-02; tab-pill): the row of pills with «+» and «×» in the chrome
- * row, and the selected tab's body — or the empty panel's one line.
+ * The panel's content: the row of pills — the pinned Overview first, then the tabs — with «+» and «×» in the chrome
+ * row, and the selected tab's body, Overview's while no tab is selected.
  */
 export function PanelTabs({
   data,
@@ -358,19 +329,12 @@ export function PanelTabs({
     target?.focus();
   };
 
-  // «×», Delete on a pill and "Close tab" of a gone item: a tab with an unsaved edit asks first (document-coediting
-  // KD-2); focus goes to the pill now selected, or to the panel button.
+  // «×», Delete on a pill and "Close tab" of a gone item: a tab with an unsaved edit asks first; focus goes to the pill
+  // now selected, Overview's after the last tab.
   const closeTab = (key: string): void => {
     const close = (): void => {
       panel.close(key);
-      const next = panel.getState().selected;
-      requestAnimationFrame(() => {
-        const pill =
-          next === null
-            ? null
-            : document.querySelector<HTMLElement>(pillSelector(next));
-        (pill ?? toggleElement())?.focus();
-      });
+      requestAnimationFrame(() => selectedPillElement()?.focus());
     };
     if (!isHeld(leaveGuard.getState(), key)) close();
     else
@@ -390,8 +354,10 @@ export function PanelTabs({
   return (
     <PanelDataContext value={data}>
       <Tabs
-        value={selectedKey}
-        onValueChange={(value: string) => panel.select(value)}
+        value={selectedKey ?? OVERVIEW}
+        onValueChange={(value: string) =>
+          panel.select(value === OVERVIEW ? null : value)
+        }
         className="min-h-0 flex-1 gap-0"
       >
         <div className="flex h-(--chrome-height) shrink-0 items-center gap-1 px-3">
@@ -399,26 +365,32 @@ export function PanelTabs({
             {t('tabHint')}
           </span>
           <TabsList
-            ref={listRef}
             variant="pill"
             aria-label={t('tabList')}
             onKeyDown={backFromRow}
             className="min-w-0 flex-1"
-            style={fadeStyle(fade)}
           >
-            {tabs.map((tab) => {
-              const key = tabKey(tab);
-              return (
-                <Pill
-                  key={key}
-                  tab={tab}
-                  tabKeyValue={key}
-                  hintId={hintId}
-                  onKeyDown={(event) => closeByKey(event, key)}
-                  onClose={() => closeTab(key)}
-                />
-              );
-            })}
+            <OverviewPill />
+            {/* Only the tabs scroll and fade; Overview and its line stay at the left edge, in the same tab list. */}
+            <div
+              ref={listRef}
+              className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto"
+              style={fadeStyle(fade)}
+            >
+              {tabs.map((tab) => {
+                const key = tabKey(tab);
+                return (
+                  <Pill
+                    key={key}
+                    tab={tab}
+                    tabKeyValue={key}
+                    hintId={hintId}
+                    onKeyDown={(event) => closeByKey(event, key)}
+                    onClose={() => closeTab(key)}
+                  />
+                );
+              })}
+            </div>
           </TabsList>
           <ViewMenu data={data} />
           <TooltipIconButton
@@ -430,23 +402,48 @@ export function PanelTabs({
             <XIcon aria-hidden />
           </TooltipIconButton>
         </div>
-        {selected === null || selectedKey === null ? (
-          <p className="text-muted-foreground flex flex-1 items-center justify-center p-6 text-center text-body">
-            {t('empty')}
-          </p>
-        ) : (
-          <TabsContent
-            value={selectedKey}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4"
-          >
+        <TabsContent
+          value={selectedKey ?? OVERVIEW}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4"
+        >
+          {selected === null || selectedKey === null ? (
+            <OverviewTab data={data} views={menuViews(data)} />
+          ) : (
             <SelectedBody
               tab={selected}
               onClose={() => closeTab(selectedKey)}
             />
-          </TabsContent>
-        )}
+          )}
+        </TabsContent>
       </Tabs>
     </PanelDataContext>
+  );
+}
+
+/** A pill's wrapper around its tab: hover and the selected fill cover the tab and anything beside it. */
+const PILL_WRAPPER =
+  'text-muted-foreground hover:bg-state-hover has-data-active:bg-state-active has-data-active:text-foreground flex h-7 shrink-0 items-center rounded-md';
+
+/**
+ * The pinned Overview pill (tab-pill, «Закреплённая таблетка»): first, without «×» or the Delete description, and a
+ * hairline after it before the scrolling tabs.
+ */
+function OverviewPill() {
+  const t = useTranslations('shell.panel.views');
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+      <div className={PILL_WRAPPER}>
+        <TabsTrigger
+          value={OVERVIEW}
+          data-panel-pill={OVERVIEW}
+          className="group-data-[variant=pill]/tabs-list:pr-1.5"
+        >
+          <LayoutGrid aria-hidden />
+          <span>{t('overview')}</span>
+        </TabsTrigger>
+      </div>
+      <span aria-hidden className="bg-border-hairline h-4 w-px" />
+    </div>
   );
 }
 
@@ -561,10 +558,7 @@ function Pill({
     };
   }, []);
   return (
-    <div
-      data-pill-wrapper=""
-      className="group/pill text-muted-foreground hover:bg-state-hover has-data-active:bg-state-active has-data-active:text-foreground flex h-7 shrink-0 items-center rounded-md pr-1"
-    >
+    <div data-pill-wrapper="" className={cn(PILL_WRAPPER, 'group/pill pr-1')}>
       <Tooltip disabled={!truncated && Hint === undefined}>
         <TooltipTrigger
           render={
@@ -632,7 +626,8 @@ function ViewMenu({ data }: { data: PanelData }) {
         }
       >
         {menuViews(data).map((view) => {
-          const { Icon, Label } = viewOf(view);
+          const { Label } = viewOf(view);
+          const Icon = PANEL_TAB_ICON[view.kind];
           return (
             <DropdownMenuItem
               key={view.kind}

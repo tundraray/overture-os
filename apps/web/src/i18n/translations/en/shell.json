@@ -275,12 +275,26 @@
     "tabList": "Panel tabs",
     "tabHint": "Delete — close tab",
     "addView": "Open conversation view",
-    "empty": "Cards from the conversation and views from “+” open here as tabs.",
     "loading": "Loading…",
     "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
     "closeTab": "Close tab",
     "loadError": "Couldn't load.",
     "retry": "Try again",
+    "overview": {
+      "empty": "Nothing to show in this conversation yet.",
+      "waiting": "Waiting for you",
+      "agents": "Agents",
+      "schedules": "Schedules",
+      "delayed": "Scheduled",
+      "task": "Task",
+      "forks": "Branches",
+      "planCount": "{done} of {total}",
+      "running": "running {count}",
+      "all": "All",
+      "more": "and {count} more",
+      "headerName": "{heading}, {count}",
+      "headerDescription": "Open the “{heading}” tab"
+    },
     "beside": {
       "untitled": "New conversation",
       "open": "Open",
@@ -307,6 +321,7 @@
       "loadError": "Couldn't load the outline"
     },
     "views": {
+      "overview": "Overview",
       "schema": "Diagram",
       "outline": "Outline",
       "tasks": "Plan",

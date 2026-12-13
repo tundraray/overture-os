@@ -74,11 +74,11 @@ const deepOrigin = () => ({
   builtinKey: null,
 });
 
-/** The task list's rows as their expand buttons read them (MC-12): «Step {N}: {subject}, {status}». */
+/** The plan's rows as a screen reader reads their expand buttons: «{subject}, {status}». */
 function taskRows(list: HTMLElement): (string | null)[] {
   return within(list)
     .getAllByRole('button')
-    .map((row) => row.getAttribute('aria-label'));
+    .map((row) => row.textContent);
 }
 
 /** The subagent row of the team list, by the subagent's name. */
@@ -457,8 +457,8 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       'false',
     );
     expect(taskRows(screen.getByRole('list', { name: 'Plan' }))).toEqual([
-      'Step 1: Collect logs for the night, Completed',
-      'Step 2: Find the cause of the declines, Pending',
+      'Collect logs for the night, Completed',
+      'Find the cause of the declines, Pending',
     ]);
     expect(screen.getByRole('textbox')).toBeInTheDocument();
 

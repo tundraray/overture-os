@@ -119,7 +119,10 @@ export function tabKey(tab: PanelTab): string {
   }
 }
 
-/** «Сохранённые вкладки»: the tabs in order, the selected tab's key and whether the panel is open. */
+/**
+ * «Сохранённые вкладки»: the tabs in order, the selected tab's key — null for the pinned Overview, which is never among
+ * the tabs — and whether the panel is open.
+ */
 const SavedPanelSchema = z.object({
   tabs: z.array(TabSchema).readonly(),
   selected: z.string().nullable(),
@@ -145,35 +148,34 @@ function withTab(panel: SavedPanel, tab: PanelTab): SavedPanel {
   return { tabs, selected: key, open: true };
 }
 
-/** Closes the tab; a selected one passes the selection to its right neighbour, else its left; the last hides the panel. */
+/**
+ * Closes the tab; a selected one passes the selection to its right neighbour, else its left, else to Overview. The
+ * panel stays as it is.
+ */
 function withoutTab(panel: SavedPanel, key: string): SavedPanel {
   const index = panel.tabs.findIndex((tab) => tabKey(tab) === key);
   if (index === -1) return panel;
   const tabs = panel.tabs.filter((_, at) => at !== index);
-  const open = panel.open && tabs.length > 0;
-  if (panel.selected !== key) return { tabs, selected: panel.selected, open };
+  if (panel.selected !== key) return { ...panel, tabs };
   const next = tabs[index] ?? tabs[index - 1];
-  return { tabs, selected: next === undefined ? null : tabKey(next), open };
+  return {
+    tabs,
+    selected: next === undefined ? null : tabKey(next),
+    open: panel.open,
+  };
 }
 
-/** The tab `step` places from the selected one, round the row; a hidden panel opens on it (history-organisation AC-11.4). */
+/**
+ * The tab `step` places from the selected one, round Overview and then the tabs; a hidden panel opens on it.
+ */
 function withAdjacentTab(panel: SavedPanel, step: 1 | -1): SavedPanel {
-  const count = panel.tabs.length;
-  if (count === 0) return panel;
-  const index = panel.tabs.findIndex((tab) => tabKey(tab) === panel.selected);
-  const next =
-    index === -1
-      ? step === 1
-        ? 0
-        : count - 1
-      : (index + step + count) % count;
-  const tab = panel.tabs[next];
-  return tab === undefined
-    ? panel
-    : { tabs: panel.tabs, selected: tabKey(tab), open: true };
+  const round = [null, ...panel.tabs.map(tabKey)];
+  const index = round.indexOf(panel.selected);
+  const selected = round[(index + step + round.length) % round.length];
+  return { tabs: panel.tabs, selected: selected ?? null, open: true };
 }
 
-/** A value that does not parse reads as an empty panel; a selection the tabs do not hold falls to the first tab. */
+/** A value that does not parse reads as an empty panel; a selection the tabs do not hold reads as Overview. */
 function parseSavedPanel(raw: string | null): SavedPanel {
   if (raw === null) return EMPTY;
   let json: unknown;
@@ -187,12 +189,7 @@ function parseSavedPanel(raw: string | null): SavedPanel {
   if (!parsed.success) return EMPTY;
   const { tabs, selected, open } = parsed.data;
   const held = tabs.some((tab) => tabKey(tab) === selected);
-  const first = tabs[0];
-  return {
-    tabs,
-    selected: held ? selected : first === undefined ? null : tabKey(first),
-    open,
-  };
+  return { tabs, selected: held ? selected : null, open };
 }
 
 /**
@@ -223,9 +220,10 @@ export type PanelStore = StoreApi<PanelState> & {
     opener?: HTMLElement | null,
     focus?: PanelFocus,
   ) => void;
-  select: (key: string) => void;
-  /** Alt+[ / Alt+]: the previous or next tab round the row, shown even from a hidden panel; false without tabs. */
-  selectAdjacent: (step: 1 | -1) => boolean;
+  /** Selects the tab with the key, or Overview by null; a key the tabs do not hold changes nothing. */
+  select: (key: string | null) => void;
+  /** Alt+[ / Alt+]: the previous or next tab round Overview and the tabs, shown even from a hidden panel. */
+  selectAdjacent: (step: 1 | -1) => void;
   /** Closes the tab and remembers it, for this browser tab only, for `reopenClosed`. */
   close: (key: string) => void;
   /** Whether the conversation on screen has a closed tab to reopen. */
@@ -347,17 +345,14 @@ export function createPanelStore({
       });
     },
     open,
-    select: (key: string): void =>
+    select: (key: string | null): void =>
       change((panel) =>
-        panel.tabs.some((tab) => tabKey(tab) === key)
+        key === null || panel.tabs.some((tab) => tabKey(tab) === key)
           ? { ...panel, selected: key }
           : panel,
       ),
-    selectAdjacent: (step: 1 | -1): boolean => {
-      if (store.getState().tabs.length === 0) return false;
-      change((panel) => withAdjacentTab(panel, step));
-      return true;
-    },
+    selectAdjacent: (step: 1 | -1): void =>
+      change((panel) => withAdjacentTab(panel, step)),
     close: (key: string): void => {
       const { threadId, tabs } = store.getState();
       const tab = tabs.find((candidate) => tabKey(candidate) === key);
@@ -399,7 +394,7 @@ export function besideTabOf(
   return tab?.kind === 'beside' ? tab : null;
 }
 
-/** The selected tab; null on an empty panel. */
+/** The selected tab; null when Overview is selected. */
 export function selectedTabOf(state: PanelState): PanelTab | null {
   return state.tabs.find((tab) => tabKey(tab) === state.selected) ?? null;
 }

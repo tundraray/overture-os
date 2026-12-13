@@ -15,6 +15,7 @@
 ## Reference
 
 - `apps/web/src/components/assistant-ui/elements/` — копии «активности хода», «списка сабагентов», «карточки артефакта», «передачи агента», Image, File, «карточки подтверждения», «списка вариантов» и «потока вопросов» ([design-timeline.md](../../features/chat-aui-model/design-timeline.md), KD-7)
+- `apps/web/src/components/assistant-ui/elements/plan.tsx` — копия компактного `Plan` из Tool UI (`PlanCompact`): задачи плана в карточке плана ленты, во вкладке «План» и в виджете «Обзора» ([design-overview.md](../../features/feed-widgets/design-overview.md), KD-7)
 
 ## Not For
 

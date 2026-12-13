@@ -24,7 +24,10 @@ import {
 } from '@/components/ui/sidebar';
 import { useGlobalShortcuts } from '@/features/shell/use-global-shortcuts';
 import { useLeaveGuardHistory } from '@/features/shell/use-leave-guard-history';
-import { useMediaQuery } from '@/features/shell/use-media-query';
+import {
+  PANEL_BESIDE_QUERY,
+  useMediaQuery,
+} from '@/features/shell/use-media-query';
 import {
   setAdminRequiredHandler,
   setUnauthorizedHandler,
@@ -163,7 +166,7 @@ function ShellMain({ children }: { children: ReactNode }) {
   const workspaceOpen = useStore(panel, (state) => state.open);
   // The dragged width lives for the tab session only.
   const [workspaceSize, setWorkspaceSize] = useState<number>();
-  const desktop = useMediaQuery('(min-width: 1024px)');
+  const desktop = useMediaQuery(PANEL_BESIDE_QUERY);
   const workspaceVisible = workspaceOpen && desktop && workspaceAllowed;
   const {
     open: sidebarOpen,
@@ -502,6 +505,7 @@ function MessageLinkTarget() {
     );
     if (seq === null) return;
     feedTargets.open({
+      kind: 'place',
       source: { kind: 'thread', threadId },
       seq,
       callId: null,

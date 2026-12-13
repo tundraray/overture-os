@@ -255,9 +255,12 @@ export function SubagentBlock({
                       ? 'awaiting_confirmation'
                       : agentStatusView(node),
                     name,
-                    agentId: node.agentId,
                     href: agentPath(node.agentId),
-                    model: node.model,
+                    aside: {
+                      kind: 'model',
+                      agentId: node.agentId,
+                      model: node.model,
+                    },
                   },
             active: isActive(node.status),
             ended: {

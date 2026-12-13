@@ -186,7 +186,7 @@ async function renderConversation() {
 const panel = (): HTMLElement =>
   screen.getByRole('complementary', { name: 'Panel' });
 
-/** The pills of the panel, left to right, each as «name» or «name (selected)». */
+/** The pills of the panel, left to right — the pinned Overview first — each as «name» or «name (selected)». */
 const pills = (): string[] =>
   within(panel())
     .queryAllByRole('tab')
@@ -242,7 +242,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       await within(tabBody()).findByRole('button', { name: 'Edit' }),
     );
     await typeText(user, 'Notes text, mine.');
-    expect(pills()).toEqual(['Plan', 'Notes (selected)']);
+    expect(pills()).toEqual(['Overview', 'Plan', 'Notes (selected)']);
 
     // DC-1: back to Plan, then the panel hidden and shown — the draft is the same
     await user.click(within(panel()).getByRole('tab', { name: 'Plan' }));
@@ -264,7 +264,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     const asked = await screen.findByRole('alertdialog');
     expect(asked).toHaveTextContent('Your changes to “Plan” will be lost.');
     await user.click(within(asked).getByRole('button', { name: 'Stay' }));
-    expect(pills()).toEqual(['Plan (selected)', 'Notes']);
+    expect(pills()).toEqual(['Overview', 'Plan (selected)', 'Notes']);
     expect(field()).toHaveValue('Plan text, mine.');
 
     // DC-3: × of the Notes pill asks about Notes only; leaving closes Notes and keeps the Plan draft
@@ -279,7 +279,9 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     await user.click(
       within(notesAsked).getByRole('button', { name: 'Leave without saving' }),
     );
-    await waitFor(() => expect(pills()).toEqual(['Plan (selected)']));
+    await waitFor(() =>
+      expect(pills()).toEqual(['Overview', 'Plan (selected)']),
+    );
     expect(field()).toHaveValue('Plan text, mine.');
   });
 
@@ -307,9 +309,8 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     await user.click(
       within(asked).getByRole('button', { name: 'Leave without saving' }),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole('tab', { name: 'Plan' })).toBeNull(),
-    );
+    // The last tab closed: the panel stays open on Overview.
+    await waitFor(() => expect(pills()).toEqual(['Overview (selected)']));
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 

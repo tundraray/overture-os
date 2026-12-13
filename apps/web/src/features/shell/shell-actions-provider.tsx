@@ -132,7 +132,7 @@ export function ShellActionsProvider({
       },
       selectAdjacentTab: (step) => {
         if (parseShellRoute(pathname).kind !== 'chat') return;
-        if (!services.panel.selectAdjacent(step)) return;
+        services.panel.selectAdjacent(step);
         // The pill's visible name, read once it is drawn — a hidden panel mounts first (MC-16).
         requestAnimationFrame(() => {
           const name = selectedPillElement()?.textContent?.trim();

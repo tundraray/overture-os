@@ -61,6 +61,7 @@ describe('createSearchStore — a search scoped to one conversation', () => {
       9, 5, 2,
     ]);
     expect(feedTargets.getState().target).toEqual({
+      kind: 'place',
       source: { kind: 'thread', threadId: 't-1' },
       seq: 9,
       callId: null,

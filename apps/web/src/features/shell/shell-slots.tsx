@@ -35,7 +35,7 @@ import {
 } from '@/features/chat/cards/event-line';
 import { InstructionsCard } from '@/features/chat/cards/instructions-card';
 import { DocumentCompact } from '@/features/chat/cards/notepad-document';
-import { PlanCompact } from '@/features/chat/cards/plan-compact';
+import { PlanCard } from '@/features/chat/cards/plan-card';
 import {
   ElicitationCard,
   QuestionCard,
@@ -63,7 +63,7 @@ import { ProcedureRow } from '@/features/chat/thread/tool-fallback.aui';
 import { ScheduleCard } from '@/features/schedules/schedule-card';
 import { TaskCard } from '@/features/tracker/task-card';
 import { OfferCard } from '@/features/training/offer-card';
-import { PlanCard } from '@/features/training/plan-card';
+import { TrainerPlanCard } from '@/features/training/plan-card';
 import { SelfLearningField } from '@/features/training/self-learning-field';
 import { TestRunCompact } from '@/features/training/test-run-card';
 import { TrainerFooter } from '@/features/training/trainer-footer';
@@ -103,7 +103,7 @@ const LAUNCH_ROW = {
 const PLAN_CARD = {
   class: 'card',
   dataOf: planCardOf,
-  Compact: PlanCompact,
+  Compact: PlanCard,
   tab: () => ({ kind: 'tasks' }),
 } satisfies FeedWidgets['tools'][typeof TASK_LIST_TOOL];
 
@@ -145,7 +145,7 @@ const FEED_WIDGETS = {
   // A server the agent needs connected (personal-token KD-3, CC-01).
   [AGENTS_CONNECT_CONFIRMATION]: { waiting: ConnectCard },
   // The test-run trainer's cards (create-and-test KD-3): its plan, and a library agent that already fits the task.
-  [TRAINER_PLAN_CONFIRMATION]: { waiting: PlanCard },
+  [TRAINER_PLAN_CONFIRMATION]: { waiting: TrainerPlanCard },
   [TRAINER_OFFER_CONFIRMATION]: { waiting: OfferCard },
   // The tools whose calls have their own view, by the exact name the call carries.
   tools: {

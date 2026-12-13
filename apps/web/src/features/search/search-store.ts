@@ -233,6 +233,7 @@ export function createSearchStore({
     }
     // A match in the user's conversation has no agent; a sub-agent's opens that agent's screen (AC-13.2).
     feedTargets.open({
+      kind: 'place',
       source:
         match.agent === null
           ? { kind: 'thread', threadId: match.threadId }

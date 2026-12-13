@@ -10,6 +10,7 @@
 
 import type { ComponentProps, ReactNode } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { AgentStatus, type AgentStatusView } from '@/components/agent-status';
 import {
   AgentHandoff,
@@ -24,18 +25,30 @@ import { cn } from '@/lib/utils';
 export type SubagentItem =
   ListedAgent | { kind: 'handoff'; key: string; handoff: AgentHandoffProps };
 
-type ListedAgent = {
+/**
+ * What stands right of an agent's name: its model in the feed's block, its run time and queue note in the Overview
+ * (overview-widget.md, «Агенты»).
+ */
+export type AgentAside =
+  | {
+      kind: 'model';
+      /** On the name's link: the strip «Conversation agents» scrolls the feed to it (`focusFeedCard`). */
+      agentId: string;
+      model: string;
+    }
+  | {
+      kind: 'time';
+      time: string;
+      /** The second line: why a queued agent waits; null for any other agent. */
+      note: string | null;
+    };
+
+export type ListedAgent = {
   key: string;
   status: AgentStatusView;
   name: string;
 } & (
-  | {
-      kind: 'agent';
-      /** On the name's link: the strip «Conversation agents» scrolls the feed to it (`focusFeedCard`). */
-      agentId: string;
-      href: string;
-      model: string;
-    }
+  | { kind: 'agent'; href: string; aside: AgentAside }
   | { kind: 'pending' }
   | {
       kind: 'delegation';
@@ -77,7 +90,7 @@ export function SubagentList({
           {item.kind === 'handoff' ? (
             <AgentHandoff {...item.handoff} />
           ) : (
-            <ListedAgentRow item={item} />
+            <SubagentRow item={item} />
           )}
         </li>
       ))}
@@ -85,21 +98,42 @@ export function SubagentList({
   );
 }
 
-function ListedAgentRow({ item }: { item: ListedAgent }) {
+/**
+ * One agent of the list without the item's frame, which the list or the Overview's widget gives it: the status icon, the
+ * name — a link to the agent's page — and, on the right, its model, its run time, or a delegation's count.
+ */
+export function SubagentRow({
+  item,
+  className,
+}: {
+  item: ListedAgent;
+  className?: string;
+}) {
+  const t = useTranslations('agents.status');
+  const aside = item.kind === 'agent' ? item.aside : null;
+  const note = aside?.kind === 'time' ? aside.note : null;
   return (
-    <div className="flex flex-col gap-1.5 px-3 py-2">
+    <div className={cn('flex flex-col gap-1.5 px-3 py-2', className)}>
       <div className="flex h-5 min-w-0 items-center gap-2">
         <AgentStatus
           variant="icon"
           status={item.status}
-          narrowHint={item.kind === 'agent' ? item.model : undefined}
+          narrowHint={aside?.kind === 'model' ? aside.model : undefined}
           className="shrink-0"
         />
         {item.kind === 'agent' ? (
           <Link
             href={item.href}
             title={item.name}
-            data-agent-id={item.agentId}
+            data-agent-id={aside?.kind === 'model' ? aside.agentId : undefined}
+            // The Overview's row says its status, time and note with the name (overview-widget.md, Accessibility).
+            aria-label={
+              aside?.kind === 'time'
+                ? [item.name, t(item.status), aside.time, note]
+                    .filter((part) => part !== null)
+                    .join(', ')
+                : undefined
+            }
             className="text-foreground focus-visible:ring-ring -my-2 min-w-0 flex-1 truncate rounded-sm py-2 text-ui font-medium outline-none hover:underline focus-visible:ring-2"
           >
             {item.name}
@@ -112,9 +146,17 @@ function ListedAgentRow({ item }: { item: ListedAgent }) {
             {item.name}
           </span>
         )}
-        {item.kind === 'agent' && (
+        {aside?.kind === 'model' && (
           <span className="text-muted-foreground shrink-0 font-mono text-mono max-[30rem]:sr-only max-[30rem]:group-focus-within/item:not-sr-only">
-            {item.model}
+            {aside.model}
+          </span>
+        )}
+        {aside?.kind === 'time' && (
+          <span
+            aria-hidden
+            className="text-muted-foreground shrink-0 text-caption tabular-nums"
+          >
+            {aside.time}
           </span>
         )}
         {item.kind === 'delegation' && (
@@ -123,6 +165,14 @@ function ListedAgentRow({ item }: { item: ListedAgent }) {
           </span>
         )}
       </div>
+      {note !== null && (
+        <p
+          aria-hidden
+          className="text-muted-foreground truncate ps-5.5 text-caption"
+        >
+          {note}
+        </p>
+      )}
       {item.kind === 'delegation' && (
         <span
           role="progressbar"

@@ -32,6 +32,7 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
 import { feedFileOf, feedSeqOf } from '@/features/chat/feed/to-feed';
 import { formatDuration } from '@/i18n/formats';
+import { useSecondsSince } from '@/hooks/use-seconds-since';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import {
@@ -46,11 +47,9 @@ import {
 import {
   createElement,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   type FC,
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -332,16 +331,6 @@ export const AssistantMessage: FC = () => {
     </MessagePrimitive.Root>
   );
 };
-
-/** Whole seconds since `startedAt`, ticking once a second while the caller is mounted. */
-function useSecondsSince(startedAt: number): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return Math.floor(Math.max(0, now - startedAt) / 1000);
-}
 
 /**
  * EL-09: the reasoning row of the draft while the model reasons counts its seconds itself, so the tick re-renders this

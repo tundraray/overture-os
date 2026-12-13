@@ -10,6 +10,7 @@ import { HoverCard } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { pickerPlace } from '@/features/chat/model-choice';
+import { formatModel } from '@/lib/agent-format';
 import type { Formatter } from '@/i18n/formats';
 import { NEW_THREAD_TARGET, type SeedTarget } from '@/lib/shell/composer-seed';
 import { cn } from '@/lib/utils';
@@ -46,6 +47,19 @@ function costText(format: Formatter, usd: number): string {
     : format.number(usd, 'usd');
 }
 
+/** What the button and the Overview's line show: the fill, whether compaction is near, its whole percent and the cost. */
+function meterOf(format: Formatter, chat: Chat) {
+  const fill = fillOf(chat);
+  const soon = fill.kind === 'share' && fill.share >= SOON_SHARE;
+  return {
+    fill,
+    soon,
+    percent: fill.kind === 'share' ? Math.round(fill.share * 100) : 0,
+    cost: costText(format, chat.costUsd),
+    tone: soon ? 'text-warning' : 'text-muted-foreground',
+  };
+}
+
 /**
  * EL-04 (conversation-meter.md): the ring of the history's fill up to compaction and the conversation's cost, before
  * the model picker of a started conversation's field; hover and focus show the card, a press pins it. The numbers are
@@ -68,15 +82,11 @@ const Meter: FC<{ chat: Chat }> = ({ chat }) => {
   const format = useFormatter();
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const fill = fillOf(chat);
-  const soon = fill.kind === 'share' && fill.share >= SOON_SHARE;
-  const percent = fill.kind === 'share' ? Math.round(fill.share * 100) : 0;
-  const cost = costText(format, chat.costUsd);
+  const { fill, soon, percent, cost, tone } = meterOf(format, chat);
   const label =
     fill.kind === 'share'
       ? t('label', { percent, cost })
       : t(fill.kind === 'empty' ? 'labelEmpty' : 'labelCompacted', { cost });
-  const tone = soon ? 'text-warning' : 'text-muted-foreground';
 
   const close = () => {
     setPinned(false);
@@ -176,6 +186,57 @@ const Meter: FC<{ chat: Chat }> = ({ chat }) => {
         {cost}
       </span>
     </HoverCard>
+  );
+};
+
+/**
+ * The variant «Строка в «Обзоре»» (conversation-meter.md): the model, the ring with the context's fill and the cost in
+ * one Caption line, not a button and without the card; from 80 % the note on near compaction under it. A screen reader
+ * hears one phrase. `chat` is null while the conversation is unread: the line's skeleton.
+ */
+export const ConversationMeterLine: FC<{ chat: Chat | null }> = ({ chat }) => {
+  const t = useTranslations('chat.meter');
+  const format = useFormatter();
+  if (chat === null) return <Skeleton className="mx-3 h-5 w-50" />;
+  const { fill, soon, percent, cost, tone } = meterOf(format, chat);
+  const model = formatModel(chat.model);
+  const context =
+    fill.kind === 'share'
+      ? t('lineContext', { percent })
+      : t(fill.kind === 'empty' ? 'lineEmpty' : 'lineCompacted');
+  const label =
+    fill.kind === 'share'
+      ? t('lineLabel', { model, percent, cost })
+      : t(fill.kind === 'empty' ? 'lineLabelEmpty' : 'lineLabelCompacted', {
+          model,
+          cost,
+        });
+  return (
+    <div className="text-muted-foreground flex flex-col gap-1 px-3 text-caption">
+      <p className="sr-only">{label}</p>
+      <p
+        aria-hidden
+        className="flex h-5 min-w-0 items-center gap-1.5 tabular-nums"
+      >
+        <span className="min-w-0 truncate">{model}</span>
+        <span>·</span>
+        <Ring share={fill.kind === 'share' ? fill.share : 0} tone={tone} />
+        <span className={cn('shrink-0', soon && 'text-warning')}>
+          {context}
+        </span>
+        <span>·</span>
+        <span className="shrink-0">{cost}</span>
+      </p>
+      {soon && (
+        <p className="text-foreground flex items-center gap-1.5">
+          <TriangleAlertIcon
+            aria-hidden
+            className="text-warning size-3.5 shrink-0"
+          />
+          {t('soon')}
+        </p>
+      )}
+    </div>
   );
 };
 

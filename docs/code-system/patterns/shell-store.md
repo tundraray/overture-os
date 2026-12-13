@@ -36,6 +36,7 @@
 - [design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — KD-7: стор поиска держит совпадения и цель открытого совпадения для ленты
 - [feed-widgets/design-web.md](../../features/feed-widgets/design-web.md) — KD-2, KD-3: стор панели с вкладками бесед в `localStorage`
 - [feed-widgets/design-beside.md](../../features/feed-widgets/design-beside.md) — KD-3: второй экземпляр стора живых данных следит за беседой рядом
+- [feed-widgets/design-overview.md](../../features/feed-widgets/design-overview.md) — KD-1, KD-4: «Обзор» — `selected: null` стора панели; стор цели ленты несёт цель вида `decision` для стопки ожидания
 - [turn-context/design-web.md](../../features/turn-context/design-web.md) — KD-1, KD-2: `composerSeed` держит отметку согласования по цели и выбор модели новой беседы
 - [composer-context/design-web.md](../../features/composer-context/design-web.md) — KD-1, KD-2: `composerSeed` держит пилюли по цели и пишет содержимое поля в `localStorage` под ключом сотрудника и цели
 - [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — KD-1, KD-3, KD-5: стор мест списка из первой страницы; стор цели ленты, вынесенный из стора поиска; стор поиска тремя экземплярами — сайдбар, палитра, экран архива

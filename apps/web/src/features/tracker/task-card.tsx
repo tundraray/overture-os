@@ -2,11 +2,12 @@
 
 import { ListChecksIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import type { TrackerTaskView } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import type { TaskCardData } from '@/features/chat/feed/to-feed';
 import { TabState } from '@/components/tab-state';
-import { useResource } from '@/hooks/use-resource';
+import { useResource, type Resource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
 import { trackerTaskPath } from '@/lib/shell-route';
 import { trackerApi } from './tracker-api';
@@ -31,6 +32,11 @@ function actionWord(
   return t(`chatCard.${action}`);
 }
 
+/** One tracker task read on mount: the feed's task card and the Overview's «Task». */
+export function useTrackerTask(taskId: string): Resource<TrackerTaskView> {
+  return useResource(() => trackerApi.get(taskId), taskId, 'tracker');
+}
+
 /**
  * The card of a successful `manage_task` call (tracker-chat KD-4, AC-07.1 – AC-07.4): the task as it is now, read on
  * show, under it "action · status". A 404 reads as "Task deleted" with the title from the call — a deleted task's card
@@ -45,7 +51,7 @@ export function TaskCard({
 }) {
   const { taskId, title } = data;
   const t = useTranslations('tracker');
-  const read = useResource(() => trackerApi.get(taskId), taskId, 'tracker');
+  const read = useTrackerTask(taskId);
   const task = read.data ?? null;
   const deleted = read.status === 'error' && isNotFound(read.error);
   const name = deleted || task === null ? title : task.title;

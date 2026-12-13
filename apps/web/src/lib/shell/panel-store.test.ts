@@ -111,13 +111,14 @@ describe('panel store', () => {
       },
     },
     {
-      name: 'close of the only tab hides the panel',
+      // Red when closing the last tab hides the panel or selects nothing.
+      name: 'close of the only tab selects Overview and keeps the panel open',
       act: (store) => {
         store.open(A, DOC_1);
         store.close('document:thread-a:1');
         return store;
       },
-      panel: { tabs: [], selected: null, open: false },
+      panel: { tabs: [], selected: null, open: true },
     },
     {
       name: 'toggle hides the panel and keeps the tabs',
@@ -178,6 +179,18 @@ describe('panel store', () => {
       panel: { tabs: [], selected: null, open: false },
     },
     {
+      // Overview chosen with tabs open, then a reload: red when it falls to the first tab instead of Overview.
+      name: 'a saved Overview with tabs open reads as Overview after a reload',
+      act: () => {
+        window.localStorage.setItem(
+          panelStorageKey(A),
+          '{"tabs":[{"kind":"schema"},{"kind":"files"}],"selected":null,"open":true}',
+        );
+        return storeOnA();
+      },
+      panel: { tabs: ['schema', 'files'], selected: null, open: true },
+    },
+    {
       name: 'a conversation started on `/` keeps its tabs under the id it gets',
       act: () => {
         const store = createPanelStore({ logger: noLog });
@@ -202,13 +215,15 @@ describe('panel store', () => {
       },
       panel: { tabs: ['run'], selected: 'run', open: true },
     },
-    // history-organisation AC-11.4: Alt+[ / Alt+] go round the row. Red when the round is not closed.
+    // Alt+[ / Alt+] go round the row through Overview. Red when the round skips Overview or is not closed.
     {
-      name: 'the next tab after the last one is the first',
+      name: 'the next tab after the last one is Overview, and after Overview the first',
       act: (store) => {
         store.open(A, { kind: 'schema' });
         store.open(A, DOC_1);
-        expect(store.selectAdjacent(1)).toBe(true);
+        store.selectAdjacent(1);
+        expect(store.getState().selected).toBeNull();
+        store.selectAdjacent(1);
         return store;
       },
       panel: {
@@ -218,7 +233,7 @@ describe('panel store', () => {
       },
     },
     {
-      name: 'the previous tab before the first one is the last, and a hidden panel shows',
+      name: 'the previous tab before the first one is Overview, and a hidden panel shows',
       act: (store) => {
         store.open(A, { kind: 'schema' });
         store.open(A, DOC_1);
@@ -229,7 +244,7 @@ describe('panel store', () => {
       },
       panel: {
         tabs: ['schema', 'document:thread-a:1'],
-        selected: 'document:thread-a:1',
+        selected: null,
         open: true,
       },
     },
@@ -298,15 +313,15 @@ describe('panel store', () => {
         expect(store.hasClosedTab()).toBe(true);
         return store;
       },
-      panel: { tabs: [], selected: null, open: false },
+      panel: { tabs: [], selected: null, open: true },
     },
     {
-      name: 'without tabs nothing happens',
+      name: 'without tabs the next tab shows a hidden panel on Overview',
       act: (store) => {
-        expect(store.selectAdjacent(1)).toBe(false);
+        store.selectAdjacent(1);
         return store;
       },
-      panel: { tabs: [], selected: null, open: false },
+      panel: { tabs: [], selected: null, open: true },
     },
   ])('$name', ({ act, panel }) => {
     expect(panelOf(act(storeOnA()))).toEqual(panel);

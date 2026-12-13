@@ -140,6 +140,7 @@ Used in this repository — components adapted here; each file also keeps the no
 
 - `apps/web/src/components/assistant-ui/elements/option-list.tsx` — from `option-list`.
 - `apps/web/src/components/assistant-ui/elements/question-flow.tsx` — from `question-flow`.
+- `apps/web/src/components/assistant-ui/elements/plan.tsx` — the compact view of `plan`, from commit `49a8702`.
 
 MIT License
 

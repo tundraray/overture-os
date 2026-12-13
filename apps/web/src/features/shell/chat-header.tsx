@@ -29,7 +29,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
-import { useResource } from '@/hooks/use-resource';
+import type { ThreadForksResponse } from '@overture-os/contracts';
+import { useResource, type Resource } from '@/hooks/use-resource';
 import { useFeedStoreSelector } from '@/features/chat/feed/feed-context';
 import {
   isPageRoute,
@@ -416,23 +417,40 @@ function ForksButton() {
         </DropdownMenuTrigger>
       </WithTooltip>
       <DropdownMenuContent align="end" className="w-auto min-w-56">
-        <ForksList threadId={thread.id} />
+        <ForksList threadId={thread.id} forkCount={count} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-/** MC-20 items, newest first; mounted with the open menu, so each open reads the list again. */
-function ForksList({ threadId }: { threadId: string }) {
+/**
+ * The conversation's forks, newest first, read on mount: the header's menu «Forks» and the Overview's «Branches». The
+ * key holds `forkCount`, so a new fork reads the list again; mount it only while there are forks.
+ */
+export function useThreadForks(
+  threadId: string,
+  forkCount: number,
+): Resource<ThreadForksResponse> {
   const { apiClient } = useShellServices();
+  return useResource(
+    () => apiClient.getThreadForks(threadId),
+    `${threadId}:${forkCount}`,
+    'web-shell forks',
+  );
+}
+
+/** The forks menu's items, newest first; mounted with the open menu, so each open reads the list again. */
+function ForksList({
+  threadId,
+  forkCount,
+}: {
+  threadId: string;
+  forkCount: number;
+}) {
   const t = useTranslations('shell.forks');
   const tThread = useTranslations('shell.thread');
   const format = useFormatter();
-  const forks = useResource(
-    () => apiClient.getThreadForks(threadId),
-    threadId,
-    'web-shell forks',
-  );
+  const forks = useThreadForks(threadId, forkCount);
   if (forks.status === 'loading')
     return <p className={MENU_LINE}>{t('loading')}</p>;
   if (forks.status === 'error')

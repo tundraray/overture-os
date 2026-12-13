@@ -19,8 +19,11 @@ import {
   waitingDecisions,
   type OptimisticEntry,
 } from '@/features/chat/feed/to-feed';
-import { type DelayedMessage } from '@overture-os/contracts';
-import { useMemo, useRef, type FC } from 'react';
+import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
+import { sourceOfKey } from '@/lib/shell/feed-source';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { type Confirmation, type DelayedMessage } from '@overture-os/contracts';
+import { useEffect, useEffectEvent, useMemo, useRef, type FC } from 'react';
 
 /**
  * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's block
@@ -44,6 +47,7 @@ const FeedTrayArea: FC = () => {
   const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
   const decisions = useMemo(() => waitingDecisions(view), [view]);
   const stack = useWaitingStack(decisions, area);
+  useDecisionTarget(viewSourceKeyOf(view), decisions, stack.reveal);
   const connectFailed = useChatConnectReturn();
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
@@ -70,3 +74,29 @@ const FeedTrayArea: FC = () => {
     </div>
   );
 };
+
+/**
+ * Takes the waiting card opened for this feed's source (the Overview's «Waiting for you») and
+ * opens it as "To the request" does; a decision the stack no longer holds is not opened, and its target is dropped.
+ */
+function useDecisionTarget(
+  source: string | null,
+  decisions: readonly Confirmation[],
+  reveal: (decisionId: string) => void,
+): void {
+  const { feedTargets } = useShellServices();
+  const open = useEffectEvent((decisionId: string) => {
+    if (decisions.some((decision) => decision.decisionId === decisionId))
+      reveal(decisionId);
+  });
+  useEffect(() => {
+    if (source === null) return;
+    const feedSource = sourceOfKey(source);
+    const take = (): void => {
+      const taken = feedTargets.take(feedSource, 'decision');
+      if (taken !== null) open(taken.decisionId);
+    };
+    take();
+    return feedTargets.subscribe(take);
+  }, [feedTargets, source]);
+}

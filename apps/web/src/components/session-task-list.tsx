@@ -1,18 +1,16 @@
 'use client';
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronRight, ListTodo } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { ArrowUpRight, ListTodo } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type {
   AgentTasksView,
   DelegationStatus,
   DelegationView,
-  SessionTaskView,
 } from '@overture-os/contracts';
-import {
-  DelegationStatusGlyph,
-  TaskStatusGlyph,
-} from '@/components/agent-status';
+import { DelegationStatusGlyph } from '@/components/agent-status';
+import { PlanCompact } from '@/components/assistant-ui/elements/plan';
+import { planTodosOf } from '@/lib/shell/chat-tasks';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellLink } from '@/components/shell-link';
 import { Button } from '@/components/ui/button';
@@ -110,8 +108,7 @@ export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
 
 /**
  * The task list (design-system run-task-list.md; deep-agents UXRD KD-4, KD-8, MC-10–MC-14): the tasks variant — one
- * session's tasks by number, each with its status, subject and owner, the description on expand; on the page,
- * variant "Delegations" under it. Read-only: the agent keeps the list, the user asks the chat to change it.
+ * session's tasks, all of them, drawn by the plan element; on the page, variant "Delegations" under it. Read-only: the agent keeps the list, the user asks the chat to change it.
  */
 export function SessionTaskList(props: SessionTaskListProps) {
   const { tasks } = props;
@@ -147,7 +144,12 @@ export function SessionTaskList(props: SessionTaskListProps) {
 
   return (
     <div className="@container flex flex-col">
-      {items.length > 0 && <TaskRows items={items} />}
+      {items.length > 0 && (
+        <PlanCompact
+          todos={planTodosOf(items)}
+          maxVisibleTodos={items.length}
+        />
+      )}
       {props.layout === 'page' && delegations.length > 0 && (
         <DelegationSection
           delegations={delegations}
@@ -155,117 +157,6 @@ export function SessionTaskList(props: SessionTaskListProps) {
         />
       )}
     </div>
-  );
-}
-
-/** Variant "Tasks", parts 1–3: the rows by number, each opening its description. */
-function TaskRows({ items }: { items: readonly SessionTaskView[] }) {
-  const t = useTranslations('agents.tasks');
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
-  const toggle = (id: number): void =>
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  // The number column is as wide as the longest number (part 1).
-  const numberWidth = `${String(Math.max(...items.map((task) => task.id))).length}ch`;
-
-  return (
-    <ul
-      aria-label={t('listLabel')}
-      className="divide-border flex flex-col divide-y"
-      style={{ ['--task-number-width' as string]: numberWidth }}
-    >
-      {items.map((task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          expanded={expanded.has(task.id)}
-          onToggle={() => toggle(task.id)}
-        />
-      ))}
-    </ul>
-  );
-}
-
-type TaskRowProps = {
-  task: SessionTaskView;
-  expanded: boolean;
-  onToggle: () => void;
-};
-
-/**
- * One task (run-task-list.md, parts 1–3): status icon, number and subject, then the status in words with the
- * in-progress text. The whole row is the expand button, so a click anywhere on it
- * and Enter or Space open the description.
- */
-function TaskRow({ task, expanded, onToggle }: TaskRowProps) {
-  const t = useTranslations('agents.tasks');
-  const tAgents = useTranslations('agents');
-  const descriptionId = useId();
-  const status = tAgents(`taskStatus.${task.status}`);
-  const details = [
-    status,
-    ...(task.status === 'in_progress' && task.progressLabel !== null
-      ? [task.progressLabel]
-      : []),
-  ];
-
-  return (
-    <li>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={descriptionId}
-        aria-label={t('rowButton', {
-          number: task.id,
-          subject: task.subject,
-          status,
-        })}
-        onClick={onToggle}
-        className="grid w-full grid-cols-[1rem_var(--task-number-width)_minmax(0,1fr)_1.25rem] items-center gap-x-2 rounded-md px-1 py-1 text-left focus-inset hover:bg-state-hover touch:min-h-10"
-      >
-        <TaskStatusGlyph status={task.status} />
-        <span className="text-muted-foreground text-right text-ui tabular-nums">
-          {task.id}
-        </span>
-        <span
-          className={cn(
-            'min-w-0 truncate text-ui',
-            task.status === 'completed'
-              ? 'text-muted-foreground'
-              : 'text-foreground',
-          )}
-        >
-          {task.subject}
-        </span>
-        <span className="col-start-4 row-start-1 flex size-5 items-center justify-center justify-self-end">
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              'text-subtle-foreground size-3 transition-transform duration-150',
-              expanded && 'rotate-90',
-            )}
-          />
-        </span>
-        <span
-          className={cn(
-            'text-muted-foreground col-start-3 row-start-2 min-w-0 text-caption',
-            expanded ? 'wrap-break-word' : 'truncate',
-          )}
-        >
-          {details.join(' · ')}
-        </span>
-      </button>
-      <div
-        id={descriptionId}
-        hidden={!expanded}
-        className="text-foreground pr-1 pb-2 pl-[calc(1rem+var(--task-number-width)+1.25rem)] text-ui wrap-break-word whitespace-pre-wrap"
-      >
-        {expanded && task.description}
-      </div>
-    </li>
   );
 }
 

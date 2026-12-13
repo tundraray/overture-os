@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { AgentTasksView } from '@overture-os/contracts';
+import type { AgentTasksView, SessionTaskView } from '@overture-os/contracts';
+import type { PlanTodo } from '@/components/assistant-ui/elements/plan';
 import type { Resource } from '@/hooks/use-resource';
 
 /** The conversation's own task list as the panel's tab «Plan», its menu «+» and the feed's plan card read it. */
@@ -23,4 +24,22 @@ export function useChatTasksContext(): ChatTasks {
   if (chatTasks === null)
     throw new Error('useChatTasksContext must be used inside ChatTasksContext');
   return chatTasks;
+}
+
+/**
+ * A session's tasks as the plan element's rows: by number; the label is the
+ * subject, or the in-progress text of a task in work when the agent gave one; the number does not show.
+ */
+export function planTodosOf(tasks: readonly SessionTaskView[]): PlanTodo[] {
+  return [...tasks]
+    .sort((a, b) => a.id - b.id)
+    .map((task) => ({
+      id: String(task.id),
+      label:
+        task.status === 'in_progress' && task.progressLabel !== null
+          ? task.progressLabel
+          : task.subject,
+      status: task.status,
+      description: task.description,
+    }));
 }

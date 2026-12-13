@@ -1,6 +1,7 @@
 {
   "duration": {
     "underSecond": "<1 с",
+    "underMinute": "<1 мин",
     "seconds": "{seconds} с",
     "minutes": "{minutes} мин",
     "minutesSeconds": "{minutes} мин {seconds} с",

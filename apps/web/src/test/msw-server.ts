@@ -8,8 +8,10 @@ import type {
   NightlyReviewStarted,
   RecordSummary,
   AgentTasksView,
+  ScheduleListResponse,
   SpendResponse,
   ThreadDocumentsView,
+  ThreadFilesResponse,
   ThreadListResponse,
   TrainingState,
 } from '@overture-os/contracts';
@@ -38,7 +40,7 @@ import {
  * «System» tab of «Agents and deep agents» (self-learning AS-01), whose «Run now» starts a review (daily-learning FR-06), and the running-agents limit by the same tab
  * (turn-context TC-07); the settings of large tool results by the
  * «MCP servers» list (tool-result-reading R-5), the file size limit by the last block of «Models» (conversation-files CF-10). A session's task list is read by a deep agent's page and, for
- * the conversation's root, by the shell for the diagram panel (deep-agents DA-05, DA-12); the conversation's documents by its panel (self-learning DC-02); every deep agent card reads its training state (self-learning KD-1). Every shown conversation raises its «seen through» mark (improvements KD-4). The shell saves the browser's zone, which in vitest (`Europe/Berlin`) differs from the fixture user's (turn-context KD-7). The `@` list of the composer reads the mention options, none by default (composer-context MN-01). A test that cares overrides them with
+ * the conversation's root, by the shell for the diagram panel; the conversation's documents by its panel, and its files and the user's schedules by the panel's Overview; every deep agent card reads its training state. Every shown conversation raises its «seen through» mark. The shell saves the browser's zone, which in vitest (`Europe/Berlin`) differs from the fixture user's. The `@` list of the composer reads the mention options, none by default. A test that cares overrides them with
  * `server.use(...)`.
  */
 const shellDefaults = [
@@ -57,6 +59,12 @@ const shellDefaults = [
   ),
   http.get('/api/threads/:threadId/documents', () =>
     HttpResponse.json({ documents: [] } satisfies ThreadDocumentsView),
+  ),
+  http.get('/api/threads/:threadId/files', () =>
+    HttpResponse.json({ files: [] } satisfies ThreadFilesResponse),
+  ),
+  http.get('/api/schedules', () =>
+    HttpResponse.json({ schedules: [] } satisfies ScheduleListResponse),
   ),
   http.get('/api/mentions', () =>
     HttpResponse.json({

@@ -275,12 +275,26 @@
     "tabList": "Вкладки панели",
     "tabHint": "Delete — закрыть вкладку",
     "addView": "Открыть вид беседы",
-    "empty": "Карточки из ленты и виды беседы из «+» открываются здесь вкладками.",
     "loading": "Загружаем…",
     "gone": "{item, select, schedule {Расписания больше нет} document {Документа больше нет} task {Задачи больше нет} conversation {Беседы больше нет} other {Этого больше нет}}",
     "closeTab": "Закрыть вкладку",
     "loadError": "Не удалось загрузить.",
     "retry": "Повторить",
+    "overview": {
+      "empty": "В беседе пока нечего показать.",
+      "waiting": "Ждёт вас",
+      "agents": "Агенты",
+      "schedules": "Расписания",
+      "delayed": "Отложено",
+      "task": "Задача",
+      "forks": "Ветки",
+      "planCount": "{done} из {total}",
+      "running": "{count, plural, one {работает #} other {работают #}}",
+      "all": "Все",
+      "more": "и ещё {count}",
+      "headerName": "{heading}, {count}",
+      "headerDescription": "Открыть вкладку «{heading}»"
+    },
     "beside": {
       "untitled": "Новая беседа",
       "open": "Открыть",
@@ -307,6 +321,7 @@
       "loadError": "Не удалось загрузить оглавление"
     },
     "views": {
+      "overview": "Обзор",
       "schema": "Схема",
       "outline": "Оглавление",
       "tasks": "План",

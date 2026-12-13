@@ -298,7 +298,7 @@
       "tasks": "План · {count}"
     },
     "listLabel": "План",
-    "rowButton": "Шаг {number}: {subject}, {status}",
+    "more": "ещё {count}",
     "emptyTitle": "Плана пока нет",
     "emptyHint": "Здесь появятся шаги плана и поручения агента.",
     "loading": "Загружаем план…",
