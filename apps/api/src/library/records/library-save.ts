@@ -1,13 +1,17 @@
 import { type HttpException, Injectable } from '@nestjs/common';
-import type { RecordDetail } from '@overture-os/contracts';
+import {
+  NEW_RECORD_OFFER_IN_CHAT,
+  type RecordBody,
+  type RecordDetail,
+} from '@overture-os/contracts';
 import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
 import { isUuid } from '../../common/is-uuid';
 import {
   LibraryRecords,
   notFound,
+  placeOf,
   present,
   readOnly,
-  refersToRecords,
 } from './library-records';
 import { kindChangedError } from '../library.errors';
 import type {
@@ -22,6 +26,7 @@ import type {
   ServerFacts,
 } from '../library.types';
 import { inPlugin, isPersonalOf, leadsPlugin } from './plugin-rules';
+import { bodySkills, pinnedContent } from './record-content';
 import type { ViewContext } from './record-view';
 import { decideSave, type SaveChoices, type SaveInput } from './save-rules';
 import { httpError, httpErrorWith } from '../../common/api-error';
@@ -87,11 +92,11 @@ export class LibrarySave {
   async save(request: SaveRequest): Promise<SaveResult> {
     const check = await this.checkSave(request);
     if (check.outcome === 'refused') return check;
-    const { previous } = check;
+    const { previous, content } = check;
     const write = (): Promise<LibraryRecord> =>
       previous === null
-        ? this.insertSaved(request)
-        : this.updateSaved(request, previous);
+        ? this.insertSaved(request, content)
+        : this.updateSaved(request, previous, content);
     try {
       const record = await this.db.savepoint(write);
       return { outcome: 'saved', record };
@@ -124,7 +129,8 @@ export class LibrarySave {
         return { outcome: 'refused', refusal: 'invalid' };
       previous = record;
     }
-    const decision = decideSave(await this.saveInput(request, previous));
+    const input = await this.saveInput(request, previous);
+    const decision = decideSave(input);
     if (decision.kind === 'name_taken')
       return {
         outcome: 'refused',
@@ -143,7 +149,15 @@ export class LibrarySave {
         refusal: 'program_invalid',
         problems: decision.problems,
       };
-    return { outcome: 'allowed', previous };
+    return {
+      outcome: 'allowed',
+      previous,
+      content: pinnedContent(
+        request.body,
+        input.choices.attachableSkills,
+        previous?.body ?? null,
+      ),
+    };
   }
 
   /**
@@ -178,9 +192,8 @@ export class LibrarySave {
   ): Promise<SaveInput> {
     const { scope, author, body } = request;
     const exceptId = previous?.id;
-    const refers = refersToRecords(body);
     const pluginId = scope === 'plugin' ? previous?.plugin?.id : undefined;
-    const [ownNames, systemNames, visible, builtins, models, toolLessModels] =
+    const [ownNames, systemNames, agentIds, skills, models, toolLessModels] =
       await Promise.all([
         this.ownNames(request, exceptId, pluginId),
         scope === 'plugin'
@@ -189,11 +202,16 @@ export class LibrarySave {
               'builtin',
               scope === 'system' ? exceptId : undefined,
             ),
-        pluginId === undefined
-          ? this.records.visibleRecordIds(author, refers)
-          : this.records.pluginRecordIds(author, pluginId, refers),
-        // A built-in record names only built-in skills (plugins design-plugins.md).
-        this.records.builtinRecordIds(author, refers && scope === 'system'),
+        this.records.nameableAgentIds(author, body, pluginId),
+        bodySkills(body).length === 0
+          ? []
+          : this.records.attachableSkills(
+              author,
+              placeOf({
+                ownerId: scope === 'system' ? null : author.id,
+                pluginId: pluginId ?? null,
+              }),
+            ),
         request.models ??
           (scope === 'system'
             ? this.records.catalogueModelIds()
@@ -206,15 +224,15 @@ export class LibrarySave {
             scope: 'user',
             usableServers: request.servers,
             allowedModels: models,
-            visibleAgentIds: visible.agentIds,
-            visibleSkillIds: visible.skillIds,
+            visibleAgentIds: agentIds,
+            attachableSkills: skills,
           }
         : {
             scope,
             registryServers: request.servers,
             catalogueModels: models,
-            visibleAgentIds: visible.agentIds,
-            visibleSkillIds: builtins.skillIds,
+            visibleAgentIds: agentIds,
+            attachableSkills: skills,
           };
     return {
       name: body.name,
@@ -242,7 +260,10 @@ export class LibrarySave {
     return this.repository.names({ ownerId: request.author.id }, exceptId);
   }
 
-  private async insertSaved(request: SaveRequest): Promise<LibraryRecord> {
+  private async insertSaved(
+    request: SaveRequest,
+    content: RecordBody['content'],
+  ): Promise<LibraryRecord> {
     const { scope, author, body } = request;
     const inserted = await this.repository.insert({
       ...(request.newId === undefined ? {} : { id: request.newId }),
@@ -250,9 +271,9 @@ export class LibrarySave {
       ownerId: scope === 'system' ? null : author.id,
       name: body.name,
       description: body.description,
-      offerInChat: offerInChatOf(body) ?? true,
+      offerInChat: offerInChatOf(body) ?? NEW_RECORD_OFFER_IN_CHAT,
       kind: body.kind,
-      content: body.content,
+      content,
       authorId: author.id,
     });
     if (inserted.outcome === 'name_taken') throw new SaveRefused('name_taken');
@@ -271,11 +292,12 @@ export class LibrarySave {
   private async updateSaved(
     request: SaveRequest,
     previous: LibraryRecord,
+    content: RecordBody['content'],
   ): Promise<LibraryRecord> {
     const { scope, author, body } = request;
     const created = await this.repository.createVersion({
       agentId: previous.id,
-      content: body.content,
+      content,
       authorId: author.id,
     });
     if (created.outcome === 'number_taken')

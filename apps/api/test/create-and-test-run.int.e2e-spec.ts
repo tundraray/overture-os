@@ -29,6 +29,7 @@ import {
   BUILTIN_NAMES,
   CHAT_BUILTIN_KEY,
   JUDGE_BUILTIN_KEY,
+  QualityDimensionSchema,
   SelfLearningSettingsSchema,
   START_TRAINER_TOOL,
   TestRunRunningErrorSchema,
@@ -38,6 +39,7 @@ import {
   TrainingActivatedSchema,
   TrainingStateSchema,
   type ConversationView,
+  pinnedRecordIds,
   type DeepAgentContent,
   type HistoryEntry,
   type TestRunView,
@@ -151,11 +153,21 @@ function createAgentCall(
   });
 }
 
+/** The hypothesis of a proposed version whose change is `change`. */
+function hypothesisOf(change: string) {
+  return {
+    observation: 'The past runs read the same data twice.',
+    change,
+    expectedEffect: 'Fewer tool calls at the same quality.',
+    risk: 'A shorter prompt may skip a step.',
+  };
+}
+
 function proposeCall(prompts: Prompts): ScriptedToolCall {
   return call('propose_version', {
     prompt: prompts.proposed,
     scripts: [],
-    changes: 'A more precise prompt.',
+    hypothesis: hypothesisOf('A more precise prompt.'),
   });
 }
 
@@ -202,14 +214,24 @@ function judgeText(recorded: RecordedModelCall): string {
     .join('\n');
 }
 
-/** The judge's final answer: the JSON object of its answer fields, or a provider error. */
+/**
+ * The judge's final answer: the JSON object of its answer fields on one answer — every dimension scored, a passing
+ * answer at 4 with no critical error, a failing one at 1 with one — or a provider error.
+ */
 const judgeAnswer: ScriptedReply = (_messages, recorded) => {
   const text = judgeText(recorded);
   if (text.includes(JUDGE_ERROR)) return modelError();
   const passed = text.includes(PASS);
   return {
     text: JSON.stringify({
-      verdict: passed ? 'passed' : 'failed',
+      ...Object.fromEntries(
+        QualityDimensionSchema.options.map((dimension) => [
+          dimension,
+          passed ? '4' : '1',
+        ]),
+      ),
+      critical: passed ? 'none' : 'The answer misses the result.',
+      assessable: 'yes',
       reason: passed
         ? 'The answer gives the result.'
         : 'The answer misses the result.',
@@ -376,6 +398,10 @@ async function startedUnderCap(
         memoryIndexTokens: settings.memoryIndexTokens,
         trainingCapUsd,
         nightlyReview: settings.nightlyReview,
+        trainingAttempts: settings.trainingAttempts,
+        trainingPastTasks: settings.trainingPastTasks,
+        qualityThreshold: settings.qualityThreshold,
+        qualityDrop: settings.qualityDrop,
       }),
       200,
       SelfLearningSettingsSchema,
@@ -459,6 +485,7 @@ function startTraining(session: Session, agentId: string) {
     session,
     'post',
     `/library/${agentId}/training`,
+    {},
   );
 }
 
@@ -639,7 +666,11 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         name: record.name,
         description: record.description,
         version: record.version,
-        content: { ...record.content, selfLearning: true },
+        content: {
+          ...record.content,
+          selfLearning: true,
+          skills: pinnedRecordIds(record.content.skills),
+        },
       });
       expect(
         (await expectError(startTraining(anya, agentId), 409)).errorCode,
@@ -738,7 +769,11 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         name: record.name,
         description: record.description,
         version: record.version,
-        content: { ...record.content, prompt: `${prompts.base} saved` },
+        content: {
+          ...record.content,
+          prompt: `${prompts.base} saved`,
+          skills: pinnedRecordIds(record.content.skills),
+        },
       });
       expect(
         (await expectError(activate(anya, testRunId, 2), 409)).errorCode,
@@ -891,11 +926,11 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       );
       expect(judgeCallsOf(crashing)).toHaveLength(1);
       expect(
-        done.rounds.map(({ version, passed, total, changes }) => [
+        done.rounds.map(({ version, passed, total, hypothesis }) => [
           version,
           passed,
           total,
-          changes,
+          hypothesis?.change ?? null,
         ]),
       ).toEqual([
         [1, 1, 3, null],

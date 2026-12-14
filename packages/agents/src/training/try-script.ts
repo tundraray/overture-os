@@ -88,6 +88,7 @@ export function createTryScriptTool(
           input: args.input ?? null,
           description: `Trial run of draft script ${args.name}`,
           scriptName: args.name,
+          fields: args,
         },
         { ...input, caller: { ...caller, servers } },
       );

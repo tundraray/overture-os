@@ -31,7 +31,7 @@ import {
   SKILL_TEXT_MAX_LENGTH,
   SKILL_TOTAL_TEXT_MAX_LENGTH,
   SkillContentSchema,
-  type AgentContent,
+  type AgentBodyContent,
   type SkillContent,
   type SkillPart,
   type ModelUnavailableReason,
@@ -378,8 +378,10 @@ export function AgentFields({
   const t = useTranslations('library');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const content = values.content;
-  const setContent = (next: Partial<AgentContent>, field: AgentField): void =>
-    onChange({ ...values, content: { ...content, ...next } }, field);
+  const setContent = (
+    next: Partial<AgentBodyContent>,
+    field: AgentField,
+  ): void => onChange({ ...values, content: { ...content, ...next } }, field);
   // An error inside unfolds the part in the same render, so the editor can focus the field at once.
   const advancedError = ADVANCED_FIELDS.some(
     (field) => errors[field] !== undefined,

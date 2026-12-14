@@ -2,7 +2,6 @@ import type { Logger } from '@overture-os/common';
 import {
   choosesTrainer,
   type FileSummary,
-  parseSettingsValue,
   START_TRAINER_TOOL,
   TEST_RUN_DESCRIPTION_MAX,
   TRAINER_BUILTIN_KEY,
@@ -40,6 +39,7 @@ import { CHILD_FILES_ARG, WAITING_RULE } from '../tools/agents/start-agent';
 import { startChild, startLogFields } from '../tools/agents/start-child';
 import type { AgentTool, InCommitAgentTool } from '../tools/tool';
 import { TEST_RUN_POOL_TASKS } from './pool';
+import { selfLearningSettings } from './training-reads';
 
 /** The root's last message asks for the trainer, and none was started since it. */
 export async function awaitsTrainer(
@@ -129,10 +129,7 @@ export class StartTrainer {
           },
           { library, access, providers },
         );
-        const { trainingCapUsd } = parseSettingsValue(
-          'self_learning_settings',
-          (await settingsRows.read('self_learning_settings')).value,
-        );
+        const { trainingCapUsd } = await selfLearningSettings(settingsRows);
         return {
           resolution,
           files: await files.givenBy(caller.agentId, args.files ?? []),
@@ -214,7 +211,6 @@ export class StartTrainer {
           id: testRunId,
           description: args.description,
           capUsd,
-          comparisons: [],
         });
         logger.info('agents start done', {
           ...startLogFields({ ...entry, agentId: testRunId, refusal: null }),

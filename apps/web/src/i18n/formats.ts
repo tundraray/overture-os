@@ -40,6 +40,8 @@ export const formats = {
       minimumFractionDigits: 0,
       maximumFractionDigits: 9,
     },
+    /** A judge's quality on the 0–4 scale: one decimal — «3,7». */
+    quality: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
   },
 } as const satisfies Formats;
 

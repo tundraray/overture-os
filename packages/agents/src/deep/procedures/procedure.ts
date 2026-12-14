@@ -1,8 +1,10 @@
 import {
   type ProcedureDefinition,
   type ProcedureOperation,
+  type Script,
   ScriptToolArgsSchema,
   TASK_TOOL,
+  procedureOperationFields,
   procedureToolName,
 } from '@overture-os/contracts';
 import { z } from 'zod';
@@ -11,12 +13,16 @@ import type { CallState } from '../../session/call-state';
 import type { AnswerCall, ProcedureValue } from '../../session/history-entries';
 import type { InCommitAgentTool } from '../../tools/tool';
 import { scriptToolName } from '../../tools/script-tool-name';
+import {
+  checkFields,
+  fieldSchema,
+  type FieldValues,
+} from '../../tools/run-code/typed-fields';
 import { envelope } from '../../model/provider-messages';
 
-type Field = ProcedureDefinition['inputs'][number];
 type Binding = ProcedureOperation['inputs'][number];
-type JsonValue = z.infer<ReturnType<typeof z.json>>;
-type Values = Record<string, JsonValue>;
+type JsonValue = FieldValues[string];
+type Values = FieldValues;
 type Completed = { operationId: string; callId: string };
 type Evidence = { agentId: string; callId: string };
 
@@ -37,19 +43,6 @@ export type ProcedureDecision =
       completed: Completed[];
     }
   | Incomplete;
-
-function fieldSchema(field: Field) {
-  switch (field.type) {
-    case 'string':
-      return z.string().refine((value) => value.trim().length > 0);
-    case 'number':
-      return z.number();
-    case 'boolean':
-      return z.boolean();
-    case 'json':
-      return z.json();
-  }
-}
 
 /** The stored definition is the schema of the ordinary tool call. */
 function inputSchema(procedure: ProcedureDefinition) {
@@ -84,11 +77,15 @@ export function procedureTool(
   };
 }
 
-/** A checked JSON projection, not the log text or the provider's preview. */
+/** A checked JSON projection, not the log text or the provider's preview; a script's fields come from its schema. */
 export function projectOperation(
   operation: ProcedureOperation,
+  scripts: readonly Script[],
   raw: unknown,
 ): ProcedureValue {
+  const fields = procedureOperationFields(operation, scripts);
+  if (fields === null)
+    return { kind: 'invalid', reason: 'operation definition is missing' };
   let value = raw;
   if (operation.kind === 'task' && typeof raw === 'string') {
     try {
@@ -97,25 +94,16 @@ export function projectOperation(
       return { kind: 'invalid', reason: 'task answer is not JSON' };
     }
   }
-  const object = z.record(z.string(), z.json()).safeParse(value);
-  if (!object.success)
-    return { kind: 'invalid', reason: 'operation must return a JSON object' };
-
-  const fields: [string, JsonValue][] = [];
-  for (const field of operation.outputs) {
-    const checked = fieldSchema(field).safeParse(
-      Object.hasOwn(object.data, field.name)
-        ? object.data[field.name]
-        : undefined,
-    );
-    if (!checked.success || checked.data === undefined)
-      return {
-        kind: 'invalid',
-        reason: `invalid or missing field: ${field.name}`,
-      };
-    fields.push([field.name, checked.data]);
-  }
-  const result = Object.fromEntries(fields);
+  const checked = checkFields(fields, value);
+  if (!checked.ok)
+    return {
+      kind: 'invalid',
+      reason:
+        checked.field === null
+          ? 'operation must return a JSON object'
+          : `invalid or missing field: ${checked.field.name}`,
+    };
+  const result = checked.values;
   return ScriptToolArgsSchema.safeParse({ input: result }).success
     ? { kind: 'valid', fields: result }
     : {

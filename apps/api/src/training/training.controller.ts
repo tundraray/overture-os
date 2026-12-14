@@ -1,10 +1,23 @@
-import { Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
-import type {
-  TrainingActivated,
-  TrainingStarted,
-  TrainingState,
-  TrainingView,
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+} from '@nestjs/common';
+import {
+  ActivateVersionBodySchema,
+  type ActivateVersionBody,
+  StartTrainingBodySchema,
+  type StartTrainingBody,
+  type TrainingActivated,
+  type TrainingStarted,
+  type TrainingState,
+  type TrainingView,
 } from '@overture-os/contracts';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { TrainingService } from './training.service';
 import { RouteOutcome } from '../common/route-logging.interceptor';
@@ -27,23 +40,25 @@ export class TrainingController {
     return this.training.state(req.user, id);
   }
 
-  /** 201 `{ trainingId }`; 404, 403 TRAINING_FORBIDDEN, 409 SELF_LEARNING_OFF, TRAINING_RUNNING, TRAINING_NO_PAST_TASKS, START_REFUSED. */
+  /** 201 `{ trainingId }`; 400 VALIDATION_FAILED, 404, 403 TRAINING_FORBIDDEN, 409 SELF_LEARNING_OFF, TRAINING_RUNNING, TRAINING_NO_PAST_TASKS, START_REFUSED. */
   @RouteOutcome((started: TrainingStarted) => ({
     trainingId: started.trainingId,
   }))
   @Post()
   start(
     @Param('agentId') id: string,
+    @Body(new ZodValidationPipe(StartTrainingBodySchema))
+    body: StartTrainingBody,
     @Req() req: AuthedRequest,
   ): Promise<TrainingStarted> {
-    return this.training.start(req.user, id);
+    return this.training.start(req.user, id, body);
   }
 
   /** `TrainingView`; 404, 403, 404 TRAINING_NOT_FOUND. */
   @RouteOutcome((view: TrainingView) => ({
     status: view.status,
-    comparisons: view.comparisons.length,
-    recommended: view.recommended,
+    attempts: view.attempts.length,
+    roundEnd: view.roundEnd,
   }))
   @Get(':trainingId')
   view(
@@ -54,7 +69,10 @@ export class TrainingController {
     return this.training.view(req.user, id, trainingId);
   }
 
-  /** 200 `{ version, activatedAt }`; 404, 403, 409 TRAINING_NOT_ACTIVATABLE, TRAINING_BASE_CHANGED. */
+  /**
+   * 200 `{ version, activatedAt }`; 400 VALIDATION_FAILED, 404, 403, 409 TRAINING_NOT_ACTIVATABLE,
+   * TRAINING_BASE_CHANGED, TRAINING_SKILL_UNAVAILABLE.
+   */
   @RouteOutcome((activated: TrainingActivated) => ({
     version: activated.version,
   }))
@@ -63,8 +81,10 @@ export class TrainingController {
   activate(
     @Param('agentId') id: string,
     @Param('trainingId') trainingId: string,
+    @Body(new ZodValidationPipe(ActivateVersionBodySchema))
+    body: ActivateVersionBody,
     @Req() req: AuthedRequest,
   ): Promise<TrainingActivated> {
-    return this.training.activate(req.user, id, trainingId);
+    return this.training.activate(req.user, id, trainingId, body.version);
   }
 }

@@ -1,4 +1,9 @@
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  type OnModuleInit,
+} from '@nestjs/common';
 import {
   inRootLaunchSet,
   McpAccounts,
@@ -25,6 +30,7 @@ import {
   TRAINER_PLAN_CONFIRMATION,
   type TrainerOfferCard,
   type TrainerPlanCard,
+  TrainingSkillUnavailableErrorSchema,
 } from '@overture-os/contracts';
 import type { TrainingRow } from '@overture-os/db';
 import { z } from 'zod';
@@ -144,6 +150,20 @@ const ACTIVATION_REFUSALS: Readonly<Record<string, string>> = {
   TRAINING_FORBIDDEN: 'The user has no right to activate versions.',
   RECORD_NOT_FOUND: 'The agent is not created yet or was deleted.',
 };
+
+/** The refusal of `activate_version` in the trainer's words; `undefined` — the error is no refusal of its checks. */
+function activationRefusal(error: unknown): string | undefined {
+  if (error instanceof HttpException) {
+    const refused = TrainingSkillUnavailableErrorSchema.safeParse(
+      error.getResponse(),
+    );
+    if (refused.success)
+      return refused.data.reason === 'name_taken'
+        ? `The skill "${refused.data.skill}" this run drafted cannot become active: the user already has a record with that name. Tell the user.`
+        : `The skill "${refused.data.skill}" is deleted or no longer available to the user for this agent: propose a version without it, or tell the user.`;
+  }
+  return ACTIVATION_REFUSALS[errorCodeOf(error)];
+}
 
 const testText = (what: string) =>
   z.string().trim().min(1).max(TEST_TEXT_MAX_CHARS).describe(what);
@@ -516,10 +536,12 @@ function createTestRunTools(deps: {
           text: `Version ${activated.version} is active.`,
         };
       } catch (error) {
-        const reason = errorCodeOf(error);
-        const text = ACTIVATION_REFUSALS[reason];
+        const text = activationRefusal(error);
         if (text === undefined) throw error;
-        logger.info('activation refused', { ...call, reason });
+        logger.info('activation refused', {
+          ...call,
+          reason: errorCodeOf(error),
+        });
         return refused(text);
       }
     },
@@ -529,7 +551,7 @@ function createTestRunTools(deps: {
     name: LIST_VERSIONS_TOOL,
     readOnly: true,
     description:
-      "List every version of this test run in order: the number of the agent's active version, and for each version whether it is active or may be made active now, the models and servers of the agent and its subagents (model null — the default chat model for the agent, the agent's model for a subagent), its round's tests passed of all, cost in dollars, errors and tool calls, and the changes it made. Read it before you compare versions or name one.",
+      "List every version of this test run in order: the number of the agent's active version, and for each version whether it is active or may be made active now, the models and servers of the agent and its subagents (model null — the default chat model for the agent, the agent's model for a subagent), its round's tests passed of all, cost in dollars, errors and tool calls, and the hypothesis it was proposed with. Read it before you compare versions or name one.",
     argsSchema: NoArgsSchema,
     mode: 'outside',
     async execute({ caller }) {

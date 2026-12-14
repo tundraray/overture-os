@@ -25,6 +25,14 @@ import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import { USER_MESSAGE_KINDS, messages, messageText } from '../schema';
 
+/** One group of a run's ended calls (`runEntryCounts`). */
+export interface RunEntryCount {
+  readonly outcome: string | null;
+  readonly refusalReason: string | null;
+  readonly mcp: boolean;
+  readonly count: number;
+}
+
 /** An entry as a read selects it; the kind and the content are checked by the reader. */
 export interface MessageRow {
   readonly seq: number;
@@ -497,20 +505,26 @@ export class MessagesRepository {
     return row?.calls ?? 0;
   }
 
-  /** How many calls of the sessions ended (`tool_result`), and how many of them with one of `outcomes`. */
-  async toolResultCounts(
-    taskIds: readonly string[],
-    outcomes: readonly string[],
-  ): Promise<{ calls: number; matching: number }> {
-    if (taskIds.length === 0) return { calls: 0, matching: 0 };
-    const [row] = await this.db.client
+  /**
+   * The ended calls (`tool_result`) of a run's tasks — the run and every task under it — counted by outcome, refusal
+   * reason and whether an MCP server answered.
+   */
+  runEntryCounts(taskIds: readonly string[]): Promise<RunEntryCount[]> {
+    const outcome = sql<string | null>`${messages.content} ->> 'outcome'`;
+    const refusalReason = sql<
+      string | null
+    >`${messages.content} ->> 'refusalReason'`;
+    const mcp = sql<boolean>`(${messages.content} ->> 'server') is not null`;
+    return this.db.client
       .select({
-        calls: sql<number>`count(*)::int`,
-        matching: sql<number>`(count(*) filter (where ${inArray(sql`${messages.content} ->> 'outcome'`, [...outcomes])}))::int`,
+        outcome,
+        refusalReason,
+        mcp,
+        count: sql<number>`count(*)::int`,
       })
       .from(messages)
-      .where(and(inArray(messages.conversationId, [...taskIds]), isResult));
-    return row ?? { calls: 0, matching: 0 };
+      .where(and(inArray(messages.conversationId, [...taskIds]), isResult))
+      .groupBy(outcome, refusalReason, mcp);
   }
 
   /** The text of each session's first `task` entry — its assignment. */

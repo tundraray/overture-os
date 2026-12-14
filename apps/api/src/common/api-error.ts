@@ -181,6 +181,10 @@ const API_ERRORS: Record<
     status: 409,
     message: 'The active version changed after the training started',
   },
+  TRAINING_SKILL_UNAVAILABLE: {
+    status: 409,
+    message: 'A skill of the version cannot be activated',
+  },
   TEST_RUN_RUNNING: { status: 409, message: 'A test run is running' },
   TRAINER_NOT_ACCEPTING: {
     status: 409,

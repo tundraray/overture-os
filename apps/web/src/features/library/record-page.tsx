@@ -303,7 +303,7 @@ function RecordView({ record }: { record: ShownRecord }) {
         )}
       </div>
       {record.kind === 'deep_agent' && record.builtinKey === null && (
-        <TrainingBlock id={record.id} selfLearning={null} />
+        <TrainingBlock id={record.id} name={record.name} selfLearning={null} />
       )}
       <DefinitionView
         definition={record}

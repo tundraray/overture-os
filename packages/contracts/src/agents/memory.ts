@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ASSESSED_TASKS_MIN } from './training';
 
 import { INT4_MAX } from '../access/access';
 
@@ -85,6 +86,13 @@ export const TRAINING_CAP_USD_MIN = 0.1;
 export const TRAINING_CAP_USD_MAX = 100;
 export const TRAINING_CAP_USD_DEFAULT = 2;
 
+/** Limits of a training round's attempts and past tasks, and of the judge's 0–4 quality scale. */
+export const TRAINING_ATTEMPTS_MIN = 1;
+export const TRAINING_ATTEMPTS_MAX = 5;
+export const TRAINING_PAST_TASKS_MAX = 10;
+export const QUALITY_SCORE_MIN = 0;
+export const QUALITY_SCORE_MAX = 4;
+
 const selfLearningSettingsFields = {
   memoryIndexTokens: z
     .number()
@@ -97,6 +105,22 @@ const selfLearningSettingsFields = {
     .max(TRAINING_CAP_USD_MAX),
   /** The nightly review of runs into the users' memory (daily-learning KD-2): off by default. */
   nightlyReview: z.boolean(),
+  /** The most attempts of a training round. */
+  trainingAttempts: z
+    .number()
+    .int()
+    .min(TRAINING_ATTEMPTS_MIN)
+    .max(TRAINING_ATTEMPTS_MAX),
+  /** The past tasks of a training round; never fewer than an attempt's check needs. */
+  trainingPastTasks: z
+    .number()
+    .int()
+    .min(ASSESSED_TASKS_MIN)
+    .max(TRAINING_PAST_TASKS_MAX),
+  /** The quality an answer passes with, on the judge's scale. */
+  qualityThreshold: z.number().min(QUALITY_SCORE_MIN).max(QUALITY_SCORE_MAX),
+  /** How far an attempt's quality may fall below its base's and still pass. */
+  qualityDrop: z.number().min(QUALITY_SCORE_MIN).max(QUALITY_SCORE_MAX),
 };
 
 /** Body of PUT /api/admin/self-learning/settings: the key `self_learning_settings` of `settings`. */

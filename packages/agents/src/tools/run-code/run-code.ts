@@ -16,6 +16,7 @@ import {
   ToolOutcomeSchema,
   type SkillScript,
   ScriptToolArgsSchema,
+  type TypedField,
 } from '@overture-os/contracts';
 import { CodeCallsRepository, ToolResultsRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
@@ -39,6 +40,7 @@ import type {
 import { callTargetOf, ToolRegistry } from '../tool-registry';
 import { ToolRunner } from '../tool-runner';
 import { canCallOf } from './can-call';
+import { checkFields } from './typed-fields';
 
 /** What the texts of a run name: the run settings with its result limit. */
 type RunTextSettings = Omit<CodeRunConfig, 'maxConcurrent' | 'budgets'>;
@@ -245,6 +247,19 @@ function sha256(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+/** The fields a script's input and result are checked against. */
+type ScriptFields = Pick<SkillScript, 'inputFields' | 'outputFields'>;
+
+/** What a mismatch tells the model: the field and its type, never the value. */
+function mismatchText(
+  what: 'input' | 'result',
+  field: TypedField | null,
+): string {
+  return field === null
+    ? `the ${what} is not an object of the script's ${what} fields`
+    : `the ${what} field ${field.name} is missing or not of type ${field.type}`;
+}
+
 /** What one code run executes: `run_code`'s script, a saved script or a draft (self-learning scripts KD-5). */
 export interface CodeRunRequest {
   readonly code: string;
@@ -254,6 +269,8 @@ export interface CodeRunRequest {
   readonly description: string;
   /** The saved script's name; `null` for `run_code`. */
   readonly scriptName: string | null;
+  /** The script's input and result fields; `null` for `run_code`. */
+  readonly fields: ScriptFields | null;
 }
 
 /** The one path of a code run; every entry (`run_code`, a script tool) calls the same instance. */
@@ -457,8 +474,21 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       logger: run.logger,
     });
 
+    const ran = fenced ? interrupted(texts) : outcomeOfRun(outcome, texts);
+    const outputFields = request.fields?.outputFields ?? null;
+    const resultCheck =
+      outputFields !== null &&
+      outcome.status !== 'failed' &&
+      (ran.outcome === 'success' || ran.outcome === 'empty')
+        ? checkFields(
+            outputFields,
+            outcome.value === null ? null : parseResult(outcome.value),
+          )
+        : null;
     const result = maskResult(
-      fenced ? interrupted(texts) : outcomeOfRun(outcome, texts),
+      resultCheck?.ok === false
+        ? failure(mismatchText('result', resultCheck.field))
+        : ran,
     );
     if (outcome.output !== '')
       run.logger.info('code run output', {
@@ -469,6 +499,9 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       outcome: result.outcome,
       reason: outcome.status === 'failed' ? outcome.reason : null,
       line: outcome.status === 'failed' ? outcome.line : null,
+      ...(resultCheck?.ok === false
+        ? { resultField: resultCheck.field?.name ?? null }
+        : {}),
       calls,
       durationMs: Date.now() - startedAt,
     });
@@ -523,6 +556,20 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
     const logger = call.logger.child({ runId: callId });
     if (caller.procedureReadOnly === true && request.runClass !== 'read')
       return failure('a procedure operation may only run read code');
+    const inputFields = request.fields?.inputFields ?? [];
+    const inputCheck =
+      inputFields.length === 0 ? null : checkFields(inputFields, request.input);
+    if (inputCheck?.ok === false) {
+      logger.info('code run refused: the input does not match the script', {
+        scriptName: request.scriptName,
+        inputField: inputCheck.field?.name ?? null,
+      });
+      return {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: mismatchText('input', inputCheck.field),
+      };
+    }
     // A `write` run starts only with the list of its decided request (DC-16); a `read` run has none.
     let confirmedNames: readonly string[] | undefined;
     if (request.runClass === 'write') {
@@ -648,6 +695,7 @@ function createRunCodeTool(
           input: scriptInput.input,
           description: args.description,
           scriptName: null,
+          fields: null,
         },
         input,
       );
@@ -696,6 +744,25 @@ export class RunCodeTool {
   }
 }
 
+function fieldLines(fields: readonly TypedField[]): string[] {
+  return fields.map(
+    ({ name, type, description }) => `- ${name} (${type}): ${description}`,
+  );
+}
+
+/** The script's description with the fields of its `input` and of its result. */
+function scriptDescription(script: SkillScript): string {
+  return [
+    script.description,
+    ...(script.inputFields.length === 0
+      ? ['Input: none']
+      : ['Input fields:', ...fieldLines(script.inputFields)]),
+    ...(script.outputFields === null
+      ? []
+      : ['Result fields:', ...fieldLines(script.outputFields)]),
+  ].join('\n');
+}
+
 /**
  * A saved script as its owner's tool (self-learning scripts KD-4, KD-5), or a skill's script (plugins
  * design-skills.md, KD-5), under `name`: run by the one code run with the script's code and class and the call's
@@ -710,7 +777,7 @@ function createScriptTool(
   return {
     name,
     mode: 'outside',
-    description: `${script.description}\nInput: ${script.input === '' ? 'none' : script.input}`,
+    description: scriptDescription(script),
     argsSchema: ScriptToolArgsSchema,
     // The class is the script's, not the call's: every call of a `write` script needs the card, none of a `read` one.
     ...(script.class === 'write'
@@ -734,6 +801,7 @@ function createScriptTool(
           input: input.args.input ?? null,
           description: script.description,
           scriptName: script.name,
+          fields: script,
         },
         input,
       );

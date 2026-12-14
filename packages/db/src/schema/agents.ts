@@ -41,7 +41,7 @@ export const agents = app.table(
     }),
     /** The deletion mark (KD-7); a deleted agent answers as a missing one in every read. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
-    /** Null only inside the transaction that inserts the agent and its first version. */
+    /** Null inside the transaction that inserts the agent and its first version, and on a draft skill a training wrote until it is activated. */
     activeVersionId: uuid('active_version_id'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -52,11 +52,12 @@ export const agents = app.table(
     /**
      * A name is unique regardless of case and kind among records not deleted, in three groups (plugins KD-2):
      * the personal records of an owner, the records of one plugin and the plugins of the company; built-in records are one more group.
+     * A personal record without an active version — a training's draft — holds no name until it is activated.
      */
     uniqueIndex('agents_owner_name_idx')
       .on(t.ownerId, sql`lower(${t.name})`)
       .where(
-        sql`${t.ownerId} is not null and ${t.pluginId} is null and ${t.kind} <> 'plugin' and ${t.deletedAt} is null`,
+        sql`${t.ownerId} is not null and ${t.pluginId} is null and ${t.kind} <> 'plugin' and ${t.deletedAt} is null and ${t.activeVersionId} is not null`,
       ),
     uniqueIndex('agents_plugin_member_name_idx')
       .on(t.pluginId, sql`lower(${t.name})`)

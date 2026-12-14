@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { FlaskConical } from 'lucide-react';
-import type { TrainingRound, TrainingView } from '@overture-os/contracts';
 import { useReloadOnChange } from '@/components/session-task-list';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
@@ -13,28 +12,28 @@ import type {
 } from '@/features/chat/feed/to-feed';
 import { libraryApi } from '@/features/library/library-api';
 import { useResource } from '@/hooks/use-resource';
+import { roundLine, roundSummary, type RoundLine } from './round-summary';
 
-type Counts = Pick<TrainingRound, 'proposedBetter' | 'baseBetter' | 'equal'>;
-
-/** A training's recommendation (self-learning MC-11): recommended when the new version won more tasks than it lost. */
-function useRecommendationText(): (counts: Counts) => string {
-  const t = useTranslations('library.training');
-  return ({ proposedBetter, baseBetter, equal }) =>
-    t(proposedBetter > baseBetter ? 'recommended' : 'notRecommended', {
-      wins: proposedBetter,
-      losses: baseBetter,
-      equal,
-    });
-}
-
-function countsOf(view: TrainingView): Counts {
-  const count = (verdict: string) =>
-    view.comparisons.filter((comparison) => comparison.verdict === verdict)
-      .length;
-  return {
-    proposedBetter: count('proposed_better'),
-    baseBetter: count('base_better'),
-    equal: count('equal'),
+/** A round's line at its end: the recommended attempts, or why there is none. */
+function useLineText(): (line: RoundLine) => string {
+  const t = useTranslations('chat.training.card');
+  return (line) => {
+    switch (line.kind) {
+      case 'recommended': {
+        const [k, m, l] = line.attempts;
+        return l !== undefined
+          ? t('recommendedThree', { k, m, l })
+          : m !== undefined
+            ? t('recommendedTwo', { k, m })
+            : t('recommendedOne', { k });
+      }
+      case 'none_better':
+        return t('noneBetter', { b: line.baseVersion });
+      case 'nothing_to_improve':
+        return t('nothingToImprove');
+      case 'budget':
+        return t('budget');
+    }
   };
 }
 
@@ -53,7 +52,7 @@ export function TrainingCompact({
 }) {
   const t = useTranslations('chat.training.card');
   const tStatus = useTranslations('agents.trainingStatus');
-  const recommendation = useRecommendationText();
+  const lineText = useLineText();
   const training = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.training : null),
     null,
@@ -71,7 +70,7 @@ export function TrainingCompact({
   // A training that left no result notice ended without a version or was stopped: its status is all it has.
   const line =
     data.result !== null
-      ? recommendation(data.result)
+      ? lineText(roundLine(data.result))
       : data.last
         ? null
         : tStatus('done');
@@ -93,7 +92,7 @@ function LatestTrainingCompact({
 }) {
   const t = useTranslations('chat.training.card');
   const tStatus = useTranslations('agents.trainingStatus');
-  const recommendation = useRecommendationText();
+  const lineText = useLineText();
   const view = useResource(
     () => libraryApi.training(agentId, trainingId),
     `training:${agentId}:${trainingId}`,
@@ -112,11 +111,7 @@ function LatestTrainingCompact({
           ? tStatus('running')
           : t('now', { task: current.subject })
         : data.status === 'done'
-          ? data.recommended !== null
-            ? recommendation(countsOf(data))
-            : data.proposal.version === null
-              ? t('nothingToImprove')
-              : tStatus('done')
+          ? lineText(roundSummary(data).line)
           : tStatus(
               data.status === 'failed'
                 ? 'failedNoReason'
@@ -136,19 +131,21 @@ function LatestTrainingCompact({
 }
 
 /**
- * A training's result in its conversation (trainer-continue KD-5, AC-03.5): the trainer's line with the version and its
- * recommendation, or "nothing to improve" for a training that ended without a version, from the `notice` entry's
- * `trainingRound`; it stays in the feed after the next training.
+ * A training's result in its conversation: the trainer's line with the round's recommended attempts or why there is
+ * none, from the `notice` entry's `trainingRound`, or "nothing to improve" for a round without an assessed attempt; it
+ * stays in the feed after the next training.
  */
 export function TrainingRoundLine({ data }: { data: TrainingRoundPartData }) {
-  const t = useTranslations('chat.training');
-  const recommendation = useRecommendationText();
-  const text =
-    data.result === null
-      ? t('card.nothingToImprove')
-      : t('roundResult', {
-          version: data.result.version,
-          recommendation: recommendation(data.result),
-        });
-  return <MarkLine Icon={FlaskConical} text={text} at={data.createdAt} />;
+  const lineText = useLineText();
+  return (
+    <MarkLine
+      Icon={FlaskConical}
+      text={lineText(
+        data.result === null
+          ? { kind: 'nothing_to_improve' }
+          : roundLine(data.result),
+      )}
+      at={data.createdAt}
+    />
+  );
 }

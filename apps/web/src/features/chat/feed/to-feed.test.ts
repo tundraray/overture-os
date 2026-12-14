@@ -1876,11 +1876,10 @@ describe('toFeed', () => {
       content: {
         text: `Version ${version} result`,
         trainingRound: {
-          version,
-          proposedBetter: 3,
-          baseBetter: 1,
-          equal: 1,
-          notCompared: 0,
+          attempts: 1,
+          recommended: [{ version, attempt: 1, as: ['quality'] }],
+          baseVersion: 1,
+          roundEnd: 'attempt_limit',
         },
       },
     });
@@ -1926,12 +1925,12 @@ describe('toFeed', () => {
             if (part.type === 'data-training-card') {
               const data = part.data as TrainingCardPartData;
               return [
-                `card:${data.number}:${data.name}:${data.last}:${data.result?.version ?? '-'}`,
+                `card:${data.number}:${data.name}:${data.last}:${data.result?.recommended[0]?.version ?? '-'}`,
               ];
             }
             if (part.type === 'data-training-round')
               return [
-                `result:${(part.data as TrainingRoundPartData).result?.version ?? 'none'}`,
+                `result:${(part.data as TrainingRoundPartData).result?.recommended[0]?.version ?? 'none'}`,
               ];
             return [];
           }),

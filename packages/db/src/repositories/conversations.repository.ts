@@ -764,7 +764,7 @@ export class ConversationsRepository {
   }
 
   /**
-   * The past tasks of an agent, newest first (self-learning design-training.md, KD-2): the conversations of
+   * The past tasks of an agent, newest first, with their chat and status (self-learning design-training.md, KD-2): the conversations of
    * `deep_agent` tasks on the agent's versions directly under a chat, ended with an answer or an error, not deleted.
    * A training's and a replay's conversations are never among them: their root is no chat. At most `limit`; with
    * `conversationId`, only that conversation when it is one; with `ownerId`, only that user's runs; with
@@ -778,9 +778,13 @@ export class ConversationsRepository {
       readonly ownerId?: string;
       readonly finished?: FinishedWindow;
     },
-  ): Promise<{ id: string }[]> {
+  ): Promise<{ id: string; parentId: string | null; status: string }[]> {
     return this.db.client
-      .select({ id: conversations.id })
+      .select({
+        id: conversations.id,
+        parentId: conversations.parentId,
+        status: runtimeTasks.status,
+      })
       .from(conversations)
       .innerJoin(
         agentVersions,

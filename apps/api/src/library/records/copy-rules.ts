@@ -1,13 +1,20 @@
 import {
   ALL_SERVERS,
   isStartable,
+  pinnedRecordIds,
   RECORD_NAME_MAX_LENGTH,
   type CopyResult,
   type Language,
   type RecordBody,
+  type RecordPin,
 } from '@overture-os/contracts';
 import { TEXTS } from '../../i18n/texts';
-import { contentParts, isNameTaken, type ContentPart } from './record-content';
+import {
+  contentParts,
+  isNameTaken,
+  pinSkills,
+  type ContentPart,
+} from './record-content';
 
 const FIRST_NUMBERED_COPY = 2;
 
@@ -24,8 +31,8 @@ export interface CopyInput {
   readonly defaultModel: string | null;
   /** Agent records the copier sees. */
   readonly visibleAgentIds: readonly string[];
-  /** Skills the copier sees; a deleted one is not among them. */
-  readonly visibleSkillIds: readonly string[];
+  /** Skills the copier may attach to the copy, each with the version its pair pins; a deleted one is not among them. */
+  readonly attachableSkills: readonly RecordPin[];
   /** The language of the copier's page: the copy mark is in it. */
   readonly language: Language;
 }
@@ -38,7 +45,8 @@ export type CopyPlan = Omit<CopyResult, 'record'> & {
 /**
  * The copier's copy of a record (Flow 3; DC-5–DC-7, AC-05.4, AC-05.5): a free name, the servers usable
  * to the copier (all of them for "all systems"), each model replaced by the four steps of Flow 3, and
- * only the agents and the skills the copier sees (agent-guidance AC-06.8); what fell out or was replaced is
+ * only the agents and the skills the copier sees, each skill pinned to the version he may attach (agent-guidance
+ * AC-06.8); what fell out or was replaced is
  * listed. A skill is copied as it is.
  */
 export function planCopy(input: CopyInput): CopyPlan {
@@ -81,11 +89,16 @@ export function planCopy(input: CopyInput): CopyPlan {
   const [own, ...subagentParts] = contentParts(body).map(copyPart);
   if (own === undefined)
     throw new Error('a record content without its own part');
-  const visibleSkills = new Set(input.visibleSkillIds);
-  const removedSkills = body.content.skills.filter(
-    (id) => !visibleSkills.has(id),
+  const visibleSkills = new Set(
+    input.attachableSkills.map((skill) => skill.recordId),
   );
-  const skills = body.content.skills.filter((id) => visibleSkills.has(id));
+  const sourceSkills = pinnedRecordIds(body.content.skills);
+  const removedSkills = sourceSkills.filter((id) => !visibleSkills.has(id));
+  const skills = pinSkills(
+    sourceSkills.filter((id) => visibleSkills.has(id)),
+    input.attachableSkills,
+    [],
+  );
   let copy: RecordBody;
   let removedAgents: string[] = [];
   if (body.kind === 'agent') {

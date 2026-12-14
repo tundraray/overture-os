@@ -367,7 +367,7 @@ CREATE TABLE "app"."agent_versions" (
 	"content" jsonb NOT NULL,
 	"author_id" uuid,
 	"training_id" uuid,
-	"changes" text,
+	"hypothesis" jsonb,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "agent_versions_agent_number_key" UNIQUE("agent_id","number"),
 	CONSTRAINT "agent_versions_agent_id_key" UNIQUE("agent_id","id")
@@ -478,10 +478,12 @@ CREATE TABLE "app"."trainings" (
 	"base_version_id" uuid,
 	"cap_usd" numeric(18, 9) NOT NULL,
 	"capped_at" timestamp with time zone,
-	"proposed_version_id" uuid,
 	"round" integer DEFAULT 1 NOT NULL,
 	"round_started_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"comparisons" jsonb NOT NULL,
+	"goal" text,
+	"base_replays" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"attempts" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"round_ends" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"activated_at" timestamp with time zone,
 	"activated_by" uuid,
 	"description" text,
@@ -680,7 +682,6 @@ ALTER TABLE "app"."files" ADD CONSTRAINT "files_added_by_conversations_id_fk" FO
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_id_conversations_id_fk" FOREIGN KEY ("id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_base_version_id_agent_versions_id_fk" FOREIGN KEY ("base_version_id") REFERENCES "app"."agent_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_proposed_version_id_agent_versions_id_fk" FOREIGN KEY ("proposed_version_id") REFERENCES "app"."agent_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_activated_by_identity_users_id_fk" FOREIGN KEY ("activated_by") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_taken_agent_id_agents_id_fk" FOREIGN KEY ("taken_agent_id") REFERENCES "app"."agents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."schedules" ADD CONSTRAINT "schedules_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -729,7 +730,7 @@ CREATE INDEX "identity_role_members_user_idx" ON "app"."identity_role_members" U
 CREATE INDEX "identity_sessions_user_idx" ON "app"."identity_sessions" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "access_grants_user_idx" ON "app"."access_grants" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "access_grants_server_idx" ON "app"."access_grants" USING btree ("server");--> statement-breakpoint
-CREATE UNIQUE INDEX "agents_owner_name_idx" ON "app"."agents" USING btree ("owner_id",lower("name")) WHERE "app"."agents"."owner_id" is not null and "app"."agents"."plugin_id" is null and "app"."agents"."kind" <> 'plugin' and "app"."agents"."deleted_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "agents_owner_name_idx" ON "app"."agents" USING btree ("owner_id",lower("name")) WHERE "app"."agents"."owner_id" is not null and "app"."agents"."plugin_id" is null and "app"."agents"."kind" <> 'plugin' and "app"."agents"."deleted_at" is null and "app"."agents"."active_version_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "agents_plugin_member_name_idx" ON "app"."agents" USING btree ("plugin_id",lower("name")) WHERE "app"."agents"."plugin_id" is not null and "app"."agents"."deleted_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "agents_plugin_name_idx" ON "app"."agents" USING btree (lower("name")) WHERE "app"."agents"."kind" = 'plugin' and "app"."agents"."deleted_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "agents_system_name_idx" ON "app"."agents" USING btree (lower("name")) WHERE "app"."agents"."owner_id" is null and "app"."agents"."deleted_at" is null;--> statement-breakpoint
@@ -748,7 +749,6 @@ CREATE INDEX "files_owner_idx" ON "app"."files" USING btree ("owner_id");--> sta
 CREATE INDEX "files_added_by_idx" ON "app"."files" USING btree ("added_by");--> statement-breakpoint
 CREATE INDEX "trainings_agent_idx" ON "app"."trainings" USING btree ("agent_id");--> statement-breakpoint
 CREATE INDEX "trainings_base_version_idx" ON "app"."trainings" USING btree ("base_version_id");--> statement-breakpoint
-CREATE INDEX "trainings_proposed_version_idx" ON "app"."trainings" USING btree ("proposed_version_id");--> statement-breakpoint
 CREATE INDEX "trainings_activated_by_idx" ON "app"."trainings" USING btree ("activated_by");--> statement-breakpoint
 CREATE INDEX "trainings_taken_agent_idx" ON "app"."trainings" USING btree ("taken_agent_id");--> statement-breakpoint
 CREATE INDEX "schedules_owner_idx" ON "app"."schedules" USING btree ("owner_id");--> statement-breakpoint

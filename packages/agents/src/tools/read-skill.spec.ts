@@ -16,9 +16,10 @@ import { createReadSkillTool, ReadSkillArgsSchema } from './read-skill';
 // skill the list does not hold is refused even though the library would give its version by id; a part reads by its
 // name without case, an unknown part is refused with the skill's parts; a skill with auto-invocation off reads by the
 // chip of the message the call answers, a chip naming a skill outside the list opens nothing; a plugin's skill reads
-// by `<plugin>:<name>`; the run's preloaded skill wins its name over the name rule.
+// by `<plugin>:<name>`; the step's preloaded skill wins its name over the name rule and reads at its pinned version.
 // Catches: the catalogue bypassed by a name (a colleague's private skill read), a part looked up case-sensitively or
-// a wrong part read silently, a chip taken as a right to an unlisted record, a colon refused by the arguments.
+// a wrong part read silently, a chip taken as a right to an unlisted record, a colon refused by the arguments, a
+// preloaded skill read at the list's newer version instead of the one the agent's version pins.
 
 const OWNER = '00000000-0000-4000-8000-0000000000b1';
 const COLLEAGUE = '00000000-0000-4000-8000-0000000000c1';
@@ -55,7 +56,11 @@ function skill(
     },
     version: {
       id: id(n + 100),
-      agentId: id(n),
+      recordId: id(n),
+      name,
+      description: `When ${name}`,
+      ownerId: null,
+      draft: false,
       number: 1,
       kind: 'skill',
       content: { parts: [], scripts: [], ...content },
@@ -70,7 +75,8 @@ const OWN = skill(1, 'Reconcile', {
     {
       name: 'sum',
       description: 'Adds the totals',
-      input: '',
+      inputFields: [],
+      outputFields: null,
       code: 'return "sum";',
       class: 'read',
     },
@@ -103,10 +109,17 @@ const SYSTEM_NAMESAKE = skill(
   { mine: false, author: null },
 );
 
+/** The version of the system skill the agent's version pins: older than the one its list row names. */
+const SYSTEM_PINNED: SkillVersion = {
+  ...SYSTEM_NAMESAKE.version,
+  id: id(205),
+  content: { ...SYSTEM_NAMESAKE.version.content, text: 'SYSTEM pinned text' },
+};
+
 const LISTED = [OWN, OFF, PLUGIN, SYSTEM_NAMESAKE].map((entry) => entry.header);
 const ALL = [OWN, FOREIGN, OFF, PLUGIN, SYSTEM_NAMESAKE];
 
-function versionOf(preloaded: readonly string[]): AgentVersion {
+function versionOf(preloaded: readonly SkillVersion[]): AgentVersion {
   return {
     id: id(900),
     agentId: id(901),
@@ -120,12 +133,15 @@ function versionOf(preloaded: readonly string[]): AgentVersion {
       maxTurns: 10,
       agents: [],
       tools: [],
-      skills: [...preloaded],
+      skills: preloaded.map((version) => ({
+        recordId: version.recordId,
+        versionId: version.id,
+      })),
     },
   };
 }
 
-function callerOf(preloaded: readonly string[]): ToolCaller {
+function callerOf(preloaded: readonly SkillVersion[]): ToolCaller {
   return {
     agentId: id(800),
     ownerId: OWNER,
@@ -146,12 +162,13 @@ function callerOf(preloaded: readonly string[]): ToolCaller {
     payerId: OWNER,
     attendance: { kind: 'user' },
     listed: LISTED,
+    preloadedSkills: preloaded,
   };
 }
 
 async function read(
   args: { name: string; part?: string },
-  options: { chip?: ChipRecord; preloaded?: readonly string[] } = {},
+  options: { chip?: ChipRecord; preloaded?: readonly SkillVersion[] } = {},
 ): Promise<{ result: ToolRunResult; log: LogRecord[] }> {
   const log: LogRecord[] = [];
   const logger = createLogger({
@@ -203,7 +220,7 @@ describe('read_skill reads only a skill of the step list', () => {
     case: string;
     args: { name: string; part?: string };
     chip?: ChipRecord;
-    preloaded?: readonly string[];
+    preloaded?: readonly SkillVersion[];
     expected: [string, string];
     /** The skill whose version was read, and how it was found; absent on a refusal. */
     read?: { skillId: string; foundBy: string };
@@ -264,20 +281,11 @@ describe('read_skill reads only a skill of the step list', () => {
       read: { skillId: PLUGIN.header.id, foundBy: 'name' },
     },
     {
-      case: "the run's preloaded skill wins its name over the name rule",
+      case: "the step's preloaded skill wins its name over the name rule, at the version the agent pins",
       args: { name: 'Reconcile' },
-      preloaded: [SYSTEM_NAMESAKE.header.id],
-      expected: ['success', 'SYSTEM text'],
+      preloaded: [SYSTEM_PINNED],
+      expected: ['success', 'SYSTEM pinned text'],
       read: { skillId: SYSTEM_NAMESAKE.header.id, foundBy: 'preloaded' },
-    },
-    {
-      case: 'a preloaded skill outside the list is not read: the name rule decides',
-      args: { name: 'Foreign' },
-      preloaded: [FOREIGN.header.id],
-      expected: [
-        'record_unavailable',
-        'There is no skill "Foreign" in your catalogue.',
-      ],
     },
   ])('$case', async ({ args, chip, preloaded, expected, read: found }) => {
     const { result, log } = await read(args, { chip, preloaded });

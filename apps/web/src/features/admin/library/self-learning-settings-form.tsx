@@ -5,6 +5,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useResource } from '@/hooks/use-resource';
+import type { SelfLearningSettings } from '@overture-os/contracts';
 import { adminApi } from '@/features/admin/admin-api';
 import {
   parseDecimal,
@@ -24,20 +25,49 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
-/** Called after `selfLearningSettingsRules` passed, so both texts read as numbers. */
-async function save({
-  memoryIndexTokens,
-  trainingCapUsd,
-  nightlyReview,
-}: SelfLearningSettingsValues): Promise<void> {
-  const tokens = parseDecimal(memoryIndexTokens);
-  const cap = parseDecimal(trainingCapUsd);
-  if (tokens === null || cap === null)
-    throw new Error('Self-learning settings: a value was sent unchecked');
+/** The number fields of the form, in the order they stand; each also names its label and hint. */
+const NUMBER_FIELDS = [
+  { name: 'memoryIndexTokens', inputMode: 'numeric' },
+  { name: 'trainingCapUsd', inputMode: 'decimal' },
+  { name: 'trainingAttempts', inputMode: 'numeric' },
+  { name: 'trainingPastTasks', inputMode: 'numeric' },
+  { name: 'qualityThreshold', inputMode: 'decimal' },
+  { name: 'qualityDrop', inputMode: 'decimal' },
+] as const satisfies readonly {
+  name: Exclude<keyof SelfLearningSettingsValues, 'nightlyReview'>;
+  inputMode: 'numeric' | 'decimal';
+}[];
+
+type NumberField = (typeof NUMBER_FIELDS)[number]['name'];
+
+const valuesOf = (
+  settings: SelfLearningSettings,
+): SelfLearningSettingsValues => ({
+  memoryIndexTokens: String(settings.memoryIndexTokens),
+  trainingCapUsd: String(settings.trainingCapUsd),
+  nightlyReview: settings.nightlyReview,
+  trainingAttempts: String(settings.trainingAttempts),
+  trainingPastTasks: String(settings.trainingPastTasks),
+  qualityThreshold: String(settings.qualityThreshold),
+  qualityDrop: String(settings.qualityDrop),
+});
+
+/** Called after `selfLearningSettingsRules` passed, so every text reads as a number. */
+async function save(values: SelfLearningSettingsValues): Promise<void> {
+  const numberOf = (field: NumberField): number => {
+    const value = parseDecimal(values[field]);
+    if (value === null)
+      throw new Error(`Self-learning settings: ${field} was sent unchecked`);
+    return value;
+  };
   await adminApi.selfLearning.saveSettings({
-    memoryIndexTokens: tokens,
-    trainingCapUsd: cap,
-    nightlyReview,
+    memoryIndexTokens: numberOf('memoryIndexTokens'),
+    trainingCapUsd: numberOf('trainingCapUsd'),
+    nightlyReview: values.nightlyReview,
+    trainingAttempts: numberOf('trainingAttempts'),
+    trainingPastTasks: numberOf('trainingPastTasks'),
+    qualityThreshold: numberOf('qualityThreshold'),
+    qualityDrop: numberOf('qualityDrop'),
   });
 }
 
@@ -92,8 +122,8 @@ function NightlyReviewRun({ lastStartedAt }: { lastStartedAt: string | null }) {
 }
 
 /**
- * AS-01 under the system settings: the size of the memory index in every step of a run, the spend cap of one
- * training and the nightly run review (daily-learning FR-01), saved by one send.
+ * AS-01 under the system settings: the size of the memory index in every step of a run, the spend cap, attempts,
+ * past tasks and quality bounds of a training, and the nightly run review (daily-learning FR-01), saved by one send.
  */
 export function SelfLearningSettingsForm() {
   const t = useTranslations('admin.library.selfLearning');
@@ -125,17 +155,15 @@ export function SelfLearningSettingsForm() {
         <AdminForm<SelfLearningSettingsValues>
           key={data.updatedAt ?? 'defaults'}
           variant="page"
-          initialValues={{
-            memoryIndexTokens: String(data.memoryIndexTokens),
-            trainingCapUsd: String(data.trainingCapUsd),
-            nightlyReview: data.nightlyReview,
-          }}
+          initialValues={valuesOf(data)}
           validate={selfLearningSettingsRules}
-          hasChange={(values) =>
-            values.memoryIndexTokens !== String(data.memoryIndexTokens) ||
-            values.trainingCapUsd !== String(data.trainingCapUsd) ||
-            values.nightlyReview !== data.nightlyReview
-          }
+          hasChange={(values) => {
+            const read = valuesOf(data);
+            return (
+              NUMBER_FIELDS.some(({ name }) => values[name] !== read[name]) ||
+              values.nightlyReview !== read.nightlyReview
+            );
+          }}
           onSubmit={save}
           submitLabel={t('save')}
           savedText={t('saved')}
@@ -144,24 +172,18 @@ export function SelfLearningSettingsForm() {
         >
           {(form) => (
             <>
-              <AdminTextField
-                {...form.field('memoryIndexTokens')}
-                label={t('memoryIndexTokens')}
-                hint={t('memoryIndexTokensHint')}
-                inputMode="numeric"
-                inputClassName="w-24"
-                value={form.values.memoryIndexTokens}
-                onChange={(value) => form.set('memoryIndexTokens', value)}
-              />
-              <AdminTextField
-                {...form.field('trainingCapUsd')}
-                label={t('trainingCapUsd')}
-                hint={t('trainingCapUsdHint')}
-                inputMode="decimal"
-                inputClassName="w-24"
-                value={form.values.trainingCapUsd}
-                onChange={(value) => form.set('trainingCapUsd', value)}
-              />
+              {NUMBER_FIELDS.map(({ name, inputMode }) => (
+                <AdminTextField
+                  key={name}
+                  {...form.field(name)}
+                  label={t(name)}
+                  hint={t(`${name}Hint`)}
+                  inputMode={inputMode}
+                  inputClassName="w-24"
+                  value={form.values[name]}
+                  onChange={(value) => form.set(name, value)}
+                />
+              ))}
               <div className="flex flex-col gap-0.5">
                 <Label className="flex w-fit items-center gap-2 text-ui font-medium text-foreground touch:min-h-10">
                   <Switch

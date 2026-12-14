@@ -5,6 +5,7 @@ import type {
   FileSummary,
   FormAnswers,
   ScheduleAccess,
+  SkillVersion,
   ToolOutcome,
   ToolRefusalReason,
 } from '@overture-os/contracts';
@@ -132,6 +133,11 @@ export interface ToolCaller {
    * design-skills.md, KD-2). Empty in the agent's own caller, which no step has read.
    */
   readonly listed: readonly RecordHeader[];
+  /**
+   * The version's preloaded skills the step kept, at the versions they pin (`stepSkills`): `read_skill` of a preloaded
+   * skill reads its pinned version. Empty in the agent's own caller.
+   */
+  readonly preloadedSkills: readonly SkillVersion[];
 }
 
 /** What a tool's execution ends with; a refusal does not reach any external system. */

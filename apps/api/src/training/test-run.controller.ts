@@ -8,8 +8,8 @@ import {
   Req,
 } from '@nestjs/common';
 import {
-  ActivateTestRunBodySchema,
-  type ActivateTestRunBody,
+  ActivateVersionBodySchema,
+  type ActivateVersionBody,
   type TestRunView,
   type TrainingActivated,
 } from '@overture-os/contracts';
@@ -37,7 +37,10 @@ export class TestRunController {
     return this.testRuns.view(req.user, testRunId);
   }
 
-  /** 200 `{ version, activatedAt }`; 404, 403, 409 TRAINING_NOT_ACTIVATABLE, TRAINING_BASE_CHANGED. */
+  /**
+   * 200 `{ version, activatedAt }`; 404, 403, 409 TRAINING_NOT_ACTIVATABLE, TRAINING_BASE_CHANGED,
+   * TRAINING_SKILL_UNAVAILABLE.
+   */
   @RouteOutcome((activated: TrainingActivated) => ({
     version: activated.version,
   }))
@@ -45,8 +48,8 @@ export class TestRunController {
   @HttpCode(200)
   activate(
     @Param('testRunId') testRunId: string,
-    @Body(new ZodValidationPipe(ActivateTestRunBodySchema))
-    body: ActivateTestRunBody,
+    @Body(new ZodValidationPipe(ActivateVersionBodySchema))
+    body: ActivateVersionBody,
     @Req() req: AuthedRequest,
   ): Promise<TrainingActivated> {
     return this.testRuns.activate(req.user, testRunId, body.version);

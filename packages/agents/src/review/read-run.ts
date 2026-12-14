@@ -7,6 +7,7 @@ import { agentTaskInputOf } from '../session/sessions';
 import type { OutsideAgentTool, ToolRunResult } from '../tools/tool';
 import {
   type PastRunDeps,
+  pastRunTree,
   readPastRun,
   storedAnswer,
 } from '../training/past-run';
@@ -47,7 +48,11 @@ export function createReadRunTool(
       const task = await deps.tasks.get(caller.agentId, caller.ownerId);
       const runs = agentTaskInputOf(task.input).memoryReview?.runs ?? [];
       const result = runs.includes(args.run)
-        ? await storedAnswer(deps, callId, await readPastRun(deps, args.run))
+        ? await storedAnswer(
+            deps,
+            callId,
+            await readPastRun(deps, await pastRunTree(deps, args.run)),
+          )
         : NO_SUCH_RUN;
       logger.info('review run read', {
         reviewId: caller.agentId,

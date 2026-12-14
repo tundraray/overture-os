@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import {
   FIX_TASK,
+  pinnedVersionIds,
   reportOf,
   testRunPoolWrite,
-  trainingTasks,
+  runTasks,
   roundFailed,
   roundJudged,
+  trainingStatus,
 } from '@overture-os/agents';
 import {
-  DeepAgentContentSchema,
   SessionTaskStatusSchema,
   TaskStatusSchema,
   type TestRunPlan,
@@ -31,9 +32,8 @@ import { TaskControl } from '@overture-os/runtime';
 import { isUuid } from '../common/is-uuid';
 import type { AuthUser } from '../identity/auth-user';
 import { LibraryService } from '../library/library.service';
-import { runNumbers, sum, versionTexts } from './run-numbers';
+import { contentOf, sum, versionTexts, viewNumbers } from './run-numbers';
 import { requestedRound, runPhase } from './test-run-rules';
-import { trainingStatus } from './training-rules';
 import { type TrainingActor, TrainingService } from './training.service';
 import { httpError } from '../common/api-error';
 
@@ -76,7 +76,7 @@ export class TestRunService {
     return {
       activeVersion: view.activeVersion,
       versions: view.rounds.map((round, index) => {
-        const content = DeepAgentContentSchema.parse(versions[index]!.content);
+        const content = contentOf(versions[index]!);
         return {
           version: round.version,
           active: round.version === view.activeVersion,
@@ -93,7 +93,7 @@ export class TestRunService {
           costUsd: round.costUsd,
           errors: round.errors,
           toolCalls: round.toolCalls,
-          changes: round.changes,
+          hypothesis: round.hypothesis,
         };
       }),
     };
@@ -109,7 +109,7 @@ export class TestRunService {
     const tree = await this.tasks.listTree(task.rootId, actor.id);
     const [pool, spent, agent, base, proposed, taken] = await Promise.all([
       this.sessionTasks.list(row.id),
-      this.modelCalls.sumTasks(trainingTasks(tree, row.id)),
+      this.modelCalls.sumTasks(runTasks(tree, row.id)),
       row.agentId === null ? undefined : this.agents.findAny(row.agentId),
       row.baseVersionId === null
         ? undefined
@@ -132,6 +132,11 @@ export class TestRunService {
     });
     const spentUsd = Number(spent);
     const versions = base === undefined ? [] : [base, ...proposed];
+    const [skillRows, headers] = await Promise.all([
+      this.agents.findVersions(pinnedVersionIds(versions.map(contentOf))),
+      this.library.listVisible(actor.id),
+    ]);
+    const reader = { trainingId: row.id, ownerId: actor.id, headers };
 
     const tests = await Promise.all(
       row.tests.map(async (test) => ({
@@ -142,9 +147,10 @@ export class TestRunService {
             conversationId: live ? slot.runId : null,
             verdict: slot.verdict ?? (finished ? 'unchecked' : null),
             reason: slot.reason,
+            assessment: slot.assessment,
             ...(slot.runId === null
               ? sum([])
-              : await runNumbers(
+              : await viewNumbers(
                   { messages: this.messages, modelCalls: this.modelCalls },
                   tree,
                   slot.runId,
@@ -192,11 +198,9 @@ export class TestRunService {
               description: agent.description,
               deleted: !live,
               // The agent as it is: its active version when that is one of the run's (kept after a delete).
-              content: DeepAgentContentSchema.parse(
-                (
-                  versions.find((version) => version.id === agent.versionId) ??
-                  base
-                ).content,
+              content: contentOf(
+                versions.find((version) => version.id === agent.versionId) ??
+                  base,
               ),
             },
       tests,
@@ -212,8 +216,14 @@ export class TestRunService {
             .length,
           total: tests.length,
           ...sum(results),
-          changes: index === 0 ? null : version.changes,
-          texts: versionTexts(version.content),
+          hypothesis: index === 0 ? null : version.hypothesis,
+          // The skill a round changes is compared with the version the previous round pinned.
+          texts: versionTexts(
+            version,
+            versions[index - 1] ?? null,
+            skillRows,
+            reader,
+          ),
           requested: index > 0 && requestedRound(pool, index + 1),
           canActivate:
             index > 0 &&
@@ -239,7 +249,7 @@ export class TestRunService {
   /**
    * POST /api/test-runs/:testRunId/activate with the version's number. 404 TRAINING_NOT_FOUND, 404 RECORD_NOT_FOUND,
    * 403 TRAINING_FORBIDDEN, 409 TRAINING_NOT_ACTIVATABLE — the working phase, a version not of this run or already
-   * active —, 409 TRAINING_BASE_CHANGED — the active version is not of this run.
+   * active —, 409 TRAINING_BASE_CHANGED — the active version is not of this run —, 409 TRAINING_SKILL_UNAVAILABLE.
    */
   async activate(
     actor: TrainingActor,
@@ -281,7 +291,12 @@ export class TestRunService {
       trainingId: row.id,
       version,
       expectedNumber: active.number,
-      testRun: true,
+      // The run's latest activation, at every one.
+      mark: (at) =>
+        this.trainings.update(row.id, {
+          activatedAt: at,
+          activatedBy: actor.id,
+        }),
     });
   }
 

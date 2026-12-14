@@ -1,5 +1,6 @@
 import {
   AgentMessageKindSchema,
+  type Assessment,
   SessionTaskStatusSchema,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
@@ -21,7 +22,6 @@ import {
 } from '@overture-os/runtime';
 
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import { descendantsOf } from '../session/task-tree';
 import type { Trainer } from './trainer';
 import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
 import { withPrelude } from '../agent/step/prelude';
@@ -34,12 +34,16 @@ import {
 } from '../start/resolve-start';
 import { startChild } from '../tools/agents/start-child';
 import {
-  JUDGE_ANSWER_FIELDS,
-  judgeStart,
-  testBrief,
-  testVerdictOf,
-} from './judge';
+  assessOne,
+  judgeEndOf,
+  NO_RESULT,
+  ONE_ANSWER_FIELDS,
+  testVerdict,
+} from './assessment';
+import { judgeStart, testBrief } from './judge';
 import { runsOf } from './past-run';
+import { selfLearningSettings } from './training-reads';
+import { readRunProfile } from './run-profile';
 import { type RunStatuses, withStoppedTestsReset } from './stopped-runs';
 import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
 import {
@@ -135,6 +139,7 @@ export async function nextTestRunMove(
 /** The one test this step judged. */
 interface Judged {
   readonly index: number;
+  readonly assessment: Assessment;
   readonly verdict: TestVerdict;
   readonly reason: string;
 }
@@ -157,6 +162,7 @@ function withVerdicts(
         verdict: 'failed',
         reason: `The run could not start: ${refusal}.`,
         judgeRunId: null,
+        assessment: NO_RESULT,
       });
     const decided = judged.find((each) => each.index === index);
     if (slot !== undefined && slot.verdict === null && decided !== undefined)
@@ -164,6 +170,7 @@ function withVerdicts(
         ...slot,
         verdict: decided.verdict,
         reason: decided.reason,
+        assessment: decided.assessment,
       });
     return test;
   });
@@ -204,33 +211,28 @@ function roundNote(
 const usd = (dollars: number): string => `$${dollars.toFixed(4)}`;
 
 /**
- * The model spend of each test's run of the round and the runs under it, by test, and of the round's judges with
- * the runs under them; a test with no run costs nothing.
+ * The model spend of each test's run of the round with the runs under it, by test, and of the round's judges with
+ * the runs under them, from their profiles; a test with no run costs nothing.
  */
-async function testCosts(
+async function roundCosts(
   trainer: Trainer,
   ctx: StepContext,
   tests: readonly TestRunTest[],
   round: number,
 ): Promise<{ tests: number[]; judges: number }> {
   const tree = await trainer.tasks.listTree(ctx.rootId, agentOwner(ctx));
-  const costOf = async (runIds: readonly string[]): Promise<number> =>
-    Number(
-      await trainer.modelCallRows.sumTasks(
-        runIds.flatMap((runId) => [
-          runId,
-          ...descendantsOf(tree, runId).map((task) => task.taskId),
-        ]),
-      ),
-    );
+  const rows = {
+    messages: trainer.messageRows,
+    modelCalls: trainer.modelCallRows,
+  };
+  const costOf = async (runId: string | null | undefined): Promise<number> =>
+    runId ? (await readRunProfile(rows, tree, runId)).costUsd : 0;
   const slots = tests.map((test) => test.rounds[round - 1]);
-  const [judges, ...each] = await Promise.all([
-    costOf(
-      slots.flatMap((slot) => (slot?.judgeRunId ? [slot.judgeRunId] : [])),
-    ),
-    ...slots.map((slot) => costOf(slot?.runId ? [slot.runId] : [])),
+  const [judges, each] = await Promise.all([
+    Promise.all(slots.map((slot) => costOf(slot?.judgeRunId))),
+    Promise.all(slots.map((slot) => costOf(slot?.runId))),
   ]);
-  return { tests: each, judges: judges! };
+  return { tests: each, judges: judges.reduce((sum, cost) => sum + cost, 0) };
 }
 
 /**
@@ -364,12 +366,15 @@ export async function runTestRunStep(
   const judgeResolution =
     starts.length === 0 ? undefined : await judgeStart(trainer, ctx);
   if (judgeResolution?.kind === 'refused')
-    for (const { index } of starts)
+    for (const { index } of starts) {
+      const reason = `The judge could not start: ${judgeResolution.reason}.`;
       judged.push({
         index,
+        assessment: { kind: 'not_assessed', cause: 'start_refused', reason },
         verdict: 'unchecked',
-        reason: `The judge could not start: ${judgeResolution.reason}.`,
+        reason,
       });
+    }
 
   const settled = withVerdicts(current.tests, round, refusal, judged);
   const done = roundJudged(settled, round);
@@ -425,6 +430,7 @@ export async function runTestRunStep(
           verdict: null,
           reason: null,
           judgeRunId: null,
+          assessment: null,
         });
       }
     }
@@ -445,7 +451,7 @@ export async function runTestRunStep(
             run: judgeResolution.run,
             prompt,
             description: `Judge of test ${index + 1}`,
-            answerFields: JUDGE_ANSWER_FIELDS,
+            answerFields: ONE_ANSWER_FIELDS,
           },
         );
         ctx.logger.info('test judge started', {
@@ -468,6 +474,11 @@ export async function runTestRunStep(
         trainingId: row.id,
         test: decided.index + 1,
         round,
+        assessment: decided.assessment.kind,
+        quality:
+          decided.assessment.kind === 'assessed'
+            ? decided.assessment.quality
+            : null,
         verdict: decided.verdict,
       });
     if (!done) {
@@ -490,7 +501,7 @@ export async function runTestRunStep(
       round,
       first ? 1 : proposed[round - 2]!.number,
       tests,
-      await testCosts(trainer, ctx, tests, round),
+      await roundCosts(trainer, ctx, tests, round),
     );
     await trainer.history.append(ctx.taskId, [
       { kind: 'notice', content: { text: note } },
@@ -591,9 +602,10 @@ interface JudgeStart {
 }
 
 /**
- * What this step does about the round's runs without a verdict (KD-5; judge-agent KD-2, KD-3): a run that ended
- * other than `completed` fails its test without a judge; a completed run without a judge gets one started, with its
- * description, test, answer and tool calls in its task; a finished judge decides its test.
+ * What this step does about the round's runs without a verdict: a run that ended other than `completed` fails its
+ * test with no result and no judge; a completed run without a judge gets one started, with its description, test,
+ * expected result, answer and tool calls in its task; a finished judge's assessment decides its test by the quality
+ * threshold read at that moment.
  */
 async function judgeNext(
   trainer: Trainer,
@@ -605,6 +617,7 @@ async function judgeNext(
   const judged: Judged[] = [];
   const starts: JudgeStart[] = [];
   const owner = agentOwner(ctx);
+  let settings: ReturnType<typeof selfLearningSettings> | undefined;
   for (const [index, test] of row.tests.entries()) {
     const slot = test.rounds[round - 1];
     if (slot === undefined || slot.runId === null || slot.verdict !== null)
@@ -612,17 +625,14 @@ async function judgeNext(
     if (slot.judgeRunId !== null) {
       const judge = await trainer.tasks.get(slot.judgeRunId, owner);
       if (!isFinished(judge.status)) continue;
+      const { end, failure } = judgeEndOf(judge);
+      const assessment = assessOne(end, failure);
+      // The threshold is read when a judge ends.
+      settings ??= selfLearningSettings(trainer.settingsRows);
       judged.push({
         index,
-        ...testVerdictOf(
-          {
-            completed: judge.status === 'completed',
-            report: judge.status === 'completed' ? reportOf(judge.result) : '',
-          },
-          judge.failure == null
-            ? null
-            : `The judge ended ${judge.status}: ${judge.failure.message}.`,
-        ),
+        assessment,
+        ...testVerdict(assessment, (await settings).qualityThreshold),
       });
       continue;
     }
@@ -631,6 +641,7 @@ async function judgeNext(
     if (run.status !== 'completed') {
       judged.push({
         index,
+        assessment: NO_RESULT,
         verdict: 'failed',
         reason: `The run ended ${run.status}${run.failure == null ? '' : `: ${run.failure.message}`}.`,
       });

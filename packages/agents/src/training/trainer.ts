@@ -1,6 +1,7 @@
 import {
   AgentMessageKindSchema,
   ASK_USER_TOOL,
+  READ_SKILL_TOOL,
   SessionTaskStatusSchema,
   TASK_CREATE_TOOL,
   TASK_LIST_TOOLS,
@@ -15,63 +16,74 @@ import {
   DocumentsRepository,
   RuntimeModelCallsRepository,
   type SessionTask,
+  SettingsRepository,
+  type TrainingRow,
   TrainingsRepository,
 } from '@overture-os/db';
-import type {
-  StepContext,
-  StepMessage,
-  StepResult,
+import {
+  isFinished,
+  type StepContext,
+  type StepMessage,
+  type StepResult,
 } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
 import type { AccessGate } from '../access-gate';
-import type { SessionHistory } from '../agent/agent-state';
-import { BaseAgent } from '../agent/base-agent';
+import { agentOwner, type SessionHistory } from '../agent/agent-state';
+import { continuationOf } from '../agent/step/prelude';
+import { type AgentTask, BaseAgent } from '../agent/base-agent';
 import { chatTurns } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { StepPrelude } from '../agent/step/step-common';
 import type { TurnTools } from '../agent/step/turn-tools';
 import type { Attendance, ToolDeclaration } from '../tools/tool';
-import type { Session } from '../session/sessions';
+import { agentTaskInputOf, type Session } from '../session/sessions';
 import { taskLine } from '../tools/task-list/task-list-rules';
 import type { AgentTool } from '../tools/tool';
 import { TrainerTools } from './trainer-tool-set';
 import { FILES_AND_CODE } from '../agent/own-tools';
-import { CODE_TASKS, TEST_RUN_FIXED_TASKS, TEST_RUN_MODEL_TASKS } from './pool';
+import {
+  isModelTask,
+  TEST_RUN_FIXED_TASKS,
+  TEST_RUN_MODEL_TASKS,
+} from './pool';
 import { nextTestRunMove, relayNote, runTestRunStep } from './test-run-step';
 import { ACCESS_GATE } from '../agents.tokens';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import type { StartDeps } from '../start/resolve-start';
 import { RETRAIN_TOOL } from './retrain';
 import {
-  PROPOSAL_TASK,
-  runTrainerStep,
-  SUMMARY_TASK,
+  openAttemptOf,
+  proposalClosed,
+  roundSpend,
+  stopRound,
   trainingMove,
-} from './trainer-step';
-
-const PROPOSE_VERSION_TOOL = TRAINER_TOOLS[5];
+} from './round-move';
+import { runTrainerStep } from './trainer-step';
 
 /**
  * The trainer, the `trainer` task type: the root of a training, or the chat's sub-agent in a test run (self-learning
  * design-training.md, KD-1). It is not a chat — no root tools — and not a deep agent — no notepad, no report rule. It works through the pool its
  * start wrote into its task list: it cannot add tasks, and the list rule keeps the pool's set and order and
  * leaves the code tasks to code. While a round's code part runs its steps are code (`trainer-step.ts`,
- * `trainingMove`); a message of the user hands the turn back to its model, which answers or starts a new round
+ * `trainingMove` in `round-move.ts`); a message of the user hands the turn back to its model, which answers or starts a new round
  * with `retrain`. With `testRun` in its task input it runs a test run instead (design-test-run.md, KD-1): its
  * own tools and pool, and the hand-over between the model and code of `test-run-step.ts`; it
  * talks with the user only through its cards — `ask_user`, `offer_agent`, `propose_plan` — and nothing below it asks
  * him anything.
  */
 export class Trainer extends BaseAgent {
-  /** The spend of a test run's runs, for the round's notice. */
+  /** The model calls of the runs under the trainer: their profiles and the training's spend. */
   @Inject(RuntimeModelCallsRepository)
-  readonly modelCallRows!: Pick<RuntimeModelCallsRepository, 'sumTasks'>;
-  /** A trainer's training row, with its comparisons and tests. */
+  readonly modelCallRows!: Pick<
+    RuntimeModelCallsRepository,
+    'listTasks' | 'sumTasks'
+  >;
+  /** A trainer's training row, with its round's lists and a test run's tests. */
   @Inject(TrainingsRepository)
   readonly trainingRows!: Pick<
     TrainingsRepository,
-    'find' | 'writeComparisons' | 'writeTests'
+    'find' | 'update' | 'writeTests'
   >;
   /** The version its round proposed and the trained agent. */
   @Inject(AgentsRepository)
@@ -92,6 +104,9 @@ export class Trainer extends BaseAgent {
     DocumentsRepository,
     'latestReport' | 'findInNotepad'
   >;
+  /** `self_learning_settings`: the attempts, threshold and drop of a round, the threshold of a test. */
+  @Inject(SettingsRepository)
+  readonly settingsRows!: Pick<SettingsRepository, 'read'>;
   @Inject(ACCESS_GATE) private readonly access!: AccessGate;
   @Inject(AgentsProviders)
   private readonly providers!: Pick<AgentsProviders, 'readyConnection'>;
@@ -115,7 +130,10 @@ export class Trainer extends BaseAgent {
     return this.trainerTools.tools;
   }
 
-  /** Its reads of the trained agent, the trial run and the proposal: no other kind declares them. */
+  /**
+   * Its reads of the trained agent, the trial run and the proposal, which no other kind declares, and `read_skill` over
+   * the skills of the user who started it, in both modes.
+   */
   protected override get kindTools(): readonly string[] {
     if (this.input.testRun === true) {
       const [, , , , definition, propose, , listModels] = TRAINER_TOOLS;
@@ -125,11 +143,17 @@ export class Trainer extends BaseAgent {
         definition,
         propose,
         listModels,
+        READ_SKILL_TOOL,
         TRY_SCRIPT_TOOL,
         ...FILES_AND_CODE,
       ];
     }
-    return [...TRAINER_TOOLS, TRY_SCRIPT_TOOL, ...FILES_AND_CODE];
+    return [
+      ...TRAINER_TOOLS,
+      READ_SKILL_TOOL,
+      TRY_SCRIPT_TOOL,
+      ...FILES_AND_CODE,
+    ];
   }
 
   /** The trainer of a test run asks the user itself; a training's asks nobody. */
@@ -142,13 +166,26 @@ export class Trainer extends BaseAgent {
     return TASK_LIST_TOOLS.filter((tool) => tool !== TASK_CREATE_TOOL);
   }
 
+  /** The code's tasks of a training's pool, read at the start of each step: the pool grows with the attempts. */
+  private codeTasks: readonly number[] = [];
+
+  override async start(task: AgentTask): Promise<void> {
+    if (agentTaskInputOf(task.input).testRun !== true)
+      this.codeTasks = (await this.sessionTaskRows.list(task.taskId))
+        .filter((each) => !isModelTask(each))
+        .map((each) => each.number);
+    await super.start(task);
+  }
+
   protected override get fixedTasks(): readonly number[] {
-    return this.input.testRun === true ? TEST_RUN_FIXED_TASKS : CODE_TASKS;
+    return this.input.testRun === true ? TEST_RUN_FIXED_TASKS : this.codeTasks;
   }
 
   /**
-   * A test run's hand-over is `testRunMove`; a training's is `trainingMove` (trainer-continue design-server.md, KD-5):
-   * the model's step, or the replays and the judge by code while the round's code part runs.
+   * A test run's hand-over is `testRunMove`; a training's is `trainingMove` (design-training.md, KD-2) over the facts
+   * of its latest round, read here: the model's step, or the round's code step (`runTrainerStep`). The model's step
+   * that delivers a message of the user into a round stopped, capped or failed before its end also ends the round
+   * `stopped` in its commit (`stopRound`).
    */
   override async modelStep(
     ctx: StepContext,
@@ -163,47 +200,113 @@ export class Trainer extends BaseAgent {
         ? super.modelStep(ctx, session, view, turn, prelude)
         : runTestRunStep(this, ctx, next, view, prelude);
     }
-    const [row, tasks] = await Promise.all([
+    const [row, pool] = await Promise.all([
       this.trainingRows.find(ctx.taskId),
       this.sessionTaskRows.list(ctx.taskId),
     ]);
     if (row === undefined)
       throw new Error(`Trainer ${ctx.taskId} has no training row`);
-    const closed = (number: number) =>
-      tasks.find((task) => task.number === number)?.status ===
-      SessionTaskStatusSchema.enum.completed;
-    const versionProposed = row.proposedVersionId !== null;
+    const ended = (row.roundEnds[row.round - 1] ?? null) !== null;
+    const delivered = delivers(ctx);
+    const userMessage = !ended && (await this.userMessageInRound(ctx, row));
+    const settled = ended || userMessage;
+    const open = openAttemptOf(row);
+    const proposing = open !== undefined && open.versionId === null;
+    const closed = proposing && proposalClosed(pool, open);
+    // An attempt opens only once the base replays have ended.
+    const baseReplayed =
+      settled || open !== undefined || (await this.baseReplayed(ctx, row));
+    const reserveReached =
+      !settled && proposing && !closed && (await this.reserveReached(ctx, row));
     const move = trainingMove({
-      versionProposed,
-      proposalClosed: closed(PROPOSAL_TASK),
-      summaryClosed: closed(SUMMARY_TASK),
-      messageDelivered: ctx.messages.some(
-        (message) => message.kind === AgentMessageKindSchema.enum.user_message,
-      ),
-      // Read from the table: compaction may have hidden the loaded part of the history.
-      proposedSinceLastMessage:
-        versionProposed &&
-        (await this.messageRows.succeededSinceLastMessage(
-          ctx.taskId,
-          PROPOSE_VERSION_TOOL,
-        )),
+      training: row,
+      userMessage,
+      baseReplayed,
+      proposalClosed: closed,
+      reserveReached,
     });
-    return move === 'model'
-      ? super.modelStep(ctx, session, view, turn, prelude)
-      : runTrainerStep(this, ctx, row, view, prelude);
+    ctx.logger.info('training move', {
+      trainingId: row.id,
+      round: row.round,
+      move,
+      ended,
+      userMessage,
+      baseReplayed,
+      openAttempt: open?.number ?? null,
+      proposalClosed: closed,
+      reserveReached,
+    });
+    if (move === 'code') return runTrainerStep(this, ctx, row, prelude);
+    const result = await super.modelStep(ctx, session, view, turn, prelude);
+    // A message reaching a round stopped, capped or failed before its end ends the round `stopped`.
+    if (
+      ended ||
+      !delivered ||
+      continuationOf({ session, messages: ctx.messages }) === undefined
+    )
+      return result;
+    const inner = result.commit;
+    return {
+      ...result,
+      commit: async (effects) => {
+        await stopRound(this, ctx, row, pool);
+        await inner?.(effects);
+      },
+    };
   }
 
-  /** `retrain` is offered only in a training whose round's review ended: its task 4 is closed (KD-4). */
+  /**
+   * A message of the user after the latest round's start: this step delivers one, or the conversation's last message
+   * is the user's and newer than the start.
+   */
+  private async userMessageInRound(
+    ctx: StepContext,
+    row: Pick<TrainingRow, 'id' | 'roundStartedAt'>,
+  ): Promise<boolean> {
+    if (delivers(ctx)) return true;
+    const last = await this.history.lastMessage(row.id);
+    return (
+      last?.kind === AgentMessageKindSchema.enum.user_message &&
+      last.createdAt > row.roundStartedAt
+    );
+  }
+
+  /** Every task of the round is excluded or its base replay has ended. */
+  private async baseReplayed(
+    ctx: StepContext,
+    row: Pick<TrainingRow, 'baseReplays'>,
+  ): Promise<boolean> {
+    const ended = await Promise.all(
+      row.baseReplays.map(
+        async (replay) =>
+          replay.excluded !== null ||
+          (replay.replayId !== null &&
+            isFinished(
+              (await this.tasks.get(replay.replayId, agentOwner(ctx))).status,
+            )),
+      ),
+    );
+    return ended.every(Boolean);
+  }
+
+  /** The window's rest — the cap less the training's spend — is no more than the spend of the round's base replays. */
+  private async reserveReached(
+    ctx: StepContext,
+    row: Pick<TrainingRow, 'capUsd' | 'baseReplays'>,
+  ): Promise<boolean> {
+    const spend = await roundSpend(this, ctx, row.baseReplays);
+    return row.capUsd - spend.spentUsd <= spend.baseReplaysUsd;
+  }
+
+  /** `retrain` is offered only in a training whose latest round has its end: its summary's reason or `stopped`. */
   override async offeredDeclaration(
     ctx: StepContext,
     listed: readonly RecordHeader[],
   ): Promise<ToolDeclaration> {
     const declaration = await super.offeredDeclaration(ctx, listed);
     if (!declaration.tools.includes(RETRAIN_TOOL)) return declaration;
-    const proposal = (await this.sessionTaskRows.list(ctx.taskId)).find(
-      (task) => task.number === PROPOSAL_TASK,
-    );
-    return proposal?.status === SessionTaskStatusSchema.enum.completed
+    const row = await this.trainingRows.find(ctx.taskId);
+    return (row?.roundEnds[row.round - 1] ?? null) !== null
       ? declaration
       : {
           ...declaration,
@@ -231,14 +334,23 @@ export class Trainer extends BaseAgent {
     const testRun = this.input.testRun === true;
     const end = await super.endOfTurn(ctx, answer);
     if (end.ending.kind !== 'complete') return end;
-    if (testRun && (await this.trainingRows.find(ctx.taskId))?.agentId === null)
+    const row = await this.trainingRows.find(ctx.taskId);
+    if (row === undefined)
+      throw new Error(`Trainer ${ctx.taskId} has no training row`);
+    if (testRun && row.agentId === null) return end;
+    // A round with its end, or one a message of the user took over, leaves its tasks: the model answers and finishes.
+    if (
+      !testRun &&
+      ((row.roundEnds[row.round - 1] ?? null) !== null ||
+        (await this.userMessageInRound(ctx, row)))
+    )
       return end;
     const open = (await this.sessionTaskRows.list(ctx.taskId)).filter(
       (task) =>
         task.status !== SessionTaskStatusSchema.enum.completed &&
         (testRun
           ? TEST_RUN_MODEL_TASKS.includes(task.number)
-          : !CODE_TASKS.includes(task.number)),
+          : isModelTask(task)),
     );
     if (open.length === 0)
       return testRun
@@ -249,7 +361,11 @@ export class Trainer extends BaseAgent {
               report: `${end.ending.report}\n\n${relayNote(ctx.taskId)}`,
             },
           }
-        : end;
+        : // The model's part of the round is done: the next step is code's.
+          {
+            ending: { kind: 'notice', text: ROUND_GOES_ON },
+            inFlight: end.inFlight,
+          };
     ctx.logger.info('trainer reminded of open tasks', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
@@ -263,6 +379,16 @@ export class Trainer extends BaseAgent {
     };
   }
 }
+
+/** The step delivers a message of the user. */
+function delivers(ctx: Pick<StepContext, 'messages'>): boolean {
+  return ctx.messages.some(
+    (message) => message.kind === AgentMessageKindSchema.enum.user_message,
+  );
+}
+
+const ROUND_GOES_ON =
+  'Your tasks of this round are done; the platform goes on with the round.';
 
 /** The notice of an answer while the model's tasks of the pool are open. */
 function openTasksNotice(tasks: readonly SessionTask[]): string {

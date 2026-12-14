@@ -1,4 +1,7 @@
-import { ProcedureDefinitionSchema } from '@overture-os/contracts';
+import {
+  ProcedureDefinitionSchema,
+  ScriptSchema,
+} from '@overture-os/contracts';
 
 import { procedureStoredResult } from '../../session/call-records';
 import type { CallState } from '../../session/call-state';
@@ -21,7 +24,6 @@ const definition = ProcedureDefinitionSchema.parse({
       inputs: [
         { name: 'customer', from: { kind: 'input', field: 'customer' } },
       ],
-      outputs: [{ name: 'count', description: 'Count', type: 'number' }],
     },
     {
       id: 'analyze',
@@ -47,6 +49,21 @@ const definition = ProcedureDefinitionSchema.parse({
     evidence: [{ operationId: 'collect', kind: 'operation_result' }],
   },
 });
+
+// The script operation's result fields come from the script's schema.
+const scripts = [
+  ScriptSchema.parse({
+    name: 'collect',
+    description: 'Collect the logs',
+    inputFields: [
+      { name: 'customer', description: 'Customer', type: 'string' },
+    ],
+    outputFields: [{ name: 'count', description: 'Count', type: 'number' }],
+    code: 'return { count: 4 };',
+    class: 'read',
+    owner: null,
+  }),
+];
 
 const parent = {
   callId: 'parent',
@@ -122,7 +139,7 @@ describe('procedure sequence', () => {
     const pending = operation('collect');
     expect(next([pending])).toEqual({ kind: 'run', call: pending });
 
-    const checked = projectOperation(definition.operations[0]!, {
+    const checked = projectOperation(definition.operations[0]!, scripts, {
       count: 4,
       extra: 'ignored',
     });
@@ -143,7 +160,11 @@ describe('procedure sequence', () => {
       'analyze',
       result(
         'analyze',
-        projectOperation(definition.operations[1]!, '{"cause":"timeout"}'),
+        projectOperation(
+          definition.operations[1]!,
+          scripts,
+          '{"cause":"timeout"}',
+        ),
       ),
     );
     expect(next([collected, analyzed])).toEqual({
@@ -158,7 +179,9 @@ describe('procedure sequence', () => {
   });
 
   it('stops at a wrong field and keeps earlier completed operations', () => {
-    const bad = projectOperation(definition.operations[0]!, { count: '4' });
+    const bad = projectOperation(definition.operations[0]!, scripts, {
+      count: '4',
+    });
     expect(bad.kind).toBe('invalid');
     expect(
       nextProcedureAction(

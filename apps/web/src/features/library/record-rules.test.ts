@@ -1,5 +1,5 @@
 import type {
-  AgentContent,
+  AgentBodyContent,
   MissingRight,
   RecordSummary,
 } from '@overture-os/contracts';
@@ -56,7 +56,7 @@ const colleague = {
   'kind' | 'name' | 'canEdit' | 'author' | 'plugin'
 >;
 
-const agentContent: AgentContent = {
+const agentContent: AgentBodyContent = {
   prompt: 'Collect the gateway errors',
   servers: ['sentry', 'jira'],
   model: MODEL,
@@ -67,7 +67,7 @@ const agentContent: AgentContent = {
 };
 
 const agent = (
-  content: Partial<AgentContent> = {},
+  content: Partial<AgentBodyContent> = {},
   name = 'Log collection',
 ): AgentDefinition => ({
   name,

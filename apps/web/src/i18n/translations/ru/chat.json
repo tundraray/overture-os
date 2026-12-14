@@ -95,11 +95,15 @@
     "working": "Тренер работает — писать можно будет после итога.",
     "stop": "Стоп",
     "stopFailed": "Не удалось остановить обучение. Попробуйте ещё раз.",
-    "roundResult": "Итог версии {version} — {recommendation}",
     "card": {
       "title": "{number, plural, =1 {Обучение «{name}»} other {Обучение # · «{name}»}}",
       "now": "Сейчас: {task}",
-      "nothingToImprove": "Тренер не нашёл, что улучшить"
+      "nothingToImprove": "Тренер не нашёл, что улучшить",
+      "recommendedOne": "Рекомендована попытка {k}",
+      "recommendedTwo": "Рекомендованы попытки {k} и {m}",
+      "recommendedThree": "Рекомендованы попытки {k}, {m} и {l}",
+      "noneBetter": "Лучше версии {b} не нашлось",
+      "budget": "Бюджета на попытку не хватило"
     }
   },
   "testRun": {

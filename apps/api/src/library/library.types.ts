@@ -5,6 +5,7 @@ import type {
   LibraryRecordCard,
   LibraryRejectReason,
   RecordAuthor,
+  RecordBody,
   StartableBody,
 } from '@overture-os/contracts';
 import type { LibraryViewer } from '@overture-os/db';
@@ -162,7 +163,12 @@ export type SaveResult =
 
 /** What the checks before the write decided: the stored record an edit changes, or the refusal. */
 export type SaveCheck =
-  | { readonly outcome: 'allowed'; readonly previous: LibraryRecord | null }
+  | {
+      readonly outcome: 'allowed';
+      readonly previous: LibraryRecord | null;
+      /** The content the save writes: the body's, its skills pinned to versions. */
+      readonly content: RecordBody['content'];
+    }
   | Refused;
 
 /** A record's name, description and kind with its content, as a chat change names it. */

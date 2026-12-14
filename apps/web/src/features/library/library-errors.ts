@@ -473,14 +473,18 @@ export function describeLibraryError(
   error: unknown,
   context: LibraryErrorContext,
 ): LibraryErrorText | null {
-  // A training's refusals are read by code and message only: their `START_REFUSED` carries no model (MC-9, MC-12).
+  // A training's refusals are read by code and message only: their `START_REFUSED` carries no model; an activation
+  // stopped by a skill names it.
   if (context.where === 'train' || context.where === 'activate') {
+    const skill = isApiRequestError(error) ? error.unavailableSkill : undefined;
     return at(
       { at: 'form' },
-      isApiRequestError(error) &&
-        error.code === TrainingErrorCode.TRAINING_NO_PAST_TASKS
-        ? t('library.noPastTasks')
-        : failedText(t, context.where, error),
+      skill !== undefined
+        ? t(`library.skillUnavailable.${skill.reason}`, { name: skill.name })
+        : isApiRequestError(error) &&
+            error.code === TrainingErrorCode.TRAINING_NO_PAST_TASKS
+          ? t('library.noPastTasks')
+          : failedText(t, context.where, error),
     );
   }
   if (context.where === 'test_run')

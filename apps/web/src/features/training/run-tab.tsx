@@ -7,7 +7,6 @@ import type {
   ConversationTraining,
   TestRunView,
   TrainingView,
-  Verdict,
 } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { TrainingStatusLabel } from '@/components/agent-status';
@@ -28,12 +27,17 @@ import { recordPath } from '@/lib/shell-route';
 import { DeleteRecordDialog } from '@/features/library/delete-record-dialog';
 import { RecordSkeleton } from '@/features/library/record-page';
 import { TestRunRounds } from '@/features/training/test-run-rounds';
-import { Comparison } from '@/features/training/training-comparison';
+import { ActivateAttemptDialog } from '@/features/training/activate-attempt-dialog';
 import {
-  PoolProgress,
-  useUsdAmount,
-  VersionChanges,
-} from '@/features/training/training-parts';
+  TrainingAttempts,
+  type OpenedAttempts,
+} from '@/features/training/training-attempt';
+import { RoundResult } from '@/features/training/round-result';
+import {
+  roundSummary,
+  type RoundSummary,
+} from '@/features/training/round-summary';
+import { PoolProgress, useUsdAmount } from '@/features/training/training-parts';
 
 const CAPTION = 'text-muted-foreground text-caption';
 const TEXT = 'text-foreground text-ui whitespace-pre-wrap';
@@ -77,8 +81,29 @@ function useRunView<T>(
   threadId: string,
 ): Resource<T> {
   const view = useResource(load, key, 'library');
-  useReloadOnChange(view.data === undefined ? null : threadId, view.reload);
+  // A failed read keeps listening: the next live change reads again and replaces the error with the run.
+  useReloadOnChange(
+    isHiddenFromViewer(view.error) ? null : threadId,
+    view.reload,
+  );
   return view;
+}
+
+/**
+ * Focus for after a re-read that removes the pressed button: the returned call names the element, and it takes focus
+ * once `reloaded` changes.
+ */
+function useFocusAfterReload(reloaded: unknown): (selector: string) => void {
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    const selector = pending.current;
+    if (selector === null) return;
+    pending.current = null;
+    document.querySelector<HTMLElement>(selector)?.focus();
+  }, [reloaded]);
+  return (selector) => {
+    pending.current = selector;
+  };
 }
 
 /** "Not found" for anyone but the starter (FR-15), the error MC-13 with "Retry", the skeleton, then the tab. */
@@ -165,128 +190,153 @@ function TrainingTab({
     `training:${agentId}:${trainingId}`,
     trainingId,
   );
-  return (
-    <RunView view={view}>
-      {(data) => (
-        <>
-          <div className="flex flex-col gap-1">
-            <p className={CAPTION}>
-              {t('training.started', {
-                at: format.dateTime(new Date(data.startedAt), 'dayTime'),
-                round: data.round,
-                version: data.baseVersion,
-              })}
-            </p>
-            <ShellLink href={recordPath(agentId)} className={LINK}>
-              {t('memory.openDeepAgent')}
-            </ShellLink>
-          </div>
-          <TrainingSummary
-            agentId={agentId}
-            trainingId={trainingId}
-            view={data}
-            reload={view.reload}
-          />
-          {data.proposal.version !== null && (
-            <VersionChanges
-              proposal={data.proposal}
-              heading={t('training.changes', {
-                version: data.proposal.version,
-              })}
-            />
-          )}
-          <Comparison view={data} />
-        </>
-      )}
-    </RunView>
-  );
-}
+  // Held above the view's reads, so a re-read keeps which attempts the employee opened or closed.
+  const [opened, setOpened] = useState<OpenedAttempts>({});
+  // The attempt "Make active" was pressed for; it stays while the dialog closes.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [activating, setActivating] = useState(false);
+  // After an activation the re-read removes the pressed button: focus goes to the activated attempt's heading.
+  const focusAfterReload = useFocusAfterReload(view.data);
 
-function TrainingSummary({
-  agentId,
-  trainingId,
-  view,
-  reload,
-}: {
-  agentId: string;
-  trainingId: string;
-  view: TrainingView;
-  reload: () => void;
-}) {
-  const t = useTranslations('library.training');
-  const tErrors = useTranslations('errors');
-  const format = useFormatter();
-  const [confirming, setConfirming] = useState(false);
-  const count = (verdict: Verdict) =>
-    view.comparisons.filter((element) => element.verdict === verdict).length;
-  const version = view.proposal.version;
-  const explanation = view.proposal.explanation?.trim() ?? '';
-
-  async function activate(): Promise<void> {
+  async function activate(attempt: Attempt): Promise<void> {
     try {
-      const activated = await libraryApi.activateTraining(agentId, trainingId);
-      toast.success(t('activated', { version: activated.version }));
+      const activated = await libraryApi.activateTraining(
+        agentId,
+        trainingId,
+        attempt.version,
+      );
+      focusAfterReload(`[data-attempt-heading="${attempt.number}"]`);
+      toast.success(
+        t('training.activated', {
+          number: attempt.number,
+          version: activated.version,
+        }),
+      );
     } catch (cause) {
-      logger.warn('library: training activation refused', {
+      logger.info('library: training activation refused', {
+        outcome: 'refused',
         recordId: agentId,
         trainingId,
+        version: attempt.version,
         failure: describeApiError(cause),
       });
       throw cause;
     } finally {
-      reload();
+      view.reload();
     }
   }
 
+  const choose = (number: number): void => {
+    setChosen(number);
+    setActivating(true);
+  };
+
+  return (
+    <RunView view={view}>
+      {(data) => {
+        const summary = roundSummary(data);
+        const mainButton = mainButtonOf(data, summary);
+        const attempt = data.attempts.find(({ number }) => number === chosen);
+        return (
+          <>
+            <div className="flex flex-col gap-1">
+              <p className={CAPTION}>
+                {t('training.started', {
+                  at: format.dateTime(new Date(data.startedAt), 'dayTime'),
+                  round: data.round,
+                  version: data.baseVersion,
+                })}
+              </p>
+              {data.goal !== null && (
+                <p className={`${TEXT} break-words`}>
+                  {t('training.goalLine', { text: data.goal })}
+                </p>
+              )}
+              <ShellLink href={recordPath(agentId)} className={LINK}>
+                {t('memory.openDeepAgent')}
+              </ShellLink>
+            </div>
+            <TrainingSummary
+              view={data}
+              summary={summary}
+              mainButton={mainButton}
+              onActivate={choose}
+            />
+            <TrainingAttempts
+              view={data}
+              summary={summary}
+              mainButton={mainButton}
+              opened={opened}
+              onToggle={(key, open) =>
+                setOpened((previous) => ({ ...previous, [key]: open }))
+              }
+              onActivate={choose}
+            />
+            {attempt !== undefined && (
+              <ActivateAttemptDialog
+                view={data}
+                summary={summary}
+                attempt={attempt}
+                open={activating}
+                onOpenChange={setActivating}
+                onConfirm={() => activate(attempt)}
+              />
+            )}
+          </>
+        );
+      }}
+    </RunView>
+  );
+}
+
+type Attempt = TrainingView['attempts'][number];
+
+/** The attempt of the result's main button: the main attempt of a done round, while no attempt is active. */
+function mainButtonOf(
+  view: TrainingView,
+  summary: RoundSummary,
+): number | null {
+  if (view.status !== 'done' || summary.activated !== null) return null;
+  const main = view.attempts.find(({ number }) => number === summary.main);
+  return main?.canActivate === true ? main.number : null;
+}
+
+function TrainingSummary({
+  view,
+  summary,
+  mainButton,
+  onActivate,
+}: {
+  view: TrainingView;
+  summary: RoundSummary;
+  mainButton: number | null;
+  onActivate: (attempt: number) => void;
+}) {
+  const t = useTranslations('library.training');
+  const format = useFormatter();
+  const { activated } = summary;
   return (
     <Summary view={view} progress={t('progress')}>
-      {view.status === 'done' && version === null && (
-        <p className={TEXT}>
-          {explanation === ''
-            ? t('nothingToImproveBare')
-            : t('nothingToImprove', { explanation })}
-        </p>
-      )}
-      {view.recommended !== null && (
-        <p className={TEXT}>
-          {t(view.recommended ? 'recommended' : 'notRecommended', {
-            wins: count('proposed_better'),
-            losses: count('base_better'),
-            equal: count('equal'),
-          })}
-        </p>
-      )}
-      {view.activatedAt !== null && (
+      <RoundResult view={view} summary={summary} />
+      {activated !== null && (
         <p className={CAPTION}>
-          {t('activeSince', {
-            at: format.dateTime(new Date(view.activatedAt), 'dayTime'),
+          {t('activeAttempt', {
+            at: format.dateTime(new Date(activated.at), 'dayTime'),
+            number: activated.attempt,
           })}
         </p>
       )}
-      {view.canActivate && (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => setConfirming(true)}>
-            {t('activate')}
-          </Button>
-        </div>
+      {mainButton !== null && (
+        <Button
+          size="sm"
+          className="self-start"
+          onClick={() => onActivate(mainButton)}
+        >
+          {t('activateAttempt', { number: mainButton })}
+        </Button>
       )}
-      {/* A stopped, capped or failed training goes on by a message in its conversation (trainer-continue KD-6). */}
-      {(view.status === 'stopped' || view.status === 'failed') && (
-        <p className={TEXT}>{t('continueHint')}</p>
-      )}
-      {version !== null && (
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title={t('activateTitle', { version })}
-          body={t('activateBody', { base: view.activeVersion })}
-          confirmLabel={t('activate')}
-          onConfirm={activate}
-          refusalText={(cause) =>
-            describeLibraryError(tErrors, cause, { where: 'activate' }).text
-          }
-        />
-      )}
+      {/* An ended training goes on by a message in its conversation. */}
+      {view.status !== 'running' && <p className={TEXT}>{t('continueHint')}</p>}
     </Summary>
   );
 }
@@ -354,12 +404,7 @@ function TestRunSummary({
   // The delete dialog reads the agent's library row (KD-6).
   const live = useLiveRecord(agent?.id ?? null);
   // After a delete or an activation the re-read removes the pressed button: focus goes to the tab "Test" (CT-05).
-  const focusTab = useRef(false);
-  useEffect(() => {
-    if (!focusTab.current) return;
-    focusTab.current = false;
-    document.querySelector<HTMLElement>('[data-run-tab]')?.focus();
-  }, [view]);
+  const focusAfterReload = useFocusAfterReload(view);
   const agentDeleted = agent?.deleted === true;
 
   const judged = judgedRounds(view);
@@ -377,10 +422,11 @@ function TestRunSummary({
   async function activate(chosen: number): Promise<void> {
     try {
       await libraryApi.activateTestRun(view.id, chosen);
-      focusTab.current = true;
+      focusAfterReload('[data-run-tab]');
       toast.success(t('activated', { fix: chosen - 1 }));
     } catch (cause) {
-      logger.warn('library: test run activation refused', {
+      logger.info('library: test run activation refused', {
+        outcome: 'refused',
         testRunId: view.id,
         version: chosen,
         failure: describeApiError(cause),
@@ -482,7 +528,7 @@ function TestRunSummary({
           open={deleting}
           onOpenChange={setDeleting}
           onDeleted={() => {
-            focusTab.current = true;
+            focusAfterReload('[data-run-tab]');
             reload();
             // The header's "Open agent" follows the conversation's view, which the delete does not re-read.
             void feed?.load();

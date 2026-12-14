@@ -1,4 +1,10 @@
 import {
+  ASSESSED_TASKS_MIN,
+  QUALITY_SCORE_MAX,
+  QUALITY_SCORE_MIN,
+  TRAINING_ATTEMPTS_MAX,
+  TRAINING_ATTEMPTS_MIN,
+  TRAINING_PAST_TASKS_MAX,
   ABSOLUTE_MINUTES_MAX,
   ABSOLUTE_MINUTES_MIN,
   EMBEDDING_DIMENSIONS_MAX,
@@ -70,6 +76,12 @@ const FIELD_RULE_VALUES = {
   apiKeyMin: String(MODEL_PROVIDER_API_KEY_MIN_LENGTH),
   apiKeyMax: String(MODEL_PROVIDER_API_KEY_MAX_LENGTH),
   maxFileMbMax: String(MAX_FILE_MB_MAX),
+  attemptsMin: String(TRAINING_ATTEMPTS_MIN),
+  attemptsMax: String(TRAINING_ATTEMPTS_MAX),
+  pastTasksMin: String(ASSESSED_TASKS_MIN),
+  pastTasksMax: String(TRAINING_PAST_TASKS_MAX),
+  qualityMin: String(QUALITY_SCORE_MIN),
+  qualityMax: String(QUALITY_SCORE_MAX),
   serverNoteMax: String(MCP_SERVER_NOTE_MAX_LENGTH),
 } as const;
 
@@ -317,12 +329,34 @@ export type SelfLearningSettingsValues = {
   memoryIndexTokens: string;
   trainingCapUsd: string;
   nightlyReview: boolean;
+  trainingAttempts: string;
+  trainingPastTasks: string;
+  qualityThreshold: string;
+  qualityDrop: string;
 };
 
-/** "Memory index size, tokens" — a whole number, "Spend cap of one training, $" — a sum, within the contract's bounds. */
+const isWholeIn = (value: number | null, min: number, max: number): boolean =>
+  value !== null && Number.isInteger(value) && value >= min && value <= max;
+
+const isQualityScore = (text: string): boolean => {
+  const score = parseDecimal(text);
+  return (
+    score !== null && score >= QUALITY_SCORE_MIN && score <= QUALITY_SCORE_MAX
+  );
+};
+
+/**
+ * The memory index size and the training's attempts and past tasks — whole numbers, the spend cap — a sum, the
+ * quality threshold and drop — numbers on the judge's scale; all within the contract's bounds. Fewer past tasks
+ * than an attempt's check needs get their own message.
+ */
 export function selfLearningSettingsRules({
   memoryIndexTokens,
   trainingCapUsd,
+  trainingAttempts,
+  trainingPastTasks,
+  qualityThreshold,
+  qualityDrop,
 }: SelfLearningSettingsValues): FieldErrors<keyof SelfLearningSettingsValues> {
   const errors: FieldErrors<keyof SelfLearningSettingsValues> = {};
   const tokens = parseDecimal(memoryIndexTokens);
@@ -336,6 +370,22 @@ export function selfLearningSettingsRules({
   const cap = parseDecimal(trainingCapUsd);
   if (cap === null || cap < TRAINING_CAP_USD_MIN || cap > TRAINING_CAP_USD_MAX)
     errors.trainingCapUsd = 'trainingCapUsd';
+  if (
+    !isWholeIn(
+      parseDecimal(trainingAttempts),
+      TRAINING_ATTEMPTS_MIN,
+      TRAINING_ATTEMPTS_MAX,
+    )
+  )
+    errors.trainingAttempts = 'trainingAttempts';
+  const pastTasks = parseDecimal(trainingPastTasks);
+  if (pastTasks !== null && pastTasks < ASSESSED_TASKS_MIN)
+    errors.trainingPastTasks = 'trainingPastTasksTooFew';
+  else if (!isWholeIn(pastTasks, ASSESSED_TASKS_MIN, TRAINING_PAST_TASKS_MAX))
+    errors.trainingPastTasks = 'trainingPastTasks';
+  if (!isQualityScore(qualityThreshold))
+    errors.qualityThreshold = 'qualityScore';
+  if (!isQualityScore(qualityDrop)) errors.qualityDrop = 'qualityScore';
   return errors;
 }
 

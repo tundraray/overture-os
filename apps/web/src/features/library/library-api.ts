@@ -13,7 +13,7 @@ import {
   TrainingStartedSchema,
   TrainingStateSchema,
   TrainingViewSchema,
-  type ActivateTestRunBody,
+  type ActivateVersionBody,
   type AgentMemoryView,
   type CopyRecordBody,
   type CopyResult,
@@ -29,6 +29,7 @@ import {
   type RecordSummary,
   type RevertMemoryBody,
   type RollbackRecordBody,
+  type StartTrainingBody,
   type TestRunView,
   type TrainingActivated,
   type TrainingStarted,
@@ -169,10 +170,14 @@ export const libraryApi = {
       path: `${recordRoute(id)}/training`,
       schema: TrainingStateSchema,
     }),
-  startTraining: (id: string): Promise<TrainingStarted> =>
+  startTraining: (
+    id: string,
+    body: StartTrainingBody,
+  ): Promise<TrainingStarted> =>
     apiRequest({
       path: `${recordRoute(id)}/training`,
       method: 'POST',
+      body,
       schema: TrainingStartedSchema,
     }),
   training: (id: string, trainingId: string): Promise<TrainingView> =>
@@ -183,10 +188,12 @@ export const libraryApi = {
   activateTraining: (
     id: string,
     trainingId: string,
+    version: number,
   ): Promise<TrainingActivated> =>
     apiRequest({
       path: `${recordRoute(id)}/training/${encodeURIComponent(trainingId)}/activate`,
       method: 'POST',
+      body: { version } satisfies ActivateVersionBody,
       schema: TrainingActivatedSchema,
     }),
   testRun: (testRunId: string): Promise<TestRunView> =>
@@ -198,7 +205,7 @@ export const libraryApi = {
     apiRequest({
       path: `${testRunRoute(testRunId)}/activate`,
       method: 'POST',
-      body: { version } satisfies ActivateTestRunBody,
+      body: { version } satisfies ActivateVersionBody,
       schema: TrainingActivatedSchema,
     }),
   /** The servers usable to the user and the model of a new record. */

@@ -64,6 +64,7 @@ function recordPageHandlers() {
         canTrain: true,
         selfLearning: true,
         capUsd: 2,
+        attemptLimit: 3,
         running: null,
         lastFinished: null,
       } satisfies TrainingState),
@@ -73,7 +74,7 @@ function recordPageHandlers() {
 
 describe('self-learning / training-web - integration (jsdom + MSW)', () => {
   // UC-1, MC-9. Catches: a refused start that shows nothing (or navigates anyway); a started training that does not open its conversation.
-  it('WEB-T1: «Train» shows the refusal TRAINING_RUNNING as its text, and a started training opens its conversation', async () => {
+  it('WEB-T1: the start window shows the refusal TRAINING_RUNNING as its text, and a started training opens its conversation', async () => {
     let answer: 'running' | 'started' = 'running';
     server.use(
       ...recordPageHandlers(),
@@ -95,13 +96,15 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     const { router } = renderWithRuntime({ pathname: `/library/${AGENT_ID}` });
 
     await user.click(await screen.findByRole('button', { name: 'Train' }));
+    const start = await screen.findByRole('button', { name: 'Start training' });
+    await user.click(start);
     expect(
       await screen.findByText(/A training is running/),
     ).toBeInTheDocument();
     expect(router.push).not.toHaveBeenCalled();
 
     answer = 'started';
-    await user.click(await screen.findByRole('button', { name: 'Train' }));
+    await user.click(start);
     await vi.waitFor(() =>
       expect(router.push).toHaveBeenCalledWith(`/chat/${TRAINING_ID}`),
     );
@@ -185,21 +188,47 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     ),
   ];
 
-  // UC-7: AC-10.3. Catches: a tab other than «Training» opened by «Progress and outcome»; an activation past the
-  //   training's route.
-  it('UC-7: «Progress and outcome» opens the tab «Training» with the changes, the comparison, the spend and the recommendation; activation calls the route', async () => {
+  // UC-7: AC-10.3, AC-25.1, AC-25.3. Catches: a tab other than «Training» opened by «Progress and outcome»; the round's
+  //   attempts missing or the main attempt folded; an activation past the training's route.
+  it('UC-7: «Progress and outcome» opens the tab «Training» with the spend and the attempts, the main one open with its changes and tasks; activation calls the route', async () => {
     const thread = threadSummary({
       id: TRAINING_ID,
       title: `Training "${AGENT_NAME}"`,
       forkable: false,
     });
     const texts = (prompt: string) => ({
+      model: null,
+      servers: [],
       prompt,
       subagents: [],
       scripts: [],
       procedures: [],
+      skills: [],
     });
-    const activations: string[] = [];
+    const side = (solved: number, costPerSolved: number | null) => ({
+      durationMs: 1000,
+      steps: 1,
+      modelCalls: 1,
+      toolCalls: 2,
+      subagents: 0,
+      depth: 0,
+      inputTokens: 100,
+      outputTokens: 10,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.2,
+      errors: {
+        invalidArguments: 0,
+        refusals: 0,
+        connection: 0,
+        limits: 0,
+        procedures: 0,
+      },
+      reAsks: 0,
+      solved,
+      costPerSolved,
+    });
+    const activations: number[] = [];
     server.use(
       ...serveConversation(() =>
         conversationView({
@@ -242,36 +271,71 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
           spentUsd: 0.42,
           capUsd: 2,
           pool: [],
-          proposal: {
-            version: 2,
-            base: texts('Old instructions'),
-            proposed: texts('New instructions'),
-            changes: 'Added a date check',
-            explanation: null,
-          },
-          comparisons: [
+          activeVersion: 1,
+          goal: null,
+          attemptLimit: 3,
+          openAttempt: null,
+          base: texts('Old instructions'),
+          tasks: [{ task: "Yesterday's errors", replay: null, excluded: null }],
+          attempts: [
             {
-              task: "Yesterday's errors",
-              verdict: 'proposed_better',
-              reason: 'Found more',
-              base: null,
-              proposed: null,
+              number: 1,
+              version: 2,
+              hypothesis: {
+                observation: 'Dates were not checked',
+                change: 'Added a date check',
+                expectedEffect: 'Fewer wrong dates',
+                risk: 'Slower answers',
+              },
+              texts: texts('New instructions'),
+              pairs: [
+                {
+                  base: {
+                    kind: 'assessed',
+                    scores: { correctness: 2 },
+                    critical: [],
+                    quality: 2,
+                    reason: 'Wrong date',
+                  },
+                  attempt: {
+                    kind: 'assessed',
+                    scores: { correctness: 4 },
+                    critical: [],
+                    quality: 4,
+                    reason: 'Right date',
+                  },
+                  replay: null,
+                  solved: { base: false, attempt: true },
+                },
+              ],
+              outcome: {
+                assessed: 5,
+                tasks: 5,
+                passed: true,
+                failure: null,
+                quality: 3.6,
+                baseQuality: 3.4,
+                attempt: side(5, 0.18),
+                base: side(4, 0.24),
+                costUsd: 0.3,
+                threshold: 2.5,
+                drop: 0.25,
+              },
+              standing: { kind: 'recommended', as: ['balanced'] },
+              canActivate: true,
+              activatedAt: null,
             },
           ],
-          totals: {
-            base: { errors: 1, toolCalls: 3, costUsd: 0.01 },
-            proposed: { errors: 0, toolCalls: 2, costUsd: 0.01 },
-          },
-          recommended: true,
-          activatedAt: null,
-          activeVersion: 1,
-          canActivate: true,
+          payback: null,
+          roundEnd: 'attempt_limit',
         } satisfies TrainingView),
       ),
       http.post(
         `${API}/api/library/${AGENT_ID}/training/${TRAINING_ID}/activate`,
-        () => {
-          activations.push(TRAINING_ID);
+        async ({ request }) => {
+          activations.push(
+            ((await request.json()) as { version: number }).version,
+          );
           return HttpResponse.json({
             version: 2,
             activatedAt: fixtureTime(60),
@@ -294,29 +358,40 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     expect(within(panel).queryByRole('tab', { name: /Diagram/ })).toBeNull();
     expect(within(panel).queryByRole('tab', { name: /Plan/ })).toBeNull();
     expect(
-      await within(panel).findByRole('heading', {
-        name: 'What version 2 changes',
-      }),
+      await within(panel).findByRole('heading', { name: 'Attempts' }),
     ).toBeInTheDocument();
-    expect(
-      within(panel).getByRole('heading', {
-        name: 'Comparison on past tasks',
-      }),
-    ).toBeInTheDocument();
-    expect(panel).toHaveTextContent('spent $0.42 of $2.00');
-    expect(panel).toHaveTextContent(
-      'Recommended: better in 1 task, worse in 0, equal in 0.',
+    const attempt = within(panel).getByRole('article', {
+      name: 'Attempt 1 · version 2',
+    });
+    expect(attempt).toHaveTextContent('best on balance');
+    expect(attempt).toHaveTextContent(
+      'Passed the quality check: 3.6 against 3.4 for version 1.',
     );
+    expect(
+      within(attempt).getByRole('button', { name: 'Collapse attempt 1' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      within(attempt).getByRole('heading', {
+        name: 'What the attempt changes',
+      }),
+    ).toBeInTheDocument();
+    const task = within(
+      within(attempt).getByRole('list', { name: 'Tasks' }),
+    ).getByRole('listitem');
+    expect(task).toHaveTextContent("Yesterday's errors");
+    expect(task).toHaveTextContent('Attempt 1: quality 4.0, solved');
+    expect(task).toHaveTextContent('Version 1: quality 2.0, not solved');
+    expect(panel).toHaveTextContent('spent $0.42 of $2.00');
 
     await user.click(
-      within(panel).getByRole('button', { name: 'Make active' }),
+      within(panel).getByRole('button', { name: 'Make attempt 1 active' }),
     );
     const dialog = await screen.findByRole('alertdialog', {
-      name: 'Make version 2 active?',
+      name: 'Make attempt 1 active?',
     });
     await user.click(
       within(dialog).getByRole('button', { name: 'Make active' }),
     );
-    await vi.waitFor(() => expect(activations).toEqual([TRAINING_ID]));
+    await vi.waitFor(() => expect(activations).toEqual([2]));
   });
 });

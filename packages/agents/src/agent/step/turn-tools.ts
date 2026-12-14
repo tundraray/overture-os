@@ -117,7 +117,13 @@ export async function stepToolsOf(
   const startedAt = Date.now();
   const listed = await agent.library.listVisible(agentOwner(ctx));
   const declaration = await agent.offeredDeclaration(ctx, listed);
-  const skills = await stepSkills(agent, agent.definition.skills, view, listed);
+  const skills = await stepSkills(
+    agent,
+    agent.definition.skills,
+    view,
+    listed,
+    agentOwner(ctx),
+  );
   const turnTools = turn.tools.map((tool) =>
     isMcp(tool) ? tool : sessionToolOf(tool.tool, tool.kind, declaration),
   );

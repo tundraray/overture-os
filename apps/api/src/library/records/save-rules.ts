@@ -5,8 +5,11 @@ import {
   type LibraryRejectReason,
   type RecordBody,
   type RecordNameTakenReason,
+  type RecordPin,
 } from '@overture-os/contracts';
+import type { SaveBody } from '../library.types';
 import {
+  bodySkills,
   contentParts,
   contentSkills,
   fieldPath,
@@ -16,7 +19,7 @@ import {
 import { appProgramProblems } from './app-program';
 
 /** Agent records the content may start; only an agent holds them. */
-function contentAgents(body: RecordBody): readonly string[] {
+function contentAgents(body: RecordBody | SaveBody): readonly string[] {
   return body.kind === 'agent' ? body.content.agents : [];
 }
 
@@ -30,21 +33,22 @@ export type SaveChoices =
       readonly usableServers: readonly string[];
       readonly allowedModels: readonly string[];
       readonly visibleAgentIds: readonly string[];
-      /** Skills the user sees. */
-      readonly visibleSkillIds: readonly string[];
+      /** Skills the user may attach to the record, each with the version a new pair pins. */
+      readonly attachableSkills: readonly RecordPin[];
     }
   | {
       readonly scope: 'system';
       readonly registryServers: readonly string[];
       readonly catalogueModels: readonly string[];
       readonly visibleAgentIds: readonly string[];
-      /** The system skills of the panel: a system record holds only those. */
-      readonly visibleSkillIds: readonly string[];
+      /** The system skills of the panel, each with the version a new pair pins: a system record holds only those. */
+      readonly attachableSkills: readonly RecordPin[];
     };
 
 export interface SaveInput {
   readonly name: string;
-  readonly body: RecordBody;
+  /** The body as the author sent it: skills by record id. */
+  readonly body: SaveBody;
   /** The stored record before this save; `null` on create. */
   readonly previous: {
     readonly name: string;
@@ -215,8 +219,11 @@ function contentRefusal({
 
   // Only an added skill must be visible to the author (agent-guidance DC-4): one already in the list stays.
   const keptSkills = new Set(previous ? contentSkills(previous.body) : []);
-  const hiddenSkills = contentSkills(body).filter(
-    outside(keptSkills, choices.visibleSkillIds),
+  const hiddenSkills = bodySkills(body).filter(
+    outside(
+      keptSkills,
+      choices.attachableSkills.map((skill) => skill.recordId),
+    ),
   );
   return hiddenSkills.length > 0
     ? { reason: 'skill_not_visible', path: 'skills', values: hiddenSkills }

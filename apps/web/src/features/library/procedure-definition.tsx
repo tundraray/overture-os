@@ -80,15 +80,16 @@ export function ProcedureDefinitionView({
                       {bindingText(binding)}
                     </p>
                   ))}
-                  {operation.outputs.map((field) => (
-                    <p key={field.name} className="text-caption">
-                      <span className="font-mono">{field.name}</span>
-                      {' · '}
-                      {field.type}
-                      {' · '}
-                      {field.description}
-                    </p>
-                  ))}
+                  {operation.kind === 'task' &&
+                    operation.outputs.map((field) => (
+                      <p key={field.name} className="text-caption">
+                        <span className="font-mono">{field.name}</span>
+                        {' · '}
+                        {field.type}
+                        {' · '}
+                        {field.description}
+                      </p>
+                    ))}
                 </li>
               ))}
             </ol>

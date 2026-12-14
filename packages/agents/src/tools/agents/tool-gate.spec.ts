@@ -96,6 +96,7 @@ const CALLER: ToolCaller = {
   payerId: OWNER,
   attendance: { kind: 'user' },
   listed: [],
+  preloadedSkills: [],
 };
 
 const MCP_TOOL: McpSessionTool = {

@@ -5,7 +5,7 @@ import {
   type TaskStatus,
   type TestRunSummary,
 } from '@overture-os/contracts';
-import { roundJudged } from '@overture-os/agents';
+import { roundJudged, trainingStatus } from '@overture-os/agents';
 import type { TrainingRow } from '@overture-os/db';
 import {
   type PoolTask,
@@ -13,7 +13,6 @@ import {
   runPhase,
   successfulCalls,
 } from './test-run-rules';
-import { trainingStatus } from './training-rules';
 
 const CREATE_AGENT_TOOL = TEST_RUN_TOOLS[3];
 const PROPOSE_VERSION_TOOL = TRAINER_TOOLS[5];

@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { TestRunView, TestVerdict } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
-import { StateBadge, type StateBadgeState } from '@/components/state-badge';
+import type { StateBadgeState } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
 import { agentPath, recordPath } from '@/lib/shell-route';
 import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel } from '@/features/library/record-label';
+import { OneAnswerScores } from './answer-scores';
 import {
   HEADING,
   TwoLines,
@@ -98,46 +98,55 @@ export function TestRunRounds({
                   </p>
                   {rounds.map((round) => {
                     const result = test.rounds[round.index];
-                    // A verdict still to come while the round runs is not shown yet.
-                    if (result?.verdict == null && view.phase === 'working')
-                      return null;
+                    // A round not started yet is not shown while the run goes on.
                     if (result === undefined && view.phase !== 'ended')
                       return null;
-                    const verdict = result?.verdict ?? 'unchecked';
+                    // A verdict still to come while the round runs waits for its assessment.
+                    const verdict =
+                      result?.verdict ??
+                      (view.phase === 'working' ? null : 'unchecked');
                     const runId = agent.deleted
                       ? null
                       : (result?.conversationId ?? null);
-                    const reason =
-                      result?.reason ??
-                      (verdict === 'unchecked' ? t('notChecked') : null);
+                    const name = roundName(round.version);
                     return (
-                      <div key={round.versionId} className="flex flex-col">
-                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="text-foreground text-ui">
-                            {roundName(round.version)}
-                          </span>
-                          <StateBadge state={VERDICT_STATE[verdict]}>
-                            {t(`verdict.${verdict}`)}
-                          </StateBadge>
-                          {runId !== null && (
-                            <ShellLink
-                              href={agentPath(runId)}
-                              aria-label={t('runName', {
-                                number: number + 1,
-                                round: roundName(round.version),
-                              })}
-                              className="text-primary text-caption underline-offset-4 hover:underline"
-                            >
-                              {t('run')}
-                            </ShellLink>
-                          )}
-                        </p>
-                        {reason !== null && (
-                          <p className="text-muted-foreground text-caption break-words whitespace-pre-wrap">
-                            {reason}
-                          </p>
-                        )}
-                      </div>
+                      <OneAnswerScores
+                        key={round.versionId}
+                        name={name}
+                        assessment={result?.assessment ?? null}
+                        outcome={
+                          verdict === null
+                            ? null
+                            : {
+                                state: VERDICT_STATE[verdict],
+                                label: t(`verdict.${verdict}`),
+                              }
+                        }
+                        reason={
+                          verdict === null
+                            ? null
+                            : (result?.reason ??
+                              (verdict === 'unchecked'
+                                ? t('notChecked')
+                                : null))
+                        }
+                        run={
+                          runId === null
+                            ? null
+                            : {
+                                href: agentPath(runId),
+                                label: t('run'),
+                                accessibleName: t('runName', {
+                                  number: number + 1,
+                                  round: name,
+                                }),
+                              }
+                        }
+                        scoresName={t('scoresName', {
+                          number: number + 1,
+                          round: name,
+                        })}
+                      />
                     );
                   })}
                 </div>
@@ -149,12 +158,10 @@ export function TestRunRounds({
       {view.rounds.slice(1).map((round, index) => (
         <VersionChanges
           key={round.versionId}
-          proposal={{
-            base: view.rounds[index]?.texts ?? null,
-            proposed: round.texts,
-            changes: round.changes,
-          }}
+          base={view.rounds[index]?.texts ?? null}
+          proposed={round.texts}
           heading={t('changes', { fix: round.version - 1 })}
+          level={2}
         />
       ))}
       <AgentPart agent={agent} />

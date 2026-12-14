@@ -459,14 +459,14 @@ export type TrainingCardPartData = {
   /** The training's agent, kept after its deletion (`training.agentName`). */
   name: string;
   last: boolean;
-  /** The training's result from its `notice` entry; null — it left none (no version, or not ended yet). */
+  /** The training's result from its `notice` entry; null — it left none or none of its attempts was assessed. */
   result: TrainingRound | null;
 };
 
 /** The trainer's line with a training's result (trainer-continue KD-5), from the `notice` entry's `trainingRound`. */
 export type TrainingRoundPartData = {
   createdAt: string;
-  /** null — the training ended without a version. */
+  /** null — no attempt of the round was assessed. */
   result: TrainingRound | null;
 };
 

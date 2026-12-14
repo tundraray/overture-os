@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
+import type { AttachableSkill } from '@overture-os/agents';
 import type {
   ConnectedSkill,
   PluginContent,
@@ -24,6 +25,7 @@ import {
 import type {
   LibraryActor,
   LibraryRecord,
+  SaveBody,
   ServerFacts,
 } from '../library.types';
 import type { PluginParts } from './plugin-composition';
@@ -65,18 +67,32 @@ export function readOnly(): HttpException {
   return httpError('RECORD_READ_ONLY');
 }
 
-/** Whether the content names other records: the agents an agent may start, the skills of its list. */
-export function refersToRecords(body: RecordBody): boolean {
-  return (
-    (body.kind === 'agent' && body.content.agents.length > 0) ||
-    contentSkills(body).length > 0
-  );
+/** Where a record lives, which decides the skills it may preload: a person's list, the built-ins, a plugin. */
+export type RecordPlace =
+  | { readonly scope: 'user' }
+  | { readonly scope: 'system' }
+  | { readonly scope: 'plugin'; readonly pluginId: string };
+
+/** The place of a stored record: a plugin's, a built-in one (no owner) or a person's. */
+export function placeOf(record: {
+  ownerId: string | null;
+  pluginId: string | null;
+}): RecordPlace {
+  if (record.pluginId !== null)
+    return { scope: 'plugin', pluginId: record.pluginId };
+  return record.ownerId === null ? { scope: 'system' } : { scope: 'user' };
 }
 
-/** Ids of the records the viewer sees that a content may name, by kind. */
-export interface VisibleRecordIds {
-  readonly agentIds: readonly string[];
-  readonly skillIds: readonly string[];
+function attachable(record: {
+  id: string;
+  name: string;
+  versionId: string;
+}): AttachableSkill {
+  return {
+    recordId: record.id,
+    name: record.name,
+    versionId: record.versionId,
+  };
 }
 
 /** The record just read inside its own transaction; missing means the code is wrong, not the request. */
@@ -95,13 +111,6 @@ export function recordFields(record: {
   version: number;
 }): LogFields {
   return { recordId: record.id, kind: record.kind, version: record.version };
-}
-
-function idsOfKind(
-  rows: readonly AgentRecordRow[],
-  kind: RecordBody['kind'],
-): string[] {
-  return rows.filter((row) => row.kind === kind).map((row) => row.id);
 }
 
 /** A role or a user by id, with the place of its name in the database's order of names. */
@@ -325,54 +334,48 @@ export class LibraryRecords {
     });
   }
 
-  /** Ids of the agents and the skills the viewer's list holds; read only when the content names records. */
-  async visibleRecordIds(
+  /**
+   * Ids of the agents an agent's content may name: the viewer's list, or for a plugin's record the plugin's
+   * agents not deleted and the built-in ones. Nothing is read when the content names no agent.
+   */
+  async nameableAgentIds(
     viewer: LibraryViewer,
-    needed: boolean,
-  ): Promise<VisibleRecordIds> {
-    if (!needed) return { agentIds: [], skillIds: [] };
-    const records = await this.visible(viewer);
-    const idsOf = (kind: RecordBody['kind']) =>
-      records
-        .filter((record) => record.body.kind === kind)
-        .map((record) => record.id);
-    return { agentIds: idsOf('agent'), skillIds: idsOf('skill') };
-  }
-
-  /** Ids of the built-in agents and skills, which every list holds; read only when the content names records. */
-  async builtinRecordIds(
-    viewer: LibraryViewer,
-    needed: boolean,
-  ): Promise<VisibleRecordIds> {
-    if (!needed) return { agentIds: [], skillIds: [] };
-    const builtins = (await this.visible(viewer)).filter(
-      (record) => record.ownerId === null,
+    body: RecordBody | SaveBody,
+    pluginId: string | undefined,
+  ): Promise<string[]> {
+    if (body.kind !== 'agent' || body.content.agents.length === 0) return [];
+    const agents = (await this.visible(viewer)).filter(
+      (record) => record.body.kind === 'agent',
     );
-    const idsOf = (kind: RecordBody['kind']) =>
-      builtins
-        .filter((record) => record.body.kind === kind)
-        .map((record) => record.id);
-    return { agentIds: idsOf('agent'), skillIds: idsOf('skill') };
+    if (pluginId === undefined) return agents.map((record) => record.id);
+    const members = (await this.repository.findPluginRecords(pluginId)).filter(
+      (row) => row.deletedAt === null && row.kind === 'agent',
+    );
+    return [
+      ...agents.filter((record) => record.ownerId === null),
+      ...members,
+    ].map((record) => record.id);
   }
 
   /**
-   * Ids of the agents and the skills a record of the plugin may name (plugins KD-9): the plugin's records not
-   * deleted and the built-in records; read only when the content names records.
+   * The skills the viewer may preload into a record of this place, each with the version a new pair pins: a
+   * personal record takes the rows of his list, a built-in record the built-in skills, a plugin's record the
+   * active versions of the plugin's skills not deleted and of the built-in skills.
    */
-  async pluginRecordIds(
+  async attachableSkills(
     viewer: LibraryViewer,
-    pluginId: string,
-    needed: boolean,
-  ): Promise<VisibleRecordIds> {
-    if (!needed) return { agentIds: [], skillIds: [] };
-    const builtins = await this.builtinRecordIds(viewer, needed);
-    const members = (await this.repository.findPluginRecords(pluginId)).filter(
-      (row) => row.deletedAt === null,
+    place: RecordPlace,
+  ): Promise<AttachableSkill[]> {
+    const listed = (await this.visible(viewer)).filter(
+      (record) => record.body.kind === 'skill',
     );
-    return {
-      agentIds: [...builtins.agentIds, ...idsOfKind(members, 'agent')],
-      skillIds: [...builtins.skillIds, ...idsOfKind(members, 'skill')],
-    };
+    if (place.scope === 'user') return listed.map(attachable);
+    const builtins = listed.filter((record) => record.ownerId === null);
+    if (place.scope === 'system') return builtins.map(attachable);
+    const members = (
+      await this.repository.findPluginRecords(place.pluginId)
+    ).filter((row) => row.deletedAt === null && row.kind === 'skill');
+    return [...builtins, ...members].map(attachable);
   }
 
   /** The record the viewer sees by `id`; an id that is not a UUID names none and is answered without the database. */

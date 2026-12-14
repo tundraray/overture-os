@@ -25,7 +25,7 @@ const agent = (name: string, description = DESCRIPTION): AgentDefinition => ({
   name,
   description,
   kind: 'agent',
-  content: agentContent(),
+  content: { ...agentContent(), skills: [] },
 });
 
 /** A saved agent record: the only kind the editor's form holds. */

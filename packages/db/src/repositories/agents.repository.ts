@@ -1,3 +1,4 @@
+import type { Hypothesis } from '@overture-os/contracts';
 import {
   and,
   asc,
@@ -69,12 +70,21 @@ export interface AgentVersionRow {
   readonly id: string;
   readonly agentId: string;
   readonly kind: string;
+  /** The agent's name and description now. */
+  readonly name: string;
+  readonly description: string;
   readonly number: number;
   readonly content: unknown;
   readonly ownerId: string | null;
   readonly pluginId: string | null;
+  /** The agent's active version; `null` — a draft record a training wrote. */
+  readonly activeVersionId: string | null;
   /** Set on a version a training or test run proposed. */
-  readonly changes: string | null;
+  readonly hypothesis: Hypothesis | null;
+  /** The training or test run that wrote the version; `null` — a user wrote it. */
+  readonly trainingId: string | null;
+  /** The training or test run that wrote the agent's first version, so created the record; `null` — a user did. */
+  readonly recordTrainingId: string | null;
 }
 
 /** A holder row of an agent's audience: exactly one of "everyone", a role and a user is set. */
@@ -108,6 +118,19 @@ export interface NewAgentRow {
   readonly content: unknown;
   /** The author of version 1. */
   readonly authorId: string;
+}
+
+/** A draft skill a training writes: a personal record without an active version, its version 1 by the training. */
+export interface NewDraftRow {
+  readonly ownerId: string;
+  readonly name: string;
+  readonly description: string;
+  readonly offerInChat: boolean;
+  readonly kind: string;
+  /** The content of version 1. */
+  readonly content: unknown;
+  /** The training that wrote version 1. */
+  readonly trainingId: string;
 }
 
 export type AgentInsertOutcome =
@@ -451,9 +474,17 @@ export class AgentsRepository {
     return this.versionsWhere(inArray(agentVersions.id, [...ids]));
   }
 
-  /** The versions a test run proposed, by number ascending (design-trainer-dialog.md, KD-7). */
+  /**
+   * The versions of the trained agent a training or test run proposed, by number ascending; the versions of
+   * skills the same training wrote are left out.
+   */
   trainingVersions(trainingId: string): Promise<AgentVersionRow[]> {
-    return this.versionsWhere(eq(agentVersions.trainingId, trainingId));
+    return this.versionsWhere(
+      and(
+        eq(agentVersions.trainingId, trainingId),
+        sql`${agents.kind} <> 'skill'`,
+      ) ?? sql`false`,
+    );
   }
 
   private async versionWhere(
@@ -469,11 +500,18 @@ export class AgentsRepository {
         id: agentVersions.id,
         agentId: agentVersions.agentId,
         kind: agents.kind,
+        name: agents.name,
+        description: agents.description,
         number: agentVersions.number,
         content: agentVersions.content,
         ownerId: agents.ownerId,
         pluginId: agents.pluginId,
-        changes: agentVersions.changes,
+        activeVersionId: agents.activeVersionId,
+        hypothesis: agentVersions.hypothesis,
+        trainingId: agentVersions.trainingId,
+        recordTrainingId: sql<
+          string | null
+        >`(select first_version.training_id from ${agentVersions} first_version where first_version.agent_id = ${agents.id} and first_version.number = 1)`,
       })
       .from(agentVersions)
       .innerJoin(agents, eq(agents.id, agentVersions.agentId))
@@ -502,14 +540,20 @@ export class AgentsRepository {
   }
 
   /**
-   * Names of the records of one name group (plugins KD-2), the agent `exceptId` and deleted agents left
-   * out — the input of the name rule (DC-8).
+   * Names of the records of one name group (plugins KD-2), the agent `exceptId`, deleted agents and drafts
+   * without an active version left out, as the name indexes do — the input of the name rule (DC-8).
    */
   async names(group: NameGroup, exceptId?: string): Promise<string[]> {
     const rows = await this.db.client
       .select({ id: agents.id, name: agents.name })
       .from(agents)
-      .where(and(notDeleted, nameGroupCondition(group)));
+      .where(
+        and(
+          notDeleted,
+          isNotNull(agents.activeVersionId),
+          nameGroupCondition(group),
+        ),
+      );
     return rows.filter((row) => row.id !== exceptId).map((row) => row.name);
   }
 
@@ -528,48 +572,105 @@ export class AgentsRepository {
    * aborted and must be rolled back.
    */
   async insert(agent: NewAgentRow): Promise<AgentInsertOutcome> {
-    let id: string;
     try {
-      const [row] = await this.db.client
-        .insert(agents)
-        .values({
-          ...(agent.id === undefined ? {} : { id: agent.id }),
-          ownerId: agent.ownerId,
-          pluginId: agent.pluginId ?? null,
-          name: agent.name,
-          description: agent.description,
-          offerInChat: agent.offerInChat,
-          kind: agent.kind,
-        })
-        .returning({ id: agents.id });
-      if (row === undefined) throw new Error('agents insert returned no row');
-      id = row.id;
+      const id = await this.insertRow(agent);
+      const versionId = await this.insertFirstVersion(id, agent.content, {
+        authorId: agent.authorId,
+      });
+      await this.db.client
+        .update(agents)
+        .set({ activeVersionId: versionId })
+        .where(eq(agents.id, id));
+      return { outcome: 'inserted', id };
     } catch (error) {
       if (isNameCollision(error)) return { outcome: 'name_taken' };
       throw error;
     }
+  }
+
+  /**
+   * Adds a draft: the record and its version 1 by the training, the pointer left empty, so no read of records
+   * finds it and its name is taken by no index until {@link activateDraft}.
+   */
+  async insertDraft(
+    draft: NewDraftRow,
+  ): Promise<{ readonly id: string; readonly versionId: string }> {
+    const id = await this.insertRow(draft);
+    const versionId = await this.insertFirstVersion(id, draft.content, {
+      trainingId: draft.trainingId,
+    });
+    return { id, versionId };
+  }
+
+  /**
+   * Points a draft — a record without an active version — at `versionId`. `name_taken` — a record of the
+   * owner already holds its name; it comes from the database and aborts the transaction it ran in.
+   */
+  async activateDraft(change: {
+    readonly agentId: string;
+    readonly versionId: string;
+  }): Promise<'activated' | 'name_taken'> {
+    try {
+      const [agent] = await this.db.client
+        .update(agents)
+        .set({ activeVersionId: change.versionId, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(agents.id, change.agentId),
+            notDeleted,
+            isNull(agents.activeVersionId),
+          ),
+        )
+        .returning({ id: agents.id });
+      if (agent === undefined)
+        throw new Error(`agent ${change.agentId} is not a draft`);
+      return 'activated';
+    } catch (error) {
+      if (isNameCollision(error)) return 'name_taken';
+      throw error;
+    }
+  }
+
+  private async insertRow(
+    agent: Omit<NewAgentRow, 'content' | 'authorId'>,
+  ): Promise<string> {
+    const [row] = await this.db.client
+      .insert(agents)
+      .values({
+        ...(agent.id === undefined ? {} : { id: agent.id }),
+        ownerId: agent.ownerId,
+        pluginId: agent.pluginId ?? null,
+        name: agent.name,
+        description: agent.description,
+        offerInChat: agent.offerInChat,
+        kind: agent.kind,
+      })
+      .returning({ id: agents.id });
+    if (row === undefined) throw new Error('agents insert returned no row');
+    return row.id;
+  }
+
+  private async insertFirstVersion(
+    agentId: string,
+    content: unknown,
+    author: { readonly authorId: string } | { readonly trainingId: string },
+  ): Promise<string> {
     const [version] = await this.db.client
       .insert(agentVersions)
-      .values({
-        agentId: id,
-        number: 1,
-        content: agent.content,
-        authorId: agent.authorId,
-      })
+      .values({ agentId, number: 1, content, ...author })
       .returning({ id: agentVersions.id });
     if (version === undefined)
-      throw new Error(`agent_versions insert of agent ${id} returned no row`);
-    await this.db.client
-      .update(agents)
-      .set({ activeVersionId: version.id })
-      .where(eq(agents.id, id));
-    return { outcome: 'inserted', id };
+      throw new Error(
+        `agent_versions insert of agent ${agentId} returned no row`,
+      );
+    return version.id;
   }
 
   /**
    * Adds a version with the agent's next number; the agent row and its pointer stay (KD-3). `number_taken` —
    * a concurrent write took the number; it comes from the database and aborts the transaction it ran in. The
-   * author is a user or a training (self-learning design-training.md, KD-6).
+   * author is a user or a training (self-learning design-training.md, KD-6); a skill version a training
+   * writes has no hypothesis.
    */
   async createVersion(
     version: {
@@ -577,7 +678,10 @@ export class AgentsRepository {
       readonly content: unknown;
     } & (
       | { readonly authorId: string }
-      | { readonly trainingId: string; readonly changes: string }
+      | {
+          readonly trainingId: string;
+          readonly hypothesis: Hypothesis | null;
+        }
     ),
   ): Promise<
     | {
@@ -596,7 +700,10 @@ export class AgentsRepository {
           content: version.content,
           ...('authorId' in version
             ? { authorId: version.authorId }
-            : { trainingId: version.trainingId, changes: version.changes }),
+            : {
+                trainingId: version.trainingId,
+                hypothesis: version.hypothesis,
+              }),
         })
         .returning({ id: agentVersions.id, number: agentVersions.number });
       if (row === undefined)

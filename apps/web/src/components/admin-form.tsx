@@ -180,6 +180,8 @@ export type AdminTextFieldProps = {
   optional?: string;
   /** A growing text area instead of a single line. */
   multiline?: boolean;
+  /** An example shown while the field is empty. */
+  placeholder?: string;
 };
 
 /** One text field of a form: label, input, hint and field error (settings-form). */
@@ -199,6 +201,7 @@ export function AdminTextField({
   inputClassName,
   optional,
   multiline = false,
+  placeholder,
 }: AdminTextFieldProps) {
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -213,6 +216,7 @@ export function AdminTextField({
     name: id,
     maxLength,
     value,
+    placeholder,
     'aria-invalid': error !== undefined,
     'aria-describedby': describedBy === '' ? undefined : describedBy,
   };

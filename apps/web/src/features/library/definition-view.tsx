@@ -18,7 +18,6 @@ import {
   type MissingRight,
   type RecordBody,
   type SkillContent,
-  type StartableBody,
   type Subagent,
 } from '@overture-os/contracts';
 import { Button } from '@/components/ui/button';
@@ -42,12 +41,23 @@ import { cn } from '@/lib/utils';
  */
 export type DefinitionViewVariant = 'card' | 'edit' | 'page' | 'schema';
 
+/**
+ * A record's kind and content as the view shows it: a saved version's or a form's alike, since an agent's skills
+ * are shown from `connectedSkills`, never from its content.
+ */
+type ShownBody =
+  | { readonly kind: 'agent'; readonly content: ShownAgentContent }
+  | { readonly kind: 'deep_agent'; readonly content: ShownDeepAgentContent }
+  | Extract<RecordBody, { kind: 'skill' | 'plugin' | 'app' }>;
+type ShownAgentContent = Omit<AgentContent, 'skills'>;
+type ShownDeepAgentContent = Omit<DeepAgentContent, 'skills'>;
+
 export type DefinitionViewProps = {
   /** `offerInChat` — a saved skill's auto-invocation, shown on its page; a decision card has none. */
   definition: {
     readonly description: string;
     readonly offerInChat?: boolean;
-  } & RecordBody;
+  } & ShownBody;
   /** What the viewer lacks to run the record: its servers are marked "not available to you". */
   missingRights: readonly MissingRight[];
   variant: DefinitionViewVariant;
@@ -300,6 +310,30 @@ function SkillRows({
           )}
         </Row>
       )}
+      <SkillContentRows content={content} marks={marks} />
+    </dl>
+  );
+}
+
+/** A skill's text as its page reads it, without its description: a version's skill text has none. */
+export function SkillContentView({ content }: { content: SkillContent }) {
+  return (
+    <dl className="@container flex flex-col gap-2">
+      <SkillContentRows content={content} marks={marksOf([])} />
+    </dl>
+  );
+}
+
+function SkillContentRows({
+  content,
+  marks,
+}: {
+  content: SkillContent;
+  marks: Marks;
+}) {
+  const tLibrary = useTranslations('library');
+  return (
+    <>
       <Row label={tLibrary('fields.prompt')} changed={marks.changed('prompt')}>
         <LongText text={content.text} collapsible />
       </Row>
@@ -329,7 +363,7 @@ function SkillRows({
           <SkillScriptsView scripts={content.scripts} />
         </Row>
       )}
-    </dl>
+    </>
   );
 }
 
@@ -382,7 +416,7 @@ function SkillsRow({
 }
 
 type AgentRowsProps = {
-  content: AgentContent;
+  content: ShownAgentContent;
   missing: readonly string[];
   variant: DefinitionViewVariant;
   marks: Marks;
@@ -540,7 +574,7 @@ function CapabilitiesRow({
 
 type DeepAgentRowsProps = {
   description: string;
-  content: DeepAgentContent;
+  content: ShownDeepAgentContent;
   missingRights: readonly MissingRight[];
   variant: DefinitionViewVariant;
   marks: Marks;
@@ -632,7 +666,7 @@ function DeepAgentRows({
 }
 
 type TeamProps = {
-  content: DeepAgentContent;
+  content: ShownDeepAgentContent;
   missingRights: readonly MissingRight[];
   variant: DefinitionViewVariant;
   marks: Marks;
@@ -761,7 +795,10 @@ function SchemaRows({
   definition,
   missingRights,
 }: Pick<DefinitionViewProps, 'missingRights'> & {
-  definition: { readonly description: string } & StartableBody;
+  definition: { readonly description: string } & Extract<
+    ShownBody,
+    { kind: 'agent' | 'deep_agent' }
+  >;
 }) {
   const tLibrary = useTranslations('library');
   const locale = useLocale();

@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Database } from './database';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+type TransactionConfig = Parameters<Database['transaction']>[1];
 
 /** A transaction of this async context; `closed` once it has committed or rolled back. */
 interface OpenTransaction {
@@ -42,12 +43,26 @@ export class Db {
     return this.open(fn);
   }
 
+  /**
+   * Runs the reads of `fn` on one snapshot (a read-only `repeatable read` transaction): rows another transaction
+   * commits between two of them are seen by neither, so reads of related tables agree.
+   */
+  snapshot<T>(fn: () => Promise<T>): Promise<T> {
+    return this.open(fn, {
+      isolationLevel: 'repeatable read',
+      accessMode: 'read only',
+    });
+  }
+
   /** Runs `fn` outside the transaction open here: its queries commit on their own and survive a rollback of the caller. */
   outsideTransaction<T>(fn: () => Promise<T>): Promise<T> {
     return this.current.exit(fn);
   }
 
-  private open<T>(fn: () => Promise<T>): Promise<T> {
+  private open<T>(
+    fn: () => Promise<T>,
+    config?: TransactionConfig,
+  ): Promise<T> {
     return this.client.transaction(async (tx) => {
       const open: OpenTransaction = { tx, closed: false };
       try {
@@ -55,6 +70,6 @@ export class Db {
       } finally {
         open.closed = true;
       }
-    });
+    }, config);
   }
 }

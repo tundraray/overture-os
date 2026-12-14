@@ -119,6 +119,9 @@ export function WorkspacePanel({
         collapsible
         collapsedSize={0}
         onResize={closeWhenCollapsed}
+        // The library's wrapper scrolls by default; absolutely placed text inside the tabs' lists (screen-reader
+        // labels) would stretch it and let a scroll into view move the tab strip. Only the lists inside scroll.
+        style={{ overflow: 'clip' }}
       >
         <aside
           ref={asideRef}

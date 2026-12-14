@@ -47,7 +47,7 @@
 Стор панели `PanelStore` держит вкладку вида `run`. В беседе, где `training.isRoot`, панель показывает эту вкладку первой («Проверка» или «Обучение») и «Документы», а «Схемы» и «Задач» в ней нет: задачи пула стоят в итоге вкладки (self-learning UXRD, TR-01). Компонент вкладки один ([self-learning UXRD, TR-02](../self-learning/uxrd.md)): строка «когда и с чего», итог, состояния загрузки и ошибки общие, средний блок свой.
 
 - Данные — по правилу [read-on-open.md](../../code-system/patterns/read-on-open.md): `useResource` с `GET /api/test-runs/:testRunId` у проверки или `GET /api/library/:id/training/:trainingId` у обучения. Пока прогон идёт, `useReloadOnChange` перечитывает вид по событиям этой беседы — тем же способом, что список задач; таймера опроса нет.
-- Блоки вкладки — `PoolProgress`, `VersionChanges`, `Comparison`, подпись записи и `DefinitionView`, `ConfirmDialog`, `DeleteRecordDialog`; тесты по раундам — свой блок вкладки хода.
+- Блоки вкладки — `PoolProgress`, `VersionChanges`, баллы ответа, блок попытки обучения, подпись записи и `DefinitionView`, `ConfirmDialog`, `DeleteRecordDialog`; тесты по раундам — свой блок вкладки хода.
 - Панель сама не открывается (UXRD KD-4). Открывают вкладку только «Ход и итог» в шапке и на карточке; фокус остаётся на кнопке.
 - В шапке такой беседы кнопку «Схема» заменяет «Ход и итог» (`outline` `sm`), а панель и её «×» называются «Ход и итог» и «Закрыть ход и итог» (self-learning UXRD, TR-01); у проверки слева от неё «Открыть агента», пока `run.agent` есть и не удалён.
 
@@ -111,7 +111,7 @@ Follows the [code system](../../code-system/README.md). Искали в `feature
 | Разделитель ветки | — | new | по [feed-divider.md](../../design-system/components/feed-divider.md) |
 | Отчёт агента | — | extended | состояние «В ветке» |
 | `PanelStore` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | вкладка хода — вид `run` (KD-6) |
-| Вкладка хода | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | блоки `PoolProgress`, `VersionChanges`, `Comparison` |
+| Вкладка хода | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | блоки `PoolProgress`, `VersionChanges`, баллы ответа и блок попытки — [trainer-optimizer design-training-web.md](../trainer-optimizer/design-training-web.md) |
 | Тесты по раундам | — | new | раунды списком по каждому тесту |
 | `ChatHeader` | — | extended | «Ход и итог», «Открыть агента», «Ветки · N» |
 | `ThreadHistoryItem`, `toRemoteMetadata` | — | extended | «Ответвить чат», иконка ветки (KD-8) |
@@ -328,8 +328,8 @@ flowchart TB
 | Блок | Проверка | Обучение |
 |---|---|---|
 | Строка «когда и с чего» | `startedAt`, «по подтверждённому плану» | `startedAt`, «с версии {b}», «Открыть глубокого агента» |
-| Итог | статус и расход, «прошло N из M» по `rounds`, строка о библиотеке, `fixSkipped`, кнопки, `PoolProgress` | статус и расход, рекомендация, «Сделать активной», «Обучить заново» (`useStartTraining`), `PoolProgress` |
-| Средний блок | тесты по раундам; «Что меняет исправление {n}» — `VersionChanges` на раунд с текстами прошлого раунда как «было»; агент — подпись записи и `DefinitionView` | `VersionChanges` и `Comparison` |
+| Итог | статус и расход, «прошло N из M» по `rounds`, строка о библиотеке, `fixSkipped`, кнопки, `PoolProgress` | статус и расход, строки итога раунда и «Сделать активной попытку {k}» по сводке раунда, строка о продолжении, `PoolProgress` ([trainer-optimizer design-training-web.md](../trainer-optimizer/design-training-web.md), KD-1) |
+| Средний блок | тесты по раундам — у слота теста баллы ответа «Один ответ»: метка из `verdict`, качество и баллы из `assessment`; «Что меняет исправление {n}» — `VersionChanges` на раунд с текстами прошлого раунда как «было», без строки «Почему»; агент — подпись записи и `DefinitionView` | «Попытки» — блок попытки на каждую попытку (trainer-optimizer training-web, KD-2) |
 
 Кнопки итога проверки. У каждого раунда с `canActivate` своя строка «Исправление {n}» с кнопкой «Сделать активной»; у раунда, чья `version` равна `activeVersion` после включения, на месте кнопки — «Активна с {activatedAt}». Кнопка открывает `ConfirmDialog` с текстами MC-11 и зовёт включение с номером этой версии. «Удалить агента» есть при `canDelete` и строке агента в `libraryIndex`; она открывает построенный `DeleteRecordDialog`, а после удаления вкладка перечитывает вид, и фокус встаёт на вкладку «Проверка».
 
@@ -497,8 +497,8 @@ sequenceDiagram
 
 - **`libraryApi` — старт проверки** → `POST /api/test-runs` с `description` и необязательными `originThreadId` и `files` — id загруженных файлов поля; ответ `TestRunStarted`. Отказы — строка ошибки под полем (UXRD MC-3): `TEST_RUN_RUNNING` — со ссылкой на идущую проверку, `FORK_REFUSED` — с причиной, `TRAINING_FORBIDDEN` — «нет права», `THREAD_NOT_FOUND`, `FILE_NOT_FOUND` и `START_REFUSED` — текстами `describeLibraryError`, сбой связи — «нет связи с сервером».
 - **`libraryApi` — взять** → `POST /api/test-runs/:testRunId/take`; ответ `TestRunTaken`. Отказы — строка ошибки на карточке или под строкой вместо поля.
-- **`libraryApi` — вид прогона** → `GET /api/test-runs/:testRunId`; `TestRunView`. 404 — состояние «Не найдено» вкладки, как у построенных страниц (`isHiddenFromViewer`); остальное — ошибка MC-13 с «Повторить».
-- **`libraryApi` — включить версию прогона** → `POST /api/test-runs/:testRunId/activate` с `{ version }`. Отказы `TRAINING_NOT_ACTIVATABLE`, `TRAINING_BASE_CHANGED`, `TRAINING_FORBIDDEN` — ошибка в окне включения (MC-11).
+- **`libraryApi` — вид прогона** → `GET /api/test-runs/:testRunId`; `TestRunView`: у слота теста — `verdict` и `assessment`, у раунда — `hypothesis` и тексты версии `texts`. 404 — состояние «Не найдено» вкладки, как у построенных страниц (`isHiddenFromViewer`); остальное — ошибка MC-13 с «Повторить».
+- **`libraryApi` — включить версию прогона** → `POST /api/test-runs/:testRunId/activate` с `{ version }`. Отказы `TRAINING_NOT_ACTIVATABLE`, `TRAINING_BASE_CHANGED`, `TRAINING_FORBIDDEN` и `TRAINING_SKILL_UNAVAILABLE` с именем скилла и причиной — ошибка в окне включения (MC-11).
 - **`libraryApi` — вид обучения и включение** — `training` и `activateTraining`; 404 — «Не найдено».
 - **`threadsApiClient` — ответвить** → `POST /api/threads/:threadId/fork`; ответ `ThreadSummary`. `FORK_REFUSED` — уведомление MC-18 с причиной; `THREAD_NOT_FOUND` и `START_REFUSED` — «Не удалось ответвить чат. Попробуйте ещё раз.».
 - **`threadsApiClient` — ветки беседы** → `GET /api/threads/:threadId/forks`; `{ threads }`. Ошибка — строка в меню и пункт «Повторить» по образцу MC-13.
@@ -559,7 +559,7 @@ sequenceDiagram
 - **UC-7: вкладка «Обучение»** — covers AC-10.3
   - Given: законченное обучение с предложенной версией; беседа обучения открыта.
   - When: сотрудник нажимает «Ход и итог» в шапке и включает версию.
-  - Then: панель открыта на вкладке «Обучение» без «Схемы» и «Задач»; видны изменения, сравнение, расход и рекомендация; включение вызвано.
+  - Then: панель открыта на вкладке «Обучение» без «Схемы» и «Задач»; видны итог раунда, расход и попытки с изменениями и баллами задач; включение вызвано.
 - **UC-8: пункта нет у беседы проверки и обучения** — covers AC-11.3
   - Given: строки списка с `forkable` `false`.
   - When: сотрудник открывает их меню.
@@ -605,3 +605,4 @@ sequenceDiagram
 | 1.1 | 2026-12-04 | Подвал корня проверки — общий подвал беседы тренера по `training.closedReason`; карточку обучения строит trainer-continue |
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.3 | 2026-12-06 | Старт проверки несёт файлы поля (KD-2, DC-1, Flow 1, `libraryApi`) |
+| 1.4 | 2026-12-14 | Вкладка хода по trainer-optimizer training-web: баллы ответа у тестов, исправление без «Почему», итог раунда и попытки у обучения, отказ `TRAINING_SKILL_UNAVAILABLE` (KD-6, состав вкладки, Contract Definitions, UC-7) |

@@ -20,6 +20,7 @@ import {
   type UpdateLibraryBody,
 } from '@overture-os/contracts';
 import {
+  type AttachableSkill,
   type RecordHeader,
   type ResolvedAgent,
   type ResolvedRecord,
@@ -40,10 +41,10 @@ import { planCopy, replaceModel } from './records/copy-rules';
 import {
   LibraryRecords,
   notFound,
+  placeOf,
   present,
   readOnly,
   recordFields,
-  refersToRecords,
 } from './records/library-records';
 import { LibrarySave } from './records/library-save';
 import { kindChangedError } from './library.errors';
@@ -62,6 +63,7 @@ import {
   leadsPlugin,
   rollbackTarget,
 } from './records/plugin-rules';
+import { contentSkills } from './records/record-content';
 import { recordHeader, resolvedRecord } from './records/record-view';
 import { recordBody } from './records/stored-records';
 import { httpError } from '../common/api-error';
@@ -655,20 +657,27 @@ export class LibraryService {
       pluginId === undefined
         ? undefined
         : await this.ledPlugin(actor, viewer, pluginId, 'copy');
-    const refers = refersToRecords(source.body);
-    const [allowedModels, defaultModel, visible, ownNames, builtinNames] =
-      await Promise.all([
-        this.records.allowedModelIds(viewer.id),
-        this.access.defaultChatModel(),
-        plugin === undefined
-          ? this.records.visibleRecordIds(viewer, refers)
-          : this.records.pluginRecordIds(viewer, plugin.id, refers),
-        // A copy into a plugin is named as its source, so the names of the personal copy do not matter.
-        plugin === undefined
-          ? this.repository.names({ ownerId: viewer.id })
-          : [],
-        plugin === undefined ? this.repository.names('builtin') : [],
-      ]);
+    const [
+      allowedModels,
+      defaultModel,
+      agentIds,
+      skills,
+      ownNames,
+      builtinNames,
+    ] = await Promise.all([
+      this.records.allowedModelIds(viewer.id),
+      this.access.defaultChatModel(),
+      this.records.nameableAgentIds(viewer, source.body, plugin?.id),
+      contentSkills(source.body).length === 0
+        ? []
+        : this.records.attachableSkills(
+            viewer,
+            placeOf({ ownerId: viewer.id, pluginId: plugin?.id ?? null }),
+          ),
+      // A copy into a plugin is named as its source, so the names of the personal copy do not matter.
+      plugin === undefined ? this.repository.names({ ownerId: viewer.id }) : [],
+      plugin === undefined ? this.repository.names('builtin') : [],
+    ]);
     const plan = planCopy({
       name: source.name,
       body: source.body,
@@ -676,8 +685,8 @@ export class LibraryService {
       usableServers: facts.usableServers,
       allowedModels,
       defaultModel,
-      visibleAgentIds: visible.agentIds,
-      visibleSkillIds: visible.skillIds,
+      visibleAgentIds: agentIds,
+      attachableSkills: skills,
       language,
     });
     const ownerId = plugin === undefined ? viewer.id : plugin.ownerId;
@@ -964,9 +973,9 @@ export class LibraryService {
   }
 
   /**
-   * The skill versions with these ids in the order of `versionIds`, in one read without a visibility check
-   * (plugins design-skills.md, KD-2): the ids come from the viewer's list and a version never changes. An id
-   * of another kind gives nothing.
+   * The skill versions with these ids in the order of `versionIds`, in one read without a visibility check:
+   * the caller checks the pairs against its own list, and a version never changes. An id of another kind
+   * gives nothing.
    */
   async skills(versionIds: readonly string[]): Promise<SkillVersion[]> {
     const startedAt = Date.now();
@@ -976,7 +985,18 @@ export class LibraryService {
       if (row === undefined) return [];
       const body = recordBody(row.kind, row.content);
       return body.kind === 'skill'
-        ? [{ id: row.id, agentId: row.agentId, number: row.number, ...body }]
+        ? [
+            {
+              id: row.id,
+              recordId: row.agentId,
+              name: row.name,
+              description: row.description,
+              ownerId: row.ownerId,
+              draft: row.activeVersionId === null,
+              number: row.number,
+              ...body,
+            },
+          ]
         : [];
     });
     this.logger.info('library operation', {
@@ -984,6 +1004,34 @@ export class LibraryService {
       listed: versionIds.length,
       outcome: 'ok',
       count: skills.length,
+      durationMs: Date.now() - startedAt,
+    });
+    return skills;
+  }
+
+  /**
+   * The skills the viewer may preload into this agent by the editor's rule, each with the version a new pair
+   * pins; an agent that is gone takes none.
+   */
+  async attachableSkills(
+    viewerId: string,
+    agentId: string,
+  ): Promise<AttachableSkill[]> {
+    const startedAt = Date.now();
+    const agent = await this.repository.findAny(agentId);
+    const skills =
+      agent === undefined
+        ? []
+        : await this.records.attachableSkills(
+            await this.records.viewerOf(viewerId),
+            placeOf(agent),
+          );
+    this.logger.info('library operation', {
+      operation: 'attachable_skills',
+      viewerId,
+      agentId,
+      outcome: agent === undefined ? 'not_found' : 'ok',
+      recordIds: skills.map((skill) => skill.recordId),
       durationMs: Date.now() - startedAt,
     });
     return skills;

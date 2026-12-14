@@ -3,12 +3,13 @@ import type { INestApplication } from '@nestjs/common';
 import {
   CHAT_BUILTIN_KEY,
   CopyResultSchema,
+  pinnedRecordIds,
   PluginEnabledSchema,
   RecordDetailSchema,
   RecordSummarySchema,
-  type AgentContent,
+  type AgentBodyContent,
   type CreateRecordBody,
-  type DeepAgentContent,
+  type DeepAgentBodyContent,
   type RecordDetail,
   type RecordSummary,
   type Subagent,
@@ -45,7 +46,7 @@ export function recordName(base: string): string {
 /** The body of an agent record: no servers, agents or tools unless given. */
 export function agentBody(
   name: string,
-  content: Partial<AgentContent> & Pick<AgentContent, 'model'>,
+  content: Partial<AgentBodyContent> & Pick<AgentBodyContent, 'model'>,
 ): Extract<CreateRecordBody, { kind: 'agent' }> {
   return {
     kind: 'agent',
@@ -72,7 +73,7 @@ export function deepAgentBody(
   model: string,
   subagents: readonly Partial<Subagent>[] = [{}],
 ): Extract<CreateRecordBody, { kind: 'deep_agent' }> {
-  const content: DeepAgentContent = {
+  const content: DeepAgentBodyContent = {
     prompt: `Prompt of the deep agent ${name}`,
     servers: [],
     model,
@@ -421,7 +422,11 @@ function withModels(
     return {
       ...fields,
       kind: 'agent',
-      content: { ...record.content, model: modelOf(0) },
+      content: {
+        ...record.content,
+        model: modelOf(0),
+        skills: pinnedRecordIds(record.content.skills),
+      },
     };
   }
   return {
@@ -430,6 +435,7 @@ function withModels(
     content: {
       ...record.content,
       model: modelOf(0),
+      skills: pinnedRecordIds(record.content.skills),
       subagents: record.content.subagents.map((subagent, index) => ({
         ...subagent,
         model: modelOf(index + 1),

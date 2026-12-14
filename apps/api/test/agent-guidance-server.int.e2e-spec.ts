@@ -685,7 +685,8 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
             {
               name: 'sum',
               description: 'Adds the totals',
-              input: '',
+              inputFields: [],
+              outputFields: null,
               code: 'return "AG4 script ran";',
               class: 'read',
             },
@@ -896,7 +897,9 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
         logged('preloaded skills read').filter(
           (fields) =>
             Array.isArray(fields.skipped) &&
-            fields.skipped.includes(pluginSkill.id),
+            fields.skipped.some(
+              (pin: { recordId?: unknown }) => pin.recordId === pluginSkill.id,
+            ),
         ),
       ).toHaveLength(pluginRun.calls.length);
 

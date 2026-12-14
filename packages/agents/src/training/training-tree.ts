@@ -41,15 +41,12 @@ export async function trainingMember(
   return task.parentId !== null && (await trainingIdOf(tasks, task)) !== null;
 }
 
-/** The trainer and every agent below it, from the tree in creation order: whose calls the training's cap counts. */
-export function trainingTasks(
-  tree: readonly Task[],
-  trainingId: string,
-): string[] {
-  return [
-    trainingId,
-    ...descendantsOf(tree, trainingId).map((task) => task.taskId),
-  ];
+/**
+ * The run and every agent below it, from the tree in creation order: whose calls count as the run's — a run's profile,
+ * or a training's spend under its cap when the run is its trainer.
+ */
+export function runTasks(tree: readonly Task[], runId: string): string[] {
+  return [runId, ...descendantsOf(tree, runId).map((task) => task.taskId)];
 }
 
 /** The trainer's and the judge's records: never listed, never a chip's choice (KD-4; judge-agent KD-1). */

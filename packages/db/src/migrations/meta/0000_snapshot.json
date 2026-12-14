@@ -1,5 +1,5 @@
 {
-  "id": "81b9a719-49ef-4c89-920e-a5fca7bd9aaf",
+  "id": "fd941524-c5eb-4bae-87d3-20a9fbbeb399",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2911,7 +2911,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"agents\".\"owner_id\" is not null and \"app\".\"agents\".\"plugin_id\" is null and \"app\".\"agents\".\"kind\" <> 'plugin' and \"app\".\"agents\".\"deleted_at\" is null",
+          "where": "\"app\".\"agents\".\"owner_id\" is not null and \"app\".\"agents\".\"plugin_id\" is null and \"app\".\"agents\".\"kind\" <> 'plugin' and \"app\".\"agents\".\"deleted_at\" is null and \"app\".\"agents\".\"active_version_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3111,9 +3111,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "changes": {
-          "name": "changes",
-          "type": "text",
+        "hypothesis": {
+          "name": "hypothesis",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -4290,12 +4290,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "proposed_version_id": {
-          "name": "proposed_version_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "round": {
           "name": "round",
           "type": "integer",
@@ -4310,11 +4304,32 @@
           "notNull": true,
           "default": "now()"
         },
-        "comparisons": {
-          "name": "comparisons",
+        "goal": {
+          "name": "goal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "base_replays": {
+          "name": "base_replays",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "round_ends": {
+          "name": "round_ends",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "activated_at": {
           "name": "activated_at",
@@ -4375,21 +4390,6 @@
           "columns": [
             {
               "expression": "base_version_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "trainings_proposed_version_idx": {
-          "name": "trainings_proposed_version_idx",
-          "columns": [
-            {
-              "expression": "proposed_version_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4467,20 +4467,6 @@
           "schemaTo": "app",
           "columnsFrom": [
             "base_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "trainings_proposed_version_id_agent_versions_id_fk": {
-          "name": "trainings_proposed_version_id_agent_versions_id_fk",
-          "tableFrom": "trainings",
-          "tableTo": "agent_versions",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "proposed_version_id"
           ],
           "columnsTo": [
             "id"

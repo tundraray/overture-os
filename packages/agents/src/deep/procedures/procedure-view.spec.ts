@@ -14,7 +14,6 @@ const definition = ProcedureDefinitionSchema.parse({
       kind: 'script',
       script: 'collect',
       inputs: [],
-      outputs: [{ name: 'count', description: 'Count', type: 'number' }],
     },
     {
       id: 'analyze',

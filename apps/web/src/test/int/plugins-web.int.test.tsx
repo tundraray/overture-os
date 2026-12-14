@@ -822,7 +822,8 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const script = {
       name: 'countLines',
       description: 'Counts the diff lines',
-      input: '',
+      inputFields: [],
+      outputFields: null,
       code: 'return input.split("\\n").length;',
       class: 'read' as const,
     };
@@ -851,7 +852,9 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       id: fixtureId(81),
       name: 'Log collection',
       content: agentContent({
-        skills: skills.slice(0, 5).map((row) => row.id),
+        skills: skills
+          .slice(0, 5)
+          .map((row) => ({ recordId: row.id, versionId: fixtureId(200) })),
       }),
     });
     serveLibrary({

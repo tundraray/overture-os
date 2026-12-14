@@ -122,7 +122,15 @@ export {
   roundJudged,
   testRunPhase,
 } from './training/test-run-phase';
-export { trainingIdOf, trainingTasks } from './training/training-tree';
+export { runTasks, trainingIdOf } from './training/training-tree';
+export { readRunProfile } from './training/run-profile';
+export { pairSolved } from './training/attempt-outcome';
+export { roundStandings, trainingStatus } from './training/recommendations';
+export {
+  pinnedVersionIds,
+  type TrainingReader,
+  versionSkills,
+} from './training/version-skills';
 export { MemoryRecords } from './tools/memory/memory-records';
 export {
   type UserAccept,
@@ -156,6 +164,7 @@ export {
 } from './model/providers/provider-registry';
 export { PROVIDER_KINDS } from './model/providers/provider-kinds';
 export type {
+  AttachableSkill,
   RecordHeader,
   RecordLibrary,
   ResolvedAgent,

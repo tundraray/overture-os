@@ -30,6 +30,8 @@ export type ConfirmDialogProps = {
   focusTitleAfterConfirm?: boolean;
   /** Shown whole below the text, as plain selectable text that wraps anywhere: the address of a visualization link. */
   address?: string;
+  /** Lines below the text that say what the confirmed action brings with it: a warning, a consequence. */
+  children?: ReactNode;
   /** `default` when the confirmed action destroys nothing (opening an address). */
   confirmVariant?: 'destructive' | 'default';
   /** The element that gets focus back however the dialog closes. */
@@ -67,6 +69,7 @@ export function ConfirmDialog({
   address,
   confirmVariant = 'destructive',
   returnFocus,
+  children,
 }: ConfirmDialogProps) {
   const t = useTranslations('common');
   const tErrors = useTranslations('errors');
@@ -122,6 +125,11 @@ export function ConfirmDialog({
                 className="text-foreground mt-3 max-h-[40vh] overflow-y-auto text-left font-mono break-all select-text"
               >
                 {address}
+              </div>
+            )}
+            {children !== undefined && (
+              <div className="mt-3 flex flex-col gap-2 text-left">
+                {children}
               </div>
             )}
           </AlertDialogDescription>

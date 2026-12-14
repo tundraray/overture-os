@@ -25,6 +25,7 @@ import { randomUUID } from 'node:crypto';
 import type { ScriptedReply } from '@overture-os/agents/testing';
 import {
   RecordDetailSchema,
+  pinnedRecordIds,
   type ConversationView,
   type RecordDetail,
   type UpdateRecordBody,
@@ -143,6 +144,7 @@ function deepAgentUpdate(
     content: {
       ...record.content,
       prompt: change.prompt,
+      skills: pinnedRecordIds(record.content.skills),
     },
   };
 }

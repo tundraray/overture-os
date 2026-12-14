@@ -4,6 +4,7 @@ import {
   ConversationsRepository,
   ConversationTasksRepository,
   Db,
+  RuntimeModelCallsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
@@ -23,22 +24,28 @@ import {
   resolveStart,
   type StartRefusal,
 } from '../start/resolve-start';
+import { History } from '../session/history';
 import { Sessions } from '../session/sessions';
 import { ToolRegistry } from '../tools/tool-registry';
 import { POOL_TASKS } from './pool';
-import { COMPARISONS_MAX, comparisonsOf, pastTaskIds } from './training-reads';
+import { roundTasks } from './training-reads';
 import {
   type AgentCreationDeps,
   createAgent,
 } from '../operations/operation-support';
 
-/** What the start of a training takes: who starts it, the agent, its active version and the cap from the settings. */
+/**
+ * What the start of a training takes: who starts it, the agent, its active version, the user's goal and, from the
+ * settings, the cap and the number of past tasks of a round.
+ */
 export interface TrainingStartRequest {
   readonly ownerId: string;
   readonly agentId: string;
   readonly agentName: string;
   readonly baseVersion: { readonly id: string; readonly number: number };
+  readonly goal: string | null;
   readonly capUsd: number;
+  readonly pastTasks: number;
 }
 
 /** How the start of a training ends (design-training.md, Contract). */
@@ -64,6 +71,12 @@ export class TrainingOperations {
     private readonly conversationRows: ConversationsRepository,
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: ConversationTasksRepository,
+    @Inject(RuntimeModelCallsRepository)
+    private readonly modelCallRows: Pick<
+      RuntimeModelCallsRepository,
+      'sumRuns'
+    >,
+    @Inject(History) private readonly history: Pick<History, 'after'>,
     @Inject(TrainingsRepository)
     private readonly trainingRows: Pick<
       TrainingsRepository,
@@ -83,7 +96,7 @@ export class TrainingOperations {
   }
 
   /**
-   * Before the transaction: the past tasks to compare, then the trainer's start on behalf of the starter. Then
+   * Before the transaction: the round's past tasks, then the trainer's start on behalf of the starter. Then
    * one transaction in the engine's write order: the `trainer` task keyed by the agent first, its object and
    * conversation, the title, the pool and the `trainings` row. A taken key writes nothing.
    */
@@ -108,20 +121,23 @@ export class TrainingOperations {
     agentId,
     agentName,
     baseVersion,
+    goal,
     capUsd,
+    pastTasks,
   }: TrainingStartRequest): Promise<TrainingStart> {
-    const compared = (
-      await pastTaskIds(
-        {
-          conversationRows: this.conversationRows,
-          access: this.access,
-          registry: this.registry,
-        },
-        ownerId,
-        agentId,
-      )
-    ).slice(0, COMPARISONS_MAX);
-    if (compared.length === 0) return { kind: 'no_past_tasks' };
+    const tasks = await roundTasks(
+      {
+        conversationRows: this.conversationRows,
+        access: this.access,
+        registry: this.registry,
+        history: this.history,
+        modelCallRows: this.modelCallRows,
+      },
+      ownerId,
+      agentId,
+      pastTasks,
+    );
+    if (tasks.baseReplays.length === 0) return { kind: 'no_past_tasks' };
 
     const resolution = await resolveStart(
       {
@@ -141,7 +157,7 @@ export class TrainingOperations {
       task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },
       start: {
         run: resolution.run,
-        prompt: `Train the agent "${agentName}": the base is its version ${baseVersion.number}. Follow your task list.`,
+        prompt: `Train the agent "${agentName}": the base is its version ${baseVersion.number}.${goal === null ? '' : ` The user's goal: ${goal}`}\nFollow your task list.`,
         description: title,
         // The trainer reasons at the model's lowest level; its agents inherit it (model-catalogue runtime KD-3).
         reasoning: 'off',
@@ -162,7 +178,9 @@ export class TrainingOperations {
           agentId,
           baseVersionId: baseVersion.id,
           capUsd,
-          comparisons: comparisonsOf(compared),
+          goal,
+          baseReplays: tasks.baseReplays,
+          roundEnds: [null],
         });
       },
     });
@@ -173,7 +191,10 @@ export class TrainingOperations {
         trainingId: created.agentId,
         baseVersionId: baseVersion.id,
         capUsd,
-        comparisons: compared.length,
+        goalChars: goal?.length ?? 0,
+        tasks: tasks.baseReplays.length,
+        failedTasks: tasks.failed,
+        reAskedTasks: tasks.reAsked,
       });
       return { kind: 'started', trainingId: created.agentId };
     }

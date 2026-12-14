@@ -95,11 +95,15 @@
     "working": "The trainer is working — you can write after the result.",
     "stop": "Stop",
     "stopFailed": "Couldn't stop the training. Try again.",
-    "roundResult": "Result of version {version} — {recommendation}",
     "card": {
       "title": "{number, plural, =1 {Training “{name}”} other {Training # · “{name}”}}",
       "now": "Now: {task}",
-      "nothingToImprove": "The trainer found nothing to improve"
+      "nothingToImprove": "The trainer found nothing to improve",
+      "recommendedOne": "Attempt {k} recommended",
+      "recommendedTwo": "Attempts {k} and {m} recommended",
+      "recommendedThree": "Attempts {k}, {m} and {l} recommended",
+      "noneBetter": "Nothing beat version {b}",
+      "budget": "The budget did not cover an attempt"
     }
   },
   "testRun": {

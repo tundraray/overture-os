@@ -1210,6 +1210,9 @@ export function createLibraryDouble(): LibraryDouble {
     async skills() {
       return [];
     },
+    async attachableSkills() {
+      return [];
+    },
     async listVisible(viewerId) {
       const visible = [...records.values()].filter((record) =>
         visibleTo(record, viewerId),

@@ -121,9 +121,10 @@ export class DeepAgent extends BaseAgent {
         : this.procedureOf(parent)?.operations.find(
             ({ id }) => id === origin.operationId,
           );
-    if (operation === undefined)
+    const { version } = this.run;
+    if (operation === undefined || version.kind !== 'deep_agent')
       return { kind: 'invalid', reason: 'operation definition is missing' };
-    const value = projectOperation(operation, raw);
+    const value = projectOperation(operation, version.content.scripts, raw);
     if (value.kind !== 'valid' || operation.kind !== 'task') return value;
     return {
       kind: 'valid',

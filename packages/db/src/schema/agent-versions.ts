@@ -1,9 +1,9 @@
+import type { Hypothesis } from '@overture-os/contracts';
 import {
   type AnyPgColumn,
   index,
   integer,
   jsonb,
-  text,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -37,8 +37,8 @@ export const agentVersions = app.table(
       (): AnyPgColumn => trainings.id,
       { onDelete: 'set null' },
     ),
-    /** Explanations of the changes its training or test run proposed; null for other versions. */
-    changes: text('changes'),
+    /** Why its training or test run proposed it; null for other versions. */
+    hypothesis: jsonb('hypothesis').$type<Hypothesis>(),
     createdAt: createdAt(),
   },
   (t) => [

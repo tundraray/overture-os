@@ -67,6 +67,16 @@ export function previewOf(text: string, previewChars: number): string {
 /** The start of every wrapper: the text that tells a stored result's wrapper from a plain result. */
 export const STORED_RESULT_MARK = '[stored result]';
 
+/** What follows the mark in a wrapper, before the length of the full result. */
+const TOO_LARGE = ' Output too large: ';
+
+/** The length of a result's full text: the one its wrapper names, else the text's own. */
+export function fullChars(text: string): number {
+  const prefix = `${STORED_RESULT_MARK}${TOO_LARGE}`;
+  if (!text.startsWith(prefix)) return text.length;
+  return Number.parseInt(text.slice(prefix.length), 10);
+}
+
 /** What the model gets instead of a stored MCP result (R-1, R-3); the wording lives in the plan's Notes. */
 export function wrapperText(input: {
   readonly callId: string;
@@ -76,7 +86,7 @@ export function wrapperText(input: {
   const { callId, text } = input;
   const preview = previewOf(text, input.previewChars);
   return [
-    `${STORED_RESULT_MARK} Output too large: ${text.length} characters. The full output is stored under callId "${callId}".`,
+    `${STORED_RESULT_MARK}${TOO_LARGE}${text.length} characters. The full output is stored under callId "${callId}".`,
     `Preview (first ${preview.length} characters):`,
     preview,
     '[end of preview]',

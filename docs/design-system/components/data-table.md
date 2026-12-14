@@ -76,7 +76,8 @@ anya@corp.example
 ## Used In
 
 - [docs/features/enterprise-access/uxrd.md](../../features/enterprise-access/uxrd.md) — разделы панели администратора, «Мой доступ».
-- [docs/features/self-learning/uxrd.md](../../features/self-learning/uxrd.md) — память агента и «Моя память» (ME-01, ME-02), цифры версий и задачи в результате обучения (TR-02).
+- [docs/features/self-learning/uxrd.md](../../features/self-learning/uxrd.md) — память агента и «Моя память» (ME-01, ME-02).
+- [docs/features/trainer-optimizer/uxrd.md](../../features/trainer-optimizer/uxrd.md) — цифры попытки и таблица баллов задачи (OP-04).
 - [docs/features/model-providers/uxrd.md](../../features/model-providers/uxrd.md) — провайдеры моделей с итогом проверки подключения (MP-02, MP-07), каталог моделей (MP-03).
 - [docs/features/schedules-search-memory/uxrd.md](../../features/schedules-search-memory/uxrd.md) — список расписаний и история срабатываний (SH-04, SH-06); удалённые агентом записи памяти (MH-01).
 - [docs/features/chat-scheduling/uxrd.md](../../features/chat-scheduling/uxrd.md) — список «Расписания» в две строки с «Подробнее» (SP-03).
@@ -87,3 +88,4 @@ anya@corp.example
 ## Update History
 
 - 2026-12-12 — текст строк по ролям UI и Mono без размеров; вторая строка Caption добавляет 18 px.
+- 2026-12-13 — Used In: у self-learning — только память; цифры попытки и таблица баллов — trainer-optimizer OP-04.

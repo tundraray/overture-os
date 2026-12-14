@@ -96,6 +96,10 @@
       "trainingRunning": "{action, select, retry {Couldn't retry} other {Couldn't send}}: training “{name}” is in progress — continue after it.",
       "testRunRunning": "{action, select, retry {Couldn't retry} other {Couldn't send}}: check “<link>{title}</link>” is already running — wait for its result or stop it.",
       "agentDeleted": "Couldn't send: the agent was deleted."
+    },
+    "skillUnavailable": {
+      "unavailable": "Could not activate: the skill “{name}” is not available for this agent",
+      "name_taken": "Could not activate: the skill name “{name}” is already taken"
     }
   },
   "fork": {
@@ -289,6 +293,10 @@
       "runningAgentsPerUser": "Enter a whole number: 0 or more",
       "maxFileMb": "Enter a whole number from 1 to {maxFileMbMax}",
       "trainingCapUsd": "Enter a sum from $0.1 to $100",
+      "trainingAttempts": "Enter a whole number from {attemptsMin} to {attemptsMax}",
+      "trainingPastTasks": "Enter a whole number from {pastTasksMin} to {pastTasksMax}",
+      "trainingPastTasksTooFew": "At least {pastTasksMin}: fewer tasks give a judgement you cannot trust",
+      "qualityScore": "Enter a number from {qualityMin} to {qualityMax}",
       "toolResultStoreFromChars": "Enter a whole number from {storeFromMin} to {storeFromMax}",
       "toolResultPreviewChars": "Enter a whole number from {previewMin} to {previewMax}",
       "toolResultReadMaxTokens": "Enter a whole number from {readMaxMin} to {readMaxMax}",

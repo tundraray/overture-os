@@ -897,8 +897,8 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         capUsd: number;
       }) =>
         harness.pool.query(
-          `INSERT INTO app.trainings (id, cap_usd, comparisons, description)
-           VALUES ($1, $2, '[]'::jsonb, $3)
+          `INSERT INTO app.trainings (id, cap_usd, description)
+           VALUES ($1, $2, $3)
            ON CONFLICT (id) DO UPDATE SET cap_usd = EXCLUDED.cap_usd, description = EXCLUDED.description`,
           [threadId, training.capUsd, training.description],
         );

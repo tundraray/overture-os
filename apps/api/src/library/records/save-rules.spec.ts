@@ -1,4 +1,10 @@
-import type { AgentContent, RecordBody } from '@overture-os/contracts';
+import type {
+  AgentContent,
+  RecordBody,
+  RecordPin,
+} from '@overture-os/contracts';
+import type { SaveBody } from '../library.types';
+import { pinnedContent } from './record-content';
 import {
   decideDelete,
   decideSave,
@@ -11,20 +17,35 @@ const HAIKU = 'anthropic/haiku';
 const SONNET = 'anthropic/sonnet';
 const AGENT_SEEN = '00000000-0000-4000-8000-000000000001';
 const AGENT_HIDDEN = '00000000-0000-4000-8000-000000000002';
+const SKILL_SEEN = '00000000-0000-4000-8000-000000000011';
+const SKILL_HIDDEN = '00000000-0000-4000-8000-000000000012';
+const V1 = '00000000-0000-4000-8000-000000000101';
+const V2 = '00000000-0000-4000-8000-000000000102';
+const V3 = '00000000-0000-4000-8000-000000000103';
 
-function agent(fields: Partial<AgentContent> = {}): RecordBody {
+/** A body without skills: the rule takes it both as the one sent and as the stored one before the save. */
+type Body = SaveBody & RecordBody;
+
+type AgentFields = Omit<AgentContent, 'skills'>;
+
+function agentFields(fields: Partial<AgentFields> = {}): AgentFields {
   return {
+    prompt: 'Review the payments',
+    servers: ['sentry'],
+    model: HAIKU,
+    maxTurns: 20,
+    agents: [],
+    tools: [],
+    ...fields,
+  };
+}
+
+function agent(fields: Partial<AgentFields> = {}): Body {
+  return {
+    name: 'payment review',
+    description: 'Reviews the payments',
     kind: 'agent',
-    content: {
-      prompt: 'Review the payments',
-      servers: ['sentry'],
-      model: HAIKU,
-      maxTurns: 20,
-      agents: [],
-      tools: [],
-      skills: [],
-      ...fields,
-    },
+    content: { ...agentFields(fields), skills: [] },
   };
 }
 
@@ -33,8 +54,10 @@ function deepAgent(
   subagentServers: string[][],
   subagentModel: string,
   selfLearning = false,
-): RecordBody {
+): Body {
   return {
+    name: 'payment review',
+    description: 'Gathers the answer',
     kind: 'deep_agent',
     content: {
       prompt: 'Gather the answer as a team',
@@ -65,15 +88,30 @@ const user: SaveChoices = {
   usableServers: ['sentry'],
   allowedModels: [HAIKU],
   visibleAgentIds: [AGENT_SEEN],
-  visibleSkillIds: [],
+  attachableSkills: [{ recordId: SKILL_SEEN, versionId: V2 }],
 };
 const admin: SaveChoices = {
   scope: 'system',
   registryServers: ['sentry', 'gmail', 'jira'],
   catalogueModels: [HAIKU, SONNET],
   visibleAgentIds: [AGENT_SEEN],
-  visibleSkillIds: [],
+  attachableSkills: [],
 };
+
+/** An agent's body choosing these skills by record id. */
+function withSkills(skills: string[]): SaveBody {
+  return {
+    name: 'payment review',
+    description: 'Reviews the payments',
+    kind: 'agent',
+    content: { ...agentFields(), skills },
+  };
+}
+
+/** An agent as stored, pinning these pairs. */
+function pinning(skills: RecordPin[]): RecordBody {
+  return { kind: 'agent', content: { ...agentFields(), skills } };
+}
 
 function save(fields: Partial<SaveInput>): SaveInput {
   return {
@@ -225,6 +263,23 @@ describe('save rule: names unique per owner and against system records, only add
       expected: refused('agent_not_visible', 'agents', [AGENT_HIDDEN]),
     },
     {
+      name: 'an added skill the author may not attach',
+      input: save({ body: withSkills([SKILL_SEEN, SKILL_HIDDEN]) }),
+      expected: refused('skill_not_visible', 'skills', [SKILL_HIDDEN]),
+    },
+    {
+      name: 'a skill kept from before is not checked',
+      input: save({
+        body: withSkills([SKILL_HIDDEN]),
+        previous: {
+          name: 'payment review',
+          body: pinning([{ recordId: SKILL_HIDDEN, versionId: V1 }]),
+          builtinKey: null,
+        },
+      }),
+      expected: allowed,
+    },
+    {
       name: 'an agent kept from before is not checked',
       input: save({
         body: agent({ agents: [AGENT_HIDDEN] }),
@@ -298,5 +353,62 @@ describe('delete rule: a default agent is never deleted, any other agent is', ()
     { builtinKey: null, expected: { kind: 'allowed' } },
   ])('key $builtinKey', ({ builtinKey, expected }) => {
     expect(decideDelete({ builtinKey })).toEqual(expected);
+  });
+});
+
+// Every save by a person pins each chosen skill to the version its author may attach it in now; a skill he no longer
+// sees keeps its pair from the previous version. The copy and the chat save take the same path.
+// Catches: a save that takes a version from elsewhere than the attach rule (a kept, still visible skill left on its
+// old version, a plugin's record pinned to a row of the lead's list), or that loses the previous pair of a skill the
+// author lost.
+describe('save pins: the attachable version for each chosen skill, the previous pair for one the author no longer sees', () => {
+  it.each<{
+    name: string;
+    skills: string[];
+    attachable: RecordPin[];
+    previous: RecordPin[] | null;
+    expected: RecordPin[];
+  }>([
+    {
+      name: 'an added skill: the version the rule gives',
+      skills: [SKILL_SEEN],
+      attachable: [{ recordId: SKILL_SEEN, versionId: V2 }],
+      previous: null,
+      expected: [{ recordId: SKILL_SEEN, versionId: V2 }],
+    },
+    {
+      name: 'a kept skill still attachable moves to the version the rule gives, in the order of the body',
+      skills: [SKILL_HIDDEN, SKILL_SEEN],
+      attachable: [{ recordId: SKILL_SEEN, versionId: V2 }],
+      previous: [
+        { recordId: SKILL_SEEN, versionId: V1 },
+        { recordId: SKILL_HIDDEN, versionId: V3 },
+      ],
+      expected: [
+        { recordId: SKILL_HIDDEN, versionId: V3 },
+        { recordId: SKILL_SEEN, versionId: V2 },
+      ],
+    },
+    {
+      name: "a plugin's record: the active version the rule gives for the plugin's skill",
+      skills: [SKILL_SEEN],
+      attachable: [{ recordId: SKILL_SEEN, versionId: V3 }],
+      previous: [{ recordId: SKILL_SEEN, versionId: V1 }],
+      expected: [{ recordId: SKILL_SEEN, versionId: V3 }],
+    },
+    {
+      name: 'a skill dropped from the body leaves the version',
+      skills: [],
+      attachable: [{ recordId: SKILL_SEEN, versionId: V2 }],
+      previous: [{ recordId: SKILL_SEEN, versionId: V1 }],
+      expected: [],
+    },
+  ])('$name', ({ skills, attachable, previous, expected }) => {
+    const content = pinnedContent(
+      withSkills(skills),
+      attachable,
+      previous === null ? null : pinning(previous),
+    );
+    expect(content).toEqual(expect.objectContaining({ skills: expected }));
   });
 });

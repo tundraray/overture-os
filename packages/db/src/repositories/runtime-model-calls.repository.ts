@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { runtimeModelCalls, runtimeTasks } from '../schema';
 
@@ -15,6 +15,17 @@ export type NewRuntimeModelCallRow = Pick<
   | 'costUsd'
   | 'calledAt'
 >;
+
+/** A call of a task as a run's profile reads it; `inputTokens` already holds the cache tokens. */
+export type ModelCallRow = Pick<
+  typeof runtimeModelCalls.$inferSelect,
+  | 'model'
+  | 'inputTokens'
+  | 'outputTokens'
+  | 'cacheReadTokens'
+  | 'cacheWriteTokens'
+  | 'costUsd'
+> & { readonly taskId: string };
 
 /** Calls with `called_at` in `[from, to)`. */
 export interface CalledWindow {
@@ -76,6 +87,49 @@ export class RuntimeModelCallsRepository {
       )
       .where(eq(runtimeTasks.rootId, rootId));
     return row!.costUsd;
+  }
+
+  /** The calls of the given tasks in call order: their model, tokens and cost. */
+  listTasks(taskIds: readonly string[]): Promise<ModelCallRow[]> {
+    if (taskIds.length === 0) return Promise.resolve([]);
+    return this.db.client
+      .select({
+        taskId: sql<string>`${runtimeModelCalls.taskId}`,
+        model: runtimeModelCalls.model,
+        inputTokens: runtimeModelCalls.inputTokens,
+        outputTokens: runtimeModelCalls.outputTokens,
+        cacheReadTokens: runtimeModelCalls.cacheReadTokens,
+        cacheWriteTokens: runtimeModelCalls.cacheWriteTokens,
+        costUsd: runtimeModelCalls.costUsd,
+      })
+      .from(runtimeModelCalls)
+      .where(inArray(runtimeModelCalls.taskId, [...taskIds]))
+      .orderBy(asc(runtimeModelCalls.calledAt));
+  }
+
+  /** Cost of the calls of each run with the subtree of its subagents; a run with no call is absent. */
+  async sumRuns(
+    runIds: readonly string[],
+  ): Promise<{ runId: string; costUsd: string }[]> {
+    if (runIds.length === 0) return [];
+    const ids = sql.join(
+      runIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    );
+    const result = await this.db.client.execute<{
+      runId: string;
+      costUsd: string;
+    }>(sql`
+      with recursive tree (task_id, run_id) as (
+        select task_id, task_id from ${runtimeTasks} where task_id in (${ids})
+        union all
+        select child.task_id, tree.run_id
+        from ${runtimeTasks} child join tree on child.parent_id = tree.task_id
+      )
+      select tree.run_id as "runId", sum(${runtimeModelCalls.costUsd})::text as "costUsd"
+      from tree join ${runtimeModelCalls} on ${runtimeModelCalls.taskId} = tree.task_id
+      group by tree.run_id`);
+    return result.rows;
   }
 
   /** Cost of the calls of the given tasks; none gives zero. */

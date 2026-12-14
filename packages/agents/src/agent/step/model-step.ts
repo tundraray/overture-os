@@ -206,9 +206,9 @@ export async function runModelStep(
     return { outcome: 'continue' };
   }
   // The turn's tools with the scripts of the skills the step loaded (plugins design-skills.md, KD-4, KD-5): the
-  // versions the step's list names, read once for the block and the scripts' tools, never kept.
+  // versions the pairs pin, read once for the block and the scripts' tools, never kept.
   const step = await stepToolsOf(agent, ctx, turn, view);
-  const skills = preloadBlock(ctx, definition.skills, step.skills.preloaded);
+  const skills = preloadBlock(ctx, definition.skills, step.skills);
   // Memory is live data read beside the version on every step (design-memory.md KD-3); a failed read fails the step.
   const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
   // The two instructions are live data too (agent-guidance KD-4): a change reaches the next step.

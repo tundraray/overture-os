@@ -24,9 +24,14 @@ import {
   FormError,
 } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ScriptToggle } from '@/components/script-toggle';
+import { CodeLines, DisclosureButton } from '@/components/script-toggle';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { describeApiError } from '@/lib/api/api-request';
 import {
@@ -35,16 +40,97 @@ import {
 } from '@/features/library/library-errors';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
-import { ScriptHead } from './agent-script-change';
+import { ScriptHead, schemaText, scriptParts } from './agent-script-change';
+import { scriptSchemaReason } from './script-schema-reason';
 
 /** The fields a form error can name; class and owner are chosen, never typed. */
-const TYPED_FIELDS = ['name', 'description', 'input', 'code'] as const;
+const TYPED_FIELDS = [
+  'name',
+  'description',
+  'code',
+  'inputFields',
+  'outputFields',
+] as const;
 type TypedField = (typeof TYPED_FIELDS)[number];
+type SchemaField = Extract<TypedField, 'inputFields' | 'outputFields'>;
+type FieldErrors = Partial<Record<TypedField, string>>;
+
+/** A schema field's text parsed as JSON, or `null` when it is not JSON; an empty result schema is no schema. */
+function parseSchema(
+  text: string,
+  optional: boolean,
+): { value: unknown } | null {
+  if (optional && text.trim() === '') return { value: null };
+  try {
+    return { value: JSON.parse(text) as unknown };
+  } catch {
+    // Not JSON is the author's mistake, shown under the field.
+    return null;
+  }
+}
+
+/** A multiline Mono field of the script form: code and the two schemas (agent-script.md, parts 9 and 12). */
+function MonoArea({
+  id,
+  label,
+  hint,
+  lines,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  /** The least height, in lines. */
+  lines: 6 | 12;
+  value: string;
+  error: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  const describedBy = [hint === undefined ? null : `${id}-hint`, `${id}-error`]
+    .filter((part) => part !== null)
+    .join(' ');
+  return (
+    <Field data-invalid={error !== undefined} className="gap-1.5">
+      <FieldLabel htmlFor={id} className="text-ui text-foreground font-medium">
+        {label}
+      </FieldLabel>
+      <Textarea
+        id={id}
+        spellCheck={false}
+        autoComplete="off"
+        value={value}
+        aria-invalid={error !== undefined}
+        aria-describedby={describedBy}
+        onChange={(event) => onChange(event.target.value)}
+        className={cn(
+          'font-mono text-code',
+          lines === 12
+            ? 'min-h-[calc(12*22px+18px)]'
+            : 'min-h-[calc(6*22px+18px)]',
+        )}
+      />
+      {hint !== undefined && (
+        <FieldDescription
+          id={`${id}-hint`}
+          className={cn(CAPTION, 'text-muted-foreground')}
+        >
+          {hint}
+        </FieldDescription>
+      )}
+      <FieldError id={`${id}-error`} className={CAPTION}>
+        {error}
+      </FieldError>
+    </Field>
+  );
+}
 
 const BLANK: Script = {
   name: '',
   description: '',
-  input: '',
+  inputFields: [],
+  outputFields: null,
   code: '',
   class: 'read',
   owner: null,
@@ -61,17 +147,41 @@ function ScriptView({
   inSkill?: boolean;
 }) {
   const t = useTranslations('library.scripts');
+  const [open, setOpen] = useState(false);
+  const blocksId = useId();
   return (
     <article aria-label={script.name} className="flex flex-col gap-1 py-3">
       <ScriptHead script={script} inSkill={inSkill} />
       {/* Narrower than 768 px the actions go under the code, which keeps the whole width. */}
       <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-        <dl className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-          <dt className={cn(CAPTION, 'text-muted-foreground pt-1')}>
-            {t('fields.code')}
-          </dt>
-          <ScriptToggle script={script.code} density="ui" />
-        </dl>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <DisclosureButton
+            open={open}
+            controls={blocksId}
+            onToggle={() => setOpen((value) => !value)}
+          >
+            {t(open ? 'hideSchemas' : 'showSchemas')}
+          </DisclosureButton>
+          {open && (
+            <div id={blocksId} className="flex flex-col gap-2">
+              {scriptParts(script).map(
+                ({ part, text }) =>
+                  text !== null && (
+                    <div key={part} className="flex min-w-0 flex-col gap-1">
+                      <p className={cn(CAPTION, 'text-muted-foreground')}>
+                        {t(`fields.${part}`)}
+                      </p>
+                      <CodeLines
+                        text={text}
+                        label={t(`fields.${part}`)}
+                        density="ui"
+                      />
+                    </div>
+                  ),
+              )}
+            </div>
+          )}
+        </div>
         {actions}
       </div>
     </article>
@@ -104,6 +214,7 @@ function ScriptForm({
   onReread,
 }: ScriptFormProps) {
   const t = useTranslations('library.scripts');
+  const tLibrary = useTranslations('library');
   const tSkill = useTranslations('library.skillFields');
   const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
@@ -111,7 +222,12 @@ function ScriptForm({
   const inSkill = subagents === null;
   const formRef = useRef<HTMLDivElement>(null);
   const [values, setValues] = useState(initial);
-  const [errors, setErrors] = useState<Partial<Record<TypedField, string>>>({});
+  const [schemas, setSchemas] = useState<Record<SchemaField, string>>({
+    inputFields: schemaText(initial.inputFields),
+    outputFields:
+      initial.outputFields === null ? '' : schemaText(initial.outputFields),
+  });
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [refusal, setRefusal] = useState<LibraryErrorText | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -128,29 +244,62 @@ function ScriptForm({
     setValues((current) => ({ ...current, [key]: value }));
   const fieldError = (key: TypedField) => errors[key];
 
-  function check(): Partial<Record<TypedField, string>> {
-    const found: Partial<Record<TypedField, string>> = {};
-    for (const issue of ScriptSchema.safeParse(values).error?.issues ?? []) {
+  const schemaError = (field: SchemaField, reason: string): string =>
+    t(`errors.${field}`, { reason });
+
+  /** The script the form holds, or the errors that keep it from the request. */
+  function check(): { script: Script } | { errors: FieldErrors } {
+    const found: FieldErrors = {};
+    const input = parseSchema(schemas.inputFields, false);
+    const output = parseSchema(schemas.outputFields, true);
+    if (input === null)
+      found.inputFields = schemaError('inputFields', t('errors.notJson'));
+    if (output === null)
+      found.outputFields = schemaError('outputFields', t('errors.notJson'));
+    const parsed = ScriptSchema.safeParse({
+      ...values,
+      inputFields: input === null ? [] : input.value,
+      outputFields: output === null ? null : output.value,
+    });
+    const issues = parsed.error?.issues ?? [];
+    for (const issue of issues) {
       const key = TYPED_FIELDS.find((field) => field === issue.path[0]);
-      if (key !== undefined) found[key] ??= t(`errors.${key}`);
+      if (key !== undefined && key !== 'inputFields' && key !== 'outputFields')
+        found[key] ??= t(`errors.${key}`);
+    }
+    for (const [key, parsedSchema] of [
+      ['inputFields', input],
+      ['outputFields', output],
+    ] as const) {
+      const fieldIssues = issues.filter((issue) => issue.path[0] === key);
+      if (fieldIssues.length > 0)
+        found[key] ??= schemaError(
+          key,
+          scriptSchemaReason(tLibrary, fieldIssues, parsedSchema?.value),
+        );
     }
     const name = values.name.toLowerCase();
     if (otherNames.some((other) => other.toLowerCase() === name))
       found.name ??= inSkill
         ? tSkill('scriptNameTaken')
         : t('errors.nameTaken');
-    return found;
+    return parsed.success && Object.keys(found).length === 0
+      ? { script: parsed.data }
+      : { errors: found };
   }
 
   async function submit() {
     if (saving) return;
     setRefusal(null);
-    const found = check();
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const checked = check();
+    if ('errors' in checked) {
+      setErrors(checked.errors);
+      return;
+    }
+    setErrors({});
     setSaving(true);
     try {
-      await onSave(values);
+      await onSave(checked.script);
     } catch (error) {
       // `recordAction` has logged the refusal.
       setRefusal(describeLibraryError(tErrors, error, { where: 'script' }));
@@ -203,12 +352,27 @@ function ScriptForm({
           error={fieldError('description')}
           onChange={(value) => set('description', value)}
         />
-        <AdminTextField
+        <MonoArea
           id={`${id}-input`}
-          label={t('fields.input')}
-          value={values.input}
-          error={fieldError('input')}
-          onChange={(value) => set('input', value)}
+          label={t('fields.inputSchema')}
+          hint={t('fields.inputSchemaHint')}
+          lines={6}
+          value={schemas.inputFields}
+          error={fieldError('inputFields')}
+          onChange={(value) =>
+            setSchemas((current) => ({ ...current, inputFields: value }))
+          }
+        />
+        <MonoArea
+          id={`${id}-output`}
+          label={t('fields.outputSchema')}
+          hint={t('fields.outputSchemaHint')}
+          lines={6}
+          value={schemas.outputFields}
+          error={fieldError('outputFields')}
+          onChange={(value) =>
+            setSchemas((current) => ({ ...current, outputFields: value }))
+          }
         />
         {subagents !== null && (
           <AdminSelectField
@@ -238,27 +402,14 @@ function ScriptForm({
           ]}
           onChange={(value) => set('class', value)}
         />
-        <Field data-invalid={errors.code !== undefined} className="gap-1.5">
-          <FieldLabel
-            htmlFor={`${id}-code`}
-            className="text-ui text-foreground font-medium"
-          >
-            {t('fields.code')}
-          </FieldLabel>
-          <Textarea
-            id={`${id}-code`}
-            spellCheck={false}
-            autoComplete="off"
-            value={values.code}
-            aria-invalid={errors.code !== undefined}
-            aria-describedby={`${id}-code-error`}
-            onChange={(event) => set('code', event.target.value)}
-            className="min-h-[calc(12*22px+18px)] font-mono text-code"
-          />
-          <FieldError id={`${id}-code-error`} className={CAPTION}>
-            {errors.code}
-          </FieldError>
-        </Field>
+        <MonoArea
+          id={`${id}-code`}
+          label={t('fields.code')}
+          lines={12}
+          value={values.code}
+          error={fieldError('code')}
+          onChange={(value) => set('code', value)}
+        />
       </fieldset>
       {refusal !== null && (
         <FormError>
@@ -478,13 +629,15 @@ const asScript = (script: SkillScript): Script => ({ ...script, owner: null });
 const asSkillScript = ({
   name,
   description,
-  input,
+  inputFields,
+  outputFields,
   code,
   class: scriptClass,
 }: Script): SkillScript => ({
   name,
   description,
-  input,
+  inputFields,
+  outputFields,
   code,
   class: scriptClass,
 });

@@ -1,5 +1,6 @@
 import {
   cutText,
+  fullChars,
   linesOf,
   pageOf,
   previewOf,
@@ -55,6 +56,22 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
         'This is an MCP result: for a summary or an analysis, read the whole content in sequential parts; if you did not, say which part you read.',
       ].join('\n'),
     );
+  });
+
+  // Catches: the profile's result size read as the wrapper's length instead of the stored result's.
+  it.each([
+    [
+      'a wrapper names the stored length',
+      wrapperText({
+        callId: 'call-7',
+        text: 'first line\nsecond line\nthird line',
+        previewChars: 25,
+      }),
+      33,
+    ],
+    ['a plain result is its own length', 'abcde', 5],
+  ])('full length: %s', (_case, text, expected) => {
+    expect(fullChars(text)).toBe(expected);
   });
 
   it.each([

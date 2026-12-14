@@ -253,6 +253,31 @@ describe('content is refused with the path and the rule', () => {
         message: 'part names repeat',
       },
     },
+    // A script's call is checked field by field, so two fields of one name would be one.
+    {
+      label: 'script input field name repeated in another case',
+      schema: SkillContentSchema,
+      content: {
+        text: 'The instruction.',
+        scripts: [
+          {
+            name: 'collect',
+            description: 'Collect the logs.',
+            inputFields: [
+              { name: 'customer', description: 'Who.', type: 'string' },
+              { name: 'Customer', description: 'Who.', type: 'string' },
+            ],
+            code: 'return input.customer;',
+            class: 'read',
+          },
+        ],
+      },
+      issue: {
+        path: ['scripts', 0, 'inputFields', 1, 'name'],
+        code: 'custom',
+        message: 'field names repeat',
+      },
+    },
   ])('$label', ({ schema, content, issue }) => {
     const result = schema.safeParse(content);
 
@@ -294,22 +319,23 @@ describe('the agent a name starts among agents of one name', () => {
   });
 });
 
-// agent-procedures AC-01.2/01.4: a stored definition must resolve only earlier results
-// and read-only scripts owned by the coordinator, and must use its actual team.
+// A stored definition must resolve only earlier results and read-only scripts owned by the coordinator
+// with a result schema, bind exactly the script's input fields, and use its actual team.
 describe('deep agent procedure references', () => {
-  const script = {
-    name: 'collect',
-    description: 'Collect the logs.',
-    input: 'customer',
-    code: 'return { logs: input.customer };',
-    class: 'read',
-    owner: null,
-  };
   const field = (name: string) => ({
     name,
     description: name,
     type: 'string',
   });
+  const script = {
+    name: 'collect',
+    description: 'Collect the logs.',
+    inputFields: [field('customer')],
+    outputFields: [field('logs')],
+    code: 'return { logs: input.customer };',
+    class: 'read',
+    owner: null,
+  };
   const inputRef = { kind: 'input', field: 'customer' };
   const logsRef = { kind: 'operation', operationId: 'collect', field: 'logs' };
   const collect = {
@@ -317,7 +343,6 @@ describe('deep agent procedure references', () => {
     kind: 'script',
     script: 'collect',
     inputs: [{ name: 'customer', from: inputRef }],
-    outputs: [field('logs')],
   };
   const analyze = {
     id: 'analyze',
@@ -367,6 +392,40 @@ describe('deep agent procedure references', () => {
       label: 'script of another agent',
       content: { ...valid, scripts: [{ ...script, owner: 'Analyst' }] },
       path: ['procedures', 0, 'operations', 0, 'script'],
+    },
+    {
+      label: 'script without result fields',
+      content: { ...valid, scripts: [{ ...script, outputFields: null }] },
+      path: ['procedures', 0, 'operations', 0, 'script'],
+    },
+    {
+      label: 'missing input binding',
+      content: {
+        ...valid,
+        procedures: [
+          { ...procedure, operations: [{ ...collect, inputs: [] }, analyze] },
+        ],
+      },
+      path: ['procedures', 0, 'operations', 0, 'inputs'],
+    },
+    {
+      label: 'extra input binding',
+      content: {
+        ...valid,
+        procedures: [
+          {
+            ...procedure,
+            operations: [
+              {
+                ...collect,
+                inputs: [...collect.inputs, { name: 'region', from: inputRef }],
+              },
+              analyze,
+            ],
+          },
+        ],
+      },
+      path: ['procedures', 0, 'operations', 0, 'inputs'],
     },
     {
       label: 'unknown subagent',

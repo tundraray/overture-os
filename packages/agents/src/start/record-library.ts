@@ -4,6 +4,7 @@ import type {
   RecordAuthor,
   RecordBody,
   RecordKind,
+  RecordPin,
   SkillVersion,
   StartableKind,
 } from '@overture-os/contracts';
@@ -27,12 +28,20 @@ export type RecordHeader = {
   offerInChat: boolean;
 };
 
+/**
+ * A skill the viewer may preload into an agent by the editor's rule, with the id of the version a new pair
+ * would pin: a row of his list, or, for a plugin's agent, the active version of the plugin's or a built-in skill.
+ */
+export type AttachableSkill = {
+  recordId: string;
+  name: string;
+  versionId: string;
+};
+
 /** Answer of `resolve`: the header and the content of its active version. */
 export type ResolvedRecord = Omit<RecordHeader, 'kind'> & RecordBody;
 /** A resolved record that starts: an agent or a deep agent, never a skill. */
 export type ResolvedAgent = Extract<ResolvedRecord, { kind: StartableKind }>;
-/** A resolved skill: its header and the text of its active version (agent-guidance KD-6). */
-export type ResolvedSkill = Extract<ResolvedRecord, { kind: 'skill' }>;
 
 /**
  * The catalogue of agents and deep agents as the runtime sees it (data-model design-agents.md, the
@@ -51,9 +60,14 @@ export interface RecordLibrary {
   resolveBuiltin(builtinKey: BuiltinKey): Promise<ResolvedAgent>;
   /**
    * The skill versions with these ids, in the order of `versionIds`, in one read without a visibility check:
-   * the ids come from the viewer's list (plugins design-skills.md, KD-2). An id of another kind gives nothing.
+   * the caller checks the pairs against its own list. An id of another kind gives nothing.
    */
   skills(versionIds: readonly string[]): Promise<SkillVersion[]>;
+  /** The skills the viewer may preload into this agent: the same answer the editor's save refuses by. */
+  attachableSkills(
+    viewerId: string,
+    agentId: string,
+  ): Promise<AttachableSkill[]>;
   /** Headers of every agent the viewer sees, by name, agents of one name earliest created first. */
   listVisible(viewerId: string): Promise<RecordHeader[]>;
   /**
@@ -63,31 +77,53 @@ export interface RecordLibrary {
   version(versionId: string): Promise<AgentVersion>;
 }
 
+/** A pair a reader left out: its version is gone (`missing`), or its record is not the reader's to see. */
+export type SkippedPin = RecordPin & {
+  readonly reason: 'missing' | 'not_listed';
+};
+
+/** The skills a reader loads by pairs: those kept, in the order of the pairs, and the pairs left out. */
+export interface PinnedSkills {
+  readonly kept: readonly SkillVersion[];
+  readonly skipped: readonly SkippedPin[];
+}
+
 /**
- * The skills of `skillIds` the viewer's list (`headers`, his `listVisible`) holds, in the order of `skillIds`,
- * each with the content of the version its header names, read in one `skills` call (plugins design-skills.md,
- * KD-1, KD-2): a skill missing from the list is left out.
+ * Whether the owner may read a pinned skill: his list (`headers`, his `listVisible`) holds it, or its record is his
+ * draft — no list holds a draft.
  */
-export async function listedSkills(
+export function ownerReads(
+  headers: readonly RecordHeader[],
+  ownerId: string,
+): (skill: Pick<SkillVersion, 'recordId' | 'draft' | 'ownerId'>) => boolean {
+  const listed = new Set(
+    headers.flatMap((header) => (header.kind === 'skill' ? [header.id] : [])),
+  );
+  return (skill) =>
+    listed.has(skill.recordId) || (skill.draft && skill.ownerId === ownerId);
+}
+
+/**
+ * The versions the pairs name, read in one `skills` call: a pair stays while the owner reads its skill
+ * (`ownerReads`). Every other pair, and one whose version is gone, is left out.
+ */
+export async function pinnedSkills(
   library: Pick<RecordLibrary, 'skills'>,
   headers: readonly RecordHeader[],
-  skillIds: readonly string[],
-): Promise<ResolvedSkill[]> {
-  if (skillIds.length === 0) return [];
-  const listed = skillIds.flatMap(
-    (id) =>
-      headers.find((header) => header.id === id && header.kind === 'skill') ??
-      [],
-  );
-  const versions = await library.skills(
-    listed.map((header) => header.versionId),
-  );
-  return listed.flatMap((header) => {
-    const version = versions.find(
-      (candidate) => candidate.id === header.versionId,
-    );
-    return version === undefined
-      ? []
-      : [{ ...header, kind: 'skill' as const, content: version.content }];
-  });
+  pins: readonly RecordPin[],
+  ownerId: string,
+): Promise<PinnedSkills> {
+  if (pins.length === 0) return { kept: [], skipped: [] };
+  const versions = await library.skills(pins.map((pin) => pin.versionId));
+  const kept = versions.filter(ownerReads(headers, ownerId));
+  const keptIds = new Set(kept.map((version) => version.id));
+  const foundIds = new Set(versions.map((version) => version.id));
+  return {
+    kept,
+    skipped: pins.flatMap((pin) => {
+      if (keptIds.has(pin.versionId)) return [];
+      const reason = foundIds.has(pin.versionId) ? 'not_listed' : 'missing';
+      return [{ ...pin, reason }];
+    }),
+  };
 }

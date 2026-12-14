@@ -61,7 +61,8 @@ const CREATE_NOTE = `mcp__${BACKOFFICE_SERVER}__create_incident_note`;
 const LOOKUP: Script = {
   name: 'lookup',
   description: 'Reads the order and its trace',
-  input: 'orderId',
+  inputFields: [{ name: 'orderId', description: 'The order', type: 'string' }],
+  outputFields: null,
   code: [
     `await callTool(${JSON.stringify(GET_ORDER)}, { orderId: input.orderId });`,
     `try { await callTool(${JSON.stringify(GET_TRACE)}, { traceId: "b1".repeat(16) }); return "order read; trace sent"; }`,
@@ -75,7 +76,8 @@ const LOOKUP: Script = {
 const NOTE: Script = {
   name: 'note',
   description: 'Writes the incident note of the order',
-  input: '',
+  inputFields: [],
+  outputFields: null,
   code: `await callTool(${JSON.stringify(CREATE_NOTE)}, { orderId: "ord-0000a001", text: "from a script" }); return "noted";`,
   class: 'write',
   owner: null,

@@ -12,6 +12,7 @@ function test(...verdicts: (TestVerdict | null)[]): TestRunTest {
       verdict,
       reason: null,
       judgeRunId: null,
+      assessment: null,
     })),
   };
 }

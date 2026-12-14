@@ -5,6 +5,7 @@ import {
   LIBRARY_RECORD_CONFIRMATION,
   type Confirmation,
   type LibraryRecordCard,
+  pinnedRecordIds,
 } from '@overture-os/contracts';
 import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel } from '@/features/library/record-label';
@@ -40,7 +41,10 @@ function definitionOf(
           name: text.name,
           description: text.description,
           kind: 'agent',
-          content: text.content,
+          content: {
+            ...text.content,
+            skills: pinnedRecordIds(text.content.skills),
+          },
         };
   }
   const text = card[side];
@@ -50,7 +54,10 @@ function definitionOf(
         name: text.name,
         description: text.description,
         kind: 'deep_agent',
-        content: text.content,
+        content: {
+          ...text.content,
+          skills: pinnedRecordIds(text.content.skills),
+        },
       };
 }
 

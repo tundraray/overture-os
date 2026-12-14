@@ -1,10 +1,10 @@
 import {
-  type Comparison,
+  type AttemptPair,
+  type BaseReplay,
   type TaskStatus,
   TaskStatusSchema,
   type TestRunTest,
 } from '@overture-os/contracts';
-import { isFinished } from '@overture-os/runtime';
 
 /** The statuses of a round's runs by their ids; a run missing here is left as it is. */
 export type RunStatuses = ReadonlyMap<string, TaskStatus>;
@@ -12,30 +12,39 @@ export type RunStatuses = ReadonlyMap<string, TaskStatus>;
 const { stopped } = TaskStatusSchema.enum;
 
 /**
- * The comparison list with every pair cut off by a stop reset to its start (trainer-continue design-server.md,
- * KD-3): a pair without a verdict whose two replays have finished and one of them `stopped` loses both replay ids,
- * so the step starts both again; a pair whose judge ended `stopped` loses its judge, so the step starts it again
- * (judge-agent KD-4). A decided pair and a pair with a replay still running stay as they are.
+ * The base's replays of a round with every replay a stop cut off reset to its start (trainer-continue
+ * design-server.md, KD-3): a replay that ended `stopped` loses its id, so the step starts it again. A running or
+ * finished replay and an excluded task stay as they are.
+ */
+export function withStoppedBaseReset(
+  baseReplays: readonly BaseReplay[],
+  statuses: RunStatuses,
+): BaseReplay[] {
+  return baseReplays.map((replay) =>
+    replay.replayId !== null && statuses.get(replay.replayId) === stopped
+      ? { ...replay, replayId: null }
+      : replay,
+  );
+}
+
+/**
+ * An attempt's pairs with every pair a stop cut off reset (KD-3): a pair not decided yet whose judge ended `stopped`
+ * loses its judge, so the step starts it again (judge-agent KD-4); one without a judge whose replay ended `stopped`
+ * loses its replay. A decided pair and a pair whose runs still run stay as they are.
  */
 export function withStoppedPairsReset(
-  comparisons: readonly Comparison[],
+  pairs: readonly AttemptPair[],
   statuses: RunStatuses,
-): Comparison[] {
-  return comparisons.map((comparison) => {
-    const { baseReplayId, proposedReplayId, verdict, judgeRunId } = comparison;
-    if (verdict !== null || baseReplayId === null || proposedReplayId === null)
-      return comparison;
-    if (judgeRunId !== null)
-      return statuses.get(judgeRunId) === stopped
-        ? { ...comparison, judgeRunId: null }
-        : comparison;
-    const ends = [statuses.get(baseReplayId), statuses.get(proposedReplayId)];
-    const cutOff =
-      ends.every((status) => status !== undefined && isFinished(status)) &&
-      ends.includes(stopped);
-    return cutOff
-      ? { ...comparison, baseReplayId: null, proposedReplayId: null }
-      : comparison;
+): AttemptPair[] {
+  return pairs.map((pair) => {
+    if (pair.base !== null && pair.attempt !== null) return pair;
+    if (pair.judgeRunId !== null)
+      return statuses.get(pair.judgeRunId) === stopped
+        ? { ...pair, judgeRunId: null }
+        : pair;
+    return pair.replayId !== null && statuses.get(pair.replayId) === stopped
+      ? { ...pair, replayId: null, base: null, attempt: null }
+      : pair;
   });
 }
 

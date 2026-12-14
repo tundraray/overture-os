@@ -1,25 +1,14 @@
 import type {
-  Comparison,
+  AssessedAttempt,
+  Attempt,
   ConversationTraining,
   TaskStatus,
   TestRunSummary,
   TrainerClosedReason,
   TrainingStatus,
 } from '@overture-os/contracts';
+import { trainingStatus } from '@overture-os/agents';
 import type { AgentRecordRow, TrainingRow } from '@overture-os/db';
-
-/** A training's or test run's state from its `trainer` task's status (design-training.md). */
-export function trainingStatus(root: TaskStatus): TrainingStatus {
-  switch (root) {
-    case 'completed':
-      return 'done';
-    case 'failed':
-    case 'stopped':
-      return root;
-    default:
-      return 'running';
-  }
-}
 
 /**
  * Who may train an agent and switch on its training's version (design-training.md, KD-8; plugins KD-7;
@@ -37,18 +26,45 @@ export function canTrain(
 }
 
 /**
- * The recommendation, computed on read (KD-7): for a `done` training with a proposed version — more wins than
- * losses; otherwise `null`, so a training stopped by hand or at the cap shows none.
+ * The attempt of a training's latest round its starter may switch on with the version `versionId` (pure-decision.md):
+ * none while the trainer works, for a version of no assessed attempt of the round, or once an attempt of the round is
+ * on.
  */
-export function recommendation(
-  status: TrainingStatus,
-  hasVersion: boolean,
-  comparisons: readonly Comparison[],
-): boolean | null {
-  if (status !== 'done' || !hasVersion) return null;
-  const count = (verdict: Comparison['verdict']) =>
-    comparisons.filter((comparison) => comparison.verdict === verdict).length;
-  return count('proposed_better') > count('base_better');
+export function activatableAttempt(facts: {
+  readonly status: TrainingStatus;
+  readonly round: number;
+  readonly attempts: readonly Attempt[];
+  readonly versionId: string;
+}): AssessedAttempt | undefined {
+  if (facts.status === 'running') return undefined;
+  const round = facts.attempts.filter(
+    (attempt) => attempt.round === facts.round,
+  );
+  if (round.some((attempt) => attempt.activatedAt !== null)) return undefined;
+  return round.find(
+    (attempt): attempt is AssessedAttempt =>
+      attempt.versionId === facts.versionId && attempt.outcome !== null,
+  );
+}
+
+/**
+ * What an activation does with one skill pair of the version (pure-decision.md): a draft record whose pinned
+ * version this training wrote is switched on at that version; any other record stays as it is when the starter may
+ * attach it to this agent, otherwise the activation is refused.
+ */
+export function pinActivation(facts: {
+  readonly trainingId: string;
+  /** The pinned version: the training that wrote it and whether its record has no active version. */
+  readonly skill: {
+    readonly trainingId: string | null;
+    readonly draft: boolean;
+  };
+  /** The record is among the skills the starter may attach to this agent. */
+  readonly attachable: boolean;
+}): 'activate' | 'keep' | 'unavailable' {
+  if (facts.skill.draft && facts.skill.trainingId === facts.trainingId)
+    return 'activate';
+  return facts.attachable ? 'keep' : 'unavailable';
 }
 
 /**

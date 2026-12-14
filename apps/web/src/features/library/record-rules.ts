@@ -1,9 +1,10 @@
 import {
   CHAT_BUILTIN_KEY,
   isTrainingBuiltin,
-  type AgentContent,
-  type DeepAgentContent,
+  type AgentBodyContent,
+  type DeepAgentBodyContent,
   nameWinner,
+  pinnedRecordIds,
   type RecordBody,
   type RecordDetail,
   type RecordAudience,
@@ -200,18 +201,25 @@ export function changedFieldLabel(
     : t(FIELD_LABEL[changed.field]);
 }
 
-/** A record's definition: the editor's agent, or either kind on a record card. */
+/**
+ * A record's definition: the editor's agent, or either kind on a record card. An agent's skills are record ids, as a
+ * save sends them; a read version's pairs become ids by `pinnedRecordIds`.
+ */
 export type RecordDefinition = {
   readonly name: string;
   readonly description: string;
-} & RecordBody;
+} & (
+  | { readonly kind: 'agent'; readonly content: AgentBodyContent }
+  | { readonly kind: 'deep_agent'; readonly content: DeepAgentBodyContent }
+  | Exclude<RecordBody, { kind: 'agent' | 'deep_agent' }>
+);
 
 /** An agent's definition as the editor's form holds it; a deep agent has no form (UXRD KD-1). */
 export type AgentDefinition = {
   readonly name: string;
   readonly description: string;
   readonly kind: 'agent';
-  readonly content: AgentContent;
+  readonly content: AgentBodyContent;
 };
 
 /**
@@ -242,7 +250,15 @@ export type EditorRecord = Extract<RecordDetail, { kind: 'agent' | 'skill' }>;
 export function definitionOf(record: EditorRecord): EditorDefinition {
   const { name, description } = record;
   return record.kind === 'agent'
-    ? { name, description, kind: 'agent', content: record.content }
+    ? {
+        name,
+        description,
+        kind: 'agent',
+        content: {
+          ...record.content,
+          skills: pinnedRecordIds(record.content.skills),
+        },
+      }
     : {
         name,
         description,
@@ -290,8 +306,8 @@ export function changedFields(
 }
 
 function agentChanges(
-  previous: AgentContent,
-  next: AgentContent,
+  previous: AgentBodyContent,
+  next: AgentBodyContent,
 ): ChangedField[] {
   return [
     ...scalarChanges([['prompt', previous.prompt === next.prompt]]),
@@ -321,8 +337,8 @@ const sameJson = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
 function deepAgentChanges(
-  previous: DeepAgentContent,
-  next: DeepAgentContent,
+  previous: DeepAgentBodyContent,
+  next: DeepAgentBodyContent,
 ): ChangedField[] {
   const before = new Map(
     previous.subagents.map((subagent) => [subagent.name, subagent]),

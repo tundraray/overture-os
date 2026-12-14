@@ -61,7 +61,7 @@ function copy(fields: Partial<CopyInput>): CopyInput {
     allowedModels: [ANYA_MODEL],
     defaultModel: PLATFORM_MODEL,
     visibleAgentIds: [AGENT_SEEN],
-    visibleSkillIds: [],
+    attachableSkills: [],
     language: 'en',
     ...fields,
   };

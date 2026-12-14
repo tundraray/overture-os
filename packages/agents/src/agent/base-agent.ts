@@ -390,6 +390,7 @@ export abstract class BaseAgent {
         payerId: this.payerId,
         attendance: this.attendanceOf(trainingId !== null),
         listed: [],
+        preloadedSkills: [],
       },
       declaration: {
         servers: definition.servers,
@@ -477,8 +478,8 @@ export abstract class BaseAgent {
   /**
    * Tools the agent's kind declares beyond its version's: `ask_user` (agent-guidance KD-1), `read_skill`, which a
    * turn keeps only while its list holds a skill (plugins design-skills.md, KD-3), and the file tools and `run_code`
-   * with the version's scripts (`FILES_AND_CODE`). Overridden by `ChatAgent`, `Trainer`, which has neither of the
-   * first two, and `MemoryReview`, which has none of them.
+   * with the version's scripts (`FILES_AND_CODE`). Overridden by `ChatAgent`, `Trainer`, which has no `ask_user`,
+   * and `MemoryReview`, which has none of them.
    */
   protected get kindTools(): readonly string[] {
     return [ASK_USER_TOOL, READ_SKILL_TOOL, ...FILES_AND_CODE];
@@ -661,7 +662,7 @@ export abstract class BaseAgent {
    * The declaration out of the owner's list (`listed`, his `listVisible`; plugins design-skills.md, KD-2): at a
    * turn's start it selects the turn's tools, on every step it describes them (`stepToolsOf`). `declaration` with the skill
    * catalogue of the list's skills through `chatListing` in `CHAT_LISTING_BUDGET`. A kind that declares no
-   * `read_skill` (the trainer) gets no catalogue. Overridden by `Agent` and `ChatAgent`.
+   * `read_skill` (the nightly review) gets no catalogue. Overridden by `Agent` and `ChatAgent`.
    */
   async offeredDeclaration(
     ctx: StepContext,

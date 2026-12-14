@@ -804,6 +804,10 @@ export function selfLearningSettings(): SelfLearningSettings {
     memoryIndexTokens: MEMORY_INDEX_TOKENS_DEFAULT,
     trainingCapUsd: TRAINING_CAP_USD_DEFAULT,
     nightlyReview: false,
+    trainingAttempts: 3,
+    trainingPastTasks: 5,
+    qualityThreshold: 3,
+    qualityDrop: 0.25,
     lastReviewStartedAt: null,
     updatedAt: null,
   });

@@ -8,11 +8,11 @@ import { TaskControl, withTxRetry } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
-import { trainingTasks } from './training-tree';
+import { runTasks } from './training-tree';
 
 /**
  * The spending cap of a training (self-learning design-training.md KD-5, Flow 3), asked before every model call of
- * its trainer and the agents below it. The spend is the token ledger summed over those tasks (`trainingTasks`), never
+ * its trainer and the agents below it. The spend is the token ledger summed over those tasks (`runTasks`), never
  * the chat's above a test run, read from the database, so a restart does not reset it; the cap is the one copied into the training row at its start.
  */
 @Injectable()
@@ -76,7 +76,7 @@ export class TrainingBudget {
     if (training === undefined)
       throw new Error(`Training ${trainingId} has no training row`);
     const spentUsd = await this.modelCalls.sumTasks(
-      trainingTasks(await this.tasks.listTree(rootId, ownerId), trainingId),
+      runTasks(await this.tasks.listTree(rootId, ownerId), trainingId),
     );
     if (Number(spentUsd) < Number(training.capUsd)) return 'allowed';
     // The stop writes the trainer first and goes down the tree (runtime CLAUDE.md, row order); a child's end writes

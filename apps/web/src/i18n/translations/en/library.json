@@ -81,8 +81,8 @@
       "saveMine": "Save my changes",
       "takeSaved": "Take the saved version"
     },
-    "skillHintOn": "Agents read the skill when its description fits the task. To choose it yourself, press “Use in chat” or take it from the “+” menu.",
-    "skillHintOff": "Agents do not take the skill by themselves. Choose it in the “+” menu, through “Use in chat”, or in an agent’s “Skills” field.",
+    "skillHintOn": "Agents read the skill when its description fits the task. To choose it yourself, press “Use in chat” or take it from the “+” menu. Agents that have the skill in their “Skills” field get this version when they are saved again.",
+    "skillHintOff": "Agents do not take the skill by themselves. Choose it in the “+” menu, through “Use in chat”, or in an agent’s “Skills” field. Agents that have the skill in their “Skills” field get this version when they are saved again.",
     "pluginHint": "This is a copy in the plugin “{plugin}”. Colleagues see the name, the description and auto-invocation at once, the rest after a release.",
     "toPlugin": "To the plugin “{plugin}”"
   },
@@ -239,7 +239,6 @@
     "deleteNamed": "Delete: {name}",
     "callerSelf": "Called by: the agent itself",
     "callerSubagent": "Called by: subagent “{name}”",
-    "input": "Input: {input}",
     "class": {
       "read": "reads",
       "write": "changes data"
@@ -249,14 +248,17 @@
       "nameHint": "Latin letters, digits and _.",
       "description": "Description for the agent",
       "descriptionHint": "When to call the script and what it returns.",
-      "input": "Input",
       "owner": "Who calls it",
       "ownerSelf": "The agent itself",
       "ownerSubagent": "Subagent “{name}”",
       "class": "What it does",
       "classRead": "Only reads",
       "classWrite": "Changes data in external systems",
-      "code": "Code"
+      "code": "Code",
+      "inputSchema": "Input schema",
+      "inputSchemaHint": "A list of fields in JSON: each field has a name, a description and a type — string, number, boolean or json. A call without one of the fields does not run.",
+      "outputSchema": "Result schema",
+      "outputSchemaHint": "Optional. A list of fields in JSON, as in the input. If set, a result without one of its fields returns an error."
     },
     "save": "Save script",
     "reread": "Reload",
@@ -266,8 +268,26 @@
       "name": "Name — up to 48 characters: Latin letters, digits and _, starting with a letter",
       "nameTaken": "A script with this name already exists",
       "description": "Description — 1 to 1000 characters on one line",
-      "input": "Input — up to 1000 characters on one line",
-      "code": "Enter the code — up to 64 KB, without hidden characters"
+      "code": "Enter the code — up to 64 KB, without hidden characters",
+      "inputFields": "Input schema: {reason}",
+      "outputFields": "Result schema: {reason}",
+      "notJson": "not valid JSON",
+      "schema": {
+        "notList": "not a list of fields — write [ ] with the fields inside",
+        "tooFew": "add at least one field or leave the schema empty",
+        "tooMany": "at most 10 fields",
+        "field": "field {position}",
+        "fieldNamed": "field {position} “{name}”",
+        "at": "{where}: {what}",
+        "notObject": "not an object with a name, a description and a type",
+        "noName": "no name",
+        "badName": "the name takes up to 48 characters: Latin letters, digits and _, starting with a letter",
+        "nameRepeats": "the name repeats an earlier field",
+        "noDescription": "no description",
+        "badDescription": "the description takes 1 to 1000 characters on one line",
+        "noType": "no type — use string, number, boolean or json",
+        "badType": "unknown type “{type}” — use string, number, boolean or json"
+      }
     },
     "change": {
       "new": "new",
@@ -275,7 +295,12 @@
       "removed": "removed",
       "before": "Before",
       "after": "After"
-    }
+    },
+    "input": "Input: <mono>{fields}</mono>",
+    "inputNone": "Input: no fields",
+    "output": "Result: <mono>{fields}</mono>",
+    "showSchemas": "Show schemas and code",
+    "hideSchemas": "Hide schemas and code"
   },
   "memory": {
     "entry": "Memory",
@@ -320,49 +345,51 @@
   "training": {
     "openConversation": "Open training conversation",
     "spent": "spent {spent} of {cap}",
-    "recommended": "Recommended: better in {wins, plural, one {# task} other {# tasks}}, worse in {losses}, equal in {equal}.",
-    "notRecommended": "Not recommended: better in {wins, plural, one {# task} other {# tasks}}, worse in {losses}, equal in {equal}.",
-    "nothingToImprove": "The trainer found nothing to improve: {explanation}",
-    "nothingToImproveBare": "The trainer found nothing to improve.",
     "activate": "Make active",
-    "continueHint": "To continue, write to the trainer in the conversation — for example, “retrain the agent”.",
+    "continueHint": "To try again, write to the trainer in the conversation — for example, “retrain, but keep the model”.",
     "activeSince": "Active since {at}",
     "progress": "Training progress",
-    "changes": "What version {version} changes",
     "agentPrompt": "Agent instructions",
-    "subagentPrompt": "Subagent “{name}” instructions",
-    "why": "Why",
-    "comparison": "Comparison on past tasks",
-    "baseVersion": "Version {version} · {active, select, true {active} other {previous}}",
-    "proposedVersion": "Version {version} · {active, select, true {active} other {new}}",
+    "subagentPrompt": "Instructions of sub-agent “{name}”",
     "errors": "Errors",
     "calls": "Tool calls",
-    "avgCost": "Average task cost",
     "columns": {
-      "errors": "Errors",
-      "calls": "Calls",
       "cost": "Cost"
     },
-    "verdict": {
-      "proposed_better": "new is better",
-      "base_better": "previous is better",
-      "equal": "equal",
-      "not_compared": "not compared"
-    },
-    "replay": "Replay on version {version}",
     "loadFailed": "Couldn't load the progress and outcome",
     "retry": "Retry",
-    "activateTitle": "Make version {version} active?",
-    "activateBody": "New conversations of all users will run on it; ones already started will finish on version {base}.",
-    "activated": "Version {version} is active",
+    "activateTitle": "Make attempt {number} active?",
+    "activateBody": "New conversations of all users will run on version {version}; the started ones finish on version {base}.",
+    "activated": "Attempt {number} is active — version {version}",
     "train": "Train",
     "willSpend": "Will spend no more than {cap}",
+    "startTitle": "Train “{name}”",
+    "goal": "Goal",
+    "goalHint": "Optional. What to change or what to leave alone.",
+    "goalPlaceholder": "For example: move the agent to a cheaper model",
+    "startSpend": "Will spend at most {cap} · up to {attempts, plural, one {# attempt} other {# attempts}}",
+    "start": "Start training",
     "last": "Last training, {at}:",
     "lastRecommended": "· recommended",
     "lastNotRecommended": "· not recommended",
     "openResult": "Open the result",
     "tab": "Training",
-    "started": "{at} · {round, plural, =1 {} other {training # · }}from version {version}"
+    "started": "{at} · {round, plural, =1 {} other {training # · }}from version {version}",
+    "agentModel": "Agent model: {before} → {after}",
+    "subagentModel": "Model of sub-agent “{name}”: {before} → {after}",
+    "subagent": "Sub-agent “{name}”",
+    "server": "Server “{name}”",
+    "subagentServer": "Server “{server}” of sub-agent “{name}”",
+    "skillAdded": "added",
+    "skillNewVersion": "new version",
+    "showText": "Show text",
+    "hideText": "Hide text",
+    "activateFailedCheck": "The attempt failed the quality check: {reason}.",
+    "activateNewSkills": "{count, plural, one {The new skill {names} becomes your personal skill.} other {The new skills {names} become your personal skills.}}",
+    "skillName": "“{name}”",
+    "goalLine": "Goal: {text}",
+    "activateAttempt": "Make attempt {number} active",
+    "activeAttempt": "Active since {at}: attempt {number}."
   },
   "testRun": {
     "tab": "Test",
@@ -393,10 +420,136 @@
     "notChecked": "The test run ended earlier.",
     "run": "Run",
     "runName": "Run of test {number}, {round}",
+    "scoresName": "Scores of test {number}, {round}",
     "changes": "What fix {fix} changes",
     "agent": "Agent",
     "showDefinition": "Show definition",
     "hideDefinition": "Hide definition"
+  },
+  "answerScores": {
+    "answerLine": "{name}: quality {quality}, {outcome}",
+    "awaiting": "awaiting judgement",
+    "critical": "Critical error: {text}",
+    "noResult": "No result",
+    "reason": "Reason: {text}",
+    "notAssessed": {
+      "insufficient_data": "Not enough data to judge.",
+      "no_valid_answer": "Judging failed: {reason}.",
+      "start_refused": "Judging failed: {reason}.",
+      "judge_ended": "The check ended earlier."
+    },
+    "scores": "Scores",
+    "scoresCaption": "Scores by dimension, 0 to 4",
+    "dimension": "Dimension",
+    "score": "Score",
+    "dimensions": {
+      "correctness": "Correctness",
+      "completeness": "Completeness",
+      "goal_fit": "Fit to the goal",
+      "grounding": "Grounded in data",
+      "requirements": "Follows the requirements",
+      "completion": "Carried to a result",
+      "usefulness": "Usable for the job"
+    },
+    "workEnded": "The work ended earlier."
+  },
+  "attempt": {
+    "list": "Attempts",
+    "title": "Attempt {number}",
+    "titleVersion": "Attempt {number} · version {version}",
+    "preparing": "The trainer is preparing a version",
+    "badge": {
+      "not_better": "not better",
+      "failed_check": "failed the check",
+      "not_judged": "not judged",
+      "best": "best {on}"
+    },
+    "passed": "Passed the quality check: {quality} against {baseQuality} for version {version}.",
+    "notBest": "Passed the check ({quality} against {baseQuality} for version {version}), but is not the best: {why}.",
+    "why": {
+      "quality": "quality is not above {kind, select, attempt {attempt {number}} other {version {number}}}",
+      "cost": "a solved task costs {cost}, {kind, select, attempt {attempt {number}} other {version {number}}} {otherCost}",
+      "solved": "solves {solved} tasks, {kind, select, attempt {attempt {number}} other {version {number}}} {otherSolved}",
+      "solved_same_not_cheaper": "solves as many tasks as {kind, select, attempt {attempt {number}} other {version {number}}}, but not for less",
+      "solved_none": "solved no task"
+    },
+    "notJudged": {
+      "stopped": "Not judged: the training was stopped.",
+      "capped": "Not judged: the training stopped at the cap.",
+      "failed": "Not judged: {reason}.",
+      "failedBare": "Not judged: the training failed."
+    },
+    "numbers": "Solved {solved} of {assessed} · {cost} per solved task{trend, select, cheaper { — {percent}% cheaper} dearer { — {percent}% more expensive} same { — the same} other {}}",
+    "numbersNone": "Solved 0 of {assessed} · cost per solved task undefined",
+    "details": "Details",
+    "collapse": "Collapse",
+    "detailsName": "Details of attempt {number}",
+    "collapseName": "Collapse attempt {number}",
+    "hypothesis": "Hypothesis",
+    "hypothesisParts": {
+      "observation": "Noticed",
+      "change": "Changes",
+      "expectedEffect": "Expects",
+      "risk": "Risks"
+    },
+    "changes": "What the attempt changes",
+    "newSkillNote": "Becomes your personal skill if you activate the attempt.",
+    "numbersTitle": "Numbers",
+    "rows": {
+      "quality": "Quality",
+      "solved": "Solved tasks",
+      "costPerSolved": "Cost per solved task",
+      "cost": "Cost",
+      "inputTokens": "Input tokens",
+      "outputTokens": "Output tokens",
+      "modelCalls": "Model calls",
+      "toolCalls": "Tool calls",
+      "time": "Time",
+      "errors": "Errors"
+    },
+    "beforeAfter": "{before} → {after}",
+    "diff": {
+      "fewer": "{percent}% fewer",
+      "more": "{percent}% more",
+      "cheaper": "{percent}% cheaper",
+      "dearer": "{percent}% more expensive",
+      "faster": "{percent}% faster",
+      "slower": "{percent}% slower"
+    },
+    "undefined": "undefined",
+    "tasks": "Tasks",
+    "version": "Version {version}",
+    "outcome": {
+      "solved": "solved",
+      "not_solved": "not solved",
+      "critical": "critical error",
+      "not_judged": "not judged"
+    },
+    "criticalVersion": "Critical error, version {version}: {text}",
+    "criticalAttempt": "Critical error, attempt {number}: {text}",
+    "reasonVersion": "Reason, version {version}: {text}",
+    "reasonAttempt": "Reason, attempt {number}: {text}",
+    "replay": "Replay",
+    "replayName": "Replay of task {task} on version {version}",
+    "scoresName": "Scores of task {task}",
+    "pairNumbers": "Calls {callsBefore} → {callsAfter} · Cost {costBefore} → {costAfter}",
+    "activateName": "Make active: attempt {number}",
+    "failedCheck": "Failed the check: {reason}.",
+    "failure": {
+      "critical_error": "critical error{task, select, none {} other { in task {task}}} — {error}",
+      "below_threshold": "quality {quality} is below the threshold {threshold}",
+      "below_base": "quality {quality} is lower than {baseQuality} for version {version} by more than {drop}",
+      "low_coverage": "{assessed} of {tasks} tasks judged, at least three are needed"
+    },
+    "on": {
+      "quality": "on quality",
+      "cost": "on cost",
+      "balanced": "on balance",
+      "quality_cost": "on quality and cost",
+      "quality_balanced": "on quality and balance",
+      "cost_balanced": "on cost and balance",
+      "all": "on all three"
+    }
   },
   "kindTitle": "{kind, select, agent {Agent} skill {Skill} plugin {Plugin} other {Deep agent}}",
   "skillFields": {
@@ -518,5 +671,28 @@
     "task": "Agent: {name}",
     "operationEvidence": "Evidence: {name}",
     "childEvidence": "Evidence: {name}.{field}"
+  },
+  "round": {
+    "running": "Attempt {number} of {limit} is running.",
+    "bestSoFar": "{count, plural, one {Best so far: {items}.} other {Best so far: {items}.}}",
+    "bestItem": "attempt {number} — {on}",
+    "recommendation": "Attempt {number} — {badge}: {reasons}.",
+    "reason": {
+      "quality": "quality {quality} against {baseQuality} for version {version}",
+      "cost": "a solved task costs {cost} against {baseCost} for version {version} — {percent}% cheaper",
+      "costBaseNone": "a solved task costs {cost}, and version {version} solved none",
+      "balancedMore": "solves {solved} of {assessed} tasks, version {version} {baseSolved}",
+      "balancedCheaper": "solves as many tasks as version {version}, and a solved task is {percent}% cheaper"
+    },
+    "missing": {
+      "quality": "Nothing beats version {version} on quality: no attempt that passed the check has higher quality.",
+      "cost": "Nothing beats version {version} on cost: no attempt that passed the check is cheaper per solved task.",
+      "balanced": "Nothing beats version {version} on balance: no attempt that passed the check solves more tasks, or as many for less."
+    },
+    "noneBetter": "No attempt beats version {version} — keep the active version.",
+    "payback": "With attempt {number}, the training pays off after {tasks} solved tasks.",
+    "fewAssessed": "Few tasks were judged — treat the result with care.",
+    "count": "Attempts: {attempts} of {limit}.{reason, select, nothing_to_improve { The trainer found nothing more to improve.} budget { The budget did not cover another attempt.} other {}}",
+    "noAttempt": "{reason, select, budget {The budget did not cover an attempt.} other {The trainer found nothing to improve.}}"
   }
 }

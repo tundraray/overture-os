@@ -1,5 +1,27 @@
-import type { FailReason, RunOutcome } from '@overture-os/code-runner';
-import { confirmedNamesOf, outcomeOfRun, runTexts } from './run-code';
+import type {
+  CodeRunner,
+  FailReason,
+  RunOutcome,
+} from '@overture-os/code-runner';
+import { createLogger } from '@overture-os/common';
+import type { SkillScript } from '@overture-os/contracts';
+import type {
+  CodeCallsRepository,
+  ToolResultsRepository,
+} from '@overture-os/db';
+
+import type { AgentsConfig } from '../../config';
+import type { ConversationFiles } from '../../files/conversation-files';
+import type { CallRecords } from '../../session/call-records';
+import type { OutsideAgentTool, ToolCaller } from '../tool';
+import type { ToolRegistry } from '../tool-registry';
+import type { ToolRunner } from '../tool-runner';
+import {
+  confirmedNamesOf,
+  outcomeOfRun,
+  RunCodeTool,
+  runTexts,
+} from './run-code';
 
 const TEXTS = runTexts({
   timeoutMs: 30000,
@@ -176,5 +198,227 @@ describe('a confirmed write run takes its tool names only from the decided reque
     ],
   ] as const)('gives %s', (_case, confirmed, expected) => {
     expect(confirmedNamesOf(confirmed)).toEqual(expected);
+  });
+});
+
+/** A script tool over a code runner that returns `value` and counts its runs. */
+function scriptRun(script: SkillScript, value: string | null) {
+  const runs: unknown[] = [];
+  const codeRunner: CodeRunner = {
+    run: async (request) => {
+      runs.push(request.input);
+      return { status: 'returned', value, output: '' };
+    },
+  };
+  const tool = new RunCodeTool(
+    codeRunner,
+    { startAttempt: async () => 1 } as unknown as CallRecords,
+    {} as CodeCallsRepository,
+    {} as ToolResultsRepository,
+    { declaredMcpTools: async () => [] } as unknown as ToolRegistry,
+    {} as ToolRunner,
+    {
+      codeRun: {
+        timeoutMs: 30000,
+        memoryMb: 512,
+        maxToolCalls: 50,
+        maxConcurrent: 2,
+        maxConcurrentPerUser: 2,
+        resultMaxBytes: 16384,
+        budgets: {},
+      },
+    } as unknown as Pick<AgentsConfig, 'codeRun'>,
+    (text) => text,
+    {} as ConversationFiles,
+  );
+  const scriptTool = tool.scriptTool(
+    script,
+    'script__collect',
+  ) as OutsideAgentTool<{ input?: unknown }>;
+  return {
+    runs,
+    call: (input: unknown) =>
+      scriptTool.execute({
+        args: { input },
+        caller: {
+          agentId: 'agent',
+          ownerId: 'owner',
+          servers: [],
+          run: { version: { number: 1 } },
+        } as unknown as ToolCaller,
+        callId: 'call',
+        signal: new AbortController().signal,
+        logger: createLogger({ sinks: [], minLevel: 'error' }),
+        guard: async (work) => ({ outcome: 'committed', value: await work() }),
+      }),
+  };
+}
+
+const typed = (
+  name: string,
+  type: 'string' | 'number' | 'boolean' | 'json',
+) => ({ name, description: name, type });
+
+const SCRIPT: SkillScript = {
+  name: 'collect',
+  description: 'Collect the logs.',
+  inputFields: [
+    typed('customer', 'string'),
+    typed('days', 'number'),
+    typed('full', 'boolean'),
+    typed('filter', 'json'),
+  ],
+  outputFields: [typed('count', 'number')],
+  code: 'return { count: 1 };',
+  class: 'read',
+};
+
+const INPUT = {
+  customer: 'acme',
+  days: 7,
+  full: true,
+  filter: { level: 'error' },
+};
+
+// The script's fields are checked by the one code run: a wrong input never runs the code, a wrong result is the
+// call's error, and both name the field.
+describe("a script's input and result are checked against its fields", () => {
+  it.each<
+    [
+      string,
+      SkillScript,
+      unknown,
+      string | null,
+      Record<string, unknown>,
+      number,
+    ]
+  >([
+    [
+      'refuses a missing input field before the code runs',
+      SCRIPT,
+      { days: 7, full: true, filter: {} },
+      '{"count":1}',
+      {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: 'the input field customer is missing or not of type string',
+      },
+      0,
+    ],
+    [
+      'refuses a string field given a number',
+      SCRIPT,
+      { ...INPUT, customer: 5 },
+      '{"count":1}',
+      {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: 'the input field customer is missing or not of type string',
+      },
+      0,
+    ],
+    [
+      'refuses a number field given a string',
+      SCRIPT,
+      { ...INPUT, days: '7' },
+      '{"count":1}',
+      {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: 'the input field days is missing or not of type number',
+      },
+      0,
+    ],
+    [
+      'refuses a boolean field given a string',
+      SCRIPT,
+      { ...INPUT, full: 'yes' },
+      '{"count":1}',
+      {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: 'the input field full is missing or not of type boolean',
+      },
+      0,
+    ],
+    [
+      'refuses a missing json field',
+      SCRIPT,
+      { customer: 'acme', days: 7, full: true },
+      '{"count":1}',
+      {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: 'the input field filter is missing or not of type json',
+      },
+      0,
+    ],
+    [
+      'refuses an input that is not an object',
+      SCRIPT,
+      'acme',
+      '{"count":1}',
+      {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: "the input is not an object of the script's input fields",
+      },
+      0,
+    ],
+    [
+      'passes an extra input field',
+      SCRIPT,
+      { ...INPUT, extra: 'kept' },
+      '{"count":1}',
+      { kind: 'done', outcome: 'success', text: '{"count":1}' },
+      1,
+    ],
+    [
+      'does not check the input of a script without input fields',
+      { ...SCRIPT, inputFields: [] },
+      'anything',
+      '{"count":1}',
+      { kind: 'done', outcome: 'success', text: '{"count":1}' },
+      1,
+    ],
+    [
+      'fails a result without a result field',
+      SCRIPT,
+      INPUT,
+      '{"total":1}',
+      {
+        kind: 'done',
+        outcome: 'tool_error',
+        text: 'the result field count is missing or not of type number',
+      },
+      1,
+    ],
+    [
+      'fails an empty result of a script with result fields',
+      SCRIPT,
+      INPUT,
+      null,
+      {
+        kind: 'done',
+        outcome: 'tool_error',
+        text: "the result is not an object of the script's result fields",
+      },
+      1,
+    ],
+    [
+      'passes any result of a script without result fields',
+      { ...SCRIPT, outputFields: null },
+      INPUT,
+      '"done"',
+      { kind: 'done', outcome: 'success', text: 'done' },
+      1,
+    ],
+  ])('%s', async (_case, script, input, value, expected, runs) => {
+    const run = scriptRun(script, value);
+
+    const result = await run.call(input);
+
+    expect(result).toEqual(expect.objectContaining(expected));
+    expect(run.runs).toHaveLength(runs);
   });
 });

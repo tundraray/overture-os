@@ -4,7 +4,11 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import type { RecordDetail } from '@overture-os/contracts';
+import {
+  type DeepAgentBodyContent,
+  pinnedRecordIds,
+  type RecordDetail,
+} from '@overture-os/contracts';
 import { useAdminTitles } from '@/components/admin-header';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -76,7 +80,7 @@ export function DeepAgentCard({
   }, [record.id]);
 
   async function saveContent(
-    change: Partial<DeepAgentRecord['content']>,
+    change: Partial<DeepAgentBodyContent>,
   ): Promise<void> {
     const { id, name, description, kind, content, version } = record;
     const saved = await recordAction(
@@ -86,7 +90,11 @@ export function DeepAgentCard({
           name,
           description,
           kind,
-          content: { ...content, ...change },
+          content: {
+            ...content,
+            skills: pinnedRecordIds(content.skills),
+            ...change,
+          },
           version,
         }),
     );
@@ -161,6 +169,7 @@ export function DeepAgentCard({
           />
           <TrainingBlock
             id={record.id}
+            name={record.name}
             selfLearning={record.content.selfLearning}
           />
         </>
@@ -213,14 +222,16 @@ function SkillsDialog({
   const id = useId();
   const candidates = useFieldCandidates(record.plugin);
   const [open, setOpen] = useState(false);
-  const [skills, setSkills] = useState<string[]>(record.content.skills);
+  const [skills, setSkills] = useState<string[]>(
+    pinnedRecordIds(record.content.skills),
+  );
   const [error, setError] = useState<ReactNode>(undefined);
   const [saving, setSaving] = useState(false);
 
   const start = (next: boolean): void => {
     if (saving) return;
     if (next) {
-      setSkills(record.content.skills);
+      setSkills(pinnedRecordIds(record.content.skills));
       setError(undefined);
     }
     setOpen(next);

@@ -4,19 +4,21 @@ import type {
   DocumentsRepository,
   SettingsRepository,
 } from '@overture-os/db';
-import type { TaskControl } from '@overture-os/runtime';
+import type { Task, TaskControl } from '@overture-os/runtime';
 
 import { reportOf } from '../agent/step/deliver';
 import { taskQuestion } from '../start/brief';
 import { foldCalls } from '../session/call-state';
 import type { History } from '../session/history';
-import { descendantsOf } from '../session/task-tree';
 import {
+  fullChars,
   maskValue,
   readToolResultSettings,
   wrapperText,
 } from '../tools/results/large-result';
 import type { ToolRunResult } from '../tools/tool';
+import type { ProfiledCall } from './behaviour-profile';
+import { runTasks } from './training-tree';
 import { reAsksOf } from './training-reads';
 
 /** The most characters of a task's first phrase in a list of past runs. */
@@ -60,6 +62,14 @@ function hidesRecord(call: {
   );
 }
 
+/** A call the check refused for a secret or an instruction in it: its arguments never reach the reader. */
+function rejectedByCheck(refusalReason: string | null): boolean {
+  return (
+    refusalReason === 'looks_like_secret' ||
+    refusalReason === 'looks_like_instruction'
+  );
+}
+
 /** A past run's conversation row and task, read by its own owner. */
 export async function pastRun(
   deps: Pick<PastRunDeps, 'conversationRows' | 'tasks'>,
@@ -98,9 +108,7 @@ async function callsOf(history: PastRunDeps['history'], runId: string) {
       entry.content;
     const origin = origins.get(callId);
     const hidden = hidesRecord({ tool, server, args });
-    const rejected =
-      refusalReason === 'looks_like_secret' ||
-      refusalReason === 'looks_like_instruction';
+    const rejected = rejectedByCheck(refusalReason);
     return [
       {
         callId,
@@ -122,6 +130,24 @@ async function callsOf(history: PastRunDeps['history'], runId: string) {
   });
 }
 
+/** A past run with the task tree it is in, read by the run's own owner. */
+export interface PastRunTree {
+  readonly conversation: string;
+  readonly row: Awaited<ReturnType<typeof pastRun>>['row'];
+  readonly task: Awaited<ReturnType<typeof pastRun>>['task'];
+  readonly tree: readonly Task[];
+}
+
+/** Reads a past run and its task tree. */
+export async function pastRunTree(
+  deps: Pick<PastRunDeps, 'conversationRows' | 'tasks'>,
+  conversation: string,
+): Promise<PastRunTree> {
+  const { row, task } = await pastRun(deps, conversation);
+  const tree = await deps.tasks.listTree(task.rootId, row.ownerId);
+  return { conversation, row, task, tree };
+}
+
 /** A run and the runs under it, each with its name and its tool calls. */
 export async function runsOf(
   deps: Pick<PastRunDeps, 'conversationRows' | 'history' | 'tasks'>,
@@ -129,11 +155,16 @@ export async function runsOf(
   rootId: string,
   ownerId: string,
 ) {
-  const tree = await deps.tasks.listTree(rootId, ownerId);
-  const runIds = [
-    runId,
-    ...descendantsOf(tree, runId).map((task) => task.taskId),
-  ];
+  return runsIn(deps, await deps.tasks.listTree(rootId, ownerId), runId);
+}
+
+/** A run and the runs under it in a tree already read, each with its name and its tool calls. */
+async function runsIn(
+  deps: Pick<PastRunDeps, 'conversationRows' | 'history'>,
+  tree: readonly Task[],
+  runId: string,
+) {
+  const runIds = runTasks(tree, runId);
   const runRows = await deps.conversationRows.findMany(runIds);
   return Promise.all(
     runIds.map(async (id) => ({
@@ -150,14 +181,14 @@ export async function runsOf(
  * its subagents with their outcomes, the user's messages after its report and the documents of its notepad.
  * The caller checked that the run is one it may read.
  */
-export async function readPastRun(deps: PastRunDeps, conversation: string) {
-  const { row, task } = await pastRun(deps, conversation);
+export async function readPastRun(deps: PastRunDeps, past: PastRunTree) {
+  const { conversation, row, task, tree } = past;
   return {
     conversation,
     task: await deps.history.taskText(conversation),
     status: task.status,
     answer: answerOf(task),
-    runs: await runsOf(deps, conversation, task.rootId, row.ownerId),
+    runs: await runsIn(deps, tree, conversation),
     reAsks:
       row.parentId === null
         ? []
@@ -172,6 +203,37 @@ export async function readPastRun(deps: PastRunDeps, conversation: string) {
       chars: document.chars,
     })),
   };
+}
+
+/**
+ * The ended tool calls of a run and the runs under it as the behaviour profile counts them: name, arguments and the
+ * length of the full result. A call whose arguments the reader never sees is left out.
+ */
+export async function profiledCalls(
+  history: PastRunDeps['history'],
+  past: Pick<PastRunTree, 'conversation' | 'tree'>,
+): Promise<ProfiledCall[]> {
+  const folded = await Promise.all(
+    runTasks(past.tree, past.conversation).map(async (id) =>
+      foldCalls(await history.after(id, 0)),
+    ),
+  );
+  return folded.flat().flatMap(({ callId, tool, server, args, result }) =>
+    result === null ||
+    hidesRecord({ tool, server, args }) ||
+    rejectedByCheck(result.refusalReason)
+      ? []
+      : [
+          {
+            conversation: past.conversation,
+            callId,
+            tool,
+            server,
+            args,
+            chars: fullChars(result.text ?? ''),
+          },
+        ],
+  );
 }
 
 /** A read's answer: the value masked and stored whole, the model's text a wrapper past the stored threshold. */

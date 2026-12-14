@@ -1,12 +1,33 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import type { Script } from '@overture-os/contracts';
+import type { Script, TypedField } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 import { StateBadge } from '@/components/state-badge';
 import { cn } from '@/lib/utils';
 
-/** The script's name, class, description and "Called by · Input" line (agent-script.md, parts 1–5). */
+/** A schema as its field and its block show it: the list of fields in JSON. */
+export const schemaText = (fields: readonly TypedField[]): string =>
+  JSON.stringify(fields, null, 2);
+
+/** The parts of a script shown as code blocks, in order; `null` — the script has no result schema. */
+export function scriptParts(script: Script) {
+  return [
+    { part: 'inputSchema', text: schemaText(script.inputFields) },
+    {
+      part: 'outputSchema',
+      text:
+        script.outputFields === null ? null : schemaText(script.outputFields),
+    },
+    { part: 'code', text: script.code },
+  ] as const;
+}
+
+const fieldNames = (fields: readonly TypedField[]): string =>
+  fields.map(({ name }) => name).join(', ');
+
+/** The script's name, class, description, "Called by", input and result lines (agent-script.md). */
 export function ScriptHead({
   script,
   mark,
@@ -14,18 +35,18 @@ export function ScriptHead({
 }: {
   script: Script;
   mark?: string;
-  /** The in-a-skill variant (agent-script.md): a skill's script has no owner, so the line holds only its input. */
+  /** The in-a-skill variant (agent-script.md): a skill's script has no owner, so it has no "Called by" part. */
   inSkill?: boolean;
 }) {
   const t = useTranslations('library.scripts');
-  const input =
-    script.input === '' ? null : t('input', { input: script.input });
+  const mono = (chunks: ReactNode) => (
+    <span className="font-mono">{chunks}</span>
+  );
   const caller = inSkill
     ? null
     : script.owner === null
       ? t('callerSelf')
       : t('callerSubagent', { name: script.owner });
-  const line = [caller, input].filter((part) => part !== null).join(' · ');
   return (
     <>
       <div className="flex min-w-0 items-center gap-2">
@@ -41,9 +62,15 @@ export function ScriptHead({
       <p className="text-foreground text-ui break-words">
         {script.description}
       </p>
-      {line !== '' && (
+      <p className={cn(CAPTION, 'text-muted-foreground break-words')}>
+        {caller !== null && `${caller} · `}
+        {script.inputFields.length === 0
+          ? t('inputNone')
+          : t.rich('input', { fields: fieldNames(script.inputFields), mono })}
+      </p>
+      {script.outputFields !== null && (
         <p className={cn(CAPTION, 'text-muted-foreground break-words')}>
-          {line}
+          {t.rich('output', { fields: fieldNames(script.outputFields), mono })}
         </p>
       )}
     </>
@@ -51,13 +78,16 @@ export function ScriptHead({
 }
 
 /**
- * The change variant (agent-script.md): a script in a training result, marked new, changed or removed, its code in
- * blocks "Before" and "After", one under the other, as they are.
+ * The change variant (agent-script.md): a script in a training result, marked new, changed or removed; its code and
+ * each changed schema in blocks "Before" and "After", one under the other; an unchanged part is not shown.
  */
 export function AgentScriptChange({
+  heading: Heading,
   before,
   after,
 }: {
+  /** The level of the part headings, one below the heading the caller places the change under. */
+  heading: 'h3' | 'h5';
   before: Script | null;
   after: Script | null;
 }) {
@@ -70,22 +100,38 @@ export function AgentScriptChange({
       : after === null
         ? t('change.removed')
         : t('change.changed');
-  const column = (label: string, script: Script | null) =>
-    script !== null && (
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+  const beforeParts = before === null ? null : scriptParts(before);
+  const afterParts = after === null ? null : scriptParts(after);
+  const block = (label: string, text: string | null) =>
+    text !== null && (
+      <div className="flex min-w-0 flex-col gap-1">
         <p className={cn(CAPTION, 'text-muted-foreground')}>{label}</p>
         <pre className="bg-muted text-foreground overflow-x-auto rounded-md p-2.5 font-mono text-ui whitespace-pre-wrap">
-          {script.code}
+          {text}
         </pre>
       </div>
     );
   return (
     <article aria-label={shown.name} className="flex flex-col gap-1 py-3">
       <ScriptHead script={shown} mark={mark} />
-      <div className="flex flex-col gap-2">
-        {column(t('change.before'), before)}
-        {column(t('change.after'), after)}
-      </div>
+      {scriptParts(shown).map(({ part }, index) => {
+        const was = beforeParts?.[index].text ?? null;
+        const now = afterParts?.[index].text ?? null;
+        if (was === now) return null;
+        return (
+          <section
+            key={part}
+            aria-label={t(`fields.${part}`)}
+            className="flex flex-col gap-2"
+          >
+            <Heading className="text-foreground text-ui font-medium">
+              {t(`fields.${part}`)}
+            </Heading>
+            {block(t('change.before'), was)}
+            {block(t('change.after'), now)}
+          </section>
+        );
+      })}
     </article>
   );
 }

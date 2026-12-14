@@ -5,6 +5,7 @@ import {
   READ_SKILL_TOOL,
   RecordNameSchema,
   type SkillContent,
+  type SkillVersion,
 } from '@overture-os/contracts';
 import { skillScriptToolName } from './script-tool-name';
 import { z } from 'zod';
@@ -46,7 +47,7 @@ function describeReadSkill(lines: readonly string[]): string {
  * description».
  */
 export function skillReading(skill: {
-  readonly id: string;
+  readonly recordId: string;
   readonly content: SkillContent;
 }): string {
   const { text, parts, scripts } = skill.content;
@@ -67,7 +68,7 @@ export function skillReading(skill: {
           'Scripts of this skill, as tools:',
           ...scripts.map(
             (script) =>
-              `- ${skillScriptToolName(skill.id, script.name)} — ${descriptionLine(script.description)}`,
+              `- ${skillScriptToolName(skill.recordId, script.name)} — ${descriptionLine(script.description)}`,
           ),
         ]),
   ].join('\n');
@@ -83,17 +84,25 @@ export interface ReadSkillDeps {
 /** Where `read_skill` found the skill, for the log. */
 type FoundBy = 'chosen' | 'preloaded' | 'name';
 
+/** The skill a call names: a preloaded one at its pinned version, any other by the version its list row names. */
+type FoundSkill =
+  | { readonly foundBy: 'preloaded'; readonly version: SkillVersion }
+  | {
+      readonly foundBy: Exclude<FoundBy, 'preloaded'>;
+      readonly header: RecordHeader;
+    };
+
 /**
- * The skill a call names, from the step's list (`caller.listed`; plugins design-skills.md, KD-2, KD-6, Flow 1,
- * Flow 2), one way for every session: a skill chosen for the message the call answers when the call names it, else
- * the run's preloaded skill of that name, else the winner of the name among the list's skills (`nameWinner`);
- * `null` — the list holds no skill of that name.
+ * The skill a call names (plugins design-skills.md, KD-2, KD-6, Flow 1, Flow 2), one way for every session: a skill
+ * of the step's list (`caller.listed`) chosen for the message the call answers when the call names it, else the
+ * step's preloaded skill of that name (`caller.preloadedSkills`), else the winner of the name among the list's
+ * skills (`nameWinner`); `null` — no skill of that name.
  */
 function skillOf(
   caller: ToolCaller,
   name: string,
   records: readonly ChipRecord[],
-): { readonly header: RecordHeader; readonly foundBy: FoundBy } | null {
+): FoundSkill | null {
   const key = name.toLowerCase();
   const skills = caller.listed.filter((header) => header.kind === 'skill');
   const [chosen] = records
@@ -102,14 +111,24 @@ function skillOf(
     )
     .flatMap(({ id }) => skills.find((header) => header.id === id) ?? []);
   if (chosen !== undefined) return { header: chosen, foundBy: 'chosen' };
-  // The run's version's list: a subagent's version is its deep agent's.
-  const preloaded = caller.run.version.content.skills
-    .flatMap((id) => skills.find((header) => header.id === id) ?? [])
-    .find((header) => header.name.toLowerCase() === key);
+  const preloaded = caller.preloadedSkills.find(
+    (skill) => skill.name.toLowerCase() === key,
+  );
   if (preloaded !== undefined)
-    return { header: preloaded, foundBy: 'preloaded' };
+    return { version: preloaded, foundBy: 'preloaded' };
   const winner = nameWinner(skills, 'skill', name);
   return winner === null ? null : { header: winner, foundBy: 'name' };
+}
+
+/** The version a found skill is read at: the pinned one, or the one its list row names, read now. */
+async function versionOf(
+  library: Pick<RecordLibrary, 'skills'>,
+  found: FoundSkill | null,
+): Promise<SkillVersion | undefined> {
+  if (found === null) return undefined;
+  if (found.foundBy === 'preloaded') return found.version;
+  const [version] = await library.skills([found.header.versionId]);
+  return version;
 }
 
 /**
@@ -142,10 +161,7 @@ export function createReadSkillTool(
       };
       const chosen = await deps.history.answeredRecords(caller.agentId, callId);
       const found = skillOf(caller, args.name, chosen);
-      const [version] =
-        found === null
-          ? []
-          : await deps.library.skills([found.header.versionId]);
+      const version = await versionOf(deps.library, found);
       if (found === null || version === undefined) {
         logger.info('skill read refused', {
           ...ids,
@@ -176,17 +192,14 @@ export function createReadSkillTool(
           reason: 'invalid_arguments',
           text:
             names.length === 0
-              ? `Skill "${found.header.name}" has no parts.`
-              : `Skill "${found.header.name}" has no part "${args.part}". Its parts: ${names.join(', ')}.`,
+              ? `Skill "${version.name}" has no parts.`
+              : `Skill "${version.name}" has no part "${args.part}". Its parts: ${names.join(', ')}.`,
         };
       }
-      const text =
-        part === undefined
-          ? skillReading({ id: found.header.id, content })
-          : part.text;
+      const text = part === undefined ? skillReading(version) : part.text;
       logger.info('skill read', {
         ...ids,
-        skillId: found.header.id,
+        skillId: version.recordId,
         versionId: version.id,
         foundBy: found.foundBy,
         textChars: text.length,
@@ -196,7 +209,7 @@ export function createReadSkillTool(
         kind: 'done',
         outcome: 'success',
         text,
-        skill: { skillId: found.header.id, versionId: version.id },
+        skill: { skillId: version.recordId, versionId: version.id },
       };
     },
   };

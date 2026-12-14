@@ -10,8 +10,10 @@ import {
   IdentityErrorCode,
   ImportFileTooLargeErrorSchema,
   TestRunRunningErrorSchema,
+  TrainingSkillUnavailableErrorSchema,
   type FileSummary,
   type FormViolation,
+  type SkillUnavailableReason,
 } from '@overture-os/contracts';
 
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -45,6 +47,8 @@ type ApiRequestErrorInit = {
   text?: string | null;
   /** The run's time limit in seconds of a 422 `APP_FUNCTION_FAILED`. */
   timeoutSeconds?: number;
+  /** The skill that stopped an activation, of a 409 `TRAINING_SKILL_UNAVAILABLE`, and why. */
+  unavailableSkill?: { name: string; reason: SkillUnavailableReason };
 };
 
 export class ApiRequestError extends Error {
@@ -63,6 +67,7 @@ export class ApiRequestError extends Error {
   readonly tool?: string;
   readonly text?: string | null;
   readonly timeoutSeconds?: number;
+  readonly unavailableSkill?: { name: string; reason: SkillUnavailableReason };
 
   constructor({
     kind,
@@ -80,6 +85,7 @@ export class ApiRequestError extends Error {
     tool,
     text,
     timeoutSeconds,
+    unavailableSkill,
   }: ApiRequestErrorInit) {
     super(
       bodyMessage ??
@@ -100,6 +106,7 @@ export class ApiRequestError extends Error {
     this.tool = tool;
     this.text = text;
     this.timeoutSeconds = timeoutSeconds;
+    this.unavailableSkill = unavailableSkill;
   }
 }
 
@@ -257,8 +264,8 @@ async function bodyOf(response: Response): Promise<unknown> {
 
 /**
  * Code, reason and message of an ApiError body, its `model`, running test run, size limit and the file over it, the
- * violations of refused answers, and an app call's refused tool or its function's message and time limit when the body
- * has them; a body that is not an ApiError has none.
+ * violations of refused answers, an app call's refused tool or its function's message and time limit, and the skill
+ * that stopped an activation when the body has them; a body that is not an ApiError has none.
  */
 function errorDetailsOf(
   data: unknown,
@@ -271,6 +278,7 @@ function errorDetailsOf(
   const answersInvalid = AnswersInvalidErrorSchema.safeParse(data);
   const toolRefused = AppToolRefusedErrorSchema.safeParse(data);
   const functionFailed = AppFunctionFailedErrorSchema.safeParse(data);
+  const skillUnavailable = TrainingSkillUnavailableErrorSchema.safeParse(data);
   const tooLarge = z
     .union([
       FileTooLargeErrorSchema,
@@ -303,6 +311,14 @@ function errorDetailsOf(
       ? {
           text: functionFailed.data.text,
           timeoutSeconds: functionFailed.data.timeoutSeconds,
+        }
+      : {}),
+    ...(skillUnavailable.success
+      ? {
+          unavailableSkill: {
+            name: skillUnavailable.data.skill,
+            reason: skillUnavailable.data.reason,
+          },
         }
       : {}),
   };

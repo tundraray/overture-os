@@ -4,6 +4,7 @@ import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
 import {
   DeepAgentContentSchema,
   isStartable,
+  pinnedRecordIds,
   LibraryRecordCardSchema,
   type LibraryRecordCard,
   type RecordBody,
@@ -23,11 +24,11 @@ import type {
   LibraryRecord,
   PanelServerFacts,
   Refused,
+  SaveBody,
   SaveRequest,
   SaveResult,
 } from '../library.types';
 import { isPersonalOf } from '../records/plugin-rules';
-import { contentSkills } from '../records/record-content';
 import { chatRecordOf, type ChatRecord } from '../records/record-listing';
 import { hasHolders } from '../records/record-view';
 import { decideDelete, type RefusedField } from '../records/save-rules';
@@ -110,7 +111,7 @@ function saveScopeOf(record: LibraryRecord): 'system' | 'user' {
 }
 
 /**
- * The record with the fields the chat never sets (KD-2; agent-guidance KD-5): the skills of `previous`, and a
+ * The record with the fields the chat never sets (KD-2; agent-guidance KD-5): the skill pairs of `previous`, and a
  * deep agent's self-learning flag, scripts and procedures of `previous`; none, off and none on a create.
  */
 function withKeptFields(
@@ -118,7 +119,8 @@ function withKeptFields(
   previous: RecordBody | null,
 ): ChatRecordInput {
   const { body } = record;
-  const skills = previous === null ? [] : [...contentSkills(previous)];
+  const skills =
+    previous !== null && isStartable(previous) ? previous.content.skills : [];
   if (body.kind === 'agent')
     return {
       ...record,
@@ -484,11 +486,14 @@ export class LibraryChatService {
     scope: 'system' | 'user',
   ): SaveRequest {
     const author = context.viewer;
-    const body = {
-      name: record.name,
-      description: record.description,
-      ...record.body,
-    };
+    // The save pins the skills again by their record ids: one the author still sees moves to its current version.
+    const { kind, content } = record.body;
+    const text = { name: record.name, description: record.description };
+    const skills = pinnedRecordIds(content.skills);
+    const body: SaveBody =
+      kind === 'agent'
+        ? { ...text, kind, content: { ...content, skills } }
+        : { ...text, kind, content: { ...content, skills } };
     const target = previous && { id: previous.id, version: previous.version };
     if (scope === 'system')
       return {

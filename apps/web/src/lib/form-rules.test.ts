@@ -14,11 +14,13 @@ import {
   roleNameRules,
   fileSettingsRules,
   runningAgentsSettingsRules,
+  selfLearningSettingsRules,
   serverRules,
   signInSettingsRules,
   toolResultSettingsRules,
   type FieldRuleKey,
   type ModelValues,
+  type SelfLearningSettingsValues,
 } from './form-rules';
 
 const t = testTranslator('errors');
@@ -129,6 +131,21 @@ const fileLimit = (maxFileMb: string): unknown => {
   return result.ok ? result.maxFileMb : result.errors;
 };
 const PREVIEW = 'Enter a whole number from 200 to 20000';
+const selfLearningWith = (
+  change: Partial<SelfLearningSettingsValues>,
+): unknown =>
+  selfLearningSettingsRules({
+    memoryIndexTokens: '2000',
+    trainingCapUsd: '2',
+    nightlyReview: false,
+    trainingAttempts: '3',
+    trainingPastTasks: '5',
+    qualityThreshold: '3',
+    qualityDrop: '0.25',
+    ...change,
+  });
+const ATTEMPTS = 'Enter a whole number from 1 to 5';
+const QUALITY = 'Enter a number from 0 to 4';
 const PREVIEW_BELOW =
   'The preview must be shorter than the length at which a result is replaced with a link';
 
@@ -558,6 +575,40 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
     ),
     ['largest file size «1»', () => fileLimit('1'), 1],
     ['largest file size «25»', () => fileLimit('25'), 25],
+    // Training settings: attempts 1–5, at least 3 past tasks, quality bounds 0–4 with a comma or a dot
+    [
+      'self-learning settings with 2 past tasks',
+      () => selfLearningWith({ trainingPastTasks: '2' }),
+      {
+        trainingPastTasks:
+          'At least 3: fewer tasks give a judgement you cannot trust',
+      },
+    ],
+    [
+      'self-learning settings with 0 attempts',
+      () => selfLearningWith({ trainingAttempts: '0' }),
+      { trainingAttempts: ATTEMPTS },
+    ],
+    [
+      'self-learning settings with 6 attempts',
+      () => selfLearningWith({ trainingAttempts: '6' }),
+      { trainingAttempts: ATTEMPTS },
+    ],
+    [
+      'self-learning settings with threshold «4,5»',
+      () => selfLearningWith({ qualityThreshold: '4,5' }),
+      { qualityThreshold: QUALITY },
+    ],
+    [
+      'self-learning settings with threshold «4.5»',
+      () => selfLearningWith({ qualityThreshold: '4.5' }),
+      { qualityThreshold: QUALITY },
+    ],
+    [
+      'self-learning settings with drop «0,25»',
+      () => selfLearningWith({ qualityDrop: '0,25' }),
+      {},
+    ],
     // MC-26, MC-27
     [
       'an empty role name',

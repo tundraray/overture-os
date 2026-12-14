@@ -85,10 +85,11 @@
 ## Used In
 
 - [docs/features/deep-agents/uxrd.md](../../features/deep-agents/uxrd.md) — вкладка «План» панели беседы (DA-12), задачи и поручения на странице глубокого агента (DA-05, DA-09).
-- [docs/features/self-learning/uxrd.md](../../features/self-learning/uxrd.md) — ход обучения: шесть задач тренера в беседе обучения и в результате (TR-01, TR-02).
+- [docs/features/self-learning/uxrd.md](../../features/self-learning/uxrd.md) — ход обучения в беседе обучения и в итоге (TR-01, TR-02): фазы раунда — trainer-optimizer UXRD, OP-06.
 - [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — вкладка «План» (TT-11).
 
 ## Update History
 
 - 2026-12-12 — номер задачи по роли UI без размеров.
 - 2026-12-13 — вариант «План» рисует компактный `Plan` Tool UI: значок статуса, метка, соединительная линия, без номера и слова статуса; описание раскрывается на месте.
+- 2026-12-13 — ход обучения в Used In — фазы раунда trainer-optimizer OP-06.

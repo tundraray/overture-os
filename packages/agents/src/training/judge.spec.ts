@@ -1,42 +1,19 @@
-import { pairVerdictOf, testVerdictOf, verdictOf } from './judge';
+import { pairBrief } from './judge';
 
-// design-training.md KD-4: the judge sees the pair in random order; its answer maps back to the versions.
-// Catches: a verdict on the wrong side when the proposed report was shown second; `equal` turned into a side.
-describe('verdictOf', () => {
-  it.each([
-    ['first', true, 'proposed_better'],
-    ['first', false, 'base_better'],
-    ['second', true, 'base_better'],
-    ['second', false, 'proposed_better'],
-    ['equal', true, 'equal'],
-  ] as const)(
-    'answer %s with the proposed first = %s -> %s',
-    (better, proposedFirst, verdict) => {
-      expect(verdictOf(better, proposedFirst)).toBe(verdict);
-    },
-  );
-});
+const PAST = { task: 'Count the errors', original: 'Old report', reAsks: [] };
+const BASE = { answer: 'ALPHA', calls: '[]' };
+const ATTEMPT = { answer: 'OMEGA', calls: '[]' };
 
-// judge-agent KD-2: the judge agent's JSON answer decides the test or the pair; anything else leaves it undecided.
-// Catches: a malformed or out-of-set answer read as a verdict; a failed judge deciding a test.
-describe('the judge agent answer', () => {
+// The judge assesses a pair blind: the two answers in the order fixed by the past task, nothing about the versions.
+// Catches: the attempt's answer shown in the wrong place for its order; the version, its cost or its hypothesis
+//   named in the judge's task.
+describe('pairBrief', () => {
   it.each([
-    ['{"verdict": "passed", "reason": "r"}', true, 'passed'],
-    ['{"verdict": "failed", "reason": "r"}', true, 'failed'],
-    ['{"verdict": "maybe", "reason": "r"}', true, 'unchecked'],
-    ['not json', true, 'unchecked'],
-    ['', false, 'unchecked'],
-  ] as const)('test: %s (completed %s) -> %s', (report, completed, verdict) => {
-    expect(testVerdictOf({ completed, report }, null).verdict).toBe(verdict);
-  });
-
-  it.each([
-    ['{"verdict": "first", "reason": "r"}', 'proposed_better'],
-    ['{"verdict": "equal", "reason": "r"}', 'equal'],
-    ['{"verdict": "passed", "reason": "r"}', 'not_compared'],
-  ] as const)('pair: %s -> %s', (report, verdict) => {
-    expect(pairVerdictOf({ completed: true, report }, null, true).verdict).toBe(
-      verdict,
-    );
+    [true, 'OMEGA'],
+    [false, 'ALPHA'],
+  ] as const)('attempt first = %s -> run 1 is %s', (attemptFirst, first) => {
+    const brief = pairBrief(PAST, BASE, ATTEMPT, attemptFirst);
+    expect(brief.indexOf(first)).toBeLessThan(brief.indexOf('answer of run 2'));
+    expect(brief).not.toMatch(/version|hypothesis|cost|attempt|base/i);
   });
 });
