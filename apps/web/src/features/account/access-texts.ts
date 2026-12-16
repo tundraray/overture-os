@@ -52,6 +52,7 @@ export const CHAT_FAILURE_REASONS = [
   'no_models_allowed',
   'model_disabled',
   'tools_not_supported',
+  'turn_limit',
   ...PROVIDER_FAILURE_REASONS,
 ] as const;
 export type ChatFailureReason = (typeof CHAT_FAILURE_REASONS)[number];
@@ -85,6 +86,7 @@ export function replyFailureText(
       ? t(`replyFailure.unnamed.${reason}`)
       : t(`replyFailure.${reason}`, { model: formatModel(model) });
   }
+  if (reason === 'turn_limit') return t('replyFailure.turn_limit');
   if (model === null) return t('replyFailed');
   if (reason === 'model_not_allowed' || reason === 'model_not_connected') {
     return t(`replyFailure.${reason}`, { model: formatModel(model) });

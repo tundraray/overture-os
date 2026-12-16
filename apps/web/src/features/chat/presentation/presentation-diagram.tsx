@@ -79,19 +79,20 @@ export function useDiagramDrawing(source: string): string | null | undefined {
   useEffect(() => {
     let current = true;
     void (async () => {
-      const { default: mermaid } = await import('mermaid');
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: 'strict',
-        htmlLabels: false,
-        suppressErrorRendering: true,
-        // Classic look: no gradient outline and drop shadow of the default look, only the theme's tokens.
-        look: 'classic',
-        theme: 'base',
-        fontFamily: getComputedStyle(document.body).fontFamily,
-        themeCSS: THEME_CSS,
-      });
+      // A Mermaid chunk that fails to load is a refused drawing too, so its block shows why instead of staying empty.
       try {
+        const { default: mermaid } = await import('mermaid');
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: 'strict',
+          htmlLabels: false,
+          suppressErrorRendering: true,
+          // Classic look: no gradient outline and drop shadow of the default look, only the theme's tokens.
+          look: 'classic',
+          theme: 'base',
+          fontFamily: getComputedStyle(document.body).fontFamily,
+          themeCSS: THEME_CSS,
+        });
         const { svg } = await mermaid.render(id, source);
         if (current) setDrawing({ source, svg });
       } catch (error) {

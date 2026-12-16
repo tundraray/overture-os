@@ -206,6 +206,7 @@ export type AgentHistoryEntry =
       readonly kind: 'model_answer';
       readonly createdAt: Date;
       readonly content: {
+        readonly generationId: string;
         readonly text: string;
         readonly toolCalls: readonly AnswerToolCall[];
         /** The reasoning text only, never the provider metadata (turn-context KD-3); `null` without one. */

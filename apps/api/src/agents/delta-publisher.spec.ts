@@ -11,6 +11,7 @@ interface Published {
   ownerId: string;
   rootId: string;
   agentId: string;
+  generationId: string;
   kind: string;
   offset: number;
   text: string;
@@ -53,6 +54,7 @@ function part(offset: number, text: string) {
     ownerId: OWNER_ID,
     rootId: ROOT_ID,
     agentId: AGENT_ID,
+    generationId: 'generation-1',
     kind: 'text' as const,
     offset,
     text,

@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { CAPTION, CONTROL_EDGE } from '@/components/admin-form';
+import { CAPTION } from '@/components/admin-form';
 
 export type ToolGroup = 'changes' | 'reads';
 
@@ -189,7 +189,6 @@ export function ToolPicker({
       aria-label={t('toolName', { title: title ?? name, name })}
       aria-describedby={badgesIdOf(id, name)}
       disabled={disabled}
-      className={CONTROL_EDGE}
     />
   );
 
@@ -231,7 +230,6 @@ export function ToolPicker({
                     { server },
                   )}
                   disabled={disabled || shown.length === 0}
-                  className={CONTROL_EDGE}
                 />
               }
               summary={t('group.picked', {

@@ -435,7 +435,7 @@ export function createFeedStore({
       draft: draftAfterRead({
         draftAtStart: before.draft,
         draft: current.draft,
-        added: added.length,
+        added,
         view,
       }),
       reasoningTimes: reasoningTimesAfterRead({

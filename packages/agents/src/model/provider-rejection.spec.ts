@@ -30,7 +30,7 @@ const USAGE: CallUsage = {
 };
 const NO_INPUT_USAGE: CallUsage = {
   inputTokens: 0,
-  outputTokens: 0,
+  outputTokens: 320,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
 };
@@ -362,7 +362,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'an answer without input tokens: one ledger row with an estimate, `estimated` in the log (DC-11)',
+      'an answer without input tokens: the input is estimated, the reported output stays, `estimated` in the log',
       {
         model: 'openai_compatible/qwen',
         attempts: [{ usage: NO_INPUT_USAGE }],
@@ -370,9 +370,12 @@ describe('a provider rejection is a named reason after one request, with its led
         providerCalls: 1,
         ledgerRows: 1,
         log: {
-          message:
-            'model answer without input tokens recorded with estimated usage',
-          fields: { provider: 'openai_compatible', estimated: true },
+          message: 'model answer recorded with partly estimated usage',
+          fields: {
+            provider: 'openai_compatible',
+            outputTokens: 320,
+            estimated: ['inputTokens'],
+          },
         },
       },
     ],

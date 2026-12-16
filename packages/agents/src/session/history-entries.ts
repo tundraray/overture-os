@@ -133,6 +133,8 @@ export const HistoryContentSchemas = {
    * had none (turn-context KD-3).
    */
   model_answer: z.object({
+    /** The model call that wrote the answer: the id its streamed parts carried. */
+    generationId: z.string().min(1),
     text: z.string(),
     toolCalls: z.array(AnswerCallSchema),
     reasoning: z.array(ReasoningPartSchema).optional(),

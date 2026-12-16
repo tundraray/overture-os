@@ -28,7 +28,7 @@ import { useResource, type Resource } from '@/hooks/use-resource';
 import { builtinRoleName } from '@/i18n/builtin-name';
 import { adminApi } from '@/features/admin/admin-api';
 import { cn } from '@/lib/utils';
-import { CAPTION, CONTROL_EDGE } from '@/components/admin-form';
+import { CAPTION } from '@/components/admin-form';
 import { DataTable, LoadError } from '@/components/data-table';
 import { ChangedDot, LevelSelect, LevelTotal } from '../levels/level-select';
 import {
@@ -461,7 +461,6 @@ function GrantRoles({
                 className="flex min-h-8 items-center gap-2 text-ui font-normal text-foreground touch:min-h-10"
               >
                 <Checkbox
-                  className={CONTROL_EDGE}
                   checked={checked.has(role.id)}
                   onCheckedChange={(on) =>
                     setChecked((current) => {

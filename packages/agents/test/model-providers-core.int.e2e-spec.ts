@@ -790,7 +790,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   //   quota), the reasoning parts counted as a begun answer and billed as an estimate instead of the reported usage,
   //   and a Mastra upgrade that no longer gives the usage after the error.
   // @category: core-functionality
-  // @dependency: ModelClient, createMastraTurnClient, ReportedUsageError, Anthropic adapter, TokenLedger, Postgres, fake provider
+  // @dependency: ModelClient, createMastraTurnClient, ProviderStreamError, Anthropic adapter, TokenLedger, Postgres, fake provider
   it(
     'model-catalogue AC-15.1: a call that only reasons up to the output limit fails, and its reported usage is one ledger row at the catalogue price in the month spend',
     async () => {

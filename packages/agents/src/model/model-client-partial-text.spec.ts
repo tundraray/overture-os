@@ -376,11 +376,18 @@ describe('ModelClient takes the time of the first part of any kind (chat-element
       signal: new AbortController().signal,
     });
     await held.reached();
-    expect(client.partialOf('agent-1')).toEqual({
+    const partial = client.partialOf('agent-1');
+    expect(partial).toEqual({
+      generationId: expect.any(String),
       text: 'Answer',
       firstTokenAt,
     });
     held.open();
-    expect(await running).toMatchObject({ kind: 'answer', firstTokenAt });
+    // The partial answer a stop writes and the stored answer are of one model call.
+    expect(await running).toMatchObject({
+      kind: 'answer',
+      firstTokenAt,
+      generationId: partial?.generationId,
+    });
   });
 });

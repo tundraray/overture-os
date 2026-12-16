@@ -144,6 +144,7 @@ export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
         kind: entry.kind,
         createdAt,
         content: {
+          generationId: entry.content.generationId,
           text: entry.content.text,
           toolCalls: entry.content.toolCalls.map((call) => ({ ...call })),
           reasoning: entry.content.reasoning,

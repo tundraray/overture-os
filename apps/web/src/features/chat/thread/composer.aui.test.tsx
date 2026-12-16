@@ -69,8 +69,11 @@ function Place({
   services: ShellServices;
   target: string;
 }) {
-  const runtime = useFeedRuntime(feed, (text) =>
-    sendFromSeat(feed, text, { composerSeed: services.composerSeed, target }),
+  const runtime = useFeedRuntime(
+    feed,
+    services.slots.feedWidgets.tools,
+    (text) =>
+      sendFromSeat(feed, text, { composerSeed: services.composerSeed, target }),
   );
   return (
     <AssistantRuntimeProvider runtime={runtime}>

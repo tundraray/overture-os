@@ -158,6 +158,7 @@ const answer = {
   kind: 'model_answer',
   createdAt: AT,
   content: {
+    generationId: 'generation-1',
     text: '',
     toolCalls: [{ callId: 'c1', tool: 'run_code', server: null, args: {} }],
     firstTokenAt: null,

@@ -302,11 +302,18 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
     );
     view.live.emit(
       'delta',
-      { agentId: BESIDE, kind: 'text', offset: 0, text: 'Notes for B' },
+      {
+        agentId: BESIDE,
+        generationId: 'generation-1',
+        kind: 'text',
+        offset: 0,
+        text: 'Notes for B',
+      },
       { url: besideStream },
     );
     view.live.emit('delta', {
       agentId: MAIN,
+      generationId: 'generation-1',
       kind: 'text',
       offset: 0,
       text: 'Findings for A',

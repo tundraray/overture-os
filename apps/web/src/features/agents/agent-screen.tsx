@@ -209,9 +209,9 @@ export function AgentScreen() {
   if (feed === null)
     throw new Error('AgentScreen must be used inside AgentFeedProvider');
 
-  const runtime = useFeedRuntime(feed);
+  const { libraryIndex, slots } = useShellServices();
+  const runtime = useFeedRuntime(feed, slots.feedWidgets.tools);
   const t = useTranslations('agents');
-  const { libraryIndex } = useShellServices();
   // The record labels and "changed after the run" read the library list on every visit (KD-2).
   useEffect(() => {
     void libraryIndex.refresh();

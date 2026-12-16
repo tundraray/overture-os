@@ -244,10 +244,15 @@ export type OptimisticEntry = {
 };
 
 /**
- * A part of `delta`: `offset` is the length of its text before it — of its kind's, or of its tool call's arguments —
- * `at` — when it came (ms).
+ * A part of `delta`: `generationId` — the model call it belongs to; `offset` is the length of its text before it — of
+ * its kind's, or of its tool call's arguments — `at` — when it came (ms).
  */
-export type DraftPart = { offset: number; text: string; at: number } & (
+export type DraftPart = {
+  generationId: string;
+  offset: number;
+  text: string;
+  at: number;
+} & (
   | { kind: Exclude<DeltaKind, 'tool_args'> }
   | { kind: 'tool_args'; callId: string; tool: string }
 );
@@ -261,11 +266,12 @@ export type DraftCall = {
 };
 
 /**
- * The observed model call as its parts arrive (model-catalogue KD-5): the answer's text and the reasoning, each with
- * the time its first part came — the reasoning row's duration until the step is stored — and the tool calls being
- * written, in the order their first parts came.
+ * The observed model call as its parts arrive (model-catalogue KD-5): its `generationId`, which its stored answer
+ * carries too, the answer's text and the reasoning, each with the time its first part came — the reasoning row's
+ * duration until the step is stored — and the tool calls being written, in the order their first parts came.
  */
 export type Draft = {
+  generationId: string;
   text: string;
   reasoning: string;
   textAt: number | null;
@@ -273,20 +279,26 @@ export type Draft = {
   calls: readonly DraftCall[];
 };
 
-const EMPTY_DRAFT: Draft = {
-  text: '',
-  reasoning: '',
-  textAt: null,
-  reasoningAt: null,
-  calls: [],
-};
+/** The draft a part writes into: the current one when the part is of its model call, else a new empty one. */
+function draftOf(draft: Draft | null, part: DraftPart): Draft {
+  return draft !== null && draft.generationId === part.generationId
+    ? draft
+    : {
+        generationId: part.generationId,
+        text: '',
+        reasoning: '',
+        textAt: null,
+        reasoningAt: null,
+        calls: [],
+      };
+}
 
 /** A call's arguments part by the same offset rule as a text: starts the call anew, appends, or is dropped. */
 function applyCallPart(
   draft: Draft | null,
   part: Extract<DraftPart, { kind: 'tool_args' }>,
 ): Draft | null {
-  const current = draft ?? EMPTY_DRAFT;
+  const current = draftOf(draft, part);
   const index = current.calls.findIndex((call) => call.callId === part.callId);
   const call = current.calls[index];
   if (part.offset !== 0 && part.offset !== call?.args.length) return draft;
@@ -304,16 +316,17 @@ function applyCallPart(
 }
 
 /**
- * For each kind on its own, and for each tool call's arguments on their own: `offset` 0 starts that text anew, an
- * `offset` equal to its length appends, any other part is dropped — a part delivered twice or after a gap neither
- * doubles nor loses text, and the answer's first part keeps the reasoning before it.
+ * A part of another model call than the draft's writes into a new draft. Then, for each kind on its own, and for each
+ * tool call's arguments on their own: `offset` 0 starts that text anew, an `offset` equal to its length appends, any
+ * other part is dropped and leaves the draft as it was — a part delivered twice or after a gap neither doubles nor
+ * loses text, and the answer's first part keeps the reasoning before it.
  */
 export function applyDraftPart(
   draft: Draft | null,
   part: DraftPart,
 ): Draft | null {
   if (part.kind === 'tool_args') return applyCallPart(draft, part);
-  const current = draft ?? EMPTY_DRAFT;
+  const current = draftOf(draft, part);
   if (part.kind === 'text') {
     if (part.offset === 0)
       return { ...current, text: part.text, textAt: part.at };
@@ -333,8 +346,8 @@ export type ReasoningTime = { startedAt: number; completedAt: number };
 
 /**
  * The reasoning times after a read that brought `added` entries: once they take the draft's place, the draft's
- * reasoning goes under the first new model answer with reasoning — its stored step — and lasts until the answer's
- * first part, or until `now` when the step ended without text.
+ * reasoning goes under the new model answer of the draft's model call — its stored step — and lasts until the
+ * answer's first part, or until `now` when the step ended without text.
  */
 export function reasoningTimesAfterRead({
   times,
@@ -351,7 +364,9 @@ export function reasoningTimesAfterRead({
   if (draft === null || startedAt === null) return times;
   const answer = added.find(
     (entry) =>
-      entry.kind === 'model_answer' && entry.content.reasoning !== null,
+      entry.kind === 'model_answer' &&
+      entry.content.generationId === draft.generationId &&
+      entry.content.reasoning !== null,
   );
   if (answer === undefined) return times;
   const completedAt =
@@ -370,15 +385,17 @@ const sameCalls = (
   );
 
 const sameDraft = (a: Draft | null, b: Draft | null): boolean =>
+  a?.generationId === b?.generationId &&
   a?.text === b?.text &&
   a?.reasoning === b?.reasoning &&
   sameCalls(a?.calls, b?.calls);
 
 /**
- * The draft after a successful read: new entries replace it, and a view whose agent is not `working`
- * says no model step is in flight, so a draft the read found (a `delta` that came after its stored
- * answer) is a leftover. A draft whose answer or reasoning changed while the read was on the way belongs to a step
- * that started after the server built the view, and stays.
+ * The draft after a successful read: the stored answer of its model call, among the new entries, replaces it; an
+ * answer of another call does not, since the draft's call may have started while the read was on the way. A view
+ * whose agent is not `working` says no model step is in flight, so a draft the read found unchanged (a `delta` that
+ * came after its stored answer, or a call that failed without one) is a leftover. A draft whose answer or reasoning
+ * changed while the read was on the way belongs to a step that started after the server built the view, and stays.
  */
 export function draftAfterRead({
   draftAtStart,
@@ -388,10 +405,16 @@ export function draftAfterRead({
 }: {
   draftAtStart: Draft | null;
   draft: Draft | null;
-  added: number;
+  added: readonly HistoryEntry[];
   view: FeedView;
 }): Draft | null {
-  if (added > 0) return null;
+  if (draft === null) return null;
+  const stored = added.some(
+    (entry) =>
+      entry.kind === 'model_answer' &&
+      entry.content.generationId === draft.generationId,
+  );
+  if (stored) return null;
   const status: ChatStatus | AgentStatus =
     view.kind === 'thread' ? view.chat.status : view.agent.status;
   return status !== 'working' && sameDraft(draft, draftAtStart) ? null : draft;

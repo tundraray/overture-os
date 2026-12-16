@@ -287,6 +287,10 @@ export function PlainCodeBlock(props: SyntaxHighlighterProps) {
   );
 }
 
+/** A link in answer text: always underlined in the accent colour; hover thickens the underline and keeps the colour, so contrast holds. */
+const MARKDOWN_LINK_CLASS =
+  'aui-md-a text-primary underline decoration-1 underline-offset-2 hover:decoration-2';
+
 const NewTabHint: FC = () => {
   const t = useTranslations('chat');
   return <span className="sr-only"> {t('newTab')}</span>;
@@ -310,7 +314,7 @@ const MarkdownImageFallback: FC<MarkdownImageFallbackProps> = ({
         href={policy.href}
         target="_blank"
         rel="noopener noreferrer"
-        className="aui-md-a text-primary hover:text-primary/80 underline underline-offset-2"
+        className={MARKDOWN_LINK_CLASS}
       >
         {alt ? t('link', { alt }) : t('linkNoAlt')}
         <NewTabHint />
@@ -399,10 +403,7 @@ const defaultComponents = memoizeMarkdownComponents({
         href={policy.href}
         target={newTab ? '_blank' : undefined}
         rel={newTab ? 'noopener noreferrer' : undefined}
-        className={cn(
-          'aui-md-a text-primary hover:text-primary/80 underline underline-offset-2',
-          className,
-        )}
+        className={cn(MARKDOWN_LINK_CLASS, className)}
       >
         {children}
         {newTab && <NewTabHint />}

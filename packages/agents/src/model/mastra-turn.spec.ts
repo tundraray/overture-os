@@ -149,6 +149,64 @@ function streamedAnswer(
   });
 }
 
+/** The provider starts a tool call, then ends its stream with an error inside it. */
+function cutOnToolCall(): Response {
+  const events: [string, unknown][] = [
+    [
+      'message_start',
+      {
+        type: 'message_start',
+        message: {
+          id: 'msg_probe',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-probe',
+          content: [],
+          stop_reason: null,
+          stop_sequence: null,
+          usage: { input_tokens: 12, output_tokens: 1 },
+        },
+      },
+    ],
+    [
+      'content_block_start',
+      {
+        type: 'content_block_start',
+        index: 0,
+        content_block: {
+          type: 'tool_use',
+          id: 'toolu_probe',
+          name: 'mcp__logs__search_logs',
+          input: {},
+        },
+      },
+    ],
+    [
+      'content_block_delta',
+      {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'input_json_delta', partial_json: '{"query": "err' },
+      },
+    ],
+    [
+      'error',
+      {
+        type: 'error',
+        error: { type: 'api_error', message: 'mismatched closing tag' },
+      },
+    ],
+  ];
+  return new Response(
+    events
+      .map(
+        ([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+      )
+      .join(''),
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
+}
+
 /** The provider is overloaded: a provider error with a status. */
 function overloaded(): Response {
   return Response.json(
@@ -296,11 +354,29 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
     const run = runTurn([SEARCH_LOGS], overloaded);
 
     await expect(run.result).rejects.toMatchObject({
-      name: 'AI_APICallError',
-      statusCode: 503,
+      name: 'ProviderStreamError',
+      usage: null,
+      cause: { name: 'AI_APICallError', statusCode: 503 },
     });
     expect(run.rawBodies).toHaveLength(1);
     expect(run.parts).toEqual([]);
+  });
+
+  it('answers with the cut tool call when the provider ends its stream with an error inside it', async () => {
+    const run = runTurn([SEARCH_LOGS], cutOnToolCall);
+
+    await expect(run.result).resolves.toMatchObject({
+      finishReason: 'error',
+      toolCalls: [
+        {
+          toolCallId: 'toolu_probe',
+          toolName: 'mcp__logs__search_logs',
+          args: null,
+          unparsedArgs: '{"query": "err',
+        },
+      ],
+      streamError: expect.stringContaining('mismatched closing tag'),
+    });
   });
 });
 

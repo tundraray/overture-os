@@ -48,13 +48,12 @@ import {
 
 type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 /** A part as the rules below read it: its type and the fields `toFeed` put on it. */
-type TurnPart = { readonly type: string };
+export type TurnPart = { readonly type: string };
 
 /** The group paths of a turn's message (chat-aui-model KD-2). */
 export type TurnGroupKey =
   'group-chain' | 'group-steps' | 'group-reasoning' | `group-launch-${number}`;
 
-const CHAIN: readonly TurnGroupKey[] = ['group-chain'];
 const STEPS: readonly TurnGroupKey[] = ['group-chain', 'group-steps'];
 const REASONING: readonly TurnGroupKey[] = [...STEPS, 'group-reasoning'];
 const NO_GROUP: readonly TurnGroupKey[] = [];
@@ -117,12 +116,12 @@ const STEP_LINES: ReadonlySet<unknown> = new Set([
 ]);
 
 /**
- * A part's group path in its turn's message (KD-2): reasoning, intermediate text, the general call row, a source and a
- * line are steps the collapsed chain hides; a launch call and a document its step's agents named join the step's
- * subagent block outside the chain; a result — a call its record draws as a card or an answer, the file `save_file` saved, a trainer's or
- * a report's card — stays in view. The waiting call, the final answer, the trainer's training-round line (MC-15) and
- * the event that ended the turn get no path: they stand outside the chain. `alone` — the call's record draws it on its
- * own (`standsAlone`).
+ * A part's group path in its turn's message (KD-2): reasoning, the general call row, a source and a step line are the
+ * steps of the turn's one chain, which the collapsed chain hides whole. A launch call and a document its step's agents
+ * named join the step's subagent block. The turn's text, a result — a call its record draws as a card or an answer,
+ * the file `save_file` saved, a trainer's or a report's card — the waiting call, the trainer's training-round line
+ * (MC-15) and the event that ended the turn get no path: they stand in the turn's flow, in their order, under the
+ * chain (`stepsFirst`). `alone` — the call's record draws it on its own (`standsAlone`).
  */
 export function turnPathOf(
   part: TurnPart,
@@ -132,16 +131,16 @@ export function turnPathOf(
     case 'reasoning':
       return REASONING;
     case 'text':
-      return Reflect.get(part, 'intermediate') === true ? STEPS : NO_GROUP;
+      return NO_GROUP;
     case 'source':
       return STEPS;
     case 'file':
-      return CHAIN;
+      return NO_GROUP;
     case 'tool-call': {
       if (awaits(part)) return NO_GROUP;
       if (launchedOf(part).length > 0)
         return launchPath(field(Reflect.get(part, 'artifact'), 'stepSeq'));
-      return alone ? CHAIN : STEPS;
+      return alone ? NO_GROUP : STEPS;
     }
     case 'data': {
       const event = eventOf(part);
@@ -158,11 +157,23 @@ export function turnPathOf(
       if (name === FEED_PART.document && typeof stepSeq === 'number')
         return launchPath(stepSeq);
       if (name === FEED_PART.trainingRound) return NO_GROUP;
-      return STEP_LINES.has(name) ? STEPS : CHAIN;
+      return STEP_LINES.has(name) ? STEPS : NO_GROUP;
     }
     default:
       return NO_GROUP;
   }
+}
+
+/**
+ * A turn's parts with the steps of its chain first, then everything else in its order: the turn's work is one chain at
+ * the top, and its text with the results it drew reads below as one flow.
+ */
+export function stepsFirst<Part extends TurnPart>(
+  parts: readonly Part[],
+  pathOf: (part: Part) => readonly TurnGroupKey[],
+): Part[] {
+  const inChain = (part: Part) => pathOf(part)[0] === 'group-chain';
+  return [...parts.filter(inChain), ...parts.filter((part) => !inChain(part))];
 }
 
 /** The `groupBy` of a turn's message, built once per feed from the registry of views (KD-2). */

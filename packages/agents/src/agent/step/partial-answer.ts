@@ -28,9 +28,12 @@ export async function writePartialAnswer(
 ): Promise<void> {
   const partial = deps.modelClient.partialOf(task.taskId);
   if (partial === null) return;
-  const { text, firstTokenAt } = partial;
+  const { generationId, text, firstTokenAt } = partial;
   await deps.history.append(task.taskId, [
-    { kind: 'model_answer', content: { text, toolCalls: [], firstTokenAt } },
+    {
+      kind: 'model_answer',
+      content: { generationId, text, toolCalls: [], firstTokenAt },
+    },
   ]);
   deps.logger.info('partial answer written', {
     agentId: task.taskId,

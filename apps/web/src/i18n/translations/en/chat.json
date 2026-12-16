@@ -242,6 +242,8 @@
   "replyRetry": {
     "action": "Try again",
     "name": "Try again: retry the answer",
+    "continue": "Continue",
+    "continueName": "Continue the answer",
     "movedOn": "The conversation has moved on — this answer can't be retried.",
     "failed": "Couldn't retry. Try again."
   },

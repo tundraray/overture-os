@@ -110,6 +110,7 @@ async function answerAndWait(rootId: string): Promise<void> {
   await entryAndWait(rootId, 'model_answer', {
     text: 'Done',
     toolCalls: [],
+    generationId: 'generation-1',
     firstTokenAt: null,
   });
 }

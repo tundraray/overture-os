@@ -341,6 +341,7 @@ const sentLocally: OptimisticEntry = {
 const answerDraft = (text: string): Draft => ({
   text,
   reasoning: '',
+  generationId: 'generation-1',
   textAt: 0,
   reasoningAt: null,
   calls: [],
@@ -352,6 +353,7 @@ const callDraft = (
 ): Draft => ({
   text: '',
   reasoning: '',
+  generationId: 'generation-1',
   textAt: null,
   reasoningAt: null,
   calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
@@ -1389,10 +1391,16 @@ describe('toFeed', () => {
     {
       name: 'offset 0 in the middle of an answer starts it anew',
       draft: answerDraft('Hello'),
-      part: { kind: 'text', offset: 0, text: 'Again' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'text',
+        offset: 0,
+        text: 'Again',
+      },
       expected: {
         text: 'Again',
         reasoning: '',
+        generationId: 'generation-1',
         textAt: 7,
         reasoningAt: null,
         calls: [],
@@ -1401,34 +1409,60 @@ describe('toFeed', () => {
     {
       name: 'offset equal to the length appends',
       draft: answerDraft('Hello'),
-      part: { kind: 'text', offset: 5, text: ', world' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'text',
+        offset: 5,
+        text: ', world',
+      },
       expected: answerDraft('Hello, world'),
     },
     {
       name: 'a repeated part is dropped',
       draft: answerDraft('Hello'),
-      part: { kind: 'text', offset: 2, text: 'llo' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'text',
+        offset: 2,
+        text: 'llo',
+      },
       expected: answerDraft('Hello'),
     },
     {
       name: 'a part after a gap is dropped',
       draft: answerDraft('Hello'),
-      part: { kind: 'text', offset: 9, text: 'there' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'text',
+        offset: 9,
+        text: 'there',
+      },
       expected: answerDraft('Hello'),
     },
     {
       name: 'a part without a start is dropped',
       draft: null,
-      part: { kind: 'text', offset: 4, text: 'world' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'text',
+        offset: 4,
+        text: 'world',
+      },
       expected: null,
     },
     {
       name: 'reasoning at offset 0 starts the draft with the reasoning',
       draft: null,
-      part: { kind: 'reasoning', offset: 0, text: 'Check the logs' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'reasoning',
+        offset: 0,
+        text: 'Check the logs',
+      },
       expected: {
         text: '',
         reasoning: 'Check the logs',
+        generationId: 'generation-1',
         textAt: null,
         reasoningAt: 7,
         calls: [],
@@ -1439,14 +1473,21 @@ describe('toFeed', () => {
       draft: {
         text: '',
         reasoning: 'Check the logs',
+        generationId: 'generation-1',
         textAt: null,
         reasoningAt: 3,
         calls: [],
       },
-      part: { kind: 'text', offset: 0, text: 'Found' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'text',
+        offset: 0,
+        text: 'Found',
+      },
       expected: {
         text: 'Found',
         reasoning: 'Check the logs',
+        generationId: 'generation-1',
         textAt: 7,
         reasoningAt: 3,
         calls: [],
@@ -1457,14 +1498,21 @@ describe('toFeed', () => {
       draft: {
         text: 'Found',
         reasoning: 'Check the logs',
+        generationId: 'generation-1',
         textAt: 4,
         reasoningAt: 3,
         calls: [],
       },
-      part: { kind: 'reasoning', offset: 0, text: 'Now metrics' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'reasoning',
+        offset: 0,
+        text: 'Now metrics',
+      },
       expected: {
         text: 'Found',
         reasoning: 'Now metrics',
+        generationId: 'generation-1',
         textAt: 4,
         reasoningAt: 7,
         calls: [],
@@ -1475,14 +1523,21 @@ describe('toFeed', () => {
       draft: {
         text: 'Found',
         reasoning: 'Check',
+        generationId: 'generation-1',
         textAt: 4,
         reasoningAt: 3,
         calls: [],
       },
-      part: { kind: 'reasoning', offset: 5, text: ' the logs' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'reasoning',
+        offset: 5,
+        text: ' the logs',
+      },
       expected: {
         text: 'Found',
         reasoning: 'Check the logs',
+        generationId: 'generation-1',
         textAt: 4,
         reasoningAt: 3,
         calls: [],
@@ -1493,14 +1548,21 @@ describe('toFeed', () => {
       draft: {
         text: 'Found it',
         reasoning: 'Check',
+        generationId: 'generation-1',
         textAt: 4,
         reasoningAt: 3,
         calls: [],
       },
-      part: { kind: 'reasoning', offset: 8, text: 'logs' },
+      part: {
+        generationId: 'generation-1',
+        kind: 'reasoning',
+        offset: 8,
+        text: 'logs',
+      },
       expected: {
         text: 'Found it',
         reasoning: 'Check',
+        generationId: 'generation-1',
         textAt: 4,
         reasoningAt: 3,
         calls: [],
@@ -1511,6 +1573,7 @@ describe('toFeed', () => {
       name: "a new call's first part joins after the calls being written",
       draft: callDraft(['c1', 'create_app', '{"name"']),
       part: {
+        generationId: 'generation-1',
         kind: 'tool_args',
         callId: 'c2',
         tool: 'edit_app',
@@ -1532,6 +1595,7 @@ describe('toFeed', () => {
         ['c2', 'edit_app', '{"app'],
       ),
       part: {
+        generationId: 'generation-1',
         kind: 'tool_args',
         callId: 'c1',
         tool: 'create_app',
@@ -1547,6 +1611,7 @@ describe('toFeed', () => {
       name: "a call's repeated part is dropped",
       draft: callDraft(['c1', 'create_app', '{"name"']),
       part: {
+        generationId: 'generation-1',
         kind: 'tool_args',
         callId: 'c1',
         tool: 'create_app',
@@ -1559,6 +1624,7 @@ describe('toFeed', () => {
       name: "a call's part after a gap is dropped",
       draft: callDraft(['c1', 'create_app', '{"name"']),
       part: {
+        generationId: 'generation-1',
         kind: 'tool_args',
         callId: 'c1',
         tool: 'create_app',
@@ -1761,6 +1827,7 @@ describe('toFeed', () => {
       atStart: {
         text: '',
         reasoning: 'Check',
+        generationId: 'generation-1',
         textAt: null,
         reasoningAt: 3,
         calls: [],
@@ -1768,6 +1835,7 @@ describe('toFeed', () => {
       atEnd: {
         text: '',
         reasoning: 'Check the logs',
+        generationId: 'generation-1',
         textAt: null,
         reasoningAt: 3,
         calls: [],
@@ -1803,11 +1871,38 @@ describe('toFeed', () => {
     const draft = draftAfterRead({
       draftAtStart: atStart,
       draft: atEnd,
-      added: 0,
+      added: [],
       view,
     });
 
     expect(summary(toFeed(view, draft, [], new Map()))).toEqual(feed);
+  });
+
+  // A read that was on the way while the next model call began streaming: it brings the earlier call's answer, which
+  // must not wipe the new call's draft; the answer of the draft's own call replaces it.
+  it.each<{ name: string; storedGeneration: string; kept: boolean }>([
+    {
+      name: 'an answer of another model call keeps the draft',
+      storedGeneration: 'generation-earlier',
+      kept: true,
+    },
+    {
+      name: "the answer of the draft's own model call replaces it",
+      storedGeneration: 'generation-1',
+      kept: false,
+    },
+  ])('a read with new entries: $name', ({ storedGeneration, kept }) => {
+    const view = feedViewOf(conversationView({ entries: [task] }));
+    const draft = answerDraft('Next answer');
+    const stored = historyEntry({
+      kind: 'model_answer',
+      seq: 2,
+      content: { generationId: storedGeneration },
+    });
+
+    expect(
+      draftAfterRead({ draftAtStart: null, draft, added: [stored], view }),
+    ).toBe(kept ? draft : null);
   });
 
   // chat-forms KD-5, AC-05.1, «Часть вызова в ленте»: only a successful MCP call whose result names a `ui://` widget
@@ -2499,6 +2594,7 @@ describe('reasoningTimesAfterRead', () => {
   const draft = (over: Partial<Draft>): Draft => ({
     text: '',
     reasoning: 'Check',
+    generationId: 'generation-1',
     textAt: null,
     reasoningAt: 1_000,
     calls: [],

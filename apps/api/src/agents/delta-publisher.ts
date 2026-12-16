@@ -100,7 +100,7 @@ export class DeltaPublisher implements OnModuleDestroy {
 }
 
 /**
- * The NOTIFY payloads of one part: JSON `{ownerId, rootId, agentId, kind, offset, text}`, with `callId` and `tool` for
+ * The NOTIFY payloads of one part: JSON `{ownerId, rootId, agentId, generationId, kind, offset, text}`, with `callId` and `tool` for
  * `tool_args`, of at most
  * `MAX_PAYLOAD_BYTES` UTF-8 bytes each. A longer part is split between code points, so a surrogate
  * pair is never cut; each piece carries its own offset. An empty part sends nothing.

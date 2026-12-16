@@ -60,7 +60,12 @@ const answer = (
   seq,
   kind: 'model_answer',
   createdAt: AT,
-  content: { text, toolCalls, firstTokenAt: null },
+  content: {
+    text,
+    toolCalls,
+    generationId: 'generation-1',
+    firstTokenAt: null,
+  },
 });
 const result = (seq: number, callId: string, text: string): HistoryEntry => ({
   seq,
@@ -474,6 +479,7 @@ describe('reasoning parts go back with their answer only to their own model and 
       text: '',
       toolCalls: [call('c1')],
       reasoning: [signed(HAIKU)],
+      generationId: 'generation-1',
       firstTokenAt: null,
     },
   };

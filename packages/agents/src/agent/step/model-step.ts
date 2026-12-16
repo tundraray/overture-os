@@ -312,6 +312,7 @@ export async function runModelStep(
   const answerEntry: NewHistoryEntry = {
     kind: 'model_answer',
     content: {
+      generationId: result.generationId,
       text: result.text,
       toolCalls: result.toolCalls.map((call) => ({
         callId: call.toolCallId,

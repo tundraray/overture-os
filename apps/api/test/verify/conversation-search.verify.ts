@@ -150,6 +150,7 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
               content: {
                 text: 'Reading the logs.',
                 toolCalls: [],
+                generationId: 'generation-1',
                 firstTokenAt: null,
               },
               callId: null,

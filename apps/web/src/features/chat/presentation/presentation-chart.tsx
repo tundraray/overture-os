@@ -332,7 +332,12 @@ const PLOTS: Record<Chart['variant'], (props: { chart: Chart }) => ReactNode> =
   };
 
 /** Bounded, static chart from validated numeric values; nulls are gaps, never zeroes. */
-export function PresentationChart({ chart }: { chart: Chart }) {
+export function PresentationChart({ chart: given }: { chart: Chart }) {
+  // A ring with more slices than the palette has colours would repeat a colour: its slices are drawn as bars instead.
+  const chart: Chart =
+    given.variant === 'pie' && given.points.length > CHART_COLORS
+      ? { ...given, variant: 'bar' }
+      : given;
   const Plot = PLOTS[chart.variant];
   return (
     <figure className="min-w-0">

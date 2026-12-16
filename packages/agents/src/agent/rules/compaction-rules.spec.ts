@@ -15,7 +15,12 @@ function answer(seq: number): HistoryEntry {
     seq,
     kind: 'model_answer',
     createdAt,
-    content: { text: 'ok', toolCalls: [], firstTokenAt: null },
+    content: {
+      text: 'ok',
+      toolCalls: [],
+      generationId: 'generation-1',
+      firstTokenAt: null,
+    },
   };
 }
 

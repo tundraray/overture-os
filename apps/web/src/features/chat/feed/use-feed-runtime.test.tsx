@@ -45,7 +45,7 @@ function Harness({
   feed: FeedStore;
   send: (text: string) => Promise<void>;
 }) {
-  const runtime = useFeedRuntime(feed, send);
+  const runtime = useFeedRuntime(feed, {}, send);
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <RunningProbe />

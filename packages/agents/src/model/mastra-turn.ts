@@ -161,6 +161,8 @@ export interface AgentTurnGeneration {
   readonly reasoning: readonly ReasoningPart[];
   readonly toolCalls: readonly AgentToolCall[];
   readonly usage: CallUsage;
+  /** The provider's error that cut the answer while the model wrote a tool call; absent for a whole answer. */
+  readonly streamError?: string;
 }
 
 /**
@@ -184,18 +186,16 @@ export interface ToolArgsPart {
 }
 
 /**
- * A turn that failed after the provider reported its usage (model-catalogue KD-5): the original error is `cause`,
- * which the caller reads the reason from, and `usage` is what the provider counted.
+ * An error the provider sent inside its stream: the original error is `cause`, which the caller reads the reason from,
+ * and `usage` is what the provider counted before it, or `null` when it reported none.
  */
-export class ReportedUsageError extends Error {
+export class ProviderStreamError extends Error {
   constructor(
     cause: unknown,
-    readonly usage: CallUsage,
+    readonly usage: CallUsage | null,
   ) {
-    super('model call failed after the provider reported its usage', {
-      cause,
-    });
-    this.name = 'ReportedUsageError';
+    super('the provider ended its stream with an error', { cause });
+    this.name = 'ProviderStreamError';
   }
 }
 
@@ -336,11 +336,18 @@ function turnTools(
   );
 }
 
+/** What the full stream carried: the answer's text, and each streamed tool call's name and arguments text by call id. */
+interface StreamedParts {
+  readonly text: string;
+  readonly argsTexts: Map<string, string>;
+  readonly toolNames: Map<string, string>;
+}
+
 /**
  * Hands every non-empty text part of the full stream to `onText`, every non-empty reasoning part to
- * `onReasoning` and every part of a tool call's arguments to `onToolArgs`, in order, until the stream ends; the
- * other parts are read from the output's promises. The tool's name comes with the call's streaming start, before its
- * argument parts.
+ * `onReasoning` and every part of a tool call's arguments to `onToolArgs`, in order, until the stream ends, and
+ * returns what it read; a whole answer's parts are read from the output's promises. The tool's name comes with the
+ * call's streaming start, before its argument parts.
  */
 async function readParts(
   fullStream: AsyncIterable<ChunkType>,
@@ -349,13 +356,15 @@ async function readParts(
     onReasoning,
     onToolArgs,
   }: Pick<StreamTurnOptions, 'onText' | 'onReasoning' | 'onToolArgs'>,
-): Promise<Map<string, string>> {
+): Promise<StreamedParts> {
   const toolNames = new Map<string, string>();
   const argsTexts = new Map<string, string>();
+  let text = '';
   for await (const part of fullStream) {
-    if (part.type === 'text-delta' && part.payload.text !== '')
+    if (part.type === 'text-delta' && part.payload.text !== '') {
+      text += part.payload.text;
       onText(part.payload.text);
-    else if (part.type === 'reasoning-delta' && part.payload.text !== '')
+    } else if (part.type === 'reasoning-delta' && part.payload.text !== '')
       onReasoning?.(part.payload.text);
     else if (part.type === 'tool-call-input-streaming-start')
       toolNames.set(part.payload.toolCallId, part.payload.toolName);
@@ -380,8 +389,47 @@ async function readParts(
         text: JSON.stringify(part.payload.args),
       });
   }
-  return argsTexts;
+  return { text, argsTexts, toolNames };
 }
+
+/**
+ * The tool calls a provider's error cut: each streamed call with a known tool, its arguments parsed when they are a
+ * whole JSON object, else `null` with the text, so the tool step refuses it and the model reads why.
+ */
+function cutToolCalls({
+  argsTexts,
+  toolNames,
+}: StreamedParts): AgentToolCall[] {
+  return [...argsTexts].flatMap(([toolCallId, text]) => {
+    const toolName = toolNames.get(toolCallId);
+    if (toolName === undefined) return [];
+    const args = jsonObjectOf(text);
+    return [
+      args === null
+        ? { toolCallId, toolName, args: null, unparsedArgs: text }
+        : { toolCallId, toolName, args },
+    ];
+  });
+}
+
+function jsonObjectOf(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The usage of an answer the provider reported none for; `ModelClient` records it by its estimate. */
+const NO_USAGE: CallUsage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+};
 
 /** Whether the provider reported any token: a request rejected before the stream reports none. */
 function hasTokens(usage: CallUsage): boolean {
@@ -403,7 +451,7 @@ function hasTokens(usage: CallUsage): boolean {
  * body with the prompt. Each text part of `fullStream` goes to `onText` and each reasoning part to `onReasoning`;
  * the text, tool calls and usage come from the output's promises. A provider error ends `fullStream` without an
  * exception: Mastra keeps it as the output's `error` (what `generate` throws after reading the whole stream), so it
- * is thrown here — inside `ReportedUsageError` when the provider reported usage before it — and `ModelClient`
+ * is thrown here inside `ProviderStreamError`, with the usage the provider reported before it, and `ModelClient`
  * reads its reason. A cancel ends the stream the same quiet way, with the finish reason
  * `aborted` and no usage, so it is thrown too. The model, the cache mark and the reasoning options come from the adapter of the
  * connection's kind, built per call from the connection's address and key (KD-1, KD-3); the client reads
@@ -444,7 +492,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           abortSignal: signal,
         },
       );
-      const argsTexts = await readParts(output.fullStream, {
+      const streamed = await readParts(output.fullStream, {
         onText,
         onReasoning,
         onToolArgs,
@@ -456,9 +504,22 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           callUsage,
           () => null,
         );
-        throw usage !== null && hasTokens(usage)
-          ? new ReportedUsageError(output.error, usage)
-          : output.error;
+        const reported = usage !== null && hasTokens(usage) ? usage : null;
+        // An error while the model wrote a tool call is its answer: the call comes back cut, the model reads the refusal and goes on.
+        const toolCalls = cutToolCalls(streamed);
+        if (toolCalls.length > 0 && !signal.aborted)
+          return {
+            finishReason: 'error',
+            text: streamed.text,
+            reasoning: [],
+            toolCalls,
+            usage: reported ?? NO_USAGE,
+            streamError:
+              output.error instanceof Error
+                ? output.error.message
+                : String(output.error),
+          };
+        throw new ProviderStreamError(output.error, reported);
       }
       const [text, reasoning, toolCalls, usage, finishReason] =
         await Promise.all([
@@ -485,7 +546,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
                 toolCallId: payload.toolCallId,
                 toolName: payload.toolName,
                 args: null,
-                unparsedArgs: argsTexts.get(payload.toolCallId) ?? '',
+                unparsedArgs: streamed.argsTexts.get(payload.toolCallId) ?? '',
               }
             : {
                 toolCallId: payload.toolCallId,

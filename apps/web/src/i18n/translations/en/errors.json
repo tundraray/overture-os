@@ -147,6 +147,7 @@
   "noModelsAllowed": "No model is allowed for you. Contact your Overture OS administrator.",
   "replyFailed": "Couldn't get a reply.",
   "replyFailure": {
+    "turn_limit": "The agent used all its turns on this reply and stopped. Continue from where it left off?",
     "model_not_allowed": "You aren't allowed the {model} model. Contact your Overture OS administrator.",
     "model_not_connected": "The {model} model isn't connected. Contact your Overture OS administrator.",
     "model_disabled": "The {model} model is off. Contact your Overture OS administrator.",

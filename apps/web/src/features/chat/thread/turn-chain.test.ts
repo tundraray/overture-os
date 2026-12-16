@@ -4,6 +4,7 @@ import {
   chainDurationOf,
   goingStepOf,
   turnEndOf,
+  stepsFirst,
   turnPathOf,
 } from './turn-chain';
 
@@ -29,10 +30,10 @@ const line = (name: string, data: Record<string, unknown> = {}) => ({
 describe('turnPathOf', () => {
   it.each([
     ['reasoning', { type: 'reasoning' }, false, 'steps+reasoning'],
-    ['intermediate text', { type: 'text', intermediate: true }, false, 'steps'],
+    ['intermediate text', { type: 'text', intermediate: true }, false, 'none'],
     ['final answer', { type: 'text' }, false, 'none'],
     ['general call row', call({}), false, 'steps'],
-    ['call its record draws as a card', call({}), true, 'chain'],
+    ['call its record draws as a card', call({}), true, 'none'],
     // chat-aui-model FR-10, FR-12: the approval gate decides whether a call waits under the chain or stands in it.
     [
       'waiting call',
@@ -74,15 +75,15 @@ describe('turnPathOf', () => {
       'steps',
     ],
     ['source', { type: 'source' }, false, 'steps'],
-    ['file save_file saved', { type: 'file' }, false, 'chain'],
-    ['report document outside a launch', line('document'), false, 'chain'],
+    ['file save_file saved', { type: 'file' }, false, 'none'],
+    ['report document outside a launch', line('document'), false, 'none'],
     [
       "document of its step's launch",
       line('document', { documentId: 1, stepSeq: 8 }),
       false,
       'launch-8',
     ],
-    ['test run card', line('test-run-card'), false, 'chain'],
+    ['test run card', line('test-run-card'), false, 'none'],
     ['training round line', line('training-round'), false, 'none'],
     [
       'event inside the turn',
@@ -245,5 +246,26 @@ describe('turnEndOf', () => {
     ],
   ] as const)('%s', (_, status, parts, expected) => {
     expect(turnEndOf({ status, parts })).toBe(expected);
+  });
+});
+
+// A turn is one chain at the top and its text below: reasoning and calls of every step join the chain, the texts and
+// the results they drew keep their order. Catches a second chain between two texts, and a card moved out of its place in the text.
+describe('stepsFirst', () => {
+  it('puts every step first and keeps the order of the rest', () => {
+    const parts = [
+      { type: 'reasoning', id: 'r1' },
+      { type: 'text', id: 't1', intermediate: true },
+      { ...call({}), id: 'card' },
+      { type: 'reasoning', id: 'r2' },
+      { ...call({}), id: 'row' },
+      { type: 'text', id: 't2' },
+    ];
+
+    expect(
+      stepsFirst(parts, (part) => turnPathOf(part, part.id === 'card')).map(
+        (part) => part.id,
+      ),
+    ).toEqual(['r1', 'r2', 'row', 't1', 'card', 't2']);
   });
 });

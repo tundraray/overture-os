@@ -396,6 +396,7 @@ export class ViewOperations {
         ? {
             ...entry,
             content: {
+              generationId: entry.content.generationId,
               text: entry.content.text,
               toolCalls: calls.get(entry.seq) ?? [],
               reasoning: reasoningText(entry.content),

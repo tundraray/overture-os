@@ -99,7 +99,7 @@ export function BesideTabBody({
   onClose: () => void;
 }) {
   const t = useTranslations('shell.panel');
-  const { besideLive, panel, composerSeed } = useShellServices();
+  const { besideLive, panel, composerSeed, slots } = useShellServices();
   const feed = useBesideFeed(threadId);
   const title = useBesideTitle(threadId);
   const loaded = useStore(feed, (state) => state.loaded);
@@ -110,7 +110,7 @@ export function BesideTabBody({
   // KD-2: the message goes with the field's chip, pills, tiles and plan mode of this conversation.
   // The beside conversation's plan cards read its own list (chat-elements KD-2).
   const chatTasks = useChatTasks(feed);
-  const runtime = useFeedRuntime(feed, (text) =>
+  const runtime = useFeedRuntime(feed, slots.feedWidgets.tools, (text) =>
     sendFromSeat(feed, text, { composerSeed, target: threadId }),
   );
 

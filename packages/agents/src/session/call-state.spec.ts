@@ -28,6 +28,7 @@ const answer = (seq: number, ...callIds: string[]): HistoryEntry =>
       server: 'logs',
       args: { days: 30 },
     })),
+    generationId: 'generation-1',
     firstTokenAt: null,
   });
 const confirmation = (seq: number, callId: string) =>
@@ -151,6 +152,7 @@ describe('procedure operation records', () => {
         args: {},
       },
     ],
+    generationId: 'generation-1',
     firstTokenAt: null,
   });
   const operation = (seq: number, callId: string) =>

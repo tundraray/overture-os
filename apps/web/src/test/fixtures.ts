@@ -309,6 +309,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     text: 'Reply',
     toolCalls: [],
     reasoning: null,
+    generationId: 'generation-1',
     firstTokenAt: null,
   },
   tool_result: {

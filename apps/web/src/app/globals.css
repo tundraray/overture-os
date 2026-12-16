@@ -32,6 +32,7 @@
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
+  --color-control-edge: var(--control-edge);
   --color-border: var(--border);
   --color-border-seam: var(--border-seam);
   --color-border-hairline: var(--border-hairline);
@@ -243,6 +244,11 @@
     var(--foreground) var(--mix-input),
     var(--background)
   );
+  --control-edge: color-mix(
+    in oklch,
+    var(--foreground) var(--mix-control-edge),
+    var(--background)
+  );
 
   --subtle-foreground: var(--muted-foreground);
   --card-foreground: var(--foreground);
@@ -270,6 +276,7 @@
   --mix-border-seam: 8%;
   --mix-border-hairline: 13%;
   --mix-input: 28%;
+  --mix-control-edge: 48%;
   --shadow-2xs: 0 1px 1px hsl(0 0% 10% / 0.05);
   --shadow-xs: 0 1px 2px hsl(0 0% 10% / 0.06);
   --shadow-sm: 0 1px 2px hsl(0 0% 10% / 0.08), 0 1px 3px hsl(0 0% 10% / 0.06);
@@ -290,6 +297,7 @@
   --mix-border-seam: 12%;
   --mix-border-hairline: 18%;
   --mix-input: 30%;
+  --mix-control-edge: 49%;
   --shadow-2xs: 0 1px 1px hsl(0 0% 0% / 0.25);
   --shadow-xs: 0 1px 2px hsl(0 0% 0% / 0.3);
   --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.35), 0 1px 3px hsl(0 0% 0% / 0.25);
@@ -584,7 +592,8 @@
   [data-theme],
   .dark,
   [data-theme].dark {
-    --input: var(--border);
+    --mix-input: 50%;
+    --mix-control-edge: 50%;
   }
 }
 

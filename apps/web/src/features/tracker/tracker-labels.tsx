@@ -184,7 +184,7 @@ export function TrackerLabelsEditor({
           onBlur={() => {
             if (text.trim() === '') setText(null);
           }}
-          className="h-6 max-w-50 min-w-24 rounded-sm border border-input bg-transparent px-1.5 text-caption text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-6 max-w-50 min-w-24 rounded-sm border border-control-edge bg-transparent px-1.5 text-caption text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       )}
     </div>

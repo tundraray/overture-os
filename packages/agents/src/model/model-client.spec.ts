@@ -16,7 +16,11 @@ import type {
   AuditRecord,
   ModelVerdict,
 } from '../access-gate';
-import type { AgentTurnCall, AgentTurnModelClient } from './mastra-turn';
+import {
+  type AgentTurnCall,
+  type AgentTurnModelClient,
+  ProviderStreamError,
+} from './mastra-turn';
 import { createProviderRegistryDouble } from '../testing';
 import { CODE_RULE, ModelClient, type TextDelta } from './model-client';
 import { DATA_PREAMBLE, LANGUAGE_RULE } from './provider-messages';
@@ -29,6 +33,8 @@ interface PortAttempt {
   readonly reasoningParts?: readonly string[];
   readonly parts: readonly string[];
   readonly failWith?: number;
+  /** The provider's error sent inside the stream, without an HTTP status. */
+  readonly streamError?: string;
   readonly cancelled?: true;
 }
 
@@ -93,6 +99,8 @@ function portDouble(
         error.name = 'AI_APICallError';
         throw Object.assign(error, { statusCode: attempt.failWith });
       }
+      if (attempt.streamError !== undefined)
+        throw new ProviderStreamError(new Error(attempt.streamError), null);
       return {
         finishReason: 'stop',
         text: attempt.parts.join(''),
@@ -202,6 +210,20 @@ describe('ModelClient streams text parts with running offsets, records a failed 
             },
           },
         ],
+        hookWarnings: 0,
+      },
+    ],
+    [
+      'an error the provider sent inside its stream is model_error, not a thrown step',
+      {
+        act: 'call',
+        attempts: [
+          { parts: [], streamError: 'mismatched closing tag: expected item' },
+        ],
+        hookFails: false,
+        text: 'model_error null',
+        deltas: [],
+        ledgerRows: [],
         hookWarnings: 0,
       },
     ],

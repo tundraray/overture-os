@@ -30,6 +30,8 @@ import {
   type ModelChoice,
 } from '@overture-os/contracts';
 
+import { stepsFirst, turnPathOf } from '@/features/chat/thread/turn-chain';
+import { standsAlone, type FeedWidgets } from './feed-widgets';
 import { logger } from '@/lib/logger';
 import {
   isActionChip,
@@ -48,6 +50,9 @@ import { isQuoteInfo, quotedText } from '@/features/chat/quote';
 
 import type { FeedState, FeedStore } from './feed-store';
 import { isBusy, toFeed } from './to-feed';
+
+/** A part of a message's content as the feed gives it. */
+type TurnContentPart = Exclude<ThreadMessageLike['content'], string>[number];
 
 const NO_MESSAGES: ThreadMessageLike[] = [];
 const noSubscription = (): (() => void) => () => {};
@@ -234,26 +239,38 @@ function feedQueue(
  * would close "Send", so the `queue` keeps it open and takes the message straight to the server (FR-09). `onCancel`
  * interrupts this feed's agent: the composer's `ComposerPrimitive.Cancel` is "Interrupt" (agent-platform KD-1). No
  * `onEdit` or `onReload`.
- * `feed` is null for a conversation not created yet; `send` then decides where the text goes.
+ * `feed` is null for a conversation not created yet; `send` then decides where the text goes. Each turn's message
+ * puts the steps of its chain first (`stepsFirst`); whether a call is a step or a result it draws reads the registry's
+ * `tools`.
  */
 export function useFeedRuntime(
   feed: FeedStore | null,
+  tools: FeedWidgets['tools'],
   send: (text: string) => Promise<void> = (text) =>
     feed === null ? Promise.resolve() : sendToFeed(feed, text),
 ): AssistantRuntime {
   const state = useFeedState(feed);
-  const messages = useMemo(
-    () =>
-      state === null || state.view === null
-        ? NO_MESSAGES
-        : toFeed(
-            state.view,
-            state.draft,
-            state.optimistic,
-            state.reasoningTimes,
-          ),
-    [state],
-  );
+  const messages = useMemo(() => {
+    if (state === null || state.view === null) return NO_MESSAGES;
+    const kind = state.view.kind;
+    const pathOf = (part: TurnContentPart) =>
+      turnPathOf(
+        part,
+        // The feed gives every call its arguments; the library's part type leaves them optional.
+        part.type === 'tool-call' &&
+          standsAlone(tools, { ...part, args: part.args ?? {} }, kind),
+      );
+    return toFeed(
+      state.view,
+      state.draft,
+      state.optimistic,
+      state.reasoningTimes,
+    ).map((message) =>
+      message.role === 'assistant' && Array.isArray(message.content)
+        ? { ...message, content: stepsFirst(message.content, pathOf) }
+        : message,
+    );
+  }, [state, tools]);
   const queue = useMemo(() => feedQueue(send), [send]);
 
   return useExternalStoreRuntime<ThreadMessageLike>({
@@ -412,5 +429,5 @@ export function useThreadFeedRuntime(
     void services.libraryIndex.refresh();
   }, [aui, agentName, services]);
 
-  return useFeedRuntime(feed, send);
+  return useFeedRuntime(feed, services.slots.feedWidgets.tools, send);
 }

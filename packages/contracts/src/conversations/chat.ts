@@ -789,6 +789,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   entry(
     'model_answer',
     z.object({
+      /** The model call that wrote the answer: the id its streamed parts carried, so the feed matches its draft. */
+      generationId: z.string().min(1),
       text: z.string(),
       toolCalls: z.array(AnswerToolCallSchema),
       /** The model's reasoning text before the answer; `null` when it did not reason or the text is empty (turn-context KD-3). */
@@ -1315,6 +1317,8 @@ export type DeltaKind = z.infer<typeof DeltaKindSchema>;
 
 const deltaFields = {
   agentId: z.string().min(1),
+  /** The model call the part belongs to: the `generationId` its answer is saved with. */
+  generationId: z.string().min(1),
   /**
    * Where the part starts in its text: the text of its kind in the current model call, each kind counting from 0;
    * for `tool_args`, the arguments text of its tool call.

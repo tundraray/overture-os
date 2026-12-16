@@ -15,6 +15,13 @@
       "when": 1797198087025,
       "tag": "0001_builtin_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797409895186,
+      "tag": "0002_answer_generation_id",
+      "breakpoints": true
     }
   ]
 }

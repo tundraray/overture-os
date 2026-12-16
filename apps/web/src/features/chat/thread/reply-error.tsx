@@ -3,6 +3,7 @@
 import { useAuiState } from '@assistant-ui/react';
 import {
   LoaderCircleIcon,
+  PlayIcon,
   RotateCcwIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
@@ -28,19 +29,25 @@ import { describeLibraryError } from '@/features/library/library-errors';
 import type { ErrorsTranslator } from '@/i18n/catalog';
 import { isApiRequestError } from '@/lib/api/api-request';
 
+/** A string field of the `ReplyErrorData` toFeed puts on the message; null when it has none. */
+function errorField(error: unknown, name: string): string | null {
+  const value: unknown =
+    typeof error === 'object' && error !== null
+      ? Reflect.get(error, name)
+      : null;
+  return typeof value === 'string' ? value : null;
+}
+
 /**
  * The text of a reply error: MC-11 naming the failed call's model by the `ReplyErrorData` toFeed puts on the message
  * (turn-context KD-8), the form without the name when it has none, or the generic one.
  */
 function replyErrorText(t: ErrorsTranslator, error: unknown): string {
-  const field = (name: string): string | null => {
-    const value: unknown =
-      typeof error === 'object' && error !== null
-        ? Reflect.get(error, name)
-        : null;
-    return typeof value === 'string' ? value : null;
-  };
-  return replyFailureText(t, field('reason'), field('model'));
+  return replyFailureText(
+    t,
+    errorField(error, 'reason'),
+    errorField(error, 'model'),
+  );
 }
 
 /**
@@ -66,6 +73,9 @@ export const ReplyErrorBlock: FC = () => {
       ? s.message.status.error
       : undefined,
   );
+  // A spent turn limit stops the reply, not fails it: the same retry goes on from where the agent stopped, with its turns anew.
+  const continues = errorField(error, 'reason') === 'turn_limit';
+  const RetryIcon = continues ? PlayIcon : RotateCcwIcon;
   const isLast = useAuiState((s) => s.message.isLast);
   const retryable = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.chat.retryable,
@@ -143,7 +153,9 @@ export const ReplyErrorBlock: FC = () => {
             type="button"
             variant="outline"
             size="sm"
-            aria-label={tChat('replyRetry.name')}
+            aria-label={tChat(
+              continues ? 'replyRetry.continueName' : 'replyRetry.name',
+            )}
             aria-describedby={textId}
             aria-disabled={state === 'retrying' || undefined}
             className="aria-disabled:opacity-50"
@@ -152,9 +164,9 @@ export const ReplyErrorBlock: FC = () => {
             {state === 'retrying' ? (
               <LoaderCircleIcon aria-hidden className="size-3.5 animate-spin" />
             ) : (
-              <RotateCcwIcon aria-hidden className="size-3.5" />
+              <RetryIcon aria-hidden className="size-3.5" />
             )}
-            {tChat('replyRetry.action')}
+            {tChat(continues ? 'replyRetry.continue' : 'replyRetry.action')}
           </Button>
         )}
         {state === 'movedOn' && (

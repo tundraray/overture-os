@@ -23,6 +23,7 @@ function answer(seq: number, callIds: readonly string[]): HistoryEntry {
         server: null,
         args: {},
       })),
+      generationId: 'generation-1',
       firstTokenAt: null,
     },
   };

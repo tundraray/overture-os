@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { Logger } from '@overture-os/common';
 import {
   type AgentFailureReason,
@@ -53,7 +55,7 @@ import {
   type AgentTurnMessage,
   type AgentTurnModelClient,
   type ReasoningPart,
-  ReportedUsageError,
+  ProviderStreamError,
   type SentTurnMessage,
   type StreamTurnOptions,
   type UserContentPart,
@@ -113,6 +115,8 @@ export type TextDelta = {
   readonly ownerId: string;
   readonly rootId: string;
   readonly agentId: string;
+  /** The model call the part belongs to: the `generationId` of its answer. */
+  readonly generationId: string;
   readonly offset: number;
   readonly text: string;
 } & (
@@ -186,6 +190,8 @@ export interface ModelAnswer {
   readonly toolCalls: readonly AgentToolCall[];
   readonly usage: CallUsage;
   readonly modelCallId: string;
+  /** The id every part of this answer carried, made before the request; the history keeps it with the answer. */
+  readonly generationId: string;
   /**
    * When the first part of the answer of any kind (text, reasoning, tool call arguments) arrived, ISO 8601 in UTC
    * by the client's clock (chat-elements KD-4); `null` — no part arrived.
@@ -329,6 +335,7 @@ interface SentRequest extends PartReceivers {
  * the signal of its step.
  */
 interface HeldCall {
+  readonly generationId: string;
   text: string;
   firstTokenAt: Date | null;
   readonly signal: AbortSignal;
@@ -339,6 +346,7 @@ interface HeldCall {
  * call with text has had a first part, so the time is always there.
  */
 export interface PartialText {
+  readonly generationId: string;
   readonly text: string;
   /** ISO 8601 in UTC. */
   readonly firstTokenAt: string;
@@ -488,19 +496,45 @@ function estimatedUsage(sentBytes: number, streamedBytes: number): CallUsage {
   };
 }
 
+/** The bytes of what the model wrote: its text, its reasoning and its tool calls' arguments. */
+function answerBytes(generation: AgentTurnGeneration): number {
+  const reasoning = generation.reasoning.reduce(
+    (sum, part) => sum + utf8Bytes(part.text),
+    0,
+  );
+  const args = generation.toolCalls.reduce(
+    (sum, call) =>
+      sum + utf8Bytes(call.unparsedArgs ?? JSON.stringify(call.args)),
+    0,
+  );
+  return utf8Bytes(generation.text) + reasoning + args;
+}
+
 /**
- * An answer whose provider reported no input tokens (some OpenAI-compatible servers): its usage is the
- * estimate of an unfinished request — the request and the answer's text in UTF-8 bytes (DC-11). Any other
- * answer is returned as it is. The turn client reports a missing count as zero, and a request is never empty.
+ * An answer's usage as the provider reported it: every count it gave is kept, and only a count it left at zero (the turn
+ * client reports a missing count as zero) is estimated — the input by the request's UTF-8 bytes, the output by
+ * `answerBytes`. `estimated` names the counts the estimate filled.
  */
-function withReportedInput(
+function withEstimatedCounts(
   generation: AgentTurnGeneration,
   sentBytes: number,
-): AgentTurnGeneration {
-  if (generation.usage.inputTokens > 0) return generation;
+): {
+  readonly generation: AgentTurnGeneration;
+  readonly estimated: readonly ('inputTokens' | 'outputTokens')[];
+} {
+  const reported = generation.usage;
+  const usage = {
+    ...reported,
+    inputTokens: reported.inputTokens || tokensOfBytes(sentBytes),
+    outputTokens:
+      reported.outputTokens || tokensOfBytes(answerBytes(generation)),
+  };
+  const estimated = (['inputTokens', 'outputTokens'] as const).filter(
+    (count) => usage[count] !== reported[count],
+  );
   return {
-    ...generation,
-    usage: estimatedUsage(sentBytes, utf8Bytes(generation.text)),
+    generation: estimated.length === 0 ? generation : { ...generation, usage },
+    estimated,
   };
 }
 
@@ -605,34 +639,36 @@ export class ModelClient {
       },
     );
     const sentAt = this.clock.now().getTime();
-    const { sent: result, firstTokenAt } = await this.holdingCall(
-      request,
-      (receivers) =>
-        this.generate({
-          call: {
-            purpose: 'agent_turn',
-            agentName: request.agentName,
+    const {
+      sent: result,
+      firstTokenAt,
+      generationId,
+    } = await this.holdingCall(request, (receivers) =>
+      this.generate({
+        call: {
+          purpose: 'agent_turn',
+          agentName: request.agentName,
+          model: request.model,
+          connection: connected.connection,
+          instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
+          messages,
+          tools: request.tools,
+          maxOutputTokens,
+          reasoning,
+        },
+        signal: request.signal,
+        logger: request.logger,
+        ...receivers,
+        record: (usage) =>
+          this.ledger.record({
+            // The platform's spend has no owner: no user's month counts it.
+            ownerId: request.payerId,
+            taskId: request.taskId,
             model: request.model,
-            connection: connected.connection,
-            instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
-            messages,
-            tools: request.tools,
-            maxOutputTokens,
-            reasoning,
-          },
-          signal: request.signal,
-          logger: request.logger,
-          ...receivers,
-          record: (usage) =>
-            this.ledger.record({
-              // The platform's spend has no owner: no user's month counts it.
-              ownerId: request.payerId,
-              taskId: request.taskId,
-              model: request.model,
-              price: verdict.price,
-              usage,
-            }),
-        }),
+            price: verdict.price,
+            usage,
+          }),
+      }),
     );
     if (result.kind === 'model_error') return result;
     const { generation, callId, durationMs } = result;
@@ -673,6 +709,7 @@ export class ModelClient {
       toolCalls: generation.toolCalls,
       usage,
       modelCallId: callId,
+      generationId,
       firstTokenAt: firstTokenAt?.toISOString() ?? null,
       cutOff,
     };
@@ -847,15 +884,23 @@ export class ModelClient {
           : { onToolArgs: sent.onToolArgs }),
       });
     } catch (thrown) {
-      const reported = thrown instanceof ReportedUsageError ? thrown : null;
-      const error = reported === null ? thrown : reported.cause;
-      const providerError = classifyRejection(
-        error,
-        providerAdapter(connection.kind),
-      );
+      const streamed = thrown instanceof ProviderStreamError ? thrown : null;
+      const error = streamed === null ? thrown : streamed.cause;
+      // An error the provider sent in its stream with no HTTP status of its own is the provider's error too.
+      const providerError =
+        classifyRejection(error, providerAdapter(connection.kind)) ??
+        (streamed === null
+          ? null
+          : {
+              statusCode: null,
+              reason: 'provider_error' as const,
+              responseBody:
+                error instanceof Error ? error.message : String(error),
+            });
+      const reported = streamed?.usage ?? null;
       const { aborted } = sent.signal;
       const usage =
-        reported?.usage ??
+        reported ??
         (isBilled({ streamedBytes, aborted, providerError })
           ? estimatedUsage(sentBytes, streamedBytes)
           : null);
@@ -893,7 +938,10 @@ export class ModelClient {
         statusCode: providerError.statusCode,
       };
     }
-    const answered = withReportedInput(generation, sentBytes);
+    const { generation: answered, estimated } = withEstimatedCounts(
+      generation,
+      sentBytes,
+    );
     const { callId } = await sent.record(answered.usage);
     for (const call of answered.toolCalls) {
       if (call.unparsedArgs === undefined) continue;
@@ -909,17 +957,24 @@ export class ModelClient {
         argsTail: call.unparsedArgs.slice(-UNPARSED_ARGS_LOGGED_CHARS),
       });
     }
-    if (answered !== generation) {
-      sent.logger.warn(
-        'model answer without input tokens recorded with estimated usage',
-        {
-          model: sent.call.model,
-          provider: connection.name,
-          callId,
-          ...answered.usage,
-          estimated: true,
-        },
-      );
+    if (answered.streamError !== undefined) {
+      // The provider's error cut the answer on a tool call: the answer goes on, so this is its one record.
+      sent.logger.warn('model answer cut by a provider error', {
+        model: sent.call.model,
+        provider: connection.name,
+        callId,
+        responseBody: answered.streamError,
+        tools: answered.toolCalls.map((call) => call.toolName),
+      });
+    }
+    if (estimated.length > 0) {
+      sent.logger.warn('model answer recorded with partly estimated usage', {
+        model: sent.call.model,
+        provider: connection.name,
+        callId,
+        ...answered.usage,
+        estimated,
+      });
     }
     return {
       kind: 'generated',
@@ -943,7 +998,11 @@ export class ModelClient {
       held.firstTokenAt === null
     )
       return null;
-    return { text: held.text, firstTokenAt: held.firstTokenAt.toISOString() };
+    return {
+      generationId: held.generationId,
+      text: held.text,
+      firstTokenAt: held.firstTokenAt.toISOString(),
+    };
   }
 
   /**
@@ -956,9 +1015,15 @@ export class ModelClient {
   private async holdingCall<T>(
     request: ModelCallRequest,
     send: (receivers: PartReceivers) => Promise<T>,
-  ): Promise<{ readonly sent: T; readonly firstTokenAt: Date | null }> {
-    const feed = this.deltaReceivers(request);
+  ): Promise<{
+    readonly sent: T;
+    readonly firstTokenAt: Date | null;
+    readonly generationId: string;
+  }> {
+    const generationId = randomUUID();
+    const feed = this.deltaReceivers(request, generationId);
     const held: HeldCall = {
+      generationId,
       text: '',
       firstTokenAt: null,
       signal: request.signal,
@@ -983,7 +1048,11 @@ export class ModelClient {
     };
     if (request.streamsText) this.heldCalls.set(request.taskId, held);
     try {
-      return { sent: await send(receivers), firstTokenAt: held.firstTokenAt };
+      return {
+        sent: await send(receivers),
+        firstTokenAt: held.firstTokenAt,
+        generationId,
+      };
     } finally {
       if (this.heldCalls.get(request.taskId) === held)
         this.heldCalls.delete(request.taskId);
@@ -995,7 +1064,10 @@ export class ModelClient {
    * offsets from 0, the arguments of each tool call with offsets from 0 of their own; a call
    * that does not stream its text gives the hook no part.
    */
-  private deltaReceivers(request: ModelCallRequest): PartReceivers {
+  private deltaReceivers(
+    request: ModelCallRequest,
+    generationId: string,
+  ): PartReceivers {
     const onTextDelta = this.onTextDelta;
     if (onTextDelta === undefined || !request.streamsText)
       return { onText: () => {}, onReasoning: () => {}, onToolArgs: () => {} };
@@ -1005,7 +1077,7 @@ export class ModelClient {
       return (text: string) => {
         deliver(
           onTextDelta,
-          { ownerId, rootId, agentId, kind, offset, text },
+          { ownerId, rootId, agentId, generationId, kind, offset, text },
           logger,
         );
         offset += text.length;
@@ -1024,6 +1096,7 @@ export class ModelClient {
             ownerId,
             rootId,
             agentId,
+            generationId,
             kind: 'tool_args',
             callId,
             tool,

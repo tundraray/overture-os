@@ -187,6 +187,8 @@ const SCRIPT_API = [
   "  an error that has `outcome`, `reason` and `text`; the text of a tool error is empty, not the server's.",
   '  When the server sent `structuredContent`, `callTool` resolves with it, and the description of the tool',
   '  shows its structure.',
+  "  Read the fields of a tool's answer directly (`r.data.issues`), never through fallbacks such as",
+  "  `(r && r.x) || []`: a wrong guess of the answer's shape must fail, not return empty data.",
   '- `readResult(callId)` resolves with the full result of an earlier direct tool call of yours that came to you',
   '  as a stored result, by the `callId` the stored result names.',
   '- `console.log`, `console.info`, `console.warn`, `console.error` write to the script output, which the',

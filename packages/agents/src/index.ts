@@ -26,6 +26,7 @@ export {
 export {
   type AppFunctionRun,
   type AppFunctionRunAnswer,
+  type AppFunctionTrialAnswer,
   AppFunctions,
 } from './apps/app-functions';
 export {

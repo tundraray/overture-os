@@ -75,42 +75,52 @@ function TextField({
   );
 }
 
-/** A choice; a single choice outside a form is a filter with «All» first. */
-function SelectView({
-  props: { label, value, ...settings },
-}: Parameters<Renderers['Select']>[0]) {
+/**
+ * A choice; a single choice outside a form is a filter with «All» first. Its options may come from a query, so it
+ * stands in a `Block`: drawn once they are there, a skeleton while they load, the query's state when it failed.
+ */
+function SelectView({ props, bindSource }: Parameters<Renderers['Select']>[0]) {
+  const { label, value, ...settings } = props;
   const formName = useFormName();
   const multi = settings.multi ?? false;
-  if (formName === undefined && !multi)
-    return (
-      <FilterSelect label={label} options={settings.options} bound={value} />
-    );
   return (
-    <InputField
-      field={{
-        kind: 'select',
-        id: label,
-        label,
-        ...settings,
-        required: settings.required ?? false,
-        multi,
-      }}
-      bound={value}
-      binding={{
-        draft: (chosen) =>
-          Array.isArray(chosen)
-            ? chosen
-            : typeof chosen === 'string'
-              ? [chosen]
-              : [],
-        value: (draft) =>
-          Array.isArray(draft)
-            ? multi
-              ? [...draft]
-              : (draft[0] ?? null)
-            : null,
-      }}
-    />
+    <Block bindSource={bindSource} props={props} title={label} shape="line">
+      {() =>
+        formName === undefined && !multi ? (
+          <FilterSelect
+            label={label}
+            options={settings.options}
+            bound={value}
+          />
+        ) : (
+          <InputField
+            field={{
+              kind: 'select',
+              id: label,
+              label,
+              ...settings,
+              required: settings.required ?? false,
+              multi,
+            }}
+            bound={value}
+            binding={{
+              draft: (chosen) =>
+                Array.isArray(chosen)
+                  ? chosen
+                  : typeof chosen === 'string'
+                    ? [chosen]
+                    : [],
+              value: (draft) =>
+                Array.isArray(draft)
+                  ? multi
+                    ? [...draft]
+                    : (draft[0] ?? null)
+                  : null,
+            }}
+          />
+        )
+      }
+    </Block>
   );
 }
 

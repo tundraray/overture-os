@@ -185,7 +185,7 @@ function ChipsSelect({
               checked
                 ? 'bg-state-active text-foreground border-transparent'
                 : cn(
-                    'border-input text-foreground hover:bg-state-hover',
+                    'border-control-edge text-foreground hover:bg-state-hover',
                     FIELD_SURFACE,
                   ),
               'disabled:text-subtle-foreground disabled:cursor-not-allowed disabled:hover:bg-background',

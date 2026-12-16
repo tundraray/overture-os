@@ -62,7 +62,8 @@ export function appProgramProblems({
   return problems;
 }
 
-function literalName(ast: ASTNode | null): string | null {
+/** The name a Query or Mutation calls, when it is written as a string. */
+export function literalName(ast: ASTNode | null): string | null {
   return ast !== null && ast.k === 'Str' ? ast.v : null;
 }
 

@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { CAPTION, CONTROL_EDGE } from '@/components/admin-form';
+import { CAPTION } from '@/components/admin-form';
 import { ServerStatusBadge } from '../servers/server-list';
 
 type LevelSelectProps<L extends UserLevel> = {
@@ -178,11 +178,7 @@ export function FilterRadios({
           key={option}
           className="flex items-center gap-2 text-ui font-normal text-foreground touch:min-h-10"
         >
-          <RadioGroupItem
-            value={option}
-            disabled={disabled}
-            className={CONTROL_EDGE}
-          />
+          <RadioGroupItem value={option} disabled={disabled} />
           {t(option)}
         </Label>
       ))}

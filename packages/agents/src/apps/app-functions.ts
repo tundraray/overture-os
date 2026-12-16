@@ -15,6 +15,7 @@ import {
   StoreListArgsSchema,
   StoreUpdateArgsSchema,
 } from '@overture-os/contracts';
+import type { CallToolResult } from '@modelcontextprotocol/client';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -27,6 +28,7 @@ import {
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
 import { McpApps } from '../mcp/mcp-apps';
+import { scriptValueOf } from '../mcp/mcp-outcome';
 import { mcpToolNameParts } from '../mcp/mcp-tool';
 import {
   type AppFunctionAnswer,
@@ -51,6 +53,18 @@ export type AppFunctionRunAnswer =
   | (Extract<AppFunctionAnswer, { kind: 'failed' }> & {
       readonly timeoutSeconds: number;
     });
+
+/** An MCP call that failed or was refused during a trial: the tool's answer, not the function's code. */
+export interface TrialToolFailure {
+  readonly tool: string;
+  readonly reason: string | null;
+}
+
+/** A trial's answer and the MCP calls that failed in it, whether or not the function's code caught them. */
+export interface AppFunctionTrialAnswer {
+  readonly answer: AppFunctionRunAnswer;
+  readonly toolFailures: readonly TrialToolFailure[];
+}
 
 /** A call's answer and, for an MCP call the rights refused, the refusal. */
 interface CallAnswer {
@@ -122,7 +136,45 @@ export class AppFunctions {
     this.logger = logger.child({ service: 'agents.app-functions' });
   }
 
-  async run(run: AppFunctionRun): Promise<AppFunctionRunAnswer> {
+  run(run: AppFunctionRun): Promise<AppFunctionRunAnswer> {
+    return this.execute(run, (request) =>
+      this.answerRequest(run.scope, request),
+    );
+  }
+
+  /**
+   * A trial of a function before its version is saved: the same run, but the store is only read — a write is
+   * rejected to the script and nothing is written. MCP calls go out as in `run`: an app reads only read tools. Every MCP
+   * call that failed or was refused is named, so a tool's failure is told apart from an error of the code.
+   */
+  async trial(run: AppFunctionRun): Promise<AppFunctionTrialAnswer> {
+    const toolFailures: TrialToolFailure[] = [];
+    const answer = await this.execute(run, async (request) => {
+      if (request.op === 'read') return this.answerRequest(run.scope, request);
+      const operation = AppStoreOperationSchema.safeParse(request.name);
+      if (operation.success && operation.data !== 'store_list')
+        return scriptError(
+          'dry_run',
+          null,
+          `${request.name} is not run in a trial: a trial writes nothing`,
+        );
+      const call = await this.answerRequest(run.scope, request);
+      const { answer: sent } = call;
+      if (
+        !operation.success &&
+        sent.kind === 'error' &&
+        (sent.error.outcome === 'failed' || sent.error.outcome === 'refused')
+      )
+        toolFailures.push({ tool: request.name, reason: sent.error.reason });
+      return call;
+    });
+    return { answer, toolFailures };
+  }
+
+  private async execute(
+    run: AppFunctionRun,
+    answerRequest: (request: BridgeRequest) => Promise<CallAnswer>,
+  ): Promise<AppFunctionRunAnswer> {
     const { scope, fn } = run;
     const logger = this.logger.child({ ...scope, function: fn.name });
     const startedAt = Date.now();
@@ -135,7 +187,7 @@ export class AppFunctions {
       input: run.input,
       limits: appRunLimits(this.config.codeRun),
       onRequest: async (request) => {
-        const call = await this.answerRequest(scope, request);
+        const call = await answerRequest(request);
         refusal ??= call.refusal;
         return call.answer;
       },
@@ -232,7 +284,9 @@ export class AppFunctions {
     );
     switch (answer.kind) {
       case 'result':
-        return value(answer.result);
+        // The value a script gets, as in `run_code`: the structured content, else the text parsed as JSON. The
+        // result is the server's own with its secrets masked, so its content blocks are those of a tool result.
+        return value(scriptValueOf(answer.result as CallToolResult));
       case 'refused':
         return {
           ...scriptError(

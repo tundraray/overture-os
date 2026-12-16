@@ -27,7 +27,12 @@ const answer = (seq: number, calls: AnswerCall[]): HistoryEntry => ({
   seq,
   kind: 'model_answer',
   createdAt: AT,
-  content: { text: '', toolCalls: calls, firstTokenAt: null },
+  content: {
+    text: '',
+    toolCalls: calls,
+    generationId: 'generation-1',
+    firstTokenAt: null,
+  },
 });
 const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
   seq,
