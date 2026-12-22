@@ -445,10 +445,14 @@ function ToolSettingsRow({
     void saveInPlace(body, { readOnly: next });
   };
 
-  /** `readOnly: null` when the class asked for is the server's own: the correction goes, not a copy of the mark. */
+  /**
+   * `readOnly: null` when the class asked for is the server's own: the correction goes, not a copy of the mark.
+   * A tool not reviewed takes the class as asked, so it holds after the review.
+   */
   const toClass = (next: boolean): void => {
     if (next === readOnly) return;
-    sendClass({ readOnly: next === serverClass(tool) ? null : next }, next);
+    const asServer = !tool.isNew && next === serverClass(tool);
+    sendClass({ readOnly: asServer ? null : next }, next);
   };
 
   const saving = pending !== null;
@@ -538,28 +542,46 @@ function ToolSettingsRow({
               ))}
             </SelectContent>
           </Select>
-          {tool.isNew && !tool.overridden && (
-            <span className={cn(CAPTION, 'text-muted-foreground')}>
-              {t('newClass')}
-            </span>
-          )}
-          {tool.overridden && (
-            <span className="flex items-center gap-2">
-              <StateBadge variant="source">{t('overridden')}</StateBadge>
+          {(tool.isNew || tool.overridden) && (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {tool.overridden ? (
+                <StateBadge variant="source">{t('overridden')}</StateBadge>
+              ) : (
+                <span className={cn(CAPTION, 'text-muted-foreground')}>
+                  {t('newClass')}
+                </span>
+              )}
               <span className={cn(CAPTION, 'text-muted-foreground')}>
                 {t(`serverMark.${serverMark}`)}
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('revertName', { title })}
-                title={t('revert')}
-                disabled={saving}
-                onClick={() => sendClass({ readOnly: null }, serverClass(tool))}
-              >
-                <Undo2 aria-hidden className="size-3.5" />
-              </Button>
+              {tool.overridden ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('revertName', { title })}
+                  title={t('revert')}
+                  disabled={saving}
+                  onClick={() =>
+                    sendClass({ readOnly: null }, serverClass(tool))
+                  }
+                >
+                  <Undo2 aria-hidden className="size-3.5" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('keepChangesName', { title })}
+                  disabled={saving}
+                  onClick={() =>
+                    void saveInPlace({ readOnly: false }, { readOnly: false })
+                  }
+                >
+                  {t('keepChanges')}
+                </Button>
+              )}
             </span>
           )}
         </div>
