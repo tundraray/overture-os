@@ -37,7 +37,7 @@ const AgentsEnvSchema = z.object({
   CODE_RUN_MEMORY_MB: positiveInteger(512),
   CODE_RUN_MAX_TOOL_CALLS: positiveInteger(50),
   CODE_RUN_MAX_CONCURRENT: positiveInteger(4),
-  CODE_RUN_MAX_CONCURRENT_PER_USER: positiveInteger(2),
+  CODE_RUN_MAX_CONCURRENT_PER_USER: positiveInteger(4),
   // Development is anything but `production`, unset included (plan Notes 10).
   NODE_ENV: z.preprocess(unsetWhenEmpty, z.string().optional()),
 });
