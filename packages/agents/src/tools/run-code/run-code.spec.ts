@@ -7,6 +7,7 @@ import { createLogger } from '@overture-os/common';
 import type { SkillScript } from '@overture-os/contracts';
 import type {
   CodeCallsRepository,
+  SettingsRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
 
@@ -164,6 +165,15 @@ function scriptRun(script: SkillScript, value: string | null) {
     { startAttempt: async () => 1 } as unknown as CallRecords,
     {} as CodeCallsRepository,
     {} as ToolResultsRepository,
+    {
+      read: async () => ({
+        value: {
+          storeFromChars: 1_000,
+          previewChars: 200,
+          readMaxTokens: 25_000,
+        },
+      }),
+    } as unknown as SettingsRepository,
     { declaredMcpTools: async () => [] } as unknown as ToolRegistry,
     {} as ToolRunner,
     {
@@ -177,7 +187,7 @@ function scriptRun(script: SkillScript, value: string | null) {
         budgets: {},
       },
     } as unknown as Pick<AgentsConfig, 'codeRun'>,
-    (text) => text,
+    (text) => text.replaceAll('s3cret', '[redacted]'),
     {} as ConversationFiles,
   );
   const scriptTool = tool.scriptTool(
@@ -380,5 +390,28 @@ describe("a script's input and result are checked against its fields", () => {
 
     expect(result).toEqual(expect.objectContaining(expected));
     expect(run.runs).toHaveLength(runs);
+  });
+});
+
+// Catches: a large result the model gets whole or loses, and a secret of it that reaches the store or the model.
+it('a result over the threshold reaches the model as the wrapper and is stored whole, its secrets masked', async () => {
+  const run = scriptRun(
+    { ...SCRIPT, outputFields: null },
+    JSON.stringify({ token: 's3cret', log: 'x'.repeat(2_000) }),
+  );
+
+  const result = await run.call(INPUT);
+
+  const value = { token: '[redacted]', log: 'x'.repeat(2_000) };
+  expect(result).toMatchObject({
+    kind: 'done',
+    outcome: 'success',
+    text: expect.stringMatching(
+      /^\[stored result\] Output too large: \d+ characters\. .+ callId "call"\.\n.+\n\{"token":"\[redacted\]"/,
+    ),
+    stored: {
+      value,
+      text: `{"token":"[redacted]","log":"${'x'.repeat(2_000)}"}`,
+    },
   });
 });

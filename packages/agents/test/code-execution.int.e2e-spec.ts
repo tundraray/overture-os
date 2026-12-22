@@ -104,7 +104,7 @@ const TEST_TIMEOUT_MS = 120_000;
 /** The fixture's `totalMatched` for {@link WINDOW}: 500 on the first page and 129 on the second. */
 const TOTAL_MATCHED = 629;
 // The direct answer for WINDOW is 120 598 bytes of JSON, longer than the default `storeFromChars` (50 000): the model
-// gets the wrapper with a preview of its start, and the whole answer is stored under the call's callId.
+// gets the wrapper with a preview of its start and end, and the whole answer is stored under the call's callId.
 
 /**
  * The `callId` the cut mark of a direct result names, as the model reads it (inside the data envelope the
@@ -251,8 +251,8 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
           throw new Error('the model made no two tool calls');
 
         // Then: the model saw the wrapper, not the answer: its size and the direct call's callId with readResult (AC-04.1;
-        // tool-result-reading R-1), and nothing of the answer past the preview - `totalMatched`, the last key of the
-        // canonical JSON, is not there
+        // tool-result-reading R-1), and the answer only by its start and its end - `totalMatched`, the last key of
+        // the canonical JSON, is there
         const seenWrapper = toolOutputOf(
           script.calls[1]?.messages ?? [],
           searchCallId,
@@ -268,7 +268,8 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
         expect(seenWrapper).toContain(
           `readResult(&quot;${searchCallId}&quot;)`,
         );
-        expect(seenWrapper).not.toContain('totalMatched');
+        expect(seenWrapper).toMatch(/\[\d+ characters left out\]/);
+        expect(seenWrapper).toContain('totalMatched');
 
         // Then: the read run started without asking the user (AC-05.1)
         expect(await harness.sessions.confirmations(agentId, ownerId)).toEqual(

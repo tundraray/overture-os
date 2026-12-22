@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createFrameDecoder,
   encodeFrame,
+  frameLimitOf,
   type OutputMessage,
 } from './protocol';
 
@@ -37,5 +38,29 @@ describe('the frame decoder', () => {
     expect(decoded.some(({ violation }) => violation !== undefined)).toBe(
       false,
     );
+  });
+
+  // Catches: a result within its limit refused as `frame_too_large` because its quotes are escaped again in the frame.
+  it('admits a result of quotes at the result limit', () => {
+    const resultMaxBytes = 1024 * 1024;
+    const value = JSON.stringify('"'.repeat(resultMaxBytes / 2 - 1));
+    expect(Buffer.byteLength(value)).toBe(resultMaxBytes);
+    const decoder = createFrameDecoder({
+      frameMaxBytes: frameLimitOf({
+        timeoutMs: 1000,
+        memoryMb: 512,
+        resultMaxBytes,
+        frameMaxBytes: 1024 * 1024,
+        runFramesMaxBytes: 4 * 1024 * 1024,
+        callArgsMaxBytes: 1024,
+        runArgsMaxBytes: 1024,
+        runDataMaxBytes: 1024,
+      }),
+      totalMaxBytes: 4 * 1024 * 1024,
+    });
+
+    expect(decoder.push(encodeFrame({ op: 'done', value }))).toEqual({
+      frames: [{ op: 'done', value }],
+    });
   });
 });

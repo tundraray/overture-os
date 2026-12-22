@@ -2,7 +2,7 @@ import { and, asc, eq, getTableColumns, inArray, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { conversations, messages, toolResults } from '../schema';
 
-/** The full result of a successful or empty direct MCP call, secrets masked (code-execution KD-5; R-1, R-4). */
+/** The full result of a call, secrets masked. */
 export interface StoredToolResult {
   /** The value a script reads with `readResult`. */
   readonly value: unknown;

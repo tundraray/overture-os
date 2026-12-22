@@ -18,7 +18,11 @@ import {
   ScriptToolArgsSchema,
   type TypedField,
 } from '@overture-os/contracts';
-import { CodeCallsRepository, ToolResultsRepository } from '@overture-os/db';
+import {
+  CodeCallsRepository,
+  SettingsRepository,
+  ToolResultsRepository,
+} from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -26,10 +30,19 @@ import { OwnerDisabledError } from '../../access-gate';
 import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
 import { ConversationFiles } from '../../files/conversation-files';
 import { AGENTS_CONFIG, CODE_RUNNER, MASK_SECRETS } from '../../agents.tokens';
-import type { AgentsConfig, CodeRunConfig } from '../../config';
+import {
+  type AgentsConfig,
+  CODE_RUN_RESULT_MAX_BYTES,
+  type CodeRunConfig,
+} from '../../config';
 import { CallRecords } from '../../session/call-records';
 import type { CodeCallScope } from '../code-call';
-import { maskValue, RESULT_NOT_FOUND } from '../results/large-result';
+import {
+  maskValue,
+  readToolResultSettings,
+  RESULT_NOT_FOUND,
+  resultForModel,
+} from '../results/large-result';
 import type {
   AgentTool,
   OutsideAgentTool,
@@ -164,6 +177,8 @@ export interface RunCodeDeps {
   readonly callRecords: CallRecords;
   readonly codeCallRows: CodeCallsRepository;
   readonly toolResultRows: ToolResultsRepository;
+  /** The settings of large results, read at the end of each successful run. */
+  readonly settingsRows: Pick<SettingsRepository, 'read'>;
   /** The MCP tools a run checks its calls against. */
   readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
   readonly runner: Pick<ToolRunner, 'callFromCode'>;
@@ -189,12 +204,14 @@ const SCRIPT_API = [
   '  shows its structure.',
   "  Read the fields of a tool's answer directly (`r.data.issues`), never through fallbacks such as",
   "  `(r && r.x) || []`: a wrong guess of the answer's shape must fail, not return empty data.",
-  '- `readResult(callId)` resolves with the full result of an earlier direct tool call of yours that came to you',
-  '  as a stored result, by the `callId` the stored result names.',
+  '- `readResult(callId)` resolves with the full value of any earlier result of yours that came to you as a stored',
+  "  result, an earlier script's included, by the `callId` the stored result names.",
   '- `console.log`, `console.info`, `console.warn`, `console.error` write to the script output, which the',
   '  user sees and you do not.',
   'The global `input` is `null`, or, when you name text files of yours in `files` by id, an object with the whole',
   'text of each such file under its id.',
+  `A large returned value, up to ${CODE_RUN_RESULT_MAX_BYTES} bytes of JSON, is stored whole and shown to you by its`,
+  'start and end: read the rest as of any stored result, do not run the script again.',
 ];
 
 const DESCRIPTION = [
@@ -492,6 +509,21 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
         ? failure(mismatchText('result', resultCheck.field))
         : ran,
     );
+    // The returned value of a run that ended well, secrets masked; `undefined` — the script returned nothing or failed.
+    const value =
+      outcome.status !== 'failed' &&
+      outcome.value !== null &&
+      (result.outcome === 'success' || result.outcome === 'empty')
+        ? maskValue(parseResult(outcome.value), deps.maskSecrets)
+        : undefined;
+    const forModel =
+      result.outcome === 'success'
+        ? resultForModel(
+            run.callId,
+            { value, text: result.text },
+            await readToolResultSettings(deps.settingsRows),
+          )
+        : { text: result.text };
     if (outcome.output !== '')
       run.logger.info('code run output', {
         output: deps.maskSecrets(outcome.output),
@@ -504,23 +536,16 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       ...(resultCheck?.ok === false
         ? { resultField: resultCheck.field?.name ?? null }
         : {}),
+      storedChars: forModel.stored?.text.length ?? null,
       calls,
       durationMs: Date.now() - startedAt,
     });
-    const raw =
-      request.scriptName !== null &&
-      outcome.status !== 'failed' &&
-      outcome.value !== null &&
-      (result.outcome === 'success' || result.outcome === 'empty')
-        ? {
-            fullResult: {
-              value: maskValue(parseResult(outcome.value), deps.maskSecrets),
-            },
-          }
-        : {};
     return {
       ...result,
-      ...raw,
+      ...forModel,
+      ...(request.scriptName === null || value === undefined
+        ? {}
+        : { fullResult: { value } }),
       ...(recorded.length === 0 ? {} : { recorded }),
     };
   }
@@ -721,6 +746,7 @@ export class RunCodeTool {
     @Inject(CallRecords) callRecords: CallRecords,
     @Inject(CodeCallsRepository) codeCallRows: CodeCallsRepository,
     @Inject(ToolResultsRepository) toolResultRows: ToolResultsRepository,
+    @Inject(SettingsRepository) settingsRows: SettingsRepository,
     @Inject(ToolRegistry) registry: ToolRegistry,
     @Inject(ToolRunner) runner: ToolRunner,
     @Inject(AGENTS_CONFIG) config: Pick<AgentsConfig, 'codeRun'>,
@@ -732,6 +758,7 @@ export class RunCodeTool {
       callRecords,
       codeCallRows,
       toolResultRows,
+      settingsRows,
       registry,
       runner,
       codeRun: config.codeRun,

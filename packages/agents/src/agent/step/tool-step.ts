@@ -510,10 +510,8 @@ export async function runToolStep(
     () =>
       agent.callRecords.close(ctx.taskId, call, marked(call, ending));
   /**
-   * Closes a call the runner ran and stores its full result in the same transaction: every successful and
-   * empty direct MCP result, as before (code-execution KD-5); only a long one reached the model as the
-   * wrapper (tool-result-reading R-1, R-4). A refusal, an error, a transport failure and a built-in tool
-   * carry no `stored` and get no row (DC-8).
+   * Closes a call the runner ran and stores its full result (`stored`) in the same transaction. A refusal, an error, a
+   * transport failure and a code run whose result reached the model whole carry none and get no row.
    */
   const closeExecuted = async (
     call: CallState,

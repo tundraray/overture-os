@@ -1,11 +1,11 @@
 import type { RunBudgets } from '@overture-os/code-runner';
 import { z } from 'zod';
 
-/** The limit of a `run_code` result, bytes (AC-07.3): the executor's protocol, not a setting. */
-const CODE_RUN_RESULT_MAX_BYTES = 16_384;
-
 const KIB = 1024;
 const MIB = 1024 * KIB;
+
+/** The limit of a `run_code` result, bytes of its JSON: the executor's protocol, not a setting. */
+export const CODE_RUN_RESULT_MAX_BYTES = 1 * MIB;
 
 /** The protocol's byte budgets of a `run_code` run: the executor's protocol, not settings. */
 const CODE_RUN_BUDGETS: RunBudgets = {
