@@ -6,12 +6,12 @@ import {
   AppPathSegmentSchema,
   AppStoreOperationSchema,
   AppStoreRecordSchema,
-  encodeAppCallParams,
   McpAppToolResultSchema,
   StoreCreateArgsSchema,
   StoreDeleteArgsSchema,
   StoreListArgsSchema,
   StoreUpdateArgsSchema,
+  type AppCallBody,
   type AppConsentBody,
   type AppConsentState,
   type AppFunctionResult,
@@ -39,9 +39,17 @@ const collectionRoute = (appId: string, collection: string): string =>
   `${appRoute(appId)}/collections/${encodeURIComponent(collection)}`;
 const recordRoute = (appId: string, collection: string, id: string): string =>
   `${collectionRoute(appId, collection)}/${encodeURIComponent(id)}`;
-const withParams = (path: string, args: Record<string, unknown>): string => {
-  const params = encodeAppCallParams(args).toString();
-  return params === '' ? path : `${path}?${params}`;
+/** The route of a collection's records with the query of the list: `where` goes as its JSON text. */
+const listRoute = (
+  appId: string,
+  { collection, where, orderBy, order }: StoreListArgs,
+): string => {
+  const params = new URLSearchParams();
+  if (where !== undefined) params.set('where', JSON.stringify(where));
+  if (orderBy !== undefined) params.set('orderBy', orderBy);
+  if (order !== undefined) params.set('order', order);
+  const route = collectionRoute(appId, collection);
+  return params.size === 0 ? route : `${route}?${params.toString()}`;
 };
 
 export const appsApi = {
@@ -61,10 +69,10 @@ export const appsApi = {
     }),
   listRecords: (
     appId: string,
-    { collection, ...query }: StoreListArgs,
+    args: StoreListArgs,
   ): Promise<AppStoreRecord[]> =>
     apiRequest({
-      path: withParams(collectionRoute(appId, collection), query),
+      path: listRoute(appId, args),
       schema: z.array(AppStoreRecordSchema),
     }),
   createRecord: (
@@ -103,10 +111,9 @@ export const appsApi = {
     args: Record<string, unknown>,
   ): Promise<AppFunctionResult> =>
     apiRequest({
-      path: withParams(
-        `${appRoute(appId)}/code/${encodeURIComponent(name)}`,
-        args,
-      ),
+      path: `${appRoute(appId)}/code/${encodeURIComponent(name)}`,
+      method: 'POST',
+      body: { args } satisfies AppCallBody,
       schema: AppFunctionResultSchema,
     }),
   /** Calls a read-only MCP tool `mcp__<server>__<tool>` with the viewer's rights. */
@@ -116,10 +123,9 @@ export const appsApi = {
     args: Record<string, unknown>,
   ): Promise<McpAppToolResult> =>
     apiRequest({
-      path: withParams(
-        `${appRoute(appId)}/tools/${encodeURIComponent(tool)}`,
-        args,
-      ),
+      path: `${appRoute(appId)}/tools/${encodeURIComponent(tool)}`,
+      method: 'POST',
+      body: { args } satisfies AppCallBody,
       schema: McpAppToolResultSchema,
     }),
 };

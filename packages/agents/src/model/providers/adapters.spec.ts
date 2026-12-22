@@ -18,11 +18,10 @@ import {
 import { PROVIDER_KINDS } from './provider-kinds';
 
 // design-core.md KD-3, FR-15 / AC-15.1, DC-12: one row per kind — the
-// default address the requests go to, the AI SDK provider of the model (a `google` one is what makes Mastra
-// clean Gemini's tool schemas), the cache mark only on Anthropic, the embedding options per `inputType` (Gemini
-// also asks for the catalogue's dimensions — its default 3072 would not match), the «tools not accepted» marker
-// on a recorded error body of the kind, and the check: 200 / 401 / silence → `works` / `key_rejected` /
-// `unreachable`. The network is the only stub; the adapters are real.
+// default address the requests go to, the embedding options per `inputType` (Gemini also asks for the catalogue's
+// dimensions — its default 3072 would not match), the «tools not accepted» marker on a recorded error body of the
+// kind, and the check: 200 / 401 → `works` / `key_rejected`; silence → `unreachable`. The network is the only stub;
+// the adapters are real.
 const KEY = 'fake-key-0000';
 const DIMENSIONS = 768;
 const SHORT_TIMEOUT_MS = 20;
@@ -31,8 +30,6 @@ interface KindRow {
   readonly kind: ModelProviderKind;
   readonly checkUrl: string;
   readonly keyHeader: Readonly<Record<string, string>>;
-  readonly modelProvider: string;
-  readonly cacheMark: ProviderOptions | null;
   readonly embeddingOptions: Readonly<
     Record<EmbeddingInputType, ProviderOptions | undefined>
   > | null;
@@ -45,8 +42,6 @@ const ROWS: readonly KindRow[] = [
     kind: 'anthropic',
     checkUrl: 'https://api.anthropic.com/v1/models',
     keyHeader: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01' },
-    modelProvider: 'anthropic.messages',
-    cacheMark: { anthropic: { cacheControl: { type: 'ephemeral' } } },
     embeddingOptions: null,
     toolsBody:
       '{"type":"error","error":{"type":"invalid_request_error","message":"tools.0.custom.input_schema: JSON schema is invalid"}}',
@@ -57,8 +52,6 @@ const ROWS: readonly KindRow[] = [
     kind: 'gemini',
     checkUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
     keyHeader: { 'x-goog-api-key': KEY },
-    modelProvider: 'google.generative-ai',
-    cacheMark: null,
     embeddingOptions: {
       document: {
         google: {
@@ -82,8 +75,6 @@ const ROWS: readonly KindRow[] = [
     kind: 'openai_compatible',
     checkUrl: 'https://api.openai.com/v1/models',
     keyHeader: { authorization: `Bearer ${KEY}` },
-    modelProvider: 'local.chat',
-    cacheMark: null,
     embeddingOptions: { document: undefined, query: undefined },
     toolsBody:
       '{"error":{"message":"Invalid schema for function \'search\'.","type":"invalid_request_error","param":"tools[0].function.parameters","code":"invalid_function_parameters"}}',
@@ -133,18 +124,8 @@ const silent: Fetch = (_url, init) =>
 describe('provider adapters', () => {
   it.each(ROWS)('$kind', async (row) => {
     const adapter = providerAdapter(row.kind);
-    const connection: ProviderConnection = {
-      name: 'local',
-      kind: row.kind,
-      baseUrl: PROVIDER_KINDS[row.kind].defaultBaseUrl,
-      apiKey: KEY,
-      enabled: true,
-    };
+    const connection = connectionOf(row.kind);
 
-    expect(adapter.languageModel(connection, 'some-model').provider).toBe(
-      row.modelProvider,
-    );
-    expect(adapter.cacheMark).toEqual(row.cacheMark);
     expect(
       adapter.embeddings === null
         ? null
@@ -161,7 +142,6 @@ describe('provider adapters', () => {
     expect(adapter.toolsRejected(422, row.toolsBody)).toBe(true);
     expect(adapter.toolsRejected(500, row.toolsBody)).toBe(false);
     expect(adapter.toolsRejected(400, row.otherBody)).toBe(false);
-    expect(adapter.toolsRejected(400, 'Bad Request')).toBe(false);
 
     const sent: SentRequest[] = [];
     const works: ModelProviderCheck = { result: 'works', message: null };
@@ -175,9 +155,11 @@ describe('provider adapters', () => {
     };
     network(answering(401, 'invalid key', []));
     await expect(checkProvider(connection)).resolves.toEqual(keyRejected);
+  });
 
+  it('a check with no answer in time is unreachable', async () => {
     network(silent, SHORT_TIMEOUT_MS);
-    const unanswered = await checkProvider(connection);
+    const unanswered = await checkProvider(connectionOf('anthropic'));
     expect(unanswered.result).toBe('unreachable');
     expect(unanswered.message).not.toBeNull();
   });

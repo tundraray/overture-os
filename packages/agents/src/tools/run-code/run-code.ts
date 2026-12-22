@@ -768,8 +768,8 @@ function scriptDescription(script: SkillScript): string {
 /**
  * A saved script as its owner's tool (self-learning scripts KD-4, KD-5), or a skill's script (plugins
  * design-skills.md, KD-5), under `name`: run by the one code run with the script's code and class and the call's
- * `input`; a `write` script asks the user as `run_code` does, with the list `canCallOf` reads from its code,
- * and its arguments are not editable.
+ * `input`; a `write` script asks the user as `run_code` does, with the list `canCallOf` reads from its code and
+ * the script's description and code, which the call's arguments do not hold; its arguments are not editable.
  */
 function createScriptTool(
   script: SkillScript,
@@ -789,6 +789,7 @@ function createScriptTool(
             editableArgs: false,
             content: (_args, tools) => ({
               canCall: canCallOf(script.code, tools),
+              script: { description: script.description, code: script.code },
             }),
           },
         }

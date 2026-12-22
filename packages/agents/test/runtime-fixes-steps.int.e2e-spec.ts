@@ -25,7 +25,7 @@
 // - unit, packages/agents/src/model/model-client-partial-text.spec.ts (new): what `ModelClient` holds per task - AC-01.6 (rule), KD-2
 // - existing, test/agent-platform-agents.int.e2e-spec.ts INT-2 A: an interrupt closes open calls, writes `interrupted`, calls no model until a message comes - the order "text, then
 //   closures, then the event" is the only new thing and is INT-1 row A
-// - existing, test/agent-platform-agents.int.e2e-spec.ts INT-1 E: compaction by the threshold of the model's context window over the real database; INT-3 here reuses it only as the step
+// - existing, test/deep-agents-agent-types.int.e2e-spec.ts UC-3: compaction by the threshold of the model's context window over the real database; INT-3 here reuses it only as the step
 //   that follows an overflow
 // - existing, test/agent-harness-core.int.e2e-spec.ts INT-4: an empty summary is a failed compaction, the next step is a model call - not repeated here
 // - unit, packages/agents/src/agent/rules/compaction-rules.spec.ts: the step's choice (an overflow mark compacts; an overflow after a compaction with nothing new

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { errorText, type Logger } from '@overture-os/common';
+import type { Logger } from '@overture-os/common';
 import {
+  type RuntimeFailureReason,
   RuntimeFailureReasonSchema,
   TaskStatusSchema,
   WaitReasonSchema,
@@ -13,7 +14,11 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { CrashPoints } from '../crash-points';
 import { RuntimeError } from '../errors';
-import type { TaskFailure, TaskValues } from '../tasks/guarded-transition';
+import {
+  failureMessage,
+  type TaskFailure,
+  type TaskValues,
+} from '../tasks/guarded-transition';
 import {
   type EndedTask,
   endTask,
@@ -42,13 +47,21 @@ import type { RuntimeConfig } from '../runtime-config';
 import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { TaskEndHooks } from '../tasks/task-end-hooks';
 import { Tasks } from '../tasks/tasks';
-import { inSavepoint, withTxRetry } from '../tasks/transaction-retry';
+import {
+  inSavepoint,
+  mustRetryTransaction,
+  withTxRetry,
+} from '../tasks/transaction-retry';
 import type { TaskStepContext } from './step-context';
 
 const { queued, running, completed, failed } = TaskStatusSchema.enum;
 const { messages, children: childrenReason } = WaitReasonSchema.enum;
+const FAILURE = RuntimeFailureReasonSchema.enum;
 
-/** Retries of a failed commit transaction; then the step is left to the recovery sweeper (Flow 1). */
+/**
+ * Retries of a commit transaction after a passing error ({@link mustRetryTransaction}); then the step
+ * is left to the recovery sweeper (Flow 1).
+ */
 const COMMIT_RETRIES = 3;
 
 /** Services of the step's commit. */
@@ -61,18 +74,18 @@ interface StepCommitDeps extends TaskEndDeps {
 
 /**
  * How the commit of a step ended: `committed`; `rejected` — the attempt is not current, nothing
- * written; `invalid` — the result broke a rule, nothing of it written, the task `failed` with
- * `invalid_step_result`; `abandoned` — the transaction failed every retry, the step is left to the
- * recovery sweeper.
+ * written; `failed` — the result broke a rule or its commit threw, nothing of it written, the task
+ * `failed` with `invalid_step_result` or `handler_error`; `abandoned` — the database was unavailable
+ * on every retry, the step is left to the recovery sweeper.
  */
 export type StepCommitOutcome =
-  'committed' | 'rejected' | 'invalid' | 'abandoned';
+  'committed' | 'rejected' | 'failed' | 'abandoned';
 
 /** What `StepCommitter.commit` answers. */
 export interface StepCommit {
   readonly outcome: StepCommitOutcome;
   /**
-   * Descendants the end of a failed task stopped (`committed` with `fail`, or `invalid`); the
+   * Descendants the end of a failed task stopped (`committed` with `fail`, or `failed`); the
    * caller cuts their steps off after the commit.
    */
   readonly stopped: readonly RuntimeTaskRow[];
@@ -244,16 +257,16 @@ export class StepCommitter {
           stopped: outcome.stopped,
         };
       } catch (error) {
-        if (
+        const invalid =
           error instanceof InvalidStepResultError ||
-          error instanceof RuntimeError
-        ) {
-          const failedInvalid = await this.failInvalid(
+          error instanceof RuntimeError;
+        if (invalid || !mustRetryTransaction(error)) {
+          return this.failCommit(
             step,
+            invalid ? FAILURE.invalid_step_result : FAILURE.handler_error,
             error,
             Date.now() - startedAt,
           );
-          return notCommitted(failedInvalid.outcome, failedInvalid.stopped);
         }
         logger.warn('step commit transaction failed', {
           outcome: outcomeOf(result),
@@ -303,7 +316,7 @@ export class StepCommitter {
         ends: [],
       };
       crashPoints.hit('step.inside-commit');
-      await inbox.markDelivered(task, step.messageIds);
+      await inbox.markDelivered(task, step.messages);
 
       const stepFields: TaskValues = {
         stepNo: task.stepNo + 1,
@@ -544,29 +557,27 @@ export class StepCommitter {
   }
 
   /**
-   * The result broke a rule: its transaction is rolled back, and a separate guarded transaction
-   * fails the task with `invalid_step_result` if the attempt is still current.
+   * The commit cannot succeed on a repeat: its transaction is rolled back, and a separate guarded
+   * transaction fails the task with `reason` if the attempt is still current.
    */
-  private async failInvalid(
+  private async failCommit(
     step: TaskStepContext,
-    error: Error,
+    reason: Extract<
+      RuntimeFailureReason,
+      'invalid_step_result' | 'handler_error'
+    >,
+    error: unknown,
     durationMs: number,
-  ): Promise<{
-    outcome: Exclude<StepCommitOutcome, 'committed'>;
-    stopped: readonly RuntimeTaskRow[];
-  }> {
+  ): Promise<StepCommit> {
     const logger: Logger = step.logger;
-    const failure: TaskFailure = {
-      reason: RuntimeFailureReasonSchema.enum.invalid_step_result,
-      message: errorText(error),
-    };
+    const failure: TaskFailure = { reason, message: failureMessage(error) };
     let ended: EndedTask | undefined;
     try {
       ended = await withTxRetry(
         {
           db: this.deps.db,
           logger,
-          operation: 'step.failInvalid',
+          operation: 'step.failCommit',
           taskId: step.taskId,
         },
         async () => {
@@ -576,42 +587,44 @@ export class StepCommitter {
             attempt: step.attempt,
           });
           if (!task) return undefined;
-          // As a failed step: its messages go with the failure, so a `revive` among them does not
-          // requeue the task into the same invalid result again.
-          await this.deps.inbox.markDelivered(task, step.messageIds);
           return endTask(this.deps, task, {
             status: failed,
             failure,
             fields: { recoveries: 0 },
             fence: true,
-            cause: 'invalid_result',
+            delivers: step.messages,
+            cause:
+              reason === FAILURE.invalid_step_result
+                ? 'invalid_result'
+                : 'step',
           });
         },
       );
     } catch (failError) {
       logger.error(
-        'failing an invalid step result failed; left to the recovery sweeper',
+        'failing the task of a failed step commit failed; left to the recovery sweeper',
         {
-          reason: failure.reason,
+          reason,
           durationMs,
           error: failError,
           cause: error,
         },
       );
-      return { outcome: 'abandoned', stopped: [] };
+      return notCommitted('abandoned');
     }
     if (!ended) {
       logger.warn(
-        'invalid step result rejected: the attempt is no longer current',
+        'step commit failure rejected: the attempt is no longer current',
         {
+          reason,
           durationMs,
           error,
         },
       );
-      return { outcome: 'rejected', stopped: [] };
+      return notCommitted('rejected');
     }
-    logger.error('step result invalid: task failed', {
-      reason: failure.reason,
+    logger.error('step commit failed: task failed', {
+      reason,
       durationMs,
       error,
       ...(ended.stopped.length > 0 && {
@@ -620,6 +633,6 @@ export class StepCommitter {
     });
     for (const record of ended.ends.map(taskEndLog))
       logger[record.level]('task ended', record.fields);
-    return { outcome: 'invalid', stopped: ended.stopped };
+    return notCommitted('failed', ended.stopped);
   }
 }

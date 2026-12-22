@@ -1,5 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm';
-import { type AnyPgColumn, timestamp } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, customType, timestamp } from 'drizzle-orm/pg-core';
 
 export const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -10,6 +10,42 @@ export const createdAt = () =>
  */
 export const documentTime = (name: string) =>
   timestamp(name, { withTimezone: true, precision: 3 }).notNull().defaultNow();
+
+/**
+ * A text as Postgres can take it, without U+0000. A raw `sql` parameter with text from outside goes through it: no
+ * column type cleans that one.
+ */
+export const storableText = (text: string): string =>
+  text.replaceAll('\u0000', '');
+
+/**
+ * `text` for text from outside (a model, a tool, a user): Postgres refuses U+0000, so it is left out of the write.
+ * A lone surrogate half needs nothing here: the driver's UTF-8 encoding writes it as U+FFFD.
+ */
+export const externalText = customType<{ data: string; driverData: string }>({
+  dataType: () => 'text',
+  toDriver: storableText,
+});
+
+/**
+ * A value as JSON text Postgres can take: in every string and key U+0000 is left out and a lone surrogate half becomes
+ * U+FFFD, for `jsonb` refuses both. `JSON.stringify` escapes only the lone halves, never a whole pair. Every escape of
+ * the JSON text is matched whole, so an escaped backslash followed by the letters `u0000` or `ud83d` stays. A raw
+ * `sql` parameter cast to `jsonb` goes through it: no column type cleans that one.
+ */
+export const storableJson = (value: unknown): string =>
+  JSON.stringify(value).replace(
+    /\\(?:u0000|(ud[89a-f][0-9a-f]{2})|.)/g,
+    (escape, loneSurrogate?: string) => {
+      if (loneSurrogate !== undefined) return '\uFFFD';
+      return escape === '\\u0000' ? '' : escape;
+    },
+  );
+
+/** The type of every `jsonb` column: the write goes through {@link storableJson}. */
+export const externalJsonb = customType<{ data: unknown; driverData: unknown }>(
+  { dataType: () => 'jsonb', toDriver: storableJson },
+);
 
 /** SQL string literal of a code constant (enum value). */
 export const literal = (value: string): SQL =>

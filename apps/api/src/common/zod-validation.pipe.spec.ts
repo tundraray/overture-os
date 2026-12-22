@@ -38,16 +38,18 @@ describe('ZodValidationPipe', () => {
     expect(result).toEqual({ title: 'x' });
   });
 
-  it('throws 400 VALIDATION_FAILED with field paths on a schema error', () => {
+  it('throws 400 VALIDATION_FAILED with the path of each field error and (root) for one of the whole body', () => {
     const pipe = new ZodValidationPipe(
-      z.object({
-        title: z.string().trim().min(1, 'Too short'),
-        meta: z.object({ tag: z.string({ error: 'Expected tag' }) }),
-      }),
+      z
+        .object({
+          title: z.string().trim().min(1, 'Too short'),
+          meta: z.object({ tag: z.string().min(1, 'Expected tag') }),
+        })
+        .refine(() => false, 'Fields do not match'),
     );
 
     const error = captureBadRequest(() =>
-      pipe.transform({ title: '   ', meta: {} }, metadata),
+      pipe.transform({ title: '   ', meta: { tag: '' } }, metadata),
     );
 
     expect(error.getStatus()).toBe(400);
@@ -55,22 +57,11 @@ describe('ZodValidationPipe', () => {
       statusCode: 400,
       error: 'Bad Request',
       errorCode: 'VALIDATION_FAILED',
-      message: ['title: Too short', 'meta.tag: Expected tag'],
-    });
-  });
-
-  it('labels a root-level error as (root)', () => {
-    const pipe = new ZodValidationPipe(
-      z.string({ error: 'Expected a string' }),
-    );
-
-    const error = captureBadRequest(() => pipe.transform(42, metadata));
-
-    expect(error.getResponse()).toEqual({
-      statusCode: 400,
-      error: 'Bad Request',
-      errorCode: 'VALIDATION_FAILED',
-      message: ['(root): Expected a string'],
+      message: [
+        'title: Too short',
+        'meta.tag: Expected tag',
+        '(root): Fields do not match',
+      ],
     });
   });
 });

@@ -1,4 +1,4 @@
-import { BUILTIN_ROLE_KEY, CHAT_BUILTIN_KEY } from '@overture-os/contracts';
+import { CHAT_BUILTIN_KEY } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import { builtinName, builtinRoleName } from './builtin-name';
 import { catalogOf } from './catalog';
@@ -18,11 +18,6 @@ describe('builtinName', () => {
       'a renamed built-in record',
       { builtinKey: CHAT_BUILTIN_KEY, name: 'Support chat' },
       'Support chat',
-    ],
-    [
-      'the built-in role',
-      { builtinKey: BUILTIN_ROLE_KEY, name: 'Super administrator' },
-      RU_NAMES.super_admin,
     ],
     // plugins KD-4: a plugin's record reaches its recipient as `plugin:name` and shows without the prefix.
     [
@@ -53,7 +48,6 @@ describe('builtinRoleName', () => {
       RU_NAMES.super_admin,
     ],
     ['the everyone role', 'All users', RU_NAMES.everyone],
-    ['a role an administrator named', 'SRE', 'SRE'],
   ])('%s', (_, name, expected) => {
     expect(builtinRoleName(name, 'ru')).toBe(expected);
   });

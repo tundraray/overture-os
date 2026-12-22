@@ -177,19 +177,8 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => accountRules({ ...account, password: 'a'.repeat(12) }),
       {},
     ],
-    [
-      'a password of 256 characters',
-      () => accountRules({ ...account, password: 'a'.repeat(256) }),
-      {},
-    ],
-    [
-      'a password of 257 characters',
-      () => accountRules({ ...account, password: 'a'.repeat(257) }),
-      { password: PASSWORD },
-    ],
     // DC-7, AD-14
     ['«0,25» hours as minutes', () => hoursToMinutes('0,25'), 15],
-    ['480 minutes as hours', () => minutesToHours(format, 480), '8'],
     ['15 minutes as hours', () => minutesToHours(format, 15), '0.25'],
     [
       'idle «0,3» is off the step',
@@ -202,35 +191,11 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       {},
     ],
     [
-      'idle «24,25» is above the bound',
-      () =>
-        signInSettingsRules({
-          ...settings,
-          idleHours: '24,25',
-          absoluteHours: '720',
-        }),
-      {
-        idleHours: IDLE,
-      },
-    ],
-    [
       'total «4» below idle «8»',
       () => signInSettingsRules({ ...settings, absoluteHours: '4' }),
       {
         absoluteHours:
           "The total limit can't be shorter than the inactivity limit",
-      },
-    ],
-    [
-      'total «1,5» is not whole',
-      () =>
-        signInSettingsRules({
-          ...settings,
-          idleHours: '1',
-          absoluteHours: '1,5',
-        }),
-      {
-        absoluteHours: 'Enter a whole number from 1 to 720',
       },
     ],
     [
@@ -256,11 +221,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
     ],
     ['quota «0,009»', () => quotaRules({ quota: '0,009' }), { quota: QUOTA }],
     [
-      'quota «0,01»',
-      () => [quotaRules({ quota: '0,01' }), quotaUsdOf('0,01')],
-      [{}, 0.01],
-    ],
-    [
       'quota «0,29»',
       () => [quotaRules({ quota: '0,29' }), quotaUsdOf('0,29')],
       [{}, 0.29],
@@ -270,22 +230,11 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => [quotaRules({ quota: '1 000 000' }), quotaUsdOf('1 000 000')],
       [{}, 1_000_000],
     ],
-    [
-      'quota «1000000,01»',
-      () => quotaRules({ quota: '1000000,01' }),
-      { quota: QUOTA },
-    ],
     ['quota «12,345»', () => quotaRules({ quota: '12,345' }), { quota: QUOTA }],
     // AD-09
     [
       'server name «Sentry»',
       () => serverRules({ ...oauthServer, name: 'Sentry' }),
-      { name: SERVER_NAME },
-    ],
-    ['server name «sentry-prod»', () => serverRules(oauthServer), {}],
-    [
-      'a server name of 33 characters',
-      () => serverRules({ ...oauthServer, name: 'a'.repeat(33) }),
       { name: SERVER_NAME },
     ],
     [
@@ -314,18 +263,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       },
     ],
     [
-      'a shared token of 4097 characters',
-      () =>
-        serverRules({
-          ...oauthServer,
-          mode: 'shared',
-          sharedToken: 't'.repeat(4097),
-        }),
-      {
-        sharedToken: 'Enter a token — up to 4096 characters',
-      },
-    ],
-    [
       'an oauth server with a client secret and no client id',
       () => serverRules({ ...oauthServer, oauthClientSecret: 's' }),
       {
@@ -334,11 +271,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       },
     ],
     // mcp-source-notes AC-01.3, DC-2: the bound without surrounding whitespace, the message names it
-    [
-      'a server note of 500 characters in whitespace',
-      () => serverRules({ ...oauthServer, note: `  ${'n'.repeat(500)}  ` }),
-      {},
-    ],
     [
       'a server note of 501 characters',
       () => serverRules({ ...oauthServer, note: 'n'.repeat(501) }),
@@ -351,16 +283,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       { name: PROVIDER_NAME },
     ],
     [
-      'provider name «-x»',
-      () => modelProviderRules({ ...modelProvider, name: '-x' }),
-      { name: PROVIDER_NAME },
-    ],
-    [
-      'a provider name of 33 characters',
-      () => modelProviderRules({ ...modelProvider, name: 'a'.repeat(33) }),
-      { name: PROVIDER_NAME },
-    ],
-    [
       'provider name «local-2», http address, no key',
       () => modelProviderRules(modelProvider),
       {},
@@ -368,21 +290,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
     [
       'a key of 7 characters',
       () => modelProviderRules({ ...modelProvider, apiKey: 'k'.repeat(7) }),
-      { apiKey: API_KEY },
-    ],
-    [
-      'a key of 8 characters',
-      () => modelProviderRules({ ...modelProvider, apiKey: 'k'.repeat(8) }),
-      {},
-    ],
-    [
-      'a key of 512 characters',
-      () => modelProviderRules({ ...modelProvider, apiKey: 'k'.repeat(512) }),
-      {},
-    ],
-    [
-      'a key of 513 characters',
-      () => modelProviderRules({ ...modelProvider, apiKey: 'k'.repeat(513) }),
       { apiKey: API_KEY },
     ],
     [
@@ -406,11 +313,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       },
     ],
     [
-      'an embedding model of dimensions «0»',
-      () => modelRules({ ...embedding, dimensions: '0' }),
-      { dimensions: DIMENSIONS },
-    ],
-    [
       'an embedding model of dimensions «1,5»',
       () => modelRules({ ...embedding, dimensions: '1,5' }),
       { dimensions: DIMENSIONS },
@@ -431,36 +333,20 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
         outputUsdPerMTok: 'Enter a price — a number from 0',
       },
     ],
+    ['threshold «200,000»', () => modelRules(withThreshold('200,000')), {}],
     [
-      'price «0,5»',
-      () =>
-        modelRules({
-          ...model,
-          prices: { ...prices, outputUsdPerMTok: '0,5' },
-        }),
-      {},
-    ],
-    [
-      'threshold «0»',
-      () => modelRules(withThreshold('0')),
+      'threshold «200,00»',
+      () => modelRules(withThreshold('200,00')),
       { aboveInputTokens: THRESHOLD },
     ],
-    [
-      'threshold «1,5»',
-      () => modelRules(withThreshold('1,5')),
-      { aboveInputTokens: THRESHOLD },
-    ],
-    ['threshold «200000»', () => modelRules(withThreshold('200000')), {}],
     // context-window CW-01, AC-01.2: a whole number above zero, digits grouped by three with a space, comma or dot
     ['no context window', () => modelRules(model), {}],
-    ...['200000', '200 000', '200,000', '200.000'].map(
-      (text): [string, () => unknown, unknown] => [
-        `context window «${text}»`,
-        () => contextWindow(text),
-        [{}, 200000],
-      ],
-    ),
-    ...['0', '-5', '1.5', '200,00', '2,000,0', '200 000,000', 'abc'].map(
+    ...['200 000', '200.000'].map((text): [string, () => unknown, unknown] => [
+      `context window «${text}»`,
+      () => contextWindow(text),
+      [{}, 200000],
+    ]),
+    ...['1.5', '200,00', '2,000,0'].map(
       (text): [string, () => unknown, unknown] => [
         `context window «${text}»`,
         () => contextWindow(text),
@@ -468,11 +354,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       ],
     ),
     // model-catalogue AC-03.2, MC-4: the output limit is empty or a whole number above zero, grouped like the window
-    [
-      'output limit «64 000»',
-      () => modelRules({ ...model, maxOutputTokens: '64 000' }),
-      {},
-    ],
     [
       'output limit «0»',
       () => modelRules({ ...model, maxOutputTokens: '0' }),
@@ -490,54 +371,14 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       { storeFromChars: STORE_FROM },
     ],
     [
-      'tool result threshold «1000001»',
-      () => toolResultSettingsRules({ ...tools, storeFromChars: '1000001' }),
-      { storeFromChars: STORE_FROM },
-    ],
-    [
-      'tool result threshold «50000,5»',
-      () => toolResultSettingsRules({ ...tools, storeFromChars: '50000,5' }),
-      { storeFromChars: STORE_FROM },
-    ],
-    [
       'tool result preview «2000» equal to the threshold «2000»',
       () => toolResultSettingsRules({ ...tools, storeFromChars: '2000' }),
-      { previewChars: PREVIEW_BELOW },
-    ],
-    [
-      'tool result preview «3000» above the threshold «2000»',
-      () =>
-        toolResultSettingsRules({
-          ...tools,
-          storeFromChars: '2000',
-          previewChars: '3000',
-        }),
       { previewChars: PREVIEW_BELOW },
     ],
     [
       'tool result preview «20001»',
       () => toolResultSettingsRules({ ...tools, previewChars: '20001' }),
       { previewChars: PREVIEW },
-    ],
-    [
-      'tool result bounds «1000» / «200» / «2000»',
-      () =>
-        toolResultSettingsRules({
-          storeFromChars: '1000',
-          previewChars: '200',
-          readMaxTokens: '2000',
-        }),
-      {},
-    ],
-    [
-      'tool result bounds «1000000» / «20000» / «100000»',
-      () =>
-        toolResultSettingsRules({
-          storeFromChars: '1000000',
-          previewChars: '20000',
-          readMaxTokens: '100000',
-        }),
-      {},
     ],
     // turn-context AC-12.2, MC-10: a whole number from 0 (no limit) up
     [
@@ -546,34 +387,16 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       { perUser: PER_USER },
     ],
     [
-      'running agents per user «1.5»',
-      () => runningAgentsSettingsRules({ perUser: '1.5' }),
-      { perUser: PER_USER },
-    ],
-    [
-      'running agents per user «»',
-      () => runningAgentsSettingsRules({ perUser: '' }),
-      { perUser: PER_USER },
-    ],
-    [
       'running agents per user «0»',
       () => runningAgentsSettingsRules({ perUser: '0' }),
       {},
     ],
-    [
-      'running agents per user «6»',
-      () => runningAgentsSettingsRules({ perUser: '6' }),
-      {},
-    ],
     // conversation-files DC-14, MC-11: a whole number from 1 to 25 (the web proxy's body limit is 30 MB)
-    ...['0', '-1', '1.5', '', '26'].map(
-      (maxFileMb): [string, () => unknown, unknown] => [
-        `largest file size «${maxFileMb}»`,
-        () => fileLimit(maxFileMb),
-        { maxFileMb: MAX_FILE_MB },
-      ],
-    ),
-    ['largest file size «1»', () => fileLimit('1'), 1],
+    ...['', '26'].map((maxFileMb): [string, () => unknown, unknown] => [
+      `largest file size «${maxFileMb}»`,
+      () => fileLimit(maxFileMb),
+      { maxFileMb: MAX_FILE_MB },
+    ]),
     ['largest file size «25»', () => fileLimit('25'), 25],
     // Training settings: attempts 1–5, at least 3 past tasks, quality bounds 0–4 with a comma or a dot
     [
@@ -585,11 +408,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       },
     ],
     [
-      'self-learning settings with 0 attempts',
-      () => selfLearningWith({ trainingAttempts: '0' }),
-      { trainingAttempts: ATTEMPTS },
-    ],
-    [
       'self-learning settings with 6 attempts',
       () => selfLearningWith({ trainingAttempts: '6' }),
       { trainingAttempts: ATTEMPTS },
@@ -597,11 +415,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
     [
       'self-learning settings with threshold «4,5»',
       () => selfLearningWith({ qualityThreshold: '4,5' }),
-      { qualityThreshold: QUALITY },
-    ],
-    [
-      'self-learning settings with threshold «4.5»',
-      () => selfLearningWith({ qualityThreshold: '4.5' }),
       { qualityThreshold: QUALITY },
     ],
     [

@@ -49,17 +49,14 @@
 // acProof (the one proof of every criterion; `unit` = the tables above):
 //   AC-01.1 INT-2 · AC-01.2 INT-1 (row D) · AC-01.3 INT-6 · AC-01.4 INT-3 · AC-01.5 INT-2 · AC-02.1 INT-4 · AC-02.2 INT-1 (row A) ·
 //   AC-03.1 INT-1 · AC-03.2 INT-1 (stop) · AC-03.3 INT-1 (row C) · AC-04.1 INT-1 (request half) + not automated · AC-04.2 unit ·
-//   AC-05.1 unit · AC-05.2 unit · AC-05.3 unit · AC-05.4 INT-1 (row A: an existing `anthropic/...` id) · AC-06.1 INT-7 · AC-06.2 unit ·
+//   AC-05.1 unit · AC-05.2 unit · AC-05.3 unit · AC-05.4 unit (`packages/contracts/src/access/access.spec.ts`) · AC-06.1 INT-7 · AC-06.2 unit ·
 //   AC-06.3 unit · AC-07.1 INT-5 (row A, wiring) + unit · AC-07.2 unit · AC-07.3 unit · AC-07.4 unit · AC-07.5 INT-5 (row C) ·
 //   AC-08.1 INT-5 (row A) · AC-08.2 INT-5 (row A) · AC-08.3 INT-5 (row B) · AC-09.1 INT-4 · AC-09.2 INT-4 · AC-09.3 unit · AC-09.4 INT-4 ·
 //   AC-09.5 unit · AC-10.1 INT-1 + unit · AC-11.1 INT-2 · AC-11.2 INT-2 · AC-15.1 unit · AC-17.1 / AC-17.2 not automated ·
 //   NFR-01 INT-2 · NFR-02 not automated.
 
-import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { TextDelta } from '@overture-os/agents';
 import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
 import { type Database, runtimeModelCalls } from '@overture-os/db';
@@ -184,23 +181,6 @@ const GEMINI_REJECTED_KEYWORDS = [
   '$defs',
   'const',
 ];
-
-/**
- * A hard-coded `anthropic/` prefix test (AC-05.4, plan Notes 10). With none on the call path, an id `anthropic/…`
- * that rights and records already carry resolves like any other `<provider>/<name>` (the id row
- * `anthropic/claude-haiku-5-5` of `packages/contracts/src/access/access.spec.ts`).
- */
-const ANTHROPIC_PREFIX_TEST = /['"`]anthropic\/['"`]|ANTHROPIC_PREFIX/;
-
-/** The package's source files (no specs) that test the `anthropic/` prefix. */
-function sourcesTestingAnthropicPrefix(): string[] {
-  const root = fileURLToPath(new URL('../src', import.meta.url));
-  return readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
-    .filter((file) =>
-      ANTHROPIC_PREFIX_TEST.test(readFileSync(join(root, file), 'utf8')),
-    );
-}
 
 const ToolsListAnswerSchema = z.looseObject({
   result: z.looseObject({
@@ -575,35 +555,40 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   //   A. `anthropic` (id `anthropic/...` as already granted): text arrives in parts, the tool call returns to the agent, one ledger row of the model's
   //      id with 10 000 input and 8 000 cache read priced as 2 000 x input + 8 000 x cache-read; the request carries the stored key and the
   //      cache mark; then the same agent is called again after the administrator stored a NEW key (row D below) with no restart.
-  //      Plan Notes 10: the provider is `mp-a-<run>` of kind `anthropic`, never the developer's `anthropic` row; the `anthropic/...` id is held
-  //      by the id row of `packages/contracts/src/access/access.spec.ts` and the check that no source of this package tests the `anthropic/` prefix
+  //      The provider is `mp-a-<run>` of kind `anthropic`, never the developer's `anthropic` row.
   //   B. `google` kind Gemini (adapter on its default path replaced by the fake's address): same text, tool call, ledger row; the request body has
   //      none of `$schema`, `additionalProperties`, `$ref`, `$defs` in any tool schema and `const` is sent as `enum` (an MCP tool whose schema
   //      uses all five is the fixture); no cache mark in the body
   //   C. `local` kind OpenAI-compatible with its own `baseUrl`: the request went to that address and to no other; same text, tool call, ledger row
   //   D. key replaced between two calls on row A's provider: the first request carries the first key, the second request the second key, both
   //      answered, no restart, no second instance
-  //   E. stop: for each kind the fake holds the stream open, the user stops the run -> the request is aborted, the agent ends stopped like the
-  //      Anthropic one, and the aborted attempt is written as an estimate (as today), one row, no second row after the stop
+  //   E. stop, on `gemini`: the fake holds the stream open, the user stops the run -> the request is aborted, the agent ends stopped,
+  //      and the aborted attempt is written as an estimate (as today), one row, no second row after the stop
   // Catches: an adapter that drops the cache split from the usage (a cached token charged twice or not at all - money), Gemini receiving the MCP
   //   schema keywords it rejects (the run dies on a tool it should call), the OpenAI-compatible request leaving for the Anthropic address or the
   //   env default instead of the stored `baseUrl`, a key or address cached at start so a replaced key is ignored until restart, and a stop that
-  //   works on Anthropic only (the signal not wired into the other two adapters, the stream left running and billed).
+  //   works on Anthropic only (the signal not wired into the adapter, the stream left running and billed).
   // @category: core-functionality
   // @dependency: ModelClient, createMastraTurnClient, provider adapters (anthropic, gemini, openai-compatible), Agents.providers registry, TokenLedger, runtime stop, Postgres, fake provider servers
   // @complexity: high
-  it(
-    'INT-1 A: on an `anthropic`-kind provider the reader streams, calls its tool and costs the cache split, the request carries the stored key and the cache mark, and no `anthropic/` prefix test remains',
-    async () => {
-      const [first] = await readTraceOn('anthropic');
-
-      expect(first?.body).toMatchObject({
+  // The shared part of the rows is `readTraceOn`: the stream, the tool call, the cost and the one address asked.
+  it.each<[ModelProviderKind, object]>([
+    [
+      'anthropic',
+      {
+        model: 'claude-fake',
         system: expect.arrayContaining([
           expect.objectContaining({ cache_control: { type: 'ephemeral' } }),
-        ]),
-      });
-      // AC-02.2 / AC-05.4: an `anthropic/…` id resolves like any `<provider>/<name>` (plan Notes 10)
-      expect(sourcesTestingAnthropicPrefix()).toEqual([]);
+        ]) as unknown,
+      },
+    ],
+    ['openai_compatible', { model: 'local-fake' }],
+  ])(
+    'INT-1 A, C (%s): the reader streams, calls its tool and costs the cache split, every request goes with the stored key to the stored address only, in the form of its kind',
+    async (kind, body) => {
+      const [first] = await readTraceOn(kind);
+
+      expect(first?.body).toMatchObject(body);
     },
     TEST_TIMEOUT_MS,
   );
@@ -631,21 +616,6 @@ describe('model-providers / core - agents integration (real Postgres, provider f
           keysIn(first?.body).has(keyword),
         ),
       ).toEqual([]);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'INT-1 C: on an `openai_compatible` provider with its own `baseUrl` the reader streams, calls its tool and costs the cache split, and every request went to that address only',
-    async () => {
-      // The address row is the shared part of the helper: the fake at the stored `baseUrl` got both turns, the others none
-      const requests = await readTraceOn('openai_compatible');
-
-      expect(requests.map((request) => request.url)).toEqual([
-        ROWS.openai_compatible.turnPath,
-        ROWS.openai_compatible.turnPath,
-        ROWS.openai_compatible.turnPath,
-      ]);
     },
     TEST_TIMEOUT_MS,
   );
@@ -704,10 +674,11 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     TEST_TIMEOUT_MS,
   );
 
-  it.each(KINDS)(
-    'INT-1 E (%s): a stop while the provider holds the stream aborts the request, the agent ends stopped, and the cut attempt is one estimated ledger row',
-    async (kind) => {
+  it(
+    'INT-1 E: a stop while a `gemini` provider holds the stream aborts the request, the agent ends stopped, and the cut attempt is one estimated ledger row',
+    async () => {
       const { harness, fakes } = opened();
+      const kind = 'gemini';
       const row = ROWS[kind];
       const ownerId = await newUser();
       const sent = requestsFromNow(fakes);
@@ -730,7 +701,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         agentId,
       ]);
 
-      // Then: the provider saw its one request aborted, and the agent ends stopped as on every kind (AC-03.2)
+      // Then: the provider saw its one request aborted, and the agent ends stopped (AC-03.2)
       await waitFor(
         () => sent()[kind],
         (requests) => requests.length === 1 && requests[0]?.aborted === true,

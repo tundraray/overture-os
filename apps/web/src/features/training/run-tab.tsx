@@ -14,6 +14,7 @@ import { useReloadOnChange } from '@/components/session-task-list';
 import { useLiveRecord } from '@/features/library/record-label';
 import { useConversationFeed } from '@/lib/shell/main-view-state';
 import { ShellLink } from '@/components/shell-link';
+import { TabReloadError } from '@/components/tab-state';
 import { Button } from '@/components/ui/button';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { describeApiError } from '@/lib/api/api-request';
@@ -106,7 +107,7 @@ function useFocusAfterReload(reloaded: unknown): (selector: string) => void {
   };
 }
 
-/** "Not found" for anyone but the starter (FR-15), the error MC-13 with "Retry", the skeleton, then the tab. */
+/** "Not found" for anyone but the starter (FR-15), the error MC-13 with "Retry", the skeleton, then the tab; a failed re-read keeps it under a line with "Retry". */
 function RunView<T>({
   view,
   children,
@@ -127,7 +128,12 @@ function RunView<T>({
     );
   }
   if (view.data === undefined) return <RecordSkeleton />;
-  return <div className="flex flex-col gap-6">{children(view.data)}</div>;
+  return (
+    <div className="flex flex-col gap-6">
+      {view.error !== undefined && <TabReloadError onRetry={view.reload} />}
+      {children(view.data)}
+    </div>
+  );
 }
 
 function NotFound() {

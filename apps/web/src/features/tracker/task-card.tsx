@@ -75,7 +75,7 @@ export function TaskCard({
 /**
  * The tab frame of the task's body (tracker-chat KD-5): the title row stands inside the tab with the status,
  * «Delegate», the actions and a link to the task's page; nothing takes focus, a deletion closes the tab, and a 404 is
- * FW-03 «no longer exists»; a failed re-read keeps the last task shown. The body is a size container, so the task stacks in one column in a narrow panel.
+ * FW-03 «no longer exists». The body is a size container, so the task stacks in one column in a narrow panel.
  */
 export function TaskTab({
   taskId,
@@ -86,13 +86,9 @@ export function TaskTab({
   conversationId: string | null;
   onClose: () => void;
 }) {
-  const { resource, shown, agents } = useLiveTask(taskId, conversationId);
+  const { resource, agents } = useLiveTask(taskId, conversationId);
   return (
-    <TabState
-      resource={{ ...resource, data: resource.data ?? shown }}
-      gone="task"
-      onClose={onClose}
-    >
+    <TabState resource={resource} gone="task" onClose={onClose}>
       {(task) => (
         <div className="@container flex flex-col gap-6">
           <TaskBody

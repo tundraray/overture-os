@@ -192,27 +192,20 @@ describe('the task calls of one answer are refused with field and rule, or accep
       },
       ['c1 accepted gather single 1', 'c2 accepted general-purpose single 1'],
     ],
-    // UC-8, AC-19.3: 30 items to a subagent with maxRuns 20 start, and its single runs stay unspent.
+    // UC-8, AC-19.3: more items than maxRuns start, and the single run stays unspent.
     [
-      'a list of 30 items to a subagent with maxRuns 20 is accepted',
+      'a list and a single call to a subagent with maxRuns 1 in one answer are both accepted',
       {
         calls: [
           call('c1', {
-            subagentType: 'gather',
+            subagentType: 'answer',
             instruction: 'Collect',
-            items: items(30),
+            items: items(3),
           }),
+          call('c2', { subagentType: 'answer', description: 'Answer' }),
         ],
       },
-      ['c1 accepted gather list 30'],
-    ],
-    [
-      'after a list of 30 a single call to the same subagent is accepted',
-      {
-        singleRuns: new Map([['gather', 0]]),
-        calls: [call('c1', { subagentType: 'gather', description: 'Collect' })],
-      },
-      ['c1 accepted gather single 1'],
+      ['c1 accepted answer list 3', 'c2 accepted answer single 1'],
     ],
     [
       'after 20 single runs a list to the same subagent is still accepted',

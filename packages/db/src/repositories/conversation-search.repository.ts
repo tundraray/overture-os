@@ -25,6 +25,7 @@ import {
   SEARCH_CONFIG,
   searchedText,
   searchVector,
+  storableText,
 } from '../schema/helpers';
 import { seenByOwner } from './seen-by-owner';
 
@@ -161,7 +162,7 @@ const wordTerm = (loose: boolean): SQL =>
 /** The tsquery of the query's words, as the CTE `words`; a query of stop words alone gives a null one. */
 const wordsOf = (query: string, loose: boolean): SQL => sql`words as (
   select string_agg(${wordTerm(loose)}, ' & ')::tsquery as query
-  from unnest(to_tsvector(${SEARCH_CONFIG}, ${query}))
+  from unnest(to_tsvector(${SEARCH_CONFIG}, ${storableText(query)}))
 )`;
 
 /** A scalar subquery: an init plan the planner takes as a constant of each index scan. */

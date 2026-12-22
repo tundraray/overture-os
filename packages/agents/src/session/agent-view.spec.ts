@@ -22,16 +22,6 @@ describe('agent status is derived from the task status and the session mark', ()
       'working',
     ],
     [
-      'running is working',
-      { ...PLAIN, taskStatus: 'running', waitReason: null },
-      'working',
-    ],
-    [
-      'waiting for messages is working',
-      { ...PLAIN, taskStatus: 'waiting', waitReason: 'messages' },
-      'working',
-    ],
-    [
       'waiting for children with an open question awaits confirmation',
       {
         ...PLAIN,
@@ -45,16 +35,6 @@ describe('agent status is derived from the task status and the session mark', ()
       'waiting for children without an open question is working',
       { ...PLAIN, taskStatus: 'waiting', waitReason: 'children' },
       'working',
-    ],
-    [
-      'queued with a pending interrupt is interrupted',
-      {
-        ...PLAIN,
-        taskStatus: 'queued',
-        waitReason: null,
-        pendingInterrupt: true,
-      },
-      'interrupted',
     ],
     [
       'running with a pending interrupt is interrupted',

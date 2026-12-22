@@ -50,9 +50,8 @@ function localInstant(
   });
   if (earlier.toPlainDateTime().equals(local))
     return new Date(earlier.epochMilliseconds);
-  // The time falls in a gap: the first existing time after it is the moment the clocks moved.
-  const later = local.toZonedDateTime(timeZone, { disambiguation: 'later' });
-  const transition = later.getTimeZoneTransition('previous') ?? later;
+  // The time falls in a gap: `earlier` lies before it, and the first existing time is the moment the clocks moved.
+  const transition = earlier.getTimeZoneTransition('next') ?? earlier;
   return new Date(transition.epochMilliseconds);
 }
 

@@ -51,6 +51,29 @@ import {
   type OptimisticEntry,
 } from './to-feed';
 
+/** What the user wrote and chose for a message. */
+type MessageContent = {
+  text: string;
+  tools: readonly MessageTool[];
+  files: readonly ComposerFile[];
+  pills: readonly Pill[];
+};
+
+/** A composer's message that did not go, with everything it carried. */
+type FailedMessage = SendFailure & MessageContent;
+
+/** Whether two messages carry the same text, tools, files and mentions. */
+function sameContent(a: MessageContent, b: MessageContent): boolean {
+  const carried = ({ text, tools, files, pills }: MessageContent) =>
+    JSON.stringify([
+      text,
+      tools.map(toToolChoice),
+      files.map((file) => file.key),
+      pills.map((pill) => pill.ref),
+    ]);
+  return carried(a) === carried(b);
+}
+
 /**
  * The marks of the entries through `throughSeq` that `previous` read and a re-read after them does not report again
  * (composer-context DC-5, KD-6): the re-read's pages join theirs to these.
@@ -105,7 +128,7 @@ export type FeedState = {
    * under the field — MC-16 for a library refusal (an unavailable record, a refused first message), else MC-27.
    * The chips go back to `composerSeed` through the composer's send (KD-5).
    */
-  sendFailure: SendFailure | null;
+  sendFailure: FailedMessage | null;
 };
 
 /** How a message goes out besides its text; see `FeedStore.send`. */
@@ -626,8 +649,8 @@ export function createFeedStore({
   /**
    * Sends text; once the server accepted it, puts the optimistic entry where KD-4 says — the tray or the feed, as the
    * conversation stood when the request went. The caller re-reads. A refused or lost request leaves no entry and keeps
-   * the text, tiles and send key for the composer: the composer's next send repeats that key (runtime-fixes
-   * design-send.md, KD-3). A quiet send leaves the composer's failure alone.
+   * the text, tiles and send key for the composer: the composer's next send repeats that key if its content is the
+   * same. A quiet send leaves the composer's failure alone.
    */
   async function post(
     text: string,
@@ -640,7 +663,8 @@ export function createFeedStore({
       accepted = await call(sendKey, files);
     } catch (error) {
       dropOptimistic(waitingId);
-      if (!quiet) fail({ text, files, sendKey, cause: error, where, tools });
+      if (!quiet)
+        fail({ text, files, sendKey, cause: error, where, tools, pills });
       throw error;
     }
     addOptimistic(
@@ -664,11 +688,11 @@ export function createFeedStore({
     tools,
     where,
     ...failure
-  }: Pick<SendFailure, 'text' | 'files' | 'sendKey' | 'cause'> & {
-    where: 'first_message' | 'message';
-    tools: readonly MessageTool[];
-    uploadFailed?: boolean;
-  }): void {
+  }: Pick<SendFailure, 'sendKey' | 'cause'> &
+    MessageContent & {
+      where: 'first_message' | 'message';
+      uploadFailed?: boolean;
+    }): void {
     // A trainer's refusal names the agent being trained (trainer-continue MC-3), kept after its deletion.
     const name = get().view?.training?.agentName ?? undefined;
     const [record, ...others] = chosenRecords(tools);
@@ -676,6 +700,7 @@ export function createFeedStore({
       sendFailure: {
         uploadFailed: false,
         ...failure,
+        tools,
         context: {
           // A message for the trainer is refused as its start (create-and-test MC-3).
           where: choosesTrainer(tools) ? 'test_run' : where,
@@ -694,7 +719,8 @@ export function createFeedStore({
 
   /**
    * A composer's message waits for its files and for the messages sent before it, then goes; while it waits it stands
-   * in the tray (KD-3). The send key is taken at the press: the retry of the failure the composer returned, else new.
+   * in the tray (KD-3). The send key is taken at the press: that of the failed message when this one repeats
+   * it unchanged, else new: the server drops a message under a key it has already taken.
    */
   function inOrder(
     text: string,
@@ -709,7 +735,12 @@ export function createFeedStore({
       pills: readonly Pill[];
     },
   ): Promise<void> {
-    const sendKey = get().sendFailure?.sendKey ?? crypto.randomUUID();
+    const failed = get().sendFailure;
+    const sendKey =
+      failed !== null &&
+      sameContent(failed, { text, tools, files: tiles, pills })
+        ? failed.sendKey
+        : crypto.randomUUID();
     set({ sendFailure: null });
     const ahead = outbox;
     const waits =
@@ -747,6 +778,7 @@ export function createFeedStore({
           cause: error,
           where: firstMessage() ? 'first_message' : 'message',
           tools,
+          pills,
           uploadFailed: true,
         });
         throw error;

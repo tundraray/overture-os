@@ -115,6 +115,14 @@ describe('attemptOutcome', () => {
       [...five(3, 4).slice(0, 4), pair(scored(3), { kind: 'no_result' })],
       { failure: 'critical_error', quality: 3.2, baseQuality: 3, assessed: 5 },
     ],
+    [
+      'both replays of a task without a result -> its pair is not assessed',
+      [
+        ...five(3, 4).slice(0, 4),
+        pair({ kind: 'no_result' }, { kind: 'no_result' }),
+      ],
+      { failure: null, quality: 4, baseQuality: 3, assessed: 4 },
+    ],
   ])('%s', (_, pairs, expected) => {
     const outcome = outcomeOf(pairs);
     expect({

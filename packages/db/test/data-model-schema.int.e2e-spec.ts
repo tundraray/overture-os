@@ -11,8 +11,7 @@
 // Do NOT run it against the development database (packages/db/CLAUDE.md).
 //
 // Already proven elsewhere and NOT repeated here:
-// - DC-9 table names, DC-10 "an empty database gets the schema once" and the CHECK domains: `migrations.e2e-spec.ts`,
-//   adapted by the build (APP_TABLES, constraint names). `pnpm db:generate` on an unchanged schema
+// - `pnpm db:generate` on an unchanged schema
 //   creating nothing is a CI command, not a vitest case.
 // - DC-5 "every settings row exists and passes its key's schema": every API suite reads `sign_in_settings` on each request and the
 //   group suites read their own key from the migrated database; a missing or invalid seed breaks them all. No test of its own.

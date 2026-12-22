@@ -192,28 +192,48 @@ export interface FrameDecoder {
   push(chunk: Buffer): DecodedFrames;
 }
 
-/** Reads frames from a byte stream; each length is checked against the limits before its body is awaited. */
+/**
+ * Reads frames from a byte stream; each length is checked against the limits before its body is awaited. The chunks
+ * of a frame are joined once, when all of it has arrived.
+ */
 export function createFrameDecoder(limits: FrameDecoderLimits): FrameDecoder {
-  let buffered: Buffer = Buffer.alloc(0);
+  let chunks: Buffer[] = [];
+  let buffered = 0;
   let total = 0;
+  /** The body length of the frame being read; `null` while its header is awaited. */
+  let bodyBytes: number | null = null;
+
+  /** Takes the first `count` bytes; the caller has checked that they arrived. */
+  const take = (count: number): Buffer => {
+    const [first] = chunks;
+    const joined =
+      first !== undefined && chunks.length === 1
+        ? first
+        : Buffer.concat(chunks);
+    const rest = joined.subarray(count);
+    chunks = rest.length === 0 ? [] : [rest];
+    buffered = rest.length;
+    return joined.subarray(0, count);
+  };
+
   return {
     push(chunk) {
-      buffered =
-        buffered.length === 0 ? chunk : Buffer.concat([buffered, chunk]);
+      chunks.push(chunk);
+      buffered += chunk.length;
       const frames: unknown[] = [];
-      while (buffered.length >= HEADER_BYTES) {
-        const length = buffered.readUInt32BE(0);
-        if (length > limits.frameMaxBytes)
-          return { frames, violation: 'frame_too_large' };
-        if (total + HEADER_BYTES + length > limits.totalMaxBytes) {
-          return { frames, violation: 'run_frames_too_large' };
+      while (buffered >= (bodyBytes ?? HEADER_BYTES)) {
+        if (bodyBytes === null) {
+          const length = take(HEADER_BYTES).readUInt32BE(0);
+          if (length > limits.frameMaxBytes)
+            return { frames, violation: 'frame_too_large' };
+          total += HEADER_BYTES + length;
+          if (total > limits.totalMaxBytes)
+            return { frames, violation: 'run_frames_too_large' };
+          bodyBytes = length;
+          continue;
         }
-        if (buffered.length < HEADER_BYTES + length) break;
-        const body = buffered
-          .subarray(HEADER_BYTES, HEADER_BYTES + length)
-          .toString('utf8');
-        buffered = buffered.subarray(HEADER_BYTES + length);
-        total += HEADER_BYTES + length;
+        const body = take(bodyBytes).toString('utf8');
+        bodyBytes = null;
         try {
           frames.push(JSON.parse(body));
         } catch {

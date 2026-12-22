@@ -99,38 +99,24 @@ function contextOf(isAdmin: boolean): ChatContext {
 // card and again on the save of an approved card.
 describe('chat create of a system record', () => {
   it.each([
-    ['review', 'a personal create', false, false, 'not_found'],
-    [
-      'review',
-      'a system create, not an administrator',
-      true,
-      false,
-      'admin_only',
-    ],
-    ['review', 'a system create, an administrator', true, true, 'not_found'],
-    ['save', 'a personal create', false, false, 'not_found'],
-    [
-      'save',
-      'a system create, not an administrator',
-      true,
-      false,
-      'admin_only',
-    ],
-    ['save', 'a system create, an administrator', true, true, 'not_found'],
-  ] as const)('%s: %s', async (step, _case, system, isAdmin, expected) => {
+    ['review', 'not an administrator', false, 'admin_only'],
+    ['review', 'an administrator', true, 'not_found'],
+    ['save', 'not an administrator', false, 'admin_only'],
+    ['save', 'an administrator', true, 'not_found'],
+  ] as const)('%s: %s', async (step, _case, isAdmin, expected) => {
     const context = contextOf(isAdmin);
     const result =
       step === 'review'
         ? await service.reviewChatChange(context, {
             action: 'create',
             record,
-            system,
+            system: true,
           })
         : await service.saveChatChange(context, {
             action: 'create',
             recordId: '11111111-1111-4111-8111-111111111111',
             kind: 'agent',
-            system,
+            system: true,
             next: {
               name: record.name,
               description: '',

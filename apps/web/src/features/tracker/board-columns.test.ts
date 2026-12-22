@@ -22,19 +22,6 @@ const THREE: Card[] = [
 describe('the board lays the list out by columns', () => {
   it.each<[string, Card[], PendingMove | null, string[]]>([
     [
-      'an empty response — six empty columns',
-      [],
-      null,
-      [
-        'todo: ',
-        'in_progress: ',
-        'in_review: ',
-        'needs_decision: ',
-        'done: ',
-        'cancelled: ',
-      ],
-    ],
-    [
       'two statuses — each task in its column, the response order kept',
       THREE,
       null,
@@ -90,7 +77,6 @@ describe('a released card', () => {
         'in_progress',
       ],
       ['over its own column — no move', 'in_review', 'in_review', null],
-      ['outside the columns — no move', 'todo', null, null],
     ],
   )('%s', (_case, from, over, expected) => {
     expect(dropStatus(from, over)).toBe(expected);

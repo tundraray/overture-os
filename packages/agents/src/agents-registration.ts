@@ -5,6 +5,7 @@ import {
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
+  MessagesRepository,
   RuntimeModelCallsRepository,
 } from '@overture-os/db';
 import {
@@ -22,24 +23,28 @@ import {
 } from '@nestjs/common';
 
 import { AgentFactory } from './agent/agent-factory';
+import { writeDelivered } from './agent/step/deliver';
 import { writePartialAnswer } from './agent/step/partial-answer';
 import { AGENTS_CONFIG, AGENTS_LOGGER } from './agents.tokens';
 import type { AgentsConfig } from './config';
 import { ModelClient } from './model/model-client';
 import { History } from './session/history';
-import { AgentTaskInputSchema } from './session/sessions';
+import { AgentTaskInputSchema, Sessions } from './session/sessions';
 import { logReviewSummary } from './review/review-summary';
 import { ToolRegistry } from './tools/tool-registry';
 
 /**
  * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`)
  * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
- * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end, and
- * the summary of a nightly review (daily-learning NFR-01) as a task end hook of `memory_review` tasks.
+ * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end,
+ * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
+ * into the history, and the summary of a nightly review (daily-learning NFR-01) as a task end hook of `memory_review` tasks.
  * Once every module has registered its external tools it closes the registry.
  */
 /** The name of the partial answer's hooks in the runtime. */
 const PARTIAL_ANSWER_HOOK = 'agents.partial-answer';
+/** The name of the hook that keeps the messages of a failed or lost step and marks a runtime failure. */
+const DELIVERED_MESSAGES_HOOK = 'agents.delivered-messages';
 /** The name of the nightly review's summary hook. */
 const REVIEW_SUMMARY_HOOK = 'agents.review-summary';
 
@@ -62,7 +67,11 @@ export class AgentsRegistration
     private readonly endHooks: Pick<TaskEndHooks, 'register'>,
     @Inject(ModelClient) private readonly modelClient: ModelClient,
     @Inject(History) private readonly history: History,
-    @Inject(TaskControl) private readonly tasks: Pick<TaskControl, 'get'>,
+    @Inject(Sessions) private readonly sessions: Sessions,
+    @Inject(MessagesRepository)
+    private readonly messageRows: MessagesRepository,
+    @Inject(TaskControl)
+    private readonly tasks: Pick<TaskControl, 'get' | 'listTree'>,
     @Inject(ConversationsRepository)
     private readonly sessionRows: Pick<ConversationsRepository, 'find'>,
     @Inject(RuntimeModelCallsRepository)
@@ -82,6 +91,17 @@ export class AgentsRegistration
       if (end.status === 'stopped')
         await writePartialAnswer(partialAnswer, end, 'stop');
     });
+    this.endHooks.register(DELIVERED_MESSAGES_HOOK, (end) =>
+      writeDelivered(
+        {
+          history: this.history,
+          sessions: this.sessions,
+          messageRows: this.messageRows,
+          tasks: this.tasks,
+        },
+        end,
+      ),
+    );
     const reviewSummary = {
       tasks: this.tasks,
       history: this.history,

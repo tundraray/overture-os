@@ -33,7 +33,6 @@ import { SavingSwitch } from '@/components/saving-switch';
 import { PageHeader } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { StateBadge } from '@/components/state-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -62,6 +61,7 @@ import { DeleteRecordDialog } from '../delete-record-dialog';
 import { RecipientNoteView } from '../definition-view';
 import { AddToPluginDialog, TextInput, droppedNames } from './plugin-dialogs';
 import { RECORD_KIND_ICON, RecordLabel } from '../record-label';
+import { useHeldRecord } from '../use-held-record';
 import { AudienceButton } from '../share-dialog';
 
 /** What the switch reads of a plugin: its library row, or the plugin's page. */
@@ -306,7 +306,7 @@ function LeadPlugin({
   const tErrors = useTranslations('errors');
   const format = useFormatter();
   const locale = useLocale();
-  const { libraryIndex, leaveGuard } = useShellServices();
+  const { libraryIndex } = useShellServices();
   const composition = plugin.composition;
   const versions = composition?.versions ?? [];
 
@@ -339,11 +339,7 @@ function LeadPlugin({
   useFocusWhen(focusVersion === plugin.version, activeRef);
 
   const heldName = builtinName(plugin, locale);
-  useEffect(() => {
-    if (dirty) leaveGuard.hold(SCREEN_EDIT, { kind: 'record', name: heldName });
-    else leaveGuard.release(SCREEN_EDIT);
-  }, [dirty, heldName, leaveGuard]);
-  useEffect(() => () => leaveGuard.release(SCREEN_EDIT), [leaveGuard]);
+  useHeldRecord(dirty, heldName);
 
   const active = versions.find((version) => version.active);
   const activeVersion = active?.version ?? plugin.version;

@@ -32,11 +32,11 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 /**
  * Re-reads shortly after the term `nextRunAt` passes: the pass may change a schedule without touching any
  * conversation (it pauses one whose conversation is deleted, or a send is refused), and then no live change comes.
- * `read` is the value the term came from: each new read arms the timer again from its own term.
+ * `data` and `error` are of the read the term came from: each answer, a failed one too, arms the timer again.
  */
 export function useReloadAfterTerm(
   nextRunAt: string | null | undefined,
-  read: unknown,
+  { data, error }: Pick<Resource<unknown>, 'data' | 'error'>,
   reload: () => void,
 ): void {
   const reloadRef = useRef(reload);
@@ -50,7 +50,7 @@ export function useReloadAfterTerm(
     if (delay > MAX_TIMER_MS) return;
     const timer = setTimeout(() => reloadRef.current(), delay);
     return () => clearTimeout(timer);
-  }, [nextRunAt, read]);
+  }, [nextRunAt, data, error]);
 }
 
 /** A wall-clock `HH:MM` as the interface writes a time: «09:00». */
@@ -133,11 +133,7 @@ function earliestTerm(
 export function useScheduleList(): Resource<ScheduleListResponse> {
   const list = useResource(schedulesApi.list, 'schedules', 'schedules');
   useReloadOnAnyChange(list.reload);
-  useReloadAfterTerm(
-    earliestTerm(list.data?.schedules),
-    list.data,
-    list.reload,
-  );
+  useReloadAfterTerm(earliestTerm(list.data?.schedules), list, list.reload);
   return list;
 }
 

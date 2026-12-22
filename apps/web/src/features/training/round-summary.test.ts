@@ -323,12 +323,16 @@ describe('roundSummary', () => {
           attempt(1, {
             standing: { kind: 'failed_check' },
             outcome: outcome({ passed: false, failure: 'critical_error' }),
-            pairs: [pair({ kind: 'no_result' })],
+            // Task 1 has no result on either side: it is not assessed, so it fails nothing.
+            pairs: [
+              { ...pair({ kind: 'no_result' }), base: { kind: 'no_result' } },
+              pair({ kind: 'no_result' }),
+            ],
           }),
         ],
       }),
       pick: (s) => s.attempts[0]?.check,
-      expected: { kind: 'critical_error', task: 1, error: null },
+      expected: { kind: 'critical_error', task: 2, error: null },
     },
     {
       name: 'an attempt judged on fewer than three tasks marks the summary',
@@ -373,24 +377,18 @@ describe('roundSummary', () => {
       ],
     },
     {
-      name: 'a round the budget ended after an attempt says so',
-      view: view({ roundEnd: 'budget', attempts: [attempt(1)] }),
-      pick: (s) => s.count,
-      expected: { kind: 'count', attempts: 1, limit: 3, reason: 'budget' },
-    },
-    {
       name: 'a round the budget ended before its first attempt has no count',
       view: view({ roundEnd: 'budget' }),
       pick: (s) => [s.count, s.line],
       expected: [{ kind: 'no_attempt', reason: 'budget' }, { kind: 'budget' }],
     },
     {
-      name: 'a round with no attempt that found nothing to improve says so',
-      view: view({ roundEnd: 'nothing_to_improve' }),
+      name: 'a round left with too few tasks before its first attempt says so',
+      view: view({ roundEnd: 'low_coverage' }),
       pick: (s) => [s.count, s.line],
       expected: [
-        { kind: 'no_attempt', reason: 'nothing_to_improve' },
-        { kind: 'nothing_to_improve' },
+        { kind: 'no_attempt', reason: 'low_coverage' },
+        { kind: 'low_coverage' },
       ],
     },
     {

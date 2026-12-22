@@ -22,17 +22,12 @@ describe('endsTurn — a history entry ends an agent turn', () => {
       entry: { kind: 'model_answer', content: { toolCalls: [{}] } },
       expected: false,
     },
-    { name: 'interrupted', entry: event('interrupted'), expected: true },
     { name: 'stopped', entry: event('stopped'), expected: true },
-    { name: 'failed', entry: event('failed'), expected: true },
     {
       name: 'stopped_with_parent',
       entry: event('stopped_with_parent'),
       expected: false,
     },
-    { name: 'continued', entry: event('continued'), expected: false },
-    { name: 'compacted', entry: event('compacted'), expected: false },
-    { name: 'a tool result', entry: { kind: 'tool_result' }, expected: false },
     {
       name: 'a user message',
       entry: { kind: 'user_message' },

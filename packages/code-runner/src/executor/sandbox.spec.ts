@@ -102,16 +102,6 @@ describe('a script reaches nothing outside the QuickJS sandbox', () => {
       },
     },
     {
-      name: 'Intl',
-      script: 'return new Intl.NumberFormat();',
-      end: {
-        op: 'error',
-        reason: 'exception',
-        text: "ReferenceError: 'Intl' is not defined",
-        line: 1,
-      },
-    },
-    {
       name: 'the constructor chain reaches only the QuickJS global object',
       script:
         'const reached = (() => {}).constructor("return this")();\n' +

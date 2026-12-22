@@ -1,7 +1,7 @@
 import { SettingsKeySchema } from '@overture-os/contracts';
-import { check, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { isOneOf } from './helpers';
+import { externalJsonb, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
@@ -12,7 +12,7 @@ export const settings = app.table(
   'settings',
   {
     key: text('key').primaryKey(),
-    value: jsonb('value').notNull(),
+    value: externalJsonb('value').notNull(),
     /** Null while the defaults of the migration stand. */
     updatedAt: timestamp('updated_at', { withTimezone: true }),
     /** The administrator of the last change; null while the defaults stand. */

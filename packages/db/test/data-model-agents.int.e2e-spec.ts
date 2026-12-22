@@ -6,11 +6,10 @@
 //   used to catch a broken row is deleted with the seeder (Design Doc, KD-4), so this case is the only guard of those rows.
 //
 // File name and place follow the package convention: `test/*.e2e-spec.ts`, picked up by `vitest.config.e2e.ts` (no migration setup: the case migrates its own
-// scratch database through `ScratchDatabases`, as `data-model-schema.int.e2e-spec.ts` and `migrations.e2e-spec.ts` do); the `.int.` infix marks it as integration.
+// scratch database through `ScratchDatabases`, as `data-model-schema.int.e2e-spec.ts` does); the `.int.` infix marks it as integration.
 // Do NOT run it against the development database (packages/db/CLAUDE.md).
 //
 // Already proven elsewhere and NOT repeated here:
-// - DC-28 (the tables are named `agents`, `agent_versions`, `agent_shares`): `migrations.e2e-spec.ts`.
 // - DC-22, the three defaults are visible to a user without roles, the administrator cannot delete or share one: INT-1 of
 //   `apps/api/test/custom-agents-library.int.e2e-spec.ts` and the unit rows of `audience-rules.spec.ts` / `save-rules.spec.ts`; this file checks only
 //   the rows exist and parse.

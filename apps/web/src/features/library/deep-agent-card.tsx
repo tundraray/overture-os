@@ -38,6 +38,7 @@ import { useCopyRecord } from './copy-record';
 import { DefinitionView } from './definition-view';
 import { EditorHeaderActions } from './editor-header';
 import { RecordLabel } from './record-label';
+import { useHeldRecord } from './use-held-record';
 
 export type DeepAgentRecord = Extract<RecordDetail, { kind: 'deep_agent' }>;
 
@@ -71,6 +72,8 @@ export function DeepAgentCard({
   const copy = useCopyRecord();
   const copyErrorId = useId();
   const [record, setRecord] = useState(opened);
+  const [scriptOpen, setScriptOpen] = useState(false);
+  useHeldRecord(scriptOpen, builtinName(record, locale));
   // A plugin's deep agent its lead or an administrator changes (plugins UXRD PE-01).
   const plugin = record.plugin;
 
@@ -134,7 +137,9 @@ export function DeepAgentCard({
           copyPending={copy.pending}
           copyErrorId={copy.error === null ? undefined : copyErrorId}
           onCopy={() => copy.copy(record)}
-          onShared={show}
+          onShared={(audience) =>
+            setRecord((current) => ({ ...current, audience }))
+          }
         />
       </PageHeader>
       {copy.dialog}
@@ -195,6 +200,7 @@ export function DeepAgentCard({
           subagents: record.content.subagents.map((subagent) => subagent.name),
           onSave: (scripts) => saveContent({ scripts }),
           onReread: async () => show(await client.get(record.id)),
+          onFormOpen: setScriptOpen,
         }}
       />
     </>

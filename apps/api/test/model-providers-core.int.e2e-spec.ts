@@ -3,7 +3,8 @@
 //   PRD: docs/features/model-providers/prd.md FR-01, FR-02, FR-05, FR-06, FR-08, FR-09, FR-11, NFR-01.
 // Generated: 2026-11-20
 // Part: core. THE PART'S BUDGET, THE FULL acProof AND THE LIST OF UNIT TABLES ARE IN `packages/agents/test/model-providers-core.int.e2e-spec.ts`
-//   (one place; this file holds INT-2 .. INT-7 of 7). 0 E2E: the part has no screen.
+//   (one place; this file holds INT-2 and INT-4 .. INT-7). The 403 of every admin route for a user without the right: the route walk of
+//   `enterprise-access-identity.int.e2e-spec.ts`, INT-1. 0 E2E: the part has no screen.
 // Test Type: Integration. Run with the api e2e config (`*.e2e-spec.ts`), like the other `*.int.e2e-spec.ts` files of this folder.
 //
 // Harness (follows enterprise-access-identity.int.e2e-spec.ts, agent-platform-chat.int.e2e-spec.ts and custom-agents-runtime.int.e2e-spec.ts):
@@ -94,11 +95,6 @@ const RUN_EMBEDDING_MODEL = runEmbeddingModel('mp-embed');
 /** INT-2: the provider the administrator keys and re-keys, and the one another instance wrote straight into the table. */
 const KEYED_PROVIDER = runName('mp-key');
 const OTHER_INSTANCE_PROVIDER = runName('mp-other');
-/** INT-3: the provider and the model the user tries to change, and the names his creations would get. */
-const GUARD_PROVIDER = runName('mp-guard');
-const GUARD_MODEL = `${GUARD_PROVIDER}/guard-chat`;
-const USER_PROVIDER = runName('mp-user');
-const USER_MODEL = `${GUARD_PROVIDER}/user-chat`;
 /** INT-6: the provider with two catalogue models. */
 const DELETE_PROVIDER = runName('mp-delete');
 const DELETE_MODEL_A = `${DELETE_PROVIDER}/chat-a`;
@@ -122,16 +118,12 @@ const BATCH_TAKEN_MODEL = runModel('mc-batch-taken');
 const CASE_PROVIDERS = [
   KEYED_PROVIDER,
   OTHER_INSTANCE_PROVIDER,
-  GUARD_PROVIDER,
-  USER_PROVIDER,
   DELETE_PROVIDER,
   REFUSE_PROVIDER,
 ];
 const CASE_MODELS = [
   RUN_CHAT_MODEL,
   RUN_EMBEDDING_MODEL,
-  GUARD_MODEL,
-  USER_MODEL,
   DELETE_MODEL_A,
   DELETE_MODEL_B,
   REFUSE_MODEL,
@@ -150,8 +142,6 @@ const CASE_MODELS = [
 const INT2_FIRST_KEY = 'int2-fake-key-first-A1b2';
 const INT2_SECOND_KEY = 'int2-fake-key-second-C3d4';
 const INT2_OTHER_INSTANCE_KEY = 'int2-fake-key-other-instance-E5f6';
-const INT3_GUARD_KEY = 'int3-fake-key-guard-G7h8';
-const INT3_USER_KEY = 'int3-fake-key-user-J9k0';
 const INT6_DELETE_KEY = 'int6-fake-key-delete-L1m2';
 const INT4_REFUSE_KEY = 'int4-fake-key-refuse-N3p4';
 
@@ -618,154 +608,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       expect(
         harness.log.filter((line) => keys.some((key) => line.includes(key))),
       ).toEqual([]);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-3: the provider, catalogue and defaults routes are administrator-only (table-driven)
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.4 "Given a user has no administrator right, when they add or change a provider bypassing the panel, then the server refuses".
-  //   Design: UC-E2, Security Considerations ("under `@AdminOnly()`"), auth-boundary pattern.
-  // Behavior: a user with no admin right calls each new admin route -> 403 `ADMIN_REQUIRED`, nothing changed; the administrator's call of
-  //   the same request works.
-  // Rows (one request each, literal status and `errorCode`; the user's session and the administrator's):
-  //   `GET /api/admin/model-providers`, `POST /api/admin/model-providers`, `PATCH|DELETE /api/admin/model-providers/:name`,
-  //   `POST /api/admin/model-providers/:name/check`, `GET /api/admin/models`, `POST /api/admin/models`, `PATCH|DELETE /api/admin/models/:id`,
-  //   `GET|PUT /api/admin/model-defaults` -> 403 `ADMIN_REQUIRED`; after the writes a read as the administrator shows the provider, the model and
-  //   the defaults unchanged; the connection check made no request to the provider
-  // Catches: a new controller (the part adds three route families) shipped without `@AdminOnly` - any user could read provider addresses, set
-  //   a key, delete a provider or point the platform's default model at another model. The route walk of enterprise-access-identity INT-1 proves
-  //   only "closed without a session" and one admin route; it does not see a new route open to every signed-in user.
-  // @category: core-functionality
-  // @dependency: SessionGuard, AdminOnly, AdminModelProvidersController, catalogue and defaults controllers, AuditLog, Postgres
-  // @complexity: medium
-  it(
-    'INT-3: every provider, catalogue and model-defaults route answers a user without the admin right 403 ADMIN_REQUIRED and changes nothing',
-    async () => {
-      const { app } = harness;
-      // Given: a keyed provider at the double's address with a catalogue model, as the administrator made them
-      await expectBody(
-        apiRequest(app, admin, 'post', '/admin/model-providers', {
-          name: GUARD_PROVIDER,
-          kind: 'gemini',
-          baseUrl: double.url,
-          apiKey: INT3_GUARD_KEY,
-        }),
-        201,
-        ModelProviderViewSchema,
-      );
-      const modelBefore = await addModel(app, admin, {
-        id: GUARD_MODEL,
-        ...HAIKU_TEST_PRICES,
-      });
-      const providerBefore = await providerView(GUARD_PROVIDER);
-      const defaultsBefore = await modelDefaults();
-      const requestsBefore = double.keys.length;
-      const provider = `/admin/model-providers/${GUARD_PROVIDER}`;
-      const model = `/admin/models/${encodeURIComponent(GUARD_MODEL)}`;
-      const routes: readonly {
-        readonly method: Method;
-        readonly path: string;
-        readonly body?: object;
-      }[] = [
-        { method: 'get', path: '/admin/model-providers' },
-        {
-          method: 'post',
-          path: '/admin/model-providers',
-          body: {
-            name: USER_PROVIDER,
-            kind: 'gemini',
-            apiKey: INT3_USER_KEY,
-          },
-        },
-        {
-          method: 'patch',
-          path: provider,
-          body: { enabled: false, apiKey: INT3_USER_KEY },
-        },
-        { method: 'delete', path: provider },
-        { method: 'post', path: `${provider}/check` },
-        // model-catalogue AC-01.7: loading the provider's model list
-        { method: 'get', path: `${provider}/models` },
-        { method: 'get', path: '/admin/models' },
-        {
-          method: 'post',
-          path: '/admin/models',
-          body: {
-            models: [
-              {
-                purpose: 'chat',
-                id: USER_MODEL,
-                name: USER_MODEL,
-                prices: HAIKU_TEST_PRICES.prices,
-                longContext: null,
-              },
-            ],
-          },
-        },
-        {
-          method: 'patch',
-          path: model,
-          body: { name: 'renamed by a user' },
-        },
-        { method: 'delete', path: model },
-        { method: 'get', path: '/admin/model-defaults' },
-        {
-          method: 'put',
-          path: '/admin/model-defaults',
-          body: { chatModel: GUARD_MODEL, embeddingModel: null },
-        },
-      ];
-
-      // When: the user calls every route
-      const answered: string[] = [];
-      for (const route of routes) {
-        const response = await apiRequest(
-          app,
-          user,
-          route.method,
-          route.path,
-          route.body,
-        );
-        // A body that is not an error (an open route's answer) leaves the code empty.
-        const errorCode = ApiErrorSchema.safeParse(response.body).data
-          ?.errorCode;
-        answered.push(
-          `${route.method} ${route.path} ${response.status} ${errorCode}`,
-        );
-      }
-
-      // Then: each is refused 403 ADMIN_REQUIRED
-      expect(answered).toEqual(
-        routes.map(
-          (route) => `${route.method} ${route.path} 403 ADMIN_REQUIRED`,
-        ),
-      );
-      // And: the administrator reads the provider, the model and the defaults unchanged, and nothing the user created
-      expect(await providerView(GUARD_PROVIDER)).toEqual(providerBefore);
-      const catalogue = await expectBody(
-        apiRequest(app, admin, 'get', '/admin/models'),
-        200,
-        z.array(CatalogModelSchema),
-      );
-      expect([
-        catalogue.find((entry) => entry.id === GUARD_MODEL),
-        catalogue.some((entry) => entry.id === USER_MODEL),
-      ]).toEqual([modelBefore, false]);
-      expect((await providerNames()).includes(USER_PROVIDER)).toBe(false);
-      expect(await modelDefaults()).toEqual(defaultsBefore);
-      // And: the refused check sent no request to the provider, while the administrator's same check reaches it
-      expect(double.keys.length).toBe(requestsBefore);
-      const check = await expectBody(
-        apiRequest(app, admin, 'post', `${provider}/check`),
-        200,
-        ModelProviderCheckSchema,
-      );
-      expect([check.result, double.keys.slice(requestsBefore)]).toEqual([
-        'key_rejected',
-        [INT3_GUARD_KEY],
-      ]);
     },
     TEST_TIMEOUT_MS,
   );

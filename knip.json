@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [".codex/**"],
   "ignoreExportsUsedInFile": { "type": true, "interface": true },
   "ignoreIssues": {
     "apps/web/src/components/ui/**": ["exports", "types"],
@@ -30,6 +31,7 @@
         "@jitl/quickjs-wasmfile-release-sync",
         "@mastra/core",
         "drizzle-orm",
+        "pg",
         "@modelcontextprotocol/client",
         "@modelcontextprotocol/server",
         "quickjs-emscripten-core"

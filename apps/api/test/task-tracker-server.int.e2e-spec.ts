@@ -15,7 +15,6 @@
 // Proven elsewhere and not repeated here:
 // - `agent-platform-chat.int.e2e-spec.ts` INT-4 and `live-feed-server.int.e2e-spec.ts` INT-2: a `summary` of one user's
 //   conversation never reaches another user's stream by the hub's own filter; INT-3 here adds the tracker's sender.
-// - `packages/db/test/migrations.e2e-spec.ts`: the CHECKs and cascades of the three tracker tables.
 // - contract schemas: lengths, the empty patch, `tracker_report` without a comment and a status (library behaviour of zod).
 // - not automated: a task deleted while its delegation is in flight (the harness cannot hold a route between two writes of one
 //   transaction; the code orders the writes and guards the update); a restart in the middle of a delegation (AC-04.6: one

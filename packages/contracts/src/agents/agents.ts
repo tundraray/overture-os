@@ -338,9 +338,13 @@ export const ScriptToolArgsSchema = z.object({
     ),
 });
 
-/** `content` of the confirmation request of a `write` run: the "Can call" list in display order (KD-10). */
+/**
+ * `content` of the confirmation request of a `write` run: the "Can call" list in display order (KD-10) and, for a
+ * saved script of an agent or a skill, the script itself; the code of `run_code` is in the call's arguments.
+ */
 export const RunCodeConfirmationContentSchema = z.object({
   canCall: z.array(z.object({ name: z.string(), changes: z.boolean() })),
+  script: z.object({ description: z.string(), code: z.string() }).optional(),
 });
 export type RunCodeConfirmationContent = z.infer<
   typeof RunCodeConfirmationContentSchema

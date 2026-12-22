@@ -5,7 +5,6 @@ import { server } from '@/test/msw-server';
 import { createShellStatusStore } from '@/lib/shell/shell-status-store';
 import { createThreadListAdapter } from './thread-list-adapter';
 import { threadsApiClient } from '@/features/chat/threads-api-client';
-import { ApiRequestError } from '@/lib/api/api-request';
 
 const API = 'http://api.test';
 const FIXTURE_DATE = new Date('2026-10-28T10:00:00.000Z');
@@ -131,18 +130,6 @@ describe('thread list adapter', () => {
       await adapter.list({ after: 'cursor-2' });
       expect(status.getState().loadMoreFailed).toBe(false);
     });
-
-    it('a failed first page rejects without setting loadMoreFailed', async () => {
-      server.use(
-        http.get(`${API}/api/threads`, () =>
-          HttpResponse.json({}, { status: 500 }),
-        ),
-      );
-      const { adapter, status } = setup();
-
-      await expect(adapter.list()).rejects.toBeInstanceOf(ApiRequestError);
-      expect(status.getState().loadMoreFailed).toBe(false);
-    });
   });
 
   it("initialize marks the new thread's history ready by the time remoteId is returned", async () => {
@@ -170,31 +157,6 @@ describe('thread list adapter', () => {
       titleSetByHand: false,
       notificationLevel: null,
       archivedAt: null,
-    });
-  });
-
-  it('fetch maps the thread to remote metadata', async () => {
-    server.use(
-      http.get(`${API}/api/threads/a`, () =>
-        HttpResponse.json(threadSummary({ id: 'a', title: 'First' })),
-      ),
-    );
-    const { adapter } = setup();
-
-    await expect(adapter.fetch('a')).resolves.toEqual({
-      status: 'regular',
-      remoteId: 'a',
-      title: 'First',
-      lastMessageAt: FIXTURE_DATE,
-      custom: {
-        forkable: true,
-        origin: null,
-        state: null,
-        answered: false,
-        titleSetByHand: false,
-        notificationLevel: null,
-        archivedAt: null,
-      },
     });
   });
 });

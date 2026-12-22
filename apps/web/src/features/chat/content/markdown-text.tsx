@@ -31,10 +31,7 @@ import { useTranslations } from 'next-intl';
 
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
-import {
-  isRenderableImageSrc,
-  linkPolicy,
-} from '@/features/chat/content/markdown-policy';
+import { linkPolicy } from '@/features/chat/content/markdown-policy';
 import { cn } from '@/lib/utils';
 import { ACTION_BUTTON_CLASS } from '@/features/chat/thread/message-action';
 import { HighlightedCode } from './code-highlight';
@@ -43,8 +40,6 @@ import { SourceMark } from './source-link';
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
   componentsByLanguage?: MarkdownTextPrimitiveProps['componentsByLanguage'];
-  /** Every image through its fallback, never fetched: model-written documents built from tool outputs. */
-  imagesAsFallback?: boolean;
 };
 
 const shallowEqual = (
@@ -187,20 +182,16 @@ export function useMarkdownWriting(): boolean {
 const MarkdownTextImpl: FC<MarkdownTextProps> = ({
   components,
   componentsByLanguage,
-  imagesAsFallback = false,
 }) => {
   const stableComponents = useShallowStable(components);
   const stableComponentsByLanguage = useShallowStable(componentsByLanguage);
   const markdownComponents = useMemo(() => {
-    const base = imagesAsFallback
-      ? { ...defaultComponents, ...fallbackImages }
-      : defaultComponents;
-    if (!stableComponents) return base;
+    if (!stableComponents) return defaultComponents;
     return {
-      ...base,
+      ...defaultComponents,
       ...memoizeMarkdownComponents(stableComponents),
     };
-  }, [stableComponents, imagesAsFallback]);
+  }, [stableComponents]);
 
   return (
     <MarkdownTextPrimitive
@@ -301,7 +292,10 @@ type MarkdownImageFallbackProps = {
   alt: string | undefined;
 };
 
-/** Stands in for an image the browser must not fetch: a new-tab link when the source is a safe link, a placeholder otherwise. */
+/**
+ * Stands in for every image of the text: the model picks the address, and fetching it could carry the conversation's
+ * data away. A new-tab link when the source is a safe link, a placeholder otherwise.
+ */
 const MarkdownImageFallback: FC<MarkdownImageFallbackProps> = ({
   src,
   alt,
@@ -327,10 +321,6 @@ const MarkdownImageFallback: FC<MarkdownImageFallbackProps> = ({
     </span>
   );
 };
-
-const fallbackImages = memoizeMarkdownComponents({
-  img: ({ src, alt }) => <MarkdownImageFallback src={src} alt={alt} />,
-});
 
 /** Headings 4–6: Reading in 600, 16 px above, 4 px below (foundations, answer text). */
 const HEADING_MINOR =
@@ -410,23 +400,7 @@ const defaultComponents = memoizeMarkdownComponents({
       </a>
     );
   },
-  img: ({ src, alt, className, ...props }) => {
-    if (!isRenderableImageSrc(src)) {
-      return <MarkdownImageFallback src={src} alt={alt} />;
-    }
-    // next/image needs a host allowlist, and the model picks the host.
-    return (
-      <img
-        {...props}
-        src={src}
-        alt={alt ?? ''}
-        referrerPolicy="no-referrer"
-        loading="lazy"
-        decoding="async"
-        className={cn('aui-md-img max-w-full rounded-md', className)}
-      />
-    );
-  },
+  img: ({ src, alt }) => <MarkdownImageFallback src={src} alt={alt} />,
   blockquote: ({ className, ...props }) => (
     <blockquote
       className={cn(

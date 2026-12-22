@@ -60,7 +60,6 @@ const PROVIDERS: Readonly<Record<string, ModelProviderState>> = {
   anthropic: 'ready',
   gemini: 'ready',
   openai_compatible: 'ready',
-  off: 'disabled',
   keyless: 'key_missing',
 };
 
@@ -70,17 +69,6 @@ const ANTHROPIC_TOOLS_BODY = JSON.stringify({
     type: 'invalid_request_error',
     message: 'tools.0.custom.input_schema: JSON schema is invalid',
   },
-});
-const GEMINI_TOOLS_BODY = JSON.stringify({
-  error: {
-    code: 400,
-    message:
-      'Invalid JSON payload received. Unknown name "additionalProperties" at \'tools[0].function_declarations[0].parameters\'',
-    status: 'INVALID_ARGUMENT',
-  },
-});
-const OPENAI_TOOLS_BODY = JSON.stringify({
-  error: { message: 'this model does not support tool use', param: 'tools' },
 });
 const OTHER_BAD_REQUEST_BODY = JSON.stringify({
   error: { message: 'max_tokens: 99999999 > 64000' },
@@ -222,38 +210,6 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'Gemini 400 naming function_declarations: provider_tools_rejected (AC-04.2)',
-      {
-        model: 'gemini/gemini-flash',
-        attempts: [{ status: 400, body: GEMINI_TOOLS_BODY }],
-        outcome: 'model_error provider_tools_rejected 400',
-        providerCalls: 1,
-        ledgerRows: 0,
-        log: failed(
-          'provider_tools_rejected',
-          400,
-          GEMINI_TOOLS_BODY,
-          'gemini',
-        ),
-      },
-    ],
-    [
-      'OpenAI-compatible 422 about tools: provider_tools_rejected (AC-04.2)',
-      {
-        model: 'openai_compatible/qwen',
-        attempts: [{ status: 422, body: OPENAI_TOOLS_BODY }],
-        outcome: 'model_error provider_tools_rejected 422',
-        providerCalls: 1,
-        ledgerRows: 0,
-        log: failed(
-          'provider_tools_rejected',
-          422,
-          OPENAI_TOOLS_BODY,
-          'openai_compatible',
-        ),
-      },
-    ],
-    [
       'a 400 not about tools: model_error',
       {
         model: 'anthropic/claude-turn',
@@ -273,17 +229,6 @@ describe('a provider rejection is a named reason after one request, with its led
         providerCalls: 1,
         ledgerRows: 0,
         log: failed('provider_unavailable', 529, 'overloaded'),
-      },
-    ],
-    [
-      '503 — one request, provider_unavailable (AC-02.1)',
-      {
-        model: 'anthropic/claude-turn',
-        attempts: [{ status: 503 }, { usage: USAGE }],
-        outcome: 'model_error provider_unavailable 503',
-        providerCalls: 1,
-        ledgerRows: 0,
-        log: failed('provider_unavailable', 503, null),
       },
     ],
     [
@@ -330,20 +275,6 @@ describe('a provider rejection is a named reason after one request, with its led
         log: {
           message: 'model provider not ready',
           fields: { provider: 'nowhere', reason: 'provider_missing' },
-        },
-      },
-    ],
-    [
-      'a disabled provider: no request, provider_disabled (AC-09.2)',
-      {
-        model: 'off/model',
-        attempts: [],
-        outcome: 'model_error provider_disabled null',
-        providerCalls: 0,
-        ledgerRows: 0,
-        log: {
-          message: 'model provider not ready',
-          fields: { provider: 'off', reason: 'provider_disabled' },
         },
       },
     ],

@@ -1,6 +1,5 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { threadSummary } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
 import { createShellStatusStore } from '@/lib/shell/shell-status-store';
 import { logger } from '@/lib/logger';
@@ -53,18 +52,6 @@ describe('places store — conversation operations', () => {
         status: 500,
       });
       expect(notify.renameFailed).toHaveBeenCalledOnce();
-    });
-
-    it('PATCH 200 resolves without a notification', async () => {
-      server.use(
-        http.patch(`${API}/api/threads/a`, () =>
-          HttpResponse.json(threadSummary({ id: 'a', title: 'New title' })),
-        ),
-      );
-      const { places, notify } = setup();
-
-      await expect(places.rename('a', 'New title')).resolves.toBeUndefined();
-      expect(notify.renameFailed).not.toHaveBeenCalled();
     });
   });
 

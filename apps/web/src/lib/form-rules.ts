@@ -692,10 +692,8 @@ export function modelRules({
     if (!isPrice(prices[field])) errors[field] = 'priceRule';
   }
   if (longContext !== null) {
-    const threshold = parseDecimal(longContext.aboveInputTokens);
-    if (threshold === null || !Number.isInteger(threshold) || threshold <= 0) {
+    if (parseGroupedInteger(longContext.aboveInputTokens) === null)
       errors.aboveInputTokens = 'thresholdRule';
-    }
     for (const field of PRICE_FIELDS) {
       if (!isPrice(longContext.prices[field]))
         errors[`long.${field}`] = 'priceRule';

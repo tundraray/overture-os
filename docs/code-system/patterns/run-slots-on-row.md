@@ -23,7 +23,7 @@
 |---|---|
 | сущность, которую читают и меняют независимо от одной задачи, с правами и выдачей | своя таблица ([library-record.md](./library-record.md)) |
 | определение, которое не должно меняться под идущей работой | [immutable-versions.md](./immutable-versions.md) |
-| счёт по вызовам видимой истории | [folded-call-count.md](./folded-call-count.md) |
+| счёт по вызовам текущего хода | [folded-call-count.md](./folded-call-count.md) |
 
 ## Used In
 

@@ -9,7 +9,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { conversations } from './conversations';
-import { createdAt, isOneOf } from './helpers';
+import { createdAt, externalText, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /** `bytea`: `pg` reads and writes it as a `Buffer`. */
@@ -33,7 +33,7 @@ export const files = app.table(
     addedBy: uuid('added_by').references(() => conversations.id, {
       onDelete: 'cascade',
     }),
-    name: text('name').notNull(),
+    name: externalText('name').notNull(),
     mediaType: text('media_type').notNull(),
     kind: text('kind').notNull(),
     /** Bytes of `bytes`. */

@@ -24,7 +24,8 @@
 //       (unit, the double, no database) - see the list in the api file. This file proves only what the table cannot see: that the snapshot
 //       reaches the real task input, the real steps and the real restart.
 //   - The access of the run (Jira absent for Boris, no call with either account - AC-14.2) is the unchanged `AccessGate` and tool gate:
-//       agents INT-3 row A of agent-platform-agents.int.e2e-spec.ts (rewritten onto the library double by the implementation tasks, not duplicated).
+//       INT-1 of enterprise-access-mcp-connect.int.e2e-spec.ts and INT-1 of apps/api/test/enterprise-access-access.int.e2e-spec.ts.
+//   - A name the runner does not see and a model he may not use: resolve-start.spec.ts and INT-2 of apps/api/test/enterprise-access-access.int.e2e-spec.ts.
 //   - Process kill and step recovery at the commit boundary: runtime E2E-1 and agents INT-3 row E. Row A here reuses that technique once only to
 //       show the snapshot is in Postgres, not in memory.
 
@@ -67,9 +68,6 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
-
-/** A model the access gate double has no price for: `model_not_connected`. */
-const UNCONNECTED_MODEL = 'anthropic/test-unconnected';
 
 /** The refusal `ownerModelRefusals` gives for a model taken from an owner. */
 const MODEL_NOT_ALLOWED = {
@@ -304,10 +302,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
   // AC: AC-13.1 "Given Boris's agent works on version 1, when Anna saves version 2, then Boris's agent finishes its work on version 1,
   //   and the next start goes on version 2"; AC-13.2 "Given a working agent starts an agent by a record Anna deleted, then the start
   //   is refused, and the parent gets the reason"; AC-13.3 "Given a conversation was created before the main chat's definition was edited, when the user writes in
-  //   it, then the chat answers by the former copy, and a new conversation by the new version"; AC-14.1 "Given Anna's agent may start her
-  //   personal agent 'log collection', when Anna's agent works in Boris's conversation and starts 'log collection', then the start is refused, because
-  //   Boris does not see this record"; AC-14.3 "Given Boris was removed from a role, when he or his agent starts a record of this role, then a refusal with
-  //   a reason"; AC-14.4 "Given Anna's agent has a model chosen that Anna no longer has the right to, when Anna starts the agent from the chat, then
+  //   it, then the chat answers by the former copy, and a new conversation by the new version"; AC-14.4 "Given Anna's agent has a model chosen that Anna no longer has the right to, when Anna starts the agent from the chat, then
   //   the agent does not start, and Anna sees which model is unavailable to her". Design: UC-5, UC-E1, UC-E2, DC-3, DC-4, DC-5, KD-1, KD-2, KD-3,
   //   invariants 1 and 2.
   // Behavior: a root (the `chat` record of the double) starts a child by a record's name -> `resolveStart` asks the library for the RUNNER ->
@@ -329,19 +324,10 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
   //      history; Given the record of a restarted agent is then deleted -> `sessions.restart` is refused `START_REFUSED` with reason
   //      `record_unavailable`, and the number of agents under the parent did not change; Given the agent's model is no longer allowed to its
   //      owner (the access gate double) -> refused with reason `model_not_allowed` and the model's number, again no new agent.
-  //   C. A name the runner cannot see is a temporary agent, a model he may not use is a refusal (AC-14.1, AC-14.3, AC-14.4, DC-5;
-  //      data-model/design-agents.md KD-5, DC-24). Given Anna's agent running in Boris's tree; When it calls `start_agent` with the name of
-  //      Anna's personal "log collection"; Then the call starts a temporary agent - the default agent's version under the name from the call -
-  //      and it does not run on Anna's prompt (the name is looked up for Boris, not for Anna). A deleted record, one closed to the runner
-  //      and one whose role he left are the same branch - a record the runner does not see - and have no target of their own;
-  //      `record_unavailable` is a restart's answer only (row B). A start whose record's model is not allowed to the runner is refused `model_not_allowed` carrying the model's number, and a model with no connection
-  //      `model_not_connected`; no child task and no `conversations` row of those calls exist, the root keeps answering.
   // Catches: a step that reads the library or an in-memory catalog after the start (an edit, a delete or a role change reaches a running
   //   agent); a snapshot kept only in the process (lost with a restart of the server); a restart of a subagent or a fork that asks the library
   //   (and fails when the record is gone, or silently swaps it for the latest version); a record restart that copies the old snapshot (stale
-  //   version against UXRD KD-7) or that creates the new agent before the check (a refused restart leaves a stray agent); a start asked
-  //   for the AUTHOR instead of the runner (Boris runs Anna's private record through her agent); a refusal that still writes a child task or a
-  //   session row.
+  //   version against UXRD KD-7) or that creates the new agent before the check (a refused restart leaves a stray agent).
   // @category: core-functionality
   // @dependency: Agents.resolveStart, Agents.sessions.start / restart / snapshot, startChild, tool gate, RecordLibrary (double), AccessGate (double), runtime (tasks.input), Postgres
   // @complexity: high
@@ -810,144 +796,6 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
     TEST_TIMEOUT_MS,
   );
 
-  it(
-    'INT-1 C: a name the runner cannot see starts a temporary agent without the hidden record, and a start on a model he may not use names its reason to the parent and writes no child task or session',
-    async () => {
-      // Given: Anna's agent names her personal "log collection"; it runs in Boris's tree. Boris's root also starts a
-      // record on a model taken from him and one on a model with no connection
-      const anya = await newUser();
-      const boris = await newUser();
-      const library = createLibraryDouble();
-      const privatePrompt = 'Private prompt of Anya.';
-      const target = testRecord('log collection', {
-        ownerId: anya,
-        everyone: false,
-        prompt: privatePrompt,
-      });
-      library.add(target);
-      library.add(
-        testRecord('agent of Anya', { ownerId: anya, tools: ['start_agent'] }),
-      );
-      library.add(
-        testRecord('chosen model agent', { model: TEST_MODEL_CHOSEN }),
-      );
-      library.add(
-        testRecord('unconnected model agent', { model: UNCONNECTED_MODEL }),
-      );
-      const model = createScriptedModel();
-      const root = model.script(
-        { task: 'Start the agents of Anya' },
-        [
-          {
-            calls: [
-              startAgent({
-                agent: 'agent of Anya',
-                description: 'agent of anya',
-                prompt: 'Collect the logs for Boris',
-              }),
-              startAgent({
-                agent: 'chosen model agent',
-                description: 'chosen model',
-                prompt: 'Work on the chosen model',
-              }),
-              startAgent({
-                agent: 'unconnected model agent',
-                description: 'unconnected model',
-                prompt: 'Work unconnected',
-              }),
-            ],
-          },
-        ],
-        { thereafter: { text: 'noted' } },
-      );
-      model.script(
-        { task: 'Collect the logs for Boris' },
-        [
-          {
-            calls: [
-              startAgent({
-                agent: target.name,
-                description: 'target',
-                prompt: 'Target task',
-              }),
-            ],
-          },
-        ],
-        { thereafter: { text: 'reports read' } },
-      );
-      const temporary = model.script({ task: 'Target task' }, [
-        { text: 'report of target' },
-      ]);
-      const harness = await createAgentsHarness({
-        model,
-        library,
-        access: {},
-        root: testRecord('chat', { tools: ['start_agent'] }),
-        ownerModelRefusals: {
-          [boris]: { [TEST_MODEL_CHOSEN]: MODEL_NOT_ALLOWED },
-        },
-      });
-      try {
-        const { agentId: rootId } = await harness.sessions.start({
-          ownerId: boris,
-          prompt: 'Start the agents of Anya',
-          description: 'conversation of Boris',
-        });
-        // When: Anna's agent starts "log collection" by its name
-        const anyaAgentId = await startedChild(harness, rootId);
-        const temporaryId = await startedChild(harness, anyaAgentId);
-        await temporary.called(1);
-
-        // Then (DC-24, KD-5): the name Boris cannot see started a temporary agent - the default agent's version
-        // under the name from the call - and it did not run on Anna's prompt: the name was looked up for the runner
-        const general = await library.resolveBuiltin('agent');
-        expect(
-          (await toolCallRowsOf(harness.db, anyaAgentId)).map(
-            (call) => `${call.tool} ${call.outcome}`,
-          ),
-        ).toEqual(['start_agent success']);
-        const view = await harness.sessions.get(temporaryId, boris);
-        const pinned = await harness.sessions.version(temporaryId, boris);
-        expect(`${view.name} ${pinned?.version.agentId}`).toBe(
-          `${target.name} ${general.id}`,
-        );
-        expect(temporary.calls[0]?.instructions.includes(privatePrompt)).toBe(
-          false,
-        );
-
-        // Then: the root's starts on a withdrawn and an unconnected model are refused with the model's number
-        expect(
-          (await toolCallRowsOf(harness.db, rootId)).map(
-            (call) =>
-              `${call.tool} ${call.outcome} ${call.refusalReason ?? '-'} ${JSON.stringify(call.refusalDetail)}`,
-          ),
-        ).toEqual([
-          'start_agent success - null',
-          `start_agent refused model_not_allowed {"model":"${TEST_MODEL_CHOSEN}"}`,
-          `start_agent refused model_not_connected {"model":"${UNCONNECTED_MODEL}"}`,
-        ]);
-        expect(
-          historyLines(await historyOf(harness, rootId, boris)).slice(0, 5),
-        ).toEqual([
-          'task: Start the agents of Anya',
-          'model_answer:  [start_agent, start_agent, start_agent]',
-          'tool_result: start_agent success',
-          'tool_result: start_agent refused model_not_allowed',
-          'tool_result: start_agent refused model_not_connected',
-        ]);
-        await root.called(1);
-
-        // Then: Boris has the root, Anna's agent and its temporary agent - the refused starts wrote no task or session
-        expect(await ownerRowCounts(harness.db, boris)).toEqual({
-          tasks: 3,
-          sessions: 3,
-        });
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
   // ---------------------------------------------------------------------------------------------------------------
   // INT-2 A: a deep agent runs to its end on the copy of its whole team it started with, and the next run takes the new version
   // ---------------------------------------------------------------------------------------------------------------

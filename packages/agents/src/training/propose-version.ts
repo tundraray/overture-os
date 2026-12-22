@@ -211,7 +211,8 @@ async function testRunRefusal(
     status(FIX_TASK) === inProgress;
   if (!fix && status(SUMMARY_TASK) !== completed)
     return 'Propose a version only to fix the failures of the first round or on a request of the user after the summary.';
-  if ((await deps.trainingRows.running(training.agentId))?.description === null)
+  const unfinished = await deps.trainingRows.unfinishedOf(training.agentId);
+  if (unfinished.some((row) => row.description === null))
     return 'A training of this agent is running: no version can be proposed until it ends.';
   if ((await deps.agentRows.findAny(training.agentId))?.deletedAt != null)
     return 'The agent was deleted: no version can be proposed.';
@@ -418,7 +419,7 @@ async function versionContent(
 export function createProposeVersionTool(deps: {
   readonly trainingRows: Pick<
     TrainingsRepository,
-    'find' | 'running' | 'update'
+    'find' | 'unfinishedOf' | 'update'
   >;
   readonly agentRows: Pick<
     AgentsRepository,

@@ -1,4 +1,5 @@
-import { index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { externalText } from './helpers';
 import { agents } from './agents';
 import { app } from './app';
 import { conversations } from './conversations';
@@ -22,7 +23,7 @@ export const trackerTaskConversations = app.table(
     agentId: uuid('agent_id').references(() => agents.id, {
       onDelete: 'set null',
     }),
-    agentName: text('agent_name'),
+    agentName: externalText('agent_name'),
     delegatedAt: timestamp('delegated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

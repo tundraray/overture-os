@@ -178,6 +178,7 @@ function oauthServerOf(row: McpServerRow): OAuthServer {
       `MCP server ${row.name} has no usable OAuth client registration`,
     );
   }
+  if (row.oauthClientSecret !== null) rememberSecret(row.oauthClientSecret);
   const client =
     row.oauthClientSecret === null
       ? { client_id: row.oauthClientId }
@@ -644,6 +645,7 @@ export class McpAccounts {
       const token = row.sharedToken;
       if (token === null)
         throw new Error(`MCP server ${server} has no shared token`);
+      rememberSecret(token);
       return {
         kind: 'ready',
         url: row.url,

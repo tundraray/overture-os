@@ -1,5 +1,9 @@
 import type { Logger } from '@overture-os/common';
-import { TRAINER_BUILTIN_KEY, TRAINER_TASK_TYPE } from '@overture-os/contracts';
+import {
+  ASSESSED_TASKS_MIN,
+  TRAINER_BUILTIN_KEY,
+  TRAINER_TASK_TYPE,
+} from '@overture-os/contracts';
 import {
   ConversationsRepository,
   ConversationTasksRepository,
@@ -80,7 +84,7 @@ export class TrainingOperations {
     @Inject(TrainingsRepository)
     private readonly trainingRows: Pick<
       TrainingsRepository,
-      'insert' | 'running'
+      'insert' | 'unfinishedOf'
     >,
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) private readonly access: AccessGate,
@@ -137,7 +141,8 @@ export class TrainingOperations {
       agentId,
       pastTasks,
     );
-    if (tasks.baseReplays.length === 0) return { kind: 'no_past_tasks' };
+    if (tasks.baseReplays.length < ASSESSED_TASKS_MIN)
+      return { kind: 'no_past_tasks' };
 
     const resolution = await resolveStart(
       {
@@ -198,7 +203,9 @@ export class TrainingOperations {
       });
       return { kind: 'started', trainingId: created.agentId };
     }
-    const running = await this.trainingRows.running(agentId);
+    const running = (await this.trainingRows.unfinishedOf(agentId)).find(
+      (row) => row.description === null,
+    );
     if (running === undefined)
       throw new Error(
         `The trainer key of agent ${agentId} is taken, but no training of it runs`,

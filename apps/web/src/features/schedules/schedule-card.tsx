@@ -1,17 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ClockIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { ScheduleToolAction, ScheduleView } from '@overture-os/contracts';
+import type { ScheduleToolAction } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
-import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
-  accessDroppedOf,
+  lastScheduleCallOf,
   type ScheduleCardData,
 } from '@/features/chat/feed/to-feed';
-import { TabState } from '@/components/tab-state';
+import { TabReloadError, TabState } from '@/components/tab-state';
 import { useResource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
 import { schedulePath } from '@/lib/shell-route';
@@ -80,9 +80,34 @@ export function ScheduleCard({
 }
 
 /**
- * FW-06: the schedule form in the schedule's tab. "Save" keeps the tab open with the saved values, "Cancel" closes
- * the tab; MC-11 stands above the fields while the conversation's last call on it took full access away. A deleted
- * schedule is FW-03 «no longer exists».
+ * Reads the schedule again once the conversation's agent has changed it, not when the feed loads for the first time or
+ * older entries join it.
+ */
+function useReloadOnScheduleCall(scheduleId: string, reload: () => void): void {
+  const feed = useFeed();
+  useEffect(() => {
+    if (feed === null) return;
+    let seen = feed.getState().lastSeq;
+    return feed.subscribe(({ view, lastSeq }, previous) => {
+      if (view === previous.view) return;
+      // The first load brings the calls made before the tab opened.
+      if (previous.view === null) {
+        seen = lastSeq;
+        return;
+      }
+      const call = lastScheduleCallOf(view, scheduleId);
+      if (call === null || call.seq <= seen) return;
+      seen = call.seq;
+      reload();
+    });
+  }, [feed, scheduleId, reload]);
+}
+
+/**
+ * FW-06: the schedule form in the schedule's tab. "Save" keeps the tab open with the saved values, a change the agent
+ * made in the chat starts the form again with the new ones, dropping unsaved edits, and "Cancel" closes the tab. While
+ * reading that change fails, a line offers "Try again" and the old values cannot be saved over it. A notice stands above the fields while the conversation's last call on the schedule took full access away; a deleted
+ * schedule reads as «no longer exists».
  */
 export function ScheduleTab({
   scheduleId,
@@ -97,51 +122,65 @@ export function ScheduleTab({
     scheduleId,
     'schedules',
   );
-  const [saved, setSaved] = useState<{
-    schedule: ScheduleView;
-    count: number;
-  } | null>(null);
+  useReloadOnScheduleCall(scheduleId, read.reload);
+  // The tab reads again only after the agent's change, so a failed re-read means the form is older than the schedule.
+  const outdated = read.status === 'ready' && read.error !== undefined;
+  // The schedule of the last read or save, whichever is later; `count` starts the form again with each.
+  const [shown, setShown] = useState({
+    read: read.data,
+    schedule: read.data,
+    count: 0,
+  });
+  if (read.data !== shown.read)
+    setShown({
+      read: read.data,
+      schedule: read.data,
+      count: shown.count + 1,
+    });
   const accessDropped = useFeedSelector(
-    (state) => accessDroppedOf(state.view, scheduleId),
+    (state) =>
+      lastScheduleCallOf(state.view, scheduleId)?.accessDropped === true,
     false,
   );
   return (
-    <TabState resource={read} gone="schedule" onClose={onClose}>
-      {(fetched) => {
-        const schedule = saved?.schedule ?? fetched;
-        return (
-          <div className="flex min-h-0 flex-1 flex-col gap-4">
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <h2 className="min-w-0 truncate text-heading font-semibold">
-                {schedule.name}
-              </h2>
-              <ShellLink
-                href={schedulePath(schedule.id)}
-                className="text-muted-foreground hover:text-foreground shrink-0 text-ui underline underline-offset-2"
-              >
-                {t('tab.details')}
-              </ShellLink>
-            </div>
-            {accessDropped && schedule.access === 'read' && (
-              <p className="text-foreground text-ui">
-                {t('tab.accessDropped')}
-              </p>
-            )}
-            <ScheduleForm
-              // The saved values start the form again, the consent unticked (chat-scheduling KD-3).
-              key={saved?.count ?? 0}
-              mode={{ kind: 'edit', schedule }}
-              onSaved={(next) =>
-                setSaved((current) => ({
-                  schedule: next,
-                  count: (current?.count ?? 0) + 1,
-                }))
-              }
-              onCancel={onClose}
-            />
+    <TabState
+      resource={{ ...read, data: shown.schedule }}
+      gone="schedule"
+      onClose={onClose}
+    >
+      {(schedule) => (
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
+          {outdated && <TabReloadError onRetry={read.reload} />}
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <h2 className="min-w-0 truncate text-heading font-semibold">
+              {schedule.name}
+            </h2>
+            <ShellLink
+              href={schedulePath(schedule.id)}
+              className="text-muted-foreground hover:text-foreground shrink-0 text-ui underline underline-offset-2"
+            >
+              {t('tab.details')}
+            </ShellLink>
           </div>
-        );
-      }}
+          {accessDropped && schedule.access === 'read' && (
+            <p className="text-foreground text-ui">{t('tab.accessDropped')}</p>
+          )}
+          <ScheduleForm
+            // New values start the form again, the consent unticked.
+            key={shown.count}
+            mode={{ kind: 'edit', schedule }}
+            outdated={outdated}
+            onSaved={(schedule) =>
+              setShown((current) => ({
+                ...current,
+                schedule,
+                count: current.count + 1,
+              }))
+            }
+            onCancel={onClose}
+          />
+        </div>
+      )}
     </TabState>
   );
 }

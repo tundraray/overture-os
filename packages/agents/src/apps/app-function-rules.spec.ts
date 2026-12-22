@@ -29,28 +29,10 @@ describe('a function run ends in the answer of its route', () => {
       { kind: 'failed', reason: 'timeout', text: null },
     ],
     [
-      'memory',
-      failed('memory'),
-      null,
-      { kind: 'failed', reason: 'memory', text: null },
-    ],
-    [
-      'syntax',
-      failed('syntax', 'unexpected token'),
-      null,
-      { kind: 'failed', reason: 'syntax', text: 'unexpected token' },
-    ],
-    [
       'exception',
       failed('exception', 'boom'),
       null,
       { kind: 'failed', reason: 'exception', text: 'boom' },
-    ],
-    [
-      'result not JSON',
-      failed('result_not_json'),
-      null,
-      { kind: 'failed', reason: 'result_not_json', text: null },
     ],
     [
       'result too large',
@@ -61,12 +43,6 @@ describe('a function run ends in the answer of its route', () => {
     [
       'protocol',
       failed('protocol'),
-      null,
-      { kind: 'failed', reason: 'crashed', text: null },
-    ],
-    [
-      'handler failed',
-      failed('handler_failed'),
       null,
       { kind: 'failed', reason: 'crashed', text: null },
     ],

@@ -24,6 +24,7 @@ import type { RunStart } from '../start/run-definition';
 import { History } from '../session/history';
 import {
   type AgentTaskInput,
+  agentTaskInputOf,
   type Session,
   Sessions,
   type SessionStart,
@@ -223,7 +224,13 @@ export class StartOperations {
     const created =
       task.parentId === null
         ? await this.createRoot(ownerId, restartStart)
-        : await this.createChild(ownerId, task.parentId, restartStart);
+        : await this.createChild(
+            ownerId,
+            task.parentId,
+            restartStart,
+            // What the parent bound the child to (read-only mode, answer fields) binds its replacement too.
+            agentTaskInputOf(task.input),
+          );
     started.done(created.agentId, task.rootId);
     this.logger.info('agents.restart answered', {
       agentId,
@@ -275,11 +282,13 @@ export class StartOperations {
     ownerId: string,
     parentId: string,
     start: SessionStart,
+    input: AgentTaskInput,
   ): Promise<{ agentId: string }> {
     return asAgent(
       createAgent(this.creation, {
         task: { type: childTypeOf(start.run), ownerId, parentId },
         start,
+        input,
       }),
     );
   }

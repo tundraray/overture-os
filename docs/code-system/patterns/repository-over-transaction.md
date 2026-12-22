@@ -70,8 +70,8 @@ flowchart LR
 | Looks like | Use instead |
 |---|---|
 | правило по уже прочитанным строкам | чистая функция в сервисе ([pure-decision.md](./pure-decision.md)) |
-| `pg_notify` в открытой транзакции | метод репозитория `RuntimeTasksRepository.notify` |
-| SQL без таблицы на отдельном соединении пула: `LISTEN`, `pg_notify` частей текста вне транзакции | остаётся в коде, которому он нужен |
+| `pg_notify`, в открытой транзакции или вне её | метод репозитория `RuntimeTasksRepository.notify` |
+| `LISTEN` на каналы | `listenChannel` из `packages/db`: одно соединение пула на слушателя |
 | хранилище Mastra или Memory | запрещено: всё состояние — в своих таблицах через этот паттерн |
 
 ## Used In

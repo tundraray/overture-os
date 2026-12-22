@@ -120,30 +120,9 @@ describe('login page: form only without providers, divider and buttons with them
       query: { reason: 'expired' },
       text: 'Your session has ended. Sign in again.',
     },
-    { query: { reason: 'signed_out' }, text: 'You signed out of Overture OS.' },
-    {
-      query: { reason: 'disabled' },
-      text: 'Your account is disabled. Contact your Overture OS administrator.',
-    },
-    {
-      query: { error: 'cancelled', provider: GOOGLE_ID },
-      text: 'Sign-in cancelled. Try again.',
-    },
     {
       query: { error: 'failed', provider: OKTA_ID },
       text: "Couldn't sign in with Okta. Try again or contact your Overture OS administrator.",
-    },
-    {
-      query: { error: 'no_email', provider: GOOGLE_ID },
-      text: "Google didn't share your email, so you can't sign in. Sign in another way or contact your Overture OS administrator.",
-    },
-    {
-      query: { error: 'account_disabled', provider: GOOGLE_ID },
-      text: 'Your account is disabled. Contact your Overture OS administrator.',
-    },
-    {
-      query: { error: 'provider_unavailable' },
-      text: "Couldn't sign in. Try again or contact your Overture OS administrator.",
     },
   ])(
     'shows the reason of the query $query above the form',

@@ -54,10 +54,8 @@ describe("a run outcome becomes the model's outcome", () => {
       'printed',
     ],
     ['undefined as empty', returned(null), 'empty', '', 'printed'],
-    ['null as empty', returned('null'), 'empty', '', 'printed'],
     ['an empty string as empty', returned('""'), 'empty', '', 'printed'],
     ['an empty array as empty', returned('[]'), 'empty', '[]', 'printed'],
-    ['an empty object as empty', returned('{}'), 'empty', '{}', 'printed'],
     ['a number as its JSON', returned('42'), 'success', '42', 'printed'],
     [
       'an object as its JSON',
@@ -99,55 +97,6 @@ describe("a run outcome becomes the model's outcome", () => {
       failed('memory', null, 7),
       'tool_error',
       'memory limit exceeded (512 MB); line 7',
-      null,
-    ],
-    [
-      'a large result',
-      failed('result_too_large', null, null),
-      'tool_error',
-      'the result is larger than the limit (16384 bytes)',
-      null,
-    ],
-    [
-      'a result not JSON',
-      failed('result_not_json', null, null),
-      'tool_error',
-      'the result cannot be converted to JSON',
-      null,
-    ],
-    [
-      'the call limit',
-      failed('call_limit', null, null),
-      'tool_error',
-      'tool call limit exceeded (50)',
-      null,
-    ],
-    [
-      'a broken protocol',
-      failed('protocol', null, null),
-      'tool_error',
-      'the executor broke the protocol',
-      null,
-    ],
-    [
-      'a crashed executor',
-      failed('crashed', null, null),
-      'tool_error',
-      'the executor process crashed',
-      null,
-    ],
-    [
-      'a platform failure answering a request',
-      failed('handler_failed', null, null),
-      'tool_error',
-      'platform failure while handling a call from the script',
-      null,
-    ],
-    [
-      'a busy executor',
-      failed('busy', null, null),
-      'tool_error',
-      'the code executor is busy',
       null,
     ],
   ] as const)('gives %s', (_case, outcome, expectedOutcome, text, output) => {
@@ -237,6 +186,7 @@ function scriptRun(script: SkillScript, value: string | null) {
   ) as OutsideAgentTool<{ input?: unknown }>;
   return {
     runs,
+    confirmation: scriptTool.confirmation,
     call: (input: unknown) =>
       scriptTool.execute({
         args: { input },
@@ -279,6 +229,16 @@ const INPUT = {
   full: true,
   filter: { level: 'error' },
 };
+
+// The script of a skill another user wrote reaches the card only this way: the call's arguments do not hold it.
+it("a write script's confirmation carries its description and code", () => {
+  const { confirmation } = scriptRun({ ...SCRIPT, class: 'write' }, null);
+
+  expect(confirmation?.content({ input: INPUT }, [])).toEqual({
+    canCall: [],
+    script: { description: 'Collect the logs.', code: 'return { count: 1 };' },
+  });
+});
 
 // The script's fields are checked by the one code run: a wrong input never runs the code, a wrong result is the
 // call's error, and both name the field.

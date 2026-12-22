@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 
 import { logger } from '@/lib/logger';
+import { withoutExternalImages } from './diagram-source';
 
 type Diagram = Extract<PresentBlock, { kind: 'diagram' }>;
 
@@ -50,6 +51,24 @@ const THEME_CSS = `
   .today { stroke: var(--destructive) !important; }
 `;
 
+/**
+ * The settings a diagram's own directive or front matter may not change, at any depth: Mermaid's default list, which this
+ * one replaces, and what could reach another address: the theme's styles by an `@import`, which the page's policy does
+ * not stop, the fonts, whose text goes into the same styles, and HTML labels by a video or an audio.
+ */
+const PROTECTED_SETTINGS = [
+  'secure',
+  'securityLevel',
+  'startOnLoad',
+  'maxTextSize',
+  'suppressErrorRendering',
+  'maxEdges',
+  'themeCSS',
+  'htmlLabels',
+  'fontFamily',
+  'altFontFamily',
+];
+
 /** The widest a diagram is kept at its natural size in a narrow column before it scrolls instead of shrinking. */
 const DIAGRAM_MIN_WIDTH = 560;
 
@@ -85,6 +104,7 @@ export function useDiagramDrawing(source: string): string | null | undefined {
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
+          secure: PROTECTED_SETTINGS,
           htmlLabels: false,
           suppressErrorRendering: true,
           // Classic look: no gradient outline and drop shadow of the default look, only the theme's tokens.
@@ -93,7 +113,7 @@ export function useDiagramDrawing(source: string): string | null | undefined {
           fontFamily: getComputedStyle(document.body).fontFamily,
           themeCSS: THEME_CSS,
         });
-        const { svg } = await mermaid.render(id, source);
+        const { svg } = await mermaid.render(id, withoutExternalImages(source));
         if (current) setDrawing({ source, svg });
       } catch (error) {
         logger.warn('chat: diagram not drawn', {

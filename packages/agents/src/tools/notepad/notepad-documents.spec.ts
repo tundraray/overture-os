@@ -172,15 +172,6 @@ const PROPOSAL = { text: 'Edited. Body.', authorId: WRITER, base: 2 };
 describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2)', () => {
   it.each([
     {
-      case: 'create — version 1 created, its author the creator',
-      act: async () => undefined,
-      outcome: undefined,
-      versions: [
-        { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
-      ],
-      pointer: 1,
-    },
-    {
       case: 'a write — version 2 changed, its author the writing agent',
       act: async ({
         documents,

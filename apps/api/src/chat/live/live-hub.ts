@@ -5,7 +5,6 @@ import {
   type MessageEvent,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ConversationChangeSignalSchema,
@@ -19,11 +18,15 @@ import {
   type CancelTimer,
   type Clock,
 } from '@overture-os/runtime';
-import pg from 'pg';
 import { Observable, type Subscriber } from 'rxjs';
 import { z } from 'zod';
 import { CONVERSATION_CHANGE_CHANNEL } from '@overture-os/agents';
-import { ConversationsRepository } from '@overture-os/db';
+import {
+  ConversationsRepository,
+  DATABASE_CONNECTION,
+  type DatabaseConnection,
+  listenChannel,
+} from '@overture-os/db';
 import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents/delta-publisher';
 import { PushService } from '../../push/push.service';
 import {
@@ -34,16 +37,13 @@ import {
   type Watch,
 } from './live-filter';
 
-/** `application_name` of the hub's connection: tells it apart from the pool in `pg_stat_activity`. */
-export const LIVE_HUB_APPLICATION_NAME = 'overture-os-live-hub';
-
 /** How long the hub waits before each attempt to open a lost `LISTEN` connection again. */
 const RECONNECT_MS = 1000;
 
 /** How often an idle stream gets a `ping`, so that a proxy does not close it. */
 const PING_MS = 20_000;
 
-/** The payload of an `agent_text_delta` NOTIFY (`notifyPayloads` of `DeltaPublisher`). */
+/** The payload of an `agent_text_delta` NOTIFY (a part `DeltaPublisher` sends). */
 const TextDeltaSchema = z
   .object({ ownerId: z.string().min(1), rootId: z.string().min(1) })
   .and(LiveDeltaSchema);
@@ -62,7 +62,7 @@ const READY = messageEvent({ type: 'ready', data: {} });
 const PING = messageEvent({ type: 'ping', data: {} });
 
 /**
- * The live updates of the API (design-chat.md, KD-2, KD-3; live-feed design-server.md, KD-1, KD-2): one dedicated
+ * The live updates of the API (design-chat.md, KD-2, KD-3; live-feed design-server.md, KD-1, KD-2): one pooled
  * connection per process listens on `runtime_tree`, `conversation_change` and `agent_text_delta` and hands the
  * signals to the open SSE streams. A runtime signal becomes `change` events by the rule of `runtimeChanges`, sent to
  * every stream of the conversation's owner; a `conversation_change` signal carries a ready event and its owner and
@@ -86,12 +86,13 @@ export class LiveHub
   private readonly streams = new Set<HubStream>();
   /** Signals are handled one after another, so the parts of one agent keep their order. */
   private signals: Promise<void> = Promise.resolve();
-  private client: pg.Client | undefined;
+  private releaseListener: (() => void) | undefined;
   private cancelReconnect: CancelTimer | undefined;
   private stopped = false;
 
   constructor(
-    private readonly config: ConfigService,
+    @Inject(DATABASE_CONNECTION)
+    private readonly database: DatabaseConnection,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -105,13 +106,12 @@ export class LiveHub
     await this.open();
   }
 
-  async beforeApplicationShutdown(): Promise<void> {
+  beforeApplicationShutdown(): void {
     this.stopped = true;
     this.cancelReconnect?.();
     for (const stream of Array.from(this.streams)) stream.subscriber.complete();
-    const client = this.client;
-    this.client = undefined;
-    await client?.end();
+    this.releaseListener?.();
+    this.releaseListener = undefined;
   }
 
   /**
@@ -135,36 +135,26 @@ export class LiveHub
     });
   }
 
-  /** Opens the dedicated connection and listens on both channels; throws when it cannot. */
+  /** Listens on the three channels over one pooled connection; throws when it cannot. */
   private async open(): Promise<void> {
-    const client = new pg.Client({
-      connectionString: this.config.getOrThrow<string>('DATABASE_URL'),
-      application_name: LIVE_HUB_APPLICATION_NAME,
-    });
-    client.on('notification', (notice) =>
-      this.enqueue(notice.channel, notice.payload),
+    this.releaseListener = await listenChannel(
+      this.database.pool,
+      [
+        RUNTIME_TREE_CHANNEL,
+        CONVERSATION_CHANGE_CHANNEL,
+        AGENT_TEXT_DELTA_CHANNEL,
+      ],
+      {
+        onPayload: (payload, channel) => this.enqueue(channel, payload),
+        onLost: (error) => this.lost(error),
+      },
     );
-    client.on('error', (error) => this.lost(client, error));
-    client.on('end', () => this.lost(client));
-    try {
-      await client.connect();
-      await client.query(`LISTEN "${RUNTIME_TREE_CHANNEL}"`);
-      await client.query(`LISTEN "${CONVERSATION_CHANGE_CHANNEL}"`);
-      await client.query(`LISTEN "${AGENT_TEXT_DELTA_CHANNEL}"`);
-    } catch (error) {
-      await client.end().catch(() => undefined);
-      throw error;
-    }
-    this.client = client;
   }
 
-  /** The connection failed or ended: drop it and try again every second (unless shutting down). */
-  private lost(client: pg.Client, error?: Error): void {
-    if (this.client !== client || this.stopped) return;
-    this.client = undefined;
+  /** The connection failed: try again every second. */
+  private lost(error: Error): void {
+    this.releaseListener = undefined;
     this.logger.warn('live hub connection lost, reconnecting', { error });
-    client.removeAllListeners('notification');
-    client.end().catch(() => undefined);
     this.scheduleReconnect();
   }
 
@@ -182,7 +172,7 @@ export class LiveHub
     if (this.stopped) return;
     await this.open();
     if (this.stopped) {
-      await this.beforeApplicationShutdown();
+      this.beforeApplicationShutdown();
       return;
     }
     this.logger.info('live hub LISTEN restored', {
@@ -191,7 +181,7 @@ export class LiveHub
     for (const stream of this.streams) stream.subscriber.next(READY);
   }
 
-  private enqueue(channel: string, payload: string | undefined): void {
+  private enqueue(channel: string, payload: string): void {
     this.signals = this.signals
       .then(() => this.handle(channel, payload))
       .catch((error: unknown) => {
@@ -199,11 +189,7 @@ export class LiveHub
       });
   }
 
-  private async handle(
-    channel: string,
-    payload: string | undefined,
-  ): Promise<void> {
-    if (payload === undefined) return;
+  private async handle(channel: string, payload: string): Promise<void> {
     // An attention event of an owner without streams goes push (attention-push KD-1), so this signal is parsed even
     // when nobody listens.
     if (channel === CONVERSATION_CHANGE_CHANNEL) {

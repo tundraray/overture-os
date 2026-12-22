@@ -3,13 +3,12 @@ import {
   bigint,
   boolean,
   index,
-  jsonb,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt } from './helpers';
+import { createdAt, externalJsonb } from './helpers';
 import { runtimeTasks } from './runtime-tasks';
 
 export const runtimeInbox = app.table(
@@ -24,7 +23,7 @@ export const runtimeInbox = app.table(
       .notNull()
       .generatedAlwaysAsIdentity(),
     kind: text('kind').notNull(),
-    payload: jsonb('payload').notNull(),
+    payload: externalJsonb('payload').notNull(),
     /** Queue a finished recipient again. */
     revive: boolean('revive').notNull().default(false),
     /** When a committed step received the message; null while it waits. */

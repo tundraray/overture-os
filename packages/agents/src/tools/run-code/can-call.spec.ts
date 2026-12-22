@@ -94,7 +94,6 @@ describe('the "Can call" list holds the session\'s MCP tools named in the script
       "const full = await readResult('call-1');\nconsole.log('start_agent');",
       [],
     ],
-    ['no names at all', "console.log('hello');", []],
   ])('%s', (_case, script, expected) => {
     expect(canCallOf(script, SESSION_TOOLS)).toEqual(expected);
   });

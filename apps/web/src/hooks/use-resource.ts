@@ -14,9 +14,12 @@ export type ResourceStatus = 'loading' | 'ready' | 'error';
 export type Resource<T> = {
   status: ResourceStatus;
   data: T | undefined;
-  /** The read's original error (an `ApiRequestError` from `adminApi`), so a screen can tell `not_found` apart. */
+  /**
+   * The last read's original error (an `ApiRequestError` from `adminApi`), so a screen can tell `not_found` apart. With
+   * status `ready` it is a failed `reload`: `data` is what the read before it brought.
+   */
   error: unknown;
-  /** Reads again; rows already on screen stay until the new read replaces them. */
+  /** Reads again; data already on screen stays until a new read replaces it or answers 404. */
   reload: () => void;
 };
 
@@ -88,6 +91,14 @@ function useLatestRead(label = 'admin') {
 
 type Snapshot<S> = S & { key: string; status: ResourceStatus; error: unknown };
 
+/** A failed re-read of what is on screen keeps it; a 404 takes it away: it no longer exists. */
+const staysOnScreen = (
+  shown: Snapshot<unknown>,
+  readKey: string,
+  error: unknown,
+): boolean =>
+  shown.key === readKey && shown.status === 'ready' && !isNotFound(error);
+
 /**
  * design-admin.md, KD-4: a screen's data read on open and on `key` change, read again after a change.
  * `label` names the screen's area in the log of a failed read (`library` for the library screens).
@@ -111,21 +122,19 @@ export function useResource<T>(
       run(
         () => loadRef.current(),
         (outcome) =>
-          setSnapshot(
-            outcome.ok
-              ? {
-                  key: readKey,
-                  status: 'ready',
-                  data: outcome.value,
-                  error: undefined,
-                }
-              : {
-                  key: readKey,
-                  status: 'error',
-                  data: undefined,
-                  error: outcome.error,
-                },
-          ),
+          setSnapshot((previous) => {
+            if (outcome.ok)
+              return {
+                key: readKey,
+                status: 'ready',
+                data: outcome.value,
+                error: undefined,
+              };
+            const { error } = outcome;
+            return staysOnScreen(previous, readKey, error)
+              ? { ...previous, error }
+              : { key: readKey, status: 'error', data: undefined, error };
+          }),
       ),
     [run, loadRef],
   );
@@ -196,22 +205,21 @@ export function usePagedResource<T>(
       run(
         () => loadPageRef.current(null),
         (outcome) =>
-          setSnapshot(
-            outcome.ok
-              ? {
-                  key: readKey,
-                  status: 'ready',
-                  error: undefined,
-                  ...emptyPages,
-                  ...outcome.value,
-                }
-              : {
-                  key: readKey,
-                  status: 'error',
-                  error: outcome.error,
-                  ...emptyPages,
-                },
-          ),
+          setSnapshot((previous) => {
+            if (outcome.ok)
+              return {
+                key: readKey,
+                status: 'ready',
+                error: undefined,
+                ...emptyPages,
+                ...outcome.value,
+              };
+            const { error } = outcome;
+            // The re-read also dropped a "Show more" still running, so neither is under way any more.
+            return staysOnScreen(previous, readKey, error)
+              ? { ...previous, error, reloading: false, loadingMore: false }
+              : { key: readKey, status: 'error', error, ...emptyPages };
+          }),
       ),
     [run, loadPageRef],
   );

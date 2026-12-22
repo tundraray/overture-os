@@ -482,14 +482,14 @@ export type TrainingCardPartData = {
   /** The training's agent, kept after its deletion (`training.agentName`). */
   name: string;
   last: boolean;
-  /** The training's result from its `notice` entry; null — it left none or none of its attempts was assessed. */
+  /** The training's result from its `notice` entry; null — it left none, or there was nothing to improve. */
   result: TrainingRound | null;
 };
 
 /** The trainer's line with a training's result (trainer-continue KD-5), from the `notice` entry's `trainingRound`. */
 export type TrainingRoundPartData = {
   createdAt: string;
-  /** null — no attempt of the round was assessed. */
+  /** null — the trainer found nothing to improve. */
   result: TrainingRound | null;
 };
 
@@ -2332,37 +2332,32 @@ export function toFeed(
 // Selectors
 
 /**
- * Whether the feed's last call on the schedule took its full access away (feed-widgets MC-11): the schedule's form in
- * its tab says so and how to give it back.
+ * The feed's last successful `manage_schedule` call on the schedule: the `seq` of its result, by which an open tab knows
+ * a new change, and whether it took the full access away; null without such a call.
  */
-export function accessDroppedOf(
+export function lastScheduleCallOf(
   view: FeedView | null,
   scheduleId: string,
-): boolean {
-  if (view === null) return false;
-  const results = new Map<string, ToolResult>();
-  for (const entry of view.entries)
-    if (entry.kind === 'tool_result')
-      results.set(entry.content.callId, entry.content);
-  const cards = [...view.entries]
-    .sort((a, b) => a.seq - b.seq)
-    .flatMap((entry) =>
-      entry.kind === 'model_answer'
-        ? entry.content.toolCalls.map((call) => {
-            const result = results.get(call.callId);
-            return call.tool === MANAGE_SCHEDULE_TOOL
-              ? scheduleCardOf({
-                  toolName: call.tool,
-                  args: call.args,
-                  result: result?.text ?? undefined,
-                  artifact: { server: call.server, outcome: result?.outcome },
-                })
-              : null;
-          })
-        : [],
+): { seq: number; accessDropped: boolean } | null {
+  let last: { seq: number; accessDropped: boolean } | null = null;
+  for (const entry of view?.entries ?? []) {
+    if (
+      entry.kind !== 'tool_result' ||
+      entry.content.tool !== MANAGE_SCHEDULE_TOOL ||
+      (last !== null && entry.seq < last.seq)
     )
-    .filter((card) => card?.scheduleId === scheduleId);
-  return cards.at(-1)?.accessDropped === true;
+      continue;
+    const { tool, server, args, outcome, text } = entry.content;
+    const card = scheduleCardOf({
+      toolName: tool,
+      args,
+      result: text ?? undefined,
+      artifact: { server, outcome },
+    });
+    if (card?.scheduleId === scheduleId)
+      last = { seq: entry.seq, accessDropped: card.accessDropped };
+  }
+  return last;
 }
 
 /** Whether a queued message is the one an optimistic feed entry already draws (KD-4). */

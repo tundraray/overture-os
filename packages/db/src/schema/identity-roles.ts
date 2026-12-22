@@ -5,13 +5,13 @@ import {
 import { sql } from 'drizzle-orm';
 import { boolean, check, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf } from './helpers';
+import { createdAt, externalText, isOneOf } from './helpers';
 
 export const identityRoles = app.table(
   'identity_roles',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    name: text('name').notNull(),
+    name: externalText('name').notNull(),
     isAdmin: boolean('is_admin').notNull().default(false),
     trainOwn: boolean('train_own').notNull().default(false),
     trainAny: boolean('train_any').notNull().default(false),

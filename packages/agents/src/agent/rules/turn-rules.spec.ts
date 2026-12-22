@@ -1,4 +1,7 @@
+import { foldCalls } from '../../session/call-state';
+import type { HistoryEntry } from '../../session/history-entries';
 import {
+  closedCallsOfTurn,
   type EndOfTurn,
   type EndOfTurnInput,
   endOfTurn,
@@ -58,16 +61,6 @@ describe('the end of a turn waits, refuses or completes', () => {
       null,
     ],
     [
-      "the final subagent's stopped report does not end the session",
-      {
-        ...CHILD,
-        finalSubagent: 'answer',
-        finalSubagentReport: { status: 'stopped', text: null },
-      },
-      'notice',
-      null,
-    ],
-    [
       'otherwise the answer text is the report',
       CHILD,
       'complete',
@@ -97,11 +90,6 @@ describe('a cut-off answer is not a report', () => {
       },
     ],
     [
-      'an agent with an unfinished child waits',
-      { ...CUT, unfinishedChildren: 1 },
-      { kind: 'wait' },
-    ],
-    [
       "a deep agent ends with its answer subagent's completed report",
       {
         ...CUT,
@@ -115,31 +103,18 @@ describe('a cut-off answer is not a report', () => {
   });
 });
 
-// uxrd.md MC-15: the history entry carries what the feed line names, and only when it is the notice's reason.
-describe('the notice entry', () => {
-  it.each<[string, EndOfTurnInput, { missingReport?: string }]>([
-    [
-      'no completed report of the final subagent: the notice entry names it',
-      {
-        ...CHILD,
-        finalSubagent: 'answer',
-        finalSubagentReport: { status: 'failed', text: null },
-      },
-      { missingReport: 'answer' },
-    ],
-    [
-      'a cut-off answer: the notice entry carries nothing more',
-      { ...CHILD, cutOff: true },
-      {},
-    ],
-  ])('%s', (_, input, fields) => {
-    const outcome = endOfTurn(input);
-    if (outcome.kind !== 'notice')
-      throw new Error(`expected a notice, got ${outcome.kind}`);
-    expect(noticeContent(outcome)).toStrictEqual({
-      text: outcome.text,
-      ...fields,
-    });
+// uxrd.md MC-15: the history entry carries what the feed line names.
+it('the notice entry names the final subagent without a completed report', () => {
+  const outcome = endOfTurn({
+    ...CHILD,
+    finalSubagent: 'answer',
+    finalSubagentReport: { status: 'failed', text: null },
+  });
+  if (outcome.kind !== 'notice')
+    throw new Error(`expected a notice, got ${outcome.kind}`);
+  expect(noticeContent(outcome)).toStrictEqual({
+    text: outcome.text,
+    missingReport: 'answer',
   });
 });
 
@@ -183,5 +158,59 @@ describe('a subagent asked for answer fields', () => {
     ],
   ])('%s', (_, input, outcome) => {
     expect(endOfTurn(input)).toStrictEqual(outcome);
+  });
+});
+
+// The repeat rule and the source numbers count from the turn's start: a call of an earlier turn is not a repeat.
+describe('the closed calls of the current turn', () => {
+  const answer = (seq: number, ...callIds: string[]): HistoryEntry => ({
+    seq,
+    kind: 'model_answer',
+    createdAt: new Date('2026-12-21T10:00:00.000Z'),
+    content: {
+      text: '',
+      toolCalls: callIds.map((callId) => ({
+        callId,
+        tool: 'search',
+        server: 'logs',
+        args: { query: 'open incidents' },
+      })),
+      generationId: `generation-${seq}`,
+      firstTokenAt: null,
+    },
+  });
+  const result = (seq: number, callId: string): HistoryEntry => ({
+    seq,
+    kind: 'tool_result',
+    createdAt: new Date('2026-12-21T10:00:00.000Z'),
+    content: {
+      callId,
+      tool: 'search',
+      server: 'logs',
+      args: { query: 'open incidents' },
+      outcome: 'success',
+      refusalReason: null,
+      refusalDetail: null,
+      text: 'none',
+      startedAt: null,
+      finishedAt: null,
+      sources: [],
+      file: null,
+    },
+  });
+
+  it('leaves out the calls of an earlier turn and the open calls', () => {
+    const entries = [
+      answer(1, 'c1', 'c2'),
+      result(2, 'c1'),
+      result(3, 'c2'),
+      answer(4),
+      answer(6, 'c3', 'c4'),
+      result(7, 'c3'),
+    ];
+
+    const calls = closedCallsOfTurn({ entries, calls: foldCalls(entries) });
+
+    expect(calls.map((call) => call.callId)).toEqual(['c3']);
   });
 });

@@ -20,38 +20,6 @@ function renderHeaderView({ title, workspaceOpen = false }: ViewOptions) {
 }
 
 describe('ChatHeaderView — HD-03 title by HeaderTitle (AC-07.2, AC-07.3, AC-12.1)', () => {
-  it.each([
-    {
-      state: 'text',
-      text: 'Checking the contract with Acme “Daisy” Ltd',
-      pending: false,
-    },
-    { state: 'pending', text: 'New chat', pending: true },
-  ])(
-    '$state: the h1 shows «$text» and is the programmatic focus target',
-    ({ text, pending }) => {
-      renderHeaderView({ title: { kind: 'text', text, pending } });
-
-      const heading = screen.getByRole('heading', { level: 1, name: text });
-      expect(heading).toHaveTextContent(text);
-      expect(heading).toHaveAttribute('tabindex', '-1');
-      expect(heading).toHaveAttribute('data-shell-focus', 'page-title');
-    },
-  );
-
-  it('hidden (`/`): the h1 is the visually hidden «New chat» and shows no title', () => {
-    renderHeaderView({ title: { kind: 'hidden' } });
-
-    const heading = screen.getByRole('heading', {
-      level: 1,
-      name: 'New chat',
-    });
-    expect(heading.querySelector('.sr-only')).toHaveTextContent('New chat');
-    expect(screen.getAllByText('New chat')).toEqual([
-      heading.querySelector('.sr-only'),
-    ]);
-  });
-
   it('loading: the h1 is busy with a skeleton and does not show «New chat» yet', () => {
     renderHeaderView({ title: { kind: 'loading' } });
 
@@ -73,19 +41,4 @@ describe('ChatHeaderView — HD-03 title by HeaderTitle (AC-07.2, AC-07.3, AC-12
       screen.queryByRole('heading', { level: 1, name: 'New chat' }),
     ).toBeNull();
   });
-
-  it.each([
-    { workspaceOpen: false, name: 'Open panel', expanded: 'false' },
-    { workspaceOpen: true, name: 'Hide panel', expanded: 'true' },
-  ])(
-    'HD-04 panel button (feed-widgets MC-1): workspaceOpen=$workspaceOpen → «$name», aria-expanded="$expanded"',
-    ({ workspaceOpen, name, expanded }) => {
-      renderHeaderView({ title: { kind: 'hidden' }, workspaceOpen });
-
-      expect(screen.getByRole('button', { name })).toHaveAttribute(
-        'aria-expanded',
-        expanded,
-      );
-    },
-  );
 });

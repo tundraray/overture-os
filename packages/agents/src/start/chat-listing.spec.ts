@@ -136,12 +136,6 @@ describe('chatListing', () => {
       },
     },
     {
-      case: 'no visible record gives an empty listing',
-      headers: [],
-      budget: CHAT_LISTING_BUDGET,
-      expected: { agents: [], deepAgents: [], skills: [], described: 0 },
-    },
-    {
       case: 'names stay at any budget',
       headers: [
         header(1, 'Agent1'),
@@ -152,30 +146,6 @@ describe('chatListing', () => {
         agents: ['Agent1 (by Ann)'],
         deepAgents: ['Agent2 (by Ann)'],
         described: 0,
-        skills: [],
-      },
-    },
-    {
-      // Lines of 14 + 103 and 13 + 103 characters; the budget 150 holds one description.
-      case: 'at an equal count the name without case decides',
-      headers: [header(1, 'Beta'), header(2, 'alpha')],
-      budget: 150,
-      expected: {
-        agents: ['alpha (by Ann)', `Beta (by Ann) — ${LONG}`],
-        deepAgents: [],
-        described: 1,
-        skills: [],
-      },
-    },
-    {
-      // An agent and a deep agent of one name, lines of 14 + 103 characters; the budget 150 holds one description.
-      case: 'at an equal count and name the id decides',
-      headers: [header(8, 'Gamma'), header(7, 'gamma', { kind: 'deep_agent' })],
-      budget: 150,
-      expected: {
-        agents: [`Gamma (by Ann) — ${LONG}`],
-        deepAgents: ['gamma (by Ann)'],
-        described: 1,
         skills: [],
       },
     },

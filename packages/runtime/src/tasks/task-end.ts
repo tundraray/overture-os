@@ -13,6 +13,7 @@ import type {
 import type { Inbox, InsertedMessage } from '../messaging/inbox';
 import {
   QUESTION_TASK_TYPE,
+  type StepMessage,
   type StepSignalReason,
 } from '../steps/step-contract';
 import {
@@ -134,6 +135,11 @@ export interface TaskEnd {
   fields?: TaskValues;
   /** `attempt + 1`: the step in flight, if any, is no longer current (Invariant 1). */
   fence?: boolean;
+  /**
+   * The messages of a step that failed or was lost: the end marks the pending ones delivered, so a `revive`
+   * among them does not requeue the task into the same failure, and hands them to the end hooks.
+   */
+  delivers?: readonly StepMessage[];
   cause: TaskEndCause;
 }
 
@@ -199,7 +205,8 @@ async function notifyParent(
 /**
  * The one procedure "a task ends → its parent is told" (KD-3, KD-5, Invariant 5), in the caller's
  * transaction: the final status; for a `failed` task the stop of its unfinished
- * descendants, top-down ({@link stopTree}); every end hook, each in its own savepoint; one
+ * descendants, top-down ({@link stopTree}); the delivery of the failed step's messages (`delivers`);
+ * every end hook, each in its own savepoint; one
  * `child_finished` to the parent, which wakes it by the wake-up rule (KD-2); and — when the task completed or failed while a message with `revive` arrived — `queued` again
  * (Invariant 9). A stop never revives. `task` is a row the transaction holds
  * ({@link writeHeld}). The caller logs the returned ends after the commit ({@link taskEndLog}).
@@ -227,7 +234,8 @@ export async function endTask(
           'parent_failed',
         )
       : { stopped: [], ends: [] };
-  await runEndHooks(deps, ended);
+  const delivered = await deps.inbox.markDelivered(ended, end.delivers ?? []);
+  await runEndHooks(deps, ended, delivered);
   const revives =
     end.status !== stopped && (await deps.inbox.hasPendingRevive(ended.taskId));
   // The child's own row is written above, before the notice takes the parent's row: a sibling's end
@@ -267,6 +275,7 @@ export async function endTask(
 async function runEndHooks(
   deps: TaskEndDeps,
   ended: RuntimeTaskRow,
+  delivered: readonly StepMessage[],
 ): Promise<void> {
   const input: TaskEndHookInput = {
     taskId: ended.taskId,
@@ -276,6 +285,7 @@ async function runEndHooks(
     type: ended.type,
     status: TaskEndStatusSchema.parse(ended.status),
     failure: ended.failure as TaskFailure | null,
+    delivered,
     finishedAt: ended.finishedAt ?? new Date(),
   };
   for (const { name, hook } of deps.endHooks.list()) {

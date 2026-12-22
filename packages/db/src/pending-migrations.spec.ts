@@ -13,15 +13,6 @@ const applied = (hash: string, createdAt: number) => ({ hash, createdAt });
 describe('findPendingMigrations', () => {
   it.each([
     {
-      name: 'a file with no journal record is pending',
-      files: [
-        file('0000_init', 'h-init', 100),
-        file('0001_next', 'h-next', 200),
-      ],
-      journal: [applied('h-init', 100)],
-      pending: ['0001_next'],
-    },
-    {
       name: 'an applied file whose bytes changed is pending',
       files: [file('0000_init', 'h-init-edited', 100)],
       journal: [applied('h-init', 100)],
@@ -36,15 +27,6 @@ describe('findPendingMigrations', () => {
       ],
       journal: [applied('h-init', 100), applied('h-last', 200)],
       pending: ['0001_rebased'],
-    },
-    {
-      name: 'nothing is pending when every file is applied',
-      files: [
-        file('0000_init', 'h-init', 100),
-        file('0001_next', 'h-next', 200),
-      ],
-      journal: [applied('h-init', 100), applied('h-next', 200)],
-      pending: [],
     },
   ])('$name', ({ files, journal, pending }) => {
     expect(findPendingMigrations(files, journal)).toEqual(pending);

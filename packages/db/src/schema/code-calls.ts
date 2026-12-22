@@ -5,14 +5,13 @@ import {
 import {
   check,
   integer,
-  jsonb,
   primaryKey,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { isOneOf } from './helpers';
+import { externalJsonb, externalText, isOneOf } from './helpers';
 import { conversations } from './conversations';
 
 /** Audit of the tool calls a `run_code` script made; the result is seen only by the script (code-execution KD-6). */
@@ -27,10 +26,10 @@ export const codeCalls = app.table(
     attempt: integer('attempt').notNull(),
     /** Number of the call within its attempt. */
     seq: integer('seq').notNull(),
-    tool: text('tool').notNull(),
+    tool: externalText('tool').notNull(),
     /** MCP server id; null for built-in and registered tools. */
-    server: text('server'),
-    args: jsonb('args').notNull(),
+    server: externalText('server'),
+    args: externalJsonb('args').notNull(),
     outcome: text('outcome'),
     refusalReason: text('refusal_reason'),
     finishedAt: timestamp('finished_at', { withTimezone: true }),

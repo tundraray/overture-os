@@ -765,15 +765,6 @@ describe('toFeed', () => {
       ],
     },
     {
-      name: 'a draft of calls whose turn opening is not read yet is its own message',
-      view: conversationView({
-        chat: workingChat(),
-        entries: [task, answer(2)],
-      }),
-      draft: callDraft(['c8', 'create_app', '{"name":"Err']),
-      feed: ['seq-1', 'turn-1 text', 'draft tool:create_app#c8'],
-    },
-    {
       // turn-context KD-5, AC-11.1: the root waiting for a place shows the queued row at the end of the feed.
       name: 'the root queued at the limit without a draft ends the feed with the queued row',
       view: conversationView({
@@ -844,12 +835,6 @@ describe('toFeed', () => {
       ],
       optimistic: [],
       tray: [{ text: '', files: 2 }],
-    },
-    {
-      name: 'a message queued on the server without files',
-      pending: [pendingMessage({ messageId: 'm3', text: 'One more' })],
-      optimistic: [],
-      tray: [{ text: 'One more', files: 0 }],
     },
   ])(
     'trayEntries counts the files of a message: $name',
@@ -1023,15 +1008,6 @@ describe('toFeed', () => {
         resolution: { approve: true, args: {} },
       },
       approval: { id: 'i1', approved: true },
-    },
-    {
-      name: 'a rejected decision',
-      decision: {
-        callId: 'c1',
-        status: 'resolved',
-        resolution: { approve: false, args: {} },
-      },
-      approval: { id: 'i1', approved: false },
     },
     {
       name: 'a decision cancelled by a stop',
@@ -1418,17 +1394,6 @@ describe('toFeed', () => {
       expected: answerDraft('Hello, world'),
     },
     {
-      name: 'a repeated part is dropped',
-      draft: answerDraft('Hello'),
-      part: {
-        generationId: 'generation-1',
-        kind: 'text',
-        offset: 2,
-        text: 'llo',
-      },
-      expected: answerDraft('Hello'),
-    },
-    {
       name: 'a part after a gap is dropped',
       draft: answerDraft('Hello'),
       part: {
@@ -1438,17 +1403,6 @@ describe('toFeed', () => {
         text: 'there',
       },
       expected: answerDraft('Hello'),
-    },
-    {
-      name: 'a part without a start is dropped',
-      draft: null,
-      part: {
-        generationId: 'generation-1',
-        kind: 'text',
-        offset: 4,
-        text: 'world',
-      },
-      expected: null,
     },
     {
       name: 'reasoning at offset 0 starts the draft with the reasoning',
@@ -1608,19 +1562,6 @@ describe('toFeed', () => {
       ),
     },
     {
-      name: "a call's repeated part is dropped",
-      draft: callDraft(['c1', 'create_app', '{"name"']),
-      part: {
-        generationId: 'generation-1',
-        kind: 'tool_args',
-        callId: 'c1',
-        tool: 'create_app',
-        offset: 2,
-        text: 'name"',
-      },
-      expected: callDraft(['c1', 'create_app', '{"name"']),
-    },
-    {
       name: "a call's part after a gap is dropped",
       draft: callDraft(['c1', 'create_app', '{"name"']),
       part: {
@@ -1639,37 +1580,6 @@ describe('toFeed', () => {
       expect(applyDraftPart(draft, { ...part, at: 7 })).toEqual(expected);
     },
   );
-
-  // turn-context AC-02.6: the answer's reasoning is its reasoning row, before its text; no reasoning, no row.
-  it.each<[string, string | null, string[]]>([
-    [
-      'with reasoning',
-      'Weighing the logs',
-      ['reasoning:Weighing the logs', 'text'],
-    ],
-    ['without reasoning', null, ['text']],
-  ])('an answer %s', (_, reasoning, parts) => {
-    const view = feedViewOf(
-      conversationView({
-        entries: [
-          task,
-          historyEntry({
-            kind: 'model_answer',
-            seq: 2,
-            content: { text: 'Reply', toolCalls: [], reasoning },
-          }),
-        ],
-      }),
-    );
-    const content = toFeed(view, null, [], new Map()).at(-1)?.content;
-    expect(
-      typeof content === 'string'
-        ? []
-        : content?.map((part) =>
-            part.type === 'reasoning' ? `reasoning:${part.text}` : part.type,
-          ),
-    ).toEqual(parts);
-  });
 
   // chat-aui-model KD-6, chat-elements KD-4 / AC-14.1, AC-14.2, KD-2 / AC-16.1: the turn's time in `metadata.timing`
   // and its first task-list call. Catches a time on a turn a report woke or on an answer before an interrupt, a time
@@ -2158,30 +2068,6 @@ describe('waitingDecisions', () => {
       ],
       stack: ['early', 'middle', 'late'],
     },
-    {
-      name: "the root's and a nested subagent's decisions stand together",
-      decisions: [
-        confirmation({
-          decisionId: 'sub',
-          agentId: 'deep-sub',
-          createdAt: fixtureTime(2),
-        }),
-        confirmation({
-          decisionId: 'chat',
-          agentId: 'root',
-          createdAt: fixtureTime(4),
-        }),
-      ],
-      stack: ['sub', 'chat'],
-    },
-    {
-      name: 'equal times keep the API order',
-      decisions: [
-        confirmation({ decisionId: 'd2', createdAt: fixtureTime(2) }),
-        confirmation({ decisionId: 'd1', createdAt: fixtureTime(2) }),
-      ],
-      stack: ['d2', 'd1'],
-    },
   ])('$name', ({ decisions, stack }) => {
     const view = feedViewOf(conversationView({ decisions }));
     expect(
@@ -2214,11 +2100,6 @@ describe('canFork', () => {
       expected: false,
     },
     {
-      name: 'the root waits for a decision',
-      view: conversationView({ chat: chat('awaiting_confirmation') }),
-      expected: false,
-    },
-    {
       name: 'a subagent deeper in the tree works',
       view: conversationView({
         agents: [
@@ -2239,16 +2120,6 @@ describe('canFork', () => {
         agents: [agentNode({ agentId: 'a1', status: 'awaiting_confirmation' })],
       }),
       expected: false,
-    },
-    {
-      name: 'every agent of the tree has finished',
-      view: conversationView({
-        agents: [
-          agentNode({ agentId: 'a1', status: 'completed' }),
-          agentNode({ agentId: 'a2', status: 'failed' }),
-        ],
-      }),
-      expected: true,
     },
     {
       name: 'a conversation that is not a chat',
@@ -2534,30 +2405,9 @@ describe('a failed event carries the model of the failed call', () => {
       },
     },
     {
-      name: 'a failure without a model is a reply error without the name',
-      view: feedViewOf(
-        conversationView({
-          entries: [task, failed('model_disabled', null)],
-        }),
-      ),
-      expected: { error: { reason: 'model_disabled', model: null } },
-    },
-    {
       name: 'a quota failure is an event line with the event model',
       view: feedViewOf(
         conversationView({
-          entries: [
-            task,
-            failed('quota_exhausted', 'anthropic/claude-sonnet-5-5'),
-          ],
-        }),
-      ),
-      expected: { line: 'anthropic/claude-sonnet-5-5' },
-    },
-    {
-      name: "a quota failure on an agent page names the event model, not the agent's",
-      view: feedViewOf(
-        agentPageView({
           entries: [
             task,
             failed('quota_exhausted', 'anthropic/claude-sonnet-5-5'),

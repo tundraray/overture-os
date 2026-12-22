@@ -47,9 +47,9 @@ export class TrainingsRepository {
     return row;
   }
 
-  /** The agent's training or test run whose `trainer` task has not finished. */
-  async running(agentId: string): Promise<TrainingRow | undefined> {
-    const [row] = await this.db.client
+  /** The agent's trainings and test runs whose `trainer` task has not finished; a training has no `description`. */
+  async unfinishedOf(agentId: string): Promise<TrainingRow[]> {
+    const rows = await this.db.client
       .select({ training: trainings })
       .from(trainings)
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, trainings.id))
@@ -59,7 +59,7 @@ export class TrainingsRepository {
           inArray(runtimeTasks.status, unfinished),
         ),
       );
-    return row?.training;
+    return rows.map((row) => row.training);
   }
 
   /** The conversation and its title the owner's unfinished test run — its `trainer` task — is in (KD-8). */

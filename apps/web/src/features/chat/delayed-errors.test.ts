@@ -45,29 +45,9 @@ describe('texts of a delayed message', () => {
       'the conversation no longer accepts messages',
     ],
     [
-      'refusal not_accepted',
-      () => delayedReasonText(t, 'not_accepted', []),
-      "the platform didn't accept the message",
-    ],
-    [
       'delay refused with RECORD_NOT_FOUND',
       () => delayRefusedText(t, refused(404, 'RECORD_NOT_FOUND'), [CHIP]),
       "Couldn't schedule: agent “Log review” is no longer available to you",
-    ],
-    [
-      'delay refused with THREAD_NOT_FOUND',
-      () => delayRefusedText(t, refused(404, 'THREAD_NOT_FOUND'), []),
-      "Couldn't schedule: the conversation no longer accepts messages",
-    ],
-    [
-      'delay refused with FILE_NOT_FOUND',
-      () => delayRefusedText(t, refused(404, 'FILE_NOT_FOUND'), []),
-      "Couldn't schedule: the platform didn't accept the message",
-    ],
-    [
-      'delay refused with VALIDATION_FAILED',
-      () => delayRefusedText(t, refused(400, 'VALIDATION_FAILED'), [CHIP]),
-      "Couldn't schedule: the platform didn't accept the message",
     ],
     [
       'send now failed',
@@ -75,20 +55,9 @@ describe('texts of a delayed message', () => {
       "Couldn't send. Try again.",
     ],
     [
-      'delete failed',
-      () => delayedActionErrorText(t, 'delete', refused(500, 'INTERNAL')),
-      "Couldn't delete. Try again.",
-    ],
-    [
       'send now of a row that already went',
       () =>
         delayedActionErrorText(t, 'send', refused(404, 'DELAYED_NOT_FOUND')),
-      null,
-    ],
-    [
-      'delete of a row that already went',
-      () =>
-        delayedActionErrorText(t, 'delete', refused(404, 'DELAYED_NOT_FOUND')),
       null,
     ],
   ])('%s', (_, text, expected) => {

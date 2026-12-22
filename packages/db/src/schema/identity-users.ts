@@ -13,18 +13,18 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf } from './helpers';
+import { createdAt, externalText, isOneOf } from './helpers';
 
 export const identityUsers = app.table(
   'identity_users',
   {
     /** Issued by the server, never taken from a provider (Invariant 3). */
     id: uuid('id').primaryKey().defaultRandom(),
-    email: text('email').notNull(),
+    email: externalText('email').notNull(),
     /** Empty string when there is no name. */
-    name: text('name').notNull().default(''),
+    name: externalText('name').notNull().default(''),
     /** Login of a local account; null for provider-only accounts. */
-    login: text('login'),
+    login: externalText('login'),
     /** argon2id hash with its parameters; null for provider-only accounts. */
     passwordHash: text('password_hash'),
     status: text('status').notNull().default(UserStatusSchema.enum.active),
@@ -40,7 +40,7 @@ export const identityUsers = app.table(
       .notNull()
       .default(NotificationLevelSchema.enum.all),
     /** The user's personal instruction, read by every step of their tasks; empty — none (agent-guidance KD-4). */
-    instructions: text('instructions').notNull().default(''),
+    instructions: externalText('instructions').notNull().default(''),
     /** The browser's IANA time zone; null until the web reports it. Checked on write (turn-context KD-1). */
     timeZone: text('time_zone'),
     /** Id of the newest "What's new" entry the user has seen; null until the window was opened (news-and-tour KD-1). */

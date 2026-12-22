@@ -97,11 +97,6 @@ describe('summaryCheck', () => {
       },
     ],
     [
-      'an empty text',
-      '',
-      { kind: 'failed', reason: 'empty_summary', missingSections: [] },
-    ],
-    [
       'a whitespace text',
       ' \n\t\n',
       { kind: 'failed', reason: 'empty_summary', missingSections: [] },

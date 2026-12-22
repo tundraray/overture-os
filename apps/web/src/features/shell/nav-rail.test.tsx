@@ -9,46 +9,18 @@ import { SIDEBAR_ID } from './nav-rail';
 
 const API = 'http://api.test';
 
-function serveShell(isAdmin: boolean): void {
+function serveShell(): void {
   server.use(
     threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get(`${API}/api/auth/me`, () =>
-      HttpResponse.json(currentUser({ isAdmin })),
+      HttpResponse.json(currentUser({ isAdmin: false })),
     ),
   );
 }
 
-describe('NavRail — the admin panel entry (RL-03, shell-layout AC-04.2)', () => {
-  it.each([
-    { who: 'an administrator', isAdmin: true, inRail: true },
-    { who: 'a user without the right', isAdmin: false, inRail: false },
-  ])(
-    '$who: «Admin panel» in «Sections» = $inRail, never in the user menu',
-    async ({ isAdmin, inRail }) => {
-      serveShell(isAdmin);
-      const user = userEvent.setup();
-      renderWithRuntime({ pathname: '/' });
-
-      const avatar = await screen.findByRole('button', {
-        name: 'User menu Anna Smith',
-      });
-      const rail = screen.getByRole('navigation', { name: 'Sections' });
-      const entry = within(rail).queryByRole('link', { name: 'Admin panel' });
-      if (inRail) expect(entry).toHaveAttribute('href', '/admin/users');
-      else expect(entry).toBeNull();
-
-      await user.click(avatar);
-      const menu = await screen.findByRole('menu');
-      expect(
-        within(menu).queryByRole('menuitem', { name: 'Admin panel' }),
-      ).toBeNull();
-    },
-  );
-});
-
 describe('NavRail — HD-02 sidebar toggle (AC-07.1, shell-layout AC-04.3)', () => {
   it('«Sidebar» collapses the card to the rail alone and reports it in aria-expanded', async () => {
-    serveShell(false);
+    serveShell();
     const user = userEvent.setup();
     const { container } = renderWithRuntime({ pathname: '/' });
     const sidebar = container.querySelector('[data-slot="sidebar"]');

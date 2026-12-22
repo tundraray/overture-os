@@ -9,7 +9,7 @@
 //
 // Light test process (CLAUDE.md "Tests"): skeletons exist only where a defect is invisible below this level - the bridge between the executor and the tool gate over a real database, a real MCP server and the confirmation flow. The sandbox rules, the
 // result mapping, the "Can call" list and the hidden-character check are table-driven unit tests ("Proven elsewhere"). Already proven by the agent-platform parts and NOT repeated here: the tool gate rule table, the confirmation decision resolving once and surviving
-// a restart as a runtime row, the step commit boundary, the owner check of the `agents` operations (agents INT-4).
+// a restart as a runtime row, the step commit boundary, the owner check of the `agents` operations (apps/api agent-platform-chat INT-4).
 //
 // Environment (Design Doc "Test Strategy"):
 // - Postgres 16 from infra/docker-compose.yml, migrations applied once by the global setup. Real `RuntimeModule` and real `createAgents` over a real pool. No mock of Postgres, of the runtime or of any agents component.
@@ -42,11 +42,9 @@
 // AC -> proving test:
 // - AC-01.1, AC-03.2, AC-03.5, AC-04.1, AC-04.2, AC-05.1, AC-08.1, AC-08.2, AC-09.1, DC-2 (wiring), DC-7: INT-1 row A
 // - AC-07.4, AC-10.4 (the model sees the error text), DC-11, DC-12: INT-1 row B
-// - AC-10.3: INT-1 row C. INT-1 row D (a server credential in the script's env masked in the run log, AC-11.1, AC-02.2 in the log half) is dropped by mcp-connect: MCP credentials are no
-//   longer settings, and the log mask holds only the keys in the process secret memory, which the provider rows fill (design-mcp-connect.md,
-//   Security Considerations; model-providers design-core.md KD-7)
-// - AC-05.2, AC-05.3, AC-05.4, AC-05.6, AC-03.7, DC-9, DC-10, DC-16, FR-11: INT-2 rows A-E (AC-05.7 once in row A over the unit table)
-// - AC-03.1, AC-03.3, AC-03.4, AC-03.6, AC-05.5, AC-04.3, AC-06.2, DC-5, DC-6, DC-8: INT-3 rows A-C
+// - AC-10.3: unit, packages/code-runner/src (a syntax error with its line)
+// - AC-05.2, AC-05.3, AC-03.7, DC-10, DC-16, FR-11: INT-2 rows A, E (AC-05.7 once in row A over the unit table); AC-05.4, AC-05.6, DC-9: agent-platform-agents INT-3 C, D
+// - AC-03.1, AC-03.4, AC-03.6, AC-05.5, AC-04.3, AC-06.2, DC-5, DC-6, DC-8: INT-3 rows A, C
 // - AC-10.1: INT-4 rows A, B; AC-07.6, DC-18: INT-4 row C
 
 import { createHash } from 'node:crypto';
@@ -56,7 +54,6 @@ import type {
   AgentTurnMessage,
 } from '@overture-os/agents';
 import {
-  createLibraryDouble,
   createScriptedModel,
   inputLines,
   type Script,
@@ -74,7 +71,6 @@ import { describe, expect, it } from 'vitest';
 import {
   type AgentsHarness,
   type AgentsHarnessOptions,
-  closeAll,
   codeCallRowsOf,
   createAgentsHarness,
   historyLines,
@@ -539,78 +535,6 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
     },
     TEST_TIMEOUT_MS,
   );
-
-  // AC-10.3: "Given the run ended with an error, when the model fixes the code and calls `run_code` again, then the new run goes as an ordinary call, and there is no refusal by the number of attempts until the agent's turn limit is used up."
-  // Behavior: scenario `run_code` with a syntax error, then the corrected script -> both runs execute, the second succeeds, no refusal on attempts
-  // Catches: a failed run counted as an attempt that blocks the corrected one (the agent cannot recover from its own typo)
-  // @category: core-functionality
-  // @dependency: run_code tool, CodeRunner (real process), turn counter, ScriptedModel
-  // @complexity: low
-  it(
-    'INT-1 row C: AC-10.3 a run that failed on a syntax error is followed by a corrected run that executes and succeeds',
-    async () => {
-      // Given: the model's first script has a syntax error on line 3, its second is the corrected script
-      const prompt = 'Add three numbers in a script';
-      const model = createScriptedModel();
-      const script = model.script({ task: prompt }, [
-        {
-          calls: [
-            runCode(
-              'Sum',
-              'const a = 1;\nconst b = 2;\nconst = 3;\nreturn a + b;',
-            ),
-          ],
-        },
-        {
-          calls: [
-            runCode(
-              'Sum, fixed',
-              'const a = 1;\nconst b = 2;\nconst c = 3;\nreturn a + b + c;',
-            ),
-          ],
-        },
-        { text: 'Sum — 6' },
-      ]);
-      const reader = await startReader(model, prompt);
-      const { harness, ownerId, agentId } = reader;
-      try {
-        // When: the agent works to the end of its turn
-        await untilTurnEnds(reader, script, 3);
-        const [brokenRunId, fixedRunId] = answerCallIds(script);
-
-        // Then: the model got the reason with the line, and the corrected run executed as an ordinary call and succeeded
-        expect(toolOutputOf(script.calls[1]?.messages ?? [], brokenRunId)).toBe(
-          seenRunResult(
-            '[tool_error]\nsyntax error: SyntaxError: variable name expected; line 3',
-          ),
-        );
-        expect(toolOutputOf(script.calls[2]?.messages ?? [], fixedRunId)).toBe(
-          seenRunResult('6'),
-        );
-        expect(
-          (await toolCallRowsOf(harness.db, agentId)).map(
-            (row) => `${row.tool} ${row.outcome} attempts ${row.attempts}`,
-          ),
-        ).toEqual([
-          'run_code tool_error attempts 1',
-          'run_code success attempts 1',
-        ]);
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          `task: ${prompt}`,
-          'model_answer:  [run_code]',
-          'tool_result: run_code tool_error',
-          'model_answer:  [run_code]',
-          'tool_result: run_code success',
-          'model_answer: Sum — 6 []',
-        ]);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
 });
 
 // INT-2 and INT-3: a write run of three incident notes on the back office, the user's one decision, and calls from
@@ -700,18 +624,6 @@ function runStarts(harness: AgentsHarness, runCallId: string) {
   );
 }
 
-/** The ids of the open requests of the agent's tree. */
-async function openRequestIds(
-  harness: AgentsHarness,
-  agentId: string,
-  ownerId: string,
-): Promise<string[]> {
-  const requests = await harness.sessions.confirmations(agentId, ownerId);
-  return requests
-    .filter((request) => request.status === 'open')
-    .map((request) => request.decisionId);
-}
-
 /** Waits until the agent asks the user to decide and returns its one open request. */
 async function untilRequest(
   harness: AgentsHarness,
@@ -734,8 +646,6 @@ async function untilRequest(
 
 /** One writer of a test: an agent of a fresh owner who may use both servers, waiting for the decision on its write run. */
 interface Writer extends Reader {
-  /** The harness options: a second instance over the same database and fixture is built from them. */
-  readonly options: AgentsHarnessOptions;
   readonly request: AgentConfirmation;
 }
 
@@ -749,14 +659,12 @@ async function startWriter(
   fixture: FixtureFiles = createFixtureFiles('code-execution'),
 ): Promise<Writer> {
   const ownerId = await newUser();
-  const options: AgentsHarnessOptions = {
+  const harness = await createAgentsHarness({
     model,
     fixture,
     access: { [ownerId]: [LOGS_SERVER, BACKOFFICE_SERVER] },
-    library: createLibraryDouble(),
     root: testRecord('writer', { servers: [LOGS_SERVER, BACKOFFICE_SERVER] }),
-  };
-  const harness = await createAgentsHarness(options);
+  });
   try {
     const { agentId } = await harness.sessions.start({
       ownerId,
@@ -764,7 +672,7 @@ async function startWriter(
       description: 'writer',
     });
     const request = await untilRequest(harness, agentId, ownerId);
-    return { harness, fixture, ownerId, agentId, options, request };
+    return { harness, fixture, ownerId, agentId, request };
   } catch (error) {
     await harness.close();
     throw error;
@@ -913,206 +821,6 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
         expect(returnedBy(history, runCallId)).toEqual(NOTE_IDS);
       } finally {
         await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // AC-05.4: "Given a request for a changing run waits, when the user rejects it, then the script does not run, and the agent gets the result 'rejected by the user'."
-  // Behavior: reject -> zero calls on the fixture, the agent's result is "rejected"
-  // Catches: a rejected script that runs anyway
-  // @category: core-functionality
-  // @dependency: run_code tool, decision (runtime), MCP fixture
-  // @complexity: low
-  it(
-    'INT-2 row B: AC-05.4 reject leaves the fixture journal empty and the agent gets "rejected"',
-    async () => {
-      // Given: a write run of three notes waiting for the decision
-      const prompt = 'Write three notes, then be rejected';
-      const model = createScriptedModel();
-      const writerScript = model.script({ task: prompt }, [
-        { calls: [runCode(NOTES_DESCRIPTION, notesScript(), 'write')] },
-        { text: 'Notes not created' },
-      ]);
-      const writer = await startWriter(model, prompt);
-      const { harness, fixture, ownerId, agentId, request } = writer;
-      try {
-        const runCallId = toolCallIdOf(writerScript, 0);
-
-        // When: the user rejects
-        expect(
-          await harness.sessions.resolveConfirmation({
-            decisionId: request.decisionId,
-            ownerId,
-            approve: false,
-          }),
-        ).toEqual({ outcome: 'resolved' });
-        await untilTurnEnds(writer, writerScript, 2);
-
-        // Then: the script never ran: no call reached a server, no executor process started, no call from code was written
-        expect(readFixtureLog(fixture.callLog)).toEqual([]);
-        expect(runStarts(harness, runCallId)).toEqual([]);
-        expect(await codeCallRowsOf(harness.db, agentId, runCallId)).toEqual(
-          [],
-        );
-
-        // Then: the run is closed "rejected", the model got the rejection, and the step's log records it under the run's callId
-        expect(
-          (await toolCallRowsOf(harness.db, agentId)).map(
-            (row) => `${row.tool} ${row.state} ${row.outcome}`,
-          ),
-        ).toEqual(['run_code done rejected']);
-        expect(
-          toolOutputOf(writerScript.calls[1]?.messages ?? [], runCallId),
-        ).toBe(seenRunResult('[rejected]'));
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          `task: ${prompt}`,
-          'model_answer:  [run_code]',
-          'tool_result: run_code rejected',
-          'model_answer: Notes not created []',
-        ]);
-        expect(
-          harness.logs.filter(
-            (record) =>
-              record.message === 'tool call rejected by the user' &&
-              record.fields.callId === runCallId,
-          ),
-        ).toHaveLength(1);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // Design DC-9 / FR-05: "The arguments of a `write` run cannot be edited on confirmation: a decision with arguments gets `INVALID_ARGUMENTS`, and the code from the call row runs."
-  // Behavior: a decision with edited arguments -> `INVALID_ARGUMENTS`, the request stays open, nothing runs
-  // Catches: a user-edited (or forged) script replacing the one the agent proposed and the card showed
-  // @category: edge-case
-  // @dependency: run_code tool, decision (runtime), agents sessions
-  // @complexity: low
-  it(
-    'INT-2 row C: DC-9 a decision with edited arguments is refused with INVALID_ARGUMENTS and the request stays open',
-    async () => {
-      // Given: a write run of three notes waiting for the decision
-      const prompt = 'Write three notes, then get a forged decision';
-      const model = createScriptedModel();
-      const writerScript = model.script({ task: prompt }, [
-        { calls: [runCode(NOTES_DESCRIPTION, notesScript(), 'write')] },
-      ]);
-      const writer = await startWriter(model, prompt);
-      const { harness, fixture, ownerId, agentId, request } = writer;
-      try {
-        const runCallId = toolCallIdOf(writerScript, 0);
-
-        // When: a decision comes with an edited script in place of the one the request shows
-        const forged = {
-          description: NOTES_DESCRIPTION,
-          class: 'write',
-          script: 'return "substituted script";',
-        };
-        await expect(
-          harness.sessions.resolveConfirmation({
-            decisionId: request.decisionId,
-            ownerId,
-            approve: true,
-            args: forged,
-          }),
-        ).rejects.toMatchObject({ code: 'INVALID_ARGUMENTS' });
-
-        // Then: the request is still open, nothing ran and nothing reached a server
-        expect(await openRequestIds(harness, agentId, ownerId)).toEqual([
-          request.decisionId,
-        ]);
-        expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
-          'awaiting_confirmation',
-        );
-        expect(
-          (await toolCallRowsOf(harness.db, agentId)).map(
-            (row) => `${row.tool} ${row.state}`,
-          ),
-        ).toEqual(['run_code awaiting_confirmation']);
-        expect(runLogsOf(harness, runCallId)).toEqual([]);
-        expect(readFixtureLog(fixture.callLog)).toEqual([]);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // AC-05.6: "Given a request for a changing run waits, when the server is restarted, then the request still waits for a decision."
-  // Behavior: restart (a second instance over the same database) before the decision -> the request is open and can be approved, the script then runs once
-  // Catches: a write request lost by the restart or a run that starts without the decision
-  // @category: core-functionality
-  // @dependency: run_code tool, decision (runtime), second instance, MCP fixture
-  // @complexity: medium
-  it(
-    'INT-2 row D: AC-05.6 after a restart the request is still open and approving it runs the script once',
-    async () => {
-      // Given: a write run of three notes waiting for the decision on the first instance
-      const prompt = 'Write three notes across a restart';
-      const model = createScriptedModel();
-      const writerScript = model.script({ task: prompt }, [
-        { calls: [runCode(NOTES_DESCRIPTION, notesScript(), 'write')] },
-        { text: 'Notes created after the restart' },
-      ]);
-      const writer = await startWriter(model, prompt);
-      const { fixture, ownerId, agentId, request } = writer;
-      let firstOpen = true;
-      let second: AgentsHarness | undefined;
-      try {
-        const runCallId = toolCallIdOf(writerScript, 0);
-        expect(runLogsOf(writer.harness, runCallId)).toEqual([]);
-
-        // When: the first instance stops and a second one starts over the same database and fixture
-        await writer.harness.close();
-        firstOpen = false;
-        second = await createAgentsHarness(writer.options);
-
-        // Then: the request still waits there, and nothing reached a server
-        expect(await openRequestIds(second, agentId, ownerId)).toEqual([
-          request.decisionId,
-        ]);
-        expect(readFixtureLog(fixture.callLog)).toEqual([]);
-
-        // When: the user approves on the second instance
-        expect(
-          await second.sessions.resolveConfirmation({
-            decisionId: request.decisionId,
-            ownerId,
-            approve: true,
-          }),
-        ).toEqual({ outcome: 'resolved' });
-        await writerScript.called(2);
-        await waitForTaskStatus(second, agentId, ownerId, 'waiting');
-
-        // Then: the script ran once there: one executor process, each note once at the server
-        expect(runStarts(second, runCallId)).toHaveLength(1);
-        expect(readFixtureLog(fixture.callLog)).toHaveLength(3);
-        for (const text of NOTE_TEXTS) {
-          expect(
-            fixtureCallsOf(fixture.callLog, {
-              tool: 'create_incident_note',
-              args: noteArgs(text),
-            }),
-          ).toHaveLength(1);
-        }
-        const history = await historyOf(second, agentId, ownerId);
-        expect(historyLines(history)).toEqual([
-          `task: ${prompt}`,
-          'model_answer:  [run_code]',
-          'tool_result: run_code success',
-          'model_answer: Notes created after the restart []',
-        ]);
-        expect(returnedBy(history, runCallId)).toEqual(NOTE_IDS);
-      } finally {
-        await closeAll([
-          ...(firstOpen ? [writer.harness] : []),
-          ...(second === undefined ? [] : [second]),
-        ]);
       }
     },
     TEST_TIMEOUT_MS,
@@ -1347,73 +1055,6 @@ describe('INT-3: rights and isolation of calls from code - user A, user B, a for
             (row) => `${row.tool} ${row.outcome}`,
           ),
         ).toEqual(['run_code success']);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // AC-03.3: "Given the script puts another user's id into the arguments, when it calls a tool, then the call is checked and written on behalf of the conversation's owner and gets the same answer as the agent's direct call with these arguments."
-  // Behavior: the script passes `ownerId` of user B in the arguments of an allowed read tool -> the call is recorded for A and reaches the server as the direct call with the same arguments does, ending in the same outcome class
-  // Catches: an owner taken from the script's arguments instead of from the step (Invariant 1) - one user acting as another
-  // @category: core-functionality
-  // @dependency: run_code tool, ToolRunner.callFromCode, tool calls in `messages`, MCP fixture
-  // @complexity: medium
-  it(
-    'INT-3 row B: AC-03.3 an ownerId of another user in the arguments changes nothing: recorded for the owner, same outcome as the direct call',
-    async () => {
-      // Given: user A may use `logs`, user B no server at all; A's agent calls `search_logs` directly with B's id
-      // as `ownerId` in the arguments, then a read script makes the same call
-      const otherUser = await newUser();
-      const foreignArgs = { ...ONE_RECORD, ownerId: otherUser };
-      const prompt = 'Read the logs with the id of another user';
-      const sameCall = [
-        `try { await callTool("${SEARCH_LOGS}", ${JSON.stringify(foreignArgs)}); return "an answer without an error"; }`,
-        'catch (error) { return { outcome: error.outcome, text: error.text }; }',
-      ].join('\n');
-      const model = createScriptedModel();
-      const script = model.script({ task: prompt }, [
-        { calls: [{ tool: SEARCH_LOGS, args: foreignArgs }] },
-        { calls: [runCode('A call with a foreign ownerId', sameCall)] },
-        { text: 'Answers compared' },
-      ]);
-      const reader = await startReader(model, prompt);
-      const { harness, fixture, ownerId, agentId } = reader;
-      try {
-        // When: both calls go
-        await untilTurnEnds(reader, script, 3);
-        const directCallId = toolCallIdOf(script, 0);
-        const runCallId = toolCallIdOf(script, 1);
-
-        // Then: neither call reached the server: the schema check refuses the extra key first, as A (the access check
-        // passed for A: as B, with no server allowed, the call from code would have been refused no_access)
-        expect(
-          fixtureCallsOf(fixture.callLog, {
-            tool: 'search_logs',
-            args: foreignArgs,
-          }),
-        ).toHaveLength(0);
-        const codeRows = await codeCallRowsOf(harness.db, agentId, runCallId);
-        expect(codeCallLines(codeRows)).toEqual([
-          `1 ${LOGS_SERVER}/search_logs refused invalid_arguments`,
-        ]);
-        expect(codeRows[0]?.args).toEqual(foreignArgs);
-
-        // Then: the direct call got the platform's refusal of the extra key; the script got the same outcome class and the
-        // same detail
-        const answer = 'data must NOT have additional properties';
-        const history = await historyOf(harness, agentId, ownerId);
-        const direct = resultEntryOf(history, directCallId);
-        expect([direct.outcome, direct.text]).toEqual(['refused', answer]);
-        expect(returnedBy(history, runCallId)).toEqual({
-          outcome: 'refused',
-          text: expect.stringMatching(
-            new RegExp(
-              `search_logs: refused, invalid_arguments .*: ${answer}$`,
-            ),
-          ) as string,
-        });
       } finally {
         await harness.close();
       }

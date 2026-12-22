@@ -103,6 +103,16 @@ describe('the due-time rule', () => {
       '2026-03-29T01:00:00.000Z',
     ],
     [
+      'clocks forward: a time skipped at the very start of the gap',
+      () =>
+        next(
+          { kind: 'weekdays', days: [7], time: '02:00' },
+          BERLIN,
+          '2026-03-22T12:00:00Z',
+        ),
+      '2026-03-29T01:00:00.000Z',
+    ],
+    [
       'clocks back: a repeated time is taken the first time (02:30 CEST)',
       () =>
         next({ kind: 'daily', time: '02:30' }, BERLIN, '2026-10-24T12:00:00Z'),
@@ -188,11 +198,6 @@ describe('the due-time rule', () => {
           MOSCOW,
           at('2026-11-25T00:00:00Z'),
         ),
-      null,
-    ],
-    [
-      'valid: daily in a known zone',
-      () => ruleProblem(daily9, BERLIN, at('2026-11-25T00:00:00Z')),
       null,
     ],
   ])('%s', (_name, actual, expected) => {

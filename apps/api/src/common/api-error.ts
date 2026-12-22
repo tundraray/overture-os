@@ -1,26 +1,27 @@
 import { STATUS_CODES } from 'node:http';
 import { HttpException } from '@nestjs/common';
-import type {
-  AccessErrorCode,
-  AppsErrorCode,
-  ForkRefusalReason,
-  GrantInvalidReason,
-  GrantTargetUnknownReason,
-  IdentityErrorCode,
-  IdentityValidationReason,
-  LibraryErrorCode,
-  LibraryRejectReason,
-  McpAppFailureReason,
-  McpAppRefusalReason,
-  ModelRefusedReason,
-  ProviderCheckFailure,
-  RecordNameTakenReason,
-  SchedulesErrorCode,
-  StartRefusedError,
-  ThreadsErrorCode,
-  TrackerErrorCode,
-  TrainerClosedReason,
-  TrainingErrorCode,
+import {
+  ASSESSED_TASKS_MIN,
+  type AccessErrorCode,
+  type AppsErrorCode,
+  type ForkRefusalReason,
+  type GrantInvalidReason,
+  type GrantTargetUnknownReason,
+  type IdentityErrorCode,
+  type IdentityValidationReason,
+  type LibraryErrorCode,
+  type LibraryRejectReason,
+  type McpAppFailureReason,
+  type McpAppRefusalReason,
+  type ModelRefusedReason,
+  type ProviderCheckFailure,
+  type RecordNameTakenReason,
+  type SchedulesErrorCode,
+  type StartRefusedError,
+  type ThreadsErrorCode,
+  type TrackerErrorCode,
+  type TrainerClosedReason,
+  type TrainingErrorCode,
 } from '@overture-os/contracts';
 
 /** Every error code the API answers with a constant message: the union of the areas' codes of `contracts`. */
@@ -170,7 +171,7 @@ const API_ERRORS: Record<
   TRAINING_RUNNING: { status: 409, message: 'A training is running' },
   TRAINING_NO_PAST_TASKS: {
     status: 409,
-    message: 'No past tasks to compare',
+    message: `At least ${ASSESSED_TASKS_MIN} finished past tasks are needed to compare`,
   },
   TRAINING_NOT_FOUND: { status: 404, message: 'Training not found' },
   TRAINING_NOT_ACTIVATABLE: {

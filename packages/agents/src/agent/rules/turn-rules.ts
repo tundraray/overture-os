@@ -1,6 +1,32 @@
+import { endsTurn } from '@overture-os/contracts';
+
 import type { FinalSubagentReport } from '../step/delegation';
-import type { HistoryContent } from '../../session/history-entries';
+import type { CallState } from '../../session/call-state';
+import type {
+  HistoryContent,
+  HistoryEntry,
+} from '../../session/history-entries';
 import type { DocumentRow } from '@overture-os/db';
+
+/** A call with its result. */
+type ClosedCall = CallState & {
+  readonly result: NonNullable<CallState['result']>;
+};
+
+/**
+ * The closed calls of the agent's current turn, which the repeat rule counts and the source numbers go on from:
+ * the calls requested after the last entry of the visible history that ends a turn.
+ */
+export function closedCallsOfTurn(state: {
+  readonly entries: readonly HistoryEntry[];
+  readonly calls: readonly CallState[];
+}): ClosedCall[] {
+  const turnEnd = state.entries.findLast((entry) => endsTurn(entry))?.seq ?? 0;
+  return state.calls.filter(
+    (call): call is ClosedCall =>
+      call.answerSeq > turnEnd && call.result !== null,
+  );
+}
 
 export interface EndOfTurnInput {
   /** Children of the agent that have not finished. */

@@ -69,8 +69,8 @@ const result = (seq: number, saved: FileSummary | null): HistoryEntry => ({
 });
 
 // KD-2, Invariant 2: an agent reads only the files its history refers to. A fork subagent also sees the parent's
-// entries it inherited (DC-9; the history read stops at the fork point); a file a child saved stays out of the
-// parent's list (AC-05.4); a file the agent saved itself stays in it (AC-04.4).
+// entries it inherited (DC-9; the history read stops at the fork point); a file the agent saved itself stays in its
+// list (AC-04.4).
 describe('agentFiles is the files the agent history refers to', () => {
   const parent = [task(1, [REPORT]), result(2, null), message(3, [LATER])];
 
@@ -96,18 +96,6 @@ describe('agentFiles is the files the agent history refers to', () => {
       own: [task(1, []), result(2, CHILD_SAVED)],
       inherited: parent.slice(0, 2),
       expected: [REPORT, CHILD_SAVED],
-    },
-    {
-      row: 'subagent that is not a fork sees no file of its parent',
-      own: [task(1, [SCREEN])],
-      inherited: [],
-      expected: [SCREEN],
-    },
-    {
-      row: 'parent does not see the file its child saved',
-      own: parent,
-      inherited: [],
-      expected: [REPORT, LATER],
     },
   ])('$row', ({ own, inherited, expected }) => {
     expect(agentFiles({ own, inherited })).toEqual(expected);

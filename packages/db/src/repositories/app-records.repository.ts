@@ -3,6 +3,7 @@ import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import { appRecords } from '../schema';
+import { storableJson, storableText } from '../schema/helpers';
 
 /** A row of `app_records`. */
 export type AppRecordRow = typeof appRecords.$inferSelect;
@@ -52,7 +53,7 @@ export class AppRecordsRepository {
     const direction = query.order === 'desc' ? desc : asc;
     const orderColumn =
       SERVER_COLUMNS.get(query.orderBy) ??
-      sql`${appRecords.data} -> ${query.orderBy}`;
+      sql`${appRecords.data} -> ${storableText(query.orderBy)}`;
     return this.db.client
       .select()
       .from(appRecords)
@@ -61,7 +62,7 @@ export class AppRecordsRepository {
           inCollection(ref),
           ...query.where.map(
             ([field, value]) =>
-              sql`${appRecords.data} -> ${field} = ${JSON.stringify(value)}::jsonb`,
+              sql`${appRecords.data} -> ${storableText(field)} = ${storableJson(value)}::jsonb`,
           ),
         ),
       )
@@ -93,7 +94,7 @@ export class AppRecordsRepository {
     const [row] = await this.db.client
       .update(appRecords)
       .set({
-        data: sql`${appRecords.data} || ${JSON.stringify(data)}::jsonb`,
+        data: sql`${appRecords.data} || ${storableJson(data)}::jsonb`,
         updatedAt: sql`now()`,
       })
       .where(and(inCollection(ref), eq(appRecords.id, id)))

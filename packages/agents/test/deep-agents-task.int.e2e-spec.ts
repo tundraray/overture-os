@@ -165,46 +165,36 @@ describe('deep-agents / task - a deep agent gives work to its subagents with tas
   //   subagent is the call's error, the deep agent works on), DC-1 (the task calls of one answer, awaited children, one wake).
   // Catches: (1) a wake per subagent instead of one; (2) a failed subagent that fails the deep agent; (3) the assignment written twice
   //   into the subagent's history.
-  // Rows: "second fails" - scout-b fails; "first fails" - scout-a fails.
-  it.each<{ readonly row: string; readonly failing: 'a' | 'b' }>([
-    { row: 'second fails', failing: 'b' },
-    { row: 'first fails', failing: 'a' },
-  ])(
-    'UC-1 ($row): two task calls wake the deep agent once, the failed one is an error, the other the answer',
-    async ({ row, failing }) => {
+  it(
+    'UC-1: two task calls wake the deep agent once, the failed first one is an error, the second the answer',
+    async () => {
       // Given: a deep agent whose first answer gives scout-a and scout-b a task
       const ownerId = await newUser();
       const model = createScriptedModel();
       const { harness, recordId } = await delegatingHarness(model);
-      const assignmentA = `Find the cause (${row})`;
-      const assignmentB = `Check the logs (${row})`;
+      const assignmentA = 'Find the cause';
+      const assignmentB = 'Check the logs';
       // The failing subagent fails only once the other has completed.
       const failLatch = createLatch();
-      const deepAgent = model.script({ task: `Investigate (${row})` }, [
+      const deepAgent = model.script({ task: 'Investigate' }, [
         {
           calls: [
             taskCall({ subagentType: SCOUT_A, description: assignmentA }),
             taskCall({ subagentType: SCOUT_B, description: assignmentB }),
           ],
         },
-        { text: `Done (${row})` },
+        { text: 'Done' },
       ]);
-      model.script(
-        { task: assignmentA },
-        failing === 'a' ? [] : [{ text: 'The cause is a bad deploy.' }],
-        failing === 'a' ? { thereafter: modelError(undefined, failLatch) } : {},
-      );
-      model.script(
-        { task: assignmentB },
-        failing === 'b' ? [] : [{ text: 'The logs agree.' }],
-        failing === 'b' ? { thereafter: modelError(undefined, failLatch) } : {},
-      );
+      model.script({ task: assignmentA }, [], {
+        thereafter: modelError(undefined, failLatch),
+      });
+      model.script({ task: assignmentB }, [{ text: 'The logs agree.' }]);
       try {
         // When: the root starts the deep agent and both subagents end
         const { rootId, deepAgentId } = await startDeepAgent(harness, model, {
           ownerId,
           recordId,
-          task: `Investigate (${row})`,
+          task: 'Investigate',
         });
         // Only the succeeding subagent can complete while the failing one is held.
         await waitFor(
@@ -230,37 +220,14 @@ describe('deep-agents / task - a deep agent gives work to its subagents with tas
         const results = await taskResultsOf(harness, deepAgentId, ownerId);
         // data-model design-runtime.md, the `task` tool: the reason and the failure's text.
         const failedText = 'The subagent failed: provider_unavailable: ';
-        expect(results).toEqual(
-          failing === 'b'
-            ? [
-                {
-                  subagent: SCOUT_A,
-                  outcome: 'success',
-                  text: 'The cause is a bad deploy.',
-                },
-                {
-                  subagent: SCOUT_B,
-                  outcome: 'tool_error',
-                  text: expect.stringMatching(
-                    new RegExp(`^${failedText}.+\\.$`),
-                  ),
-                },
-              ]
-            : [
-                {
-                  subagent: SCOUT_A,
-                  outcome: 'tool_error',
-                  text: expect.stringMatching(
-                    new RegExp(`^${failedText}.+\\.$`),
-                  ),
-                },
-                {
-                  subagent: SCOUT_B,
-                  outcome: 'success',
-                  text: 'The logs agree.',
-                },
-              ],
-        );
+        expect(results).toEqual([
+          {
+            subagent: SCOUT_A,
+            outcome: 'tool_error',
+            text: expect.stringMatching(new RegExp(`^${failedText}.+\\.$`)),
+          },
+          { subagent: SCOUT_B, outcome: 'success', text: 'The logs agree.' },
+        ]);
 
         // Then: each subagent's history holds its assignment once
         const subagents = (

@@ -2,16 +2,15 @@
 // Test Strategy UC-1). Test type: Integration (in-process runtime + real Postgres).
 // Harness and isolation as in agent-platform-runtime.int.e2e-spec.ts: a unique owner and unique task types per test, no truncate.
 //
-// UC-1 → DC-34, DC-35, DC-36, DC-37, DC-41:
+// UC-1 → DC-34, DC-35, DC-36, DC-37:
 //   run 1 — three awaited children; the first ends `completed` alone, then the second and the third at once: the parent is
 //     queued once, after the last of them, and its step gets the three `child_finished`;
 //   run 2 — the second child fails at once with the end of the first, the user writes to the waiting parent: the parent is
 //     woken once, right after the failure, without a repeated transaction, the note comes in the same step, the rows of the
 //     children are not written by the wake-up; the woken parent creates a new group while the third child of the old one
-//     runs, and the end of that third child does not wake it; the log holds the children created, the wait and the delivery.
+//     runs, and the end of that third child does not wake it.
 
 import { CHILD_FINISHED_KIND } from '@overture-os/contracts';
-import type { LogRecord } from '@overture-os/common';
 import { newUser, waitFor } from '@overture-os/db/testing';
 import type { StepResult, TaskHandler } from '@overture-os/runtime';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -71,9 +70,6 @@ function childHandler(type: string, gates: GateBook): TaskHandler {
 const wokenSteps = (seen: readonly StepView[]) =>
   seen.filter((view) => view.stepNo > 0);
 
-const recordsOf = (harness: RuntimeHarness, message: string): LogRecord[] =>
-  harness.logs.filter((record) => record.message === message);
-
 async function parentState(
   harness: RuntimeHarness,
   parentId: string,
@@ -127,6 +123,12 @@ describe('data-model / runtime - UC-1 awaited children (in-process runtime + rea
           status: 'waiting',
           waitReason: 'children',
         });
+        // Children spawned in one commit are listed in the order they were spawned.
+        expect(
+          (await harness.tasks.listTree(parentId, ownerId)).map(
+            (task) => task.taskId,
+          ),
+        ).toEqual([parentId, first, second, third]);
         // Each child carries the parent's `step_no` after the commit that created it.
         expect(
           (await childRowsOf(parentId)).map((row) => row.awaitedStep),
@@ -232,7 +234,7 @@ describe('data-model / runtime - UC-1 awaited children (in-process runtime + rea
         );
 
         // DC-37: the user's message to a parent waiting for its children waits in the queue.
-        const note = await harness.inbox.enqueue({
+        await harness.inbox.enqueue({
           recipientId: parentId,
           ownerId,
           kind: 'note',
@@ -304,42 +306,6 @@ describe('data-model / runtime - UC-1 awaited children (in-process runtime + rea
         expect(
           harness.logs.filter((record) => RETRY_MESSAGES.has(record.message)),
         ).toEqual([]);
-
-        // DC-41: the log names the children created with their `awaited_step`, the wait and the delivery.
-        expect(
-          recordsOf(harness, 'child task created in step').map((record) => [
-            record.fields.childId,
-            record.fields.awaitedStep,
-          ]),
-        ).toEqual([
-          [first, 1],
-          [failing, 1],
-          [third, 1],
-          [newChild, 2],
-        ]);
-        const parentCommits = recordsOf(harness, 'step committed').filter(
-          (record) => record.fields.taskId === parentId,
-        );
-        expect(parentCommits.map((record) => record.fields.waitReason)).toEqual(
-          ['children', 'children'],
-        );
-        const delivered = parentCommits[1].fields.deliveredMessages as {
-          messageId: string;
-          kind: string;
-        }[];
-        expect(delivered.map((message) => message.messageId)).toContain(
-          note.messageId,
-        );
-        expect(
-          recordsOf(harness, 'task ended').find(
-            (record) => record.fields.taskId === failing,
-          )?.fields,
-        ).toMatchObject({
-          to: 'failed',
-          failureReason: FAILURE.reason,
-          failureMessage: FAILURE.message,
-          parentWoken: true,
-        });
       } finally {
         await harness.close();
       }

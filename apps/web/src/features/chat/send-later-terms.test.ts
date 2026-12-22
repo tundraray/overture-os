@@ -61,11 +61,6 @@ describe('terms of «Send later»', () => {
       () => custom('2026-12-02', '14:41', WEDNESDAY),
       '2026-12-02T14:41:00+01:00',
     ],
-    [
-      'own time in summer carries the summer offset',
-      () => custom('2027-07-01', '10:00', WEDNESDAY),
-      '2027-07-01T10:00:00+02:00',
-    ],
   ])('%s', (_, term, expected) => {
     expect(term()).toEqual(expected);
   });

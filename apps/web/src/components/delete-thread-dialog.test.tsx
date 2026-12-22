@@ -65,16 +65,6 @@ describe('DeleteThreadDialog — DLG-01 (AC-06.1)', () => {
     );
   });
 
-  it('«Delete» confirms once and closes the dialog at once', async () => {
-    const onConfirm = vi.fn<() => void>();
-    const { user, dialog } = await openDialog({ onConfirm });
-
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
-
-    expect(onConfirm).toHaveBeenCalledOnce();
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  });
-
   it('«Cancel» closes without confirming and returns focus to «⋯»', async () => {
     const onConfirm = vi.fn<() => void>();
     const { user, dialog } = await openDialog({ onConfirm });

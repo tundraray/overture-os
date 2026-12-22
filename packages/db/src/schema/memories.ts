@@ -3,13 +3,12 @@ import {
   check,
   foreignKey,
   integer,
-  text,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { agents } from './agents';
 import { app } from './app';
-import { createdAt } from './helpers';
+import { createdAt, externalText } from './helpers';
 import { identityUsers } from './identity-users';
 import { memoryVersions } from './memory-versions';
 
@@ -27,7 +26,7 @@ export const memories = app.table(
     userId: uuid('user_id').references(() => identityUsers.id, {
       onDelete: 'cascade',
     }),
-    description: text('description').notNull(),
+    description: externalText('description').notNull(),
     /** Null only inside the transaction that inserts the record and its version 1. */
     currentVersion: integer('current_version'),
     createdAt: createdAt(),

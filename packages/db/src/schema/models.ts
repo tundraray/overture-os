@@ -16,7 +16,7 @@ import {
   timestamp,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf, isWithin, literal } from './helpers';
+import { createdAt, externalText, isOneOf, isWithin, literal } from './helpers';
 import { modelProviders } from './model-providers';
 
 /** Price in USD per million tokens. */
@@ -33,7 +33,7 @@ export const models = app.table(
     provider: text('provider')
       .notNull()
       .references(() => modelProviders.name, { onDelete: 'restrict' }),
-    name: text('name').notNull(),
+    name: externalText('name').notNull(),
     inputUsdPerMTok: usdPerMTok('input_usd_per_mtok').notNull(),
     outputUsdPerMTok: usdPerMTok('output_usd_per_mtok').notNull(),
     cacheWriteUsdPerMTok: usdPerMTok('cache_write_usd_per_mtok').notNull(),
@@ -71,7 +71,7 @@ export const models = app.table(
       .notNull()
       .default(NEW_CHAT_MODEL_FIELDS.pdfInput),
     /** The model's description for a user; null — none. */
-    description: text('description'),
+    description: externalText('description'),
     /** The model may be called (model-catalogue KD-4). */
     enabled: boolean('enabled').notNull().default(true),
     /** A main chat model (model-catalogue KD-6). */

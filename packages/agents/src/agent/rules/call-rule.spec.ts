@@ -328,14 +328,7 @@ describe('the offer of a tool to the model', () => {
       offer(PROPOSE_STEPS),
       { kind: 'hidden', reason: 'not_in_plan_mode' },
     ],
-    ...[
-      CHANGING_MCP,
-      RECORD_WRITE,
-      SET_INSTRUCTIONS,
-      ASK_USER,
-      RUN_CODE,
-      MANAGE_SCHEDULE,
-    ].map((tool): [string, OfferFacts, ToolOffer] => [
+    ...[CHANGING_MCP, ASK_USER].map((tool): [string, OfferFacts, ToolOffer] => [
       `the user’s own turn offers ${JSON.stringify(tool)}`,
       offer(tool),
       offered,

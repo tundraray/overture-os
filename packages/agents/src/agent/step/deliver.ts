@@ -6,20 +6,27 @@ import {
   ChildFinishedPayloadSchema,
   MessageToolSchema,
   DocumentRefSchema,
+  RuntimeFailureReasonSchema,
   FileSummarySchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   MentionSchema,
   ScheduleMarkSchema,
 } from '@overture-os/contracts';
-import type { StepContext, StepMessage } from '@overture-os/runtime';
+import type {
+  StepContext,
+  StepMessage,
+  TaskEndHookInput,
+} from '@overture-os/runtime';
 import { z } from 'zod';
 
 import { failureTextOf } from '../../tools/tool-runner';
 import { type ResumeMark, ResumeMarkSchema } from '../../session/resume';
 import type { NewHistoryEntry } from '../../session/history';
 import { isQuestion } from '../../session/task-tree';
+import { withoutRunReports } from '../../training/training-tree';
 import type { BaseAgent } from '../base-agent';
 import { agentOwner } from '../agent-state';
+import { failedEvent } from './step-common';
 
 /** Payloads of the queue messages the package sends (plan Notes 3). */
 const MessagePayloadSchemas = {
@@ -246,6 +253,33 @@ export async function entriesOf(
     }
   }
   return entries;
+}
+
+/**
+ * Keeps the messages an agent's end took from its queue: a step that failed or was lost wrote none of them, so
+ * the end appends their entries in its own transaction. No call is closed here, so a finished subagent of an
+ * open `task` call is reported by its own `child_report`. A failure the runtime wrote ends the turn with its `failed`
+ * event after them; an agent's own failure has written its event in its step.
+ */
+export async function writeDelivered(
+  agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'> & {
+    readonly history: Pick<BaseAgent['history'], 'append'>;
+  },
+  end: Pick<TaskEndHookInput, 'taskId' | 'ownerId' | 'failure' | 'delivered'>,
+): Promise<void> {
+  const { taskId, ownerId, delivered } = end;
+  const failure = RuntimeFailureReasonSchema.safeParse(end.failure?.reason);
+  if (delivered.length === 0 && !failure.success) return;
+  const entries = await entriesOf(agent, {
+    taskId,
+    ownerId,
+    messages: delivered,
+  });
+  const task = await agent.tasks.get(taskId, agentOwner(end));
+  await agent.history.append(taskId, [
+    ...withoutRunReports(task, entries),
+    ...(failure.success ? [failedEvent(failure.data, null)] : []),
+  ]);
 }
 
 /**

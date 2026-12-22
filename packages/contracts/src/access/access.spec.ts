@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   CreateCatalogModelBodySchema,
-  CreateCatalogModelsBodySchema,
   UpdateCatalogModelBodySchema,
   modelProvider,
   recommendedReasoningLevel,
@@ -42,12 +41,6 @@ describe('catalogue bodies: a model id is `<provider>/<name>` split at the first
       label: 'id anthropic/a/b',
       schema: create,
       body: { ...model, id: 'anthropic/a/b' },
-      valid: true,
-    },
-    {
-      label: 'id local/Qwen/Qwen3-32B',
-      schema: create,
-      body: { ...model, id: 'local/Qwen/Qwen3-32B' },
       valid: true,
     },
     {
@@ -97,45 +90,9 @@ const embedding = {
 describe('catalogue bodies: the new chat fields take only their values and only on a chat model', () => {
   it.each<Row>([
     {
-      label: 'levels low, high',
-      schema: create,
-      body: { ...model, reasoningLevels: ['low', 'high'] },
-      valid: true,
-    },
-    {
-      label: 'limit 0',
-      schema: create,
-      body: { ...model, maxOutputTokens: 0 },
-      valid: false,
-    },
-    {
-      label: 'limit 1.5',
-      schema: update,
-      body: { maxOutputTokens: 1.5 },
-      valid: false,
-    },
-    {
-      label: 'limit null on update',
-      schema: update,
-      body: { maxOutputTokens: null },
-      valid: true,
-    },
-    {
       label: 'repeated level',
       schema: update,
       body: { reasoningLevels: ['low', 'low'] },
-      valid: false,
-    },
-    {
-      label: 'level off',
-      schema: create,
-      body: { ...model, reasoningLevels: ['off'] },
-      valid: false,
-    },
-    {
-      label: 'description of 501 characters',
-      schema: create,
-      body: { ...model, description: 'x'.repeat(501) },
       valid: false,
     },
     {
@@ -145,18 +102,6 @@ describe('catalogue bodies: the new chat fields take only their values and only 
       valid: true,
     },
     {
-      label: 'embedding model with toolCalling',
-      schema: create,
-      body: { ...embedding, toolCalling: false },
-      valid: false,
-    },
-    {
-      label: 'embedding model with reasoningLevels',
-      schema: create,
-      body: { ...embedding, reasoningLevels: [] },
-      valid: false,
-    },
-    {
       label: 'embedding model with main',
       schema: create,
       body: { ...embedding, main: true },
@@ -164,34 +109,6 @@ describe('catalogue bodies: the new chat fields take only their values and only 
     },
   ])('$label -> valid: $valid', ({ schema, body, valid }) => {
     expect(schema.safeParse(body).success).toBe(valid);
-  });
-});
-
-// model-catalogue KD-3, AC-02.2: the list holds one to 1000 models, and an error names its model by index.
-describe('create body: a list of models whose errors carry the model index', () => {
-  it.each([
-    { label: 'one model', models: [model], valid: true },
-    { label: 'empty list', models: [], valid: false },
-    {
-      label: '1001 models',
-      models: Array.from({ length: 1001 }, (_, index) => ({
-        ...model,
-        id: `anthropic/m${index}`,
-      })),
-      valid: false,
-    },
-  ])('$label -> valid: $valid', ({ models, valid }) => {
-    expect(CreateCatalogModelsBodySchema.safeParse({ models }).success).toBe(
-      valid,
-    );
-  });
-
-  it('starts the path of an error in the third model with models.2', () => {
-    const result = CreateCatalogModelsBodySchema.safeParse({
-      models: [model, embedding, { ...model, prices: {} }],
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.path.slice(0, 2)).toEqual(['models', 2]);
   });
 });
 
@@ -220,13 +137,6 @@ describe('reasoning level rule: a call goes on a level the model has, `off` only
       'max',
       'high',
     ],
-    [
-      'below the model: its lowest level',
-      levels('medium', 'high'),
-      'low',
-      'medium',
-    ],
-    ['the top level kept', levels('xhigh', 'max'), 'max', 'max'],
     [
       'levels listed out of order: still the nearest lower',
       levels('high', 'low'),

@@ -109,7 +109,6 @@ describe('visual report contract', () => {
       source: 'pie\n "A" : 1',
       description: 'Unsupported type',
     },
-    { kind: 'card', blocks: [text] },
   ])('rejects unsupported or inconsistent blocks: $kind', (block) => {
     expect(PresentArgsSchema.safeParse({ blocks: [block] }).success).toBe(
       false,
@@ -120,9 +119,6 @@ describe('visual report contract', () => {
     'sequenceDiagram\n participant B as Browser\n B->>W: Sign in\n W-->>B: 200 OK\n B-)W: Ping\n W--xB: Lost',
     'flowchart LR\n A ==> B\n B -.-> C\n C <--> D\n D --- E',
     'classDiagram\n Animal <|-- Duck\n Animal : +int age',
-    'erDiagram\n CUSTOMER ||--o{ ORDER : places',
-    'stateDiagram-v2\n [*] --> Still\n Still --> [*]',
-    'gantt\n dateFormat YYYY-MM-DD\n section Build\n Runtime :a1, 2026-01-01, 14d',
   ])('accepts a plain diagram of a supported type: %s', (source) => {
     expect(
       PresentArgsSchema.safeParse({

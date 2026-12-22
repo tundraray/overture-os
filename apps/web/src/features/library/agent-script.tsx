@@ -464,11 +464,26 @@ export type AgentScriptsProps = {
     onSave: (scripts: Script[]) => Promise<void>;
     /** Reads the record again after a version conflict (MC-15 "Reload"). */
     onReread: () => Promise<void>;
+    /** A script's form opened or closed. */
+    onFormOpen: (open: boolean) => void;
   };
 };
 
 /** One open form: the index of the edited script, or `new`. */
 type Editing = number | 'new' | null;
+
+/** The one open form of a list of `count` scripts; `onFormOpen` learns when it opens and closes. */
+function useScriptEditing(
+  count: number,
+  onFormOpen: ((open: boolean) => void) | undefined,
+) {
+  const [chosen, setEditing] = useState<Editing>(null);
+  // Discarding the changes or reading the record again can take the edited script away, and its form with it.
+  const editing = typeof chosen === 'number' && chosen >= count ? null : chosen;
+  const open = editing !== null;
+  useEffect(() => onFormOpen?.(open), [open, onFormOpen]);
+  return [editing, setEditing] as const;
+}
 
 /**
  * SC-01 "Scripts · {n}" (self-learning UXRD): each script in its on-a-card variant; whoever edits the agent changes,
@@ -479,7 +494,10 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
   const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
   const sectionRef = useRef<HTMLElement>(null);
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useScriptEditing(
+    scripts.length,
+    edit?.onFormOpen,
+  );
   const [deleting, setDeleting] = useState<number | null>(null);
   /** The last delete was refused for a version conflict: closing the dialog re-reads the record. */
   const deleteConflict = useRef(false);
@@ -649,15 +667,18 @@ const asSkillScript = ({
 export function SkillScripts({
   scripts,
   onChange,
+  onFormOpen,
 }: {
   scripts: readonly SkillScript[];
   onChange: (scripts: SkillScript[]) => void;
+  /** A script's form opened or closed. */
+  onFormOpen: (open: boolean) => void;
 }) {
   const t = useTranslations('library.scripts');
   const tSkill = useTranslations('library.skillFields');
   const reasonId = useId();
   const sectionRef = useRef<HTMLElement>(null);
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useScriptEditing(scripts.length, onFormOpen);
   /** The script whose "Edit" takes the focus once its form closes. */
   const [done, setDone] = useState<string | null>(null);
   const full = scripts.length >= SKILL_SCRIPTS_MAX;

@@ -76,24 +76,20 @@ const ANNOUNCED_TEXT_LENGTH = 120;
  * The task as both frames show it (tracker-chat KD-5): read on open, after every own change and on the changes of
  * its own conversations — the root's records, their state, row and deletion — and on every reconnect (KD-2, Flow 5),
  * so an agent's report shows while it is open. `conversationId` — the conversation whose panel shows the task: its new
- * records re-read it too, so a change the chat made in words shows. A failed re-read keeps the last task (`shown`);
- * the read logs it.
+ * records re-read it too, so a change the chat made in words shows.
  */
 export function useLiveTask(id: string, conversationId: string | null) {
   const { libraryIndex } = useShellServices();
   const resource = useResource(() => trackerApi.get(id), id, 'tracker');
-  const [shown, setShown] = useState<TrackerTaskView | undefined>(undefined);
-  if (resource.data !== undefined && resource.data !== shown)
-    setShown(resource.data);
   const agents = useChatAgents().map((agent) => agent.chip);
 
   // The agents' icons in the feed and the conversations read the library list, as a conversation does on entering.
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex]);
-  useReloadOnOwnConversations(shown, conversationId, resource.reload);
-  useAnnounceAgentComments(shown);
-  return { resource, shown, agents };
+  useReloadOnOwnConversations(resource.data, conversationId, resource.reload);
+  useAnnounceAgentComments(resource.data);
+  return { resource, agents };
 }
 
 /**
@@ -104,19 +100,19 @@ export function useLiveTask(id: string, conversationId: string | null) {
 export function TaskScreen({ id }: { id: string }) {
   const t = useTranslations('tracker');
   const router = useRouter();
-  const { resource, shown, agents } = useLiveTask(id, null);
+  const { resource, agents } = useLiveTask(id, null);
 
   if (isNotFound(resource.error))
     return <ThreadNotice variant="task-not-found" />;
-  if (shown === undefined && resource.status === 'error')
+  if (resource.status === 'error')
     return <ThreadNotice variant="task-load-error" onRetry={resource.reload} />;
   return (
     <PageContainer variant="wide">
-      {shown === undefined ? (
+      {resource.data === undefined ? (
         <TaskSkeleton />
       ) : (
         <TaskBody
-          task={shown}
+          task={resource.data}
           agents={agents}
           onChanged={resource.reload}
           // TX-09, TX-10: a subtask's deletion leads to its parent, whose screen focuses its `h1`; a task's to "Tasks".

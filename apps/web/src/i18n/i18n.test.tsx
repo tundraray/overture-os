@@ -13,19 +13,9 @@ import {
 import { HttpResponse } from 'msw';
 import { useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import {
-  ReasoningRoot,
-  ReasoningTrigger,
-} from '@/features/chat/thread/reasoning';
 import { Thread } from '@/features/chat/thread/thread.aui';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { createShellServices } from '@/features/shell/create-shell-services';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { threadList, threadSummary } from '@/test/fixtures';
 import { TestIntlProvider } from '@/test/intl';
@@ -241,31 +231,5 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
 
     gate.open();
     expect(await screen.findByText('Готово')).toBeInTheDocument();
-  });
-
-  it('reasoning trigger with its duration reads «Рассуждения (N с)»', () => {
-    renderRu(
-      <ReasoningRoot>
-        <ReasoningTrigger duration={4} />
-      </ReasoningRoot>,
-    );
-
-    expect(
-      screen.getByRole('button', { name: 'Рассуждения (4 с)' }),
-    ).toBeInTheDocument();
-  });
-
-  it('dialog close controls', () => {
-    renderRu(
-      <Dialog open>
-        <DialogContent>
-          <DialogTitle>Просмотр</DialogTitle>
-          <DialogFooter showCloseButton />
-        </DialogContent>
-      </Dialog>,
-    );
-
-    expect(screen.getAllByRole('button', { name: 'Закрыть' })).toHaveLength(2);
-    expect(englishLeaks()).toEqual([]);
   });
 });

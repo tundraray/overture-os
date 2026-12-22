@@ -37,6 +37,7 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+import { storableJson } from '../schema/helpers';
 import { containsPattern } from './contains-pattern';
 import { seenByOwner } from './seen-by-owner';
 
@@ -566,7 +567,7 @@ export class ConversationsRepository {
 
   /** Adds the pair to the root's `granted_tools` in one `UPDATE`; a pair already there is not added again. */
   async grantTool(rootId: string, pair: ToolPair): Promise<void> {
-    const added = JSON.stringify([{ server: pair.server, tool: pair.tool }]);
+    const added = storableJson([{ server: pair.server, tool: pair.tool }]);
     await this.db.client
       .update(conversations)
       .set({

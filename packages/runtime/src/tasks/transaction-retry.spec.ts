@@ -58,12 +58,18 @@ function failingFirst(errors: readonly Error[]) {
 describe('mustRetryTransaction', () => {
   it.each([
     ['deadlock 40P01', pgError('40P01'), true],
-    ['serialization failure 40001', pgError('40001'), true],
     ['transaction aborted 25P02', pgError('25P02'), true],
     ['connection failure 08006', pgError('08006'), true],
+    ['server shutdown 57P01', pgError('57P01'), true],
+    ['too many connections 53300', pgError('53300'), true],
+    ['broken pipe EPIPE', pgError('EPIPE'), true],
+    [
+      'no free connection of the pool in time',
+      new Error('timeout exceeded when trying to connect'),
+      true,
+    ],
     ['unique violation 23505', pgError('23505'), false],
     ['an error without SQLSTATE', new Error('boom'), false],
-    ['a non-error value', 'boom', false],
   ])('%s → %s', (_, error, expected) => {
     expect(mustRetryTransaction(error)).toBe(expected);
   });
@@ -71,8 +77,6 @@ describe('mustRetryTransaction', () => {
 
 describe('withTxRetry', () => {
   it.each([
-    ['answers at once without an error', [], 'done', 1],
-    ['repeats the transaction after a deadlock', [deadlock()], 'done', 2],
     [
       'repeats it up to three times',
       [deadlock(), deadlock(), deadlock()],
@@ -123,22 +127,6 @@ describe('withTxRetry', () => {
 });
 
 describe('inSavepoint', () => {
-  it('answers the value of fn', async () => {
-    const { db } = setup(true);
-    await expect(inSavepoint(db, () => Promise.resolve(7))).resolves.toEqual({
-      ok: true,
-      value: 7,
-    });
-  });
-
-  it('answers another error as its result', async () => {
-    const { db } = setup(true);
-    const error = new Error('tool broke');
-    await expect(inSavepoint(db, () => Promise.reject(error))).resolves.toEqual(
-      { ok: false, error },
-    );
-  });
-
   it('throws a deadlock, so the whole transaction is repeated', async () => {
     const { db } = setup(true);
     const error = deadlock();

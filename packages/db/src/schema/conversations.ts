@@ -10,7 +10,6 @@ import {
   check,
   index,
   integer,
-  jsonb,
   text,
   timestamp,
   uuid,
@@ -18,7 +17,13 @@ import {
 import { app } from './app';
 import { agentVersions } from './agent-versions';
 import { conversationSections } from './conversation-sections';
-import { createdAt, isOneOf, searchVector } from './helpers';
+import {
+  createdAt,
+  externalJsonb,
+  externalText,
+  isOneOf,
+  searchVector,
+} from './helpers';
 import { identityUsers } from './identity-users';
 import { runtimeTasks } from './runtime-tasks';
 
@@ -52,7 +57,7 @@ export const conversations = app.table(
      * Set only on a root, which the owner sees as a conversation: its title (empty until one is written)
      * and its last change, the key of the owner's list. Null on every other conversation.
      */
-    title: text('title'),
+    title: externalText('title'),
     /**
      * The owner set the root's title by hand (a rename): no generated title replaces it (read-marks, owner's
      * decision). A column, as no other record tells where a title came from. False on every other conversation.
@@ -67,8 +72,8 @@ export const conversations = app.table(
       .notNull()
       .references(() => agentVersions.id, { onDelete: 'restrict' }),
     /** Name of the run: the agent's, the team member's or the one a call gave a temporary agent. */
-    name: text('name').notNull(),
-    description: text('description').notNull(),
+    name: externalText('name').notNull(),
+    description: externalText('description').notNull(),
     /** The model the turn runs on: the start's choice (KD-3), then each choice a turn's first step adopted. */
     model: text('model').notNull(),
     /**
@@ -115,7 +120,7 @@ export const conversations = app.table(
      */
     lastTaskNumber: integer('last_task_number').notNull().default(0),
     /** Set on a root: the MCP tools the owner allowed this conversation to call without a card. */
-    grantedTools: jsonb('granted_tools')
+    grantedTools: externalJsonb('granted_tools')
       .$type<ToolPair[]>()
       .notNull()
       .default([]),

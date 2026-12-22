@@ -177,10 +177,13 @@ function startOf(mode: ScheduleDialogMode, now: Date): Start {
  */
 export function ScheduleForm({
   mode,
+  outdated = false,
   onSaved,
   onCancel,
 }: {
   mode: ScheduleDialogMode;
+  /** The schedule has changed since `mode` was read: saving would overwrite that change, so "Save" waits. */
+  outdated?: boolean;
   onSaved: (schedule: ScheduleView) => void;
   onCancel: () => void;
 }) {
@@ -249,7 +252,7 @@ export function ScheduleForm({
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (saving) return;
+    if (saving || outdated) return;
     if (consentMissing) {
       consentRef.current?.focus();
       return;
@@ -459,7 +462,7 @@ export function ScheduleForm({
         <Button
           type="submit"
           className="aria-disabled:opacity-50"
-          disabled={saving}
+          disabled={saving || outdated}
           aria-disabled={consentMissing || undefined}
           aria-describedby={consentMissing ? consentHintId : undefined}
         >

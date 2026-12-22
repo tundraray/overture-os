@@ -96,23 +96,28 @@ export type AttemptSummary = {
   check: CheckLine | null;
 };
 
+/** Why a round ended before its limit of attempts. */
+type EarlyEnd = Extract<
+  RoundEnd,
+  'nothing_to_improve' | 'budget' | 'low_coverage'
+>;
+
 /** How many attempts an ended round made, and why fewer than its limit. */
 export type RoundCount =
   | {
       kind: 'count';
       attempts: number;
       limit: number;
-      reason: 'nothing_to_improve' | 'budget' | null;
+      reason: EarlyEnd | null;
     }
   /** The round ended before its first attempt. */
-  | { kind: 'no_attempt'; reason: 'nothing_to_improve' | 'budget' };
+  | { kind: 'no_attempt'; reason: EarlyEnd };
 
 /** The line of a training's card in the feed at the round's end. */
 export type RoundLine =
   | { kind: 'recommended'; attempts: number[] }
   | { kind: 'none_better'; baseVersion: number }
-  | { kind: 'nothing_to_improve' }
-  | { kind: 'budget' };
+  | { kind: EarlyEnd };
 
 export type RoundSummary = {
   /** The attempt of the result's main button: balanced, else quality, else cost recommendation; `null` — none. */
@@ -234,10 +239,11 @@ function failedLine(
 ): CheckLine {
   switch (failure) {
     case 'critical_error': {
-      // The task is named by its pair's position: the first answer with a critical error or without a result.
+      // The task is named by its pair's position: the first answer with a critical error, or without a result while
+      // the base has one — a pair without both results is not assessed.
       const index = attempt.pairs.findIndex(
-        ({ attempt: answer }) =>
-          answer?.kind === 'no_result' ||
+        ({ base, attempt: answer }) =>
+          (answer?.kind === 'no_result' && base?.kind !== 'no_result') ||
           (answer?.kind === 'assessed' && answer.critical.length > 0),
       );
       const answer = attempt.pairs[index]?.attempt;
@@ -288,8 +294,8 @@ export function roundLine(
     };
   if (round.attempts > 0)
     return { kind: 'none_better', baseVersion: round.baseVersion };
-  return round.roundEnd === 'budget'
-    ? { kind: 'budget' }
+  return round.roundEnd === 'budget' || round.roundEnd === 'low_coverage'
+    ? { kind: round.roundEnd }
     : { kind: 'nothing_to_improve' };
 }
 
@@ -402,10 +408,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
     ({ activatedAt }) => activatedAt !== null,
   );
   const roundEnd = view.roundEnd === 'stopped' ? null : view.roundEnd;
-  const reason =
-    roundEnd === 'nothing_to_improve' || roundEnd === 'budget'
-      ? roundEnd
-      : null;
+  const reason = roundEnd === 'attempt_limit' ? null : roundEnd;
 
   return {
     main,

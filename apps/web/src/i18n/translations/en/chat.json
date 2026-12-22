@@ -103,7 +103,8 @@
       "recommendedTwo": "Attempts {k} and {m} recommended",
       "recommendedThree": "Attempts {k}, {m} and {l} recommended",
       "noneBetter": "Nothing beat version {b}",
-      "budget": "The budget did not cover an attempt"
+      "budget": "The budget did not cover an attempt",
+      "lowCoverage": "Fewer than three past tasks could be replayed"
     }
   },
   "testRun": {

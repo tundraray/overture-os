@@ -112,19 +112,18 @@ export class TrainingService {
         running: null,
         lastFinished: null,
       };
-    const [running, last] = await Promise.all([
-      this.trainings.running(target.agentId),
+    const [unfinished, last] = await Promise.all([
+      this.trainings.unfinishedOf(target.agentId),
       this.trainings.latestFinished(target.agentId),
     ]);
+    const running = unfinished.find((row) => row.description === null);
     return {
       canTrain: true,
       selfLearning: target.selfLearning,
       capUsd,
       attemptLimit,
       running:
-        running === undefined || running.description !== null
-          ? null
-          : await this.runningOf(running, actor.id),
+        running === undefined ? null : await this.runningOf(running, actor.id),
       lastFinished:
         last === undefined ? null : await this.finishedOf(last, actor.id),
     };
@@ -635,9 +634,10 @@ export class TrainingService {
   ): Promise<{ target: TrainingTarget; running: TrainingRow | undefined }> {
     const target = await this.allowedTarget(actor, recordId);
     // Before the flag: the agent of a running test run has it off (design-test-run.md, DC-6).
-    const running = await this.trainings.running(target.agentId);
-    if (running?.description != null) {
-      const { rootId } = await this.rootRow(running.id);
+    const unfinished = await this.trainings.unfinishedOf(target.agentId);
+    const testRun = unfinished.find((row) => row.description !== null);
+    if (testRun !== undefined) {
+      const { rootId } = await this.rootRow(testRun.id);
       throw testRunRunning(
         rootId,
         (await this.conversations.find(rootId))?.title ?? '',
@@ -646,7 +646,10 @@ export class TrainingService {
     // A default agent never learns; its flag is off by the library's rules.
     if (target.builtinKey !== null || !target.selfLearning)
       throw httpError('SELF_LEARNING_OFF');
-    return { target, running };
+    return {
+      target,
+      running: unfinished.find((row) => row.description === null),
+    };
   }
 
   /** The closing reason of `row` with its trainer's status read (KD-1). */

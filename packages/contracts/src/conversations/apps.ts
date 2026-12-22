@@ -373,42 +373,11 @@ export type AppCollectionQuery = z.infer<typeof AppCollectionQuerySchema>;
 export const AppStoreBodySchema = z.strictObject({ data: AppStoreDataSchema });
 export type AppStoreBody = z.infer<typeof AppStoreBodySchema>;
 
-/**
- * The address parameters of an app's call (`GET /api/apps/:appId/tools/:tool`, `.../code/:functionName`): a string
- * goes as it is, any other value as its JSON text; an absent value is left out.
- */
-export function encodeAppCallParams(
-  args: Record<string, unknown>,
-): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(args)) {
-    if (value === undefined) continue;
-    params.set(name, typeof value === 'string' ? value : JSON.stringify(value));
-  }
-  return params;
-}
-
-/**
- * The arguments of an app's call read from its address parameters: a value that reads as JSON is parsed, any other
- * stays a string; a repeated parameter takes its last value.
- */
-export function decodeAppCallParams(
-  params: URLSearchParams,
-): Record<string, unknown> {
-  const args: Record<string, unknown> = {};
-  params.forEach((value, name) => {
-    args[name] = parsedOrText(value);
-  });
-  return args;
-}
-
-function parsedOrText(value: string): unknown {
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return value;
-  }
-}
+/** The body of `POST /api/apps/:appId/tools/:tool` and `.../code/:functionName`: the arguments of the call. */
+export const AppCallBodySchema = z.strictObject({
+  args: z.record(z.string(), z.unknown()),
+});
+export type AppCallBody = z.infer<typeof AppCallBodySchema>;
 
 /**
  * Body of the 409 MCP_APP_REFUSED of an app's route: why the rights refused the MCP call and which call it was,
@@ -446,7 +415,7 @@ export const AppConsentStateSchema = z.object({
 });
 export type AppConsentState = z.infer<typeof AppConsentStateSchema>;
 
-/** The answer of `GET /api/apps/:appId/code/:functionName`: what the function returned, `null` when nothing. */
+/** The answer of `POST /api/apps/:appId/code/:functionName`: what the function returned, `null` when nothing. */
 export const AppFunctionResultSchema = z.object({ value: z.unknown() });
 export type AppFunctionResult = z.infer<typeof AppFunctionResultSchema>;
 

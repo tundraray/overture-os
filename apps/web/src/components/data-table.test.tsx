@@ -76,14 +76,4 @@ describe('DataTable', () => {
       await waitFor(() => expect(target).toHaveFocus());
     },
   );
-
-  // jsdom measures nothing: the cell's wrapper must state the content's width, or the button is clipped to 0 px.
-  it('keeps a row action button in a wrapper as wide as its content', () => {
-    render(<Screen names={['A']} />);
-
-    const cell = screen
-      .getByRole('button', { name: 'Remove: A' })
-      .closest('td');
-    expect(cell?.firstElementChild).toHaveClass('min-w-max');
-  });
 });

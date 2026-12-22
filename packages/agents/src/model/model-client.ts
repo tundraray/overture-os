@@ -473,10 +473,6 @@ function withResolvedFiles(
   });
 }
 
-/**
- * The usage of a request that did not finish: the provider reports usage only when the stream finishes,
- * so the row is an estimate — the whole request as uncached input, the streamed text as output.
- */
 /** Why a text is not JSON, as the parser says; `null` when it is. */
 function jsonErrorOf(text: string): string | null {
   try {
@@ -487,6 +483,11 @@ function jsonErrorOf(text: string): string | null {
   }
 }
 
+/**
+ * The usage of a request that did not finish: the provider reports usage only when the stream finishes,
+ * so the row is an estimate — the whole request as uncached input, everything the model streamed
+ * (text, reasoning and tool calls' arguments) as output.
+ */
 function estimatedUsage(sentBytes: number, streamedBytes: number): CallUsage {
   return {
     inputTokens: tokensOfBytes(sentBytes),
@@ -546,11 +547,11 @@ function withEstimatedCounts(
  * without a text part is — also when a cancel arrived at the same moment.
  */
 function isBilled(cut: {
-  readonly streamedBytes: number;
+  readonly answerBegan: boolean;
   readonly aborted: boolean;
   readonly providerError: ProviderError | null;
 }): boolean {
-  return cut.streamedBytes > 0 || (cut.aborted && cut.providerError === null);
+  return cut.answerBegan || (cut.aborted && cut.providerError === null);
 }
 
 /**
@@ -866,22 +867,26 @@ export class ModelClient {
     const { connection } = sent.call;
     sent.signal.throwIfAborted();
     const startedAt = this.clock.now().getTime();
+    let answerBegan = false;
     let streamedBytes = 0;
     let generation: AgentTurnGeneration;
     try {
       generation = await this.turnClient.streamTurn(sent.call, {
         signal: sent.signal,
-        // Only the answer's text counts as a begun answer; reasoning parts do not (KD-5).
+        // Only the answer's text counts as a begun answer; reasoning and arguments only add to the estimate.
         onText: (text) => {
+          answerBegan = true;
           streamedBytes += utf8Bytes(text);
           sent.onText(text);
         },
-        ...(sent.onReasoning === undefined
-          ? {}
-          : { onReasoning: sent.onReasoning }),
-        ...(sent.onToolArgs === undefined
-          ? {}
-          : { onToolArgs: sent.onToolArgs }),
+        onReasoning: (text) => {
+          streamedBytes += utf8Bytes(text);
+          sent.onReasoning?.(text);
+        },
+        onToolArgs: (part) => {
+          streamedBytes += utf8Bytes(part.text);
+          sent.onToolArgs?.(part);
+        },
       });
     } catch (thrown) {
       const streamed = thrown instanceof ProviderStreamError ? thrown : null;
@@ -901,7 +906,7 @@ export class ModelClient {
       const { aborted } = sent.signal;
       const usage =
         reported ??
-        (isBilled({ streamedBytes, aborted, providerError })
+        (isBilled({ answerBegan, aborted, providerError })
           ? estimatedUsage(sentBytes, streamedBytes)
           : null);
       if (usage !== null) {

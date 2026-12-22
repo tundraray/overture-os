@@ -1,32 +1,37 @@
 import { nextAttempt, type PastCandidate, pickPastTasks } from './round-rules';
 
-// Catches: an attempt started over the limit or over the window's rest.
+// Catches: an attempt started over the limit, over the window's rest or on fewer tasks than its check needs.
 describe('nextAttempt', () => {
   it.each([
     [
       'limit 3 reached -> the round ends',
-      { attempts: 3, remainingUsd: 9, lastAttemptUsd: 0.1 },
+      { usableTasks: 3, attempts: 3, remainingUsd: 9, lastAttemptUsd: 0.1 },
       { kind: 'end', reason: 'attempt_limit' },
     ],
     [
       'the first attempt cost $0.80, $0.60 left -> the round ends',
-      { attempts: 1, remainingUsd: 0.6, lastAttemptUsd: 0.8 },
+      { usableTasks: 3, attempts: 1, remainingUsd: 0.6, lastAttemptUsd: 0.8 },
       { kind: 'end', reason: 'budget' },
     ],
     [
       'the base replays cost $0.50, $0.40 left -> no first attempt',
-      { attempts: 0, remainingUsd: 0.4, lastAttemptUsd: null },
+      { usableTasks: 3, attempts: 0, remainingUsd: 0.4, lastAttemptUsd: null },
       { kind: 'end', reason: 'budget' },
     ],
     [
       'the rest equals the last spend -> the next attempt',
-      { attempts: 1, remainingUsd: 0.8, lastAttemptUsd: 0.8 },
+      { usableTasks: 3, attempts: 1, remainingUsd: 0.8, lastAttemptUsd: 0.8 },
       { kind: 'attempt' },
     ],
     [
       'enough left for the first attempt',
-      { attempts: 0, remainingUsd: 0.5, lastAttemptUsd: null },
+      { usableTasks: 3, attempts: 0, remainingUsd: 0.5, lastAttemptUsd: null },
       { kind: 'attempt' },
+    ],
+    [
+      'two usable tasks of three -> no attempt, whatever is left',
+      { usableTasks: 2, attempts: 0, remainingUsd: 9, lastAttemptUsd: null },
+      { kind: 'end', reason: 'low_coverage' },
     ],
   ])('%s', (_, facts, expected) => {
     expect(

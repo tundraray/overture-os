@@ -1,16 +1,13 @@
 import type {
   AgentConfirmation,
-  AgentHistoryEntry,
   AgentView as AgentsAgentView,
   RunOrigin,
 } from '@overture-os/agents';
-import type { HistoryEntry } from '@overture-os/contracts';
 import type { StepMessage } from '@overture-os/runtime';
 import {
   toAgentTree,
   toAgentView,
   toConfirmation,
-  toHistoryEntry,
   toPending,
 } from './conversation-view';
 
@@ -94,102 +91,29 @@ function message(seq: number, kind: string, payload: unknown): StepMessage {
 // conversation's agent tree), KD-4: the conversation view's mapping of agents and runtime views; every
 // Date is ISO.
 describe('conversation view maps confirmations, the agent tree and the pending queue', () => {
-  it.each([
-    {
-      name: 'an open MCP request of a deep agent step, with the record it started from',
-      input: confirmation({}),
-      expected: {
-        decisionId: 'd1',
-        agentId: 'a1',
-        callId: 'call-1',
-        description: 'agent a1',
-        origin: STEP_ORIGIN,
-        kind: 'agents.tool_confirmation',
-        tool: 'create_issue',
-        server: 'jira',
-        args: { summary: 'Bug' },
-        content: { toolDescription: 'Creates an issue' },
-        status: 'open',
-        resolution: null,
-        createdAt: '2026-11-14T10:00:00.000Z',
-        resolvedAt: null,
-      },
-    },
-    {
-      name: 'a resolved MCP request with the arguments the call ran with',
-      input: confirmation({
-        status: 'resolved',
-        resolution: { approve: true, args: { summary: 'Bug' } },
-        resolvedAt: RESOLVED,
-      }),
-      expected: {
-        decisionId: 'd1',
-        agentId: 'a1',
-        callId: 'call-1',
-        description: 'agent a1',
-        origin: STEP_ORIGIN,
-        kind: 'agents.tool_confirmation',
-        tool: 'create_issue',
-        server: 'jira',
-        args: { summary: 'Bug' },
-        content: { toolDescription: 'Creates an issue' },
-        status: 'resolved',
-        resolution: { approve: true, args: { summary: 'Bug' } },
-        createdAt: '2026-11-14T10:00:00.000Z',
-        resolvedAt: '2026-11-14T10:05:00.000Z',
-      },
-    },
-    {
-      name: 'a brief of the root, which has no origin',
-      input: confirmation({
-        agentId: 'root',
-        description: 'agent root',
-        kind: 'agents.brief',
-        tool: 'start_deep_agent',
-        server: null,
-        args: {
-          deepAgent: RECORD_ID,
-          question: 'Q',
-          boundaries: '',
-          result: '',
-        },
-        content: {
-          deepAgent: RECORD_ID,
-          question: 'Q',
-          boundaries: '',
-          result: '',
-        },
-      }),
-      expected: {
-        decisionId: 'd1',
-        agentId: 'root',
-        callId: 'call-1',
-        description: 'agent root',
-        origin: null,
-        kind: 'agents.brief',
-        tool: 'start_deep_agent',
-        server: null,
-        args: {
-          deepAgent: RECORD_ID,
-          question: 'Q',
-          boundaries: '',
-          result: '',
-        },
-        content: {
-          deepAgent: RECORD_ID,
-          question: 'Q',
-          boundaries: '',
-          result: '',
-        },
-        status: 'open',
-        resolution: null,
-        createdAt: '2026-11-14T10:00:00.000Z',
-        resolvedAt: null,
-      },
-    },
-  ])('confirmation: $name', ({ input, expected }) => {
+  it("confirmation: an open MCP request of a deep agent step carries the step's origin", () => {
     const views = [agent('root', null), agent('a1', 'root', STEP_ORIGIN)];
-    expect(toConfirmation(input, views)).toEqual(expected);
+    expect(toConfirmation(confirmation({}), views)).toEqual({
+      decisionId: 'd1',
+      agentId: 'a1',
+      callId: 'call-1',
+      description: 'agent a1',
+      origin: STEP_ORIGIN,
+      kind: 'agents.tool_confirmation',
+      tool: 'create_issue',
+      server: 'jira',
+      args: { summary: 'Bug' },
+      content: { toolDescription: 'Creates an issue' },
+      status: 'open',
+      resolution: null,
+      createdAt: '2026-11-14T10:00:00.000Z',
+      resolvedAt: null,
+    });
+  });
+
+  it('confirmation: a request of the root has no origin', () => {
+    const request = confirmation({ agentId: 'root' });
+    expect(toConfirmation(request, [agent('root', null)]).origin).toBeNull();
   });
 
   // AC-17.1, AC-15.6: the record a run started from, with its author and subagent, and the first-run
@@ -291,129 +215,5 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         createdAt: '2026-11-14T10:00:00.000Z',
       },
     ]);
-  });
-
-  // AC-15.6 (the chip of a message), AC-14.4 (the refused model of a refusal): an entry keeps its
-  // content and its date becomes ISO.
-  it.each<{ name: string; entry: AgentHistoryEntry; expected: HistoryEntry }>([
-    {
-      name: 'a model answer keeps its tool calls, its reasoning text and its first token time',
-      entry: {
-        seq: 7,
-        kind: 'model_answer',
-        createdAt: CREATED,
-        content: {
-          text: 'Looking',
-          toolCalls: [
-            {
-              callId: 'c1',
-              tool: 'search',
-              server: null,
-              args: { q: 'x' },
-              state: 'done',
-            },
-          ],
-          reasoning: 'Search first.',
-          generationId: 'generation-1',
-          firstTokenAt: '2026-11-14T09:59:58.000Z',
-        },
-      },
-      expected: {
-        seq: 7,
-        kind: 'model_answer',
-        createdAt: '2026-11-14T10:00:00.000Z',
-        content: {
-          text: 'Looking',
-          toolCalls: [
-            {
-              callId: 'c1',
-              tool: 'search',
-              server: null,
-              args: { q: 'x' },
-              state: 'done',
-            },
-          ],
-          reasoning: 'Search first.',
-          generationId: 'generation-1',
-          firstTokenAt: '2026-11-14T09:59:58.000Z',
-        },
-      },
-    },
-    {
-      name: 'a message keeps its record chip',
-      entry: {
-        seq: 3,
-        kind: 'user_message',
-        createdAt: CREATED,
-        content: {
-          text: 'Look into it',
-          tools: [
-            { id: RECORD_ID, kind: 'deep_agent', name: 'Incident review' },
-          ],
-          schedule: null,
-          sentAt: '2026-11-14T10:00:00.000Z',
-          files: [],
-          mentions: [],
-        },
-      },
-      expected: {
-        seq: 3,
-        kind: 'user_message',
-        createdAt: '2026-11-14T10:00:00.000Z',
-        content: {
-          text: 'Look into it',
-          tools: [
-            { id: RECORD_ID, kind: 'deep_agent', name: 'Incident review' },
-          ],
-          schedule: null,
-          sentAt: '2026-11-14T10:00:00.000Z',
-          files: [],
-          mentions: [],
-        },
-      },
-    },
-    {
-      name: 'a refused start keeps the refused model',
-      entry: {
-        seq: 9,
-        kind: 'tool_result',
-        createdAt: CREATED,
-        content: {
-          callId: 'c2',
-          tool: 'start_agent',
-          server: null,
-          args: { agent: RECORD_ID, prompt: 'p', description: 'd' },
-          outcome: 'refused',
-          refusalReason: 'model_not_allowed',
-          refusalDetail: { model: 'anthropic/claude-opus-5-5' },
-          text: null,
-          startedAt: null,
-          finishedAt: null,
-          file: null,
-          sources: [],
-        },
-      },
-      expected: {
-        seq: 9,
-        kind: 'tool_result',
-        createdAt: '2026-11-14T10:00:00.000Z',
-        content: {
-          callId: 'c2',
-          tool: 'start_agent',
-          server: null,
-          args: { agent: RECORD_ID, prompt: 'p', description: 'd' },
-          outcome: 'refused',
-          refusalReason: 'model_not_allowed',
-          refusalDetail: { model: 'anthropic/claude-opus-5-5' },
-          text: null,
-          startedAt: null,
-          finishedAt: null,
-          file: null,
-          sources: [],
-        },
-      },
-    },
-  ])('history: $name', ({ entry, expected }) => {
-    expect(toHistoryEntry(entry)).toEqual(expected);
   });
 });

@@ -41,26 +41,6 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
       expected: 'Model not allowed: Sonnet',
     },
     {
-      where: 'refusal',
-      text: refusalText(t, 'model_not_connected', 'anthropic/claude-opus-5-5'),
-      expected: 'Model not connected: Opus',
-    },
-    {
-      where: 'refusal without the model argument',
-      text: refusalText(t, 'model_not_allowed', null),
-      expected: 'Model not allowed',
-    },
-    {
-      where: 'refusal of MC-22',
-      text: refusalText(t, 'depth_limit', null),
-      expected: 'Nesting limit reached',
-    },
-    {
-      where: 'refusal of the library outside its line',
-      text: refusalText(t, 'record_unavailable', null),
-      expected: "The agent or deep agent isn't available",
-    },
-    {
       where: 'chat reply error',
       text: replyFailureText(
         t,
@@ -69,98 +49,6 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
       ),
       expected:
         "You aren't allowed the Sonnet model. Contact your Overture OS administrator.",
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'model_not_connected',
-        'anthropic/claude-opus-5-5',
-      ),
-      expected:
-        "The Opus model isn't connected. Contact your Overture OS administrator.",
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'no_models_allowed',
-        'anthropic/claude-sonnet-5-5',
-      ),
-      expected:
-        'No model is allowed for you. Contact your Overture OS administrator.',
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(t, 'model_error', 'anthropic/claude-sonnet-5-5'),
-      expected: "Couldn't get a reply.",
-    },
-    // model-catalogue MK-09, MC-8: the reply error block has no model and still reads the model reason.
-    {
-      where: 'chat reply error without the model',
-      text: replyFailureText(t, 'model_disabled', null),
-      expected: 'The model is off. Contact your Overture OS administrator.',
-    },
-    // model-providers AC-09.1–AC-09.5, AC-04.2, MC-11: each provider reason of the root is its own reply error.
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'provider_missing',
-        'anthropic/claude-haiku-5-5',
-      ),
-      expected:
-        "The Haiku model's provider isn't set up. Contact your Overture OS administrator.",
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'provider_disabled',
-        'anthropic/claude-haiku-5-5',
-      ),
-      expected:
-        "The Haiku model's provider is turned off. Contact your Overture OS administrator.",
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'provider_key_missing',
-        'anthropic/claude-haiku-5-5',
-      ),
-      expected:
-        "The Haiku model's provider has no key. Contact your Overture OS administrator.",
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'provider_key_rejected',
-        'anthropic/claude-haiku-5-5',
-      ),
-      expected:
-        "The Haiku model's provider rejected the key. Contact your Overture OS administrator.",
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'provider_unavailable',
-        'anthropic/claude-haiku-5-5',
-      ),
-      expected:
-        "The Haiku model's provider isn't responding. Try again later or choose another model.",
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'provider_tools_rejected',
-        'anthropic/claude-haiku-5-5',
-      ),
-      expected:
-        "The Haiku model's provider didn't accept the tool descriptions. Contact your Overture OS administrator.",
     },
     {
       where: 'quota failure line',

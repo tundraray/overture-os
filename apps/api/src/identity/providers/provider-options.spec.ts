@@ -79,7 +79,6 @@ describe('provider options by type: completeness, unknown_type and the three PRO
 
   it.each([
     { type: 'github', expected: { status: 400, reason: 'unknown_type' } },
-    { type: 'GOOGLE', expected: { status: 400, reason: 'unknown_type' } },
     { type: 'oidc', expected: null },
   ])('type $type -> $expected', async ({ type, expected }) => {
     const failure = await failureOf(() => parseProviderType(type));

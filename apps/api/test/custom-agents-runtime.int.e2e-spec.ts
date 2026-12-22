@@ -55,7 +55,7 @@
 //   - AC-19.1 (the one-time erase migration, UC-12): a destructive one-shot that a PoC runs once; the repo's migration test has no data-bearing
 //       row and building a partial-migration harness costs more than the single run it would guard. It is checked once by hand on a copy of the
 //       dev database before release (conversations, tasks, sessions gone; users, roles, grants, the monthly token ledger, library records
-//       unchanged). If the owner wants it automated, it is one more row of `packages/db/test/migrations.e2e-spec.ts` - an escalation, not spent here.
+//       unchanged).
 //   - AC-15.5, AC-15.7 (which of two same-named records the model picks) and AC-18.3 second half (the chat answers a request to share with text
 //       and the "Share" button): a judgement of the chat record's prompt, the manual run of the PRD's Success Criteria.
 //   - UC-N1 (a hundred visible records, NFR-04): an on-demand script like `test/verify/*.verify.ts`, not the suite.

@@ -1,7 +1,7 @@
 // create-and-test / test-run and trainer-dialog - API integration (real AppModule + real Postgres + MCP fixture process, workers on,
 //   scripted model)
-// Design Docs: docs/features/create-and-test/design-test-run.md (TR-1 – TR-5: the write barrier, rights, one fix, the main path, the
-//   cap) and design-trainer-dialog.md, Test Strategy UC-1, UC-3, UC-6, UC-7 (UC-2 is folded into TR-1).
+// Design Docs: docs/features/create-and-test/design-test-run.md (TR-1 – TR-4: the write barrier, rights, one fix, the main
+//   path) and design-trainer-dialog.md, Test Strategy UC-1, UC-3, UC-6, UC-7 (UC-2 is folded into TR-1).
 //
 // Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice'] })`, booted again over the same database and the same
 //   scripted model for the restart (the last case). Every run starts from a chat (`start_trainer`, the chat scripted by its name) and goes through a plan:
@@ -97,9 +97,6 @@ const AGENT_DESCRIPTION = 'Sorts orders out by the user description.';
 
 /** 120 000 output tokens: 0,06 USD at the test prices. */
 const COSTLY = { inputTokens: 10, outputTokens: 120_000 };
-/** 220 000 output tokens: 0,11 USD, past a cap of 0,1 USD. */
-const PAST_CAP = { inputTokens: 10, outputTokens: 220_000 };
-
 /** The prompts of a created agent: its version 1 and the trainer's fix. */
 interface Prompts {
   readonly base: string;
@@ -1048,52 +1045,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         (await listLibrary(harness.app, anya)).map((one) => one.id),
       ).toContain(withAgent.agent?.id);
       lateHeld.open();
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // test-run UC-2 (AC-07.1), the cap half; its restart is UC-6.
-  // Catches: a model call after the cap; a verdict written after it or a version switched on by it.
-  it(
-    'TR-5: the cap ends the run in the fix round -> no call after it, round 1 judged, the fix not run, version 1 active',
-    async () => {
-      const anya = await user(ownTrainers);
-      const prompts = promptsOf('cap');
-      const description = `The agent looks for duplicates ${prompts.base}.`;
-      const task = `Find the duplicates ${prompts.base}`;
-      const name = recordName('Duplicates');
-      harness.model.script({ task: description }, [
-        ...dialog(name, [task]),
-        { calls: [createAgentCall(name, prompts)] },
-        { calls: [proposeCall(prompts)], usage: PAST_CAP },
-      ]);
-      const runs = scriptTest(task, prompts, { base: { text: FAIL } });
-      const sentBefore = sentTools();
-      const testRunId = await startedUnderCap(anya, description, 0.1);
-      await confirmPlan(anya, testRunId);
-      const capped = await untilStatus(anya, testRunId, 'stopped');
-
-      expect(capped).toMatchObject({ phase: 'ended' });
-      expect(capped.cappedAt).not.toBeNull();
-      expect(capped.spentUsd).toBeGreaterThanOrEqual(0.1);
-      expect(capped.tests[0]?.rounds[0]?.verdict).toBe('failed');
-      expect(capped.tests[0]?.rounds[1]?.verdict ?? 'unchecked').toBe(
-        'unchecked',
-      );
-      expect(
-        runs.calls.filter((recorded) =>
-          recorded.instructions.includes(prompts.proposed),
-        ),
-      ).toEqual([]);
-      expect(sentTools().slice(sentBefore.length)).toEqual([]);
-      expect(
-        (await getRecord(harness.app, anya, capped.agent?.id ?? '')).version,
-      ).toBe(1);
-      // The cap stops the trainer, not the chat that started it
-      expect(
-        (await chatApi(harness.app, anya).history(threadOf(testRunId))).chat
-          .status,
-      ).not.toBe('failed');
     },
     TEST_TIMEOUT_MS,
   );

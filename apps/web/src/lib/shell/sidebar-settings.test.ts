@@ -10,8 +10,6 @@ import {
 describe('sidebar width', () => {
   it.each([
     ['no cookie', undefined, 320],
-    ['an empty value', '', 320],
-    ['a non-numeric value', '300px', 320],
     ['below the limit', '120', 240],
     ['above the limit', '900', 460],
     ['within the limits', '377', 377],

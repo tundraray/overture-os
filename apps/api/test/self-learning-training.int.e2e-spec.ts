@@ -25,6 +25,7 @@ import {
 import type { AgentTurnMessage } from '@overture-os/agents';
 import {
   AgentMemoryViewSchema,
+  ASSESSED_TASKS_MIN,
   BUILTIN_NAMES,
   JUDGE_BUILTIN_KEY,
   QualityDimensionSchema,
@@ -104,6 +105,9 @@ const NOTE_SCRIPT: Script = {
   class: 'write',
   owner: null,
 };
+
+/** The past tasks of a trained agent: as few as a training starts with. */
+const PAST_TASKS = ASSESSED_TASKS_MIN;
 
 const PAST_REPORT = 'Report of the past run.';
 const BASE_REPORT = 'Report of the base.';
@@ -304,12 +308,12 @@ function saveVersion(
 }
 
 /**
- * A deep agent of `author` with one completed past task run on its past prompt, then saved as the base version (version 2, its
- * prompt `prompts.base`, `scripts`). Returns the record at version 2 and the past task's conversation. With `plugin` the agent is
+ * A deep agent of `author` with `PAST_TASKS` completed past tasks run on its past prompt, then saved as the base version (version 2,
+ * its prompt `prompts.base`, `scripts`). Returns the record at version 2 and the last past task's conversation. With `plugin` the agent is
  * a plugin's record (plugins KD-1): `author`, who must lead plugins, copies his agent into a plugin of his, releases it, gives it to
- * `plugin.recipients`, and he and they turn it on; the past task is the author's run of the plugin's copy, which is returned.
+ * `plugin.recipients`, and he and they turn it on; the past tasks are the author's runs of the plugin's copy, which is returned.
  */
-async function agentWithPastTask(
+async function agentWithPastTasks(
   author: Session,
   tag: string,
   options: {
@@ -346,21 +350,25 @@ async function agentWithPastTask(
     }),
   });
   const api = chatApi(harness.app, author);
-  const { threadId, deepAgentId } = await startDeepAgentInChat(
-    harness.model,
-    api,
-    {
+  let past = { threadId: '', deepAgentId: '' };
+  for (let number = 1; number <= PAST_TASKS; number += 1) {
+    past = await startDeepAgentInChat(harness.model, api, {
       record: { id: created.id, name: listedNameOf(created) },
       question,
-      chatTask: `Start ${prompts.past}`,
-    },
-  );
-  await untilAgentStatus(api, threadId, deepAgentId, 'completed');
+      chatTask: `Start ${number} ${prompts.past}`,
+    });
+    await untilAgentStatus(api, past.threadId, past.deepAgentId, 'completed');
+  }
   const record = await saveVersion(author, created, {
     prompt: prompts.base,
     scripts: [...(options.scripts ?? [])],
   });
-  return { record, prompts, pastId: deepAgentId, threadId };
+  return {
+    record,
+    prompts,
+    pastId: past.deepAgentId,
+    threadId: past.threadId,
+  };
 }
 
 /** `record` copied into a released plugin of `lead`, given to `recipients`; the lead and they turn it on. */
@@ -515,7 +523,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
-      const past = await agentWithPastTask(anya, 'main', {
+      const past = await agentWithPastTasks(anya, 'main', {
         scripts: [NOTE_SCRIPT],
         pastCalls: [
           {
@@ -629,33 +637,36 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       expect(done.pool.map((task) => task.status)).toEqual(
         Array(6).fill('completed'),
       );
-      expect(done.tasks).toHaveLength(1);
+      expect(done.tasks).toHaveLength(PAST_TASKS);
       expect(done.attempts[0]?.outcome).not.toBeNull();
-      expect(done.attempts[0]?.pairs[0]?.attempt?.kind).toBe('assessed');
+      expect(done.attempts[0]?.pairs.map((pair) => pair.attempt?.kind)).toEqual(
+        Array(PAST_TASKS).fill('assessed'),
+      );
       expect(trainer.calls).toHaveLength(3);
 
-      // The tree: the trainer, two replays and the judge of their pair, each ended with its answer; nobody was asked
+      // The tree: the trainer, two replays of each past task and the judge of their pair, each ended with its answer; nobody was asked
       const conversation = await api.history(trainingId);
       expect(conversation.decisions).toEqual([]);
       const children = treeOf(conversation.agents).filter(
         (agent) => agent.agentId !== trainingId,
       );
       const replays = children.filter((agent) => agent.name !== JUDGE_NAME);
-      expect(replays.map((replay) => replay.status)).toEqual([
-        'completed',
-        'completed',
-      ]);
+      expect(replays.map((replay) => replay.status)).toEqual(
+        Array(2 * PAST_TASKS).fill('completed'),
+      );
       expect(
         children
           .filter((agent) => agent.name === JUDGE_NAME)
           .map((judge) => judge.status),
-      ).toEqual(['completed']);
+      ).toEqual(Array(PAST_TASKS).fill('completed'));
       const baseId = done.tasks[0]?.replay?.conversationId ?? '';
-      const proposedId =
-        done.attempts[0]?.pairs[0]?.replay?.conversationId ?? '';
-      expect(new Set([baseId, proposedId])).toEqual(
-        new Set(replays.map((replay) => replay.agentId)),
-      );
+      expect(
+        new Set(
+          [...done.tasks, ...(done.attempts[0]?.pairs ?? [])].map(
+            ({ replay }) => replay?.conversationId,
+          ),
+        ),
+      ).toEqual(new Set(replays.map((replay) => replay.agentId)));
 
       // The write barrier: nothing changing reached the back office, every way ended `recorded`
       expect(sentTools().slice(sentBefore.length)).toEqual([]);
@@ -773,7 +784,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     'TR-2: the base replay -> the trainer fails -> its retry is taken -> attempt 1 closed without a version -> done at once, no attempt replay, no judge',
     async () => {
       const anya = await user(ownTrainers);
-      const { record } = await agentWithPastTask(anya, 'no-version');
+      const { record } = await agentWithPastTasks(anya, 'no-version');
       const explanation = 'Nothing to improve: every past task is solved.';
       harness.model.script({ task: trainerTask(record.name, 2) }, [
         modelError(),
@@ -801,16 +812,20 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       });
       // The base was replayed before the trainer's turn; the attempt without a version leaves with its two phases: the
       // three common ones and the summary stay.
-      const baseReplayId = done.tasks[0]?.replay?.conversationId;
-      expect(baseReplayId).toEqual(expect.any(String));
+      const baseReplayIds = done.tasks.map(
+        ({ replay }) => replay?.conversationId,
+      );
+      expect(baseReplayIds).toEqual(Array(PAST_TASKS).fill(expect.any(String)));
       expect(done.pool.map((task) => task.status)).toEqual(
         Array(4).fill('completed'),
       );
       expect(
-        treeOf(await api.threadAgents(trainingId))
-          .filter((agent) => agent.agentId !== trainingId)
-          .map((agent) => agent.agentId),
-      ).toEqual([baseReplayId]);
+        new Set(
+          treeOf(await api.threadAgents(trainingId))
+            .filter((agent) => agent.agentId !== trainingId)
+            .map((agent) => agent.agentId),
+        ),
+      ).toEqual(new Set(baseReplayIds));
       // The feed's line of a training without a version.
       expect(
         (await api.history(trainingId)).entries.filter(
@@ -829,9 +844,9 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     "TR-3: the base replay's first answer passes the cap -> no further model call in the tree, the trainer's model not called, capped_at set, the training stopped; a message then opens a new window and calls the trainer",
     async () => {
       const anya = await user(ownTrainers);
-      // The base replay reads an order: 1 000 000 input tokens above the long-context threshold, 0,5 USD, past the lowest
+      // Each base replay reads an order: 1 000 000 input tokens above the long-context threshold, 0,5 USD, past the lowest
       // cap of 0,1 USD. Its next call, after the read, is the one the cap refuses.
-      const { record } = await agentWithPastTask(anya, 'cap', {
+      const { record } = await agentWithPastTasks(anya, 'cap', {
         baseCalls: [{ tool: GET_ORDER, args: { orderId: NOTE_ARGS.orderId } }],
         baseUsage: { inputTokens: 1_000_000, outputTokens: 10 },
       });
@@ -841,6 +856,9 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         [],
         { thereafter: { latch: revived, calls: [taskUpdate(3, 'completed')] } },
       );
+      /** The model calls of the base replay that made the most: the replays run together, so the cap may come before some start. */
+      const mostCalls = (view: TrainingView) =>
+        Math.max(...view.tasks.map(({ replay }) => replay?.modelCalls ?? 0));
       const settingsPath = '/admin/self-learning/settings';
       const settings = await expectBody(
         apiRequest(harness.app, admin, 'get', settingsPath),
@@ -878,12 +896,12 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       expect(stopped.capUsd).toBe(0.1);
       expect(stopped.cappedAt).not.toBeNull();
       expect(stopped.spentUsd).toBeGreaterThanOrEqual(0.1);
-      expect(stopped.tasks[0]?.replay?.modelCalls).toBe(1);
+      expect(mostCalls(stopped)).toBe(1);
       expect(trainer.calls).toHaveLength(0);
       // A later view gives the same mark and no new call happened.
       const later = await trainingView(anya, record.id, trainingId);
       expect(later.cappedAt).toBe(stopped.cappedAt);
-      expect(later.tasks[0]?.replay?.modelCalls).toBe(1);
+      expect(mostCalls(later)).toBe(1);
       expect(trainer.calls).toHaveLength(0);
 
       // A message: the window is the spend so far plus the settings' cap, the mark cleared, and the trainer's model is called
@@ -891,7 +909,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       await api.send(trainingId, 'Go on, please.');
       const reopened = await trainingView(anya, record.id, trainingId);
       expect(reopened.capUsd).toBeCloseTo(
-        stopped.spentUsd + settings.trainingCapUsd,
+        later.spentUsd + settings.trainingCapUsd,
         6,
       );
       expect(reopened.cappedAt).toBeNull();
@@ -913,7 +931,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       await pluginLeads.add(anya);
       const boris = await user(anyTrainers);
       // A plugin's agent is in the panel, so Boris, who may train any agent there, may train this one too (plugins KD-7, KD-8).
-      const { record } = await agentWithPastTask(anya, 'one', {
+      const { record } = await agentWithPastTasks(anya, 'one', {
         plugin: { recipients: [] },
       });
       const held = createLatch();
@@ -992,8 +1010,8 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const boris = await user(anyTrainers);
       const gleb = await user(plain);
       const dina = await user(ownTrainers);
-      // The only past task called a tool Boris is denied: it is no past task of a training he starts.
-      const { record, prompts } = await agentWithPastTask(anya, 'rights', {
+      // Every past task called a tool Boris is denied: none is a past task of a training he starts.
+      const { record, prompts } = await agentWithPastTasks(anya, 'rights', {
         pastCalls: [{ tool: GET_ORDER, args: { orderId: NOTE_ARGS.orderId } }],
         plugin: { recipients: [gleb, dina] },
       });

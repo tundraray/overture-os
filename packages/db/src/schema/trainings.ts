@@ -10,12 +10,11 @@ import {
   check,
   index,
   integer,
-  jsonb,
   numeric,
-  text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { externalJsonb, externalText } from './helpers';
 import { agents } from './agents';
 import { agentVersions } from './agent-versions';
 import { app } from './app';
@@ -55,16 +54,19 @@ export const trainings = app.table(
       .notNull()
       .defaultNow(),
     /** The user's goal of the latest round; null — none was given. */
-    goal: text('goal'),
+    goal: externalText('goal'),
     /** The tasks of the latest round in order with the base's replays; each round writes it anew. */
-    baseReplays: jsonb('base_replays')
+    baseReplays: externalJsonb('base_replays')
       .$type<BaseReplay[]>()
       .notNull()
       .default([]),
     /** The attempts of every round in order; only the trainer's steps and the proposal write them. */
-    attempts: jsonb('attempts').$type<Attempt[]>().notNull().default([]),
+    attempts: externalJsonb('attempts')
+      .$type<Attempt[]>()
+      .notNull()
+      .default([]),
     /** How each round ended, round k at position k − 1; null while the round has no end. */
-    roundEnds: jsonb('round_ends')
+    roundEnds: externalJsonb('round_ends')
       .$type<(RoundEnd | null)[]>()
       .notNull()
       .default([]),
@@ -74,11 +76,11 @@ export const trainings = app.table(
       onDelete: 'set null',
     }),
     /** What the chat asked the trainer for; set — the row is a test run. */
-    description: text('description'),
+    description: externalText('description'),
     /** A test run's tests, up to 5 in order; a training's list is empty. */
-    tests: jsonb('tests').$type<TestRunTest[]>().notNull().default([]),
+    tests: externalJsonb('tests').$type<TestRunTest[]>().notNull().default([]),
     /** The plan of a test run the user confirmed (design-trainer-dialog.md, KD-3); null before it. */
-    plan: jsonb('plan').$type<TestRunPlan>(),
+    plan: externalJsonb('plan').$type<TestRunPlan>(),
     /** The existing agent the user took instead of a new one (KD-5); set — the test run is over. */
     takenAgentId: uuid('taken_agent_id').references(() => agents.id, {
       onDelete: 'set null',

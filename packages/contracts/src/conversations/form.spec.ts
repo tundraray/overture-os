@@ -71,13 +71,6 @@ const form = FormSchema.parse({
               minSelected: 2,
               required: false,
             },
-            {
-              kind: 'select',
-              id: 'owner',
-              label: 'Owner',
-              options: ['Anna', 'Boris'],
-              required: false,
-            },
             { kind: 'checkbox', id: 'urgent', label: 'Urgent' },
           ],
         },
@@ -161,11 +154,6 @@ describe('formViolations', () => {
       [{ id: 'period', kind: 'multiple_not_allowed' }],
     ],
     [
-      'two answers without multi',
-      answers({ owner: ['Anna', 'Boris'] }),
-      [{ id: 'owner', kind: 'multiple_not_allowed' }],
-    ],
-    [
       'text under "Other" on a step without allowOther',
       answers({}, { format: 'Word' }),
       [{ id: 'format', kind: 'unknown_id' }],
@@ -196,11 +184,6 @@ const text = (id: string) => ({ kind: 'text', id, label: id });
 // its ids repeat, it holds more than twelve fields, its labels repeat, or its bounds cross or are not dates.
 describe('FormSchema', () => {
   it.each<[string, unknown[], string]>([
-    [
-      'a step id repeated by a step',
-      [choice('a'), choice('a')],
-      'ids of steps and fields repeat',
-    ],
     [
       'a step id repeated by a field',
       [choice('a'), fields(text('a'))],

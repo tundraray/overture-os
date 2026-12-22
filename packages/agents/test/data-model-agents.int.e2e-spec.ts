@@ -12,10 +12,8 @@
 // - The chain itself and every start path of the start table (model of the version, then the parent, then the system model,
 //   `model_not_configured`; an inherited model the owner may not use is `model_not_allowed`): one table-driven unit test, the rows of
 //   `src/start/resolve-start.spec.ts` (DC-19, DC-20 rule). This file proves only that the resolved values reach the stored conversation and the model call.
-// - The refusal wiring with exactly one `access_denied` and no child task: INT-2 / INT-3 of `apps/api/test/enterprise-access-access.int.e2e-spec.ts` and
-//   INT-1 C of `custom-agents-runtime.int.e2e-spec.ts` (this directory).
+// - The refusal wiring with exactly one `access_denied` and no child task: INT-2 / INT-3 of `apps/api/test/enterprise-access-access.int.e2e-spec.ts`.
 // - The root without a system model answers `model_not_configured`: INT-6 and INT-7 of `apps/api/test/model-providers-core.int.e2e-spec.ts`.
-// - The parent link and `start_call_id` of a child: `data-model-schema.int.e2e-spec.ts` of this directory.
 // - Pinning of a running conversation to its version: INT-1 A of `custom-agents-runtime.int.e2e-spec.ts` (this directory).
 // - The rule of `task` (a name outside the team is a temporary subagent, counted in `run_limit`): the rows of `deep/delegation-rules.spec.ts`;
 //   the wiring row below shows it in the stored conversation. A `task` call past the limit refused with `run_limit` and starting
@@ -61,17 +59,23 @@ interface Stored {
   readonly subagent: string | null;
   readonly model: string;
   readonly agentVersionId: string;
+  readonly parentId: string | null;
+  readonly startCallId: string | null;
 }
+
+const STORED_COLUMNS = {
+  name: conversations.name,
+  subagent: conversations.subagent,
+  model: conversations.model,
+  agentVersionId: conversations.agentVersionId,
+  parentId: conversations.parentId,
+  startCallId: conversations.startCallId,
+};
 
 /** The stored values of the conversations under `parentId`, by name. */
 function childrenOf(db: Database, parentId: string): Promise<Stored[]> {
   return db
-    .select({
-      name: conversations.name,
-      subagent: conversations.subagent,
-      model: conversations.model,
-      agentVersionId: conversations.agentVersionId,
-    })
+    .select(STORED_COLUMNS)
     .from(conversations)
     .where(eq(conversations.parentId, parentId))
     .orderBy(asc(conversations.name));
@@ -79,12 +83,7 @@ function childrenOf(db: Database, parentId: string): Promise<Stored[]> {
 
 async function storedOf(db: Database, id: string): Promise<Stored> {
   const [row] = await db
-    .select({
-      name: conversations.name,
-      subagent: conversations.subagent,
-      model: conversations.model,
-      agentVersionId: conversations.agentVersionId,
-    })
+    .select(STORED_COLUMNS)
     .from(conversations)
     .where(eq(conversations.id, id));
   if (row === undefined) throw new Error(`No conversation ${id}`);
@@ -102,38 +101,41 @@ async function activeVersionOf(
   return record.versionId;
 }
 
-/** Waits until the agent has started its first child and returns it. */
+/** Waits until the agent has started its first child and returns it with the id of the call that started it. */
 async function firstChildOf(
   harness: AgentsHarness,
   agentId: string,
-): Promise<string> {
-  const [call] = await waitFor(
+): Promise<{ childId: string; startCallId: string }> {
+  const calls = await waitFor(
     () => toolCallRowsOf(harness.db, agentId),
-    (calls) => calls.some((call) => call.childTaskId !== null),
+    (rows) => rows.some((row) => row.childTaskId !== null),
     `a child of agent ${agentId}`,
   );
-  const child = call?.childTaskId;
-  if (child === undefined || child === null)
-    throw new Error(`agent ${agentId} started no child`);
-  return child;
+  for (const { callId, childTaskId } of calls)
+    if (childTaskId !== null)
+      return { childId: childTaskId, startCallId: callId };
+  throw new Error(`agent ${agentId} started no child`);
 }
 
-describe('data-model / agents: a child takes its model, version and name from the right place and runs on them', () => {
+describe('data-model / agents: a child takes its model, version, name and parent link from the right place and runs on them', () => {
   // AC (DC-19): "A child's conversation whose agent has no model set gets the parent conversation's model; a root gets the system model; a root without a system
   //   model gets the refusal `model_not_configured`." (the stored-value and model-call half)
   // AC (DC-26): "A deep agent that called `task` with a name not from its team starts the general subagent under this name instead of a refusal."
+  // AC (design-schema.md DC-1, DC-2): a child names its parent conversation and the tool call that started it, a restart copies the call,
+  //   a root has neither.
   // Behavior: a chat runs on model A and starts an agent without its own model; another chat runs on the system model and starts a deep
   //   agent with model B, which runs a team member without a model, a member with model C and a call with a name outside the team -> each
   //   child conversation row stores the resolved `model`, the version it stands on, its `name` and `subagent`, and its first model call uses
   //   that stored model.
   // Catches: an agent without a model that still runs on the system default instead of the parent's model (R19 not applied on one of the
-  //   paths), a stored model different from the one the model call uses, a `task` with an unknown name that is refused, and a temporary
-  //   subagent stored under a wrong version or name.
+  //   paths), a stored model different from the one the model call uses, a `task` with an unknown name that is refused, a temporary
+  //   subagent stored under a wrong version or name, and a starter or a restart that writes the child without the starting call or with
+  //   a wrong one (the link the web and the parent report rely on).
   // @category: core-functionality
   // @dependency: AgentStepHandler, resolveStart, start_agent / start_test_deep_agent / task, ConversationsRepository, Postgres, ScriptedModel
   // @complexity: medium
   it(
-    'DC-19 / DC-26: every start path stores the version, name, subagent and the model of the chain (member, then parent, then system), a task with an unknown name starts a general subagent under that name, and the first model call uses the stored model',
+    'DC-19 / DC-26: every start path stores the parent, the starting call, the version, name, subagent and the model of the chain (member, then parent, then system), a task with an unknown name starts a general subagent under that name, a restart copies the starting call, and the first model call uses the stored model',
     async () => {
       const ownerId = await newUser();
 
@@ -160,9 +162,9 @@ describe('data-model / agents: a child takes its model, version and name from th
           ],
           { thereafter: { text: 'noted' } },
         );
-        const helper = model.script({ task: 'Helper task' }, [
-          { text: 'helper report' },
-        ]);
+        const helper = model.script({ task: 'Helper task' }, [], {
+          thereafter: { text: 'helper report' },
+        });
         const harness = await createAgentsHarness({
           model,
           library,
@@ -175,16 +177,26 @@ describe('data-model / agents: a child takes its model, version and name from th
             prompt: 'Start the helper',
             description: 'chat on A',
           });
-          const childId = await firstChildOf(harness, rootId);
+          const { childId, startCallId } = await firstChildOf(harness, rootId);
           await waitForTaskStatus(harness, childId, ownerId, 'completed');
 
-          expect(await storedOf(harness.db, childId)).toEqual({
+          const stored: Stored = {
             name: 'helper',
             subagent: null,
             model: MODEL_A,
             agentVersionId: await activeVersionOf(library, ownerId, helperId),
-          });
+            parentId: rootId,
+            startCallId,
+          };
+          expect(await storedOf(harness.db, childId)).toEqual(stored);
           expect(helper.calls[0]?.model).toBe(MODEL_A);
+
+          // Row "restart": the new conversation keeps the parent and the starting call of the one it replaces
+          const { agentId: restartedId } = await harness.sessions.restart({
+            agentId: childId,
+            ownerId,
+          });
+          expect(await storedOf(harness.db, restartedId)).toEqual(stored);
         } finally {
           await harness.close();
         }
@@ -269,7 +281,10 @@ describe('data-model / agents: a child takes its model, version and name from th
             prompt: 'Start the team',
             description: 'chat on the system model',
           });
-          const deepId = await firstChildOf(harness, rootId);
+          const { childId: deepId, startCallId } = await firstChildOf(
+            harness,
+            rootId,
+          );
           await waitForTaskStatus(harness, deepId, ownerId, 'completed');
           const deepVersion = await activeVersionOf(
             library,
@@ -277,11 +292,13 @@ describe('data-model / agents: a child takes its model, version and name from th
             deepAgentId,
           );
 
-          // Then (root): the conversation stands on the active version of `chat` and the system model
+          // Then (root): the conversation stands on the active version of `chat` and the system model, without a parent or a starting call
           const chat = await library.resolveBuiltin('chat');
           expect(await storedOf(harness.db, rootId)).toMatchObject({
             model: TEST_MODEL_DEFAULT,
             agentVersionId: chat.versionId,
+            parentId: null,
+            startCallId: null,
           });
 
           // Then (deep agent): its own model B
@@ -290,11 +307,17 @@ describe('data-model / agents: a child takes its model, version and name from th
             subagent: null,
             model: MODEL_B,
             agentVersionId: deepVersion,
+            parentId: rootId,
+            startCallId,
           });
 
           // Then (team): the member without a model takes B, the member with C keeps C, the name outside the team is general-purpose
-          // under that name; every one stands on the deep agent's version and makes its first call on its stored model
+          // under that name; every one stands on the deep agent's version under its `task` call and makes its first call on its stored model
           const children = await childrenOf(harness.db, deepId);
+          const taskCallIds = (await toolCallRowsOf(harness.db, deepId))
+            .filter((call) => call.tool === 'task')
+            .map((call) => call.callId);
+          expect(taskCallIds).toHaveLength(3);
           const named = (name: string) =>
             children.find((child) => child.name === name);
           expect([named('scout'), named('writer'), named('outsider')]).toEqual([
@@ -303,18 +326,24 @@ describe('data-model / agents: a child takes its model, version and name from th
               subagent: 'scout',
               model: MODEL_B,
               agentVersionId: deepVersion,
+              parentId: deepId,
+              startCallId: taskCallIds[0],
             },
             {
               name: 'writer',
               subagent: 'writer',
               model: MODEL_C,
               agentVersionId: deepVersion,
+              parentId: deepId,
+              startCallId: taskCallIds[1],
             },
             {
               name: 'outsider',
               subagent: 'general-purpose',
               model: MODEL_B,
               agentVersionId: deepVersion,
+              parentId: deepId,
+              startCallId: taskCallIds[2],
             },
           ]);
           expect(

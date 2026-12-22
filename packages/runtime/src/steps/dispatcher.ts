@@ -1,4 +1,4 @@
-import { errorText, type Logger } from '@overture-os/common';
+import type { Logger } from '@overture-os/common';
 import {
   RuntimeFailureReasonSchema,
   type RuntimeFailureReason,
@@ -24,6 +24,7 @@ import type { StepResult } from './step-contract';
 import { Inbox } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import { failureMessage } from '../tasks/guarded-transition';
 import {
   type RunningStepHandle,
   RunningTaskRegistry,
@@ -44,13 +45,6 @@ import { backoffDelay } from '../workers/worker-loop';
 
 const { queued, running, failed } = TaskStatusSchema.enum;
 const FAILURE = RuntimeFailureReasonSchema.enum;
-
-/** Bound of a failure message the runtime writes; it travels in the parent's notice. */
-const FAILURE_MESSAGE_MAX = 2_000;
-
-/** A failed query gives only the database's message, never the query or its params (`errorText`). */
-const errorMessage = (error: unknown): string =>
-  errorText(error).slice(0, FAILURE_MESSAGE_MAX);
 
 /** How the handler's step ended, as the dispatcher saw it. */
 type Execution =
@@ -470,7 +464,7 @@ export class Dispatcher {
   /**
    * Fails the task with a runtime reason through the one end-of-task procedure (its parent is
    * told), if the attempt is still current; `attempt + 1` fences a late result of the step. The
-   * messages the step was handed are marked delivered in the same transaction.
+   * messages the step was handed go with the end.
    */
   private async failStep(
     step: TaskStepContext,
@@ -493,14 +487,12 @@ export class Dispatcher {
           attempt: step.attempt,
         });
         if (!task) return undefined;
-        // The step's messages go with its failure: a `revive` among them must not requeue the task
-        // into the same failure again (only a new message revives it).
-        await this.deps.inbox.markDelivered(task, step.messageIds);
         return endTask(this.deps, task, {
           status: failed,
-          failure: { reason, message: errorMessage(error) },
+          failure: { reason, message: failureMessage(error) },
           fields: { recoveries: 0 },
           fence: true,
+          delivers: step.messages,
           cause: reason === FAILURE.step_timeout ? 'step_timeout' : 'step',
         });
       },
@@ -586,7 +578,7 @@ export class Dispatcher {
     const { config, pool, logger } = this.deps;
     if (!config.notify || this.releaseListener || !this.started) return;
     try {
-      this.releaseListener = await listenChannel(pool, RUNTIME_TREE_CHANNEL, {
+      this.releaseListener = await listenChannel(pool, [RUNTIME_TREE_CHANNEL], {
         onPayload: (payload) => {
           this.wake();
           for (const subscriber of this.treeSubscribers) subscriber(payload);

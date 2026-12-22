@@ -1,4 +1,4 @@
-import type { RecordSummary } from '@overture-os/contracts';
+import type { RecordAudience, RecordSummary } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import type { LibraryErrorText } from '@/features/library/library-errors';
 import {
@@ -53,6 +53,8 @@ const NAME_TAKEN: LibraryErrorText = {
   open: false,
 };
 
+const SHARED: RecordAudience = { everyone: true, roles: [], users: [] };
+
 const edited: RecordFormInit = { saved: startV3 };
 const input = (values: AgentDefinition): RecordFormAction => ({
   type: 'input',
@@ -73,6 +75,8 @@ type Row = {
   /** MC-10: the saved version and the changed fields' labels; `null` — no conflict block. */
   conflict?: { saved: number | null; fields: string[] } | null;
   error?: LibraryErrorText | null;
+  /** Who sees the record, as the header shows it. */
+  audience?: RecordAudience;
 };
 
 // Transitions of the editor's form (design-web.md, «State Transitions and Invariants»; Invariants 1, 2; DC-3, DC-4).
@@ -200,6 +204,19 @@ const rows: Row[] = [
     version: 4,
   },
   {
+    name: 'a save after a change of who sees the record still carries the version the edit started from',
+    init: edited,
+    actions: [
+      input(TYPED),
+      { type: 'shared', audience: SHARED },
+      { type: 'save' },
+    ],
+    status: 'saving',
+    values: TYPED,
+    version: 3,
+    audience: SHARED,
+  },
+  {
     name: 'typing after «Saved» is a change again',
     init: edited,
     actions: [
@@ -233,7 +250,7 @@ const rows: Row[] = [
 describe('recordFormReducer', () => {
   it.each(rows)(
     '$name',
-    ({ init, actions, status, values, version, conflict, error }) => {
+    ({ init, actions, status, values, version, conflict, error, audience }) => {
       const state = actions.reduce(recordFormReducer, initialRecordForm(init));
       const view = recordFormView(state);
 
@@ -250,6 +267,8 @@ describe('recordFormReducer', () => {
         expect(shown).toEqual(conflict);
       }
       if (error !== undefined) expect(state.error).toEqual(error);
+      if (audience !== undefined)
+        expect(state.saved?.audience).toEqual(audience);
     },
   );
 });

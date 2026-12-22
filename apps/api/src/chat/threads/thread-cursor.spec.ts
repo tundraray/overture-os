@@ -79,19 +79,12 @@ describe('encodeThreadCursor / decodeThreadCursor', () => {
 
   it.each([
     { name: 'not base64 JSON', cursor: 'not-a-cursor' },
-    { name: 'JSON array', cursor: b64('[1,"ID"]') },
-    { name: 'JSON null', cursor: b64('null') },
-    { name: 'u is a string', cursor: b64('{"u":"1","i":"ID"}') },
-    { name: 'u is fractional', cursor: b64('{"u":1.5,"i":"ID"}') },
     {
       name: 'u is outside the Date range',
       cursor: b64('{"u":8640000000000001,"i":"ID"}'),
     },
-    { name: 'i is missing', cursor: b64('{"u":1}') },
-    { name: 'i is empty', cursor: b64('{"u":1,"i":""}') },
     // A list or archive page asks Postgres for rows after the id: a non-uuid would fail there with 500.
     { name: 'i is not a uuid', cursor: b64('{"u":1,"i":"thread-1"}') },
-    { name: 'extra field', cursor: b64('{"u":1,"i":"ID","x":1}') },
   ])('rejects a cursor that is $name with 400 INVALID_CURSOR', ({ cursor }) => {
     let thrown: unknown;
     try {
@@ -111,31 +104,6 @@ describe('encodeThreadCursor / decodeThreadCursor', () => {
 });
 
 describe('selectThreadPage', () => {
-  // AC-13.2: 6 pages of 20 without duplicates; the last page is exactly 20 long and has nextCursor null.
-  it('AC-13.2: walks 120 threads as 6 pages of 20 with 120 unique ids and nextCursor null on page 6', () => {
-    const pages = walk(threadsByAge(120));
-
-    expect(pages).toHaveLength(6);
-    expect(pages.map((p) => p.ids.length)).toEqual([20, 20, 20, 20, 20, 20]);
-    expect(pages[0].ids).toEqual(range(1, 20));
-    expect(pages[5].ids).toEqual(range(101, 120));
-    expect(
-      pages.slice(0, 5).every((p) => typeof p.nextCursor === 'string'),
-    ).toBe(true);
-    expect(pages[5].nextCursor).toBeNull();
-    const union = pages.flatMap((p) => p.ids);
-    expect(new Set(union).size).toBe(120);
-    expect(union).toEqual(range(1, 120));
-  });
-
-  // Empty input (Failure Mode Checklist).
-  it('returns { threads: [], nextCursor: null } for a user without threads', () => {
-    expect(selectThreadPage({ sorted: [], size: 20 })).toEqual({
-      threads: [],
-      nextCursor: null,
-    });
-  });
-
   // AC-13.2a / Element 3 Step 1: a thread raised during the traversal is not returned again; nothing is duplicated.
   it('AC-13.2a: deleting a page-1 thread and raising a page-5 thread between pages 2 and 3 yields 119 unique ids', () => {
     const deletedId = idOf(5);

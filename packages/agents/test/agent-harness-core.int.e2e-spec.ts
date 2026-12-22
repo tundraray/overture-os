@@ -45,12 +45,10 @@
 //   zero, one and several `run_code` calls - AC-07.1 (arithmetic), DC-10
 // - existing, packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-3 F: a read call whose connection drops ends `transport_failure` with reason `connection_lost` and the agent goes
 //   on; the new text for that reason is a row of the `toOutcome` table, not another integration test
-// - existing, packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-3 B/C/E: a mutating call is held for confirmation, approved once, and a lost step closes it `unknown` - the
+// - existing, packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-3 C/E: a mutating call is held for confirmation, approved once, and a lost step closes it `unknown` - the
 //   confirmation path is reused by INT-2 and not re-proven
 // - not automated: the web showing the new refusal reason and the English transport text (Out of scope of the part); the first-time check that Google and OpenAI-compatible providers
 //   report `length` on an output-limit stop (design Risks; the plan checks it by hand against the real providers, the `cutOff` field of `agent step finished` shows it afterwards)
-// - not automated: the CHECK of `code_calls.refusal_reason` gets `repeated_call` through the generated migration; the existing `packages/db/test/migrations.e2e-spec.ts` applies every migration to a
-//   scratch database, so a CHECK that does not match the schema set fails there
 //
 // acProof (the same mapping as the JSON of the generation report):
 // - AC-01.1, AC-01.2: INT-3 (wiring, journal `cutOff`); rule: unit
@@ -593,19 +591,18 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-05.1 "Given the model returned an empty summary when compacting the history, then the agent's task is not finished with an error, the agent's history is not lost, the log writes the empty summary, and the agent takes the next step."
   //   Design: UC-9, KD-7; Flow 5; context-compaction KD-7, Flow 2 (the `compaction_failed` event, `last_input_tokens` kept).
-  // Behavior: the test model's context window and answer limit set low through `contextLimits` (as INT-1 E of agent-platform-agents) -> the scripted agent's first answer reports `usage.inputTokens` at
+  // Behavior: the test model's context window and answer limit set low through `contextLimits` -> the scripted agent's first answer reports `usage.inputTokens` at
   //   the threshold -> the user sends a message -> the request estimate is at the threshold, the next step is the compaction call, which the script answers with an empty text -> the step
   //   writes the `compaction_failed` event -> the step after it is a model call (a failed compaction since the last answer), answered with a normal text (small usage).
   // Rows (one test, literal expected values):
   //   A. the task is not `failed` (no `handler_error`) and ends `waiting`; the history lines are `task`, `model_answer: <first>`, `event: compaction_failed empty_summary`, `user_message: <the sent
   //      message>` (the message the compaction step delivered is there), `model_answer: <last>`: no `compaction:` line, no `event: compacted`.
-  //   B. the third scripted call is a model call over the whole history, not a second compaction: its input ends with the sent message, not with the compaction request (`COMPACTION_REQUEST` of `@overture-os/agents/testing`, as in
-  //      agent-platform-agents); the script was called exactly three times.
+  //   B. the third scripted call is a model call over the whole history, not a second compaction: its input ends with the sent message, not with the compaction request (`COMPACTION_REQUEST` of `@overture-os/agents/testing`); the script was called exactly three times.
   //   C. the log has one `compaction failed: the summary was not taken` warn record with the agent id, the step number, the model, the reason and the failure's number in a row (no summary text); the
   //      compaction call is in the ledger and the turn counter is not advanced by it.
   // Catches: the step still throwing on an empty summary (the whole task dies with `handler_error`); the failure not written as an event, so the next step compacts again and the agent loops on paid
   //   empty summaries (row B); the delivered message lost because the commit of the failure branch writes no continuation. A unit test of the pure rules cannot see the commit; the happy-path
-  //   compaction test (INT-1 E of agent-platform-agents) never reaches this branch.
+  //   compaction tests (context-compaction-manual, runtime-fixes-steps INT-3) never reaches this branch.
   // @category: edge-case
   // @dependency: compaction step (step-handler commit), step handler order, runtime ledger, logger, Postgres, ScriptedModel
   // @complexity: medium

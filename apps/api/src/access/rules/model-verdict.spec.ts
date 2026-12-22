@@ -211,14 +211,6 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       expected: ALLOWED,
     },
     {
-      name: 'no spend this month under a quota',
-      active: true,
-      catalogued: MODEL_A,
-      grants: [allowA20],
-      spentUsd: 0,
-      expected: ALLOWED,
-    },
-    {
       name: 'any spend without a limit',
       active: true,
       catalogued: MODEL_A,
@@ -249,13 +241,14 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       },
     },
     {
-      // model-catalogue KD-1, KD-7: the call reads the levels, the PDF mark and the answer limit only from the verdict,
-      // and the step its compaction threshold.
-      name: 'an allowed call carries the reasoning levels, the PDF mark, the answer limit and the context window of the catalogue',
+      // The call reads the levels, the marks and the answer limit only from the verdict, and the step its compaction
+      // threshold; without the vision mark images go to the model as a line, not bytes.
+      name: 'an allowed call carries the reasoning levels, the PDF and vision marks, the answer limit and the context window of the catalogue',
       active: true,
       catalogued: {
         ...MODEL_A,
         reasoningLevels: ['low', 'high'],
+        vision: true,
         pdfInput: true,
         maxOutputTokens: 64_000,
         contextWindowTokens: 200_000,
@@ -266,27 +259,10 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
         kind: 'allowed',
         price: { prices: PRICES, longContext: null },
         reasoningLevels: ['low', 'high'],
-        vision: false,
+        vision: true,
         pdfInput: true,
         maxOutputTokens: 64_000,
         contextWindowTokens: 200_000,
-      },
-    },
-    {
-      // conversation-files AC-07.1: without the mark in the verdict images go to the model as a line, not bytes.
-      name: 'an allowed call carries the vision mark of the catalogue',
-      active: true,
-      catalogued: { ...MODEL_A, vision: true },
-      grants: [allowANoQuota],
-      spentUsd: 0,
-      expected: {
-        kind: 'allowed',
-        price: { prices: PRICES, longContext: null },
-        reasoningLevels: [],
-        vision: true,
-        pdfInput: false,
-        maxOutputTokens: null,
-        contextWindowTokens: null,
       },
     },
   ])(

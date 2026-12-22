@@ -1034,45 +1034,6 @@ export function toolOutputOf(
 }
 
 /**
- * Row versions (`xmin`) of everything the agents and the runtime keep about the given agents: their
- * `conversations`, `messages` and `runtime_tasks` rows, one sorted line each
- * (`<table> <task id> [<key>] <version>`). Equal snapshots mean no row was written, added or removed —
- * tool calls included: a call and every change of it are `messages` rows.
- */
-export async function treeRowVersionsOf(
-  db: Database,
-  taskIds: readonly string[],
-): Promise<string[]> {
-  const ids = sql.join(
-    taskIds.map((id) => sql`${id}::uuid`),
-    sql`, `,
-  );
-  const { rows } = await db.execute(sql`
-    SELECT concat_ws(' ', 'session', id, xmin) AS line FROM app.conversations WHERE id IN (${ids})
-    UNION ALL
-    SELECT concat_ws(' ', 'message', conversation_id, seq, xmin) FROM app.messages
-     WHERE conversation_id IN (${ids})
-    UNION ALL
-    SELECT concat_ws(' ', 'task', task_id, xmin) FROM app.runtime_tasks WHERE task_id IN (${ids})
-    ORDER BY 1`);
-  return rows.map((row) => String(row.line));
-}
-
-/** Every history row of an agent with its row version (`xmin` changes on every update of the row), by `seq`. */
-export async function historyRowVersionsOf(
-  db: Database,
-  agentId: string,
-): Promise<{ seq: number; version: string }[]> {
-  const { rows } = await db.execute(sql`
-    SELECT seq, xmin::text AS version FROM app.messages
-     WHERE conversation_id = ${agentId} ORDER BY seq`);
-  return rows.map((row) => ({
-    seq: Number(row.seq),
-    version: String(row.version),
-  }));
-}
-
-/**
  * The task list of a session as `<number> <status> <subject>` lines,
  * by number, read from `conversation_tasks`.
  */

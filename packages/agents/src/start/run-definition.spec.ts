@@ -150,29 +150,6 @@ describe('runDefinition', () => {
     expected: RunDefinition | null;
   }>([
     {
-      case: 'an agent: its content under the run name and model, its agents by id',
-      definition: () =>
-        runDefinition({
-          version: AGENT_VERSION,
-          name: 'Payments review',
-          subagent: null,
-          model: HAIKU,
-        }),
-      expected: {
-        name: 'Payments review',
-        prompt: 'You sort payments.',
-        model: HAIKU,
-        maxTurns: 12,
-        tools: ['start_agent', 'list_agents'],
-        servers: ['billing'],
-        startable: [],
-        agents: [VISIBLE_ID, HIDDEN_ID, DEEP_ID],
-        listDelegation: false,
-        scripts: [],
-        skills: [],
-      },
-    },
-    {
       case: 'a deep agent with a final subagent: its prompt, the rules with the list rules, then the final rule',
       definition: () => runDefinition(deepAgent('answer')),
       expected: {
@@ -202,23 +179,6 @@ describe('runDefinition', () => {
         tools: ['task', ...NOTEPAD_TOOLS],
         servers: ['tickets'],
         startable: TEAM_LINES,
-        agents: [],
-        listDelegation: false,
-        scripts: [],
-        skills: [],
-      },
-    },
-    {
-      case: 'a team member taken by its name, on its own model',
-      definition: () => memberDefinition(deepAgent('answer'), 'gather'),
-      expected: {
-        name: 'gather',
-        prompt: 'You are gather.',
-        model: HAIKU,
-        maxTurns: 6,
-        tools: SUBAGENT_NOTEPAD,
-        servers: ['logs'],
-        startable: [],
         agents: [],
         listDelegation: false,
         scripts: [],

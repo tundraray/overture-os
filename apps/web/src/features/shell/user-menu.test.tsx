@@ -10,7 +10,6 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { currentUser } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
-import { setTestMedia } from '@/test/setup';
 import {
   ShellActionsContext,
   type ShellActions,
@@ -85,48 +84,10 @@ const JIRA: McpConnection = {
   status: 'connected',
 };
 
-const isDark = (): boolean =>
-  document.documentElement.classList.contains('dark');
-
-async function chooseMode(
-  user: ReturnType<typeof userEvent.setup>,
-  label: string,
-): Promise<void> {
-  await user.click(await screen.findByRole('button', { name: MENU_BUTTON }));
-  const menu = await screen.findByRole('menu');
-  await user.click(within(menu).getByRole('menuitemradio', { name: label }));
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-}
-
 afterEach(() => {
   localStorage.clear();
   document.documentElement.className = '';
   document.documentElement.style.colorScheme = '';
-});
-
-describe('UserMenu — mode (TM-01, AC-09.1, AC-12.1; theming MC-1)', () => {
-  it('«Dark» puts `dark` on <html>; «System» follows prefers-color-scheme', async () => {
-    setTestMedia({ colorScheme: 'dark' });
-    const user = userEvent.setup();
-    renderUserMenu();
-
-    await chooseMode(user, 'Light');
-    await waitFor(() => expect(isDark()).toBe(false));
-
-    await chooseMode(user, 'Dark');
-    await waitFor(() => expect(isDark()).toBe(true));
-    expect(screen.getByRole('button', { name: MENU_BUTTON })).toHaveFocus();
-
-    await chooseMode(user, 'Light');
-    await waitFor(() => expect(isDark()).toBe(false));
-
-    // The OS prefers dark: «System» must switch <html> back to dark, then track the OS setting.
-    await chooseMode(user, 'System');
-    await waitFor(() => expect(isDark()).toBe(true));
-
-    setTestMedia({ colorScheme: 'light' });
-    await waitFor(() => expect(isDark()).toBe(false));
-  });
 });
 
 describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {

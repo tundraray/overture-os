@@ -87,7 +87,7 @@ export class TaskStepContext implements StepContext {
     });
   }
 
-  /** Ids of the messages the step took; its commit marks them delivered. */
+  /** Ids of the messages the step took, for its log records. */
   get messageIds(): string[] {
     return this.messages.map((message) => message.messageId);
   }
@@ -111,7 +111,7 @@ export class TaskStepContext implements StepContext {
       'step.guardWithDelivery',
       async (task) => {
         const value = await work();
-        await this.deps.inbox.markDelivered(task, this.messageIds);
+        await this.deps.inbox.markDelivered(task, this.messages);
         return value;
       },
     );

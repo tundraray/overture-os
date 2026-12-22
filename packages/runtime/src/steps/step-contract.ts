@@ -184,7 +184,7 @@ export type StepResult = StepOutcome & {
 
 /**
  * Handler port of one task type (design-runtime.md). An exception of `step`
- * fails the task with `handler_error`.
+ * or of the result's `commit` fails the task with `handler_error`.
  */
 export interface TaskHandler {
   /** Unique in the process. */

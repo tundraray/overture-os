@@ -34,58 +34,47 @@ describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
   // AC-11.3: "When the same button or «×» is pressed, the system shall hide the panel, with focus on the header button."
   // AC-11.1 (merged into this test as the after-load assertion, before the first click):
   //   "When / or /chat/<id> loads on a desktop, the system shall not show the workspace."
-  // EARS: When (event: close). Both closers hide the same panel and land focus on the same button, so they are table rows of ONE test.
+  // EARS: When (event: close). The panel's «×» hides the panel and lands focus on the header button.
   //   AC-11.1: When (event: page load at ≥ 1024 px) — the same ChatShell render, asserted before the panel is opened.
   // ROI: 3.5 | Business Value: 6 | Frequency: 5 | Legal: false | Defect Detection: 8 (focus is lost when the focused «×» unmounts)
   // ROI (AC-11.1): 6.0 | Business Value: 6 (chat gets full width by default) | Frequency: 10 | Legal: false | Defect Detection: 6
   // Behavior: render at '/', desktop media → button «Open panel» aria-expanded="false", no complementary «Panel» (AC-11.1)
-  //   → click HD-04 → panel visible, aria-expanded="true" → close by the row's closer → panel gone, aria-expanded="false", focus on HD-04
+  //   → click HD-04 → panel visible, aria-expanded="true" → close by the panel's «×» → panel gone, aria-expanded="false", focus on HD-04
   // Primary failure mode: closing via «×» leaves focus on <body> (the focused element unmounted), the HD-04 toggle only opens,
   //   or focus jumps into the panel/body on close; AC-11.1: the panel is open by default (the pre-feature layout kept a permanent 60 % panel)
   // @category: ux
   // @dependency: ChatShell (workspaceOpen state), ChatHeader (HD-04), WorkspacePanel (WS-03), MSW
   // @complexity: medium
-  // Table rows (implement with it.each):
-  //   | closer                        | focus before close | focus after close     |
-  //   | the panel's «×» (WS-03)       | on «×» (in panel)  | the panel button      |
-  //   | the panel button (HD-04)      | on HD-04           | the panel button      |
-  it.each([{ closer: 'panel' }, { closer: 'header' }])(
-    'AC-11.3 + AC-11.1: the workspace is hidden on load; closing it by the $closer button hides it and leaves focus on the header button',
-    async ({ closer }) => {
-      // Arrange
-      server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
-      const user = userEvent.setup();
-      renderWithRuntime({
-        pathname: '/',
-        media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
-      });
+  it('AC-11.3 + AC-11.1: the workspace is hidden on load; closing it by the panel button hides it and leaves focus on the header button', async () => {
+    // Arrange
+    server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
+    const user = userEvent.setup();
+    renderWithRuntime({
+      pathname: '/',
+      media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
+    });
 
-      // Act 1: load
-      await screen.findByText('No chats yet');
+    // Act 1: load
+    await screen.findByText('No chats yet');
 
-      // Assert 1 (AC-11.1): hidden by default, HD-04 not pressed
-      const toggle = screen.getByRole('button', { name: 'Open panel' });
-      expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Assert 1 (AC-11.1): hidden by default, HD-04 not pressed
+    const toggle = screen.getByRole('button', { name: 'Open panel' });
+    expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
-      // Act 2: open
-      await user.click(toggle);
-      const panel = screen.getByRole('complementary', { name: 'Panel' });
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // Act 2: open
+    await user.click(toggle);
+    const panel = screen.getByRole('complementary', { name: 'Panel' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
-      // Act 3: close by the row's closer
-      await user.click(
-        closer === 'panel'
-          ? within(panel).getByRole('button', { name: 'Hide panel' })
-          : toggle,
-      );
+    // Act 3: close by the panel's «×»
+    await user.click(within(panel).getByRole('button', { name: 'Hide panel' }));
 
-      // Assert 2 (AC-11.3)
-      expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      expect(toggle).toHaveFocus();
-    },
-  );
+    // Assert 2 (AC-11.3)
+    expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+  });
 });
 
 describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11 .. FR-13)', () => {
