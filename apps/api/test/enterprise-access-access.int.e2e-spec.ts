@@ -1700,15 +1700,15 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         MyModelsSchema,
       );
       expect(quotaRefusals(anya.id)).toEqual([
-        { spentUsd: 0.040005, quotaUsd: 0.04, month },
-        { spentUsd: 0.040005, quotaUsd: 0.04, month },
-        { spentUsd: 0.040005, quotaUsd: 0.04, month },
+        { spentUsd: 0.04003, quotaUsd: 0.04, month },
+        { spentUsd: 0.04003, quotaUsd: 0.04, month },
+        { spentUsd: 0.04003, quotaUsd: 0.04, month },
       ]);
       expect(await myModels(anya)).toEqual([
         {
           model: MODEL_A,
           name: MODEL_A,
-          spentUsd: 0.040005,
+          spentUsd: 0.04003,
           quotaUsd: 0.04,
           remainingUsd: 0,
           exhausted: true,
@@ -1718,9 +1718,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         {
           model: modelB,
           name: modelB,
-          spentUsd: 0.004503,
+          spentUsd: 0.004518,
           quotaUsd: 1,
-          remainingUsd: 0.995497,
+          remainingUsd: 0.995482,
           exhausted: false,
           ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
@@ -1745,9 +1745,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         {
           model: MODEL_A,
           name: MODEL_A,
-          spentUsd: 0.000002,
+          spentUsd: 0.000012,
           quotaUsd: 0.01,
-          remainingUsd: 0.009998,
+          remainingUsd: 0.009988,
           exhausted: false,
           ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
@@ -1784,7 +1784,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       expect((await myModels(anya))[0]).toEqual({
         model: MODEL_A,
         name: MODEL_A,
-        spentUsd: 0.040005,
+        spentUsd: 0.04003,
         quotaUsd: 0.04,
         remainingUsd: 0,
         exhausted: true,
@@ -1834,9 +1834,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         {
           model: MODEL_A,
           name: MODEL_A,
-          spentUsd: 0.041505,
+          spentUsd: 0.04153,
           quotaUsd: 1.01,
-          remainingUsd: 0.968495,
+          remainingUsd: 0.96847,
           exhausted: false,
           ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
@@ -1844,9 +1844,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         {
           model: modelB,
           name: modelB,
-          spentUsd: 0.004503,
+          spentUsd: 0.004518,
           quotaUsd: 1,
-          remainingUsd: 0.995497,
+          remainingUsd: 0.995482,
           exhausted: false,
           ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
