@@ -693,7 +693,7 @@ sequenceDiagram
 **McpServerView** — поля `McpServerSummary` и ещё:
 
 - `sharedTokenSet` — задан ли общий токен; значения токена нет ни в одном ответе (AC-13.5).
-- `tools` — список по имени, `McpToolView` из [design-access-levels.md](./design-access-levels.md#contract-definitions): пометка сервера, действующий класс, включён ли инструмент и «новый».
+- `tools` — список по имени, `McpToolView` из [design-access-levels.md](./design-access-levels.md#contract-definitions): пометка сервера, действующий класс, включён ли инструмент и «не просмотрен».
 
 **Причины `MCP_SERVER_CHECK_FAILED`** (поле `reason` тела ошибки): `unreachable` — нет соединения; `timeout` — нет ответа за `MCP_CALL_TIMEOUT_MS`; `not_mcp` — ответ не MCP; `unauthorized` — общий токен отвергнут; `oauth_not_supported` — нет метаданных OAuth, метаданные ресурса не называют сервер авторизации, у сервера авторизации нет `registration_endpoint` или PKCE `S256`; `registration_rejected` — сервер авторизации отказал в регистрации клиента; `insecure_url` — адрес сервера или сервера авторизации не `https`, когда `NODE_ENV` — `production`. Текст причины для панели — `uxrd.md` MC-29.
 
@@ -858,3 +858,4 @@ stateDiagram-v2
 | 1.8 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.9 | 2026-12-06 | Сверка с кодом: реестр — `McpRegistry`, подключения — `McpAccounts`, `AgentsMcp` — только чтения библиотеки |
 | 1.10 | 2026-12-06 | Чтения библиотеки идут напрямую через `McpRegistry.list` и `McpAccounts.usable`/`usableTools` |
+| 1.11 | 2026-12-23 | Пометка инструмента в `McpServerView` — «не просмотрен» |

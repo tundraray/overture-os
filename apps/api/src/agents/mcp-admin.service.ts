@@ -125,8 +125,9 @@ export class McpAdminService {
   }
 
   /**
-   * "Mark as reviewed": every new mark of the server cleared in one step; 404 MCP_SERVER_NOT_FOUND. Audited with the
-   * new tool names before and after; a server without new tools writes and audits nothing.
+   * "Mark as reviewed": every "not reviewed" mark of the server cleared in one step; 404 MCP_SERVER_NOT_FOUND. Audited
+   * with the names of the tools not reviewed, before and after; a server with all its tools reviewed writes and audits
+   * nothing.
    */
   async markToolsReviewed(actor: string, name: string): Promise<McpServerView> {
     const review = await mcpAnswer(this.registry.markToolsReviewed(name));

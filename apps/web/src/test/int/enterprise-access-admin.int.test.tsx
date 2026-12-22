@@ -2731,9 +2731,11 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     const refreshedTools = ['Change: sentry: create_issue'];
     await waitFor(() => expect(toolGroups('sentry')).toEqual(refreshedTools));
     const newWarning =
-      'New tools: 1. Until you review them they count as changing: roles with the “Read only” level do not get them, and their calls ask for confirmation.';
+      'Tools to review: 1. They are new, or the server has started to mark them as reading. Until you review them they count as changing, unless you set the class yourself: roles with the “Read only” level do not get them, and their calls ask for confirmation.';
     expect(screen.getByText(newWarning)).toBeInTheDocument();
-    expect(screen.getByText('new — counts as changing')).toBeInTheDocument();
+    expect(
+      screen.getByText('not reviewed — counts as changing'),
+    ).toBeInTheDocument();
 
     // «Mark as reviewed» sends the one request and the warning goes with the new marks
     mark = api.requests.length;
@@ -2751,7 +2753,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       '/api/admin/mcp-servers/sentry',
     );
     await waitFor(() => expect(screen.queryByText(newWarning)).toBeNull());
-    expect(screen.queryByText('new — counts as changing')).toBeNull();
+    expect(screen.queryByText('not reviewed — counts as changing')).toBeNull();
 
     // Row 8: a failed check keeps the old tools and shows its bare reason
     server.use(
