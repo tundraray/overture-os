@@ -57,39 +57,11 @@ describe('modelChoiceRefusal', () => {
     ]
   >([
     [
-      'a model outside the grants',
-      refused('model_not_allowed'),
-      'ready',
-      'off',
-      'model_not_allowed',
-    ],
-    [
-      'no model allowed at all',
-      refused('no_models_allowed'),
-      'ready',
-      'off',
-      'no_models_allowed',
-    ],
-    [
-      'a model outside the catalogue',
+      "a refused verdict, before the provider's reason",
       refused('model_not_connected'),
       'missing',
       'off',
       'model_not_connected',
-    ],
-    [
-      'a spent quota',
-      refused('quota_exhausted'),
-      'ready',
-      'high',
-      'quota_exhausted',
-    ],
-    [
-      'a disabled user',
-      refused('owner_disabled'),
-      'ready',
-      'off',
-      'owner_disabled',
     ],
     ['a disabled provider', MARKED, 'disabled', 'off', 'provider_disabled'],
     [

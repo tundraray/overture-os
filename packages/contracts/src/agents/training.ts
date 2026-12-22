@@ -163,12 +163,13 @@ export const QualityDimensionSchema = z.enum([
 ]);
 export type QualityDimension = z.infer<typeof QualityDimensionSchema>;
 
-/** The fewest assessed tasks an attempt passes its check with; a round never holds fewer tasks. */
+/** The fewest assessed tasks an attempt passes its check with: a round starts with no fewer past tasks, and one left with fewer after its base replays opens no attempt. */
 export const ASSESSED_TASKS_MIN = 3;
 
 /**
  * The assessment of one answer: `assessed` — the scores of the dimensions that count, the critical errors and their
- * mean; `no_result` — the run failed or ended without an answer, quality 0 with the critical error "no result";
+ * mean; `no_result` — the run failed or ended without an answer, quality 0 with the critical error "no result", unless
+ * the other answer of its pair has none either: such a pair counts for neither side;
  * `not_assessed` — why the answer has no assessment.
  */
 export const AssessmentSchema = z.discriminatedUnion('kind', [
@@ -253,13 +254,14 @@ export function attemptGains(outcome: AttemptOutcome): {
 }
 
 /**
- * Why a round ended: its summary's reason, or `stopped` — written when a user's message reaches a round stopped,
- * capped or failed before its end.
+ * Why a round ended: its summary's reason (`low_coverage` — too few past tasks were left to replay an attempt on), or
+ * `stopped` — written when a user's message reaches a round stopped, capped or failed before its end.
  */
 export const RoundEndSchema = z.enum([
   'attempt_limit',
   'nothing_to_improve',
   'budget',
+  'low_coverage',
   'stopped',
 ]);
 export type RoundEnd = z.infer<typeof RoundEndSchema>;

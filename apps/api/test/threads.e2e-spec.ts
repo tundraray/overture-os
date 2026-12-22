@@ -4,10 +4,9 @@
 // Rewritten from the Mastra-based `threads.e2e-spec.ts` (work plan T6.4): the data is created through the API
 // (`POST /threads` and the first message, which creates the conversation; `PATCH /threads/:id`) one request after
 // another, so the rows get their own `updatedAt`.
-// Removed from the former file: the `/messages` history cases (the route is gone) and «Ownership isolation»
-// (proved by INT-4 of `agent-platform-chat.int.e2e-spec.ts`). INT-3 A of that file asserts the move to the top
-// on a send and the 404 of the conversation's new routes after a delete; this file keeps the pages, renames,
-// cursors and the former routes' 404s.
+// Proven elsewhere: isolation of the owners (INT-4 of `agent-platform-chat.int.e2e-spec.ts`); the move to the top on a send and a
+// deleted conversation, gone from the list and 404 on every route (INT-3 A of that file); the cursor's shapes
+// (`thread-cursor.spec.ts`).
 //
 // Harness: one `createTestApp()` per file (no runtime workers: a first message only creates the root, nothing
 // answers it), the run's default chat model and role of `conversationsSetup`, real Postgres
@@ -212,31 +211,6 @@ describe('agent-platform / chat - the former conversation routes over the root s
   // GET /threads - pages, cursor, owner header
   // ---------------------------------------------------------------------------------------------------------------
   describe('GET /threads', () => {
-    // AC-14.3 (list), former AC-13.2: 120 conversations walk as 6 pages of 20 with no duplicates, nextCursor null at the end.
-    // Catches: a duplicate or skipped conversation at a page boundary of the SQL keyset page; a non-null cursor after the last page.
-    it(
-      'pages 120 conversations as 6 pages of 20 in the list order with no duplicates and nextCursor null at the end',
-      async () => {
-        const api = await asNewUser();
-        const expected = listOrder(await createConversations(api, 120));
-
-        const first = pageOf(await api.listThreads());
-        const pages = await walkFrom(api, first.nextCursor, [first]);
-
-        expect(pages).toHaveLength(6);
-        expect(pages.map((page) => page.ids.length)).toEqual([
-          20, 20, 20, 20, 20, 20,
-        ]);
-        for (const page of pages.slice(0, 5))
-          expect(page.nextCursor).not.toBeNull();
-        expect(pages[5]?.nextCursor).toBeNull();
-        const union = pages.flatMap((page) => page.ids);
-        expect(new Set(union).size).toBe(120);
-        expect(union).toEqual(expected);
-      },
-      BULK_TEST_TIMEOUT_MS,
-    );
-
     // AC-14.3 (list), former AC-13.2a: a delete and a rename between pages 2 and 3.
     // Catches: a positional (offset) cursor that skips a conversation after a delete, or a renamed (raised) conversation
     //   returned again on a later page of the same walk.
@@ -361,38 +335,6 @@ describe('agent-platform / chat - the former conversation routes over the root s
       });
       expect((await annaApi.history(working.id)).seenThroughSeq).toBe(0);
     });
-
-    // Contract Definitions: GET /threads -> 400 INVALID_CURSOR for a cursor that does not decode.
-    // Catches: an unparsable cursor that reaches the SQL page and answers 500.
-    it('rejects an unparsable cursor with 400 INVALID_CURSOR', async () => {
-      const api = await asNewUser();
-
-      const body = await expectError(
-        api.raw('get', '/threads?cursor=not-a-cursor'),
-        400,
-      );
-
-      expect(body).toEqual({
-        statusCode: 400,
-        message: 'Invalid cursor',
-        error: 'Bad Request',
-        errorCode: 'INVALID_CURSOR',
-      });
-    });
-
-    // ThreadListQuerySchema caps the cursor at 512 characters; the pipe checks it before decoding.
-    // Catches: an oversized cursor decoded (INVALID_CURSOR or 500) instead of refused by the query schema.
-    it('rejects a 513-character cursor with 400 VALIDATION_FAILED', async () => {
-      const api = await asNewUser();
-
-      const body = await expectError(
-        api.raw('get', `/threads?cursor=${'a'.repeat(513)}`),
-        400,
-      );
-
-      expect(body.errorCode).toBe('VALIDATION_FAILED');
-      expect(body.message).toEqual([expect.stringContaining('cursor')]);
-    });
   });
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -509,82 +451,28 @@ describe('agent-platform / chat - the former conversation routes over the root s
   // ---------------------------------------------------------------------------------------------------------------
   // PATCH /threads/:id
   // ---------------------------------------------------------------------------------------------------------------
-  describe('PATCH /threads/:id', () => {
-    // AC-14.3 (rename), former AC-15.1: the title is trimmed, returned, listed, and 200 characters is accepted.
-    // Catches: an untrimmed title persisted, a response that differs from the list, the 200-character boundary refused.
-    it('saves the trimmed title, returns it in the response and the list, and accepts 200 characters', async () => {
-      const api = await asNewUser();
-      const { id } = await startConversation(api);
-
-      const renamed = await api.renameThread(id, '  Q3 report  ');
-
-      expect(renamed).toMatchObject({ id, title: 'Q3 report' });
-      expect(
-        (await api.listThreads()).threads.find((thread) => thread.id === id)
-          ?.title,
-      ).toBe('Q3 report');
-      expect((await api.renameThread(id, 'a'.repeat(200))).title).toHaveLength(
-        200,
-      );
-    });
-
-    // AC-14.3 (rename), former AC-15.2: missing, empty, whitespace-only and 201-character titles.
-    // Catches: a whitespace-only or 201-character title accepted, or the conversation changed despite the 400.
-    it('rejects missing, empty, whitespace-only and 201-character titles with 400 VALIDATION_FAILED and leaves the title unchanged', async () => {
-      const api = await asNewUser();
-      const { id } = await startConversation(api);
-      await api.renameThread(id, 'Original');
-
-      for (const invalid of [
-        {},
-        { title: '' },
-        { title: '   ' },
-        { title: 'a'.repeat(201) },
-      ]) {
-        const body = await expectError(
-          api.raw('patch', `/threads/${id}`, invalid),
-          400,
-        );
-        expect(body.errorCode).toBe('VALIDATION_FAILED');
-        expect(body.message).toEqual([expect.stringContaining('title')]);
-      }
-
-      expect((await api.getThread(id)).title).toBe('Original');
-    });
-  });
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // DELETE /threads/:id
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC-14.3 (delete), former AC-16.1/AC-16.3: the deleted conversation leaves the list, its former routes answer 404
-  // and a second DELETE is 404 (not 500).
-  // Catches: a delete that leaves the row listed or readable, a rename that resurrects it, a second DELETE that answers 500.
-  it('removes the conversation from the list, answers 404 on GET and PATCH, and a second DELETE is 404', async () => {
+  // Catches: an untrimmed title persisted, a response that differs from the list, the 200-character boundary refused, a
+  //   whitespace-only title accepted, or the conversation changed despite the 400.
+  it('PATCH /threads/:id saves the trimmed title, returns it in the response and the list, accepts 200 characters, and refuses a whitespace-only one with 400 VALIDATION_FAILED', async () => {
     const api = await asNewUser();
-    const kept = await startConversation(api);
     const { id } = await startConversation(api);
+    const longest = 'a'.repeat(200);
 
-    const deleted = await api.raw('delete', `/threads/${id}`);
+    const renamed = await api.renameThread(id, '  Q3 report  ');
 
-    expect(deleted.status).toBe(204);
-    expect(deleted.text).toBe('');
+    expect(renamed).toMatchObject({ id, title: 'Q3 report' });
     expect(
-      (await api.listThreads()).threads.map((thread) => thread.id),
-    ).toEqual([kept.id]);
-    expect(await expectError(api.raw('get', `/threads/${id}`), 404)).toEqual(
-      NOT_FOUND_BODY,
+      (await api.listThreads()).threads.find((thread) => thread.id === id)
+        ?.title,
+    ).toBe('Q3 report');
+    expect((await api.renameThread(id, longest)).title).toBe(longest);
+
+    const refused = await expectError(
+      api.raw('patch', `/threads/${id}`, { title: '   ' }),
+      400,
     );
-    expect(
-      await expectError(
-        api.raw('patch', `/threads/${id}`, { title: 'Again' }),
-        404,
-      ),
-    ).toEqual(NOT_FOUND_BODY);
-    expect(await expectError(api.raw('delete', `/threads/${id}`), 404)).toEqual(
-      NOT_FOUND_BODY,
-    );
-    expect(
-      (await api.listThreads()).threads.map((thread) => thread.id),
-    ).toEqual([kept.id]);
+    expect(refused.errorCode).toBe('VALIDATION_FAILED');
+    expect(refused.message).toEqual([expect.stringContaining('title')]);
+    expect((await api.getThread(id)).title).toBe(longest);
   });
 });

@@ -6,14 +6,13 @@ import {
   check,
   index,
   integer,
-  jsonb,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf, literal } from './helpers';
+import { createdAt, externalJsonb, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';
 
 const { queued, running, waiting } = TaskStatusSchema.enum;
@@ -41,7 +40,7 @@ export const runtimeTasks = app.table(
       }),
     /** The root has depth 0. */
     depth: integer('depth').notNull(),
-    input: jsonb('input').notNull(),
+    input: externalJsonb('input').notNull(),
     status: text('status').notNull().default(TaskStatusSchema.enum.queued),
     /** Set exactly while the task is `waiting`. */
     waitReason: text('wait_reason'),
@@ -54,9 +53,9 @@ export const runtimeTasks = app.table(
      * requeue on shutdown. Above 0 a claimed step continues a lost one (`resumedAfterLoss`).
      */
     recoveries: integer('recoveries').notNull().default(0),
-    result: jsonb('result'),
+    result: externalJsonb('result'),
     /** `{ reason, message }` of a `failed` task. */
-    failure: jsonb('failure'),
+    failure: externalJsonb('failure'),
     createdAt: createdAt(),
     /** Insertion order only: orders tasks created in one transaction, which share `created_at`. */
     createdSeq: bigint('created_seq', { mode: 'number' })

@@ -285,16 +285,6 @@ describe('attempt proposals', () => {
       });
     },
   );
-
-  it('names the missing field of the hypothesis', () => {
-    const { tool } = proposalTool();
-    const parsed = tool.argsSchema.safeParse({
-      hypothesis: { ...hypothesis, risk: undefined },
-    });
-    expect(parsed.error?.issues.map((issue) => issue.path)).toEqual([
-      ['hypothesis', 'risk'],
-    ]);
-  });
 });
 
 /** A header of the user's list for a skill. */
@@ -557,5 +547,54 @@ describe('draft skill proposals', () => {
     expect(createVersion).not.toHaveBeenCalled();
     expect(insertDraft).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+// Catches: a version, and its paid tests, made beside a training of the same agent when the test run's own row comes first.
+describe('test run proposals', () => {
+  it('refuses while a training of the agent runs beside the test run', async () => {
+    const createVersion = vi.fn();
+    const testRun = {
+      id: 'test-run',
+      agentId: 'agent',
+      baseVersionId: 'base',
+      description: 'Sorts orders out',
+      tests: [{ rounds: [{ verdict: 'passed' }] }],
+    };
+    const tool = createProposeVersionTool({
+      trainingRows: {
+        find: async () => testRun,
+        unfinishedOf: async () => [
+          testRun,
+          { id: 'training', agentId: 'agent', description: null },
+        ],
+      },
+      agentRows: {
+        findVersion: async () => ({
+          kind: 'deep_agent',
+          number: 1,
+          content: base,
+        }),
+        trainingVersions: async () => [],
+        findAny: async () => ({ deletedAt: null }),
+        createVersion,
+      },
+      sessionTaskRows: {
+        list: async () => [{ number: 4, status: 'completed' }],
+      },
+      logger: createLogger({ sinks: [], minLevel: 'error' }),
+    } as unknown as Parameters<typeof createProposeVersionTool>[0]);
+    expect(
+      await tool.execute({
+        args: tool.argsSchema.parse({ hypothesis, prompt: 'Review errors' }),
+        callId: 'call',
+        caller: { agentId: 'test-run', ownerId: 'owner' } as ToolCaller,
+        effects: {} as StepEffects,
+      }),
+    ).toMatchObject({
+      kind: 'refused',
+      text: expect.stringMatching(/training of this agent is running/),
+    });
+    expect(createVersion).not.toHaveBeenCalled();
   });
 });

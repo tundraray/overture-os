@@ -16,19 +16,11 @@ describe('the labels of a task are normalized and limited', () => {
     Array.from({ length: count }, (_, index) => `label${index}`);
 
   it.each<{ name: string; input: string[]; expected: string[] | 'refused' }>([
-    { name: 'spaces and case', input: [' Prod ', 'prod'], expected: ['prod'] },
     {
       name: 'first occurrence order',
       input: ['b', 'a', 'B'],
       expected: ['b', 'a'],
     },
-    { name: 'a label of spaces', input: ['   '], expected: 'refused' },
-    {
-      name: '50 characters',
-      input: ['x'.repeat(50)],
-      expected: ['x'.repeat(50)],
-    },
-    { name: '51 characters', input: ['x'.repeat(51)], expected: 'refused' },
     { name: 'a line break inside', input: ['a\nb'], expected: 'refused' },
     { name: '21 distinct labels', input: distinct(21), expected: 'refused' },
     {

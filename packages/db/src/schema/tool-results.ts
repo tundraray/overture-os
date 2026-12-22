@@ -1,6 +1,11 @@
-import { index, jsonb, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { index, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, searchVector } from './helpers';
+import {
+  createdAt,
+  externalJsonb,
+  externalText,
+  searchVector,
+} from './helpers';
 import { conversations } from './conversations';
 
 /**
@@ -16,9 +21,9 @@ export const toolResults = app.table(
       .references(() => conversations.id, { onDelete: 'cascade' }),
     callId: text('call_id').notNull(),
     /** The value a script reads with `readResult`. */
-    value: jsonb('value').notNull(),
+    value: externalJsonb('value').notNull(),
     /** The full text the reading tools page through and search. */
-    text: text('text').notNull(),
+    text: externalText('text').notNull(),
     createdAt: createdAt(),
   },
   (t) => [

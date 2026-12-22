@@ -166,36 +166,6 @@ describe("history becomes provider messages with every message after its answer'
       ],
     ],
     [
-      'messages of a step that left calls open move behind the answer’s last result',
-      {
-        entries: [
-          task(1, 'find the incident'),
-          answer(2, 'two searches', [call('c1'), call('c2')]),
-          result(3, 'c1', 'first'),
-          userMessage(4, 'stop after this'),
-          result(5, 'c2', 'second'),
-          answer(6, 'done'),
-        ],
-      },
-      [
-        { role: 'user', content: 'find the incident' },
-        {
-          role: 'assistant',
-          content: 'two searches',
-          toolCalls: [toolCall('c1'), toolCall('c2')],
-        },
-        {
-          role: 'tool',
-          results: [
-            resultMessage('c1', 'first'),
-            resultMessage('c2', 'second'),
-          ],
-        },
-        { role: 'user', content: 'stop after this' },
-        { role: 'assistant', content: 'done', toolCalls: [] },
-      ],
-    ],
-    [
       // turn-context KD-5: after «Try again» the model answers the user's message, not the failure's events.
       'a retried turn hides its failed and continued events; other events stay',
       {

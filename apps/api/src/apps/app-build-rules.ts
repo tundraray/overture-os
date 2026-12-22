@@ -6,13 +6,18 @@ import type {
   ToolRefusalReason,
 } from '@overture-os/contracts';
 import type { Refused } from '../library/library.types';
+import { isPersonalOf } from '../library/records/plugin-rules';
 
 /**
  * The decisions of the app build tools of the main chat: which app an `edit_app` call may change, the version its
  * edit makes, and how a refused save reads for the model. Pure rules over a record already read and a save's answer.
  */
 
-type AppRecordCandidate = { readonly body: RecordBody };
+interface AppRecordCandidate {
+  readonly ownerId: string | null;
+  readonly plugin: { readonly id: string } | null;
+  readonly body: RecordBody;
+}
 
 /** A refusal of a build tool: its reason and the text the model reads after it. */
 export interface BuildRefusal {
@@ -25,12 +30,13 @@ const APP_UNAVAILABLE_TEXT =
 const NOT_OWNER_TEXT = 'appId: the app is not yours; only its owner changes it';
 
 /**
- * The app an `edit_app` call may change: an app the user sees. Not seen, or a record of another kind, reads as
- * `record_unavailable`; whether he owns it is the save's personal-record rule, which refuses `read_only` before the
- * program is checked.
+ * The app an `edit_app` call may change: the user's own personal one. Not seen, or a record of another kind, reads as
+ * `record_unavailable`; one he sees but may not change is refused `read_only`, before its program is checked or its
+ * functions are tried.
  */
 export function appEditTarget<Candidate extends AppRecordCandidate>(
   record: Candidate | undefined,
+  viewerId: string,
 ):
   | { readonly kind: 'refused'; readonly refusal: BuildRefusal }
   | {
@@ -42,6 +48,11 @@ export function appEditTarget<Candidate extends AppRecordCandidate>(
     return {
       kind: 'refused',
       refusal: { reason: 'record_unavailable', text: APP_UNAVAILABLE_TEXT },
+    };
+  if (!isPersonalOf(record, viewerId))
+    return {
+      kind: 'refused',
+      refusal: { reason: 'read_only', text: NOT_OWNER_TEXT },
     };
   return { kind: 'allowed', record, content: record.body.content };
 }

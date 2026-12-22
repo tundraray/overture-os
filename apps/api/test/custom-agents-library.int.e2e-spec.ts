@@ -288,8 +288,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
   //   1. Anya's personal agent: Boris, Vera and the administrator call every user route with its number (the plugin routes
   //      `rollback`, `restore`, `enabled` among them) -> byte for byte the answer of a missing number and of a non-UUID; in nobody's list.
   //   2. The administrator calls every panel route with it -> the same 404; the panel list does not hold it (an admin's right widens nothing).
-  //   3. Boris, no administrator, edits and deletes the default deep agent through the user routes -> 403 RECORD_READ_ONLY; the panel
-  //      routes and the library settings -> 403 ADMIN_REQUIRED; a body shaped as a system record makes a personal record of its
+  //   3. Boris, no administrator, edits and deletes the default deep agent through the user routes -> 403 RECORD_READ_ONLY; a body shaped as a system record makes a personal record of its
   //      sender, Boris or the administrator, and the administrator's plugin is his (the user route always writes a record
   //      with an owner; a record without one is created only by the panel and the administrator's chat, design-library KD-11).
   //   4. Dina, with no role, sees the three default agents.
@@ -356,17 +355,6 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         403,
         'RECORD_READ_ONLY',
       );
-      const panelCalls: LibraryRoute[] = [
-        ...panelRoutes(builtin.id),
-        // The library's setting "max turns" of a new record is the administrator's as well.
-        {
-          method: 'put',
-          path: '/admin/library/settings',
-          body: { defaultMaxTurns: 50 },
-        },
-      ];
-      for (const route of panelCalls)
-        await expectRefusal(call(boris, route), 403, 'ADMIN_REQUIRED');
       // The administrator's own value outside the contract's bounds is refused before anything is written.
       await expectRefusal(
         apiRequest(app, admin, 'put', '/admin/library/settings', {

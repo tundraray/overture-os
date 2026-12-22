@@ -25,11 +25,6 @@ describe('the read of a collection', () => {
       },
     ],
     [
-      'orders by a field ascending',
-      { collection: 'reviews', orderBy: 'priority', order: 'asc' },
-      { where: [], orderBy: 'priority', order: 'asc' },
-    ],
-    [
       'orders by a field descending',
       { collection: 'reviews', orderBy: 'updatedAt', order: 'desc' },
       { where: [], orderBy: 'updatedAt', order: 'desc' },

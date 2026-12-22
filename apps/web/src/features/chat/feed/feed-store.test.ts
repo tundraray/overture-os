@@ -18,7 +18,13 @@ import { createFeedStore } from './feed-store';
 import { type FeedSource } from '@/lib/shell/feed-source';
 
 /** One send of a row: from the composer or quiet, accepted or not. */
-type Step = { readonly quiet: boolean; readonly accepted: boolean };
+type Step = {
+  readonly quiet: boolean;
+  readonly accepted: boolean;
+  /** The message, when it is not the one every other step sends. */
+  readonly text?: string;
+  readonly options?: Parameters<ReturnType<typeof createFeedStore>['send']>[1];
+};
 
 const composerFails: Step = { quiet: false, accepted: false };
 const composerSends: Step = { quiet: false, accepted: true };
@@ -46,7 +52,8 @@ describe('feed-store - send key (KD-3)', () => {
   // AC: AC-03.1 "…the interface repeats the send with the same key…" (the web half: the retry after an error carries the failed send's key)
   // Catches: a key made anew on every request, which never catches the one retry the web really makes (the user sends the
   //   returned text again after an error); or a key that outlives a success, so the NEXT, different message is swallowed
-  //   as a repeat; or a quiet send that takes or clears the composer's failed key.
+  //   as a repeat; or a corrected message sent under the failed key, which the server drops as a
+  //   repeat; or a quiet send that takes or clears the composer's failed key.
   it.each([
     {
       row: 'A: retry after a failed send, conversation',
@@ -71,6 +78,55 @@ describe('feed-store - send key (KD-3)', () => {
       source: thread,
       steps: [composerFails, quietFails, composerSends],
       pattern: ['a', 'b', 'a'],
+    },
+    {
+      row: 'D: the text corrected after a failure',
+      source: thread,
+      steps: [composerFails, { ...composerSends, text: 'corrected' }],
+      pattern: ['a', 'b'],
+    },
+    {
+      row: 'D: a file added after a failure',
+      source: thread,
+      steps: [
+        composerFails,
+        {
+          ...composerSends,
+          options: { files: [upload(1, 'a.csv', true).tile] },
+        },
+      ],
+      pattern: ['a', 'b'],
+    },
+    {
+      row: 'D: plan mode chosen after a failure',
+      source: thread,
+      steps: [
+        composerFails,
+        {
+          ...composerSends,
+          options: { tools: [{ kind: 'plan' }] },
+        } satisfies Step,
+      ],
+      pattern: ['a', 'b'],
+    },
+    {
+      row: 'D: a mention added after a failure',
+      source: thread,
+      steps: [
+        composerFails,
+        {
+          ...composerSends,
+          options: {
+            pills: [
+              {
+                ref: { kind: 'conversation', id: 'mentioned' },
+                title: 'Report',
+              },
+            ],
+          },
+        } satisfies Step,
+      ],
+      pattern: ['a', 'b'],
     },
   ])(
     'KD-3 AC-03.1: $row — keys of the calls follow $pattern',
@@ -105,8 +161,8 @@ describe('feed-store - send key (KD-3)', () => {
 
       for (const step of steps) {
         const sent = store.send(
-          'retry me',
-          step.quiet ? { quiet: true } : undefined,
+          step.text ?? 'retry me',
+          step.quiet ? { quiet: true } : step.options,
         );
         if (step.accepted) await expect(sent).resolves.toBeUndefined();
         else await expect(sent).rejects.toThrow('response lost');

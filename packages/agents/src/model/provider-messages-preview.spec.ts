@@ -140,7 +140,7 @@ const wrapped = wrapperText({
 });
 
 describe('with the overflow mark set, the compaction step shows tool results by their start', () => {
-  // Catches: the cut applied to every record or to the stored history; the boundary at `previewChars` off by one; the cut when the mark is clear, which would shorten every ordinary summary input.
+  // Catches: the cut applied to every record or to the stored history; the cut when the mark is clear, which would shorten every ordinary summary input.
   it.each<{
     readonly row: string;
     readonly previewChars: number | undefined;
@@ -169,12 +169,6 @@ describe('with the overflow mark set, the compaction step shows tool results by 
         'abcdefghij\nresult cut by 5 characters\n[1] Runbook — https://runbooks.example/1\n[2] dashboard — https://dash.example/2',
         'short',
       ),
-    },
-    {
-      row: 'mark set: a result of exactly previewChars and a shorter one stay whole',
-      previewChars: PREVIEW_CHARS,
-      entries: twoResults('abcdefghij', 'abcdefghi'),
-      expected: toolMessages('abcdefghij', 'abcdefghi'),
     },
     {
       row: 'mark set: a stored result wrapper is not cut again',

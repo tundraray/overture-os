@@ -655,8 +655,6 @@ function entry<K extends string, C extends z.ZodType>(kind: K, content: C) {
 const ToolDisplayShape = {
   toolTitle: z.string().min(1).optional(),
   argLabels: z.record(z.string(), z.string()).optional(),
-  /** The code of a saved script, on a call of that script. */
-  scriptCode: z.string().optional(),
 };
 
 /** The public progress of a procedure, derived from its version and committed calls. */
@@ -715,6 +713,8 @@ export const AnswerToolCallSchema = z.object({
    */
   agentIds: z.array(z.string().min(1)).min(1).optional(),
   ...ToolDisplayShape,
+  /** The code of a saved script, on a call of that script. */
+  scriptCode: z.string().optional(),
 });
 export type AnswerToolCall = z.infer<typeof AnswerToolCallSchema>;
 
@@ -835,7 +835,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       missingReport: z.string().min(1).optional(),
       /**
        * The outcome of a training round (trainer-continue design-server.md, KD-7): its version's counts, or `null` when
-       * the training ended without a version; absent for other notices.
+       * the trainer found nothing to improve; absent for other notices.
        */
       trainingRound: TrainingRoundSchema.nullable().optional(),
     }),
@@ -845,7 +845,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
     z.object({
       event: HistoryEventSchema,
       reason: z.string().nullable(),
-      /** The model of the failed call on `failed`; `null` on every other event (turn-context KD-8). */
+      /** The model of the failed call on `failed`; `null` on a runtime failure and every other event (turn-context KD-8). */
       model: z.string().nullable(),
       /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
       manual: z.literal(true).optional(),

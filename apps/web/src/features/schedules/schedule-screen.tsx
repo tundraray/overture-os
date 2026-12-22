@@ -85,7 +85,7 @@ export function ScheduleScreen({ id }: { id: string }) {
     if (!loadedMore) reloadRuns();
   }, [reloadSchedule, reloadRuns, loadedMore]);
   useReloadOnAnyChange(reloadOnChange);
-  useReloadAfterTerm(schedule.data?.nextRunAt, schedule.data, reloadOnChange);
+  useReloadAfterTerm(schedule.data?.nextRunAt, schedule, reloadOnChange);
 
   if (isNotFound(schedule.error))
     return <ThreadNotice variant="schedule-not-found" />;

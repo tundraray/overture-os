@@ -67,12 +67,6 @@ describe('chat status', () => {
       expected: { status: 'idle', failureReason: null },
     },
     {
-      name: 'root queued',
-      root: { status: 'working', failureReason: null },
-      task: { status: 'queued', waitReason: null },
-      expected: { status: 'working', failureReason: null },
-    },
-    {
       name: 'root running',
       root: { status: 'working', failureReason: null },
       task: { status: 'running', waitReason: null },
@@ -89,7 +83,8 @@ describe('chat status', () => {
 type StateRow = {
   name: string;
   facts: Partial<Parameters<typeof conversationState>[0]>;
-  expected: ConversationState | null;
+  state: ConversationState | null;
+  time: Date | null;
 };
 
 const QUESTION_AT = new Date('2026-12-01T09:00:00.000Z');
@@ -103,114 +98,83 @@ const IDLE_READ = {
   lastFailureSeq: null,
   seenThroughSeq: 0,
   questionOpenedAt: null,
-  lastAnswerAt: null,
-  lastFailureAt: null,
-};
-
-// improvements design-server.md, «How the conversation state works», AC-06.1, AC-06.2: a question beats work, work
-// beats the last entry after the seen mark, and a read failure or answer gives no state.
-describe('conversation state', () => {
-  it.each<StateRow>([
-    {
-      name: "a subagent's card while the root works waits for you",
-      facts: {
-        questionOpenedAt: QUESTION_AT,
-        rootAnswering: true,
-        agentsWorking: true,
-      },
-      expected: 'waiting_for_you',
-    },
-    {
-      name: 'the root answering is working, though an answer is unread',
-      facts: { rootAnswering: true, lastAnswerSeq: 4 },
-      expected: 'working',
-    },
-    {
-      name: 'an agent under an idle root is working',
-      facts: { agentsWorking: true },
-      expected: 'working',
-    },
-    {
-      name: 'an answer after the mark is new',
-      facts: { lastAnswerSeq: 6, seenThroughSeq: 3 },
-      expected: 'new_answer',
-    },
-    {
-      name: 'a failure after the mark is failed',
-      facts: { lastFailureSeq: 5, seenThroughSeq: 3 },
-      expected: 'failed',
-    },
-    {
-      name: 'a failure, then an answer is a new answer',
-      facts: { lastFailureSeq: 4, lastAnswerSeq: 7, seenThroughSeq: 2 },
-      expected: 'new_answer',
-    },
-    {
-      name: 'a read failure gives no state',
-      facts: { lastFailureSeq: 5, lastAnswerSeq: 2, seenThroughSeq: 5 },
-      expected: null,
-    },
-    {
-      name: 'a read answer gives no state',
-      facts: { lastAnswerSeq: 6, seenThroughSeq: 8 },
-      expected: null,
-    },
-    {
-      name: 'a conversation without answers gives no state',
-      facts: {},
-      expected: null,
-    },
-  ])('conversation state: $name', ({ facts, expected }) => {
-    expect(conversationState({ ...IDLE_READ, ...facts })).toBe(expected);
-  });
-});
-
-const TIMES = {
   lastAnswerAt: ANSWER_AT,
   lastFailureAt: FAILURE_AT,
 };
 
-// attention-push KD-2, DC-2: `stateAt` is the time of the event that gave the state, never another event's, and
-// `null` without an attention state.
-describe('conversation state time', () => {
-  it.each<{ name: string; facts: StateRow['facts']; expected: Date | null }>([
+// A question beats work, work beats the last entry after the seen mark, and a read failure or answer gives no state.
+// The time is that of the event that gave the state, never another event's.
+describe('conversation state and its time', () => {
+  it.each<StateRow>([
     {
-      name: 'waiting for you: the open question, though an answer is unread',
-      facts: { questionOpenedAt: QUESTION_AT, lastAnswerSeq: 6, ...TIMES },
-      expected: QUESTION_AT,
-    },
-    {
-      name: 'a new answer: the answer, though a failure came before it',
+      name: "a subagent's card while the root works waits for you, though an answer is unread",
       facts: {
-        lastFailureSeq: 4,
-        lastAnswerSeq: 7,
-        seenThroughSeq: 2,
-        ...TIMES,
+        questionOpenedAt: QUESTION_AT,
+        rootAnswering: true,
+        agentsWorking: true,
+        lastAnswerSeq: 6,
       },
-      expected: ANSWER_AT,
+      state: 'waiting_for_you',
+      time: QUESTION_AT,
     },
     {
-      name: 'failed: the failure, though an answer came before it',
-      facts: {
-        lastAnswerSeq: 3,
-        lastFailureSeq: 5,
-        seenThroughSeq: 1,
-        ...TIMES,
-      },
-      expected: FAILURE_AT,
+      name: 'the root answering is working, though an answer is unread',
+      facts: { rootAnswering: true, lastAnswerSeq: 4 },
+      state: 'working',
+      time: null,
     },
     {
-      name: 'working has none',
-      facts: { rootAnswering: true, lastAnswerSeq: 4, ...TIMES },
-      expected: null,
+      name: 'an agent under an idle root is working',
+      facts: { agentsWorking: true },
+      state: 'working',
+      time: null,
     },
     {
-      name: 'read and idle has none',
-      facts: { lastAnswerSeq: 6, seenThroughSeq: 8, ...TIMES },
-      expected: null,
+      name: 'an answer after the mark is new',
+      facts: { lastAnswerSeq: 6, seenThroughSeq: 3 },
+      state: 'new_answer',
+      time: ANSWER_AT,
     },
-  ])('$name', ({ facts, expected }) => {
-    expect(conversationStateAt({ ...IDLE_READ, ...facts })).toEqual(expected);
+    {
+      name: 'a failure after the mark is failed',
+      facts: { lastFailureSeq: 5, seenThroughSeq: 3 },
+      state: 'failed',
+      time: FAILURE_AT,
+    },
+    {
+      name: 'an answer, then a failure is failed',
+      facts: { lastAnswerSeq: 3, lastFailureSeq: 5, seenThroughSeq: 1 },
+      state: 'failed',
+      time: FAILURE_AT,
+    },
+    {
+      name: 'a failure, then an answer is a new answer',
+      facts: { lastFailureSeq: 4, lastAnswerSeq: 7, seenThroughSeq: 2 },
+      state: 'new_answer',
+      time: ANSWER_AT,
+    },
+    {
+      name: 'a read failure gives no state',
+      facts: { lastFailureSeq: 5, lastAnswerSeq: 2, seenThroughSeq: 5 },
+      state: null,
+      time: null,
+    },
+    {
+      name: 'a read answer gives no state',
+      facts: { lastAnswerSeq: 6, seenThroughSeq: 8 },
+      state: null,
+      time: null,
+    },
+    {
+      name: 'a conversation without answers gives no state',
+      facts: {},
+      state: null,
+      time: null,
+    },
+  ])('conversation state: $name', ({ facts, state, time }) => {
+    const input = { ...IDLE_READ, ...facts };
+    expect(conversationState(input)).toBe(state);
+    expect(conversationStateAt(input)).toEqual(time);
   });
 });
 

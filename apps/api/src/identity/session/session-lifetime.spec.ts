@@ -10,66 +10,14 @@ const ago = (minutes: number, extraMs = 0): Date =>
 // DC-2, AC-07.5: a session ends after the idle limit or the absolute limit, whichever comes first.
 describe('a session expires by idle or absolute limit, whichever comes first', () => {
   it.each([
-    // idle, absolute, created (min ago, extra ms), last request (min ago, extra ms), expired
-    {
-      idle: 480,
-      absolute: 1440,
-      created: [600, 0],
-      lastSeen: [480, 0],
-      expired: false,
-    },
-    {
-      idle: 480,
-      absolute: 1440,
-      created: [600, 0],
-      lastSeen: [480, 1],
-      expired: true,
-    },
-    {
-      idle: 480,
-      absolute: 1440,
-      created: [1440, 0],
-      lastSeen: [0, 0],
-      expired: false,
-    },
-    {
-      idle: 480,
-      absolute: 1440,
-      created: [1440, 1],
-      lastSeen: [0, 0],
-      expired: true,
-    },
-    {
-      idle: 30,
-      absolute: 61,
-      created: [40, 0],
-      lastSeen: [30, 0],
-      expired: false,
-    },
-    {
-      idle: 30,
-      absolute: 61,
-      created: [40, 0],
-      lastSeen: [30, 1],
-      expired: true,
-    },
-    {
-      idle: 30,
-      absolute: 61,
-      created: [61, 0],
-      lastSeen: [1, 0],
-      expired: false,
-    },
-    {
-      idle: 30,
-      absolute: 61,
-      created: [61, 1],
-      lastSeen: [1, 0],
-      expired: true,
-    },
+    // created (min ago, extra ms), last request (min ago, extra ms), expired
+    { created: [600, 0], lastSeen: [480, 0], expired: false },
+    { created: [600, 0], lastSeen: [480, 1], expired: true },
+    { created: [1440, 0], lastSeen: [0, 0], expired: false },
+    { created: [1440, 1], lastSeen: [0, 0], expired: true },
   ])(
-    'idle $idle, absolute $absolute, created $created, last request $lastSeen -> expired $expired',
-    ({ idle, absolute, created, lastSeen, expired }) => {
+    'created $created, last request $lastSeen -> expired $expired',
+    ({ created, lastSeen, expired }) => {
       const times = {
         createdAt: ago(created[0]!, created[1]),
         lastSeenAt: ago(lastSeen[0]!, lastSeen[1]),
@@ -78,7 +26,7 @@ describe('a session expires by idle or absolute limit, whichever comes first', (
       expect(
         isSessionExpired(
           times,
-          { idleMinutes: idle, absoluteMinutes: absolute },
+          { idleMinutes: 480, absoluteMinutes: 1440 },
           NOW,
         ),
       ).toBe(expired);

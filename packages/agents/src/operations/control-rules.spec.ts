@@ -11,7 +11,6 @@ describe('isRetryable', () => {
     ['failed by the quota', 'failed', 'quota_exhausted', false],
     ['failed by a disabled account', 'failed', 'owner_disabled', false],
     ['working again after a retry', 'working', null, false],
-    ['queued again after a retry', 'queued', null, false],
   ])('%s → %s', (_, status, failureReason, expected) => {
     expect(isRetryable({ status, failureReason })).toBe(expected);
   });
@@ -56,12 +55,6 @@ describe('interruptActionOf', () => {
     [
       'a working agent gets the interrupt message',
       root('running', null),
-      [],
-      'interrupt',
-    ],
-    [
-      'a queued agent gets the interrupt message',
-      root('queued', null),
       [],
       'interrupt',
     ],

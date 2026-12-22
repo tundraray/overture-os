@@ -2,6 +2,7 @@ import type { SettingsKey } from '@overture-os/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { settings } from '../schema';
+import { storableJson } from '../schema/helpers';
 
 /** The row of a settings key; `value` is parsed by the key's schema in the service that reads it. */
 export interface SettingsRow {
@@ -32,8 +33,6 @@ const rowColumns = {
   updatedAt: settings.updatedAt,
   updatedBy: settings.updatedBy,
 };
-
-const jsonbOf = (value: unknown) => sql`${JSON.stringify(value)}::jsonb`;
 
 /**
  * Drizzle queries of `settings` (data-model design-schema.md KD-3). The migration creates the row of every key,
@@ -84,7 +83,12 @@ export class SettingsRepository {
     const written = await this.db.client
       .update(settings)
       .set({ value })
-      .where(and(eq(settings.key, key), eq(settings.value, jsonbOf(expected))))
+      .where(
+        and(
+          eq(settings.key, key),
+          eq(settings.value, sql`${storableJson(expected)}::jsonb`),
+        ),
+      )
       .returning({ key: settings.key });
     return written.length > 0;
   }

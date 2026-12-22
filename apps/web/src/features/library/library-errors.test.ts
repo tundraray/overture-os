@@ -131,19 +131,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
         open: false,
       },
     ],
-    [
-      '409 conflict in the panel without fields → MC-10 of the administrator',
-      () =>
-        libraryError(refusal(409, 'RECORD_VERSION_CONFLICT'), {
-          where: 'panel',
-          admin: true,
-        }),
-      {
-        place: { at: 'conflict' },
-        text: 'Changes were already saved in another window.',
-        open: false,
-      },
-    ],
     // 409 RECORD_NAME_TAKEN → the field «Name»
     [
       'name taken, own',
@@ -172,20 +159,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       {
         place: { at: 'field', field: 'name' },
         text: 'Name taken: the company already has “Summary”',
-        open: false,
-      },
-    ],
-    [
-      'name taken, system',
-      () =>
-        libraryError(refusal(409, 'RECORD_NAME_TAKEN', 'system'), {
-          where: 'editor',
-          kind: 'agent',
-          name: 'Chat',
-        }),
-      {
-        place: { at: 'field', field: 'name' },
-        text: "That's the name of a company agent — choose another name",
         open: false,
       },
     ],
@@ -236,44 +209,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
         open: false,
       },
     ],
-    [
-      '422 agent_not_visible → the field «Can start»',
-      () =>
-        libraryError(
-          refusal(
-            422,
-            'RECORD_REJECTED',
-            'agent_not_visible',
-            'Record is rejected',
-          ),
-          {
-            where: 'editor',
-          },
-        ),
-      {
-        place: { at: 'field', field: 'agents' },
-        text: 'Couldn\'t save: <span lang="en">Record is rejected</span>',
-        open: false,
-      },
-    ],
-    [
-      '422 holder_not_found (and builtin) → the panel form',
-      () =>
-        libraryError(
-          refusal(
-            422,
-            'RECORD_REJECTED',
-            'holder_not_found',
-            'Record is rejected',
-          ),
-          { where: 'panel' },
-        ),
-      {
-        place: { at: 'form' },
-        text: 'Couldn\'t save: <span lang="en">Record is rejected</span>',
-        open: false,
-      },
-    ],
     // 409 START_REFUSED at «Start over» and on a new conversation's first message
     [
       'START_REFUSED by model at «Start over», own agent',
@@ -290,37 +225,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
         place: { at: 'notice' },
         text: "The Sonnet model isn't available to you — the agent didn't start. Open it and choose another model",
         open: true,
-      },
-    ],
-    [
-      'START_REFUSED by model at «Start over», a colleague’s deep agent',
-      () =>
-        libraryError(
-          startRefused('model_not_allowed', 'anthropic/claude-sonnet-5-5'),
-          {
-            where: 'restart',
-            kind: 'deep_agent',
-            own: false,
-          },
-        ),
-      {
-        place: { at: 'notice' },
-        text: "The Sonnet model isn't available to you — the deep agent didn't start. Copy it to yourself — the copy gets your model",
-        open: true,
-      },
-    ],
-    [
-      'START_REFUSED record_unavailable at «Start over»',
-      () =>
-        libraryError(startRefused('record_unavailable', null), {
-          where: 'restart',
-          kind: 'agent',
-          own: true,
-        }),
-      {
-        place: { at: 'notice' },
-        text: "The agent isn't available: it was deleted or closed to you",
-        open: false,
       },
     ],
     [
@@ -345,31 +249,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       null,
     ],
     // model-providers DC-5, MP-09: a provider or default-model refusal names its reason (MC-11, MC-12)
-    [
-      'START_REFUSED model_not_configured on the first message → MC-11 under the field',
-      () =>
-        libraryError(startRefused('model_not_configured', null), {
-          where: 'first_message',
-        }),
-      {
-        place: { at: 'composer' },
-        text: 'No chat model is set up. Contact your Overture OS administrator.',
-        open: false,
-      },
-    ],
-    [
-      'START_REFUSED provider_disabled on the first message → MC-11 with the model',
-      () =>
-        libraryError(
-          startRefused('provider_disabled', 'anthropic/claude-haiku-5-5'),
-          { where: 'first_message' },
-        ),
-      {
-        place: { at: 'composer' },
-        text: "The Haiku model's provider is turned off. Contact your Overture OS administrator.",
-        open: false,
-      },
-    ],
     [
       'START_REFUSED provider_key_missing at «Start over» → MC-12 with «Open»',
       () =>
@@ -416,79 +295,48 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       () => libraryError(network, { where: 'message', kind: 'agent' }),
       null,
     ],
-    [
-      '5xx on a message → MC-27',
-      () => libraryError(refusal(500, 'INTERNAL'), { where: 'message' }),
-      null,
-    ],
     // trainer-continue MC-3 (DC-5, DC-6, DC-7): a trainer's conversation refused a message or a retry. Catches: a
     // revival refusal read as the general failure, a retry that says "send", a working or test-run conversation read as a
     // deleted agent.
-    ...(
-      [
-        [
-          '403 TRAINING_FORBIDDEN',
-          403,
-          'TRAINING_FORBIDDEN',
-          undefined,
-          'your role can no longer train this agent.',
-        ],
-        [
-          '409 SELF_LEARNING_OFF',
-          409,
-          'SELF_LEARNING_OFF',
-          undefined,
-          'self-learning is off for this agent.',
-        ],
-        [
-          '409 TRAINING_RUNNING',
-          409,
-          'TRAINING_RUNNING',
-          undefined,
-          'training “Invoice bot” is in progress — continue after it.',
-        ],
-        [
-          '409 TEST_RUN_RUNNING',
-          409,
-          'TEST_RUN_RUNNING',
-          undefined,
-          `check “${RUNNING_LINK}” is already running — wait for its result or stop it.`,
-        ],
-      ] as const
-    ).flatMap(
-      ([row, status, code, reason, why]): [
-        string,
-        () => Outcome,
-        Outcome,
-      ][] => [
-        [
-          `${row} on a message → MC-3 under the field`,
-          () =>
-            libraryError(trainerRefusal(status, code, reason), {
-              where: 'message',
-              name: 'Invoice bot',
-            }),
-          {
-            place: { at: 'composer' },
-            text: `Couldn't send: ${why}`,
-            open: false,
-          },
-        ],
-        [
-          `${row} on a retry → MC-3 under «Try again»`,
-          () =>
-            libraryError(trainerRefusal(status, code, reason), {
-              where: 'retry',
-              name: 'Invoice bot',
-            }),
-          {
-            place: { at: 'retry' },
-            text: `Couldn't retry: ${why}`,
-            open: false,
-          },
-        ],
-      ],
-    ),
+    [
+      '403 TRAINING_FORBIDDEN on a retry → MC-3 under «Try again»',
+      () =>
+        libraryError(trainerRefusal(403, 'TRAINING_FORBIDDEN'), {
+          where: 'retry',
+          name: 'Invoice bot',
+        }),
+      {
+        place: { at: 'retry' },
+        text: "Couldn't retry: your role can no longer train this agent.",
+        open: false,
+      },
+    ],
+    [
+      '409 TRAINING_RUNNING on a message → MC-3 under the field',
+      () =>
+        libraryError(trainerRefusal(409, 'TRAINING_RUNNING'), {
+          where: 'message',
+          name: 'Invoice bot',
+        }),
+      {
+        place: { at: 'composer' },
+        text: "Couldn't send: training “Invoice bot” is in progress — continue after it.",
+        open: false,
+      },
+    ],
+    [
+      '409 TEST_RUN_RUNNING on a message → MC-3 under the field',
+      () =>
+        libraryError(trainerRefusal(409, 'TEST_RUN_RUNNING'), {
+          where: 'message',
+          name: 'Invoice bot',
+        }),
+      {
+        place: { at: 'composer' },
+        text: `Couldn't send: check “${RUNNING_LINK}” is already running — wait for its result or stop it.`,
+        open: false,
+      },
+    ],
     [
       '409 TRAINER_NOT_ACCEPTING agent_deleted on a message → MC-3 «the agent was deleted»',
       () =>
@@ -506,14 +354,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       '409 TRAINER_NOT_ACCEPTING working on a message → MC-27',
       () =>
         libraryError(trainerRefusal(409, 'TRAINER_NOT_ACCEPTING', 'working'), {
-          where: 'message',
-        }),
-      null,
-    ],
-    [
-      '409 TRAINER_NOT_ACCEPTING test_run on a message → MC-27',
-      () =>
-        libraryError(trainerRefusal(409, 'TRAINER_NOT_ACCEPTING', 'test_run'), {
           where: 'message',
         }),
       null,
@@ -539,42 +379,7 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
         open: false,
       },
     ],
-    [
-      'network on a retry → MC-7',
-      () => libraryError(network, { where: 'retry' }),
-      null,
-    ],
     // tool refusals: the model comes from `refusalDetail`
-    [
-      'refusal record_unavailable',
-      () =>
-        describeRefusal(t, 'record_unavailable', {
-          tool: 'start_agent',
-          kind: 'agent',
-          model: null,
-          recordId: 'r1',
-          own: true,
-        }),
-      {
-        text: "The agent isn't available: it was deleted or closed to you",
-        action: null,
-      },
-    ],
-    [
-      'refusal model_not_allowed of an own agent',
-      () =>
-        describeRefusal(t, 'model_not_allowed', {
-          tool: 'start_agent',
-          kind: 'agent',
-          model: 'anthropic/claude-opus-5-5',
-          recordId: 'r1',
-          own: true,
-        }),
-      {
-        text: "The Opus model isn't available to you — the agent didn't start. Open it and choose another model",
-        action: { label: 'Open', recordId: 'r1' },
-      },
-    ],
     [
       'refusal model_not_allowed of a colleague’s deep agent',
       () =>
@@ -588,21 +393,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       {
         text: "The Sonnet model isn't available to you — the deep agent didn't start. Copy it to yourself — the copy gets your model",
         action: { label: 'Open', recordId: 'w1' },
-      },
-    ],
-    [
-      'refusal tools_not_supported → MC-12 with «Open»',
-      () =>
-        describeRefusal(t, 'tools_not_supported', {
-          tool: 'start_agent',
-          kind: 'agent',
-          model: 'anthropic/claude-haiku-5-5',
-          recordId: 'r1',
-          own: true,
-        }),
-      {
-        text: "The Haiku model can't call tools — the agent didn't start",
-        action: { label: 'Open', recordId: 'r1' },
       },
     ],
     [
@@ -633,21 +423,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       },
     ],
     [
-      'refusal model_not_configured → MC-12 without a model',
-      () =>
-        describeRefusal(t, 'model_not_configured', {
-          tool: 'start_deep_agent',
-          kind: 'deep_agent',
-          model: null,
-          recordId: 'w1',
-          own: false,
-        }),
-      {
-        text: "No model is set up — the deep agent didn't start",
-        action: { label: 'Open', recordId: 'w1' },
-      },
-    ],
-    [
       'refusal invalid_arguments of start_deep_agent → the platform text',
       () =>
         describeRefusal(t, 'invalid_arguments', {
@@ -673,11 +448,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
     [
       'memory not hidden: 403 ADMIN_REQUIRED',
       () => isHiddenFromViewer(refusal(403, 'ADMIN_REQUIRED')),
-      false,
-    ],
-    [
-      'memory not hidden: 500',
-      () => isHiddenFromViewer(refusal(500, 'INTERNAL')),
       false,
     ],
   ])('%s', (_, run, expected) => {

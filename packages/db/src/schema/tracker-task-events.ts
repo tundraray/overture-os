@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, text, uuid } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { conversations } from './conversations';
-import { createdAt, isOneOf, literal } from './helpers';
+import { createdAt, externalText, isOneOf, literal } from './helpers';
 import { trackerTasks } from './tracker-tasks';
 
 /**
@@ -23,12 +23,12 @@ export const trackerTaskEvents = app.table(
       .notNull()
       .references(() => trackerTasks.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull(),
-    author: text('author').notNull(),
+    author: externalText('author').notNull(),
     conversationId: uuid('conversation_id').references(() => conversations.id, {
       onDelete: 'set null',
     }),
     /** The comment's text; null on a status change. */
-    text: text('text'),
+    text: externalText('text'),
     /** The status set; null on a comment. */
     status: text('status'),
     createdAt: createdAt(),

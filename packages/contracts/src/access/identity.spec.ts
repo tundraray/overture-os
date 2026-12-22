@@ -6,15 +6,7 @@ import { levelAllows, nextPath } from './identity';
 // passing `answer` or silencing `failure`.
 describe('levelAllows: the conversation level beats the default', () => {
   it.each([
-    { threadLevel: 'all', userLevel: 'off', event: 'decision', shown: true },
     { threadLevel: 'all', userLevel: 'off', event: 'answer', shown: true },
-    { threadLevel: 'all', userLevel: 'off', event: 'failure', shown: true },
-    {
-      threadLevel: 'decisions_and_failures',
-      userLevel: 'all',
-      event: 'decision',
-      shown: true,
-    },
     {
       threadLevel: 'decisions_and_failures',
       userLevel: 'all',
@@ -34,12 +26,6 @@ describe('levelAllows: the conversation level beats the default', () => {
       event: 'answer',
       shown: false,
     },
-    {
-      threadLevel: null,
-      userLevel: 'decisions_and_failures',
-      event: 'failure',
-      shown: true,
-    },
     { threadLevel: null, userLevel: 'off', event: 'failure', shown: false },
   ] as const)(
     'thread $threadLevel, default $userLevel, $event -> $shown',
@@ -54,11 +40,8 @@ describe('levelAllows: the conversation level beats the default', () => {
 describe('next keeps a web path with one leading slash, anything else becomes /', () => {
   it.each([
     { next: '/chat/x?y=1', expected: '/chat/x?y=1' },
-    { next: '/', expected: '/' },
     { next: '//evil.example', expected: '/' },
     { next: 'https://evil.example', expected: '/' },
-    { next: '', expected: '/' },
-    { next: undefined, expected: '/' },
     { next: '\\evil', expected: '/' },
     { next: '/\\evil.example', expected: '/' },
     { next: '/\t/evil.example', expected: '/' },

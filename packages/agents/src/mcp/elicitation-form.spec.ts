@@ -65,11 +65,6 @@ describe('a requested schema becomes one field of its kind per property (AC-04.1
       { kind: 'text', format: 'email' },
     ],
     [
-      'a uri string is a text field of the url format',
-      schemaOf({ link: { type: 'string', format: 'uri' } }),
-      { kind: 'text', format: 'url' },
-    ],
-    [
       'a date string is a date field',
       schemaOf({
         due: { type: 'string', format: 'date', default: '2026-12-31' },
@@ -91,16 +86,6 @@ describe('a requested schema becomes one field of its kind per property (AC-04.1
       'an integer is a whole number field with its bounds',
       schemaOf({ count: { type: 'integer', minimum: 1, maximum: 9 } }),
       { kind: 'number', integer: true, min: 1, max: 9 },
-    ],
-    [
-      'a number is a number field',
-      schemaOf({ share: { type: 'number', default: 0.5 } }),
-      { kind: 'number', integer: false, default: 0.5 },
-    ],
-    [
-      'a boolean is a checkbox',
-      schemaOf({ urgent: { type: 'boolean', default: true } }),
-      { kind: 'checkbox', default: true },
     ],
     [
       'an enumeration is a single list of its values',

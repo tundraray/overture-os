@@ -135,6 +135,11 @@ export function TaskBoard({
       title: task.title,
       status: { message: `tracker.status.${status}` },
     });
+    // The moved card waits in its new column for the next read; a refused one goes back at once.
+    const settle = (next: (pending: Pending) => Pending | null): void =>
+      setPending((previous) =>
+        previous?.taskId === task.id ? next(previous) : previous,
+      );
     const durationMs = startTimer();
     const fields = () => ({
       taskId: task.id,
@@ -145,7 +150,9 @@ export function TaskBoard({
     try {
       await trackerApi.update(task.id, { status });
       logger.info('tracker: card moved', fields());
+      settle((pending) => ({ ...pending, saving: false }));
     } catch (cause) {
+      settle(() => null);
       logger.warn('tracker: move refused', {
         ...fields(),
         ...describeApiError(cause),
@@ -156,11 +163,6 @@ export function TaskBoard({
           : describeTrackerError(tErrors, cause, { where: 'move' }).text,
       );
     } finally {
-      setPending((previous) =>
-        previous?.taskId === task.id
-          ? { ...previous, saving: false }
-          : previous,
-      );
       onMoved();
     }
   }

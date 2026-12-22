@@ -283,6 +283,27 @@ describe('run_code in the web (UC-5)', () => {
     ).toBeTruthy();
   });
 
+  // A skill's script may be another user's: its code is in the request's content, not in the call's arguments.
+  it("a saved script's card shows its description and its code", async () => {
+    const user = userEvent.setup();
+    const card = renderCard(
+      writeRequest({
+        tool: 'script__a1b2c3_note',
+        args: {},
+        content: {
+          canCall: [],
+          script: { description: 'Creates incident notes', code: SCRIPT },
+        },
+      }),
+    );
+
+    expect(card.getByText('Creates incident notes')).toBeInTheDocument();
+    await user.click(card.getByRole('button', { name: 'Show script' }));
+    expect(scriptLines(card.getByRole('region', { name: 'Script' }))).toEqual(
+      SCRIPT.split('\n'),
+    );
+  });
+
   // MC-9, DC-16: an empty list reads MC-9, foreign content gives none.
   it.each([
     {

@@ -3,6 +3,7 @@ import {
   type TaskStatus,
   type WaitReason,
 } from '@overture-os/contracts';
+import { errorText } from '@overture-os/common';
 import type { RuntimeTaskRowGuard, RuntimeTaskWrite } from '@overture-os/db';
 
 /** Why a failed task failed: a runtime reason (`handler_error`, …) or the upper layer's own. */
@@ -10,6 +11,13 @@ export interface TaskFailure {
   reason: string;
   message: string;
 }
+
+/** Bound of a failure message the runtime writes; it travels in the parent's notice. */
+const FAILURE_MESSAGE_MAX = 2_000;
+
+/** A failed query gives only the database's message, never the query or its params (`errorText`). */
+export const failureMessage = (error: unknown): string =>
+  errorText(error).slice(0, FAILURE_MESSAGE_MAX);
 
 const { queued, running, waiting, completed, failed, stopped } =
   TaskStatusSchema.enum;

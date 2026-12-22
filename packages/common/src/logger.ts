@@ -62,11 +62,14 @@ const SECRET_FIELD_NAMES = new Set([
   'privatekey',
   'p256dh',
   'auth',
+  'xapikey',
+  'setcookie',
+  'oauthclientsecret',
 ]);
 
-/** Whether a field of this name holds a secret (case-insensitive); the logger and the audit log redact it. */
+/** Whether a field of this name holds a secret (in any case, `_` and `-` ignored); the logger and the audit log redact it. */
 export function isSecretFieldName(name: string): boolean {
-  return SECRET_FIELD_NAMES.has(name.toLowerCase());
+  return SECRET_FIELD_NAMES.has(name.toLowerCase().replaceAll(/[_-]/g, ''));
 }
 
 // The process's secret memory: only grows, so a replaced key stays redacted (design-core.md, KD-7).

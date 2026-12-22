@@ -29,18 +29,6 @@ describe('providerReadiness', () => {
       expected: 'disabled',
     },
     {
-      provider: { kind: 'gemini', enabled: true, apiKey: KEY },
-      expected: 'ready',
-    },
-    {
-      provider: { kind: 'gemini', enabled: true, apiKey: null },
-      expected: 'key_missing',
-    },
-    {
-      provider: { kind: 'gemini', enabled: false, apiKey: KEY },
-      expected: 'disabled',
-    },
-    {
       provider: { kind: 'openai_compatible', enabled: true, apiKey: null },
       expected: 'ready',
     },

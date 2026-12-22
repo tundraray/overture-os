@@ -33,12 +33,6 @@ describe('sectionOrder', () => {
       requested: ['b', 'c', 'b'],
       expected: ['b', 'c', 'a'],
     },
-    {
-      name: 'an empty list keeps the former order',
-      current: ['a', 'b', 'c'],
-      requested: [],
-      expected: ['a', 'b', 'c'],
-    },
   ])('$name', ({ current, requested, expected }) => {
     expect(sectionOrder(current, requested)).toEqual(expected);
   });

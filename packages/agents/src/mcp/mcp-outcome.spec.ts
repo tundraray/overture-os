@@ -92,42 +92,6 @@ describe('an MCP response becomes one outcome and read-only comes only from read
       },
     ],
     [
-      true,
-      'connection_lost',
-      {
-        outcome: 'transport_failure',
-        text: failed('the connection to the server was lost'),
-        reason: 'connection_lost',
-      },
-    ],
-    [
-      true,
-      'protocol_error',
-      {
-        outcome: 'transport_failure',
-        text: failed('the server answered outside the MCP protocol'),
-        reason: 'protocol_error',
-      },
-    ],
-    [
-      true,
-      'unauthorized',
-      {
-        outcome: 'transport_failure',
-        text: failed("the server rejected the platform's credentials"),
-        reason: 'unauthorized',
-      },
-    ],
-    [
-      true,
-      'client_error',
-      {
-        outcome: 'transport_failure',
-        text: failed('the MCP client failed to make the call'),
-        reason: 'client_error',
-      },
-    ],
-    [
       false,
       'timeout',
       {

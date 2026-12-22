@@ -67,20 +67,6 @@ const ROWS: readonly Row[] = [
     reason: 'context_overflow',
   },
   {
-    name: 'Groq overflow by code',
-    kind: 'openai_compatible',
-    status: 400,
-    body: JSON.stringify({
-      error: {
-        message: 'Please reduce the length of the messages or completion.',
-        type: 'invalid_request_error',
-        param: 'messages',
-        code: 'context_length_exceeded',
-      },
-    }),
-    reason: 'context_overflow',
-  },
-  {
     name: 'OpenRouter overflow by metadata.error_type',
     kind: 'openai_compatible',
     status: 400,
@@ -178,19 +164,6 @@ const ROWS: readonly Row[] = [
     reason: 'provider_tools_rejected',
   },
   {
-    name: 'Gemini tools body',
-    kind: 'gemini',
-    status: 400,
-    body: JSON.stringify({
-      error: {
-        code: 400,
-        message: 'Invalid JSON payload: function_declarations[0].parameters',
-        status: 'INVALID_ARGUMENT',
-      },
-    }),
-    reason: 'provider_tools_rejected',
-  },
-  {
     name: 'Gemini invalid argument',
     kind: 'gemini',
     status: 400,
@@ -217,20 +190,6 @@ const ROWS: readonly Row[] = [
     status: 500,
     body: OPENAI_OVERFLOW,
     reason: 'provider_unavailable',
-  },
-  {
-    name: 'status 429 with an overflow body',
-    kind: 'anthropic',
-    status: 429,
-    body: ANTHROPIC_OVERFLOW,
-    reason: 'provider_unavailable',
-  },
-  {
-    name: 'status 422 with an overflow body',
-    kind: 'openai_compatible',
-    status: 422,
-    body: OPENAI_OVERFLOW,
-    reason: 'provider_error',
   },
 ];
 

@@ -11,7 +11,7 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import type { Clock } from '../clock';
 import { CrashPoints } from '../crash-points';
-import { Inbox } from '../messaging/inbox';
+import { Inbox, toStepMessage } from '../messaging/inbox';
 import { WorkerLoop } from './worker-loop';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
@@ -186,14 +186,9 @@ export class RecoverySweeper {
     if (!task) return { kind: 'skipped' };
 
     if (task.recoveries >= config.maxRecoveries) {
-      // The lost steps' messages go with the failure, so a `revive` among them does not requeue the
-      // task into the same losses again. Which of them the last lost step was handed is not known
-      // here: every pending one goes, and only a message written after this end revives the task.
+      // Which messages the last lost step was handed is not known here: every pending one goes with
+      // the failure, and only a message written after this end revives the task.
       const pending = await inbox.loadPending(task.taskId);
-      await inbox.markDelivered(
-        task,
-        pending.map((message) => message.messageId),
-      );
       const ended = await endTask(this.deps, task, {
         status: failed,
         failure: {
@@ -202,6 +197,7 @@ export class RecoverySweeper {
         },
         fields: { recoveries: 0 },
         fence: true,
+        delivers: pending.map(toStepMessage),
         cause: 'recovery',
       });
       return { kind: 'exhausted', ended };

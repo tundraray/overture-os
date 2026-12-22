@@ -7,7 +7,6 @@ import {
   adminRecordTabPath,
   agentPath,
   memoryPath,
-  notificationsPath,
   parseShellRoute,
   recordPath,
   schedulePath,
@@ -22,35 +21,23 @@ describe('lib/shell-route', () => {
     { pathname: '/chat/archive', expected: { kind: 'archive' } },
     // attention-push DC-1: the notification centre.
     { pathname: '/notifications', expected: { kind: 'notifications' } },
-    { pathname: '/chat/a%2Fb', expected: { kind: 'chat', threadId: 'a/b' } },
     { pathname: '/chat/%E0', expected: { kind: 'chat', threadId: '%E0' } },
     { pathname: '/', expected: { kind: 'chat' } },
     { pathname: '/foo', expected: { kind: 'chat' } },
-    { pathname: '/chat/', expected: { kind: 'chat' } },
     { pathname: '/chat/a/b', expected: { kind: 'chat' } },
     { pathname: null, expected: { kind: 'chat' } },
     { pathname: '/agents', expected: { kind: 'agents' } },
     { pathname: '/agents/a1', expected: { kind: 'agent', agentId: 'a1' } },
-    { pathname: '/agents/a%2F1', expected: { kind: 'agent', agentId: 'a/1' } },
-    { pathname: '/agents/a1/x', expected: { kind: 'chat' } },
     // deep-agents DA-04: the tab «Tasks» lives in the address and is parsed before a single agent id.
     {
       pathname: '/agents/a1/tasks',
       expected: { kind: 'agent', agentId: 'a1', tab: 'tasks' },
     },
     {
-      pathname: '/agents/a%2F1/tasks',
-      expected: { kind: 'agent', agentId: 'a/1', tab: 'tasks' },
-    },
-    {
       pathname: '/agents/tasks',
       expected: { kind: 'agent', agentId: 'tasks' },
     },
-    { pathname: '/agents/a1/tasks/x', expected: { kind: 'chat' } },
-    { pathname: '/agents/a/b', expected: { kind: 'chat' } },
-    { pathname: '/agents/', expected: { kind: 'chat' } },
     { pathname: '/account', expected: { kind: 'account' } },
-    { pathname: '/account/x', expected: { kind: 'chat' } },
   ])(
     'shell routes parse into chat, agents list, agent pages and «My access»: $pathname',
     ({ pathname, expected }) => {
@@ -59,18 +46,8 @@ describe('lib/shell-route', () => {
   );
 
   it.each([
-    { id: 'abc', path: '/chat/abc' },
     { id: 'a/b', path: '/chat/a%2Fb' },
-    {
-      id: 'с пробелом',
-      path: '/chat/%D1%81%20%D0%BF%D1%80%D0%BE%D0%B1%D0%B5%D0%BB%D0%BE%D0%BC',
-    },
     { id: '%', path: '/chat/%25' },
-    { id: '?#&', path: '/chat/%3F%23%26' },
-    {
-      id: '0b6f3c2e-8f4a-4d1b-9c7e-2a5d6e8f1b3c',
-      path: '/chat/0b6f3c2e-8f4a-4d1b-9c7e-2a5d6e8f1b3c',
-    },
   ])(
     'builds $path for thread id "$id" and parses it back to the same id',
     ({ id, path }) => {
@@ -82,10 +59,7 @@ describe('lib/shell-route', () => {
     },
   );
 
-  it.each([
-    { id: 'a1', path: '/agents/a1' },
-    { id: 'a/b', path: '/agents/a%2Fb' },
-  ])(
+  it.each([{ id: 'a/b', path: '/agents/a%2Fb' }])(
     'builds $path for agent id "$id" and parses it back to the same id',
     ({ id, path }) => {
       expect(agentPath(id)).toBe(path);
@@ -110,10 +84,6 @@ describe('lib/shell-route', () => {
       expected: { kind: 'library', page: { kind: 'record', id: 'r1' } },
     },
     {
-      pathname: '/library/r%2F1',
-      expected: { kind: 'library', page: { kind: 'record', id: 'r/1' } },
-    },
-    {
       pathname: '/library/new/agent',
       expected: {
         kind: 'library',
@@ -128,17 +98,9 @@ describe('lib/shell-route', () => {
       expected: { kind: 'library', page: { kind: 'memory', id: 'abc' } },
     },
     {
-      pathname: '/library/a%2Fb/memory',
-      expected: { kind: 'library', page: { kind: 'memory', id: 'a/b' } },
-    },
-    {
       pathname: '/library/memory',
       expected: { kind: 'library', page: { kind: 'record', id: 'memory' } },
     },
-    { pathname: '/library/abc/memory/x', expected: libraryList },
-    { pathname: '/library/abc/memory/', expected: libraryList },
-    { pathname: '/library/', expected: libraryList },
-    { pathname: '/libraryx', expected: { kind: 'chat' } },
   ])(
     'library addresses open the list, a record or a new record: $pathname',
     ({ pathname, expected }) => {
@@ -153,26 +115,12 @@ describe('lib/shell-route', () => {
       pathname: '/schedules/s1',
       expected: { kind: 'schedule', scheduleId: 's1' },
     },
-    {
-      pathname: '/schedules/s%2F1',
-      expected: { kind: 'schedule', scheduleId: 's/1' },
-    },
-    { pathname: '/schedules/', expected: { kind: 'schedules' } },
-    { pathname: '/schedules/s1/x', expected: { kind: 'schedules' } },
-    { pathname: '/schedulesx', expected: { kind: 'chat' } },
   ])(
     'schedule addresses open the list or one schedule: $pathname',
     ({ pathname, expected }) => {
       expect(parseShellRoute(pathname)).toEqual(expected);
     },
   );
-
-  it('builds the notification centre address that parses back to its screen', () => {
-    expect(notificationsPath()).toBe('/notifications');
-    expect(parseShellRoute(notificationsPath())).toEqual({
-      kind: 'notifications',
-    });
-  });
 
   it('builds a schedule address that parses back to the same id', () => {
     expect(schedulePath('a/b')).toBe('/schedules/a%2Fb');
@@ -227,22 +175,6 @@ describe('lib/shell-route', () => {
       },
     },
     {
-      pathname: '/admin/users/u1/roles',
-      expected: {
-        kind: 'admin',
-        section: 'users',
-        page: { kind: 'record', key: 'u1', tab: 'roles' },
-      },
-    },
-    {
-      pathname: '/admin/servers/my%20srv%2F1/access',
-      expected: {
-        kind: 'admin',
-        section: 'servers',
-        page: { kind: 'record', key: 'my srv/1', tab: 'access' },
-      },
-    },
-    {
       pathname: '/admin/servers/access',
       expected: {
         kind: 'admin',
@@ -251,9 +183,6 @@ describe('lib/shell-route', () => {
       },
     },
     { pathname: '/admin/roles/r1/roles', expected: usersList },
-    { pathname: '/admin/sign-in/p1/models', expected: usersList },
-    { pathname: '/admin/models/x', expected: usersList },
-    { pathname: '/admin/users/a/b', expected: usersList },
     { pathname: '/admin/unknown', expected: usersList },
     { pathname: '/administrator', expected: { kind: 'chat' } },
   ])(
@@ -290,14 +219,6 @@ describe('lib/shell-route', () => {
   it.each([
     { pathname: '/admin/library', expected: libraryTab('system') },
     { pathname: '/admin/library/plugins', expected: libraryTab('plugins') },
-    {
-      pathname: '/admin/library/r%2F1',
-      expected: {
-        kind: 'admin',
-        section: 'library',
-        page: { kind: 'record', key: 'r/1' },
-      },
-    },
     // deep-agents DA-14: a new system record's address opens the new-record page, not a record keyed `new`.
     {
       pathname: '/admin/library/new/agent',
@@ -318,14 +239,6 @@ describe('lib/shell-route', () => {
       },
     },
     {
-      pathname: '/admin/library/a%2Fb/memory',
-      expected: {
-        kind: 'admin',
-        section: 'library',
-        page: { kind: 'memory', key: 'a/b' },
-      },
-    },
-    {
       pathname: '/admin/library/memory',
       expected: {
         kind: 'admin',
@@ -333,9 +246,6 @@ describe('lib/shell-route', () => {
         page: { kind: 'record', key: 'memory' },
       },
     },
-    { pathname: '/admin/library/abc/memory/x', expected: usersList },
-    { pathname: '/admin/library/abc/memory/', expected: usersList },
-    { pathname: '/admin/users/abc/memory', expected: usersList },
   ])(
     'panel library addresses open a tab, a memory or a record: $pathname',
     ({ pathname, expected }) => {

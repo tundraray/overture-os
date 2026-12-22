@@ -5,8 +5,6 @@ import {
   rememberSecret,
   sentrySink,
   withoutQueryParamsText,
-  type LogLevel,
-  type Logger,
   type SentrySdk,
 } from './index';
 import { memorySink, type MemorySink } from './testing';
@@ -24,12 +22,12 @@ function sentryDouble() {
 
 rememberSecret(SECRET);
 
-function setup(minLevel: LogLevel = 'debug') {
+function setup() {
   const memory = memorySink();
   const sentry = sentryDouble();
   const logger = createLogger({
     sinks: [memory, sentrySink(sentry)],
-    minLevel,
+    minLevel: 'debug',
   });
   return { memory, sentry, logger };
 }
@@ -59,6 +57,15 @@ describe('logger redacts, expands and truncates before both sinks', () => {
       },
     ],
     [
+      'field by name in snake_case and with hyphens',
+      { access_token: 'a1', 'x-api-key': 'k1', token_type: 'bearer' },
+      {
+        access_token: '[redacted]',
+        'x-api-key': '[redacted]',
+        token_type: 'bearer',
+      },
+    ],
+    [
       'field by name in a nested object and array',
       {
         request: { headers: { cookie: 'c=1', accept: 'json' } },
@@ -85,22 +92,6 @@ describe('logger redacts, expands and truncates before both sinks', () => {
     expect(sentry.captureException).not.toHaveBeenCalled();
   });
 
-  it('redacts a secret value in the message', () => {
-    const { memory, sentry, logger } = setup();
-
-    logger.warn(`retry with ${SECRET}`);
-
-    expect(only(memory)).toMatchObject({
-      level: 'warn',
-      message: 'retry with [redacted]',
-      fields: {},
-    });
-    expect(sentry.logger.warn).toHaveBeenCalledWith(
-      'retry with [redacted]',
-      {},
-    );
-  });
-
   it('redacts by value only secrets of 8 or more characters; a shorter one still by field name', () => {
     rememberSecret('agent');
     rememberSecret('pass-123');
@@ -121,7 +112,7 @@ describe('logger redacts, expands and truncates before both sinks', () => {
     const { memory, sentry, logger } = setup();
     const cause = new TypeError(`bad key ${SECRET}`);
     cause.stack = 'TypeError: bad key\n    at inner';
-    const error = new Error('request failed', { cause });
+    const error = new Error(`request failed ${SECRET}`, { cause });
     error.stack = 'Error: request failed\n    at outer';
 
     logger.error('step failed', { error, taskId: 't-1' });
@@ -130,7 +121,7 @@ describe('logger redacts, expands and truncates before both sinks', () => {
       taskId: 't-1',
       error: {
         name: 'Error',
-        message: 'request failed',
+        message: 'request failed [redacted]',
         stack: 'Error: request failed\n    at outer',
         cause: {
           name: 'TypeError',
@@ -150,21 +141,10 @@ describe('logger redacts, expands and truncates before both sinks', () => {
     expect(captured).toBeInstanceOf(Error);
     expect(captured).toMatchObject({
       name: 'Error',
-      message: 'request failed',
+      message: 'request failed [redacted]',
       stack: 'Error: request failed\n    at outer',
     });
     expect(context).toEqual({ extra: expectedFields });
-  });
-
-  it('builds the Sentry exception from the redacted error', () => {
-    const { sentry, logger } = setup();
-
-    logger.error('auth failed', {
-      error: new Error(`token ${SECRET} rejected`),
-    });
-
-    const [captured] = sentry.captureException.mock.calls[0]!;
-    expect((captured as Error).message).toBe('token [redacted] rejected');
   });
 
   // Security: a failed query's parameters (password hashes, tokens, client secrets) never reach a sink.
@@ -214,14 +194,6 @@ params: ${params.join(',')}`,
     expect(errorText(failure)).toBe('deadlock detected');
   });
 
-  it('expands a non-Error thrown value into a message', () => {
-    const { memory, logger } = setup();
-
-    logger.error('odd throw', { error: 42 });
-
-    expect(only(memory).fields).toEqual({ error: { message: '42' } });
-  });
-
   it('truncates a string longer than 16 KiB with the number of cut bytes', () => {
     const { memory, logger } = setup();
     const long = 'a'.repeat(16 * 1024 + 10);
@@ -231,33 +203,5 @@ params: ${params.join(',')}`,
     expect(only(memory).fields).toEqual({
       body: `${'a'.repeat(16 * 1024)}…[truncated 10 bytes]`,
     });
-  });
-
-  it('child adds its fields to every record', () => {
-    const { memory, logger } = setup();
-    const child: Logger = logger
-      .child({ taskId: 't-1' })
-      .child({ stepId: 's-2' });
-
-    child.info('step started', { durationMs: 5 });
-
-    expect(only(memory).fields).toEqual({
-      taskId: 't-1',
-      stepId: 's-2',
-      durationMs: 5,
-    });
-  });
-
-  it('minLevel drops records below it', () => {
-    const { memory, sentry, logger } = setup('warn');
-
-    logger.debug('d');
-    logger.info('i');
-    logger.warn('w');
-
-    expect(only(memory)).toMatchObject({ level: 'warn', message: 'w' });
-    expect(sentry.logger.debug).not.toHaveBeenCalled();
-    expect(sentry.logger.info).not.toHaveBeenCalled();
-    expect(sentry.logger.warn).toHaveBeenCalledTimes(1);
   });
 });

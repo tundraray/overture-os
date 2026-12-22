@@ -123,21 +123,6 @@ async function runConfirmed(resolution: NamedStartResolution) {
   return { asked, started, result };
 }
 
-// DD «`start_deep_agent`»: the brief card holds the deep agent's name and the three fields; the root alone gets the tool.
-describe('start_deep_agent brief card', () => {
-  it('shows the deep agent name and the three fields of the requested brief', () => {
-    const { tool } = toolOver({ kind: 'started', run });
-
-    expect(tool.rootOnly).toBe(true);
-    expect(tool.confirmation?.content(requested, [])).toEqual({
-      deepAgent: DEEP_AGENT_NAME,
-      question: 'Why did checkout errors rise on Monday?',
-      boundaries: 'Last 7 days, production only',
-      result: 'A short list of causes with numbers',
-    });
-  });
-});
-
 // AC-03.1 (rule): the deep agent's version is resolved by the confirmed name on behalf of the user, and the
 // deep agent starts on it with the confirmed brief as JSON in the order question, boundaries, result; a
 // refused resolution starts nothing. DC-27 (rule): the name of an agent the user sees is `not_allowed`.

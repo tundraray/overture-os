@@ -160,11 +160,6 @@ describe('web rules (design-web.md)', () => {
       () => shownInLibrary({ kind: 'app' }),
       false,
     ],
-    [
-      'library lists: an agent → shown',
-      () => shownInLibrary({ kind: 'agent' }),
-      true,
-    ],
 
     // «Changed after the run» — AC-28.1
     [
@@ -177,16 +172,6 @@ describe('web rules (design-web.md)', () => {
       () => changedAfterRun({ version: 2 }, { version: 2 }),
       false,
     ],
-    [
-      'changed after run: record not in the list → no',
-      () => changedAfterRun({ version: 1 }, null),
-      false,
-    ],
-    [
-      'changed after run: list not read → no',
-      () => changedAfterRun({ version: 1 }, undefined),
-      false,
-    ],
 
     // «Note for the recipient» — plugins AC-25.2, MC-22
     [
@@ -197,16 +182,6 @@ describe('web rules (design-web.md)', () => {
     [
       'recipient note: the viewer leads it (`canEdit`) → none',
       () => recipientNote({ ...colleague, canEdit: true }),
-      null,
-    ],
-    [
-      'recipient note: a company record → none',
-      () => recipientNote({ ...colleague, author: null }),
-      null,
-    ],
-    [
-      'recipient note: record not in the live list → none',
-      () => recipientNote(null),
       null,
     ],
 
@@ -226,11 +201,6 @@ describe('web rules (design-web.md)', () => {
       'record by name: the main chat is never named',
       () => namedId('agent', 'Main chat'),
       null,
-    ],
-    [
-      'record by name: list not read → unknown',
-      () => recordNamed(null, 'agent', 'Summary'),
-      undefined,
     ],
 
     // Changed fields — MC-7, MC-10

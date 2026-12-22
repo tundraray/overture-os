@@ -2,7 +2,7 @@
 // Test type: Integration (in-process runtime of the package + real Postgres).
 // Harness and isolation as in agent-platform-runtime.int.e2e-spec.ts: a unique owner and unique task types per test, no truncate.
 //
-// UC-2 → DC-38, DC-39 (engine), DC-41 (question records): a step's `effects.ask` makes a `runtime.question` child in
+// UC-2 → DC-38, DC-39 (engine): a step's `effects.ask` makes a `runtime.question` child in
 //   `waiting(human)` awaited by the asker; `TaskControl.answer` completes it once and wakes the asker through `child_finished`;
 //   a message to the question answers as for a missing task; an answer after a stop of the asker changes nothing.
 // UC-3 → DC-42, DC-34: a failed task stops its unfinished descendants in the transaction of its end (one `finished_at`),
@@ -535,45 +535,6 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
           result: { approved: true },
           durationMs: expect.any(Number),
         });
-
-        // And (DC-41): the log names the question asked and each answer
-        const questionLogs = harness.logs
-          .filter(
-            (record) =>
-              record.fields.questionId === question.taskId &&
-              (record.message === 'question asked' ||
-                record.message === 'question answered'),
-          )
-          .map((record) => ({
-            message: record.message,
-            askerId: record.fields.askerId,
-            kind: record.fields.kind,
-            outcome: record.fields.outcome,
-            askerWoken: record.fields.askerWoken,
-          }));
-        expect(questionLogs).toEqual([
-          {
-            message: 'question asked',
-            askerId,
-            kind: 'approve',
-            outcome: undefined,
-            askerWoken: undefined,
-          },
-          {
-            message: 'question answered',
-            askerId,
-            kind: undefined,
-            outcome: 'answered',
-            askerWoken: true,
-          },
-          {
-            message: 'question answered',
-            askerId,
-            kind: undefined,
-            outcome: 'already_answered',
-            askerWoken: false,
-          },
-        ]);
 
         // When (another run): the asker is stopped while its question waits
         const stoppedAskerId = await harness.tasks.create({

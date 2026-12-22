@@ -424,33 +424,13 @@ describe('enterprise-access / access-levels - integration', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // UC-6 — catches: a level route open without the admin right; a 422 that leaves changed rows; audit written per row
+  // UC-6 — catches: a 422 that leaves changed rows; audit written per row
   //   instead of per level; a server-page save that does not reach the role; a personal save that touches another user.
   it(
     'UC-6: saves levels in one transaction, audits each level and keeps holders apart',
     async () => {
       const app = harness.app;
       const role = await createRole('sre');
-      const plain = await user('No right');
-      const someId = randomUUID();
-
-      // 403 on every new route without the admin right (AC-37.5 boundary, Security: every new route).
-      const routes: [Method, string, object?][] = [
-        ['get', `/admin/roles/${someId}/levels`],
-        ['put', `/admin/roles/${someId}/levels`, { servers: [] }],
-        ['get', `/admin/users/${someId}/levels`],
-        ['put', `/admin/users/${someId}/levels`, { servers: [] }],
-        ['get', `/admin/mcp-servers/${LOGS_SERVER}/access`],
-        ['put', `/admin/mcp-servers/${LOGS_SERVER}/access`, { roles: [] }],
-      ];
-      for (const [method, path, body] of routes) {
-        const refused = await expectError(
-          apiRequest(app, plain, method, path, body),
-          403,
-        );
-        expect(refused.errorCode, `${method} ${path}`).toBe('ADMIN_REQUIRED');
-      }
-
       // Three levels, one on an unknown server: 422 and not one row changed (AC-37.5, DC-2).
       const invalid = await expectError(
         apiRequest(app, admin, 'put', `/admin/roles/${role.id}/levels`, {

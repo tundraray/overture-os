@@ -496,6 +496,8 @@ export function AgentFields({
 export type SkillFieldsProps = {
   values: SkillDefinition;
   onChange: (values: SkillDefinition, field: AgentField) => void;
+  /** A script's form opened or closed: what is typed there is not in `values` until "Done". */
+  onScriptOpen: (open: boolean) => void;
   errors: AgentFieldErrors;
 };
 
@@ -504,7 +506,12 @@ export type SkillFieldsProps = {
  * "When to use", the auto-invocation switch right under it, "Instructions", the parts and the scripts. Past a
  * limit the text is typed and refused on save.
  */
-export function SkillFields({ values, onChange, errors }: SkillFieldsProps) {
+export function SkillFields({
+  values,
+  onChange,
+  onScriptOpen,
+  errors,
+}: SkillFieldsProps) {
   const id = useId();
   const t = useTranslations('library');
   const setContent = (next: Partial<SkillContent>, field: AgentField): void =>
@@ -561,6 +568,7 @@ export function SkillFields({ values, onChange, errors }: SkillFieldsProps) {
         <SkillScripts
           scripts={values.content.scripts}
           onChange={(scripts) => setContent({ scripts }, 'scripts')}
+          onFormOpen={onScriptOpen}
         />
         <FieldError className={CAPTION}>{errors.scripts}</FieldError>
       </div>

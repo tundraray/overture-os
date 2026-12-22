@@ -8,7 +8,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf } from './helpers';
+import { createdAt, externalText, isOneOf } from './helpers';
 import { conversations } from './conversations';
 
 /**
@@ -24,9 +24,9 @@ export const conversationTasks = app.table(
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
     number: integer('number').notNull(),
-    subject: text('subject').notNull(),
-    description: text('description').notNull(),
-    progressLabel: text('progress_label'),
+    subject: externalText('subject').notNull(),
+    description: externalText('description').notNull(),
+    progressLabel: externalText('progress_label'),
     status: text('status')
       .notNull()
       .default(SessionTaskStatusSchema.enum.pending),

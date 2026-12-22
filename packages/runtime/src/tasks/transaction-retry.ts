@@ -7,6 +7,26 @@ const DEADLOCK = '40P01';
 /** SQLSTATE in_failed_sql_transaction: the transaction already failed and takes no more statements. */
 const FAILED_TRANSACTION = '25P02';
 
+/** SQLSTATEs of a connection the server closed: admin_shutdown, crash_shutdown, cannot_connect_now. */
+const SERVER_CLOSED = new Set(['57P01', '57P02', '57P03']);
+
+/** Codes of a network error under the driver: the connection was lost or not opened. */
+const NETWORK_ERRORS = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ECONNABORTED',
+  'EPIPE',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+]);
+
+/** Messages of `pg` and its pool about a lost connection or none in time; these errors carry no code. */
+const DRIVER_CONNECTION_ERROR =
+  /^(?:Connection terminated|timeout exceeded when trying to connect|Client has encountered a connection error|Client was closed)/;
+
 /** Repeats of a transaction after a deadlock; the next deadlock is thrown (KD-7). */
 const DEADLOCK_RETRIES = 3;
 
@@ -19,18 +39,33 @@ function sqlStateOf(error: unknown): string | undefined {
   return undefined;
 }
 
+/** Whether the error or a cause of it is the driver's own report of a lost connection, without a SQLSTATE. */
+function isDriverConnectionError(error: unknown): boolean {
+  for (let current = error; current instanceof Error; current = current.cause) {
+    const { code } = current as { code?: unknown };
+    if (typeof code === 'string' && NETWORK_ERRORS.has(code)) return true;
+    if (DRIVER_CONNECTION_ERROR.test(current.message)) return true;
+  }
+  return false;
+}
+
 /**
  * Whether after this error the transaction cannot go on and must be repeated whole: a deadlock or
  * another transaction rollback (class `40`), a failed transaction (`25P02`) or a lost connection
- * (class `08`). A savepoint never swallows such an error (KD-6, KD-7).
+ * (class `08`, `57P01`–`57P03`, an error of the driver itself), or a server out of resources (class `53`,
+ * such as too many connections). A savepoint never swallows such an error (KD-6, KD-7).
  */
 export function mustRetryTransaction(error: unknown): boolean {
+  // First: `EPIPE` has the form of a SQLSTATE.
+  if (isDriverConnectionError(error)) return true;
   const state = sqlStateOf(error);
   if (state === undefined) return false;
   return (
     state.startsWith('40') ||
     state === FAILED_TRANSACTION ||
-    state.startsWith('08')
+    SERVER_CLOSED.has(state) ||
+    state.startsWith('08') ||
+    state.startsWith('53')
   );
 }
 

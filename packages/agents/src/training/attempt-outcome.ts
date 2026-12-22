@@ -68,16 +68,30 @@ function sideNumbers(
   };
 }
 
-/** A pair both of whose answers are assessed, or `null` — it counts for neither side. */
+/**
+ * What a pair's two answers count as, or `null` — the pair counts for neither side: an answer is not assessed, or
+ * both runs ended without one, which tells nothing about either version.
+ */
+function countedPair(
+  base: Assessment,
+  attempt: Assessment,
+): { base: Counted; attempt: Counted } | null {
+  if (base.kind === 'no_result' && attempt.kind === 'no_result') return null;
+  const counted = { base: countedOf(base), attempt: countedOf(attempt) };
+  return counted.base === null || counted.attempt === null
+    ? null
+    : { base: counted.base, attempt: counted.attempt };
+}
+
+/** A pair that counts, each side with its replay's numbers, or `null`. */
 function assessedPair(pair: AttemptPair) {
-  const base = countedOf(pair.base.assessment);
-  const attempt = countedOf(pair.attempt.assessment);
-  if (base === null || attempt === null) return null;
+  const counted = countedPair(pair.base.assessment, pair.attempt.assessment);
+  if (counted === null) return null;
   if (pair.base.numbers === null || pair.attempt.numbers === null)
     throw new Error('An assessed answer has no replay numbers');
   return {
-    base: { answer: base, numbers: pair.base.numbers },
-    attempt: { answer: attempt, numbers: pair.attempt.numbers },
+    base: { answer: counted.base, numbers: pair.base.numbers },
+    attempt: { answer: counted.attempt, numbers: pair.attempt.numbers },
   };
 }
 
@@ -134,7 +148,7 @@ export function attemptOutcome(input: {
 
 /**
  * Whether each answer of an attempt's pair is solved, by the threshold of the attempt's outcome; `null` — no outcome
- * yet, or a side of the pair is not assessed.
+ * yet, or the pair counts for neither side.
  */
 export function pairSolved(
   pair: {
@@ -145,11 +159,10 @@ export function pairSolved(
 ): { base: boolean; attempt: boolean } | null {
   if (outcome === null || pair.base === null || pair.attempt === null)
     return null;
-  const base = countedOf(pair.base);
-  const attempt = countedOf(pair.attempt);
-  if (base === null || attempt === null) return null;
+  const counted = countedPair(pair.base, pair.attempt);
+  if (counted === null) return null;
   return {
-    base: solves(base, outcome.threshold),
-    attempt: solves(attempt, outcome.threshold),
+    base: solves(counted.base, outcome.threshold),
+    attempt: solves(counted.attempt, outcome.threshold),
   };
 }

@@ -14,13 +14,3 @@ export function linkPolicy(url: string | undefined): LinkPolicy {
   if (href.toLowerCase().startsWith('mailto:')) return { kind: 'mail', href };
   return { kind: 'new-tab', href };
 }
-
-/** Only absolute https images are fetched by the browser. */
-export function isRenderableImageSrc(src: unknown): src is string {
-  if (typeof src !== 'string') return false;
-  try {
-    return new URL(src).protocol === 'https:';
-  } catch {
-    return false;
-  }
-}

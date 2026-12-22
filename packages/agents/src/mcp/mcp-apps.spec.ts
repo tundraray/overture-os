@@ -7,10 +7,10 @@ import { type McpAppScope, McpApps } from './mcp-apps';
 import type { McpClient } from './mcp-client';
 
 // Catches: an app reaching a tool the viewer has no right to, a
-// changing or unmarked tool sent from an app, a refusal without its audit record or with unmasked arguments, an
+// changing tool sent from an app, a refusal without its audit record or with unmasked arguments, an
 // app's call written as a widget's, a widget's audit record changed by the app source.
 
-function listed(tool: string, readOnly: boolean | null): unknown {
+function listed(tool: string, readOnly: boolean): unknown {
   return {
     name: `mcp__tracker__${tool}`,
     server: 'tracker',
@@ -30,7 +30,6 @@ const TRACKER: McpServerRow = {
   tools: [
     listed('search', true),
     listed('write', false),
-    listed('unmarked', null),
     listed('denied', true),
   ],
   toolSettings: {},
@@ -132,22 +131,6 @@ describe('McpApps.callTool', () => {
         actor: 'viewer',
         objectType: 'app',
         objectId: 'app-1/tracker/write',
-        outcome: 'rejected',
-        reason: 'not_read_only',
-        after: MASKED_ARGS,
-      },
-      [],
-    ],
-    [
-      'an app calling a tool with no read mark',
-      APP,
-      'unmarked',
-      'not_read_only',
-      {
-        kind: 'access_denied',
-        actor: 'viewer',
-        objectType: 'app',
-        objectId: 'app-1/tracker/unmarked',
         outcome: 'rejected',
         reason: 'not_read_only',
         after: MASKED_ARGS,

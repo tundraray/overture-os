@@ -44,9 +44,9 @@
 //   - the refusals of a user with NO right on a server (a direct call `tool_not_in_definition`, a call from code `no_access`): mcp-connect INT-1 row 6 and agent-platform-agents INT-3 A (adapted to
 //       the gate double). INT-1 here starts from tool-level rows - a personal deny, a personal right on one tool, a removal at run time, a workflow.
 //   - NFR-03 for this part's routes (`/api/admin/...`, `GET /api/access/models`): the route walk of identity INT-1 takes the new routes from the
-//       router (no session -> 401). A user without the admin right on this part's admin routes is step 1 of INT-1 here.
+//       router (no session -> 401; a user without the admin right -> 403 `ADMIN_REQUIRED` on the admin ones).
 //   - The cost of a conversation title entering spend: agent-platform-chat INT-3 B (adapted: its user gets a right to the default model
-//       through `grantTo`). Spend endpoint `GET /spend`: agent-platform-chat INT-2 E (adapted: the model's price comes from `addModel`).
+//       through `grantTo`). Spend endpoint `GET /spend`: agent-platform-chat INT-3 C and INT-4 (the model's price comes from `addModel`).
 //
 // `provenAt: unit` (tables next to the code, not skeletons - a rule never gets a second proof here):
 //   - UC-4 `apps/api/src/access/effective-access.spec.ts`, one table over `effectiveAccess`: AC-16.1, AC-16.2, AC-17.1, AC-17.2, AC-17.3, AC-21.1
@@ -607,8 +607,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   //   is involved):
   //   1. DC-2, before any right exists: `POST /api/admin/grants` for a model deny to a role -> 422 `GRANT_INVALID`; a right on a model outside
   //      the catalogue -> 422 `GRANT_TARGET_UNKNOWN`; the same personal model right created twice -> 201 then 409 `GRANT_EXISTS`. The `access_grants` count after the step equals the
-  //      successful creations only (nothing half saved). The step removes its one right. A user without the admin right then calls
-  //      `POST /api/admin/grants` and `PATCH /api/admin/models/:id` -> 403 `ADMIN_REQUIRED` both, no grant saved, the model unchanged.
+  //      successful creations only (nothing half saved). The step removes its one right.
   //   2. Setup: role `sre` holds the right to server `backoffice`; Anya is in `sre` and has a personal deny of `create_incident_note`; Boris has a
   //      personal right on the tool `logs/get_trace`, a personal deny of the server `logs`, and a personal right on the one tool
   //      `tracker/search_tickets` with no right on the server; Gleb has a role right on `logs` and a personal right on the mutating tool
@@ -739,36 +738,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       expect(await holderGrants()).toBe(1);
       await removeGrant(once.id);
       expect(await holderGrants()).toBe(0);
-      // A user without the admin right on this part's admin routes: 403, and neither a grant nor a model changes
-      const asUser = [
-        await expectError(
-          apiRequest(harness.app, anya, 'post', '/admin/grants', twice),
-          403,
-        ),
-        await expectError(
-          apiRequest(
-            harness.app,
-            anya,
-            'patch',
-            `/admin/models/${encodeURIComponent(MODEL_A)}`,
-            { name: 'renamed by a user' },
-          ),
-          403,
-        ),
-      ];
-      expect(asUser.map((error) => error.errorCode)).toEqual([
-        'ADMIN_REQUIRED',
-        'ADMIN_REQUIRED',
-      ]);
-      expect(await holderGrants()).toBe(0);
-      const catalogue = await expectBody(
-        adminRequest('get', '/admin/models'),
-        200,
-        z.array(CreateCatalogModelBodySchema),
-      );
-      expect(catalogue.find((model) => model.id === MODEL_A)?.name).toBe(
-        MODEL_A,
-      );
 
       // 2. Setup: `sre` holds `backoffice`, Anya is in it with a personal deny of `create_incident_note`; Boris has a
       //    personal right on `logs/get_trace`, a personal deny of `logs` and a personal right on `tracker/search_tickets`;

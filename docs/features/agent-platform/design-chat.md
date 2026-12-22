@@ -98,8 +98,8 @@ Follows the [code system](../../code-system/README.md).
 | Операции корня `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `touchRoot`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-1 | над `conversations` |
 | `ConversationsService`, `ThreadsController` | — | extended | маршруты и формы бесед, история, отправка, прерывание |
 | `AgentControlService`, `AgentsController`, `DecisionsController`, `SpendController` | — | new | тонкие обёртки над операциями `agents`, `runtime` с проверкой владельца |
-| `LiveHub`, `EventsController` | — | new — KD-2 | искали: SSE, WebSocket и `EventSource` в коде нет; NOTIFY слушает только runtime для своих воркеров |
-| `DeltaPublisher` | — | new — KD-3 | `pg_notify` через пул `RUNTIME_DATABASE` |
+| `LiveHub`, `EventsController` | — | new — KD-2 | искали: SSE, WebSocket и `EventSource` в коде нет; `LISTEN` берётся у `listenChannel` из `packages/db`, им же пользуется runtime для своих воркеров |
+| `DeltaPublisher` | — | new — KD-3 | отправка — `RuntimeTasksRepository.notify` из `packages/db` |
 | `TitleService` | — | extended | вызов модели — `agents.completeText` |
 | Курсор списка (`thread-cursor.ts`) | — | reused | тот же формат; выборка страницы уходит в SQL |
 | `ModelClient` (`packages/agents`) | — | extended — KD-3, KD-6 | поток, хук `onTextDelta`, `completeText` |
@@ -271,7 +271,7 @@ flowchart TB
     subgraph api["api"]
         pk["1 · agents · runtime<br/>шаг агента"]
         pub["2 · DeltaPublisher<br/>склейка за 100 мс"]
-        hub["3 · LiveHub<br/>один LISTEN на процесс"]
+        hub["3 · LiveHub<br/>одно соединение LISTEN"]
         ev["4 · EventsController<br/>поток на вкладку"]
     end
     db[("Postgres<br/>каналы NOTIFY")]
@@ -304,7 +304,7 @@ flowchart TB
     class e6 r3
 ```
 
-- `LiveHub` держит одно отдельное соединение с `LISTEN runtime_tree` и `LISTEN agent_text_delta` на процесс и раздаёт сигналы потокам своих вкладок. `rootId` из `runtime_tree` и есть id беседы, поэтому искать беседу не нужно: хаб берёт только владельца корня у `ConversationsRepository.rootOwner` на каждую заметку, ничего не запоминая, и шлёт заметку `tree` только потокам этого владельца. У помеченного удалённым корня владельца нет, поэтому заметки его дерева не уходят никому. Часть текста несёт владельца и агента, и хаб отдаёт её только потоку того же владельца, который наблюдает этого агента.
+- `LiveHub` держит на процесс одно соединение пула, открытое `listenChannel` из `packages/db`, слушает на нём каналы `runtime_tree`, `conversation_change` и `agent_text_delta` и раздаёт сигналы потокам своих вкладок. `rootId` из `runtime_tree` и есть id беседы, поэтому искать беседу не нужно: хаб берёт только владельца корня у `ConversationsRepository.rootOwner` на каждую заметку, ничего не запоминая, и шлёт заметку `tree` только потокам этого владельца. У помеченного удалённым корня владельца нет, поэтому заметки его дерева не уходят никому. Часть текста несёт владельца и агента, и хаб отдаёт её только потоку того же владельца, который наблюдает этого агента.
 - Потерянное соединение `LISTEN` хаб открывает заново и шлёт всем своим потокам `ready`, потому что сигналы за время обрыва потеряны.
 - `EventsController` — точка `@Sse()` NestJS: поток событий `MessageEvent` с полями `type` и `data` и подсказкой переподключения ([NestJS, Server-Sent Events](https://docs.nestjs.com/techniques/server-sent-events)). Каждые 20 с он шлёт `ping`, чтобы прокси не закрыл простаивающий поток.
 
@@ -881,7 +881,6 @@ stateDiagram-v2
 - **Части текста фоновых агентов создают лишний поток NOTIFY** — низкое влияние, средняя вероятность. Склейка за 100 мс; хаб отбрасывает части агентов, за которыми никто не следит, до разбора в потоки.
 - **`GET /agents` и счётчик NV-01 делают по запросу на беседу** — низкое влияние, средняя вероятность при сотнях бесед. Счётчик веб перечитывает не чаще раза в секунду; операция «все агенты владельца» в `agents` уберёт перебор, когда понадобится.
 - **Haiku выбирает не ту ветку правила FR-15** — высокое влияние, средняя вероятность. Правило словами в промпте, каталог в описаниях инструментов, ручной прогон после части (PRD, Assumptions).
-- **Удаление беседы не шлёт заметку `tree`, и другие вкладки владельца видят беседу до следующего чтения** — низкое влияние, высокая вероятность при нескольких вкладках. Хаб находит владельца по корневой сессии, а у помеченного удалённым корня владельца нет, поэтому заметка об остановке дерева тоже не уходит; вкладка узнаёт об удалении по 404 при следующем чтении или после `ready`. Одной строкой заметку не добавить: экземпляров `api` может быть несколько, и сигнал об удалении должен дойти до хаба каждого — для этого нужен свой канал NOTIFY с владельцем и беседой и третий `LISTEN` хаба. Своя вкладка перечитывает дерево и экран сама ([design-web.md](./design-web.md#risks-and-mitigation)).
 
 ## Update History
 
@@ -896,3 +895,4 @@ stateDiagram-v2
 | 1.6 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.7 | 2026-12-06 | Сверка с кодом: операции корня — `ConversationOperations`, запросы корней (`rootOwner`, `roots`, `touchRoot`) — `ConversationsRepository`; старт — `StartOperations.start` |
 | 1.8 | 2026-12-13 | Сверка с кодом: «Прервать» у чата, который ждёт решения, останавливает его и отменяет запрос; `not_active` — только ожидание сообщений, конец работы или ожидание сабагентов |
+| 1.9 | 2026-12-21 | `LISTEN` и `pg_notify` живут в `packages/db`: `LiveHub` слушает каналы одним соединением пула через `listenChannel`, части текста уходят через `RuntimeTasksRepository.notify`; снят риск о других вкладках после удаления беседы: владелец получает событие `change` вида `deleted` |

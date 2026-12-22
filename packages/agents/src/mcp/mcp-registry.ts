@@ -410,6 +410,9 @@ export class McpRegistry {
       throw nameTaken(name);
     this.requireSecureUrl(url);
     if (input.mode === 'token') return this.registerWithToken(input);
+    if (input.mode === 'shared') rememberSecret(input.sharedToken);
+    else if (input.oauthClientSecret !== undefined)
+      rememberSecret(input.oauthClientSecret);
     const row: NewMcpServerRow =
       input.mode === 'shared'
         ? {
@@ -503,6 +506,7 @@ export class McpRegistry {
           `MCP server ${name} is in mode ${row.mode} and has no shared token`,
         );
       }
+      rememberSecret(patch.sharedToken);
       await this.listChecked(
         name,
         row.url,
@@ -843,6 +847,8 @@ export class McpRegistry {
         },
         fetchFn,
       });
+      if (client.client_secret !== undefined)
+        rememberSecret(client.client_secret);
       return {
         oauthServer: metadata,
         oauthClientId: client.client_id,

@@ -315,11 +315,6 @@ describe('save rule: names unique per owner and against system records, only add
       expected: refused('builtin', 'selfLearning', []),
     },
     {
-      name: 'AC-07.3: an admin takes all servers on a system record',
-      input: save({ body: agent({ servers: ['*'] }), choices: admin }),
-      expected: allowed,
-    },
-    {
       name: 'an admin may not add a server outside the registry',
       input: save({ body: agent({ servers: ['ghost'] }), choices: admin }),
       expected: refused('server_not_allowed', 'servers', ['ghost']),
@@ -388,13 +383,6 @@ describe('save pins: the attachable version for each chosen skill, the previous 
         { recordId: SKILL_HIDDEN, versionId: V3 },
         { recordId: SKILL_SEEN, versionId: V2 },
       ],
-    },
-    {
-      name: "a plugin's record: the active version the rule gives for the plugin's skill",
-      skills: [SKILL_SEEN],
-      attachable: [{ recordId: SKILL_SEEN, versionId: V3 }],
-      previous: [{ recordId: SKILL_SEEN, versionId: V1 }],
-      expected: [{ recordId: SKILL_SEEN, versionId: V3 }],
     },
     {
       name: 'a skill dropped from the body leaves the version',

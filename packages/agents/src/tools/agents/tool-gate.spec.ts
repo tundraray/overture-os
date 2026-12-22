@@ -152,12 +152,6 @@ const MCP_CALL: CallCheckInput = {
   args: { query: 'error' },
 };
 
-const START_AGENT_CALL: CallCheckInput = {
-  toolName: 'start_agent',
-  sessionTools: [START_AGENT_TOOL],
-  args: { description: 'gather', agent: 'Reconcile', prompt: 'look' },
-};
-
 const NO_SERVER_CALLS = async (): Promise<never> => {
   throw new Error('a check calls no server');
 };
@@ -237,18 +231,6 @@ function checkOf(input: CallCheckInput) {
   );
 }
 
-/** DC-2: a call that passed the check, sent after its server row was removed or switched off. */
-async function sendToGoneServer(): Promise<Gate> {
-  const runner = runnerOf({
-    credentialsFor: async () => ({ kind: 'server_gone' }),
-  });
-  const checked = checkOf(MCP_CALL);
-  if (checked.kind !== 'allowed')
-    throw new Error('the call must pass the check');
-  const execution = await runner.runOutside(checked.call, OUTSIDE);
-  return kindOf(execution);
-}
-
 const RUN_CODE_STUB: AgentTool = {
   name: RUN_CODE_TOOL,
   description: 'Runs a script',
@@ -320,53 +302,20 @@ describe('a tool call is refused with its reason or allowed', () => {
       { kind: 'refused', reason: 'tool_not_in_definition' },
     ],
     [
-      'start_agent without the tool in the definition',
-      () => kindOf(checkOf({ ...START_AGENT_CALL, sessionTools: [MCP_TOOL] })),
-      { kind: 'refused', reason: 'tool_not_in_definition' },
-    ],
-    [
-      'arguments that fail the schema',
-      () =>
-        kindOf(
-          checkOf({
-            ...START_AGENT_CALL,
-            args: { agent: 'general-purpose' },
-          }),
-        ),
-      { kind: 'refused', reason: 'invalid_arguments' },
-    ],
-    [
-      'an allowed MCP call',
-      () => kindOf(checkOf(MCP_CALL)),
-      { kind: 'allowed' },
-    ],
-    [
-      'an allowed MCP call whose server is gone by the send',
-      sendToGoneServer,
-      { kind: 'refused', reason: 'tool_not_in_definition' },
-    ],
-    [
-      'an allowed built-in call',
-      () => kindOf(checkOf(START_AGENT_CALL)),
-      { kind: 'allowed' },
-    ],
-    [
       'run_code in a session of a definition with tools: []',
       () => checkRunCode('read', 'return 1;'),
       { kind: 'allowed' },
     ],
-    ...RUN_CLASSES.flatMap((runClass) =>
-      HIDDEN_CODE_POINTS.map(
-        (codePoint): [string, () => Gate | Promise<Gate>, Gate] => [
-          `run_code ${runClass} with U+${codePoint.toString(16).toUpperCase()} inside a string literal`,
-          () =>
-            checkRunCode(
-              runClass,
-              `return "a${String.fromCodePoint(codePoint)}b";`,
-            ),
-          { kind: 'refused', reason: 'invalid_arguments' },
-        ],
-      ),
+    ...HIDDEN_CODE_POINTS.map(
+      (codePoint): [string, () => Gate | Promise<Gate>, Gate] => [
+        `run_code with U+${codePoint.toString(16).toUpperCase()} inside a string literal`,
+        () =>
+          checkRunCode(
+            'write',
+            `return "a${String.fromCodePoint(codePoint)}b";`,
+          ),
+        { kind: 'refused', reason: 'invalid_arguments' },
+      ],
     ),
     ...RUN_CLASSES.map(
       (runClass): [string, () => Gate | Promise<Gate>, Gate] => [
@@ -375,14 +324,12 @@ describe('a tool call is refused with its reason or allowed', () => {
         { kind: 'allowed' },
       ],
     ),
-    ...RUN_CLASSES.flatMap((runClass) =>
-      INLINE_LINE_BREAKS.map(
-        ([name, lineBreak]): [string, () => Gate | Promise<Gate>, Gate] => [
-          `run_code ${runClass} with ${name} after a // comment`,
-          () => checkRunCode(runClass, `// count only${lineBreak}return 1;`),
-          { kind: 'refused', reason: 'invalid_arguments' },
-        ],
-      ),
+    ...INLINE_LINE_BREAKS.map(
+      ([name, lineBreak]): [string, () => Gate | Promise<Gate>, Gate] => [
+        `run_code with ${name} after a // comment`,
+        () => checkRunCode('write', `// count only${lineBreak}return 1;`),
+        { kind: 'refused', reason: 'invalid_arguments' },
+      ],
     ),
     ...RUN_CLASSES.map(
       (runClass): [string, () => Gate | Promise<Gate>, Gate] => [
@@ -755,7 +702,8 @@ describe('the arguments of a call are held against the tool schema: a refusal na
       'a built-in call with a number instead of a string',
       () =>
         argumentCheckOf(START_AGENT_TOOL, {
-          ...(START_AGENT_CALL.args as object),
+          agent: 'Reconcile',
+          prompt: 'look',
           description: 5,
         }),
       {

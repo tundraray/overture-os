@@ -60,6 +60,7 @@ import { useCopyRecord } from './copy-record';
 import { EditorHeaderActions } from './editor-header';
 import { RecordLabel } from './record-label';
 import { ConflictBlock, SavePanel } from './save-panel';
+import { useHeldRecord } from './use-held-record';
 import { useInChat } from './use-in-chat';
 import { useRecordForm } from './use-record-form';
 import { PageFooter } from '@/components/page-container';
@@ -126,7 +127,7 @@ export function useCreatedHandoff(page: string | null): boolean {
  * `useRecordForm`, the saves go through `recordAction`, and nothing leaves the editor as an event — it
  * calls the library client and moves between addresses itself. A save carries only the form's version
  * (Invariant 2); an error, a conflict or a refusal never touches the typed values (Invariant 1). While the
- * form has changes, `leaveGuard` holds them (DC-2). Text written by other users is rendered as text only.
+ * form has changes or a script is under edit, `leaveGuard` holds them. Text written by other users is rendered as text only.
  */
 export function RecordEditor({
   mode,
@@ -153,6 +154,8 @@ export function RecordEditor({
   const [conflictError, setConflictError] =
     useState<RecordConflictError | null>(null);
   const [gone, setGone] = useState(false);
+  /** A script of the skill is under edit: its text is not in the form yet, so the skill is not saved without it. */
+  const [scriptOpen, setScriptOpen] = useState(false);
   /** Grows with every set of field errors shown, so focus moves to the first of them again. */
   const [errorsShown, setErrorsShown] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -185,14 +188,9 @@ export function RecordEditor({
     dispatch({ type: 'saved', record: source.saved });
   }, [created, source, dispatch]);
 
-  // DC-2: hold the unsaved changes while they exist, under the saved name («» for a new record).
+  // The unsaved changes and an open script are held under the saved name («» for a new record).
   const heldName = saved === null ? '' : builtinName(saved, locale);
-  useEffect(() => {
-    if (changed && !gone)
-      leaveGuard.hold(SCREEN_EDIT, { kind: 'record', name: heldName });
-    else leaveGuard.release(SCREEN_EDIT);
-  }, [changed, gone, heldName, leaveGuard]);
-  useEffect(() => () => leaveGuard.release(SCREEN_EDIT), [leaveGuard]);
+  useHeldRecord((changed || scriptOpen) && !gone, heldName);
 
   // Runs after the commit that shows the errors (and unfolds "More"), so the field can take focus.
   useEffect(() => {
@@ -322,7 +320,7 @@ export function RecordEditor({
 
   /** "Save" / "Create", Ctrl+S; in a conflict — "Save my changes". */
   const save = (): void => {
-    if (saving || !changed) return;
+    if (saving || scriptOpen || !changed) return;
     if (view.status === 'conflict') {
       saveMine();
       return;
@@ -334,7 +332,7 @@ export function RecordEditor({
 
   /** Saves the typed values over the version saved elsewhere, as its next version (Flow 1). */
   const saveMine = (): void => {
-    if (saving || !passes()) return;
+    if (saving || scriptOpen || !passes()) return;
     const version = view.conflict?.saved?.version ?? view.version;
     dispatch({ type: 'saveMine' });
     void send(values, version);
@@ -420,9 +418,7 @@ export function RecordEditor({
             copyPending={copy.pending}
             copyErrorId={copy.error === null ? undefined : copyErrorId}
             onCopy={() => copy.copy(record)}
-            onShared={(answer) =>
-              dispatch({ type: 'shared', record: editorRecordOf(answer) })
-            }
+            onShared={(audience) => dispatch({ type: 'shared', audience })}
           />
         )}
       </PageHeader>
@@ -499,13 +495,19 @@ export function RecordEditor({
               candidates={candidates}
             />
           ) : values.kind === 'skill' ? (
-            <SkillFields values={values} onChange={input} errors={errors} />
+            <SkillFields
+              values={values}
+              onChange={input}
+              onScriptOpen={setScriptOpen}
+              errors={errors}
+            />
           ) : null}
         </fieldset>
         {conflictText !== null && (
           <ConflictBlock
             text={conflictText}
             canTakeSaved={view.conflict?.saved != null}
+            scriptOpen={scriptOpen}
             onSaveMine={saveMine}
             onTakeSaved={takeSaved}
           />
@@ -516,6 +518,7 @@ export function RecordEditor({
             form={formId}
             status={view.status}
             isNew={saved === null}
+            scriptOpen={scriptOpen}
             nextStep={
               plugin !== null
                 ? {

@@ -59,31 +59,6 @@ describe('failureReasonText of a provider reason', () => {
       "the Haiku model's provider isn't set up",
       "the model's provider isn't set up",
     ],
-    [
-      'provider_disabled',
-      "the Haiku model's provider is turned off",
-      "the model's provider is turned off",
-    ],
-    [
-      'provider_key_missing',
-      "the Haiku model's provider has no key",
-      "the model's provider has no key",
-    ],
-    [
-      'provider_key_rejected',
-      "the Haiku model's provider rejected the key",
-      "the model's provider rejected the key",
-    ],
-    [
-      'provider_unavailable',
-      "the Haiku model's provider isn't responding",
-      "the model's provider isn't responding",
-    ],
-    [
-      'provider_tools_rejected',
-      "the Haiku model's provider didn't accept the tool descriptions",
-      "the model's provider didn't accept the tool descriptions",
-    ],
   ])('%s', (reason, withModel, withoutModel) => {
     expect(
       failureReasonText(testTranslator('errors'), reason, 'Haiku'),

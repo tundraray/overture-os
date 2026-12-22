@@ -3,17 +3,10 @@ import {
   DelayedRefusalSchema,
 } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  jsonb,
-  text,
-  timestamp,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { conversations } from './conversations';
-import { createdAt, isOneOf } from './helpers';
+import { createdAt, externalJsonb, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
@@ -33,7 +26,7 @@ export const delayedMessages = app.table(
       .notNull()
       .references(() => identityUsers.id, { onDelete: 'cascade' }),
     sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
-    message: jsonb('message').$type<DelayedMessageContent>().notNull(),
+    message: externalJsonb('message').$type<DelayedMessageContent>().notNull(),
     refusal: text('refusal'),
     createdAt: createdAt(),
   },

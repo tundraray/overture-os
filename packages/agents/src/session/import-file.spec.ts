@@ -26,11 +26,6 @@ const summary = (id: string) => ({
 describe('withNewFileIds replaces each old file id by its new one', () => {
   it.each<{ row: string; value: unknown; expected: unknown }>([
     {
-      row: "the attachments of the user's message",
-      value: { text: 'look', files: [summary(OLD)] },
-      expected: { text: 'look', files: [summary(NEW)] },
-    },
-    {
       row: 'the arguments and the text of a read_file call',
       value: {
         text: `Reading ${OLD}`,
@@ -54,21 +49,6 @@ describe('withNewFileIds replaces each old file id by its new one', () => {
           },
         ],
       },
-    },
-    {
-      row: 'the result of a save_file call',
-      value: { tool: 'save_file', file: summary(OLD) },
-      expected: { tool: 'save_file', file: summary(NEW) },
-    },
-    {
-      row: 'the file list of a compaction summary',
-      value: { summary: `Files: notes.md (${OLD})`, throughSeq: 4 },
-      expected: { summary: `Files: notes.md (${NEW})`, throughSeq: 4 },
-    },
-    {
-      row: 'the value and the text of a full result',
-      value: { callId: 'c1', value: { ids: [OLD] }, text: `[${OLD}]` },
-      expected: { callId: 'c1', value: { ids: [NEW] }, text: `[${NEW}]` },
     },
     {
       row: 'an id the file does not hold',

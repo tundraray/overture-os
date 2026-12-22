@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isRenderableImageSrc,
-  linkPolicy,
-  type LinkPolicy,
-} from './markdown-policy';
+import { linkPolicy, type LinkPolicy } from './markdown-policy';
 
 describe('linkPolicy', () => {
   it.each<[string | undefined, LinkPolicy]>([
@@ -25,17 +21,5 @@ describe('linkPolicy', () => {
     ['mailto:a@b.c', { kind: 'mail', href: 'mailto:a@b.c' }],
   ])('maps %j to %j', (url, expected) => {
     expect(linkPolicy(url)).toEqual(expected);
-  });
-});
-
-describe('isRenderableImageSrc', () => {
-  it.each<[string | undefined, boolean]>([
-    ['https://img.test/a.png', true],
-    ['http://img.test/a.png', false],
-    ['data:image/png;base64,iVBORw0KGgo=', false],
-    ['/img.png', false],
-    [undefined, false],
-  ])('%j → %j', (src, expected) => {
-    expect(isRenderableImageSrc(src)).toBe(expected);
   });
 });

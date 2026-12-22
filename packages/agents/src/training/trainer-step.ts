@@ -1,4 +1,5 @@
 import {
+  ASSESSED_TASKS_MIN,
   type Assessment,
   type Attempt,
   type AttemptPair,
@@ -67,7 +68,7 @@ import {
   REVIEW_TASK,
 } from './pool';
 import { roundStandings } from './recommendations';
-import { nextAttempt } from './round-rules';
+import { enoughTasks, nextAttempt } from './round-rules';
 import { readRunProfile } from './run-profile';
 import {
   type RunStatuses,
@@ -81,6 +82,7 @@ import {
   type RoundSpend,
 } from './round-move';
 import { reAsksOf, selfLearningSettings } from './training-reads';
+import { withoutRunReports } from './training-tree';
 
 const PAST_DELETED = 'The past task was deleted.';
 
@@ -156,8 +158,8 @@ interface StepInput {
  * - A step that delivers a `retry` first resets the runs a stop cut off (`withStopped…Reset`, trainer-continue KD-3):
  *   they start again in this step.
  * - The base: each task's replay on the base version starts as a child; a deleted past task or a refused start
- *   excludes the task with its reason. Once every replay has ended, attempt 1 opens if the window's rest covers the
- *   base replays' spend, else the round ends `budget`.
+ *   excludes the task with its reason, and no replay starts when too few tasks are left for a check. Once every replay has ended, attempt 1 opens if enough tasks are left for a
+ *   check and the window's rest covers the base replays' spend, else the round ends `low_coverage` or `budget`.
  * - An open attempt the model closed without a version, or whose proposal reached the reserve, leaves the
  *   attempts and the round ends `nothing_to_improve` or `budget`.
  * - An attempt with a version: its replays start at the positions of the base replays; a judge starts on each pair
@@ -210,12 +212,7 @@ export async function runTrainerStep(
     ...plan.log,
   });
   const commit = async (effects: StepEffects) => {
-    // The round's runs report to this code, which reads them from their rows: their reports and documents stay in
-    // the runs and never enter the training's conversation.
-    await trainer.history.append(
-      ctx.taskId,
-      delivered.filter((entry) => entry.kind !== 'child_report'),
-    );
+    await trainer.history.append(ctx.taskId, withoutRunReports(ctx, delivered));
     const baseReplays = [...plan.baseReplays];
     const attempts = [...plan.attempts];
     const openAt = attempts.findIndex(
@@ -365,8 +362,9 @@ async function replayStart(
 }
 
 /**
- * The base part of the round: the replays not started yet start, or their tasks leave the round with the reason;
- * once every replay has ended, attempt 1 opens or the round ends `budget`.
+ * The base part of the round: the replays not started yet start, or their tasks leave the round with the reason; no
+ * replay starts when the tasks left are too few for a check. Once every started replay has ended, attempt 1 opens or
+ * the round ends `low_coverage` or `budget`.
  */
 async function baseStep(input: StepInput): Promise<Plan> {
   const { trainer, ctx, training, pool } = input;
@@ -411,12 +409,14 @@ async function baseStep(input: StepInput): Promise<Plan> {
   const log = {
     excluded: baseReplays.filter((replay) => replay.excluded !== null).length,
   };
-  if (launches.length > 0 || running.includes(true))
+  const usableTasks = baseReplays.length - log.excluded;
+  const started = enoughTasks(usableTasks) ? launches : [];
+  if (started.length > 0 || running.includes(true))
     return {
       baseReplays,
       attempts: training.attempts,
       roundEnds: training.roundEnds,
-      launches,
+      launches: started,
       refusals,
       entries: [],
       pool: poolWrite(pool, { statuses: [[REPLAY_BASE_TASK, inProgress]] }),
@@ -426,6 +426,7 @@ async function baseStep(input: StepInput): Promise<Plan> {
     };
   const spend = await roundSpend(trainer, ctx, baseReplays);
   const next = nextAttempt({
+    usableTasks,
     attempts: 0,
     attemptLimit: (await selfLearningSettings(trainer.settingsRows))
       .trainingAttempts,
@@ -747,6 +748,7 @@ async function attemptStep(
     costUsd: outcome.costUsd,
   });
   const next = nextAttempt({
+    usableTasks: live.length,
     attempts: assessed.filter((attempt) => attempt.round === training.round)
       .length,
     attemptLimit: settings.trainingAttempts,
@@ -855,7 +857,8 @@ async function openAttempt(
 /**
  * The round's end in one commit: the round's attempt without a version leaves the attempts with its pool tasks, the
  * end is written, every open phase of the pool is completed, the summary too, and a `notice` carries the text for the model and
- * `trainingRound` for the feed; the trainer completes with the text.
+ * `trainingRound` for the feed, `null` when the trainer found nothing to improve before any assessed attempt; the
+ * trainer completes with the text.
  */
 async function roundSummary(
   input: StepInput,
@@ -888,9 +891,13 @@ async function roundSummary(
     spentUsd: spend.spentUsd,
   });
   const trainingRound =
-    assessed === null
+    assessed === null && reason === 'nothing_to_improve'
       ? null
-      : { ...assessed, baseVersion: base.number, roundEnd: reason };
+      : {
+          ...(assessed ?? { attempts: 0, recommended: [] }),
+          baseVersion: base.number,
+          roundEnd: reason,
+        };
   const recommended =
     trainingRound === null || trainingRound.recommended.length === 0
       ? 'No attempt is recommended.'
@@ -939,6 +946,7 @@ const ROUND_END_TEXT: Record<Exclude<RoundEnd, 'stopped'>, string> = {
   attempt_limit: 'the limit of attempts is reached',
   nothing_to_improve: 'the trainer proposed no further version',
   budget: "the window's rest does not cover another attempt",
+  low_coverage: `fewer than ${ASSESSED_TASKS_MIN} past tasks could be replayed`,
 };
 
 /** A run's report document — the newest marked report since its start (design-notepad.md KD-4) — if it has one. */

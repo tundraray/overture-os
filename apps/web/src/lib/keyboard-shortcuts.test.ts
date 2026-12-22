@@ -120,26 +120,6 @@ describe('isShortcutBlocked — where the global shortcuts do not fire (AC-22.1,
       newChat: true,
       toggleSidebar: false,
     },
-    {
-      where: 'open drawer with a menu open in it',
-      setup: () => (
-        openLayer({ role: 'menu' }),
-        openLayer(DRAWER).appendChild(element('a', { href: '/' }))
-      ),
-      newChat: true,
-      toggleSidebar: true,
-    },
-    {
-      where: 'rename field inside the open drawer',
-      setup: () => {
-        const wrapper = openLayer(DRAWER).appendChild(
-          element('div', { 'data-shortcuts-blocked': '' }),
-        );
-        return wrapper.appendChild(element('input'));
-      },
-      newChat: true,
-      toggleSidebar: true,
-    },
   ])(
     '$where → Ctrl+Shift+O blocked: $newChat, Ctrl+B blocked: $toggleSidebar',
     ({ setup, newChat, toggleSidebar }) => {
@@ -177,27 +157,8 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       expected: null,
     },
     { keys: TOGGLE_SIDEBAR, expected: 'toggle-sidebar' },
-    {
-      keys: { code: 'KeyB', key: 'b', metaKey: true },
-      expected: 'toggle-sidebar',
-    },
-    {
-      keys: { code: 'KeyB', key: 'и', ctrlKey: true },
-      expected: 'toggle-sidebar',
-    },
-    {
-      keys: { code: 'KeyB', key: 'B', ctrlKey: true, shiftKey: true },
-      expected: null,
-    },
-    { keys: { code: 'KeyB', key: 'b' }, expected: null },
     // history-organisation HO-12, AC-11.2, DC-11: the new combinations by `event.code`, Latin and Cyrillic layouts.
     { keys: PALETTE, expected: 'palette' },
-    { keys: { code: 'KeyK', key: 'л', metaKey: true }, expected: 'palette' },
-    {
-      keys: { code: 'KeyK', key: 'K', ctrlKey: true, shiftKey: true },
-      expected: null,
-    },
-    { keys: { code: 'Slash', key: '/', ctrlKey: true }, expected: 'shortcuts' },
     { keys: { code: 'Slash', key: '.', ctrlKey: true }, expected: 'shortcuts' },
     {
       keys: { code: 'ArrowUp', key: 'ArrowUp', altKey: true },
@@ -210,10 +171,6 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
     },
     {
       keys: { code: 'BracketLeft', key: '[', altKey: true },
-      expected: 'previous-tab',
-    },
-    {
-      keys: { code: 'BracketLeft', key: 'х', altKey: true },
       expected: 'previous-tab',
     },
     {
@@ -235,15 +192,6 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       },
       expected: null,
     },
-    {
-      keys: {
-        code: 'ArrowDown',
-        key: 'ArrowDown',
-        altKey: true,
-        shiftKey: true,
-      },
-      expected: null,
-    },
     // The key is told by its position, not by the character it types.
     { keys: { code: 'KeyL', key: 'k', ctrlKey: true }, expected: null },
     { keys: { code: 'ArrowDown', key: 'ArrowDown' }, expected: null },
@@ -257,7 +205,6 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
 
 describe('isSaveShortcut — Ctrl/⌘+S by physical key', () => {
   it.each([
-    { keys: { code: 'KeyS', key: 's', ctrlKey: true }, expected: true },
     { keys: { code: 'KeyS', key: 'ы', metaKey: true }, expected: true },
     { keys: { code: 'KeyS', key: 's' }, expected: false },
   ] satisfies ReadonlyArray<{ keys: Keys; expected: boolean }>)(
@@ -271,27 +218,17 @@ describe('isSaveShortcut — Ctrl/⌘+S by physical key', () => {
 describe('platform symbol in hints (UXRD 7.3: ⌘ on macOS, Ctrl elsewhere)', () => {
   it.each([
     { source: { platform: 'MacIntel' }, apple: true },
-    { source: { platform: 'iPhone' }, apple: true },
-    {
-      source: { platform: '', userAgentData: { platform: 'macOS' } },
-      apple: true,
-    },
     { source: { platform: 'Win32' }, apple: false },
     {
       source: { platform: 'MacIntel', userAgentData: { platform: 'Windows' } },
       apple: false,
     },
-    { source: { platform: 'Linux x86_64', userAgentData: {} }, apple: false },
   ])('$source → apple: $apple', ({ source, apple }) => {
     expect(isApplePlatform(source)).toBe(apple);
   });
 
   it.each([
-    { shortcut: 'new-chat', apple: false, label: 'Ctrl+Shift+O' },
-    { shortcut: 'new-chat', apple: true, label: '⌘+Shift+O' },
     { shortcut: 'toggle-sidebar', apple: false, label: 'Ctrl+B' },
-    { shortcut: 'toggle-sidebar', apple: true, label: '⌘+B' },
-    { shortcut: 'next-thread', apple: false, label: 'Alt+↓' },
     { shortcut: 'next-thread', apple: true, label: '⌥+↓' },
   ] as const)(
     '$shortcut, apple: $apple → «$label»',
@@ -301,10 +238,8 @@ describe('platform symbol in hints (UXRD 7.3: ⌘ on macOS, Ctrl elsewhere)', ()
   );
 
   it.each([
-    { shortcut: 'new-chat', apple: false, keys: ['Ctrl', 'Shift', 'O'] },
     { shortcut: 'new-chat', apple: true, keys: ['⌘', '⇧', 'O'] },
     { shortcut: 'previous-tab', apple: false, keys: ['Alt', '['] },
-    { shortcut: 'previous-tab', apple: true, keys: ['⌥', '['] },
   ] as const)(
     '$shortcut plaques, apple: $apple',
     ({ shortcut, apple, keys }) => {

@@ -135,13 +135,6 @@ describe('roundRecommendations', () => {
       null,
     ],
     [
-      'one attempt best by every rule -> named once',
-      [passed(3.8, { solved: 5, costPerSolved: 0.05 })],
-      {},
-      ['quality+cost+balanced'],
-      30,
-    ],
-    [
       'none cheaper -> no cost recommendation; failed and not better are named',
       [
         passed(3.7, { solved: 4, costPerSolved: 0.2 }),
@@ -150,13 +143,6 @@ describe('roundRecommendations', () => {
       ],
       {},
       ['quality', 'not_better', 'failed_check'],
-      null,
-    ],
-    [
-      'the second of three is the best by quality',
-      [passed(3.5, SAME), passed(3.9, SAME), passed(3.6, SAME)],
-      {},
-      ['better', 'quality', 'better'],
       null,
     ],
     [

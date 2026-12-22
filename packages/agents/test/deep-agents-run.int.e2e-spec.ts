@@ -16,12 +16,10 @@
 // AC -> proving test:
 // - AC-03.1 (the deep agent starts only after the brief is approved, once per request; a decline starts nothing): INT-1
 // - AC-07.1, AC-02.2, AC-05.1, AC-05.2 (one assignment per subagent, the final subagent's report is the answer): INT-2 A, INT-3 B
-// - the run view and its isolation between owners: INT-2 B
+// - the run view: INT-2 A; its isolation between owners: deep-agent-run.spec.ts
 
-import { randomUUID } from 'node:crypto';
 import {
   type AgentHistoryEntry,
-  AgentsError,
   type AgentView,
   WAITING_RULE,
 } from '@overture-os/agents';
@@ -48,7 +46,6 @@ import {
   deepAgentsUnder,
   historyOf,
   taskCall,
-  TEST_AUTHOR_ID,
   TEST_MODEL_CHOSEN,
   TEST_MODEL_DEFAULT,
   type TestDeepAgentRecord,
@@ -758,15 +755,14 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
   //   `maxRuns` not reaching the deep agent through `start_deep_agent` (a second plan allowed); (3) the gather subagents running one after
   //   another; (4) a failed gather subagent that kills the run, hides from the deep agent or leaves it without its answer; (5) the root
   //   getting the deep agent's own closing text instead of the answer subagent's answer; (6) a run view that shows other steps than the deep
-  //   agent's children, loses the brief, or answers for another user's run or an ordinary agent.
+  //   agent's children or loses the brief.
   // Rows: A "run to the report" - the second plan is refused `run_limit`; both gather subagents are inside their work at once (the first in
   //   its read, the second in its model call); the first completes, then the second fails; the failure reaches the deep agent as the
   //   error of its task call, in the one wake with the other gather answer; one run under the root;
   //   the root gets one `completed` report whose text is the answer subagent's text, literally.
-  //   B "reading the run" - `sessions.run` returns the origin, the brief, the deep agent, the team, the four steps in creation order and the
-  //   one limit refusal; a foreign owner, an ordinary agent and an unknown id get one and the same `RUN_NOT_FOUND`.
+  //   `sessions.run` returns the record, the brief, the team, the four steps in creation order and the one limit refusal.
   it(
-    "INT-2 A: the deep-research deep agent runs plan, two gather subagents at once and the answer, refuses the second plan, goes on after a failed gather subagent, and hands the root the answer subagent's text as the run's report",
+    "INT-2 A: the deep-research deep agent runs plan, two gather subagents at once and the answer, refuses the second plan, goes on after a failed gather subagent, hands the root the answer subagent's text as the run's report, and reads back as one run",
     async () => {
       const model = createScriptedModel();
       const ownerId = await newUser();
@@ -884,6 +880,31 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
           ]),
         );
 
+        // The run view reads the same run: its record, brief, team, steps in creation order and the refused second plan.
+        const view = await harness.sessions.run(run.coordinatorId, ownerId);
+        expect(view).toMatchObject({
+          origin: { recordId: run.deepAgentId, version: 1 },
+          brief: {
+            question:
+              'Why did card payments fail yesterday between 10:00 and 12:00 UTC?',
+            boundaries: 'payments service and its gateway only',
+            result: 'causes with the evidence for each',
+          },
+          deepAgent: { agentId: run.coordinatorId, parentId: run.rootId },
+          team: [
+            { name: 'deep-research-plan', maxRuns: 1, final: false },
+            { name: 'deep-research-gather', maxRuns: 5, final: false },
+            { name: 'deep-research-answer', maxRuns: 2, final: true },
+          ],
+          limitRefusals: [{ subagent: 'deep-research-plan' }],
+        });
+        expect(view.steps.map((step) => step.description)).toEqual([
+          'Research plan',
+          'Gather · auth errors',
+          'Gather · gateway timeouts',
+          'Research answer',
+        ]);
+
         // Both gather subagents woke the coordinator once: its third call holds both results, the failure with its reason.
         expect(run.coordinatorScript.calls).toHaveLength(4);
         const gatherResults = lastToolOutput(run.coordinatorScript, 3);
@@ -917,138 +938,6 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
         ]);
       } finally {
         gatherRead.release();
-        await closeDeepResearch(harness, ownerId);
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'INT-2 B: sessions.run returns the origin, the brief, the team, the four steps of a run in order and its over-limit start, and answers a foreign owner, an ordinary agent and an unknown id the same: RUN_NOT_FOUND',
-    async () => {
-      const model = createScriptedModel();
-      const ownerId = await newUser();
-      const otherOwner = await newUser();
-      const harness = await createDeepAgentsHarness(model);
-      try {
-        const run = await startDeepResearch(harness, model, ownerId);
-        await completeGatherThenFail(harness, run, ownerId);
-        await waitForStatus(harness, run.coordinatorId, ownerId, 'completed');
-
-        const view = await harness.sessions.run(run.coordinatorId, ownerId);
-        expect(view).toMatchObject({
-          origin: {
-            recordId: run.deepAgentId,
-            kind: 'deep_agent',
-            version: 1,
-            name: 'deep-research',
-            author: { id: TEST_AUTHOR_ID },
-            builtinKey: null,
-            subagent: null,
-          },
-          brief: {
-            question:
-              'Why did card payments fail yesterday between 10:00 and 12:00 UTC?',
-            boundaries: 'payments service and its gateway only',
-            result: 'causes with the evidence for each',
-          },
-          deepAgent: {
-            agentId: run.coordinatorId,
-            parentId: run.rootId,
-            name: 'deep-research',
-            status: 'completed',
-            model: TEST_MODEL_CHOSEN,
-          },
-          team: [
-            { name: 'deep-research-plan', maxRuns: 1, final: false },
-            { name: 'deep-research-gather', maxRuns: 5, final: false },
-            { name: 'deep-research-answer', maxRuns: 2, final: true },
-          ],
-        });
-        // The run's one task over a limit: the second plan.
-        expect(view.limitRefusals).toEqual([
-          { subagent: 'deep-research-plan', at: expect.any(Date) },
-        ]);
-        // Exactly the deep agent's four children in creation order, each named by its subagent; nothing of the root.
-        expect(
-          view.steps.map(({ parentId, name, origin, description, status }) => ({
-            parentId,
-            name,
-            subagent: origin?.subagent,
-            description,
-            status,
-          })),
-        ).toEqual([
-          {
-            parentId: run.coordinatorId,
-            name: 'deep-research-plan',
-            subagent: 'deep-research-plan',
-            description: 'Research plan',
-            status: 'completed',
-          },
-          {
-            parentId: run.coordinatorId,
-            name: 'deep-research-gather',
-            subagent: 'deep-research-gather',
-            description: 'Gather · auth errors',
-            status: 'completed',
-          },
-          {
-            parentId: run.coordinatorId,
-            name: 'deep-research-gather',
-            subagent: 'deep-research-gather',
-            description: 'Gather · gateway timeouts',
-            status: 'failed',
-          },
-          {
-            parentId: run.coordinatorId,
-            name: 'deep-research-answer',
-            subagent: 'deep-research-answer',
-            description: 'Research answer',
-            status: 'completed',
-          },
-        ]);
-
-        // A foreign owner, an ordinary agent of the same owner (the conversation root: it runs the `chat` record)
-        // and an unknown id: one and the same RUN_NOT_FOUND.
-        const unknownId = randomUUID();
-        const refusals = await Promise.all(
-          [
-            [run.coordinatorId, otherOwner],
-            [run.rootId, ownerId],
-            [unknownId, ownerId],
-          ].map(([agentId, owner]) =>
-            harness.sessions.run(agentId, owner).then(
-              () => undefined,
-              (error: unknown) => error,
-            ),
-          ),
-        );
-        for (const refusal of refusals)
-          expect(refusal).toBeInstanceOf(AgentsError);
-        expect(
-          refusals.map((refusal) => {
-            const { name, code, message } = refusal as AgentsError;
-            return { name, code, message };
-          }),
-        ).toEqual([
-          {
-            name: 'AgentsError',
-            code: 'RUN_NOT_FOUND',
-            message: `Deep agent run ${run.coordinatorId} is not found`,
-          },
-          {
-            name: 'AgentsError',
-            code: 'RUN_NOT_FOUND',
-            message: `Deep agent run ${run.rootId} is not found`,
-          },
-          {
-            name: 'AgentsError',
-            code: 'RUN_NOT_FOUND',
-            message: `Deep agent run ${unknownId} is not found`,
-          },
-        ]);
-      } finally {
         await closeDeepResearch(harness, ownerId);
       }
     },

@@ -1,10 +1,17 @@
-import type { RoundEnd } from '@overture-os/contracts';
+import { ASSESSED_TASKS_MIN, type RoundEnd } from '@overture-os/contracts';
+
+/** Whether the tasks of a round not left out of it are enough for a check of quality. */
+export function enoughTasks(usableTasks: number): boolean {
+  return usableTasks >= ASSESSED_TASKS_MIN;
+}
 
 /**
- * Whether the round opens its next attempt or ends: it ends at the limit of attempts, or when the window's rest is
+ * Whether the round opens its next attempt or ends: it ends when fewer tasks are left than a check needs, at the limit of attempts, or when the window's rest is
  * less than the last attempt's spend — before the first attempt, than the spend of the base replays.
  */
 export function nextAttempt(facts: {
+  /** Tasks of the round not left out of it. */
+  readonly usableTasks: number;
   /** Attempts of this round so far. */
   readonly attempts: number;
   readonly attemptLimit: number;
@@ -16,8 +23,13 @@ export function nextAttempt(facts: {
   | { readonly kind: 'attempt' }
   | {
       readonly kind: 'end';
-      readonly reason: Extract<RoundEnd, 'attempt_limit' | 'budget'>;
+      readonly reason: Extract<
+        RoundEnd,
+        'attempt_limit' | 'budget' | 'low_coverage'
+      >;
     } {
+  if (!enoughTasks(facts.usableTasks))
+    return { kind: 'end', reason: 'low_coverage' };
   if (facts.attempts >= facts.attemptLimit)
     return { kind: 'end', reason: 'attempt_limit' };
   const needed = facts.lastAttemptUsd ?? facts.baseReplaysUsd;

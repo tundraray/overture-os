@@ -138,15 +138,6 @@ describe('model readiness and choice options (KD-5, MK-07)', () => {
       ],
     ],
     [
-      'default chat model: a model without tools is unavailable',
-      () => offered('default'),
-      [
-        ['anthropic/claude-haiku-4-5', null],
-        ['anthropic/claude-sonnet-4-5', null],
-        ['anthropic/claude-gemma', 'tools_not_supported'],
-      ],
-    ],
-    [
       'grant: a model without tools can be chosen',
       () => offered('grant', { models: userModels }),
       [

@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import type { TextDelta } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import { systemClock } from '@overture-os/runtime';
 import { DeltaPublisher } from './delta-publisher';
@@ -28,16 +29,16 @@ function stubLogger(warn: Logger['warn']): Logger {
   return logger;
 }
 
-/** A publisher on the fake timers whose `pg_notify` records the raw payloads. */
-function setup(notify?: (payload: string) => Promise<void>) {
+/** A publisher on the fake timers whose `notify` records the JSON of each part. */
+function setup(notify?: (part: TextDelta) => Promise<void>) {
   const payloads: string[] = [];
   const warn = vi.fn();
   const logger = stubLogger(warn);
   const publisher = new DeltaPublisher({
     notify:
       notify ??
-      ((payload) => {
-        payloads.push(payload);
+      ((sentPart) => {
+        payloads.push(JSON.stringify(sentPart));
         return Promise.resolve();
       }),
     // The real clock: its `setTimeout` is the fake one of vitest.
@@ -157,12 +158,12 @@ describe('DeltaPublisher', () => {
   });
 
   it('logs a warn with the agent id and keeps publishing when pg_notify fails', async () => {
-    const sent: string[] = [];
+    const sent: TextDelta[] = [];
     const notify = vi
-      .fn<(payload: string) => Promise<void>>()
+      .fn<(part: TextDelta) => Promise<void>>()
       .mockRejectedValueOnce(new Error('connection lost'))
-      .mockImplementation((payload) => {
-        sent.push(payload);
+      .mockImplementation((sentPart) => {
+        sent.push(sentPart);
         return Promise.resolve();
       });
     const { publisher, warn } = setup(notify);
@@ -177,8 +178,6 @@ describe('DeltaPublisher', () => {
       kind: 'text',
       error: new Error('connection lost'),
     });
-    expect(sent.map((payload) => JSON.parse(payload) as Published)).toEqual([
-      part(4, ' kept'),
-    ]);
+    expect(sent).toEqual([part(4, ' kept')]);
   });
 });

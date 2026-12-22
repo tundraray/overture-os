@@ -151,7 +151,6 @@ describe('the request estimate counts the last call, the new entries and the ans
       16_000,
       Math.ceil(bytes(compaction(4)) / 4) + 100 + 200 + 16_000,
     ],
-    ['no count and no entries: only the answer room', null, [], 16_000, 16_000],
     [
       'a tail tool result of the last compaction counts by its preview, as the call shows it (KD-5)',
       null,

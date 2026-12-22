@@ -10,14 +10,13 @@ import {
   check,
   index,
   integer,
-  jsonb,
   primaryKey,
   text,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf, searchVector } from './helpers';
+import { createdAt, externalJsonb, isOneOf, searchVector } from './helpers';
 import { conversations } from './conversations';
 
 /**
@@ -54,7 +53,7 @@ export const messages = app.table(
       .references(() => conversations.id, { onDelete: 'cascade' }),
     seq: integer('seq').notNull(),
     kind: text('kind').notNull(),
-    content: jsonb('content').notNull(),
+    content: externalJsonb('content').notNull(),
     /** The call a call record is about (`CALL_RECORD_KINDS`); null for every other kind. */
     callId: text('call_id'),
     createdAt: createdAt(),

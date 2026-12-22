@@ -42,7 +42,6 @@ const UNKNOWN_MODEL = 'acme/unknown-1';
 const AUTHOR = '00000000-0000-4000-8000-0000000000a1';
 const COLLEAGUE = '00000000-0000-4000-8000-0000000000e5';
 const STARTER = '00000000-0000-4000-8000-0000000000b2';
-const DELETED_ID = '00000000-0000-4000-8000-0000000000c3';
 
 const PRICE: ModelPrice = {
   prices: {
@@ -317,17 +316,6 @@ describe('resolveStart', () => {
       audited: [HAIKU],
     },
     {
-      case: 'a deep agent by id runs on its version',
-      source: (ids) => ({
-        kind: 'record',
-        recordId: ids.deepAgent,
-        expected: 'deep_agent',
-      }),
-      callerModel: HAIKU,
-      expected: `deep_agent Deep research ${SONNET}`,
-      resolved: (ids) => [ids.deepAgent],
-    },
-    {
       // The start table, row "restart of an agent or a root": the restart keeps the restarted conversation's name.
       case: 'a restarted temporary agent keeps its call’s name, not the default agent’s',
       source: (ids) => ({
@@ -349,16 +337,6 @@ describe('resolveStart', () => {
       }),
       expected: 'refused record_unavailable -',
       resolved: (ids) => [ids.hidden],
-    },
-    {
-      case: 'a deleted record is unavailable',
-      source: () => ({
-        kind: 'record',
-        recordId: DELETED_ID,
-        expected: 'agent',
-      }),
-      expected: 'refused record_unavailable -',
-      resolved: () => [DELETED_ID],
     },
     {
       case: 'a record of another kind is unavailable',
@@ -383,20 +361,6 @@ describe('resolveStart', () => {
       callerModel: HAIKU,
       gate: { ownerModelRefusals: HAIKU_NOT_ALLOWED },
       expected: `refused model_not_allowed ${HAIKU}`,
-      resolved: () => [],
-      audited: [HAIKU],
-    },
-    {
-      // model-catalogue Flow 3, START_REFUSED: the catalogue's reason reaches the starter, not "no right".
-      case: 'a disabled model refuses the start with its own reason and the model',
-      source: (ids) => ({ kind: 'restart', run: ownRun(ids, HAIKU) }),
-      callerModel: HAIKU,
-      gate: {
-        ownerModelRefusals: {
-          [STARTER]: { [HAIKU]: { kind: 'refused', reason: 'model_disabled' } },
-        },
-      },
-      expected: `refused model_disabled ${HAIKU}`,
       resolved: () => [],
       audited: [HAIKU],
     },

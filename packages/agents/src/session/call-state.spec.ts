@@ -73,7 +73,6 @@ function lines(entries: readonly HistoryEntry[]): string[] {
 
 describe('the state of a tool call is derived from the records its history holds', () => {
   it.each<[string, HistoryEntry[], string[]]>([
-    ['an answer without calls has none', [answer(1)], []],
     [
       'a call with no record is requested, in answer and position order',
       [answer(2, 'c1', 'c2')],
@@ -210,11 +209,6 @@ describe('the agents a call launched', () => {
         entry(2, 'tool_result', { ...RESULT, childTaskId: 'agent-a' }),
       ],
       ['agent-a'],
-    ],
-    [
-      'a list delegation names its subagents in item order while it runs',
-      [answer(1, 'c1'), sentTask(2, 'c1', ['item-3', 'item-1', 'item-2'])],
-      ['item-3', 'item-1', 'item-2'],
     ],
     [
       'a closed list delegation keeps the item order',

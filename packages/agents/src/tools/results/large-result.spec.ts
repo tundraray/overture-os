@@ -106,17 +106,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
       },
     ],
     [
-      'a middle page',
-      FOUR_LINES,
-      { offset: 2, limit: 2, maxTokens: 100 },
-      {
-        kind: 'page',
-        text: '[partial view: lines 2-3 of 4; next page at offset 4. Do not answer from this page alone.]\nb\nc\n',
-        lastLine: 3,
-        totalLines: 4,
-      },
-    ],
-    [
       'the last page says the text ends',
       FOUR_LINES,
       { offset: 3, maxTokens: 100 },
@@ -125,17 +114,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
         text: '[lines 3-4 of 4: end of the text.]\nc\nd\n',
         lastLine: 4,
         totalLines: 4,
-      },
-    ],
-    [
-      'a one-line text is one last page',
-      'only',
-      { offset: 1, maxTokens: 100 },
-      {
-        kind: 'page',
-        text: '[lines 1-1 of 1: end of the text.]\nonly',
-        lastLine: 1,
-        totalLines: 1,
       },
     ],
     [

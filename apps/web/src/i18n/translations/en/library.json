@@ -74,6 +74,7 @@
     "panel": {
       "region": "Saving",
       "changed": "Unsaved changes",
+      "scriptOpen": "Save or cancel the script edit first.",
       "create": "Create",
       "save": "Save",
       "discard": "Discard changes",
@@ -693,6 +694,6 @@
     "payback": "With attempt {number}, the training pays off after {tasks} solved tasks.",
     "fewAssessed": "Few tasks were judged — treat the result with care.",
     "count": "Attempts: {attempts} of {limit}.{reason, select, nothing_to_improve { The trainer found nothing more to improve.} budget { The budget did not cover another attempt.} other {}}",
-    "noAttempt": "{reason, select, budget {The budget did not cover an attempt.} other {The trainer found nothing to improve.}}"
+    "noAttempt": "{reason, select, budget {The budget did not cover an attempt.} low_coverage {Fewer than three past tasks could be replayed, so no attempt was made.} other {The trainer found nothing to improve.}}"
   }
 }

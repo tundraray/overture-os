@@ -76,7 +76,7 @@ type Row =
   | {
       name: string;
       rule: 'watch';
-      value: string | undefined;
+      value: string;
       expected: Watch | null;
     }
   | { name: string; rule: 'note'; expected: string[] }
@@ -159,24 +159,6 @@ describe("live events go to the owner's streams and text parts only to the owner
       expected: null,
     },
     {
-      name: 'an unknown value watches nothing',
-      rule: 'watch',
-      value: 'foo',
-      expected: null,
-    },
-    {
-      name: 'an empty value watches nothing',
-      rule: 'watch',
-      value: '',
-      expected: null,
-    },
-    {
-      name: 'no value watches nothing',
-      rule: 'watch',
-      value: undefined,
-      expected: null,
-    },
-    {
       name: "a conversation's event reaches every stream of the owner and none of a stranger",
       rule: 'note',
       expected: [
@@ -214,5 +196,9 @@ describe("live events go to the owner's streams and text parts only to the owner
         row.expected,
       );
     }
+  });
+
+  it('an unknown, an empty and an absent value watch nothing', () => {
+    expect(['foo', '', undefined].map(parseWatch)).toEqual([null, null, null]);
   });
 });

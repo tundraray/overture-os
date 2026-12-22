@@ -6,18 +6,17 @@ import {
   ScheduleTargetSchema,
 } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  jsonb,
-  text,
-  timestamp,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { agents } from './agents';
 import { app } from './app';
 import { conversations } from './conversations';
-import { createdAt, isOneOf, literal } from './helpers';
+import {
+  createdAt,
+  externalJsonb,
+  externalText,
+  isOneOf,
+  literal,
+} from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
@@ -33,13 +32,13 @@ export const schedules = app.table(
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => identityUsers.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
-    instruction: text('instruction').notNull(),
+    name: externalText('name').notNull(),
+    instruction: externalText('instruction').notNull(),
     /** The library agent of the chip; null — the chat agent. An agent is deleted by a mark too. */
     agentId: uuid('agent_id').references(() => agents.id, {
       onDelete: 'cascade',
     }),
-    rule: jsonb('rule').notNull(),
+    rule: externalJsonb('rule').notNull(),
     timeZone: text('time_zone').notNull(),
     /** The language of the day in a new conversation's title (KD-6). */
     language: text('language').notNull(),

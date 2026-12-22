@@ -142,38 +142,6 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
   });
 });
 
-// context-window design-core.md, PATCH /api/admin/models/:id: AC-01.3, AC-01.4.
-describe('an update sets, erases or keeps the context window of a chat model, and an embedding model refuses it', () => {
-  const WINDOWED: CatalogModel = { ...CHAT, contextWindowTokens: 200_000 };
-  it.each<Row>([
-    {
-      name: 'AC-01.4: a window on an embedding model is a field of the other purpose',
-      decide: () => modelUpdateRule(EMBEDDING, { contextWindowTokens: 1000 }),
-      expected: { kind: 'invalid', foreignFields: ['contextWindowTokens'] },
-    },
-    {
-      name: 'AC-01.3: null erases the window',
-      decide: () => modelUpdateRule(WINDOWED, { contextWindowTokens: null }),
-      expected: {
-        kind: 'ok',
-        after: { ...WINDOWED, contextWindowTokens: null },
-      },
-    },
-    {
-      name: 'an update without the field keeps the window',
-      decide: () => modelUpdateRule(WINDOWED, { name: 'Haiku 2' }),
-      expected: { kind: 'ok', after: { ...WINDOWED, name: 'Haiku 2' } },
-    },
-    {
-      name: 'a number sets the window',
-      decide: () => modelUpdateRule(CHAT, { contextWindowTokens: 1000 }),
-      expected: { kind: 'ok', after: { ...CHAT, contextWindowTokens: 1000 } },
-    },
-  ])('$name', ({ decide, expected }) => {
-    expect(decide()).toEqual(expected);
-  });
-});
-
 // model-catalogue KD-1, C3 «добавление», AC-03.1, AC-03.4, AC-04.6, AC-05.2: a new model takes the defaults, levels are
 // kept ascending, and an update erases a nullable field only on `null`.
 describe('a new model takes the catalogue defaults, and an update sets, erases or keeps the new fields', () => {
@@ -186,6 +154,7 @@ describe('a new model takes the catalogue defaults, and an update sets, erases o
   } as const;
   const LIMITED: CatalogModel = {
     ...CHAT,
+    contextWindowTokens: 200_000,
     maxOutputTokens: 64_000,
     description: 'Fast',
   };
@@ -214,15 +183,24 @@ describe('a new model takes the catalogue defaults, and an update sets, erases o
       expected: EMBEDDING,
     },
     {
-      name: 'AC-03.1: null erases the answer limit and the description',
+      name: 'null erases the context window, the answer limit and the description',
       decide: () =>
-        modelUpdateRule(LIMITED, { maxOutputTokens: null, description: null }),
+        modelUpdateRule(LIMITED, {
+          contextWindowTokens: null,
+          maxOutputTokens: null,
+          description: null,
+        }),
       expected: { kind: 'ok', after: CHAT },
     },
     {
-      name: 'an update without the fields keeps the limit and the description',
+      name: 'an update without the fields keeps the window, the limit and the description',
       decide: () => modelUpdateRule(LIMITED, { toolCalling: false }),
       expected: { kind: 'ok', after: { ...LIMITED, toolCalling: false } },
+    },
+    {
+      name: 'a number sets the context window',
+      decide: () => modelUpdateRule(CHAT, { contextWindowTokens: 1000 }),
+      expected: { kind: 'ok', after: { ...CHAT, contextWindowTokens: 1000 } },
     },
     {
       name: 'updated levels are kept ascending',
@@ -233,14 +211,17 @@ describe('a new model takes the catalogue defaults, and an update sets, erases o
       },
     },
     {
-      name: 'AC-05.2: main on an embedding model is a field of the other purpose',
-      decide: () => modelUpdateRule(EMBEDDING, { main: true }),
-      expected: { kind: 'invalid', foreignFields: ['main'] },
-    },
-    {
-      name: 'AC-03.5: a chat field on an embedding model is a field of the other purpose',
-      decide: () => modelUpdateRule(EMBEDDING, { toolCalling: true }),
-      expected: { kind: 'invalid', foreignFields: ['toolCalling'] },
+      name: 'chat fields on an embedding model are fields of the other purpose',
+      decide: () =>
+        modelUpdateRule(EMBEDDING, {
+          contextWindowTokens: 1000,
+          toolCalling: true,
+          main: true,
+        }),
+      expected: {
+        kind: 'invalid',
+        foreignFields: ['contextWindowTokens', 'toolCalling', 'main'],
+      },
     },
     {
       name: 'an embedding model is disabled',

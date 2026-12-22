@@ -1,12 +1,11 @@
-// agent-platform / chat - performance of the conversation list over the root sessions
-// Design Doc: docs/features/agent-platform/design-chat.md (v1.2): the list's performance budget (NFR-03)
-// stays as it was. Rewritten from the Mastra-based `threads.perf.e2e-spec.ts` (work plan T6.4): the rows are
-// root sessions, each created by the first message of a conversation (`POST /threads`, then `POST .../messages`);
-// the former `/messages` measurement is removed (the route is gone).
+// agent-platform / chat - on-demand measurement of the conversation list, not part of any suite: timing-sensitive checks do not
+// gate a pull request. Run: `pnpm --filter api test:verify` against a test database only.
+// Design Doc: docs/features/agent-platform/design-chat.md, the list's performance budget (NFR-03). The rows are root sessions,
+// each created by the first message of a conversation.
 //
-// Method (unchanged): 5 warm-up + 50 sequential requests, durations sorted ascending,
-// p95 = durations[ceil(0.95 * n) - 1] = durations[47] for n = 50. Local Postgres (`pnpm db:up`), a fresh user (`createUser`),
-// one `createTestApp()` without runtime workers, scripted model double; no network.
+// Method: 5 warm-up + 50 sequential requests, durations sorted ascending, p95 = durations[ceil(0.95 * n) - 1] =
+// durations[47] for n = 50. Local Postgres (`pnpm db:up`), a fresh user (`createUser`), one `createTestApp()` without runtime
+// workers, scripted model double; no network.
 
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -16,20 +15,20 @@ import {
 } from '@overture-os/contracts';
 import type { Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from './support/createTestApp';
-import { removeRunRows } from './support/access';
+import { createTestApp, type TestApp } from '../support/createTestApp';
+import { removeRunRows } from '../support/access';
 import {
   type ConversationsSetup,
   conversationsSetup,
   startConversation,
-} from './support/library';
-import { seedSuperAdmin } from './support/session';
+} from '../support/library';
+import { seedSuperAdmin } from '../support/session';
 
 const WARM_UP_REQUESTS = 5;
 const TIMED_REQUESTS = 50;
 /** Index of p95 in the ascending durations: ceil(0.95 * 50) - 1. */
 const P95_INDEX = 47;
-/** Budget of the former file (AC-13.4), kept unchanged. */
+/** The p95 budget of the list on a local Postgres. */
 const LIST_P95_BUDGET_MS = 300;
 const CONVERSATIONS = 200;
 /** Creating 200 conversations one by one plus 55 requests exceeds the default 5 s test timeout. */
@@ -85,7 +84,7 @@ async function measureSequential(
 }
 
 describe('agent-platform / chat - conversation list performance (local Postgres)', () => {
-  // NFR-03 (list budget unchanged), former AC-13.4: "The system shall answer GET /api/threads with p95 ≤ 300 ms at
+  // NFR-03: "The system shall answer GET /api/threads with p95 ≤ 300 ms at
   //   200 conversations of a user on a local Postgres."
   // Catches: a list that reads or sorts all of the owner's conversations per request instead of one keyset page
   //   over `agent_sessions_owner_page_idx`, pushing p95 over the budget.

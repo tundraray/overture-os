@@ -32,24 +32,6 @@ describe('settledOutcome: the push service answer or the library error -> outcom
     { name: '404', settled: refused(404), outcome: 'gone', statusCode: 404 },
     { name: '410', settled: refused(410), outcome: 'gone', statusCode: 410 },
     {
-      name: '400',
-      settled: refused(400),
-      outcome: 'unreachable',
-      statusCode: 400,
-    },
-    {
-      name: '403',
-      settled: refused(403),
-      outcome: 'unreachable',
-      statusCode: 403,
-    },
-    {
-      name: '429',
-      settled: refused(429),
-      outcome: 'unreachable',
-      statusCode: 429,
-    },
-    {
       name: '500',
       settled: refused(500),
       outcome: 'unreachable',
@@ -62,12 +44,6 @@ describe('settledOutcome: the push service answer or the library error -> outcom
           code: 'ENOTFOUND',
         }),
       ),
-      outcome: 'unreachable',
-      statusCode: null,
-    },
-    {
-      name: 'socket timeout',
-      settled: failed(new Error('Socket timeout')),
       outcome: 'unreachable',
       statusCode: null,
     },

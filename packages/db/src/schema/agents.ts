@@ -13,7 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { agentVersions } from './agent-versions';
-import { createdAt, isOneOf } from './helpers';
+import { createdAt, externalText, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
@@ -30,8 +30,8 @@ export const agents = app.table(
     ownerId: uuid('owner_id').references(() => identityUsers.id, {
       onDelete: 'cascade',
     }),
-    name: text('name').notNull(),
-    description: text('description').notNull(),
+    name: externalText('name').notNull(),
+    description: externalText('description').notNull(),
     offerInChat: boolean('offer_in_chat').notNull().default(false),
     /** Key of a default agent (`chat`, `agent`, `deep_agent`); null for every other agent. */
     builtinKey: text('builtin_key'),

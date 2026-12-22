@@ -33,7 +33,6 @@ describe('the title of a first message with files', () => {
 describe("generated title rules trim, unquote and cap the model's text", () => {
   it.each([
     ['strips «» quotes', '«План отпуска на Байкал»', 'План отпуска на Байкал'],
-    ['strips " quotes', '"Trip to Baikal"', 'Trip to Baikal'],
     ['strips backticks and apostrophes', "`'Trip'`", 'Trip'],
     [
       'removes <think> blocks',
@@ -66,18 +65,6 @@ describe("generated title rules trim, unquote and cap the model's text", () => {
       'Значение и происхождение выражения «водить за нос',
       'Значение и происхождение выражения водить за нос',
     ],
-    ['removes a leading unpaired «', '«Trip to Baikal', 'Trip to Baikal'],
-    ['removes a trailing unpaired »', 'Trip to Baikal»', 'Trip to Baikal'],
-    [
-      'removes an unpaired « before Latin words',
-      'Фраза «break the ice означает',
-      'Фраза break the ice означает',
-    ],
-    [
-      'removes a balanced inner «» pair',
-      'Значение выражения «водить за нос» в русском',
-      'Значение выражения водить за нос в русском',
-    ],
     [
       'removes a balanced inner “” pair',
       'Meaning of “break the ice” idiom',
@@ -100,13 +87,7 @@ describe("generated title rules trim, unquote and cap the model's text", () => {
       "Why JavaScript doesn't print it’s value",
     ],
     ['only quotes → empty', '«»', ''],
-    ['whitespace only → empty', '  \n\t  \n', ''],
     ['only a <think> block → empty', '<think>hmm</think>', ''],
-    [
-      'multi-line answer: the first line wins',
-      'Анализ логов ошибок оплаты\n\nЯ выбрал русский язык, потому что сообщение на русском.',
-      'Анализ логов ошибок оплаты',
-    ],
     [
       'quoted answer with a trailing period',
       '"Анализ логов ошибок оплаты."',

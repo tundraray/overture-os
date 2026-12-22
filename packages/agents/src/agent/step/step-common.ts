@@ -167,8 +167,14 @@ export function providerMessagesOf(
   });
 }
 
-/** The `failed` event the history shows before the step fails, naming the model of the failed call (turn-context KD-8). */
-function failedEvent(reason: string, model: string): NewHistoryEntry {
+/**
+ * The `failed` event that ends the turn in the history: it names the model of the failed call (turn-context KD-8), or
+ * `null` when the runtime failed the task.
+ */
+export function failedEvent(
+  reason: string,
+  model: string | null,
+): NewHistoryEntry {
   return {
     kind: 'event',
     content: { event: HistoryEventSchema.enum.failed, reason, model },

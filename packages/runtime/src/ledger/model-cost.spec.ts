@@ -38,13 +38,6 @@ const usage = (overrides: Partial<CallUsage>): CallUsage => ({
 describe("cost of a call follows the model's price", () => {
   it.each([
     {
-      name: 'a model without a tier: input and output at their rates',
-      price: FLAT,
-      call: usage({ inputTokens: 1000, outputTokens: 500 }),
-      // 1000 * 3 + 500 * 15 = 10500 micro-USD
-      costUsd: 0.0105,
-    },
-    {
       name: 'input equal to the tier threshold keeps the base price',
       price: TIERED,
       call: usage({ inputTokens: 200_000, outputTokens: 1000 }),

@@ -159,6 +159,9 @@ interface RegisteredRoute {
   path: string;
 }
 
+/** The admin routes that answer every signed-in user: the user list, which sharing a record chooses its people from. */
+const ADMIN_ROUTES_OPEN_TO_USERS = ['GET /api/admin/users'];
+
 /** A layer of the Express 5 router; only route layers carry `route`. */
 interface RouterLayer {
   route?: { path: string; methods: Record<string, boolean> };
@@ -555,7 +558,8 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //      router's own route list, and the allow-list is exactly: `GET /api/health` (200), `GET /api/auth/providers`, `POST
   //      /api/auth/password`, `GET /api/auth/sign-in/:id`, `GET /api/auth/oauth/:id/callback`, `POST /api/auth/sign-out`. No allow-listed
   //      route creates an account (AC-32.3)
-  //   2. user without the right calls an `@AdminOnly` route -> 403 ADMIN_REQUIRED, audit row `access_denied` with user and route
+  //   2. user without the right calls an `@AdminOnly` route -> 403 ADMIN_REQUIRED, audit row `access_denied` with user and route; the
+  //      same user calls every `/api/admin/**` route of the router's list -> 403 ADMIN_REQUIRED, but the one marked open to every user
   //   3. the administrator creates a role with `isAdmin: true` and assigns it to that user (`PUT /api/admin/users/:id/roles/:roleId`);
   //      his next request to the same admin route -> 200 with the same cookie, and the audit holds `admin_change` with the administrator, the
   //      time, the user and his roles before and after (AC-11.1); the administrator removes the assignment -> his next request is 403
@@ -570,7 +574,8 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //      `SignInSettings`, audit `admin_change` on `sign_in_settings` with old and new limits; Anna's next request with the same cookie
   //      -> 401 AUTH_REQUIRED (no restart); then `PUT` with `idleMinutes: 2000` -> 400 VALIDATION_FAILED and `GET` shows the limits unchanged
   // Catches: a new controller left open by default (the forgotten @Public mark), the old `x-user-id` header still honoured, a public route
-  //   that creates accounts, a cross-site POST riding the cookie, a non-admin reaching an admin operation, an admin right that a role
+  //   that creates accounts, a cross-site POST riding the cookie, a non-admin reaching an admin operation, a new admin controller
+  //   without `@AdminOnly`, an admin right that a role
   //   assignment does not give or a removal does not take back, a signed-out or expired session still alive, a shortened session lifetime
   //   that does not reach sessions already open (limits cached at boot or stamped into the row), an out-of-bounds limit saved.
   // @category: core-functionality
@@ -675,6 +680,22 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           reason: 'admin_required',
         }),
       ]);
+      // And: so does every closed `/api/admin/**` route of the router's list but the ones open to every user
+      const openToUser: string[] = [];
+      for (const route of closedRoutes.filter(({ path }) =>
+        path.startsWith('/api/admin/'),
+      )) {
+        const answer = await apiRequest(
+          app,
+          user,
+          route.method,
+          concretePath(route),
+        );
+        const errorCode = (answer.body as { errorCode?: unknown }).errorCode;
+        if (answer.status !== 403 || errorCode !== 'ADMIN_REQUIRED')
+          openToUser.push(routeKey(route));
+      }
+      expect(openToUser).toEqual(ADMIN_ROUTES_OPEN_TO_USERS);
 
       // Row 3 (AC-08.2, AC-11.1) - Given: a role with the admin right; When: the administrator assigns it and
       // then takes it away; Then: the same cookie gets 200, then 403 again, and each change is audited

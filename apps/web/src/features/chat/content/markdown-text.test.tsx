@@ -33,31 +33,13 @@ describe('MarkdownText link and image policy', () => {
     expect(screen.getByText('(opens in a new tab)')).toHaveClass('sr-only');
   });
 
-  it('keeps a footnote fragment link in the same document', async () => {
-    renderMarkdown('[f](#user-content-fn-1)');
-
-    const link = await screen.findByRole('link', { name: 'f' });
-    expect(link).toHaveAttribute('href', '#user-content-fn-1');
-    expect(link).not.toHaveAttribute('target');
-  });
-
-  it('renders an https image without a referrer, lazily', async () => {
+  it('replaces an image with a new-tab link instead of fetching it', async () => {
     renderMarkdown('![a](https://img.test/a.png)');
-
-    const image = await screen.findByRole('img', { name: 'a' });
-    expect(image).toHaveAttribute('src', 'https://img.test/a.png');
-    expect(image).toHaveAttribute('referrerpolicy', 'no-referrer');
-    expect(image).toHaveAttribute('loading', 'lazy');
-    expect(image).toHaveAttribute('decoding', 'async');
-  });
-
-  it('replaces an http image with a new-tab link instead of fetching it', async () => {
-    renderMarkdown('![a](http://img.test/a.png)');
 
     const link = await screen.findByRole('link', {
       name: /^Image: a ?\(opens in a new tab\)$/,
     });
-    expect(link).toHaveAttribute('href', 'http://img.test/a.png');
+    expect(link).toHaveAttribute('href', 'https://img.test/a.png');
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('img')).toBeNull();
   });
@@ -70,13 +52,5 @@ describe('MarkdownText link and image policy', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
-  });
-
-  it('labels the code block copy button in Russian', async () => {
-    renderMarkdown('```ts\nconst a = 1\n```');
-
-    expect(
-      await screen.findByRole('button', { name: 'Copy' }),
-    ).toBeInTheDocument();
   });
 });

@@ -309,20 +309,22 @@ export class Inbox {
   }
 
   /**
-   * Marks the task's pending messages delivered (`delivered_at`).
-   * Call it in the step's commit transaction.
+   * Marks those of the messages that are still pending delivered (`delivered_at`) and returns them; one
+   * delivered earlier is left out. Call it in the transaction that writes the step or the task's end.
    */
   async markDelivered(
     task: RuntimeTaskRow,
-    messageIds: readonly string[],
-  ): Promise<void> {
-    if (messageIds.length === 0) return;
+    messages: readonly StepMessage[],
+  ): Promise<readonly StepMessage[]> {
+    if (messages.length === 0) return [];
     const rows = await this.deps.repository.markDelivered(
       task.taskId,
-      messageIds,
+      messages.map((message) => message.messageId),
     );
-    if (rows.length === 0) return;
+    if (rows.length === 0) return [];
     await this.deps.tasks.signal(task);
+    const marked = new Set(rows.map((row) => row.messageId));
+    return messages.filter((message) => marked.has(message.messageId));
   }
 
   /** The task's pending messages by `seq`. */

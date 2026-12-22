@@ -1,6 +1,6 @@
-import { index, integer, text, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, uuid } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt } from './helpers';
+import { createdAt, externalText } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
@@ -15,7 +15,7 @@ export const conversationSections = app.table(
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => identityUsers.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
+    name: externalText('name').notNull(),
     /** The place in the owner's order; the order route rewrites every section of the owner. */
     position: integer('position').notNull(),
     createdAt: createdAt(),

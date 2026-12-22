@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { isOneOf, literal } from './helpers';
+import { externalText, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';
 import { memories } from './memories';
 
@@ -27,7 +27,7 @@ export const memoryVersions = app.table(
     version: integer('version').notNull(),
     kind: text('kind').notNull(),
     /** Null only for `deleted`. */
-    text: text('text'),
+    text: externalText('text'),
     changedAt: timestamp('changed_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

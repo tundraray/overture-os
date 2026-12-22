@@ -18,10 +18,13 @@ import { logger } from '@/lib/logger';
 type CanCall = RunCodeConfirmationContent['canCall'];
 
 /**
- * The "Can call" list of a code run's request, in the order the platform gave it (KD-6); null for
- * any other request and for content outside the contract — such a run does not start (DC-16).
+ * What a code run's request shows beside its arguments: the "Can call" list in the order the platform gave it and
+ * the saved script, when the call runs one; null for any other request and for content outside the contract — such
+ * a run does not start.
  */
-export function canCallOf(confirmation: Confirmation): CanCall | null {
+export function runCodeContentOf(
+  confirmation: Confirmation,
+): RunCodeConfirmationContent | null {
   if (!isCodeRunCall(confirmation.tool, confirmation.server)) return null;
   const content = RunCodeConfirmationContentSchema.safeParse(
     confirmation.content,
@@ -32,7 +35,7 @@ export function canCallOf(confirmation: Confirmation): CanCall | null {
     });
     return null;
   }
-  return content.data.canCall;
+  return content.data;
 }
 
 /**

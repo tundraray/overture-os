@@ -38,7 +38,7 @@ import {
 import {
   CanCallList,
   StepsBody,
-  canCallOf,
+  runCodeContentOf,
   stepsOf,
   taskRowsOf,
 } from './decision-call';
@@ -138,13 +138,19 @@ export function DecisionCard({
     void decide('launchEdited', launchDecision(draft));
   };
 
-  const runCode = brief === null ? runCodeView(confirmation, tools) : null;
+  const runContent = runCodeContentOf(confirmation);
+  const runCode =
+    brief === null
+      ? runCodeView(
+          { tool, server, args, scriptCode: runContent?.script?.code },
+          tools,
+        )
+      : null;
   const taskRows = taskRowsOf(
     confirmation,
     argLabels ?? {},
     tAgents('taskCard.subtasks'),
   );
-  const canCall = canCallOf(confirmation);
   const recordHeadingText =
     record === null ? null : recordHeading(tAgents, record);
   const groupName =
@@ -245,11 +251,12 @@ export function DecisionCard({
               )}
             </>
           }
-          // A built-in tool's title stands alone, without the technical line (decision-card.md, part 4).
+          // A built-in tool's title stands alone, without the technical line (decision-card.md, part 4); a saved
+          // script reads by its description.
           subtitle={
             toolTitle !== undefined && server !== null
               ? `${tool} · ${server}`
-              : undefined
+              : runContent?.script?.description
           }
         >
           <ValueRows
@@ -262,7 +269,7 @@ export function DecisionCard({
             disclosure
             density="ui"
           />
-          {canCall !== null && <CanCallList items={canCall} />}
+          {runContent !== null && <CanCallList items={runContent.canCall} />}
         </ApprovalCardSummary>
       </>
     );

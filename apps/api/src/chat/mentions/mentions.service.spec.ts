@@ -18,7 +18,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { MentionsService } from './mentions.service';
 
 const ANNA = 'anna';
-const BORIS = 'boris';
 const ANNA_THREAD = '11111111-1111-4111-8111-111111111111';
 const DELETED_THREAD = '22222222-2222-4222-8222-222222222222';
 const MISSING = '33333333-3333-4333-8333-333333333333';
@@ -111,83 +110,56 @@ function service(): MentionsService {
   );
 }
 
-// AC-01.7, AC-02.3, Invariant 4, NFR-01: another's, a deleted and a missing object give the same mention without a
-// title, a snapshot or a file, and not a word of its content; the owner's own gets its snapshot.
+// A deleted and a missing object give the same mention without a title, a snapshot or a file; the owner's own gets its
+// snapshot.
 describe('MentionsService.snapshots: the owner check', () => {
   it.each<{
     name: string;
-    ownerId: string;
     ref: MentionRef;
     title: string | null;
   }>([
     {
-      name: "another's conversation",
-      ownerId: BORIS,
-      ref: { kind: 'conversation', id: ANNA_THREAD },
-      title: null,
-    },
-    {
       name: 'a deleted conversation',
-      ownerId: ANNA,
       ref: { kind: 'conversation', id: DELETED_THREAD },
       title: null,
     },
     {
       name: 'a missing conversation',
-      ownerId: ANNA,
       ref: { kind: 'conversation', id: MISSING },
       title: null,
     },
     {
-      name: "a document of another's conversation",
-      ownerId: BORIS,
-      ref: { kind: 'document', id: '7', threadId: ANNA_THREAD },
-      title: null,
-    },
-    {
       name: 'a number outside the tree',
-      ownerId: ANNA,
       ref: { kind: 'document', id: '8', threadId: ANNA_THREAD },
       title: null,
     },
     {
       name: 'a malformed document number',
-      ownerId: ANNA,
       ref: { kind: 'document', id: '07', threadId: ANNA_THREAD },
       title: null,
     },
     {
-      name: "another's task",
-      ownerId: BORIS,
-      ref: { kind: 'task', id: ANNA_TASK },
-      title: null,
-    },
-    {
       name: 'a missing task',
-      ownerId: ANNA,
       ref: { kind: 'task', id: MISSING },
       title: null,
     },
     {
       name: 'her own conversation',
-      ownerId: ANNA,
       ref: { kind: 'conversation', id: ANNA_THREAD },
       title: 'Outage review',
     },
     {
       name: 'a document of her own conversation',
-      ownerId: ANNA,
       ref: { kind: 'document', id: '7', threadId: ANNA_THREAD },
       title: 'Secret doc',
     },
     {
       name: 'her own task',
-      ownerId: ANNA,
       ref: { kind: 'task', id: ANNA_TASK },
       title: 'Secret task',
     },
-  ])('$name', async ({ ownerId, ref, title }) => {
-    const { mentions, files } = await service().snapshots(ownerId, [ref]);
+  ])('$name', async ({ ref, title }) => {
+    const { mentions, files } = await service().snapshots(ANNA, [ref]);
     const [mention] = mentions;
     expect(files).toEqual([]);
     if (title === null) {

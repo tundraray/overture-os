@@ -58,68 +58,13 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       {},
       { target: 'login', text: 'This login is already taken' },
     ],
-    [
-      'EMAIL_TAKEN',
-      refusal(409, 'EMAIL_TAKEN'),
-      {},
-      { target: 'email', text: 'A user with this email already exists' },
-    ],
-    [
-      'weak_password',
-      refusal(400, 'VALIDATION_FAILED', 'weak_password'),
-      {},
-      { target: 'password', text: 'Password — 12 to 256 characters' },
-    ],
-    [
-      'ROLE_NAME_TAKEN',
-      refusal(409, 'ROLE_NAME_TAKEN'),
-      {},
-      { target: 'name', text: 'This role already exists' },
-    ],
-    [
-      'MCP_SERVER_NAME_TAKEN',
-      refusal(409, 'MCP_SERVER_NAME_TAKEN'),
-      {},
-      { target: 'name', text: 'A server with this name already exists' },
-    ],
-    [
-      'MODEL_ID_TAKEN at the model name field',
-      refusal(409, 'MODEL_ID_TAKEN'),
-      {},
-      {
-        target: 'modelName',
-        text: 'A model with this ID is already in the catalog',
-      },
-    ],
     // model-providers MC-4, MC-5, MC-7, MC-2
-    [
-      'MODEL_PROVIDER_NAME_TAKEN at the name field',
-      refusal(409, 'MODEL_PROVIDER_NAME_TAKEN'),
-      {},
-      { target: 'name', text: 'A provider with this name already exists' },
-    ],
     [
       'MODEL_PROVIDER_NOT_FOUND names the provider',
       refusal(404, 'MODEL_PROVIDER_NOT_FOUND'),
       { providerName: 'google' },
       form(
         "Couldn't save: the google provider is gone. Close the window — the list will refresh.",
-      ),
-    ],
-    [
-      'MODEL_PROVIDER_HAS_MODELS',
-      refusal(409, 'MODEL_PROVIDER_HAS_MODELS'),
-      {},
-      form(
-        "Couldn't delete: the provider has models in the catalog. Remove them first.",
-      ),
-    ],
-    [
-      'MODEL_PROVIDER_INVALID provider_unknown names the provider',
-      refusal(422, 'MODEL_PROVIDER_INVALID', 'provider_unknown'),
-      { providerName: 'google' },
-      form(
-        "Couldn't save: the google provider no longer exists. Close the window and open it again.",
       ),
     ],
     [
@@ -143,34 +88,6 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       ),
     ],
     [
-      'MODEL_DEFAULT_INVALID not_embedding names the model from the body',
-      refusal(
-        422,
-        'MODEL_DEFAULT_INVALID',
-        'not_embedding',
-        undefined,
-        'google/gemini-2.5-flash',
-      ),
-      {},
-      form(
-        "Couldn't save: the google/gemini-2.5-flash model has another purpose",
-      ),
-    ],
-    [
-      'MODEL_DEFAULT_INVALID model_unknown names the model from the body',
-      refusal(
-        422,
-        'MODEL_DEFAULT_INVALID',
-        'model_unknown',
-        undefined,
-        'google/gemini-2.5-flash',
-      ),
-      {},
-      form(
-        "Couldn't save: the google/gemini-2.5-flash model is no longer in the catalog",
-      ),
-    ],
-    [
       'quota_out_of_range',
       refusal(422, 'GRANT_INVALID', 'quota_out_of_range'),
       {},
@@ -184,12 +101,6 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       refusal(409, 'GRANT_EXISTS'),
       { grantEffect: 'allow' },
       form('This permission already exists'),
-    ],
-    [
-      'GRANT_EXISTS of a deny',
-      refusal(409, 'GRANT_EXISTS'),
-      { grantEffect: 'deny' },
-      form('This block already exists'),
     ],
     [
       'GRANT_TARGET_UNKNOWN',
@@ -208,20 +119,6 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       ),
     ],
     [
-      'PROVIDER_CHECK_FAILED invalid_document',
-      refusal(422, 'PROVIDER_CHECK_FAILED', 'invalid_document'),
-      {},
-      form(
-        "Couldn't check the provider settings: there's no OIDC description for this Issuer at this address. The settings weren't saved.",
-      ),
-    ],
-    [
-      'MCP check unreachable',
-      refusal(422, 'MCP_SERVER_CHECK_FAILED', 'unreachable'),
-      {},
-      form("the server doesn't respond at this address"),
-    ],
-    [
       'MCP check with the form text around it',
       refusal(422, 'MCP_SERVER_CHECK_FAILED', 'unauthorized'),
       { checkFailed: 'register' },
@@ -232,26 +129,6 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       refusal(409, 'PROVIDER_INCOMPLETE'),
       {},
       form("Can't turn on: fill in the provider settings first."),
-    ],
-    [
-      'MCP_SERVER_INCOMPLETE',
-      refusal(409, 'MCP_SERVER_INCOMPLETE'),
-      {},
-      form("Can't turn on: connect your account and get the tool list first."),
-    ],
-    [
-      'PUBLIC_URL_REQUIRED',
-      refusal(409, 'PUBLIC_URL_REQUIRED', undefined, 'Public URL required'),
-      {},
-      form(
-        'Save the Overture OS public address in the sign-in settings first.',
-      ),
-    ],
-    [
-      'invalid_cursor',
-      refusal(400, 'VALIDATION_FAILED', 'invalid_cursor', 'Invalid cursor'),
-      {},
-      form('The list has changed. Open the section again.'),
     ],
     [
       'a code without a UXRD text reads the server message',

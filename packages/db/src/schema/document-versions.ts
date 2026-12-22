@@ -12,7 +12,7 @@ import {
 import { app } from './app';
 import { conversations } from './conversations';
 import { documents } from './documents';
-import { documentTime, isOneOf, literal } from './helpers';
+import { documentTime, externalText, isOneOf, literal } from './helpers';
 
 /**
  * An immutable version of a notepad document (document-coediting KD-1): rows are never updated, and go only with
@@ -26,7 +26,7 @@ export const documentVersions = app.table(
       .references((): AnyPgColumn => documents.id, { onDelete: 'cascade' }),
     version: integer('version').notNull(),
     kind: text('kind').notNull(),
-    text: text('text').notNull(),
+    text: externalText('text').notNull(),
     createdAt: documentTime('created_at'),
     /**
      * The conversation of the agent that wrote the text; null — the user. NO ACTION: the author is a

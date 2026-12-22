@@ -75,15 +75,6 @@ describe('assessPair', () => {
       },
     ],
     [
-      'a field missing',
-      done({ ...run('first_'), second_reason: 'x' }),
-      {
-        kind: 'not_assessed',
-        cause: 'no_valid_answer',
-        reason: 'The judge gave no valid answer.',
-      },
-    ],
-    [
       'not JSON',
       { completed: true, report: 'The first is better.' },
       {

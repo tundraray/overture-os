@@ -419,9 +419,8 @@ export class ViewOperations {
       question,
       ...QuestionInputSchema.parse(question.input),
     }));
-    const displays = await this.withScripts(
+    const displays = await this.registry.displays(
       requests.map(({ payload }) => payload),
-      new Map(),
     );
     const confirmations = requests.map(
       ({ question, kind, payload }, index): AgentConfirmation => {

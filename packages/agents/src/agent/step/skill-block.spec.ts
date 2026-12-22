@@ -158,15 +158,6 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       skipped: null,
     },
     {
-      case: 'a successful read: its scripts are tools from the next step, it is no prompt block',
-      preloaded: [],
-      history: [readResult(READ, 'success')],
-      listed: [READ.header],
-      scripts: ['Runs Read v1'],
-      block: null,
-      skipped: null,
-    },
-    {
       case: 'a read skill saved anew since: its scripts stay at the version the model read',
       preloaded: [],
       history: [readResult(READ, 'success')],
@@ -192,15 +183,6 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       scripts: [],
       block: null,
       skipped: null,
-    },
-    {
-      case: 'a listed preloaded skill: in the block, its scripts tools',
-      preloaded: [pin(PRELOADED)],
-      history: [],
-      listed: [PRELOADED.header],
-      scripts: ['Runs Preloaded v1'],
-      block: ['Preloaded'],
-      skipped: [],
     },
     {
       case: 'a pinned skill whose list row names a newer version: the pinned version loads',

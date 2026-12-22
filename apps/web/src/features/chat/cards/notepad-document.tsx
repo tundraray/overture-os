@@ -117,16 +117,13 @@ function TextSkeleton() {
 }
 
 /**
- * A notepad document's Markdown: the answer's look, images only as their fallback link, the visualization code languages
+ * A notepad document's Markdown: the answer's look, the visualization code languages
  * (file-preview KD-7: a `.md` file shows through it too).
  */
 export function DocumentMarkdown({ text }: { text: string }) {
   return (
     <TextMessagePartProvider text={text}>
-      <MarkdownText
-        imagesAsFallback
-        componentsByLanguage={visualizationLanguages}
-      />
+      <MarkdownText componentsByLanguage={visualizationLanguages} />
     </TextMessagePartProvider>
   );
 }

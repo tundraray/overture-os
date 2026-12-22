@@ -162,9 +162,8 @@ function numberOf(text: string): number {
 const ratesOf = (prices: PriceTexts): PriceRates =>
   priceRecord((field) => numberOf(prices[field]));
 
-/** CW-01, MK-04: tokens the field rule accepted, digits grouped by three; `null` for an empty field. */
-function tokensOf(text: string): number | null {
-  if (text.trim() === '') return null;
+/** Tokens the field rule accepted, digits optionally grouped by three. */
+function tokensOf(text: string): number {
   const tokens = parseGroupedInteger(text);
   if (tokens === null)
     throw new Error(
@@ -172,6 +171,10 @@ function tokensOf(text: string): number | null {
     );
   return tokens;
 }
+
+/** The window or the output limit; `null` for an empty field. */
+const tokenLimitOf = (text: string): number | null =>
+  text.trim() === '' ? null : tokensOf(text);
 
 /** A stored embedding model's only price. */
 export const embeddingPriceOf = (values: ModelValues): number =>
@@ -189,13 +192,13 @@ export function chatFieldsOf(values: ModelValues) {
       values.longContext === null
         ? null
         : {
-            aboveInputTokens: numberOf(values.longContext.aboveInputTokens),
+            aboveInputTokens: tokensOf(values.longContext.aboveInputTokens),
             prices: ratesOf(values.longContext.prices),
           },
     reasoningLevels: values.reasoningLevels,
     vision: values.vision,
-    contextWindowTokens: tokensOf(values.contextWindowTokens),
-    maxOutputTokens: tokensOf(values.maxOutputTokens),
+    contextWindowTokens: tokenLimitOf(values.contextWindowTokens),
+    maxOutputTokens: tokenLimitOf(values.maxOutputTokens),
     toolCalling: values.toolCalling,
     pdfInput: values.pdfInput,
     description: description === '' ? null : description,

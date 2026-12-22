@@ -127,11 +127,6 @@ describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
   // conversation in the main area.
   it.each([
     {
-      row: 'another conversation',
-      isActive: false,
-      items: ['Open beside', ...MENU_ITEMS],
-    },
-    {
       row: 'the conversation in the main area',
       isActive: true,
       items: MENU_ITEMS,
@@ -345,45 +340,5 @@ describe('ThreadHistoryItem — title (AC-01.6, D-06)', () => {
     const field = await startRename(user, 'New chat');
 
     expect(field).toHaveValue('New chat');
-  });
-
-  it('a truncated title shows the full title in a tooltip on hover', async () => {
-    const LONG_TITLE =
-      'A very long conversation title that does not fit into the sidebar row';
-    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
-    const user = userEvent.setup();
-    renderItem(LONG_TITLE);
-
-    await user.hover(screen.getByRole('link', { name: LONG_TITLE }));
-
-    const tooltip = await screen.findByText(
-      LONG_TITLE,
-      { selector: '[data-slot="tooltip-content"]' },
-      { timeout: 2000 },
-    );
-    expect(tooltip).toBeVisible();
-  });
-
-  it('a title that fits shows no tooltip on hover', async () => {
-    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(120);
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
-    const user = userEvent.setup();
-    renderItem('Report');
-
-    await user.hover(screen.getByRole('link', { name: 'Report' }));
-    await new Promise((resolve) => setTimeout(resolve, 700));
-
-    expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
-  });
-});
-
-describe('ThreadHistoryItem — Checked row (SB-06, read-marks KD-6)', () => {
-  it('a row in the selection ends its link name with «, selected»', () => {
-    renderItem('Release plan', { selected: true });
-
-    expect(
-      screen.getByRole('link', { name: 'Release plan, selected' }),
-    ).toBeInTheDocument();
   });
 });

@@ -43,7 +43,8 @@ export function createDatabase(options: DatabaseOptions): DatabaseConnection {
  * Logs the errors of the pool's clients. A pooled client has no `error` listener while it is
  * checked out, so a session the server ends (the `idle_in_transaction_session_timeout` of a bounded
  * transaction) would crash the process. The query in flight still fails, and the pool replaces the
- * client.
+ * client. An idle client's error the pool emits again as its own `error`, which would crash the process
+ * without a listener too; the client's listener has already logged it.
  */
 export function logClientErrors(pool: pg.Pool, logger: Logger): void {
   pool.on('connect', (client) => {
@@ -51,4 +52,5 @@ export function logClientErrors(pool: pg.Pool, logger: Logger): void {
       logger.warn('database client error', { error });
     });
   });
+  pool.on('error', () => {});
 }

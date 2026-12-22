@@ -156,6 +156,70 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
       },
     ],
     [
+      'a failed reload keeps the data on screen, a 404 on reload takes it away',
+      async () => {
+        const reads = controlledReads<string>();
+        const { result } = renderHook(() =>
+          useResource(() => reads.read('r1'), 'r1'),
+        );
+        await reads.answer('r1', 'Analysts');
+        act(() => result.current.reload());
+        await reads.fail(
+          'r1',
+          new ApiRequestError({
+            kind: 'network',
+            method: 'GET',
+            path: '/api/admin/roles/r1',
+          }),
+        );
+        expect(result.current.status).toBe('ready');
+        expect(result.current.data).toBe('Analysts');
+
+        act(() => result.current.reload());
+        await reads.fail(
+          'r1',
+          new ApiRequestError({
+            kind: 'not_found',
+            method: 'GET',
+            path: '/api/admin/roles/r1',
+            status: 404,
+            code: 'ROLE_NOT_FOUND',
+          }),
+        );
+        expect(result.current.status).toBe('error');
+        expect(result.current.data).toBeUndefined();
+      },
+    ],
+    [
+      'a failed reload of a list keeps the loaded pages, and «Show more» works again',
+      async () => {
+        const reads = controlledReads<Page<string>>();
+        const { result } = renderHook(() =>
+          usePagedResource((cursor) => reads.read(cursor ?? 'first'), 'users'),
+        );
+        await reads.answer('first', { items: ['Anna'], nextCursor: 'c2' });
+        act(() => result.current.loadMore());
+        await reads.answer('c2', { items: ['Bob'], nextCursor: 'c3' });
+        // The reload overtakes a page still on its way.
+        act(() => result.current.loadMore());
+        act(() => result.current.reload());
+        await reads.fail(
+          'first',
+          new ApiRequestError({
+            kind: 'network',
+            method: 'GET',
+            path: '/api/admin/users',
+          }),
+        );
+        expect(result.current.status).toBe('ready');
+        expect(result.current.items).toEqual(['Anna', 'Bob']);
+
+        act(() => result.current.loadMore());
+        await reads.answer('c3', { items: ['Clara'], nextCursor: null });
+        expect(result.current.items).toEqual(['Anna', 'Bob', 'Clara']);
+      },
+    ],
+    [
       'a «Show more» error keeps the loaded rows',
       async () => {
         const reads = controlledReads<Page<string>>();

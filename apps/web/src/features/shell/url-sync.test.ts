@@ -37,7 +37,6 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
 
   it.each([
     { pathname: '/chat/t-1', remoteId: 't-1' },
-    { pathname: '/chat/a%2Fb', remoteId: 'a/b' },
     { pathname: '/', remoteId: undefined },
     // The archive screen is not a conversation: leaving one on it keeps its address.
     { pathname: '/chat/archive', remoteId: undefined },

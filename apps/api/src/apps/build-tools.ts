@@ -280,6 +280,7 @@ function createBuildTools({
       const author = await records.viewerOf(caller.ownerId);
       const target = appEditTarget(
         await records.visibleOne(author, args.appId),
+        caller.ownerId,
       );
       return {
         author,

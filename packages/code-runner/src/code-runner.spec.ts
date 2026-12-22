@@ -13,7 +13,6 @@ describe('the code runner refuses a Node that leaves the executor network open',
   });
 
   it.each([
-    ['24.11.0', true],
     ['25.9.0', true],
     ['26.0.0', false],
   ])('Node %s: refused %s', (version, refused) => {

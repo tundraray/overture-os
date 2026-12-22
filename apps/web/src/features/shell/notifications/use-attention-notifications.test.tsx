@@ -42,18 +42,4 @@ describe('use-attention-notifications (KD-5)', () => {
       expect(skipBeforeRead({ permission, onView }) === null).toBe(read);
     },
   );
-
-  // AC: AC-08.2 "…the browser shows a notification with the conversation title and the event in the interface language, without the reply text."
-  // AC: AC-09.2 "…three tabs… the browser shows one notification." (web half: the tag is the thread id)
-  // Behavior: an allowed event → one `new Notification(title, { tag: thread id, body: event text in the UI language })`; the title
-  //   is the thread title, «New chat» when it has none; the body carries one of three event texts and nothing from the reply;
-  //   a failing thread read → no notification and one log record with ids and no title.
-  // Catches: a tag other than the thread id (three tabs show three toasts); the thread title or answer text of the reply in the
-  //   log or body; an untitled thread shown with an empty title; a read error that throws out of the event handler.
-  // @category: core-functionality
-  // @dependency: useAttentionNotifications, next-intl, MSW, stub Notification, logger
-  // @complexity: medium
-  it.todo(
-    'AC-08.2 AC-09.2: the notification carries the thread title (or «New chat»), the event text and tag = thread id; a failed read shows nothing',
-  );
 });

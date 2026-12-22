@@ -8,7 +8,7 @@ export type HistoryStatus =
 
 /**
  * A message that did not go: its text and tiles, its send key — the next send from the composer repeats it
- * (runtime-fixes design-send.md, KD-3) — and the refusal with what the sender knew of it; the composer words the
+ * if the message is unchanged — and the refusal with what the sender knew of it; the composer words the
  * notice under the field in the interface language (`describeLibraryError`). A failed upload of a waiting message
  * has no notice of its own: the failed tile's line stands under the field (conversation-files KD-3).
  */

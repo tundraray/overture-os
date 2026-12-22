@@ -6,14 +6,13 @@ import {
   foreignKey,
   index,
   integer,
-  text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { conversations } from './conversations';
 import { documentVersions } from './document-versions';
-import { documentTime } from './helpers';
+import { documentTime, externalText } from './helpers';
 
 /** A time of a document row in milliseconds that may be empty (the pending proposal's). */
 const optionalDocumentTime = (name: string) =>
@@ -33,12 +32,12 @@ export const documents = app.table(
     conversationId: uuid('conversation_id')
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    description: text('description').notNull(),
+    title: externalText('title').notNull(),
+    description: externalText('description').notNull(),
     report: boolean('report').notNull(),
     /** Null only inside the transaction that inserts the document and its version 1. */
     currentVersion: integer('current_version'),
-    proposalText: text('proposal_text'),
+    proposalText: externalText('proposal_text'),
     /**
      * The conversation of the agent that changed the proposal last. NO ACTION: it is a conversation of the document's
      * tree, which goes only together with the document, by cascade.

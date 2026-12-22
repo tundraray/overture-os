@@ -33,6 +33,8 @@ function useLineText(): (line: RoundLine) => string {
         return t('nothingToImprove');
       case 'budget':
         return t('budget');
+      case 'low_coverage':
+        return t('lowCoverage');
     }
   };
 }
@@ -132,8 +134,7 @@ function LatestTrainingCompact({
 
 /**
  * A training's result in its conversation: the trainer's line with the round's recommended attempts or why there is
- * none, from the `notice` entry's `trainingRound`, or "nothing to improve" for a round without an assessed attempt; it
- * stays in the feed after the next training.
+ * none, from the `notice` entry's `trainingRound`, or "nothing to improve" for a notice that carries none; it stays in the feed after the next training.
  */
 export function TrainingRoundLine({ data }: { data: TrainingRoundPartData }) {
   const lineText = useLineText();

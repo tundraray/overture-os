@@ -13,10 +13,11 @@ import {
 } from '@nestjs/common';
 import { AppStore, type AppStoreScope } from '@overture-os/agents';
 import {
+  AppCallBodySchema,
   AppCollectionQuerySchema,
   AppConsentBodySchema,
   AppStoreBodySchema,
-  decodeAppCallParams,
+  type AppCallBody,
   type AppCollectionQuery,
   type AppConsentBody,
   type AppConsentState,
@@ -70,11 +71,13 @@ export class AppsController {
     return this.apps.consent(req.user.id, appId, body.version);
   }
 
-  /** A function of the app run with the address parameters as its `input`; a client gone before the end gets no answer. */
-  @Get(':appId/code/:functionName')
+  /** A function of the app run with the call's arguments as its `input`; a client gone before the end gets no answer. */
+  @Post(':appId/code/:functionName')
+  @HttpCode(200)
   async callFunction(
     @Param('appId') appId: string,
     @Param('functionName') functionName: string,
+    @Body(new ZodValidationPipe(AppCallBodySchema)) body: AppCallBody,
     @Req() req: AuthedRequest,
     @Res() res: Response,
   ): Promise<void> {
@@ -87,17 +90,19 @@ export class AppsController {
       viewerId: req.user.id,
       appId,
       functionName,
-      args: decodeAppCallParams(callParamsOf(req)),
+      args: body.args,
       signal: gone.signal,
     });
     if (result !== null) res.json(result);
   }
 
-  /** A read tool of an MCP server called with the viewer's rights, the address parameters its arguments. */
-  @Get(':appId/tools/:tool')
+  /** A read tool of an MCP server called with the viewer's rights. */
+  @Post(':appId/tools/:tool')
+  @HttpCode(200)
   callTool(
     @Param('appId') appId: string,
     @Param('tool') tool: string,
+    @Body(new ZodValidationPipe(AppCallBodySchema)) body: AppCallBody,
     @Req() req: AuthedRequest,
   ): Promise<McpAppToolResult> {
     refuseCrossSite(req);
@@ -105,7 +110,7 @@ export class AppsController {
       viewerId: req.user.id,
       appId,
       tool,
-      args: decodeAppCallParams(callParamsOf(req)),
+      args: body.args,
     });
   }
 
@@ -182,9 +187,4 @@ export class AppsController {
     const app = await this.apps.visibleApp(req.user.id, appId);
     return { appId: app.id, viewerId: req.user.id };
   }
-}
-
-/** The address parameters of a call, read from the raw address so a repeated one keeps its last value. */
-function callParamsOf(req: AuthedRequest): URLSearchParams {
-  return new URL(req.originalUrl, 'http://app.invalid').searchParams;
 }

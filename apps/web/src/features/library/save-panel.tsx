@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type MouseEvent,
@@ -33,6 +34,8 @@ export type SavePanelProps = {
   status: RecordFormStatus;
   /** A new record: "Create" instead of "Save". */
   isNew: boolean;
+  /** A script is under edit: the panel says to finish it first and does not save. */
+  scriptOpen: boolean;
   /**
    * The next step in place of the save buttons after a save: "Use in chat", or "To the plugin “{plugin}”" on a
    * plugin's record; `null` — the record has none.
@@ -54,6 +57,7 @@ export function SavePanel({
   form,
   status,
   isNew,
+  scriptOpen,
   nextStep,
   onDiscard,
   onCancel,
@@ -64,6 +68,9 @@ export function SavePanel({
   const savedShown = useSavedShown(status);
   const saving = status === 'saving';
   const changed = status === 'changed' || status === 'conflict';
+  const saveOff = saving || scriptOpen || !changed;
+  const reasonId = useId();
+  const nextStepShown = status === 'saved' && nextStep !== null && !scriptOpen;
 
   return (
     <div
@@ -84,8 +91,15 @@ export function SavePanel({
               aria-hidden
               className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
             />
-            <span className="max-md:sr-only">{t('editor.panel.changed')}</span>
+            {!scriptOpen && (
+              <span className="max-md:sr-only">
+                {t('editor.panel.changed')}
+              </span>
+            )}
           </>
+        )}
+        {scriptOpen && (
+          <span id={reasonId}>{t('editor.panel.scriptOpen')}</span>
         )}
         {saving && (
           <>
@@ -96,10 +110,16 @@ export function SavePanel({
             {tCommon('saving')}
           </>
         )}
-        {status === 'saved' && savedShown && tCommon('saved')}
+        {status === 'saved' && savedShown && !scriptOpen && tCommon('saved')}
       </p>
-      <div className="flex min-w-0 items-center justify-end gap-2">
-        {status === 'saved' && nextStep !== null ? (
+      {/* The state text wraps beside the buttons; only the next step's long label gives way itself. */}
+      <div
+        className={cn(
+          'flex items-center justify-end gap-2',
+          nextStepShown ? 'min-w-0' : 'shrink-0',
+        )}
+      >
+        {nextStepShown ? (
           <Button
             ref={nextStepRef}
             type="button"
@@ -152,8 +172,9 @@ export function SavePanel({
               form={form}
               size="sm"
               className="aria-disabled:opacity-50"
-              aria-disabled={saving || !changed}
-              onClick={(event) => unavailable(event, saving || !changed)}
+              aria-disabled={saveOff}
+              aria-describedby={scriptOpen ? reasonId : undefined}
+              onClick={(event) => unavailable(event, saveOff)}
             >
               {t(isNew ? 'editor.panel.create' : 'editor.panel.save')}
             </Button>
@@ -183,6 +204,8 @@ export type ConflictBlockProps = {
   text: ReactNode;
   /** `false` — the saved version was not read, so there is nothing to take. */
   canTakeSaved: boolean;
+  /** A script is under edit: "Save my changes" waits for it, as "Save" of the panel below does. */
+  scriptOpen: boolean;
   onSaveMine: () => void;
   onTakeSaved: () => void;
 };
@@ -191,6 +214,7 @@ export type ConflictBlockProps = {
 export function ConflictBlock({
   text,
   canTakeSaved,
+  scriptOpen,
   onSaveMine,
   onTakeSaved,
 }: ConflictBlockProps) {
@@ -213,7 +237,13 @@ export function ConflictBlock({
       <div className="flex min-w-0 flex-col gap-2">
         <p>{text}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={onSaveMine}>
+          <Button
+            type="button"
+            size="sm"
+            className="aria-disabled:opacity-50"
+            aria-disabled={scriptOpen}
+            onClick={onSaveMine}
+          >
             {t('saveMine')}
           </Button>
           {canTakeSaved && (

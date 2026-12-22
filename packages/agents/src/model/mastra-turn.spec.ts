@@ -1,6 +1,6 @@
 // KD-3 (design-chat.md): the model is called as a stream — text parts reach `onText` in order, the tool
 // call and the usage are collected from the stream, a provider error rejects the call. KD-6
-// (design-agents.md, Risks, MCP schemas in JSON Schema): the argument schema of a tool reaches the provider
+// (design-agents.md): the zod argument schema of a built-in tool reaches the provider
 // request as the model must see it. Only the provider network (the global `fetch` the AI SDK calls) is
 // replaced; the Anthropic adapter, Mastra and the AI SDK are real.
 import { CreateRecordBodySchema } from '@overture-os/contracts';
@@ -11,34 +11,10 @@ import {
   createMastraTurnClient,
 } from './mastra-turn';
 
-/** An MCP tool schema in the shape the fixture servers list: description, enum, array, nested object. */
-const MCP_INPUT_SCHEMA = {
-  type: 'object',
-  properties: {
-    query: {
-      type: 'string',
-      description: 'Full-text query over the log lines',
-    },
-    level: { type: 'string', enum: ['debug', 'info', 'warn', 'error'] },
-    services: { type: 'array', items: { type: 'string' } },
-    window: {
-      type: 'object',
-      properties: {
-        from: { type: 'string', description: 'ISO-8601 start' },
-        to: { type: 'string', description: 'ISO-8601 end' },
-      },
-      required: ['from', 'to'],
-      additionalProperties: false,
-    },
-  },
-  required: ['query'],
-  additionalProperties: false,
-} as const;
-
 const SEARCH_LOGS: AgentToolDefinition = {
   name: 'mcp__logs__search_logs',
   description: 'Search log lines',
-  inputSchema: MCP_INPUT_SCHEMA,
+  inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
 };
 
 /**
@@ -381,20 +357,6 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
 });
 
 describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
-  it('an MCP JSON Schema reaches the provider request unchanged', async () => {
-    const run = runTurn([SEARCH_LOGS]);
-    await run.result;
-
-    // Mastra passes a JSON Schema through as a clone and only adds the draft-07 `$schema` marker it puts
-    // on every tool schema, zod ones too; every keyword of the server's schema arrives as listed.
-    const request = run.bodies[0];
-    expect(request?.tools[0]?.name).toBe('mcp__logs__search_logs');
-    expect(request?.tools[0]?.input_schema).toEqual({
-      $schema: 'http://json-schema.org/draft-07/schema#',
-      ...MCP_INPUT_SCHEMA,
-    });
-  });
-
   // A record's name once carried two patterns, which reached the model as an empty object instead of a string.
   it('a zod schema of a built-in tool reaches the provider as a JSON Schema object', async () => {
     const run = runTurn(

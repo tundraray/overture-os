@@ -8,11 +8,7 @@ import {
   type OnTextDelta,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
-import {
-  Db,
-  DATABASE_CONNECTION,
-  type DatabaseConnection,
-} from '@overture-os/db';
+import { Db, RuntimeTasksRepository } from '@overture-os/db';
 import { CLOCK, type Clock } from '@overture-os/runtime';
 import { AccessModule } from '../access/access.module';
 import { AccessService } from '../access/access.service';
@@ -63,21 +59,16 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
     {
       provide: DeltaPublisher,
       useFactory: (
-        database: DatabaseConnection,
+        signals: RuntimeTasksRepository,
         clock: Clock,
         logger: Logger,
       ): DeltaPublisher =>
         new DeltaPublisher({
-          notify: async (payload) => {
-            await database.pool.query('SELECT pg_notify($1, $2)', [
-              AGENT_TEXT_DELTA_CHANNEL,
-              payload,
-            ]);
-          },
+          notify: (part) => signals.notify(AGENT_TEXT_DELTA_CHANNEL, part),
           clock,
           logger: logger.child({ service: 'agents.delta' }),
         }),
-      inject: [DATABASE_CONNECTION, CLOCK, LOGGER],
+      inject: [RuntimeTasksRepository, CLOCK, LOGGER],
     },
     {
       provide: ON_TEXT_DELTA,

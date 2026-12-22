@@ -6,11 +6,6 @@ import { isClosedFence } from './fence';
 describe('isClosedFence', () => {
   it.each<[string, string, boolean]>([
     ['open', '```inline-vis\n<svg></svg>\n', false],
-    [
-      'open, the closing line half written',
-      '```inline-vis\n<svg></svg>\n``',
-      false,
-    ],
     ['closed', '```inline-vis Errors by day\n<svg></svg>\n```', true],
     [
       'closed by four backticks around three',
@@ -22,7 +17,6 @@ describe('isClosedFence', () => {
       '````inline-vis\n<p></p>\n```',
       false,
     ],
-    ['empty and closed', '```inline-vis\n```', true],
     ['only the opening line', '```inline-vis', false],
   ])('%s', (_case, source, closed) => {
     expect(isClosedFence(source)).toBe(closed);

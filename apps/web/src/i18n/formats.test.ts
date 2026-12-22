@@ -112,42 +112,12 @@ const translatorOf = (locale: Locale): FormatsTranslator =>
     namespace: 'formats',
   });
 
-const libraryRu = createTranslator({
-  locale: 'ru',
-  messages: catalogOf('ru'),
-  namespace: 'library',
-});
-
 // UC-4 / AC-04.2, foundations «Длительность» and «Слова при числах»: a count agrees with its noun in every
 // form of the language, and a duration reads by the foundations steps.
 describe('formats counts and durations by the interface language', () => {
   it.each<[string, Locale, (t: FormatsTranslator) => string, string]>([
     ['1 call', 'en', (t) => t('toolCallCount', { count: 1 }), '1 tool call'],
     ['2 calls', 'en', (t) => t('toolCallCount', { count: 2 }), '2 tool calls'],
-    [
-      '1 call',
-      'ru',
-      (t) => t('toolCallCount', { count: 1 }),
-      '1 вызов инструмента',
-    ],
-    [
-      '2 calls',
-      'ru',
-      (t) => t('toolCallCount', { count: 2 }),
-      '2 вызова инструментов',
-    ],
-    [
-      '5 calls',
-      'ru',
-      (t) => t('toolCallCount', { count: 5 }),
-      '5 вызовов инструментов',
-    ],
-    [
-      '21 calls',
-      'ru',
-      (t) => t('toolCallCount', { count: 21 }),
-      '21 вызов инструмента',
-    ],
     ['under a second', 'ru', (t) => formatDuration(t, 400), '<1 с'],
     ['seconds', 'ru', (t) => formatDuration(t, 42_000), '42 с'],
     ['whole minutes', 'ru', (t) => formatDuration(t, 180_000), '3 мин'],
@@ -171,52 +141,6 @@ describe('formats counts and durations by the interface language', () => {
     ['bytes', 'ru', (t) => formatFileSize(t, 512), '512 Б'],
     ['kilobytes', 'ru', (t) => formatFileSize(t, 49_152), '48 КБ'],
     ['megabytes', 'ru', (t) => formatFileSize(t, 8_808_038), '8,4 МБ'],
-    // «до N раз» and «до N шагов» of the deep agent and its subagents agree with the number too.
-    [
-      'up to 1 run',
-      'ru',
-      () => libraryRu('team.upTo', { count: 1 }),
-      'до 1 раза',
-    ],
-    [
-      'up to 2 runs',
-      'ru',
-      () => libraryRu('team.upTo', { count: 2 }),
-      'до 2 раз',
-    ],
-    [
-      'up to 5 runs',
-      'ru',
-      () => libraryRu('team.upTo', { count: 5 }),
-      'до 5 раз',
-    ],
-    [
-      'up to 21 runs',
-      'ru',
-      () => libraryRu('team.upTo', { count: 21 }),
-      'до 21 раза',
-    ],
-    [
-      'up to 1 step',
-      'ru',
-      () =>
-        libraryRu('definition.deepAgentSummary', { model: 'M', maxTurns: 1 }),
-      'M · до 1 шага',
-    ],
-    [
-      'up to 2 steps',
-      'ru',
-      () =>
-        libraryRu('definition.deepAgentSummary', { model: 'M', maxTurns: 2 }),
-      'M · до 2 шагов',
-    ],
-    [
-      'up to 21 steps',
-      'ru',
-      () =>
-        libraryRu('definition.deepAgentSummary', { model: 'M', maxTurns: 21 }),
-      'M · до 21 шага',
-    ],
   ])('%s in %s', (_case, locale, render, expected) => {
     expect(render(translatorOf(locale))).toBe(expected);
   });

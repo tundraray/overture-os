@@ -66,7 +66,7 @@ const SHAPE_MAX_CHARS = 600;
  * first item with its length — so an empty list or a zero shows — and a scalar as its value when short. Two levels
  * deep; deeper is `…`.
  */
-export function shapeOf(value: unknown, depth = 0): string {
+function shapeOf(value: unknown, depth = 0): string {
   if (Array.isArray(value))
     return value.length === 0
       ? '[] (empty)'

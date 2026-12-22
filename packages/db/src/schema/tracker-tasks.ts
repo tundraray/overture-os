@@ -13,7 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf } from './helpers';
+import { createdAt, externalText, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
@@ -28,8 +28,8 @@ export const trackerTasks = app.table(
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => identityUsers.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    description: text('description').notNull().default(''),
+    title: externalText('title').notNull(),
+    description: externalText('description').notNull().default(''),
     status: text('status').notNull(),
     priority: text('priority')
       .notNull()
@@ -37,7 +37,7 @@ export const trackerTasks = app.table(
     /** A calendar day, read as the string `YYYY-MM-DD`; null — no due date. */
     dueDate: date('due_date'),
     /** Normalized by the contract's label schema, in the order they were added. */
-    labels: text('labels')
+    labels: externalText('labels')
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),

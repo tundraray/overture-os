@@ -294,7 +294,7 @@ export interface RepeatCall {
   readonly args: unknown;
 }
 
-/** A call before the new one: from the visible history with its outcome, or passed earlier in this step without one. */
+/** A call before the new one: a closed call of the turn with its outcome, or passed earlier in this step without one. */
 export interface PastCall extends RepeatCall {
   readonly callId: string;
   readonly outcome?: ToolOutcome;
@@ -323,7 +323,7 @@ function canonical(value: unknown): string {
 }
 
 /**
- * The repeat rule (KD-5): counts the past calls with the same tool, server and arguments — a call refused by
+ * The repeat rule (KD-5): counts the past calls of the turn with the same tool, server and arguments — a call refused by
  * the check never reached its tool and is not counted (DC-9) — and decides: none → run; one → run with the
  * mark; two or more → refuse. `list_agents` always runs (DC-7).
  */

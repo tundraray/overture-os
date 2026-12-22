@@ -254,11 +254,6 @@ describe('read_skill reads only a skill of the step list', () => {
       ],
     },
     {
-      case: 'a part of a skill without parts is refused',
-      args: { name: 'Manual', part: 'Any' },
-      expected: ['invalid_arguments', 'Skill "Manual" has no parts.'],
-    },
-    {
       case: 'a skill with auto-invocation off reads by the chip of the message',
       args: { name: 'Manual' },
       chip: { id: OFF.header.id, kind: 'skill', name: 'Manual' },

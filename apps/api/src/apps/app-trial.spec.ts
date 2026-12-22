@@ -71,9 +71,10 @@ describe('trialCalls', () => {
 });
 
 // The model reads a failure and an empty list in the trial's report, so a function that misreads a tool's answer
-// shows before the user opens the app.
+// shows before the user opens the app. A tool's failure is not an error of the code: the report tells the agent to stop
+// rather than edit.
 describe('trialReport', () => {
-  it('names a failure and an empty list', () => {
+  it("names a failure, an empty list and a tool's failure, which is not to be fixed in the app", () => {
     const report = trialReport([
       {
         name: 'teamData',
@@ -86,6 +87,18 @@ describe('trialReport', () => {
         name: 'sprints',
         outcome: { kind: 'value', value: { options: [], total: 0 } },
       },
+      {
+        name: 'issues',
+        outcome: {
+          kind: 'tool_failed',
+          failures: [
+            {
+              tool: 'mcp__atlassian__searchJiraIssuesUsingJql',
+              reason: 'transport_failure',
+            },
+          ],
+        },
+      },
     ]);
 
     expect(report).toContain(
@@ -93,6 +106,12 @@ describe('trialReport', () => {
     );
     expect(report).toContain(
       '- sprints returned {options: [] (empty), total: 0}',
+    );
+    expect(report).toContain(
+      '- issues: the tool failed under it: mcp__atlassian__searchJiraIssuesUsingJql (transport_failure)',
+    );
+    expect(report).toContain(
+      'this is not an error in your code. Do not edit the app for it',
     );
   });
 });
@@ -136,32 +155,5 @@ describe('changedTrialCalls', () => {
         (call) => call.fn.name,
       ),
     ).toEqual(tried);
-  });
-});
-
-// A tool's failure is not an error of the code: the report tells the agent to stop rather than edit.
-describe('trialReport after a tool failed', () => {
-  it('tells the agent not to edit the app', () => {
-    const report = trialReport([
-      {
-        name: 'teamData',
-        outcome: {
-          kind: 'tool_failed',
-          failures: [
-            {
-              tool: 'mcp__atlassian__searchJiraIssuesUsingJql',
-              reason: 'transport_failure',
-            },
-          ],
-        },
-      },
-    ]);
-
-    expect(report).toContain(
-      '- teamData: the tool failed under it: mcp__atlassian__searchJiraIssuesUsingJql (transport_failure)',
-    );
-    expect(report).toContain(
-      'this is not an error in your code. Do not edit the app for it',
-    );
   });
 });

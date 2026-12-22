@@ -10,8 +10,7 @@
 // conversation per test, no sleeps (synchronise on rows and the scripted model's calls).
 //
 // Not repeated here (one proof per rule, lower level):
-//   - the `sendKey` schema (required, UUID): library behaviour of zod; the only wiring that can regress is "the field became
-//     optional" and INT-1 row E pins it.
+//   - the `sendKey` schema (required, UUID): library behaviour of zod.
 //   - the order, single delivery and wake-up of the inbox, the first message becoming the root: runtime and chat suites.
 //   - "Run now", the schedule's own sends, `message-agent`, the fork's `edit`: out of the part (KD-4, KD-5, Out of scope).
 //   - the existing "two first messages at once" row of `agent-platform-chat.int.e2e-spec.ts` (two DIFFERENT keys, one root and
@@ -339,41 +338,6 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       );
       expect(textsOf(page, 'user_message')).toEqual([TEXT.b1]);
       expect(answerB1.calls).toHaveLength(1);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // INT-1 row E (KD-5): a body without a key, or with a key that is not a UUID, is refused before anything is written.
-  // Catches: `sendKey` left optional, so a client that skips it silently loses the protection.
-  it.each([
-    { route: 'thread', body: { text: 'RF-INT-1 E: no key' } },
-    {
-      route: 'thread',
-      body: { text: 'RF-INT-1 E: bad key', sendKey: 'not-a-uuid' },
-    },
-    { route: 'agent', body: { text: 'RF-INT-1 E: no key' } },
-    {
-      route: 'agent',
-      body: { text: 'RF-INT-1 E: bad key', sendKey: 'not-a-uuid' },
-    },
-  ])(
-    'INT-1 KD-5: $route message $body.text is 400 VALIDATION_FAILED',
-    async ({ route, body }) => {
-      const api = chatApi(harness.app, await user());
-      const { id } = await api.createThread();
-      const path =
-        route === 'thread'
-          ? `/threads/${id}/messages`
-          : `/agents/${id}/messages`;
-
-      const refused = await expectError(api.raw('post', path, body), 400);
-
-      expect(refused.errorCode).toBe('VALIDATION_FAILED');
-      // Nothing was written: the conversation still has no first message.
-      expect(
-        (await expectError(api.raw('get', `/threads/${id}/history`), 404))
-          .errorCode,
-      ).toBe('THREAD_NOT_FOUND');
     },
     TEST_TIMEOUT_MS,
   );

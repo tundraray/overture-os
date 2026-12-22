@@ -1,6 +1,7 @@
 import type { TaskEndStatusSchema } from '@overture-os/contracts';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
+import type { StepMessage } from '../steps/step-contract';
 import type { TaskFailure } from './guarded-transition';
 
 /** How a task ended: `completed`, `failed` or `stopped`. */
@@ -18,6 +19,11 @@ export interface TaskEndHookInput {
   readonly status: TaskEndStatus;
   /** The reason of a `failed` task; `null` for the other ends. */
   readonly failure: TaskFailure | null;
+  /**
+   * The messages this end itself marked delivered, in queue order: no step has written them. Empty for an end
+   * by the step's own result and for a stop, and without the messages the step delivered before it failed.
+   */
+  readonly delivered: readonly StepMessage[];
   /** The time of the end's transaction. */
   readonly finishedAt: Date;
 }

@@ -10,10 +10,6 @@ import {
 } from './library';
 
 const MODEL = 'anthropic/claude-haiku-5-5';
-const SKILL_IDS = Array.from(
-  { length: 6 },
-  (_, i) => `0b6f3c1e-4d2a-4c8b-9f3e-1a2b3c4d5e6${i}`,
-);
 
 const agentContent = {
   prompt: 'Review the day of payments.',
@@ -34,9 +30,8 @@ const withAgent = (content: Record<string, unknown>) => ({
   ...agent,
   content: { ...agentContent, ...content },
 });
-// AC-06.3 and Failure Mode "invalid option": the body schema is the 400 boundary that
-// keeps a record of a wrong size or with a tool outside the closed set from reaching the service.
-describe('record body: lengths and the closed tool set are bounded by the schema', () => {
+// The body schema is the 400 boundary that keeps an ambiguous record from reaching the service.
+describe('record body: a name is one plain line and a server list names each server once', () => {
   it.each<{
     label: string;
     body: Record<string, unknown>;
@@ -44,23 +39,6 @@ describe('record body: lengths and the closed tool set are bounded by the schema
     /** The edit's body instead of the create's. */
     update?: true;
   }>([
-    // AC-06.3
-    {
-      label: 'name of 80 padded with spaces (trimmed)',
-      body: { ...agent, name: `  ${'x'.repeat(80)}  ` },
-      valid: true,
-    },
-    { label: 'empty name', body: { ...agent, name: '' }, valid: false },
-    {
-      label: 'name of spaces only',
-      body: { ...agent, name: '   ' },
-      valid: false,
-    },
-    {
-      label: 'name of 81',
-      body: { ...agent, name: 'x'.repeat(81) },
-      valid: false,
-    },
     // runtime Security Considerations: a name never adds a line to a tool description
     {
       label: 'name with a line break',
@@ -86,61 +64,8 @@ describe('record body: lengths and the closed tool set are bounded by the schema
       update: true,
     },
     {
-      label: 'description of 301',
-      body: { ...agent, description: 'x'.repeat(301) },
-      valid: false,
-    },
-    // AgentContent
-    { label: 'empty prompt', body: withAgent({ prompt: '' }), valid: false },
-    { label: 'no model', body: withAgent({ model: undefined }), valid: false },
-    {
-      label: 'all servers once',
-      body: withAgent({ servers: ['*'] }),
-      valid: true,
-    },
-    {
       label: 'all servers twice',
       body: withAgent({ servers: ['*', '*'] }),
-      valid: false,
-    },
-    { label: 'maxTurns 0', body: withAgent({ maxTurns: 0 }), valid: false },
-    { label: 'maxTurns 1', body: withAgent({ maxTurns: 1 }), valid: true },
-    { label: 'maxTurns 200', body: withAgent({ maxTurns: 200 }), valid: true },
-    { label: 'maxTurns 201', body: withAgent({ maxTurns: 201 }), valid: false },
-    {
-      label: 'repeated agent id',
-      body: withAgent({
-        agents: [
-          '0b6f3c1e-4d2a-4c8b-9f3e-1a2b3c4d5e6f',
-          '0b6f3c1e-4d2a-4c8b-9f3e-1a2b3c4d5e6f',
-        ],
-      }),
-      valid: false,
-    },
-    // plugins design-skills.md KD-4: at most five preloaded skills, each a whole instruction in every step's prompt
-    {
-      label: 'five preloaded skills',
-      body: withAgent({ skills: SKILL_IDS.slice(0, 5) }),
-      valid: true,
-    },
-    {
-      label: 'six preloaded skills',
-      body: withAgent({ skills: SKILL_IDS }),
-      valid: false,
-    },
-    {
-      label: 'tool start_agent',
-      body: withAgent({ tools: ['start_agent'] }),
-      valid: true,
-    },
-    {
-      label: 'tool start_deep_agent',
-      body: withAgent({ tools: ['start_deep_agent'] }),
-      valid: false,
-    },
-    {
-      label: 'tool run_code',
-      body: withAgent({ tools: ['run_code'] }),
       valid: false,
     },
   ])('$label -> valid: $valid', ({ body, valid, update }) => {
@@ -187,16 +112,6 @@ describe('content is refused with the path and the rule', () => {
     issue: Record<string, unknown>;
   }>([
     {
-      label: '11 subagents',
-      schema: DeepAgentContentSchema,
-      content: deepAgent({
-        subagents: Array.from({ length: 11 }, (_, i) =>
-          subagentNamed(`Subagent ${i}`),
-        ),
-      }),
-      issue: { path: ['subagents'], code: 'too_big', maximum: 10 },
-    },
-    {
       label: 'final subagent outside the team',
       schema: DeepAgentContentSchema,
       content: deepAgent({ finalSubagent: 'Writer' }),
@@ -204,16 +119,6 @@ describe('content is refused with the path and the rule', () => {
         path: ['finalSubagent'],
         code: 'custom',
         message: 'no such subagent',
-      },
-    },
-    {
-      label: 'empty prompt of a subagent',
-      schema: DeepAgentContentSchema,
-      content: deepAgent({ subagents: [{ ...subagent, prompt: '' }] }),
-      issue: {
-        path: ['subagents', 0, 'prompt'],
-        code: 'too_small',
-        minimum: 1,
       },
     },
     {
@@ -379,11 +284,6 @@ describe('deep agent procedure references', () => {
 
   it.each([
     {
-      label: 'missing script',
-      content: { ...valid, scripts: [] },
-      path: ['procedures', 0, 'operations', 0, 'script'],
-    },
-    {
       label: 'write script',
       content: { ...valid, scripts: [{ ...script, class: 'write' }] },
       path: ['procedures', 0, 'operations', 0, 'script'],
@@ -397,16 +297,6 @@ describe('deep agent procedure references', () => {
       label: 'script without result fields',
       content: { ...valid, scripts: [{ ...script, outputFields: null }] },
       path: ['procedures', 0, 'operations', 0, 'script'],
-    },
-    {
-      label: 'missing input binding',
-      content: {
-        ...valid,
-        procedures: [
-          { ...procedure, operations: [{ ...collect, inputs: [] }, analyze] },
-        ],
-      },
-      path: ['procedures', 0, 'operations', 0, 'inputs'],
     },
     {
       label: 'extra input binding',

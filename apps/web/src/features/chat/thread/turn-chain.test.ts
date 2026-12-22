@@ -31,7 +31,6 @@ describe('turnPathOf', () => {
   it.each([
     ['reasoning', { type: 'reasoning' }, false, 'steps+reasoning'],
     ['intermediate text', { type: 'text', intermediate: true }, false, 'none'],
-    ['final answer', { type: 'text' }, false, 'none'],
     ['general call row', call({}), false, 'steps'],
     ['call its record draws as a card', call({}), true, 'none'],
     // chat-aui-model FR-10, FR-12: the approval gate decides whether a call waits under the chain or stands in it.
@@ -75,8 +74,6 @@ describe('turnPathOf', () => {
       'steps',
     ],
     ['source', { type: 'source' }, false, 'steps'],
-    ['file save_file saved', { type: 'file' }, false, 'none'],
-    ['report document outside a launch', line('document'), false, 'none'],
     [
       "document of its step's launch",
       line('document', { documentId: 1, stepSeq: 8 }),
@@ -84,7 +81,6 @@ describe('turnPathOf', () => {
       'launch-8',
     ],
     ['test run card', line('test-run-card'), false, 'none'],
-    ['training round line', line('training-round'), false, 'none'],
     [
       'event inside the turn',
       line('event', { event: 'continued' }),

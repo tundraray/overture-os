@@ -2,7 +2,6 @@ import {
   AgentMessageKindSchema,
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
-  endsTurn,
   type FormAnswers,
   ScheduleAccessSchema,
   ToolCallStateSchema,
@@ -68,6 +67,7 @@ import {
   repeatOf,
   repeatRefusalText,
 } from '../rules/call-rule';
+import { closedCallsOfTurn } from '../rules/turn-rules';
 import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
 import { type ChildWaitingPayload, entriesOf, waitsForOf } from './deliver';
@@ -91,24 +91,6 @@ function pastCallOf(call: CallState): PastCall {
     server: call.server,
     args: call.args,
   };
-}
-
-/**
- * How many sources the closed calls of the agent's current turn hold (chat-elements KD-2, folded-call-count.md): the
- * calls of the answers after the last entry of the visible history that ends a turn.
- */
-function turnSourceCount(
-  entries: readonly HistoryEntry[],
-  calls: readonly CallState[],
-): number {
-  const turnEnd = entries.findLast((entry) => endsTurn(entry))?.seq ?? 0;
-  return calls.reduce(
-    (count, call) =>
-      call.answerSeq > turnEnd && call.result !== null
-        ? count + call.result.sources.length
-        : count,
-    0,
-  );
 }
 
 /**
@@ -400,7 +382,7 @@ function commitOf(
  * (`stepToolsOf`); there is no second check of the registry or the gate, so a right revoked during a step takes
  * effect from the next step (tool-declaration.md).
  * `state` is the agent's: its session, the history the model sees — the step's loaded skills are read from it — and
- * all the calls of that history (`foldCalls`), whose closed ones the repeat rule counts (agent-harness KD-5).
+ * all the calls of that history (`foldCalls`); the repeat rule counts the closed ones of the current turn.
  *
  * - What differs between the kinds of agents are the agent's methods: the closings of the sent delegated calls
  *   (`closeDelegated`), which calls are delegated (`delegates`), and their check (`delegate`). Only a deep agent
@@ -444,7 +426,7 @@ export async function runToolStep(
   turn: TurnTools,
 ): Promise<StepResult> {
   const { runner, audit } = agent;
-  const { session, calls } = state;
+  const { session } = state;
   const stepStartedAt = Date.now();
   const abandon = (why: string): StepResult => {
     ctx.logger.info('tool step abandoned without writes', {
@@ -496,12 +478,12 @@ export async function runToolStep(
   const decision = answered?.decision;
   // The answered question's end is read here, not reported to the model.
   if (answered !== undefined) closedChildren.add(answered.questionId);
-  // The repeat rule's past (KD-5): the closed calls of the visible history, then each call of this step it lets through.
-  const past: PastCall[] = calls.flatMap((earlier) =>
-    earlier.result === null
-      ? []
-      : [{ ...pastCallOf(earlier), outcome: earlier.result.outcome }],
-  );
+  const turnCalls = closedCallsOfTurn(state);
+  // The repeat rule's past: the closed calls of the turn, then each call of this step it lets through.
+  const past: PastCall[] = turnCalls.map((earlier) => ({
+    ...pastCallOf(earlier),
+    outcome: earlier.result.outcome,
+  }));
   // The repeat mark of a call, by its id: appended to its result's text however it ends, never to `stored` (KD-1).
   const marks = new Map<string, string>();
   const marked = (call: CallState, ending: CallEnding): CallEnding => {
@@ -510,7 +492,10 @@ export async function runToolStep(
   };
   // The numbered sources of the turn so far (KD-2): those of its closed calls, then each call of this step adds its
   // own right after it ran, in call order. Numbered here, before the commit, which may repeat whole.
-  let turnSources = turnSourceCount(state.entries, calls);
+  let turnSources = turnCalls.reduce(
+    (count, earlier) => count + earlier.result.sources.length,
+    0,
+  );
   const numbered = (execution: ToolExecution): readonly ToolSource[] => {
     if (execution.kind !== 'done' || execution.links === undefined) return [];
     const sources = execution.links.map((link, index) => ({

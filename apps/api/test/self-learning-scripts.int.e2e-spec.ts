@@ -291,11 +291,11 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
       expect(request).toMatchObject({
         agentId: deepAgentId,
         tool: 'script__note',
-        scriptCode: NOTE.code,
       });
-      expect(
-        RunCodeConfirmationContentSchema.parse(request?.content).canCall,
-      ).toEqual([{ name: CREATE_NOTE, changes: true }]);
+      expect(RunCodeConfirmationContentSchema.parse(request?.content)).toEqual({
+        canCall: [{ name: CREATE_NOTE, changes: true }],
+        script: { description: NOTE.description, code: NOTE.code },
+      });
       expect(sentSince(sentBefore)).toEqual([]);
 
       await api.decide(request?.decisionId ?? '', { approve: false });

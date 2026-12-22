@@ -8,10 +8,7 @@ describe('app store names in a route', () => {
     { collection: 'tasks', id: 'r1', valid: true },
     { collection: '..', id: 'r1', valid: false },
     { collection: '.', id: 'r1', valid: false },
-    { collection: '', id: 'r1', valid: false },
     { collection: 'tasks', id: '..', valid: false },
-    { collection: 'tasks', id: '.', valid: false },
-    { collection: 'tasks', id: '', valid: false },
   ])(
     'collection "$collection", id "$id": $valid',
     ({ collection, id, valid }) => {

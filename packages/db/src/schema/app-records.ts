@@ -1,7 +1,7 @@
-import { index, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { agents } from './agents';
 import { app } from './app';
-import { createdAt } from './helpers';
+import { createdAt, externalJsonb, externalText } from './helpers';
 
 /**
  * A record of an app's store: a JSON object in a named collection of the app,
@@ -15,9 +15,9 @@ export const appRecords = app.table(
     appId: uuid('app_id')
       .notNull()
       .references(() => agents.id, { onDelete: 'cascade' }),
-    collection: text('collection').notNull(),
+    collection: externalText('collection').notNull(),
     /** The record's data without the server's fields. */
-    data: jsonb('data').notNull(),
+    data: externalJsonb('data').notNull(),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()

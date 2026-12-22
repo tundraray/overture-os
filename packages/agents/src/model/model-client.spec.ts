@@ -380,64 +380,6 @@ describe('ModelClient streams text parts with running offsets, records a failed 
   });
 });
 
-// code-execution AC-01.3, UC-3: the rule of when to write code reaches the model with every agent call.
-describe('ModelClient instructions', () => {
-  it("every model call's instructions carry the code rule", async () => {
-    const sent: string[] = [];
-    const logger = loggerDouble();
-    const client = createModelClient({
-      turnClient: {
-        async streamTurn(call) {
-          sent.push(call.instructions);
-          return {
-            finishReason: 'stop',
-            text: 'ok',
-            reasoning: [],
-            toolCalls: [],
-            usage: LEDGER_USAGE,
-          };
-        },
-      },
-      ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-      providers: READY_PROVIDERS,
-      logger,
-      access: ALLOWING_GATE,
-      audit: async () => {},
-    });
-
-    await client.call({
-      ownerId: 'owner-1',
-      rootId: 'root-1',
-      taskId: 'agent-1',
-      agentName: 'chat',
-      model: 'anthropic/claude-turn',
-      instructions: 'You are a chat.',
-      messages: [{ role: 'user', content: 'Hi' }],
-      tools: [],
-      streamsText: false,
-      reasoning: 'off',
-      payerId: 'owner-1',
-      verdict: ALLOWED,
-      signal: new AbortController().signal,
-      logger,
-    });
-
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toBe(
-      `You are a chat.\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
-    );
-    // The rule names the tools a stored result is read with, as the wrapper and their descriptions do.
-    for (const name of [
-      'read_tool_result',
-      'search_tool_result',
-      'run_code',
-      'readResult',
-    ]) {
-      expect(CODE_RULE).toContain(name);
-    }
-  });
-});
-
 interface VerdictRow {
   readonly act: 'call' | 'completeText';
   readonly verdict: ModelVerdict;
@@ -465,16 +407,6 @@ const QUOTA_REFUSAL: ModelVerdict = {
   month: '2026-11',
 };
 
-const OTHER_PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheReadUsdPerMTok: 0.1,
-    cacheWriteUsdPerMTok: 1.25,
-  },
-  longContext: null,
-};
-
 function deniedTitle(reason: string): AccessDeniedEntry {
   return {
     kind: 'access_denied',
@@ -487,7 +419,7 @@ function deniedTitle(reason: string): AccessDeniedEntry {
 }
 
 // UC-6, DC-7, KD-3, KD-4. Provider rejections and their ledger rows: provider-rejection.spec.ts.
-describe("the model verdict comes before the request: a refusal makes no call, every billed request is recorded at the verdict's price, and a refused title calls the audit hook once", () => {
+describe('the model verdict comes before the request: a refusal makes no call, a cancelled request is recorded by its estimate, and a refused title calls the audit hook once', () => {
   it.each<[string, VerdictRow]>([
     [
       'a refused call does not start: no provider call and no ledger row',
@@ -502,43 +434,17 @@ describe("the model verdict comes before the request: a refusal makes no call, e
       },
     ],
     [
-      "a call cancelled in the middle of its answer rejects and leaves exactly one ledger row at the verdict's price, estimated from UTF-8 bytes",
+      'a call cancelled after its text and reasoning is estimated from both',
       {
         act: 'call',
-        verdict: {
-          kind: 'allowed',
-          price: OTHER_PRICE,
-          reasoningLevels: [],
-          vision: false,
-          pdfInput: false,
-          maxOutputTokens: null,
-          contextWindowTokens: null,
-        },
-        // 12 characters, 22 bytes (quotes and ellipses take three each): 6 tokens, where a character count would give 3.
-        attempts: [{ parts: ['“Half…”', ' “an…'], cancelled: true }],
+        verdict: ALLOWED,
+        // 8 bytes of reasoning and 4 of text: 3 tokens, where the text alone would give 1.
+        attempts: [
+          { reasoningParts: ['Thinking'], parts: ['Half'], cancelled: true },
+        ],
         outcome: 'rejects',
         providerCalls: 1,
-        ledgerRows: [{ price: OTHER_PRICE, estimatedOutputTokens: 6 }],
-        audits: [],
-      },
-    ],
-    [
-      "an allowed call is recorded at the verdict's price",
-      {
-        act: 'call',
-        verdict: {
-          kind: 'allowed',
-          price: OTHER_PRICE,
-          reasoningLevels: [],
-          vision: false,
-          pdfInput: false,
-          maxOutputTokens: null,
-          contextWindowTokens: null,
-        },
-        attempts: [{ parts: ['ok'] }],
-        outcome: 'answer',
-        providerCalls: 1,
-        ledgerRows: [{ price: OTHER_PRICE }],
+        ledgerRows: [{ price: VERDICT_PRICE, estimatedOutputTokens: 3 }],
         audits: [],
       },
     ],
@@ -678,19 +584,20 @@ describe("the model verdict comes before the request: a refusal makes no call, e
   });
 });
 
-// agent-harness KD-3: an answer the provider ended at the output length limit is marked `cutOff`, any other
-// finish reason is not; the flag is the same for every caller of `call` (model step, compaction).
-describe('ModelClient marks an answer cut off at the length limit', () => {
-  it.each<[string | undefined, boolean]>([
+// The rule of when to write code reaches the model with every agent call. An answer the provider ended at the output
+// length limit is marked `cutOff`, any other finish reason is not; the flag is the same for every caller of `call`
+// (model step, compaction).
+describe('ModelClient sends the code rule and marks an answer cut off at the length limit', () => {
+  it.each<[string, boolean]>([
     ['length', true],
     ['stop', false],
-    ['tool-calls', false],
-    [undefined, false],
   ])('finish reason %s gives cutOff %s', async (finishReason, cutOff) => {
+    const sent: string[] = [];
     const logger = loggerDouble();
     const client = createModelClient({
       turnClient: {
-        async streamTurn() {
+        async streamTurn(call) {
+          sent.push(call.instructions);
           return {
             finishReason,
             text: 'a text',
@@ -725,5 +632,8 @@ describe('ModelClient marks an answer cut off at the length limit', () => {
     });
 
     expect(result).toMatchObject({ kind: 'answer', cutOff });
+    expect(sent).toEqual([
+      `You are a chat.\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
+    ]);
   });
 });

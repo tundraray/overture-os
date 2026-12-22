@@ -233,7 +233,12 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   schedule: {
     Label: ItemName,
     Body: ({ tab, onClose }) => (
-      <ScheduleTab scheduleId={tab.scheduleId} onClose={onClose} />
+      // Another schedule's tab starts a fresh read and a fresh form.
+      <ScheduleTab
+        key={tab.scheduleId}
+        scheduleId={tab.scheduleId}
+        onClose={onClose}
+      />
     ),
   },
   file: {

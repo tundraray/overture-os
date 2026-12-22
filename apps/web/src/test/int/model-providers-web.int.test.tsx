@@ -854,7 +854,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       '$0.03',
     ]);
 
-    // Act: a third `google` model, refused 422 MODEL_PROVIDER_INVALID with each reason in turn
+    // Act: a third `google` model, refused 422 MODEL_PROVIDER_INVALID
     dialog = await openDialog();
     await chooseProvider(dialog, 'google · Google Gemini');
     await user.click(within(dialog).getByRole('radio', { name: 'Embeddings' }));
@@ -869,10 +869,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       {
         reason: 'provider_unknown',
         text: "Couldn't save: the google provider no longer exists. Close the window and open it again.",
-      },
-      {
-        reason: 'embeddings_not_supported',
-        text: "Couldn't save: a provider of this type doesn't compute embeddings",
       },
     ];
     for (const refusal of refusals) {

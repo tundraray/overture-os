@@ -13,8 +13,8 @@ const COALESCE_MS = 100;
 const MAX_PAYLOAD_BYTES = 7900;
 
 export interface DeltaPublisherDeps {
-  /** Sends one JSON payload to `AGENT_TEXT_DELTA_CHANNEL` (`pg_notify` on the application pool). */
-  readonly notify: (payload: string) => Promise<void>;
+  /** Sends one part as JSON to `AGENT_TEXT_DELTA_CHANNEL`. */
+  readonly notify: (part: TextDelta) => Promise<void>;
   readonly clock: Pick<Clock, 'setTimer'>;
   readonly logger: Logger;
 }
@@ -83,11 +83,11 @@ export class DeltaPublisher implements OnModuleDestroy {
   }
 
   private send(delta: TextDelta): void {
-    const payloads = notifyPayloads(delta);
-    if (payloads.length === 0) return;
+    const parts = notifyParts(delta);
+    if (parts.length === 0) return;
     this.sending = this.sending
       .then(async () => {
-        for (const payload of payloads) await this.deps.notify(payload);
+        for (const part of parts) await this.deps.notify(part);
       })
       .catch((error: unknown) => {
         this.deps.logger.warn('text delta notify failed', {
@@ -100,30 +100,29 @@ export class DeltaPublisher implements OnModuleDestroy {
 }
 
 /**
- * The NOTIFY payloads of one part: JSON `{ownerId, rootId, agentId, generationId, kind, offset, text}`, with `callId` and `tool` for
- * `tool_args`, of at most
- * `MAX_PAYLOAD_BYTES` UTF-8 bytes each. A longer part is split between code points, so a surrogate
- * pair is never cut; each piece carries its own offset. An empty part sends nothing.
+ * The pieces a part is sent in, each at most `MAX_PAYLOAD_BYTES` UTF-8 bytes as JSON. A longer part is split between
+ * code points, so a surrogate pair is never cut; each piece carries its own offset. An empty part sends nothing.
  */
-function notifyPayloads(delta: TextDelta): string[] {
+function notifyParts(delta: TextDelta): TextDelta[] {
   if (delta.text === '') return [];
-  const whole = payload(delta, delta.offset, delta.text);
-  if (Buffer.byteLength(whole) <= MAX_PAYLOAD_BYTES) return [whole];
+  if (jsonBytes(delta) <= MAX_PAYLOAD_BYTES) return [delta];
 
   // The envelope with the largest offset any piece can carry: the offset's digits only grow.
-  const envelopeBytes = Buffer.byteLength(
-    payload(delta, delta.offset + delta.text.length, ''),
-  );
+  const envelopeBytes = jsonBytes({
+    ...delta,
+    offset: delta.offset + delta.text.length,
+    text: '',
+  });
   const budget = MAX_PAYLOAD_BYTES - envelopeBytes;
-  const payloads: string[] = [];
+  const parts: TextDelta[] = [];
   let offset = delta.offset;
   let piece = '';
   let pieceBytes = 0;
   for (const char of delta.text) {
     // The bytes the character takes inside a JSON string, escapes included.
-    const charBytes = Buffer.byteLength(JSON.stringify(char)) - 2;
+    const charBytes = jsonBytes(char) - 2;
     if (piece !== '' && pieceBytes + charBytes > budget) {
-      payloads.push(payload(delta, offset, piece));
+      parts.push({ ...delta, offset, text: piece });
       offset += piece.length;
       piece = '';
       pieceBytes = 0;
@@ -131,10 +130,10 @@ function notifyPayloads(delta: TextDelta): string[] {
     piece += char;
     pieceBytes += charBytes;
   }
-  payloads.push(payload(delta, offset, piece));
-  return payloads;
+  parts.push({ ...delta, offset, text: piece });
+  return parts;
 }
 
-function payload(delta: TextDelta, offset: number, text: string): string {
-  return JSON.stringify({ ...delta, offset, text });
+function jsonBytes(value: TextDelta | string): number {
+  return Buffer.byteLength(JSON.stringify(value));
 }

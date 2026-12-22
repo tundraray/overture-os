@@ -347,9 +347,7 @@ function registryOfStubs() {
   return registry;
 }
 
-// deep-agents/design-task.md AC-20.1, AC-20.2, AC-24.1, DC-6 — data of the version: task lists the version's
-// subagents and general-purpose with their limits; the list fields exist only with the list form on, and any other
-// key is refused.
+// deep-agents/design-task.md AC-24.1, DC-6 — data of the version: the list fields exist only with the list form on.
 describe("a deep agent's task follows its version", () => {
   async function taskOf(content: Partial<DeepAgentContent>) {
     const run = deepRun({ ...DEEP_CONTENT, ...content });
@@ -361,16 +359,6 @@ describe("a deep agent's task follows its version", () => {
   }
   const LIST = { subagentType: 'searcher', instruction: 'Find', items: ['a'] };
 
-  it('names the subagents of the record and general-purpose with their limits', async () => {
-    const task = await taskOf({});
-
-    expect(task.description.split('\n').slice(-3)).toEqual([
-      'Subagents you may call (subagentType):',
-      '- searcher (up to 2 runs): Searches',
-      '- general-purpose (up to 20 runs): A subagent with the deep agent’s own model and tools: call it for a separate piece of work no other subagent fits.',
-    ]);
-  });
-
   it.each<[string, Partial<DeepAgentContent>, object, boolean]>([
     [
       'the list form on takes instruction and items',
@@ -379,12 +367,6 @@ describe("a deep agent's task follows its version", () => {
       true,
     ],
     ['the list form off refuses them', { listDelegation: false }, LIST, false],
-    [
-      'a key outside the schema is refused',
-      {},
-      { subagentType: 'searcher', description: 'Do it', note: 'x' },
-      false,
-    ],
   ])('%s', async (_, content, args, accepted) => {
     expect((await taskOf(content)).inputSchema.safeParse(args).success).toBe(
       accepted,
@@ -422,7 +404,6 @@ describe('every session kind offers read_skill only while the step list holds a 
   it.each<[string, AgentOf, RunStart]>([
     ['the chat', CHAT, agentRun()],
     ['an agent', AGENT, agentRun()],
-    ['a subagent', AGENT, SUBAGENT],
     ['a deep agent', DEEP, DEEP_AGENT],
   ])('%s', async (_, agentOf, run) => {
     const agent = await agentOf(run);

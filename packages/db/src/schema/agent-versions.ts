@@ -3,13 +3,12 @@ import {
   type AnyPgColumn,
   index,
   integer,
-  jsonb,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { agents } from './agents';
-import { createdAt } from './helpers';
+import { createdAt, externalJsonb } from './helpers';
 import { identityUsers } from './identity-users';
 import { trainings } from './trainings';
 
@@ -27,7 +26,7 @@ export const agentVersions = app.table(
       .references((): AnyPgColumn => agents.id, { onDelete: 'cascade' }),
     /** Next after the greatest number of the agent's versions. */
     number: integer('number').notNull(),
-    content: jsonb('content').notNull(),
+    content: externalJsonb('content').notNull(),
     /** The user who saved it; null — not a person (the built-in rows migration). */
     authorId: uuid('author_id').references(() => identityUsers.id, {
       onDelete: 'set null',
@@ -38,7 +37,7 @@ export const agentVersions = app.table(
       { onDelete: 'set null' },
     ),
     /** Why its training or test run proposed it; null for other versions. */
-    hypothesis: jsonb('hypothesis').$type<Hypothesis>(),
+    hypothesis: externalJsonb('hypothesis').$type<Hypothesis>(),
     createdAt: createdAt(),
   },
   (t) => [

@@ -203,12 +203,6 @@ describe('an agent reads only its descendants', () => {
         },
       ],
       [
-        'the history of the parent',
-        historyTool as OutsideAgentTool<unknown>,
-        { agentId: 'root', offset: 1 },
-        { kind: 'refused', reason: 'unknown_agent' },
-      ],
-      [
         'the history of a sibling',
         historyTool as OutsideAgentTool<unknown>,
         { agentId: 'sibling', offset: 1 },

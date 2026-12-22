@@ -5,11 +5,12 @@ import type {
 } from '@overture-os/contracts';
 import { appEditTarget, mergeAppEdit } from './app-build-rules';
 
-// edit_app takes only an app the user sees: a hidden app and a record of another kind read alike as
-// record_unavailable; a seen app goes on to the save, whose personal-record rule decides ownership.
-// Catches: an agent edited as an app, a hidden app's existence revealed.
+// edit_app takes only the user's own app: a hidden app and a record of another kind read alike as
+// record_unavailable, a colleague's shared app is refused read_only.
+// Catches: an agent edited as an app, a hidden app's existence revealed, a colleague's functions run by a trial.
 
 const ANYA = 'user-anya';
+const BORIS = 'user-boris';
 const CONTENT: AppContent = {
   program: 'root = App("Errors", [])',
   functions: [],
@@ -36,9 +37,10 @@ describe('edit_app changes only an app its user sees', () => {
   it.each<[string, ReturnType<typeof record> | undefined, string]>([
     ['an app the user does not see', undefined, 'record_unavailable'],
     ['a record of another kind', record(ANYA, AGENT), 'record_unavailable'],
-    ['a shared app the user sees', record(ANYA, APP), 'allowed'],
+    ["a colleague's shared app", record(BORIS, APP), 'read_only'],
+    ['his own app', record(ANYA, APP), 'allowed'],
   ])('%s', (_, candidate, expected) => {
-    const target = appEditTarget(candidate);
+    const target = appEditTarget(candidate, ANYA);
 
     expect(
       target.kind === 'refused' ? target.refusal.reason : target.kind,

@@ -93,6 +93,19 @@ export function TabError({
   );
 }
 
+/** One line above a tab's kept content: reading it again failed, so what is shown may be out of date. */
+export function TabReloadError({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations('shell.panel');
+  return (
+    <div role="status" className="flex items-center justify-between gap-3">
+      <p className="text-foreground text-ui">{t('loadError')}</p>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        {t('retry')}
+      </Button>
+    </div>
+  );
+}
+
 /** The heading and six rows after 150 ms; a screen reader hears `label` (MC-5 by default) at once. */
 export function TabLoading({ label }: { label?: string }) {
   const t = useTranslations('shell.panel');

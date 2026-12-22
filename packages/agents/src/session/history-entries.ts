@@ -222,10 +222,10 @@ export const HistoryContentSchemas = {
     text: z.string(),
     /** The final subagent whose completed report the notice asks for, when its absence is the reason (deep-agents AC-05.1). */
     missingReport: z.string().min(1).optional(),
-    /** The outcome of a training round (trainer-continue design-server.md, KD-7); `null` — it ended without a version. */
+    /** The outcome of a training round (trainer-continue design-server.md, KD-7); `null` — nothing to improve. */
     trainingRound: TrainingRoundSchema.nullable().optional(),
   }),
-  /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8), others `model: null`. */
+  /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8); a runtime failure and the others — `model: null`. */
   event: z.object({
     event: HistoryEventSchema,
     reason: z.string().nullable(),

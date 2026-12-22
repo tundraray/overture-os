@@ -3,9 +3,15 @@ import {
   type McpToolSettings,
 } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
-import { boolean, check, jsonb, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, check, text, timestamp } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf, literal } from './helpers';
+import {
+  createdAt,
+  externalJsonb,
+  externalText,
+  isOneOf,
+  literal,
+} from './helpers';
 
 export const mcpServers = app.table(
   'mcp_servers',
@@ -16,9 +22,9 @@ export const mcpServers = app.table(
     mode: text('mode').notNull(),
     enabled: boolean('enabled').notNull().default(false),
     /** Tools as the tool set is built from them without network; null until first listed. */
-    tools: jsonb('tools'),
+    tools: externalJsonb('tools'),
     /** Administrator's settings by tool name: optional `enabled: false` and `readOnly` (access-levels KD-2). */
-    toolSettings: jsonb('tool_settings')
+    toolSettings: externalJsonb('tool_settings')
       .$type<McpToolSettings>()
       .notNull()
       .default({}),
@@ -30,12 +36,12 @@ export const mcpServers = app.table(
     /** Set exactly for mode `shared`. */
     sharedToken: text('shared_token'),
     /** Authorization server metadata found at registration (issuer and endpoints). */
-    oauthServer: jsonb('oauth_server'),
+    oauthServer: externalJsonb('oauth_server'),
     oauthClientId: text('oauth_client_id'),
     /** Null when the authorization server issued no secret. */
     oauthClientSecret: text('oauth_client_secret'),
     /** The administrator's note on the server as a source (mcp-source-notes KD-1); empty when there is none. */
-    note: text('note').notNull().default(''),
+    note: externalText('note').notNull().default(''),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()

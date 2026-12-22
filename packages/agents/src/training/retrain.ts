@@ -1,5 +1,9 @@
 import type { Logger } from '@overture-os/common';
-import { TRAINER_TOOLS, TRAINING_GOAL_MAX } from '@overture-os/contracts';
+import {
+  ASSESSED_TASKS_MIN,
+  TRAINER_TOOLS,
+  TRAINING_GOAL_MAX,
+} from '@overture-os/contracts';
 import type {
   AgentsRepository,
   ConversationsRepository,
@@ -39,8 +43,8 @@ interface NewRound {
  * user's last message as the round's goal. In the commit of its step it writes the agent's active version as the
  * round's base, the goal, the tasks with no replay yet, an empty end of the new round, the round's number one up and
  * its start now, and the trainer's pool anew with the first task done; the attempts of earlier rounds stay. It refuses
- * in a test run, while the latest round has no end, once the agent is deleted and without a past task; then nothing
- * changes. The model is shown it only once the latest round has its end (`Trainer.offeredDeclaration`).
+ * in a test run, while the latest round has no end, once the agent is deleted and with fewer past tasks than a check
+ * needs; then nothing changes. The model is shown it only once the latest round has its end (`Trainer.offeredDeclaration`).
  */
 export function createRetrainTool(deps: {
   readonly trainingRows: Pick<TrainingsRepository, 'find' | 'startRound'>;
@@ -104,9 +108,12 @@ export function createRetrainTool(deps: {
       const agent = await deps.agentRows.findAny(row.agentId);
       if (agent === undefined || agent.deletedAt !== null)
         return refused('The agent was deleted: no new round can start.');
-      if (prepared == null || prepared.tasks.baseReplays.length === 0)
+      if (
+        prepared == null ||
+        prepared.tasks.baseReplays.length < ASSESSED_TASKS_MIN
+      )
         return refused(
-          'The agent has no past tasks to replay: no new round can start.',
+          `The agent has fewer than ${ASSESSED_TASKS_MIN} past tasks to replay: no new round can start.`,
         );
       const { tasks, goal } = prepared;
       await deps.trainingRows.startRound(row.id, {

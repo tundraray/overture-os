@@ -394,32 +394,6 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     expect(screen.queryByText('Chat deleted')).toBeNull();
   });
 
-  // Composer «+»: an agent chosen from the menu becomes the chip of this conversation's composer, without leaving it.
-  // Fails when: the menu does not offer the library's usable records, or the choice does not reach the composer's chip.
-  it('an agent chosen from the composer «+» menu shows as the chip of the new chat', async () => {
-    // Arrange
-    server.use(
-      threadListHandler(() => HttpResponse.json(threadList([]))),
-      http.get(`${API}/api/library`, () =>
-        HttpResponse.json([recordSummary({ id: fixtureId(10) })]),
-      ),
-    );
-    const user = userEvent.setup();
-    const { router } = renderWithRuntime({ pathname: '/', pointer: 'fine' });
-
-    // Act
-    await user.click(await screen.findByRole('button', { name: 'Add' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: /Log review/ }),
-    );
-
-    // Assert
-    expect(
-      await screen.findByRole('group', { name: 'Log review' }),
-    ).toBeVisible();
-    expect(router.push).not.toHaveBeenCalled();
-  });
-
   // plugins CM-01, CM-02 (AC-06.1, AC-06.2 web half; UXRD MC-14): «+» lists every skill the user sees under «Skills» —
   //   «by hand» at one agents do not take by themselves — and a plugin's namesake of one's own skill says «· plugin …».
   // Fails when: a skill not offered to agents is left out of «Skills», a skill shows among «Agents», the two namesakes

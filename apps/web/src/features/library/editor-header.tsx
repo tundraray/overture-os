@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle, MoreHorizontalIcon } from 'lucide-react';
-import type { RecordDetail } from '@overture-os/contracts';
+import type { RecordAudience, RecordDetail } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -31,8 +31,8 @@ export type EditorHeaderActionsProps = {
   /** Describes the menu trigger while the last copy's error shows. */
   copyErrorId: string | undefined;
   onCopy: () => void;
-  /** The owner saved who sees the record (deep-agents DA-13): the record as the save returned it. */
-  onShared: (saved: RecordDetail) => void;
+  /** The owner saved who sees the record: only that is handed over, the rest of the answer may be newer than the edit. */
+  onShared: (audience: RecordAudience) => void;
 };
 
 /**
@@ -73,7 +73,10 @@ export function EditorHeaderActions({
         <SystemMenu record={record} onDelete={() => setDeleting(true)} />
       )}
       {!system && record.canShare && (
-        <AudienceButton record={record} onSaved={onShared} />
+        <AudienceButton
+          record={record}
+          onSaved={({ audience }) => onShared(audience)}
+        />
       )}
       {!system &&
         record.kind === 'deep_agent' &&

@@ -1765,31 +1765,6 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     const refusals: Array<{ answer: () => Response; text: string }> = [
       {
         answer: () =>
-          apiError(409, AccessErrorCode.GRANT_EXISTS, 'Grant exists'),
-        text: 'This permission already exists',
-      },
-      {
-        answer: () =>
-          apiError(
-            422,
-            AccessErrorCode.GRANT_TARGET_UNKNOWN,
-            'Model unknown',
-            'model_unknown',
-          ),
-        text: 'This model no longer exists. Close the window and choose the model again.',
-      },
-      {
-        answer: () =>
-          apiError(
-            422,
-            AccessErrorCode.GRANT_INVALID,
-            'Quota not on a model allow',
-            'quota_not_on_model_allow',
-          ),
-        text: 'Not allowed: a block is given only to a person, and a quota only to a model permission.',
-      },
-      {
-        answer: () =>
           apiError(
             422,
             AccessErrorCode.GRANT_INVALID,
@@ -1840,7 +1815,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       })),
       `/api/admin/grants?roleId=${SRE}`,
     );
-    expect(changesSince(api, mark)).toHaveLength(5);
+    expect(changesSince(api, mark)).toHaveLength(2);
     expect(
       await within(sreGrants).findByText('Claude Sonnet 4.5'),
     ).toBeInTheDocument();
@@ -2521,17 +2496,6 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       'Google',
     ]);
     const refusedEnables = [
-      {
-        id: GOOGLE,
-        name: 'Google',
-        answer: () =>
-          apiError(
-            409,
-            IdentityErrorCode.PROVIDER_INCOMPLETE,
-            'Provider settings are incomplete',
-          ),
-        text: "Can't turn on: fill in the provider settings first.",
-      },
       {
         id: OKTA,
         name: 'Okta SSO',

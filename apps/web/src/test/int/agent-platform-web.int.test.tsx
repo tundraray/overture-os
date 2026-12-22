@@ -494,7 +494,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
         agents: [run('working')],
       }),
     );
-    // The intermediate texts are steps the collapsed chain hides: the task is what the first read shows.
+    // The task is what the first read shows before the draft.
     const { live } = await openConversation(
       'Find out why the nightly export fails',
     );
@@ -518,13 +518,13 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
       text: 'waiting for the report.',
     });
 
-    // Assert (live): the turn is one message — its collapsed chain, then the subagent block outside it with the working
-    // agent, the draft under them as the answer
+    // Assert (live): the turn is one message — its one-step chain open as that step's row, then the turn's texts, the
+    // subagent block with the working agent and the draft as the answer
     const task = 'You: Find out why the nightly export fails';
     await waitFor(() =>
       expect(feedItems()).toEqual([
         task,
-        'Answer: Chain: Working · Block One agent: Research (Working) · Started the research, waiting for the report.',
+        'Answer: Chain: Working · search (success) · Looking at the logs. · Preparing a brief. · Block One agent: Research (Working) · Started the research, waiting for the report.',
       ]),
     );
 
@@ -565,7 +565,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
       expect(feedItems()).toEqual([
         task,
         expect.stringMatching(
-          /^Answer: Chain: Worked .+ · 1 tool call · Handoff: Research · Started the research, waiting for the report\.$/,
+          /^Answer: Chain: Worked .+ · 1 tool call · search \(success\) · Looking at the logs\. · Preparing a brief\. · Handoff: Research · Started the research, waiting for the report\.$/,
         ),
       ]),
     );
@@ -1309,8 +1309,8 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
     await waitFor(() =>
       expect(feedItems()).toEqual([
         'You: Find errors in the logs',
-        // The open turn's text and call are steps of its collapsed chain.
-        'Answer: Chain: Working',
+        // A chain of one step shows as that step's row; the turn's text follows it.
+        'Answer: Chain: Working · search (success) · Looking at the logs.',
       ]),
     );
     live.emit('ready', {});

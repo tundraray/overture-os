@@ -1,7 +1,7 @@
 // agent-platform / agents Integration Test Skeletons - Design Doc: docs/features/agent-platform/design-agents.md (Test Strategy UC-1..UC-5, UC-E1..UC-E11; Flows 1-7; Invariants 1-6; DC-1..DC-6)
 // PRD: docs/features/agent-platform/prd.md (FR-03..FR-13, FR-25, FR-27 acceptance criteria; AC-01.2 and AC-02.1 in the agent's share; NFR-01, NFR-04, NFR-06, NFR-07). Upstream: docs/features/agent-platform/design-runtime.md (Contract Definitions, Test Strategy)
 // Generated: 2026-11-14 | Part: agents | Test type: Integration (in-process `RuntimeModule` + `createAgents` over real Postgres, real MCP fixture process, scripted model), CI job `e2e-agents`
-// Implementation timing: created alongside the slice each test names (INT-1 the agent loop and its history; INT-2 interrupt and stop; INT-3 the tool gate - refusals, confirmation, lost step; INT-4 the owner check of the agents operations).
+// Implementation timing: created alongside the slice each test names (INT-1 the agent loop and its history; INT-2 interrupt and stop; INT-3 the tool gate - confirmation, lost step, failing server).
 //
 // File name follows the project convention used by the runtime part (`*.e2e-spec.ts` under packages/<pkg>/test, picked up by `vitest.config.e2e.ts`, run with `pnpm --filter @overture-os/agents test:e2e`, never in the default `vitest run`).
 // The package `packages/agents` does not exist yet: the part's first task creates it with the same `vitest.config.e2e.ts` and `test/support/migrate.global-setup.ts` shape as `packages/runtime`. The `.int.` infix separates in-process tests from a
@@ -29,9 +29,7 @@
 //   belongs to the runtime part's on-demand script.
 // - Support to write alongside (test/support): agentsHarness.ts (database + runtime + agents, scripted double, fixture config, second instance, `ZOMBIE_RUNTIME`), scriptedModel.ts (scenarios, latches, recorded inputs), fixtureLog.ts (read and filter the call log).
 //
-// Budget: Integration 4 of 3 (base 3, extended by one under the integration-e2e-testing rule). Core: INT-1, INT-2, INT-3. Extra: INT-4.
-//   INT-4 unique defect: an `agents` operation that reads `conversations`, `messages` or tool calls in `messages` by id (history, list, restart, confirmations) before, or without, the runtime owner check - the runtime's own INT-4 covers only the `runtime_*`
-//   tables and cannot see these three. CLAUDE.md lists isolation first and NFR-06 asks one two-user test per access point.
+// Budget: Integration 3 of 3 (INT-1, INT-2, INT-3).
 //
 // E2E: 0 of 1-2 - the file `agent-platform-agents.e2e-spec.ts` is deliberately not generated. The one thing only a dead process proves - the step commit boundary - is runtime E2E-1, which already kills the runtime at every commit point with a generic handler.
 //   What is specific to agents after a loss (a call in `sending` gets outcome `unknown`, an open read call runs once more, the pending message is in the history once) is a property of the agent handler reading the lost-attempt flag; an in-process zombie plus a lease
@@ -42,9 +40,9 @@
 // - unit, packages/agents/src, one table-driven file per rule (literal rows, no database):
 //     * model resolution - launch model, then definition model, then the default chat model - AC-04.1, AC-04.2, AC-04.3, DC-2, UC-E8 (the chosen model reaching the provider call is wired by INT-1 row A)
 //     * the tool-call gate rule - `tool_not_in_definition` (also a pair the owner may not use, and a start tool at the depth limit: neither is in the turn's tools), `not_allowed` (list and count), `unknown_agent`, `invalid_arguments`, and "allowed" - AC-03.1, AC-10.2, AC-10.3, DC-6, UC-E4 rule rows; the boundary half (the refused call never
-//       reaches the server, never creates a task) is INT-3 row A and INT-1 row D
+//       reaches the server, never creates a task) is enterprise-access-mcp-connect INT-1
 //     * the turn counter - counts model calls since the task, not the compaction call; resets when the agent finishes a turn (report, failure, stop, interrupt) and, for a root session, on each delivered user message - DC-1 (the effect on a real run is INT-1 row C)
-//     * the end-of-turn decision - text without calls ends the turn; with unfinished children the child waits; with the deep agent's `finalExecutor` set a text without that subagent's report is refused - KD-2, DC-3, DC-4, Invariant 4 (the wiring is INT-1 rows A and D)
+//     * the end-of-turn decision - text without calls ends the turn; with unfinished children the child waits; with the deep agent's `finalExecutor` set a text without that subagent's report is refused - KD-2, DC-3, DC-4, Invariant 4 (the wiring is INT-1 row A and deep-agents-run INT-2 A, INT-3 B)
 //     * the agent status derivation (State Transitions table, MC-3 labels) - `working`, `awaiting_confirmation`, `interrupted`, `completed`, `failed`, `stopped`, including "interrupted from a pending `interrupt` message before the step takes it" - KD-3
 //     * history to provider messages - the single place of Invariant 3 (a delivered message after the last result of its answer and before the next answer; a call is never separated from its result), `<data>` envelope with delimiter escaping, fork reference
 //       (history up to `throughSeq` plus the task), compaction summary replaces older entries for the model while `history` still returns all; this is also the property test: FOR ALL histories with open calls and delivered messages in any interleaving, the provider
@@ -58,32 +56,27 @@
 // AC -> proving test:
 // - AC-01.2 (agent share): INT-3 row E
 // - AC-02.1: INT-1 row A (ledger row per model call, with the session's task id and the chosen model)
-// - AC-03.1, AC-10.2, AC-11.3: unit gate table + INT-3 row A (boundary); AC-03.2: INT-1 row C; DC-1: unit turn counter + INT-1 row C
+// - AC-03.1, AC-10.2, AC-11.3: unit gate table + enterprise-access-mcp-connect INT-1 (boundary); AC-03.2: INT-1 row C; DC-1: unit turn counter + INT-1 row C
 // - AC-04.1..AC-04.3, DC-2: unit model table (+ INT-1 row A wiring)
 // - AC-05.1..AC-05.3, AC-06.1, AC-06.2, AC-10.1, DC-3: INT-1 row A; AC-06.3: INT-2 row B (stopped) and INT-1 row C (failed with a reason)
-// - AC-07.1..AC-07.3: INT-1 row B; AC-09.1, AC-09.2: INT-1 row C; DC-4: INT-1 row D
+// - AC-07.1..AC-07.3: INT-1 row B; AC-09.1, AC-09.2: INT-1 row C; DC-4: deep-agents-run INT-2 A, INT-3 B
 // - AC-09.1 (a revive message during the last step, Flow 6): INT-1 row F (the task finishes, the parent is notified once, the task is requeued with that message)
 // - AC-08.1, AC-08.2: INT-2 row A; AC-08.3, AC-08.4: INT-2 row B; NFR-01 (status inside the command): INT-2 rows A, B
-// - AC-10.3: unit gate table (+ the refused start creates no task: INT-1 row D); AC-11.1: INT-3 row A; AC-11.2: INT-3 row F
-// - AC-12.1, AC-12.2, NFR-07: INT-3 row B; AC-12.3, AC-12.5: INT-3 row C; AC-12.4: INT-3 row D; DC-5: INT-3 row E; DC-6: unit gate table + INT-3 row A
-// - AC-13.1: INT-3 (rows A, B, E, F read the call record: time, tool, arguments, outcome, one row per call) over the unit outcome table; AC-13.3, NFR-06: INT-4
-// - AC-25.1, AC-27.1: INT-1 row E (the wiring) over the unit assembly table; NFR-04 in the agent's share: INT-1 row B (order in history) and the runtime INT-2
+// - AC-10.3: unit gate table; AC-11.1: enterprise-access-mcp-connect INT-1; AC-11.2: INT-3 row F
+// - AC-12.1, AC-12.2, AC-12.3, AC-12.5, NFR-07: INT-3 row C; AC-12.4: INT-3 row D; DC-5: INT-3 row E; DC-6: unit gate table
+// - AC-13.1: INT-3 (rows C, E, F read the call record: time, tool, arguments, outcome, one row per call) over the unit outcome table; AC-13.3, NFR-06: apps/api agent-platform-chat INT-4
+// - AC-25.1: custom-agents-runtime INT-1 B; AC-27.1: runtime-fixes-steps INT-3; NFR-04 in the agent's share: INT-1 row B (order in history) and the runtime INT-2
 
 import { randomUUID } from 'node:crypto';
 import type { AgentTurnMessage } from '@overture-os/agents';
 import type { LogRecord } from '@overture-os/common';
-import type { RecordTool, Subagent } from '@overture-os/contracts';
-import { conversationTasks } from '@overture-os/db';
+import type { RecordTool } from '@overture-os/contracts';
 import {
-  availableTools,
-  COMPACTION_REQUEST,
   createLatch,
   createLibraryDouble,
   createScriptedModel,
   inputLines,
   type ScriptedToolCall,
-  scriptedSummary,
-  SUMMARY_HEADING,
 } from '@overture-os/agents/testing';
 import {
   argsHash,
@@ -101,18 +94,13 @@ import {
   ZOMBIE_RUNTIME,
   historyLines,
   historyOf,
-  historyRowVersionsOf,
   ledgerRowsOf,
   LOST_ANSWER,
   setRootRecord,
-  START_TEST_DEEP_AGENT,
-  taskCall,
-  TEST_AUTHOR_ID,
   TEST_MODEL_CHOSEN,
   TEST_MODEL_DEFAULT,
   testRecord,
   toolCallRowsOf,
-  treeRowVersionsOf,
   waitForTaskStatus,
 } from './support/agentsHarness';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
@@ -132,15 +120,6 @@ const INCIDENT_NOTE = { orderId: 'ORD-1001', text: 'Customer charged twice' };
 /** A built-in call that needs no server: the agent's descendants. */
 const LIST_AGENTS: ScriptedToolCall = { tool: 'list_agents', args: {} };
 
-/** Context window of `TEST_MODEL_DEFAULT` in INT-1 E: a step compacts once its request estimate reaches 90% of it. */
-const CONTEXT_WINDOW = 5_000;
-/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): far above the default usage of a scripted answer. */
-const COMPACT_AT_TOKENS = 4_500;
-/** The answer limit of `TEST_MODEL_DEFAULT`: the answer room of the request estimate, small beside the window (context-compaction KD-2, KD-3). */
-const MAX_OUTPUT_TOKENS = 100;
-/** The compactor's summary under the six headings (context-compaction KD-4); the step stores it as it is. */
-const TALK_SUMMARY = scriptedSummary('the talk so far');
-
 /** A `start_agent` call of a scripted answer: `agent` is a record id, a subagent's name or `fork`. */
 function startAgent(args: {
   agent: string;
@@ -149,25 +128,6 @@ function startAgent(args: {
 }): ScriptedToolCall {
   return { tool: 'start_agent', args };
 }
-
-/**
- * The tools the conversation's root offers before the reading tools: the runtime ones — the task list every agent
- * has (deep-agents design-task-list.md KD-2), then the root's `start_deep_agent` — and `ask_user`.
- */
-const ROOT_TOOLS = [
-  'task_create',
-  'task_update',
-  'task_get',
-  'task_list',
-  'start_deep_agent',
-  'ask_user',
-  'present',
-  'notepad_create',
-  'notepad_append',
-  'notepad_replace',
-  'notepad_read',
-  'notepad_list',
-];
 
 /** Every built-in tool a record may hold, as the built-in `general-purpose` record has them. */
 const ALL_RECORD_TOOLS: RecordTool[] = [
@@ -212,20 +172,6 @@ function noticeSummaries(notices: readonly ChildNotice[]): string[] {
       .filter((part): part is string => part !== undefined)
       .join(' '),
   );
-}
-
-/**
- * What an operation answered, as one line: `answered <value>` or `<error name> <code> <message>`, with the
- * id the caller passed replaced by `<id>`, so the answers for two ids compare as equal when they are.
- */
-async function answerOf(work: Promise<unknown>, id: string): Promise<string> {
-  try {
-    return `answered ${JSON.stringify(await work)}`;
-  } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    const { code } = error as Error & { code?: unknown };
-    return `${error.name} ${String(code)} ${error.message.replaceAll(id, '<id>')}`;
-  }
 }
 
 /**
@@ -313,7 +259,7 @@ async function startWriterUntilConfirmation(
 
 describe('agent-platform / agents - integration (in-process runtime + agents, real Postgres, real MCP fixture, scripted model)', () => {
   // ---------------------------------------------------------------------------------------------------------------
-  // INT-1  The agent loop: start in the background and report back, a message lands after the tool result, continue, final agent, fork and compaction
+  // INT-1  The agent loop: start in the background and report back, a message lands after the tool result, continue
   // ---------------------------------------------------------------------------------------------------------------
   // Covers (original statements):
   // AC-05.1: "Given a conversation, when the user asks for a task to be done in the background, then the chat says at once that the agent is started, and takes the next message before the agent finishes." (the agent's half: `start_agent` returns the id inside the step)
@@ -330,18 +276,14 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // AC-09.1: "Given an agent in the status 'completed', 'failed', 'stopped' or 'interrupted', when a message comes to it, then it works again in the same session, sees the whole earlier history and the new message, and then hands its parent one more report."
   // AC-09.2: "Given an agent finished its work, when the user starts it from scratch, then a new agent appears with the same definition, task and parent, its history starts with the task, and the former agent stays in the list."
   // DC-3: "A child agent ends with an answer without calls only when it has no unfinished children; with them it waits for their notices."
-  // DC-4: "An agent with the caller's limits does not start an agent outside the list or past the count and gets a refusal; when a final-step agent is set, an attempt to finish without its report is refused, and the session's report is that agent's report."
   // DC-1: "The turn limit counts model calls from the start of the task, except the compaction call, and resets when the agent finished its turn: handed in a report, failed, was stopped or interrupted without text; in a root session it also resets with each delivered message of the user."
-  // AC-25.1: "Given a conversation with history, when the chat starts a fork, then the agent answers with the conversation up to the moment of the start in mind, and the conversation's history does not change."
-  // AC-27.1: "Given an agent's history came close to the model's window limit, when the agent takes its next turn, then the turn passes without an overflow error, and the history shows a compaction mark."
   // Invariants 3 and 4: "A delivered message stands in the history after all results written by the same step, and in the provider's messages after the last result of its answer and before the next model answer." / "A child agent does not end while it has unfinished children."
-  // Use cases: UC-1, UC-2, UC-4, UC-5, UC-E3, UC-E10, UC-E11. EARS: When / While. Design flows: Flow 1 (a turn), Flow 2 (start in the background and report), Flow 3 (a message to a busy agent), Flow 6 (continue), KD-1, KD-2, KD-7.
+  // Use cases: UC-1, UC-2, UC-4, UC-E3. EARS: When / While. Design flows: Flow 1 (a turn), Flow 2 (start in the background and report), Flow 3 (a message to a busy agent), Flow 6 (continue), KD-1, KD-2, KD-7.
   //
   // Catches: (1) a parent that does not get the child's report as its next turn, or gets a grandchild's report instead of its own child's (reports routed to the root), or a child that finishes while its own child still works (DC-3) - the loop's wiring to the runtime
   //   notification, invisible to unit tests of the rules; (2) a message that lands before the result of the call that was running (the provider then sees a message between a call and its result) or out of order - the step that writes results and delivered messages
-  //   in the wrong sequence; (3) a turn counter that is not reset on continue, so a continued agent fails again at once, or a failed agent that is not continued in the same session; (4) a refused `start_agent` that still creates a task, or a final-agent
-  //   refusal that lets the parent's own text become the session's report; (5) a fork reference off by one entry (the parent's current answer or its pending `start_agent` call leaks into, or is missing from, the child's first input) and a compaction that is
-  //   written but never triggered from the previous call's usage; (6) a model call that leaves no ledger row, or one on a model other than the session's chosen one.
+  //   in the wrong sequence; (3) a turn counter that is not reset on continue, so a continued agent fails again at once, or a failed agent that is not continued in the same session;
+  //   (4) a model call that leaves no ledger row, or one on a model other than the session's chosen one.
   // Not re-checked here: the order, single delivery and wake-up of the inbox (runtime INT-2), the rules of the turn counter, the end-of-turn decision and the history assembly (unit), the cost of a call (runtime INT-5).
   // Behavior: scripted model answers drive tools -> steps commit history, tasks, reports and ledger rows -> the tree's histories read as one coherent conversation, in order, with every report going to its own parent
   // @category: core-functionality
@@ -361,12 +303,6 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // - Row C "turn limit, then continue, then restart" (UC-E3, UC-4): a definition with `maxTurns` 2 under a parent; the script always asks for a tool. Then: exactly two model calls, the agent `failed` with `failureReason` `turn_limit`, the parent holds one notification
   //   with that reason. `agents.send` to the failed agent: it works in the SAME session (same `agentId`, history intact and the new message last), gets the full turn limit again (two more model calls), and its report is a SECOND notification to the parent. Then the
   //   finished agent `agents.restart`s: a NEW `agentId` with the same definition, task text, model, limits and parent, its history starts at the task with nothing of the old one, and the old agent is still in `agents.list`; restarting a working agent answers `NOT_FINISHED`.
-  // - Row D "the final agent" (UC-5): a root session always waits at the end of a turn ("end of turn"), so the session checked is a CHILD of the root: a deep agent whose team is `planner` and `answer`, with final subagent `answer`, started
-  //   by the root through the harness's `start_test_deep_agent`. The script gives `planner` a task, answers text, gives `answer` a task, then answers text. Then: the first text answer is met by a `notice` entry and a new turn rather than ending the
-  //   session; the report its parent (the root) receives is `answer`'s last message, not the session's own text. The `task` refusals (run_limit, outside the team) are rows of delegation-rules.spec.ts.
-  // - Row E "fork and compaction" (UC-E10, UC-E11): a root with three exchanges calls `start_agent` with `fork`. Then: the fork's first model input holds the root's three exchanges up to the entry before the answer that contains the `start_agent` call, then the task; the root's
-  //   history is unchanged (row versions of its entries before and after) and the fork's own history starts at its task. Second case: a model call whose `usage` input tokens are at the compaction threshold of the model's context window (set low for the test); the next step writes a `compaction`
-  //   entry and a `compacted` event, the call after it gets the summary instead of the older entries, and `agents.history` still returns every entry in order.
   // - Row F "a message during the last step" (Flow 6 Failure handling, design-runtime v1.2 StepResult): a child holds its last model call on a latch and answers text without calls. When `agents.send` reaches it during that call and the latch opens, then: the child ends
   //   `completed` with its report, the parent holds exactly one `child_finished` of that end, the task is `queued` again with the same id (the first "task ended" record has `revived`), the next step sees the message, and the child's second report is a second notification.
   it(
@@ -861,290 +797,6 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         ).rejects.toMatchObject({
           code: 'NOT_FINISHED',
         });
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'INT-1 D: a text answer without the final subagent answer gets a notice, and the final subagent answer becomes the session report',
-    async () => {
-      // Given: a deep agent record whose team is `planner` and `answer`, with final subagent `answer`; the root
-      // starts its deep agent
-      const ownerId = await newUser();
-      const library = createLibraryDouble();
-      const subagent = (name: string): Subagent => ({
-        name,
-        description: `The ${name} of the team`,
-        prompt: 'You are a test subagent.',
-        servers: [],
-        model: TEST_MODEL_DEFAULT,
-        maxTurns: 20,
-        maxRuns: 1,
-      });
-      const deepAgentRecordId = library.add({
-        kind: 'deep_agent',
-        name: 'final deep agent',
-        ownerId: TEST_AUTHOR_ID,
-        everyone: true,
-        offerInChat: true,
-        content: {
-          prompt: 'You run the deep agent with a final subagent.',
-          servers: [],
-          model: TEST_MODEL_DEFAULT,
-          maxTurns: 20,
-          subagents: [subagent('planner'), subagent('answer')],
-          finalSubagent: 'answer',
-          listDelegation: true,
-          selfLearning: false,
-          scripts: [],
-          procedures: [],
-          skills: [],
-        },
-      });
-      const model = createScriptedModel();
-      model.script(
-        { task: 'Root of the final session' },
-        [
-          {
-            calls: [
-              {
-                tool: START_TEST_DEEP_AGENT,
-                args: {
-                  deepAgent: deepAgentRecordId,
-                  prompt: 'Coordinate to the end',
-                  description: 'deep agent',
-                },
-              },
-            ],
-          },
-        ],
-        { thereafter: { text: 'noted' } },
-      );
-      model.script({ task: 'Coordinate to the end' }, [
-        {
-          calls: [taskCall({ subagentType: 'planner', description: 'Plan A' })],
-        },
-        { text: 'my own summary' },
-        {
-          calls: [
-            taskCall({
-              subagentType: 'answer',
-              description: 'Write the answer',
-            }),
-          ],
-        },
-        { text: 'session done' },
-      ]);
-      model.script({ task: 'Plan A' }, [{ text: 'plan ready' }]);
-      model.script({ task: 'Write the answer' }, [
-        { text: 'final answer text' },
-      ]);
-      const harness = await createAgentsHarness({
-        model,
-        access: {},
-        library,
-        root: testRecord('root'),
-        deepAgentStarter: true,
-      });
-      try {
-        const { agentId: rootId } = await harness.sessions.start({
-          ownerId,
-          prompt: 'Root of the final session',
-          description: 'root',
-        });
-        const agentId = await startedChild(harness, rootId);
-
-        // When: the deep agent gives a task to the planner, answers text, then gives one to `answer`
-        await waitForTaskStatus(harness, agentId, ownerId, 'completed');
-
-        // Then: the text without the final subagent's answer met a notice and a new turn
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          'task: Coordinate to the end',
-          'model_answer:  [task]',
-          'tool_result: task success',
-          'model_answer: my own summary []',
-          'notice: You cannot finish: there is no answer of subagent "answer" yet. The deep agent ends only with a completed answer of subagent "answer"; give it a single task with the task tool.',
-          'model_answer:  [task]',
-          'tool_result: task success',
-          'model_answer: session done []',
-          expect.stringContaining(
-            'notice: You cannot finish yet: this run has no report document',
-          ),
-          'model_answer:  [notepad_create]',
-          'tool_result: notepad_create success',
-          'model_answer: session done []',
-        ]);
-        const children = (await harness.sessions.list(rootId, ownerId)).filter(
-          (view) => view.parentId === agentId,
-        );
-        expect(children.map((view) => view.name).sort()).toEqual([
-          'answer',
-          'planner',
-        ]);
-
-        // Then: the parent receives the final subagent's answer, not the session's own text
-        expect(
-          noticeSummaries(await childNoticesOf(harness.db, rootId, agentId)),
-        ).toEqual(['completed final answer text']);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "INT-1 E: a fork sees the parent's history up to its start call and leaves it unchanged, and input tokens at the threshold make the next step a compaction that the model sees and the history keeps",
-    async () => {
-      // Given: a root with three exchanges whose third answer starts a fork; a second root whose first call
-      // reports input tokens at the threshold of its model's window
-      const ownerId = await newUser();
-      const forkHeld = createLatch();
-      const model = createScriptedModel();
-      const forker = model.script(
-        { task: 'Talk, then fork' },
-        [
-          { text: 'answer one' },
-          { text: 'answer two' },
-          {
-            text: 'forking now',
-            calls: [
-              startAgent({
-                agent: 'fork',
-                description: 'the fork',
-                prompt: 'Fork task',
-              }),
-            ],
-          },
-        ],
-        { thereafter: { text: 'noted' } },
-      );
-      const fork = model.script({ task: 'Fork task' }, [
-        { text: 'report of the fork', latch: forkHeld },
-      ]);
-      const compactor = model.script({ agent: 'compactor' }, [
-        { text: 'first answer', usage: { inputTokens: COMPACT_AT_TOKENS } },
-        { text: TALK_SUMMARY },
-        { text: 'answer after compaction' },
-      ]);
-      const harness = await createAgentsHarness({
-        model,
-        access: {},
-        contextLimits: {
-          [TEST_MODEL_DEFAULT]: {
-            contextWindowTokens: CONTEXT_WINDOW,
-            maxOutputTokens: MAX_OUTPUT_TOKENS,
-          },
-        },
-        root: testRecord('forker', { tools: ['start_agent'] }),
-      });
-      try {
-        // When: three exchanges, the third answer starting a fork that is held in its first call
-        const { agentId: rootId } = await harness.sessions.start({
-          ownerId,
-          prompt: 'Talk, then fork',
-          description: 'forker',
-        });
-        await forker.called(1);
-        await waitForTaskStatus(harness, rootId, ownerId, 'waiting');
-        await harness.sessions.send({
-          agentId: rootId,
-          ownerId,
-          text: 'question two',
-        });
-        await forker.called(2);
-        await waitForTaskStatus(harness, rootId, ownerId, 'waiting');
-        await harness.sessions.send({
-          agentId: rootId,
-          ownerId,
-          text: 'question three',
-        });
-        await forkHeld.reached();
-        const before = await historyRowVersionsOf(harness.db, rootId);
-        forkHeld.open();
-        const [forkId] = await startedChildrenOf(harness, rootId);
-        if (forkId === undefined) throw new Error('the root started no fork');
-        await waitForTaskStatus(harness, forkId, ownerId, 'completed');
-
-        // Then: the fork's first input is the root's history through the entry before the answer with the
-        // start call, then its task
-        expect(inputLines(fork.calls[0]?.messages ?? [])).toEqual([
-          'user: Talk, then fork',
-          'assistant: answer one []',
-          'user: question two',
-          'assistant: answer two []',
-          'user: question three',
-          'user: Fork task',
-        ]);
-        expect(
-          (await harness.sessions.get(forkId, ownerId)).forkedFrom,
-        ).toEqual({ agentId: rootId, throughSeq: 5 });
-        expect(historyLines(await historyOf(harness, forkId, ownerId))).toEqual(
-          ['task: Fork task', 'model_answer: report of the fork []'],
-        );
-
-        // Then: the root's history is unchanged by the fork
-        const after = await historyRowVersionsOf(harness.db, rootId);
-        expect(after.slice(0, before.length)).toEqual(before);
-        expect(
-          historyLines(await historyOf(harness, rootId, ownerId)).slice(0, 6),
-        ).toEqual([
-          'task: Talk, then fork',
-          'model_answer: answer one []',
-          'user_message: question two',
-          'model_answer: answer two []',
-          'user_message: question three',
-          'model_answer: forking now [start_agent]',
-        ]);
-
-        // When: the compacting root answers at the threshold, then gets a message
-        await setRootRecord(harness.library, testRecord('compactor'));
-        const { agentId: compactorId } = await harness.sessions.start({
-          ownerId,
-          prompt: 'Compact me',
-          description: 'compactor',
-        });
-        await compactor.called(1);
-        await waitForTaskStatus(harness, compactorId, ownerId, 'waiting');
-        await harness.sessions.send({
-          agentId: compactorId,
-          ownerId,
-          text: 'next question',
-        });
-        await compactor.called(3);
-        await waitForTaskStatus(harness, compactorId, ownerId, 'waiting');
-
-        // Then: the next step was the compaction call, the call after it sees the summary instead of the
-        // older entries, and the history keeps every entry in order
-        expect(inputLines(compactor.calls[1]?.messages ?? [])).toEqual([
-          'user: Compact me',
-          'assistant: first answer []',
-          `user: ${COMPACTION_REQUEST}`,
-        ]);
-        expect(inputLines(compactor.calls[2]?.messages ?? [])).toEqual([
-          `user: ${SUMMARY_HEADING}\n<data source="summary of the earlier history" author="agents">\n${TALK_SUMMARY}\n</data>`,
-          'user: [event] compacted',
-          'user: next question',
-        ]);
-        const compactorHistory = await historyOf(harness, compactorId, ownerId);
-        expect(historyLines(compactorHistory)).toEqual([
-          'task: Compact me',
-          'model_answer: first answer []',
-          `compaction: ${TALK_SUMMARY}`,
-          'event: compacted',
-          'user_message: next question',
-          'model_answer: answer after compaction []',
-        ]);
-        expect(
-          compactorHistory.flatMap((entry) =>
-            entry.kind === 'compaction' ? [entry.content.throughSeq] : [],
-          ),
-        ).toEqual([2]);
       } finally {
         await harness.close();
       }
@@ -1658,13 +1310,10 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   // ---------------------------------------------------------------------------------------------------------------
-  // INT-3  The tool gate: nothing refused or unconfirmed reaches an MCP server, and a lost step never repeats a mutating call
+  // INT-3  The tool gate: nothing unconfirmed reaches an MCP server, and a lost step never repeats a mutating call
   // ---------------------------------------------------------------------------------------------------------------
   // Covers (original statements):
-  // AC-03.1: "Given the agent's definition has a tool set, when the agent's model asks for a tool outside the set, then the call is not made, and a refusal reaches the history."
-  // AC-11.1: "Given an MCP server is in the list and allowed to the user in the access table, when the platform server is started, then the tools of this MCP server are available to the user's chat and to the agents of their conversations."
   // AC-11.2: "Given an MCP server is unavailable, when an agent calls its tool, then a call error reaches the history, and the agent and the conversation keep working."
-  // AC-11.3: "Given an MCP server is not allowed to the user in the access table, when the chat or an agent of this user asks for a tool of the server, then the call is not made, and a refusal reaches the history (as in AC-03.1)."
   // AC-12.1: "Given an agent calls a reading tool, when the call starts, then it is made without asking the user."
   // AC-12.2: "Given an agent calls a changing tool, when the call starts, then nothing goes to the external system, and the user sees a request: which agent, which tool and with which arguments."
   // AC-12.3: "Given a request for an action waits, when the user confirms, then the action is made once, and the agent goes on working."
@@ -1674,221 +1323,31 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // AC-13.1: "Given an agent called a tool, when its history is opened, then it has the time, the tool, the arguments and the call's outcome: success, empty result, tool error, connection failure or refusal."
   // NFR-07: "No changing action goes to an external system without confirmation. For each changing tool there is a test: without confirmation the MCP server gets no call."
   // DC-5: "After a restart the open reading calls are made once again; a changing call with an intent and no result gets the outcome "outcome unknown"."
-  // DC-6: "A refused call does not reach the MCP server, and in the history it has the outcome 'refused' and a reason."
   // Invariants 1 and 2: "Each call has exactly one result row, and before it the history has no model answer newer than this call." / "A tool with confirmation is not called without a written 'approved' decision and the `sending` intent; a call in `sending` is not repeated after a lost step."
-  // Use cases: UC-3, UC-E4 (boundary row), UC-E5, UC-E6, UC-E9. EARS: When / If-then. Design flow: Flow 5 (mutating MCP action with confirmation), KD-4, KD-5.
+  // Use cases: UC-3, UC-E5, UC-E6, UC-E9. EARS: When / If-then. Design flow: Flow 5 (mutating MCP action with confirmation), KD-4, KD-5.
   //
-  // Catches: (1) a server the user is not allowed offered to the model or, worse, reached when the model names its tool anyway (the access function checked at list time but not at call time, or the other way round) - the fixture journal shows a call; (2) a mutating
-  //   call that reaches the server before the decision, twice after one approval, or at all after a rejection; (3) a step lost between the written intent and the result that executes the mutating call again on the second instance (a duplicate incident note) - the
-  //   one defect that must not occur on the external side; (4) an open read call that runs twice or whose result is recorded twice after a lost step, or a pending message delivered twice; (5) an MCP server that fails and takes the agent's step or task down instead of
-  //   becoming a `transport_failure` entry; (6) a call without its audit row, or with two (business constraint 3: exactly one row per call).
+  // Catches: (1) a mutating
+  //   call that reaches the server before the decision, twice after one approval, or at all after a rejection; (2) a step lost between the written intent and the result that executes the mutating call again on the second instance (a duplicate incident note) - the
+  //   one defect that must not occur on the external side; (3) an open read call that runs twice or whose result is recorded twice after a lost step, or a pending message delivered twice;
+  //   (4) an MCP server that fails and takes the agent's step or task down instead of becoming a `transport_failure` entry; (5) a call without its audit row, or with two (business constraint 3: exactly one row per call).
   // Not re-checked here: the decision row's lifecycle and `ALREADY_RESOLVED` (runtime E2E-1), a decision surviving a restart as a runtime row (runtime E2E-1; row C proves only that agents' `confirmations` and `resolveConfirmation` work over it from another instance), the gate rule's variants (unit),
   //   MCP result to outcome mapping (unit), HTTP transport (out of scope), the confirmation card (web part).
-  // Behavior: model asks for a tool -> gate (definition, access table, confirmation) -> the fixture journal shows exactly what reached the server -> the history shows one outcome per call
+  // Behavior: model asks for a tool -> gate (confirmation) -> the fixture journal shows exactly what reached the server -> the history shows one outcome per call
   // @category: core-functionality
   // @dependency: RuntimeModule x1-2, createAgents (tool gate, McpClients, ToolAccess, guard intent, confirmations, resolveConfirmation), scripted model double, MCP fixture processes with `FIXTURE_CALL_LOG` and fault schedule, Postgres
   // @complexity: high
   //
   // Verification items (table-driven by row; every row reads the fixture journal and the tool calls in `messages` of its agent):
-  // - Row A "refusals reach nothing" (UC-E4 boundary, UC-E5, AC-11.1/11.3): the access gate double gives owner U1 `logs` and owner U2 nothing; both run an agent whose definition has `mcpServers` `*`. The script of each asks for `mcp__${LOGS_SERVER}__<read tool>`. Then: U1's model input lists the
-  //   `logs` tools and the call succeeds (outcome `success`, one journal entry); U2's model input does not list them, and the scripted forced call is refused: outcome `refused`, reason `tool_not_in_definition` (not in the turn's tools), ZERO journal entries for U2, the refusal in U2's history. A second case in
-  //   U1's run: a tool name not in the definition's `tools` gets `tool_not_in_definition` and no journal entry.
-  // - Row B "read passes, mutating waits" (UC-3, AC-12.1, AC-12.2, NFR-07): the script calls the read tool, then `create_incident_note`. Then: the read call finishes with no decision requested; before any decision the journal has NO `create_incident_note` entry, the agent reads
-  //   `awaiting_confirmation`, and `agents.confirmations(root)` holds exactly one request with the agent, the tool, the server and the arguments; the call record is `awaiting_confirmation`.
-  // - Row C "approve, on a second instance" (AC-12.3, AC-12.5): continue from row B: the first instance is stopped (its MCP processes closed) and a second instance is started over the same database; `confirmations` there still lists the request; `resolveConfirmation(approve)`
+  // - Row C "mutating waits, approved on a second instance" (UC-3, AC-12.1, AC-12.2, AC-12.3, AC-12.5, NFR-07): the script calls the read tool, then `create_incident_note`. Before any decision the journal has NO `create_incident_note` entry and
+  //   `agents.confirmations(root)` holds exactly one request with the agent, the tool, the server and the arguments. The first instance is stopped (its MCP processes closed) and a second instance is started over the same database; `confirmations` there still lists the request; `resolveConfirmation(approve)`
   //   returns `resolved`. Then: the journal has exactly ONE `create_incident_note` entry with the arguments shown to the user; the call outcome is `success`, the agent continues and reports.
-  // - Row D "reject" (AC-12.4): as row B, `resolveConfirmation(reject)`. Then: the journal has ZERO `create_incident_note` entries; the outcome is `rejected`; the agent's next model input holds the rejection result and the agent continues to its report.
+  // - Row D "reject" (AC-12.4): as row C, `resolveConfirmation(reject)`. Then: the journal has ZERO `create_incident_note` entries; the outcome is `rejected`; the agent's next model input holds the rejection result and the agent continues to its report.
   // - Row E "step lost after the intent" (UC-E6, DC-5, AC-01.2): the agent has an open read call and a confirmed mutating call and a pending user message; instance A starts the step, the mutating call reaches the fixture (held there by a latch, intent already written, state `sending`), then instance B
   //   starts and takes the step as a lost one. Then: the mutating call's outcome is `unknown`; the journal has AT MOST ONE `create_incident_note` entry (the zombie's own one) and instance B sent none; the open read call ran once more and has one result and one audit row; the message stands in the history once;
   //   after the latch is released the zombie's late result is not written; the agent finishes with a report.
   // - Row F "server fails" (UC-E5, AC-11.2): the fixture's fault schedule drops the connection (`drop_connection`) on the agent's read call. Then: the call outcome is `transport_failure` with a reason in the history, the task is not `failed`, and the agent's next model input holds that result and it reaches its report.
   it(
-    "INT-3 A: a call to a server the owner may not use, or a tool outside the definition, is refused with its reason, shows in the history and never reaches the MCP server, while an allowed owner's call succeeds",
-    async () => {
-      // Given: the access table gives U1 the `logs` server and U2 nothing; both run a definition with every
-      // server; U1's answer also names a tool its definition does not have
-      const allowedOwner = await newUser();
-      const deniedOwner = await newUser();
-      const fixture = createFixtureFiles();
-      const model = createScriptedModel();
-      const allowed = model.script({ task: 'Read as an allowed owner' }, [
-        { calls: [{ tool: GET_TRACE, args: TRACE_A }, LIST_AGENTS] },
-        { text: 'report of the allowed owner' },
-      ]);
-      const denied = model.script(
-        { task: 'Read as an owner without servers' },
-        [
-          { calls: [{ tool: GET_TRACE, args: TRACE_B }] },
-          { text: 'report of the owner without servers' },
-        ],
-      );
-      const harness = await createAgentsHarness({
-        model,
-        fixture,
-        access: { [allowedOwner]: [LOGS_SERVER] },
-        root: testRecord('reader', { servers: ['*'] }),
-      });
-      try {
-        // When: both agents run their scripts
-        const { agentId: allowedId } = await harness.sessions.start({
-          ownerId: allowedOwner,
-          prompt: 'Read as an allowed owner',
-          description: 'allowed reader',
-        });
-        const { agentId: deniedId } = await harness.sessions.start({
-          ownerId: deniedOwner,
-          prompt: 'Read as an owner without servers',
-          description: 'reader without servers',
-        });
-        await allowed.called(2);
-        await denied.called(2);
-        await waitForTaskStatus(harness, allowedId, allowedOwner, 'waiting');
-        await waitForTaskStatus(harness, deniedId, deniedOwner, 'waiting');
-
-        // Then: U1's model was offered the `logs` tools in the `load_tools` catalogue (the registry keeps a server's
-        // list by tool name), and its read of the unloaded tool reached the server once
-        expect(availableTools(allowed.calls[0])).toEqual([
-          ...ROOT_TOOLS,
-          'read_tool_result',
-          'search_tool_result',
-          'read_file',
-          'save_file',
-          'run_code',
-          `mcp__${LOGS_SERVER}__aggregate_logs`,
-          `mcp__${LOGS_SERVER}__get_trace`,
-          `mcp__${LOGS_SERVER}__search_logs`,
-        ]);
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'get_trace', args: TRACE_A }),
-        ).toHaveLength(1);
-        expect(await auditLinesOf(harness, allowedId)).toEqual([
-          `${LOGS_SERVER}/get_trace done success timed`,
-          'list_agents done refused tool_not_in_definition timed',
-        ]);
-        expect(
-          historyLines(await historyOf(harness, allowedId, allowedOwner)),
-        ).toEqual([
-          'task: Read as an allowed owner',
-          `model_answer:  [${LOGS_SERVER}/get_trace, list_agents]`,
-          'tool_result: get_trace success',
-          'tool_result: list_agents refused tool_not_in_definition',
-          'model_answer: report of the allowed owner []',
-        ]);
-
-        // Then: U2's model was offered no server tool (only the tools every session has); its forced
-        // call was refused `tool_not_in_definition` (the turn's tools do not hold it: the registry left out the
-        // server the owner may not use), is in its history, and nothing of it reached a server
-        expect(availableTools(denied.calls[0])).toEqual([
-          ...ROOT_TOOLS,
-          'read_tool_result',
-          'search_tool_result',
-          'read_file',
-          'save_file',
-          'run_code',
-        ]);
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'get_trace', args: TRACE_B }),
-        ).toEqual([]);
-        expect(await auditLinesOf(harness, deniedId)).toEqual([
-          `mcp__${LOGS_SERVER}__get_trace done refused tool_not_in_definition timed`,
-        ]);
-        expect(
-          (await toolCallRowsOf(harness.db, deniedId)).map((call) => call.args),
-        ).toEqual([TRACE_B]);
-        expect(
-          historyLines(await historyOf(harness, deniedId, deniedOwner)),
-        ).toEqual([
-          'task: Read as an owner without servers',
-          `model_answer:  [mcp__${LOGS_SERVER}__get_trace]`,
-          `tool_result: mcp__${LOGS_SERVER}__get_trace refused tool_not_in_definition`,
-          'model_answer: report of the owner without servers []',
-        ]);
-        expect(
-          toolOutputOf(
-            denied.calls[1]?.messages ?? [],
-            denied.calls[0]?.toolCallIds[0],
-          ),
-        ).toContain('[refused: tool_not_in_definition]');
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'INT-3 B: a read call runs without a question while a mutating call sends nothing to the server and shows the user one request with agent, tool and arguments',
-    async () => {
-      // Given: a writer whose one answer calls the read tool, then create_incident_note
-      const ownerId = await newUser();
-      const fixture = createFixtureFiles();
-      const model = createScriptedModel();
-      model.script({ task: 'Read, then write the note' }, [
-        { calls: READ_THEN_NOTE },
-      ]);
-      const harness = await createAgentsHarness({
-        model,
-        fixture,
-        access: { [ownerId]: [LOGS_SERVER, BACKOFFICE_SERVER] },
-        root: testRecord('writer', {
-          servers: [LOGS_SERVER, BACKOFFICE_SERVER],
-        }),
-      });
-      try {
-        // When: the agent runs up to the mutating call
-        const { agentId } = await startWriterUntilConfirmation(harness, {
-          ownerId,
-          prompt: 'Read, then write the note',
-        });
-
-        // Then: the read reached its server with no question; the mutating call reached nothing
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'get_trace', args: TRACE_A }),
-        ).toHaveLength(1);
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
-        ).toEqual([]);
-
-        // Then: the user sees one request - the agent, the tool, its server and the arguments
-        expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
-          'awaiting_confirmation',
-        );
-        const requests = (
-          await harness.sessions.confirmations(agentId, ownerId)
-        ).filter((c) => c.status === 'open');
-        expect(
-          requests.map(
-            (request) =>
-              `${request.agentId} ${request.description} ${request.kind} ${request.server}/${request.tool}`,
-          ),
-        ).toEqual([
-          `${agentId} writer agents.tool_confirmation ${BACKOFFICE_SERVER}/create_incident_note`,
-        ]);
-        expect(requests.map((request) => request.args)).toEqual([
-          INCIDENT_NOTE,
-        ]);
-
-        // Then: the read call is closed, the mutating one awaits the decision
-        expect(await auditLinesOf(harness, agentId)).toEqual([
-          `${LOGS_SERVER}/get_trace done success timed`,
-          `${BACKOFFICE_SERVER}/create_incident_note awaiting_confirmation - untimed`,
-        ]);
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          'task: Read, then write the note',
-          `model_answer:  [${LOGS_SERVER}/get_trace, ${BACKOFFICE_SERVER}/create_incident_note]`,
-          'tool_result: get_trace success',
-        ]);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'INT-3 C: approving after the server restarted on another instance sends the mutating call exactly once and the agent continues',
+    'INT-3 C: a mutating call sends nothing and shows the user one request with agent, tool and arguments; approving it after the server restarted on another instance sends the call exactly once and the agent continues',
     async () => {
       // Given: a writer awaiting confirmation of create_incident_note on the first instance
       const ownerId = await newUser();
@@ -1918,6 +1377,26 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             prompt: 'Write the note across a restart',
           },
         );
+
+        // Then: nothing of the mutating call reached its server, and the user sees one request - the agent, the
+        // tool, its server and the arguments
+        expect(
+          fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
+        ).toEqual([]);
+        expect(
+          (await first.sessions.confirmations(agentId, ownerId)).filter(
+            (c) => c.status === 'open',
+          ),
+        ).toMatchObject([
+          {
+            agentId,
+            description: 'writer',
+            kind: 'agents.tool_confirmation',
+            server: BACKOFFICE_SERVER,
+            tool: 'create_incident_note',
+            args: INCIDENT_NOTE,
+          },
+        ]);
 
         // When: the first instance stops (its fixture process too) and a second one starts over the same database and the same registry rows
         await first.close();
@@ -2392,295 +1871,6 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           'tool_result: get_trace success',
           'model_answer: report after the failure []',
         ]);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-4  Isolation: every agents operation answers a foreign owner as for a missing agent
-  // ---------------------------------------------------------------------------------------------------------------
-  // Covers (original statements):
-  // AC-13.3: "Given an agent belongs to another user, when the user tries to open it, write to it or stop it, then the answer is the same as for an agent that does not exist."
-  // NFR-06: "User data isolation - as in business constraint 2 in `.claude/skills/project-context/SKILL.md`: each access point to agents, sessions and workflows is covered by an e2e test with two users."
-  // Contract Definitions: "All operations take the owner (`ownerId`). A foreign owner's agent answers the same as one that does not exist: `AGENT_NOT_FOUND`. The runtime checks the owner in each operation that `agents` calls first."
-  // Use case: UC-E7. EARS: If-then. Design flow: Contract Definitions (agent operations), Security Considerations.
-  //
-  // Catches: one operation of the part that reads `conversations`, `messages` or tool calls in `messages` by id before - or without - the runtime owner check: another user reads an agent's history or its tool arguments, lists a foreign tree, learns of its pending
-  //   confirmations, restarts it (copying its definition and task into a new agent) or resolves its confirmation; or answers that differ between "foreign" and "missing" (a leak in itself). (`start` takes no parent: a child starts only from its parent's own step.)
-  // Not re-checked here: the owner check of the `runtime_*` operations (runtime INT-4), authentication and the HTTP edge (the `chat` part's API), the MCP access table (INT-3 row A).
-  // Behavior: owner B calls each operation on owner A's agent, tree and confirmation -> the answer equals the answer for an id that exists for nobody -> nothing of A's changed
-  // @category: core-functionality
-  // @dependency: RuntimeModule, createAgents (all operations), scripted model double, MCP fixture (one mutating call awaiting confirmation), Postgres
-  // @complexity: medium
-  //
-  // Verification items (table-driven by operation; A has a root, a child, history entries with tool calls, and one open confirmation):
-  // - Rows: `get`, `list(rootId)`, `history`, `send`, `interrupt`, `stop`, `restart`, `confirmations(rootId)`, `taskList` (deep-agents task-list UC-2: A's root, the chat, has three tasks; its child sees none of them), `resolveConfirmation` (approve and reject).
-  // - For each row the same call is made with a random well-formed id that exists for nobody (the "missing" reference). Then: the answers are equal in kind and shape - the same error code (`AGENT_NOT_FOUND`, and `DECISION_NOT_FOUND` for the confirmation), with nothing of A's data
-  //   (no definition, task text, argument or count) in the answer or the error message.
-  // - After all rows: a row-version snapshot of A's `conversations`, `messages`, tool calls in `messages` and tasks equals the snapshot before; A's confirmation is still open and A can approve it (the fixture journal then has one call); A's tree reads in full for A.
-  it(
-    "INT-4: every agents operation called as another owner answers exactly as for a missing agent or decision, leaks nothing of the owner's data and changes none of the owner's rows",
-    async () => {
-      // Given: owner A has a root awaiting confirmation of create_incident_note (history with a tool call)
-      // and a completed child the root started first; owner B is another user
-      const ownerA = await newUser();
-      const ownerB = await newUser();
-      const library = createLibraryDouble();
-      library.add(testRecord('owned-child'));
-      const fixture = createFixtureFiles();
-      const model = createScriptedModel();
-      model.script(
-        { task: 'Task of owner A' },
-        [
-          {
-            calls: [
-              startAgent({
-                agent: 'owned-child',
-                description: 'child of A',
-                prompt: 'Child task of owner A',
-              }),
-            ],
-          },
-          { calls: [{ tool: CREATE_INCIDENT_NOTE, args: INCIDENT_NOTE }] },
-        ],
-        { thereafter: { text: 'root of A goes on' } },
-      );
-      model.script({ task: 'Child task of owner A' }, [
-        { text: 'report of the child of A' },
-      ]);
-      const harness = await createAgentsHarness({
-        model,
-        fixture,
-        access: { [ownerA]: [BACKOFFICE_SERVER] },
-        library,
-        root: testRecord('owned-root', {
-          tools: ['start_agent'],
-          servers: [BACKOFFICE_SERVER],
-        }),
-      });
-      try {
-        const { agentId: rootId } = await harness.sessions.start({
-          ownerId: ownerA,
-          prompt: 'Task of owner A',
-          description: 'root of A',
-        });
-        await waitFor(
-          () => harness.sessions.get(rootId, ownerA),
-          (view) => view.status === 'awaiting_confirmation',
-          'the confirmation request of A',
-        );
-        const childId = await startedChild(harness, rootId);
-        await waitForTaskStatus(harness, childId, ownerA, 'completed');
-        const [request] = (
-          await harness.sessions.confirmations(rootId, ownerA)
-        ).filter((c) => c.status === 'open');
-        if (request === undefined)
-          throw new Error('A has no confirmation request');
-        // deep-agents task-list UC-2, AC-13.2, AC-17.1 (isolation): three tasks of A's chat, as `task_create` and
-        // `task_update` would leave them
-        await harness.db.insert(conversationTasks).values([
-          {
-            conversationId: rootId,
-            number: 1,
-            subject: 'task one of A',
-            description: 'd1',
-            progressLabel: 'doing one',
-            status: 'in_progress',
-          },
-          {
-            conversationId: rootId,
-            number: 2,
-            subject: 'task two of A',
-            description: 'd2',
-          },
-          {
-            conversationId: rootId,
-            number: 3,
-            subject: 'task three of A',
-            description: 'd3',
-          },
-        ]);
-        const before = await treeRowVersionsOf(harness.db, [rootId, childId]);
-
-        // When: B calls every operation on A's agent, tree or decision, and on an id that exists for nobody
-        const { sessions } = harness;
-        const rows: {
-          name: string;
-          foreignId: string;
-          call: (id: string) => Promise<unknown>;
-        }[] = [
-          {
-            name: 'get',
-            foreignId: childId,
-            call: (id) => sessions.get(id, ownerB),
-          },
-          {
-            name: 'list',
-            foreignId: rootId,
-            call: (id) => sessions.list(id, ownerB),
-          },
-          {
-            name: 'history',
-            foreignId: rootId,
-            call: (id) =>
-              sessions.history({ agentId: id, ownerId: ownerB, limit: 500 }),
-          },
-          {
-            name: 'send',
-            foreignId: childId,
-            call: (id) =>
-              sessions.send({ agentId: id, ownerId: ownerB, text: 'hello' }),
-          },
-          {
-            name: 'interrupt',
-            foreignId: rootId,
-            call: (id) => sessions.interrupt({ agentId: id, ownerId: ownerB }),
-          },
-          {
-            name: 'stop',
-            foreignId: rootId,
-            call: (id) => sessions.stop({ agentId: id, ownerId: ownerB }),
-          },
-          {
-            name: 'restart',
-            foreignId: childId,
-            call: (id) => sessions.restart({ agentId: id, ownerId: ownerB }),
-          },
-          {
-            name: 'confirmations',
-            foreignId: rootId,
-            call: (id) => sessions.confirmations(id, ownerB),
-          },
-          {
-            name: 'taskList',
-            foreignId: rootId,
-            call: (id) => sessions.taskList(id, ownerB),
-          },
-          {
-            name: 'resolveConfirmation approve',
-            foreignId: request.decisionId,
-            call: (id) =>
-              sessions.resolveConfirmation({
-                decisionId: id,
-                ownerId: ownerB,
-                approve: true,
-              }),
-          },
-          {
-            name: 'resolveConfirmation reject',
-            foreignId: request.decisionId,
-            call: (id) =>
-              sessions.resolveConfirmation({
-                decisionId: id,
-                ownerId: ownerB,
-                approve: false,
-              }),
-          },
-          {
-            name: 'resolveConfirmation with edited arguments',
-            foreignId: request.decisionId,
-            call: (id) =>
-              sessions.resolveConfirmation({
-                decisionId: id,
-                ownerId: ownerB,
-                approve: true,
-                args: INCIDENT_NOTE,
-              }),
-          },
-        ];
-        const foreign: string[] = [];
-        const missing: string[] = [];
-        for (const row of rows) {
-          foreign.push(
-            `${row.name}: ${await answerOf(row.call(row.foreignId), row.foreignId)}`,
-          );
-          const missingId = randomUUID();
-          missing.push(
-            `${row.name}: ${await answerOf(row.call(missingId), missingId)}`,
-          );
-        }
-
-        // Then: each answer to B is the answer for a missing id, with the code of a missing agent or decision
-        expect(foreign).toEqual(missing);
-        expect(foreign).toEqual([
-          'get: AgentsError AGENT_NOT_FOUND Task <id> not found',
-          'list: AgentsError AGENT_NOT_FOUND Agent <id> not found',
-          'history: AgentsError AGENT_NOT_FOUND Task <id> not found',
-          'send: AgentsError AGENT_NOT_FOUND Task <id> not found',
-          'interrupt: AgentsError AGENT_NOT_FOUND Task <id> not found',
-          'stop: AgentsError AGENT_NOT_FOUND Task <id> not found',
-          'restart: AgentsError AGENT_NOT_FOUND Task <id> not found',
-          'confirmations: AgentsError AGENT_NOT_FOUND Agent <id> not found',
-          'taskList: AgentsError AGENT_NOT_FOUND Task <id> not found',
-          'resolveConfirmation approve: RuntimeError TASK_NOT_FOUND Task <id> not found',
-          'resolveConfirmation reject: RuntimeError TASK_NOT_FOUND Task <id> not found',
-          'resolveConfirmation with edited arguments: RuntimeError TASK_NOT_FOUND Task <id> not found',
-        ]);
-
-        // Then: none of A's rows changed, and A's confirmation is still open
-        expect(await treeRowVersionsOf(harness.db, [rootId, childId])).toEqual(
-          before,
-        );
-        expect(
-          (await harness.sessions.confirmations(rootId, ownerA))
-            .filter((c) => c.status === 'open')
-            .map((open) => open.decisionId),
-        ).toEqual([request.decisionId]);
-
-        // When: A approves it
-        expect(
-          await harness.sessions.resolveConfirmation({
-            decisionId: request.decisionId,
-            ownerId: ownerA,
-            approve: true,
-          }),
-        ).toEqual({ outcome: 'resolved' });
-        await waitFor(
-          () => toolCallRowsOf(harness.db, rootId),
-          (calls) => calls.every((call) => call.outcome !== null),
-          'the note call of A to finish',
-        );
-
-        // Then: the action reached the server once, and A's tree reads in full for A
-        expect(
-          fixtureCallsOf(fixture.callLog, {
-            tool: 'create_incident_note',
-            args: INCIDENT_NOTE,
-          }),
-        ).toHaveLength(1);
-        expect(
-          (await toolCallRowsOf(harness.db, rootId)).map(
-            (call) => `${call.tool} ${call.outcome}`,
-          ),
-        ).toEqual(['start_agent success', 'create_incident_note success']);
-        expect(
-          new Set(
-            (await harness.sessions.list(rootId, ownerA)).map(
-              (view) => view.agentId,
-            ),
-          ),
-        ).toEqual(new Set([rootId, childId]));
-        expect(historyLines(await historyOf(harness, childId, ownerA))).toEqual(
-          [
-            'task: Child task of owner A',
-            'model_answer: report of the child of A []',
-          ],
-        );
-        // Then: A reads the chat's list on the root, and the child, a session of its own, sees none of it
-        const taskLines = async (agentId: string) =>
-          (await harness.sessions.taskList(agentId, ownerA)).tasks.map(
-            (task) =>
-              `${task.id} ${task.status} ${task.subject} ${task.progressLabel ?? '-'}`,
-          );
-        expect(await taskLines(rootId)).toEqual([
-          '1 in_progress task one of A doing one',
-          '2 pending task two of A -',
-          '3 pending task three of A -',
-        ]);
-        expect(await taskLines(childId)).toEqual([]);
       } finally {
         await harness.close();
       }

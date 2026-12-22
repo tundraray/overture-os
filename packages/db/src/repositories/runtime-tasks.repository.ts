@@ -342,9 +342,10 @@ export class RuntimeTasksRepository {
   }
 
   /**
-   * `pg_notify` of `data` as JSON on `channel` in the open transaction: listeners get it when the
-   * transaction commits, and Postgres folds equal notifications of one transaction into one. The one
-   * sender of both live channels, `runtime_tree` and `conversation_change`.
+   * `pg_notify` of `data` as JSON on `channel`. In an open transaction listeners get it when the
+   * transaction commits, and Postgres folds equal notifications of one transaction into one; outside one
+   * it goes at once. The one sender of the live channels: `runtime_tree`, `conversation_change` and
+   * `agent_text_delta`.
    */
   async notify(channel: string, data: object): Promise<void> {
     const payload = JSON.stringify(data);
