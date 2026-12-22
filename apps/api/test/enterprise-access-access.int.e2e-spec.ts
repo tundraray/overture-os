@@ -173,17 +173,17 @@ const PRICES_3_15: ModelPrices = {
   },
 };
 /**
- * Usage of a helper call (titles, starting a background agent) that costs next to nothing: one input token. Zero input
- * tokens would be an answer without a count, which the model client records as an estimate of the whole request (DC-11).
+ * Usage of a helper call (titles, starting a background agent) that costs next to nothing: one token each way. A zero
+ * would be a missing count, which the model client fills with an estimate.
  */
-const ZERO_TOKENS = { inputTokens: 1, outputTokens: 0 } as const;
+const HELPER_USAGE = { inputTokens: 1, outputTokens: 1 } as const;
 /** The most a helper call costs at 1 / 5 USD per million: a call above it is a paid one. */
 const HELPER_CALL_USD = 0.00001;
 /** 1000 input and 100 output tokens: 0,0015 USD at 1 / 5, 0,003 USD at 2 / 10. */
 const SMALL_CALL = { inputTokens: 1_000, outputTokens: 100 } as const;
 /** The call INT-3 holds in flight: 10 000 input and 1 000 output tokens = 0,015 USD at 1 / 5. */
 const HELD_CALL = { inputTokens: 10_000, outputTokens: 1_000 } as const;
-/** The title every conversation gets (the text script of `beforeAll`); a model call of the user at zero tokens. */
+/** The title every conversation gets (the text script of `beforeAll`); a model call of the user at the helper usage. */
 const TITLE = 'Access title';
 
 /** The run's servers (registered by `createTestApp` at the fixture's shared-token paths). */
@@ -553,7 +553,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       captureLog: true,
       mcpServers: ['logs', 'backoffice', 'tracker'],
     });
-    titles = harness.model.completeText({ text: TITLE, usage: ZERO_TOKENS });
+    titles = harness.model.completeText({ text: TITLE, usage: HELPER_USAGE });
     admin = await seedSuperAdmin(
       harness.app,
       `e2e-access-admin-${randomUUID().slice(0, 8)}`,
@@ -1587,14 +1587,17 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const bHeld = createLatch();
       const anyaOnB = await agentOn(modelB, anya);
       harness.model.script({ task: otherTask }, [
-        { calls: [startAgent('agent on B', onB, anyaOnB)], usage: ZERO_TOKENS },
-        { text: 'the agent on B works', usage: ZERO_TOKENS },
+        {
+          calls: [startAgent('agent on B', onB, anyaOnB)],
+          usage: HELPER_USAGE,
+        },
+        { text: 'the agent on B works', usage: HELPER_USAGE },
       ]);
       // The held answer asks a tool, so the agent on `B` makes one more model call, after `A` is exhausted
       const bScript = harness.model.script({ task: onB }, [
         {
           calls: [{ tool: 'list_agents', args: {} }],
-          usage: ZERO_TOKENS,
+          usage: HELPER_USAGE,
           latch: bHeld,
         },
         { text: 'B is done', usage: SMALL_CALL },
@@ -1616,7 +1619,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       harness.model.script({ task: mainTask }, [
         {
           calls: [startAgent('background on A', backgroundTask)],
-          usage: ZERO_TOKENS,
+          usage: HELPER_USAGE,
         },
         { text: 'the main answer', usage: HELD_CALL, latch: mainHeld },
       ]);
@@ -1683,7 +1686,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       expect(bScript.calls).toHaveLength(2);
       expect(harness.model.calls.length).toBe(callsInFlight + 1);
       expect(await spendOf(harness.pool, anya.id, modelB)).toEqual([
-        0.000003, 0.0045,
+        0.000018, 0.0045,
       ]);
       expect(await paidCalls()).toEqual([0.015, 0.015]);
       expect(await deniedAudit('model', { anya })).toEqual([
@@ -1697,15 +1700,15 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         MyModelsSchema,
       );
       expect(quotaRefusals(anya.id)).toEqual([
-        { spentUsd: 0.040005, quotaUsd: 0.04, month },
-        { spentUsd: 0.040005, quotaUsd: 0.04, month },
-        { spentUsd: 0.040005, quotaUsd: 0.04, month },
+        { spentUsd: 0.04003, quotaUsd: 0.04, month },
+        { spentUsd: 0.04003, quotaUsd: 0.04, month },
+        { spentUsd: 0.04003, quotaUsd: 0.04, month },
       ]);
       expect(await myModels(anya)).toEqual([
         {
           model: MODEL_A,
           name: MODEL_A,
-          spentUsd: 0.040005,
+          spentUsd: 0.04003,
           quotaUsd: 0.04,
           remainingUsd: 0,
           exhausted: true,
@@ -1715,9 +1718,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         {
           model: modelB,
           name: modelB,
-          spentUsd: 0.004503,
+          spentUsd: 0.004518,
           quotaUsd: 1,
-          remainingUsd: 0.995497,
+          remainingUsd: 0.995482,
           exhausted: false,
           ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
@@ -1728,7 +1731,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       // No Cyrillic in the text: the title of a Cyrillic first message must be Cyrillic, and the title script answers in Latin
       const borisTask = "INT-3 step 4: Boris's own question";
       harness.model.script({ task: borisTask }, [
-        { text: 'Boris is answered', usage: ZERO_TOKENS },
+        { text: 'Boris is answered', usage: HELPER_USAGE },
       ]);
       const borisThread = await startConversation(borisApi, borisTask);
       await untilIdle(
@@ -1742,9 +1745,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         {
           model: MODEL_A,
           name: MODEL_A,
-          spentUsd: 0.000002,
+          spentUsd: 0.000012,
           quotaUsd: 0.01,
-          remainingUsd: 0.009998,
+          remainingUsd: 0.009988,
           exhausted: false,
           ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
@@ -1781,7 +1784,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       expect((await myModels(anya))[0]).toEqual({
         model: MODEL_A,
         name: MODEL_A,
-        spentUsd: 0.040005,
+        spentUsd: 0.04003,
         quotaUsd: 0.04,
         remainingUsd: 0,
         exhausted: true,
@@ -1831,9 +1834,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         {
           model: MODEL_A,
           name: MODEL_A,
-          spentUsd: 0.041505,
+          spentUsd: 0.04153,
           quotaUsd: 1.01,
-          remainingUsd: 0.968495,
+          remainingUsd: 0.96847,
           exhausted: false,
           ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
@@ -1841,9 +1844,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         {
           model: modelB,
           name: modelB,
-          spentUsd: 0.004503,
+          spentUsd: 0.004518,
           quotaUsd: 1,
-          remainingUsd: 0.995497,
+          remainingUsd: 0.995482,
           exhausted: false,
           ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
