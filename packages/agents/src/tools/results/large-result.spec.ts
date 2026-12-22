@@ -74,7 +74,7 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
         '[13 characters left out]',
         'third line',
         '[end of preview]',
-        'Read the rest with read_tool_result (callId "call-7", offset = first line, from 1) or search it with search_tool_result (callId, pattern); in run_code: readResult("call-7").',
+        'Read the rest with read_tool_result (callId "call-7", offset = first line, from 1) or search it with search_tool_result (callId, pattern); if you have run_code, a script reads it with readResult("call-7").',
         'For a summary or an analysis, read the whole content in sequential parts; if you did not, say which part you read.',
       ].join('\n'),
     );

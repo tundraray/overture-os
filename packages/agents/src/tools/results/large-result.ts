@@ -98,7 +98,7 @@ function wrapperText(
     `[${text.length - head.length - tail.length} characters left out]`,
     tail,
     '[end of preview]',
-    `Read the rest with read_tool_result (callId "${callId}", offset = first line, from 1) or search it with search_tool_result (callId, pattern); in run_code: readResult("${callId}").`,
+    `Read the rest with read_tool_result (callId "${callId}", offset = first line, from 1) or search it with search_tool_result (callId, pattern); if you have run_code, a script reads it with readResult("${callId}").`,
     'For a summary or an analysis, read the whole content in sequential parts; if you did not, say which part you read.',
   ].join('\n');
 }
