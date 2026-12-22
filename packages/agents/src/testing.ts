@@ -36,7 +36,6 @@ import {
 import type { CallUsage } from '@overture-os/runtime';
 
 import { COMPACTION_REQUEST } from './agent/step/compaction-step';
-import { STATE_HEADING } from './agent/step/state-message';
 import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
@@ -64,7 +63,6 @@ import type {
   AgentTurnGeneration,
   AgentTurnMessage,
   AgentTurnModelClient,
-  SentTurnMessage,
   StreamTurnOptions,
 } from './model/mastra-turn';
 
@@ -220,13 +218,13 @@ export interface RecordedModelCall {
   readonly reasoning: ReasoningLevel;
   /** The system text exactly as the provider would get it: the definition's prompt, the memory block, the standing rules. */
   readonly instructions: string;
-  /**
-   * The session's messages exactly as the provider would get them, without the state message that ends a model
-   * step's call (`state`): the scripts and the expectations read the history.
-   */
+  /** The history of the session exactly as the provider would get it. */
   readonly messages: readonly AgentTurnMessage[];
-  /** The state message the call ends with (context-compaction KD-6); `null` — the call has none. */
-  readonly state: string | null;
+  /**
+   * The message sent after the history for this call only: the state message of a model step, the request of a
+   * compaction; `null` — the call has none.
+   */
+  readonly temporaryMessage: string | null;
   /** Names of the tools offered to the model. */
   readonly toolNames: readonly string[];
   /** The description of each offered tool, by name, exactly as the provider would get it. */
@@ -481,21 +479,19 @@ export function createScriptedModel(): ScriptedModel {
   const turnClient: AgentTurnModelClient = {
     async streamTurn(call, options): Promise<AgentTurnGeneration> {
       if (call.purpose === 'complete_text') return answerText(call, options);
-      const { messages, stateMessage } = withoutStateMessage(call.messages);
-      const historyCall = { ...call, messages };
-      const report = reportReply(historyCall);
+      const report = reportReply(call);
       if (report !== undefined) {
         if (report.text !== '') options.onText(report.text);
         return report;
       }
-      const state = scriptOf(historyCall);
+      const state = scriptOf(call);
       const recorded: RecordedModelCall = {
         agentName: call.agentName,
         model: call.model,
         reasoning: call.reasoning,
         instructions: call.instructions,
-        messages,
-        state: stateMessage,
+        messages: call.messages,
+        temporaryMessage: call.temporaryMessage ?? null,
         toolNames: call.tools.map((tool) => tool.name),
         toolDescriptions: Object.fromEntries(
           call.tools.map((tool) => [tool.name, tool.description]),
@@ -517,7 +513,7 @@ export function createScriptedModel(): ScriptedModel {
         );
       }
       const answer =
-        typeof reply === 'function' ? reply(messages, recorded) : reply;
+        typeof reply === 'function' ? reply(call.messages, recorded) : reply;
       if (isModelError(answer)) {
         await answer.latch?.pass(options.signal);
         throw providerError(
@@ -678,26 +674,6 @@ export function userText(
   return content
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
     .join('');
-}
-
-/**
- * A call's messages without the state message a model step's call ends with (context-compaction KD-6), and that
- * message's text; `null` — the call has none (a compaction call, or all three lists empty).
- */
-export function withoutStateMessage<
-  M extends AgentTurnMessage | SentTurnMessage,
->(
-  messages: readonly M[],
-): {
-  readonly messages: readonly M[];
-  readonly stateMessage: string | null;
-} {
-  const last: AgentTurnMessage | SentTurnMessage | undefined = messages.at(-1);
-  if (last?.role !== 'user') return { messages, stateMessage: null };
-  const text = userText(last.content);
-  return text.startsWith(STATE_HEADING)
-    ? { messages: messages.slice(0, -1), stateMessage: text }
-    : { messages, stateMessage: null };
 }
 
 /** The text of a user message as the user wrote it: `userText` without the sent line the model reads before it. */

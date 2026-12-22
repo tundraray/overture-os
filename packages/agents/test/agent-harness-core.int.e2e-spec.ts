@@ -662,7 +662,11 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
         expect(inputLines(compactor.calls[1]?.messages ?? [])).toEqual([
           'user: Compact me',
           'assistant: first answer []',
-          `user: ${COMPACTION_REQUEST}`,
+        ]);
+        expect(compactor.calls.map((call) => call.temporaryMessage)).toEqual([
+          null,
+          COMPACTION_REQUEST,
+          null,
         ]);
         expect(inputLines(compactor.calls[2]?.messages ?? [])).toEqual([
           'user: Compact me',

@@ -7,6 +7,7 @@ import { CreateRecordBodySchema } from '@overture-os/contracts';
 import { z } from 'zod';
 import {
   type AgentToolDefinition,
+  type AgentTurnCall,
   type AgentTurnGeneration,
   createMastraTurnClient,
 } from './mastra-turn';
@@ -199,6 +200,7 @@ interface ProbeRun {
   readonly bodies: {
     stream?: boolean;
     tools: { name: string; input_schema: unknown }[];
+    messages: { role: string; content: Record<string, unknown>[] }[];
   }[];
   /** Raw request bodies, for the wire flag. */
   readonly rawBodies: string[];
@@ -216,6 +218,9 @@ afterEach(() => {
 function runTurn(
   tools: readonly AgentToolDefinition[],
   answer: () => Response = () => streamedAnswer(),
+  conversation: Pick<AgentTurnCall, 'messages' | 'temporaryMessage'> = {
+    messages: [{ role: 'user', content: 'Find the errors.' }],
+  },
 ): ProbeRun {
   const rawBodies: string[] = [];
   const urls: string[] = [];
@@ -239,7 +244,7 @@ function runTurn(
         enabled: true,
       },
       instructions: 'You are a probe.',
-      messages: [{ role: 'user', content: 'Find the errors.' }],
+      ...conversation,
       tools,
       maxOutputTokens: 100,
       reasoning: 'off',
@@ -382,4 +387,55 @@ describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
       required: ['agentId', 'name'],
     });
   });
+});
+
+// A mark on the temporary message would never be found again: the next request has other content in its place, and the
+// provider would write the whole history to its cache on every step.
+describe('createMastraTurnClient caches the history, not the temporary message after it', () => {
+  const question = { role: 'user', content: 'Find the errors.' } as const;
+  const search = {
+    toolCallId: 'toolu_1',
+    toolName: SEARCH_LOGS.name,
+  };
+
+  it.each<[string, AgentTurnCall['messages'], string[]]>([
+    ['a user message', [question], ['text: Find the errors.']],
+    [
+      'tool results',
+      [
+        question,
+        {
+          role: 'assistant',
+          content: '',
+          toolCalls: [{ ...search, args: { query: 'errors' } }],
+        },
+        { role: 'tool', results: [{ ...search, output: 'two errors' }] },
+      ],
+      ['tool_use', 'tool_result'],
+    ],
+  ])(
+    'a history that ends with %s carries the mark at its end',
+    async (_, messages, marked) => {
+      const run = runTurn([SEARCH_LOGS], () => streamedAnswer(null), {
+        messages,
+        temporaryMessage: 'Your current state.',
+      });
+      await run.result;
+
+      const blocks = (run.bodies[0]?.messages ?? []).flatMap(
+        (message) => message.content,
+      );
+      expect(blocks.at(-1)).toEqual({
+        type: 'text',
+        text: 'Your current state.',
+      });
+      expect(
+        blocks
+          .filter((block) => block.cache_control !== undefined)
+          .map((block) =>
+            block.type === 'text' ? `text: ${String(block.text)}` : block.type,
+          ),
+      ).toEqual(marked);
+    },
+  );
 });

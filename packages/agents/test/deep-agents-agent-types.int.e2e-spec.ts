@@ -262,23 +262,20 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         expect(reports).toEqual(['completed all done']);
 
         // Then (row B): the summary holds no list (context-compaction KD-6); the first call after it ends with the
-        // state message holding the list as it stands, the compaction call has none, and no system text holds a list
+        // state message holding the list as it stands, the compaction call with its request, and no system text holds a list
         const taskList = [
           'Your task list (task_list), by number:',
           '1. [in_progress] Collect logs',
           '2. [pending] Match with orders',
           '3. [pending] Write the finding',
         ].join('\n');
-        expect(inputLines(deepAgent.calls[2]?.messages ?? []).at(-1)).toBe(
-          `user: ${COMPACTION_REQUEST}`,
-        );
-        expect(deepAgent.calls[2]?.state).toBeNull();
+        expect(deepAgent.calls[2]?.temporaryMessage).toBe(COMPACTION_REQUEST);
         const afterCompaction = inputLines(
           deepAgent.calls[3]?.messages ?? [],
         ).join('\n');
         expect(afterCompaction).toContain(TASK_WORK_SUMMARY);
         expect(afterCompaction).not.toContain('Your task list');
-        expect(deepAgent.calls[3]?.state).toContain(taskList);
+        expect(deepAgent.calls[3]?.temporaryMessage).toContain(taskList);
         expect(
           deepAgent.calls.filter((call) =>
             call.instructions.includes('Your task list'),

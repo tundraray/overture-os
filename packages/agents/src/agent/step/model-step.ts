@@ -224,8 +224,8 @@ export async function runModelStep(
     tools: step.offered,
     marks,
   });
-  // The tasks, files and descendants, read anew for every call and sent last, never written to the history
-  // (context-compaction KD-6): at the end of the request a change does not reset the provider's cache.
+  // The tasks, files and descendants, read anew for every call and never written to the history: sent after it as
+  // the call's temporary message, so a change does not reset the provider's cache of the history.
   const state = await readStateMessage(agent, ctx);
   const result = await callUnlessAborted(ctx, () =>
     agent.callModel({
@@ -241,10 +241,10 @@ export async function runModelStep(
         memory,
         turn: context.block,
       }),
-      messages: [
-        ...providerMessagesOf(view, shown, { timeZone: context.timeZone }),
-        ...(state === null ? [] : [{ role: 'user' as const, content: state }]),
-      ],
+      messages: providerMessagesOf(view, shown, {
+        timeZone: context.timeZone,
+      }),
+      temporaryMessage: state ?? undefined,
       tools: shownTools,
       streamsText: true,
       signal: ctx.signal,

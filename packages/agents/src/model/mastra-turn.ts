@@ -140,7 +140,10 @@ export interface AgentTurnCall {
    */
   readonly connection: ProviderConnection;
   readonly instructions: string;
+  /** The history of the session: the next request starts with the same messages, so the provider caches up to its end. */
   readonly messages: readonly SentTurnMessage[];
+  /** A user message of this request only, sent after the history and outside the cache; absent — the call has none. */
+  readonly temporaryMessage?: string;
   readonly tools: readonly AgentToolDefinition[];
   readonly maxOutputTokens: number;
   /**
@@ -304,19 +307,26 @@ function withCacheMark(
 }
 
 /**
- * The session messages of a turn. With the adapter's cache mark it ends at the last one, so the provider
- * caches the session so far; without one (the provider caches the request's start itself) none is marked.
+ * The messages of a turn: the history, then the temporary message. The adapter's cache mark stands on the last
+ * message of the history, so the next request finds the cached history whatever its temporary message says; without
+ * a mark (the provider caches the request's start itself) none is marked.
  */
 function turnMessages(
-  messages: readonly SentTurnMessage[],
+  {
+    messages,
+    temporaryMessage,
+  }: Pick<AgentTurnCall, 'messages' | 'temporaryMessage'>,
   cacheMark: ProviderOptions | null,
 ) {
-  return messages.map((message, index) => {
+  const history = messages.map((message, index) => {
     const sent = turnMessage(message);
     return cacheMark !== null && index === messages.length - 1
       ? withCacheMark(sent, cacheMark)
       : sent;
   });
+  return temporaryMessage === undefined
+    ? history
+    : [...history, turnMessage({ role: 'user', content: temporaryMessage })];
 }
 
 /** The model name of a catalog id: the part after the first slash (the provider is the part before). */
@@ -477,21 +487,18 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         errorProcessorDefaults: false,
       });
       agent.__setLogger(noopLogger);
-      const output = await agent.stream(
-        turnMessages(call.messages, adapter.cacheMark),
-        {
-          maxSteps: 1,
-          modelSettings: {
-            maxOutputTokens: call.maxOutputTokens,
-            ...(call.reasoning === 'off' ? {} : { reasoning: call.reasoning }),
-          },
-          // The kind's options of a call with a level (model-catalogue KD-2); a call without one sends none.
-          ...(call.reasoning === 'off' || adapter.reasoningOptions === null
-            ? {}
-            : { providerOptions: adapter.reasoningOptions }),
-          abortSignal: signal,
+      const output = await agent.stream(turnMessages(call, adapter.cacheMark), {
+        maxSteps: 1,
+        modelSettings: {
+          maxOutputTokens: call.maxOutputTokens,
+          ...(call.reasoning === 'off' ? {} : { reasoning: call.reasoning }),
         },
-      );
+        // The kind's options of a call with a level (model-catalogue KD-2); a call without one sends none.
+        ...(call.reasoning === 'off' || adapter.reasoningOptions === null
+          ? {}
+          : { providerOptions: adapter.reasoningOptions }),
+        abortSignal: signal,
+      });
       const streamed = await readParts(output.fullStream, {
         onText,
         onReasoning,

@@ -42,7 +42,6 @@ import {
   type ScriptedReply,
   type ScriptedToolCall,
   typedText,
-  withoutStateMessage,
 } from '@overture-os/agents/testing';
 import {
   type AgentNode,
@@ -126,8 +125,7 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
     async streamTurn(call, options) {
       if (call.purpose === 'complete_text')
         return scripted.turnClient.streamTurn(call, options);
-      // The state message a model step's call ends with is not the message the call answers (context-compaction KD-6).
-      const lastUser = [...withoutStateMessage(call.messages).messages]
+      const lastUser = [...call.messages]
         .reverse()
         .find((message) => message.role === 'user');
       calls.push({

@@ -79,7 +79,6 @@ import {
   type ScriptedReply,
   type ScriptedToolCall,
   typedText,
-  withoutStateMessage,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -159,8 +158,7 @@ interface ModelCall {
 }
 
 function modelCallOf(call: TurnCall): ModelCall {
-  // The state message a model step's call ends with is not the message the call answers (context-compaction KD-6).
-  const lastUser = [...withoutStateMessage(call.messages).messages]
+  const lastUser = [...call.messages]
     .reverse()
     .find((message) => message.role === 'user');
   return {

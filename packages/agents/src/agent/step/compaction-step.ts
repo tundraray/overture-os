@@ -232,19 +232,17 @@ export async function runCompactionStep(
         memory,
         turn: context.block,
       }),
-      messages: [
-        ...providerMessagesOf(
-          { ...view, entries: coveredEntries(view.entries, tail.throughSeq) },
-          coveredEntries(shown, tail.throughSeq),
-          {
-            timeZone: context.timeZone,
-            ...(previewChars === undefined
-              ? {}
-              : { toolResultPreviewChars: previewChars }),
-          },
-        ),
-        { role: 'user', content: COMPACTION_REQUEST },
-      ],
+      messages: providerMessagesOf(
+        { ...view, entries: coveredEntries(view.entries, tail.throughSeq) },
+        coveredEntries(shown, tail.throughSeq),
+        {
+          timeZone: context.timeZone,
+          ...(previewChars === undefined
+            ? {}
+            : { toolResultPreviewChars: previewChars }),
+        },
+      ),
+      temporaryMessage: COMPACTION_REQUEST,
       tools: sessionTools,
       // The summary is not an answer the user reads: its parts do not go to the hook.
       streamsText: false,

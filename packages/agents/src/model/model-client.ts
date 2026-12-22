@@ -149,7 +149,10 @@ export interface ModelCallRequest {
   readonly reasoning: ReasoningLevel;
   /** The definition's prompt; the data preamble and the code rule are appended here. */
   readonly instructions: string;
+  /** The history of the session. */
   readonly messages: readonly AgentTurnMessage[];
+  /** A user message of this call only, sent after the history (`AgentTurnCall.temporaryMessage`). */
+  readonly temporaryMessage?: string;
   readonly tools: readonly AgentToolDefinition[];
   /** Whether the text parts go to `onTextDelta`: an answer of the agent does, a compaction summary does not. */
   readonly streamsText: boolean;
@@ -363,8 +366,8 @@ type Generated =
   | ModelError;
 
 /**
- * The bytes of a request: the instructions, the messages and the tools with the JSON Schemas of the
- * MCP ones. A built-in tool's zod schema is not serialized, so it counts by its name and description.
+ * The bytes of a request: the instructions, the messages (the temporary one included) and the tools with
+ * the JSON Schemas of the MCP ones. A built-in tool's zod schema is not serialized, so it counts by its name and description.
  */
 function requestBytes(call: AgentTurnCall): number {
   const tools = call.tools.map(({ name, description, inputSchema }) => [
@@ -389,6 +392,7 @@ function requestBytes(call: AgentTurnCall): number {
   return (
     utf8Bytes(call.instructions) +
     utf8Bytes(JSON.stringify([messages, tools])) +
+    utf8Bytes(call.temporaryMessage ?? '') +
     fileBytes
   );
 }
@@ -653,6 +657,7 @@ export class ModelClient {
           connection: connected.connection,
           instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
           messages,
+          temporaryMessage: request.temporaryMessage,
           tools: request.tools,
           maxOutputTokens,
           reasoning,
