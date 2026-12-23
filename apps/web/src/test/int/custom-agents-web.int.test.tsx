@@ -19,7 +19,7 @@
 //   built to pass the schemas of `packages/contracts`; `createTestLiveSource()` for the `/api/events` frames.
 // Mock boundary: network (MSW), next/navigation, the event source of LiveStore, the clipboard, and `@/lib/logger` (the Sentry/console
 //   boundary). Real: shell route parsing, `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` and the other shell stores,
-//   `libraryApi`, `systemLibraryApi`, `apiRequest` with its handlers, `useResource`, `toFeed`, `useFeedRuntime`, `RecordEditor`,
+//   `libraryApi`, `systemLibraryApi`, `apiRequest` with its handlers, `useResource`, `to-feed`, `useFeedRuntime`, `RecordEditor`,
 //   `useRecordForm`, the cards, toast and announcer. Do NOT mock any of them.
 //
 // Server-side proofs are NOT repeated here: that an invisible record answers like a missing one, who may change what, the version check on
@@ -688,7 +688,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   // Catches: a label that takes author, version or name from the live record instead of `origin`; an absent record rendered as a broken
   //   link or as a «changed» line; a refused restart that opens a new agent anyway.
   // @category: core-functionality
-  // @dependency: toFeed, FeedStore, libraryIndex, AgentTree, DecisionCard, AgentMeta, AgentHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
+  // @dependency: to-feed, FeedStore, libraryIndex, AgentTree, DecisionCard, AgentMeta, AgentHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
   // @complexity: high
   it('INT-3: record labels take name, author and version from the origin and the audience from the live data, and a changed record offers a restart on the new version', async () => {
     const user = userEvent.setup();

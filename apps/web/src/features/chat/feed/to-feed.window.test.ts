@@ -1,4 +1,4 @@
-// live-feed / web - toFeed over a window that does not start at the first entry (pure function, no React).
+// live-feed / web - the feed build over a window that does not start at the first entry (pure function, no React).
 // Design Doc: docs/features/live-feed/design-web.md (KD-3).
 // PRD: docs/features/live-feed/prd.md (AC-07.2).
 // Generated: 2026-11-28 | Part: web | Test type: Unit (provenAt: unit)
@@ -7,15 +7,10 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { feedMessages } from '@/test/feed-messages';
 import { conversationView, historyEntry } from '@/test/fixtures';
 
-import {
-  feedViewOf,
-  lacksTask,
-  newDividerSeq,
-  toFeed,
-  windowStartOf,
-} from './to-feed';
+import { feedViewOf, lacksTask, newDividerSeq, windowStartOf } from './to-feed';
 
 // A window of a long conversation: an answer, the user's own message, an answer; no task entry.
 const entries = [
@@ -24,7 +19,7 @@ const entries = [
   historyEntry({ kind: 'model_answer', seq: 52 }),
 ];
 
-describe('toFeed - partial history window (KD-3)', () => {
+describe('the feed build - partial history window', () => {
   // AC: AC-07.2 "given more unread than fits, then the feed stands on the last entries, and the divider is found in the earlier entries."
   // Catches: a divider on the first reply of the window while the first unread lies above it; the first message text
   //   shown as the refusal text of a send in a long conversation.
@@ -58,7 +53,7 @@ describe('toFeed - partial history window (KD-3)', () => {
         seenThroughSeq: row.seenThroughSeq,
       }),
     );
-    const messages = toFeed(view, null, [], new Map());
+    const messages = feedMessages(view);
 
     expect(lacksTask(view)).toBe(row.lacksTask);
     expect(messages.map((message) => message.id)).toEqual([

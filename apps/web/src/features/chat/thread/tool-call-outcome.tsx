@@ -225,7 +225,7 @@ export function toolCallNaming(
   };
 }
 
-/** What a call's outcome is read from: its part as toFeed builds it. */
+/** What a call's outcome is read from: its part as the feed build makes it. */
 type OutcomeSource = Pick<
   ToolCallMessagePart,
   'artifact' | 'toolName' | 'approval'
@@ -234,7 +234,8 @@ type OutcomeSource = Pick<
 /**
  * The outcome of a call: a call that asked the user reads its request from the library's approval gate — waiting while
  * it is pending, «no answer» once cancelled while the call has no outcome of its own — and everything else from the
- * `artifact` toFeed puts on its part. A value the contract does not hold reads as `unknown` and is warned about once.
+ * `artifact` the feed build puts on its part. A value the contract does not hold reads as `unknown` and is warned about
+ * once.
  */
 export function outcomeOf({
   artifact,
