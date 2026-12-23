@@ -132,7 +132,11 @@ export function AgentsStrip({
             key={item.id}
             data-leaving={leaving ? '' : undefined}
             inert={leaving}
-            className={cn(ITEM_CLASS, 'flex items-center gap-2 ps-2')}
+            // Never wider than the strip: the name shortens, so the button is in sight without scrolling.
+            className={cn(
+              ITEM_CLASS,
+              'flex max-w-full items-center gap-2 ps-2',
+            )}
           >
             <ScriptItem script={item} />
           </li>
@@ -217,8 +221,8 @@ function ScriptItem({ script }: { script: RunningScript }) {
   return (
     <>
       <span className="sr-only">{t('script', { name, time })}</span>
-      <span aria-hidden className="flex items-center gap-2">
-        <span className={tone}>
+      <span aria-hidden className="flex min-w-0 items-center gap-2">
+        <span className={cn('shrink-0', tone)}>
           <StatusGlyph Icon={Icon} spinning />
         </span>
         <span
@@ -230,7 +234,7 @@ function ScriptItem({ script }: { script: RunningScript }) {
         >
           {name}
         </span>
-        <span className="text-muted-foreground text-caption tabular-nums">
+        <span className="text-muted-foreground shrink-0 text-caption whitespace-nowrap tabular-nums">
           {time}
         </span>
       </span>
