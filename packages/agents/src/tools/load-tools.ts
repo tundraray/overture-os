@@ -57,7 +57,7 @@ function catalogueLines(deferredTools: readonly SessionTool[]): string[] {
 }
 
 /** The JSON Schema of a tool's arguments: an MCP tool's as its server gave it, a zod schema as the model receives it. */
-function argumentsSchema(tool: SessionTool): unknown {
+export function argumentsSchema(tool: SessionTool): unknown {
   return isMcp(tool)
     ? tool.inputSchema
     : z.toJSONSchema(tool.inputSchema, {

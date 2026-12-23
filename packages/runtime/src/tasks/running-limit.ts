@@ -3,7 +3,7 @@ import type { SettingsRepository } from '@overture-os/db';
 import type { Task } from './task-control';
 
 /**
- * How many tasks of one owner may be `running` at once (turn-context KD-7): `running_agents_settings.perUser`,
+ * How many agents of one owner may be `running` at once (turn-context KD-7): `running_agents_settings.perUser`,
  * read anew each time; `0` — no limit.
  */
 export async function readRunningLimit(
@@ -14,8 +14,8 @@ export async function readRunningLimit(
 }
 
 /**
- * Whether a task waits for a free slot of its owner: it is `queued` and the owner's running tasks fill a limit
- * above zero. The claim's query skips exactly these tasks (`RuntimeTasksRepository.findReady`).
+ * Whether an agent waits for a free slot of its owner: it is `queued` and the owner's running agents fill a limit
+ * above zero. The claim's query skips exactly these agents (`RuntimeTasksRepository.findReady`).
  */
 export function waitsForSlot(
   task: Pick<Task, 'status' | 'ownerId'>,

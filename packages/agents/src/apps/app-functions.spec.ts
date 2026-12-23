@@ -70,7 +70,7 @@ describe('AppFunctions', () => {
       );
       const functions = new AppFunctions(
         readThenWrite(),
-        { codeRun: { timeoutMs: 1000, memoryMb: 64 } } as AgentsConfig,
+        { codeRun: { memoryMb: 64 } } as AgentsConfig,
         { list, create } as unknown as AppStore,
         {} as McpApps,
         () => Promise.resolve(),
@@ -91,6 +91,47 @@ describe('AppFunctions', () => {
       expect(answer).toEqual({ kind: 'value', value: answers });
       expect(list).toHaveBeenCalledTimes(1);
       expect(create).toHaveBeenCalledTimes(written);
+    },
+  );
+
+  // Catches: a function of an open app that gets the catalogue of its viewer's tools.
+  it.each(['run', 'trial'] as const)(
+    'a search of tools is refused in a %s',
+    async (mode) => {
+      const runner: CodeRunner = {
+        run: async (request) => {
+          const answer = await request.onRequest(
+            { op: 'search', id: 1, query: 'issues' },
+            new AbortController().signal,
+          );
+          return {
+            status: 'returned',
+            value: JSON.stringify(answer.kind),
+            output: '',
+          };
+        },
+      };
+      const functions = new AppFunctions(
+        runner,
+        { codeRun: { memoryMb: 64 } } as AgentsConfig,
+        {} as AppStore,
+        {} as McpApps,
+        () => Promise.resolve(),
+        silentLogger(),
+      );
+      const run = {
+        scope: { appId: 'app-1', viewerId: 'user-1' },
+        fn: { name: 'find', description: 'Finds tools', code: '' },
+        input: {},
+        signal: new AbortController().signal,
+      };
+
+      const answer =
+        mode === 'run'
+          ? await functions.run(run)
+          : (await functions.trial(run)).answer;
+
+      expect(answer).toEqual({ kind: 'value', value: 'error' });
     },
   );
 
@@ -139,7 +180,7 @@ describe('AppFunctions', () => {
     };
     const functions = new AppFunctions(
       runner,
-      { codeRun: { timeoutMs: 1000, memoryMb: 64 } } as AgentsConfig,
+      { codeRun: { memoryMb: 64 } } as AgentsConfig,
       {} as AppStore,
       {
         callTool: vi.fn(() => Promise.resolve(answers.shift())),
@@ -164,7 +205,7 @@ describe('AppFunctions', () => {
         kind: 'failed',
         reason: 'timeout',
         text: null,
-        timeoutSeconds: 1,
+        timeoutSeconds: 30,
       },
       toolFailures: [
         {

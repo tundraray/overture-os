@@ -215,7 +215,7 @@ describe('run_code in the web (UC-5)', () => {
     // collapsed, then its end and «Script output».
     const ok = renderBlock(messages, 'ok');
     const okTrigger = ok.getByRole('button', {
-      name: /^Run code: done/,
+      name: /^Run code: Counting 5xx errors by service, done/,
     });
     expect(okTrigger).toHaveTextContent('Counting 5xx errors by service');
     await user.click(okTrigger);
@@ -240,7 +240,9 @@ describe('run_code in the web (UC-5)', () => {
     // Failed run: only the outcome, neither result nor output.
     const bad = renderBlock(messages, 'bad');
     await user.click(
-      bad.getByRole('button', { name: /^Run code: tool error/ }),
+      bad.getByRole('button', {
+        name: /^Run code: Counting 5xx errors by service, tool error/,
+      }),
     );
     expect(bad.getByRole('region', { name: 'Arguments' })).toBeInTheDocument();
     expect(bad.queryByRole('region', { name: 'Result' })).toBeNull();

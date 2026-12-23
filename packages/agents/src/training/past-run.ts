@@ -14,7 +14,7 @@ import {
   fullChars,
   maskValue,
   readToolResultSettings,
-  wrapperText,
+  resultForModel,
 } from '../tools/results/large-result';
 import type { ToolRunResult } from '../tools/tool';
 import type { ProfiledCall } from './behaviour-profile';
@@ -247,14 +247,12 @@ export async function storedAnswer(
 ): Promise<ToolRunResult> {
   const masked = maskValue(value, deps.maskSecrets);
   const text = JSON.stringify(masked, null, 1);
+  const stored = { value: masked, text };
   const settings = await readToolResultSettings(deps.settingsRows);
   return {
     kind: 'done',
     outcome: 'success',
-    text:
-      text.length <= settings.storeFromChars
-        ? text
-        : wrapperText({ callId, text, previewChars: settings.previewChars }),
-    stored: { value: masked, text },
+    text: resultForModel(callId, stored, settings).text,
+    stored,
   };
 }

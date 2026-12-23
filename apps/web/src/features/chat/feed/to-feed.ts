@@ -43,6 +43,7 @@ import {
   type AgentWaitReason,
   type AnswerToolCall,
   type AppRef,
+  type BackgroundScript,
   type ChatRecordTool,
   type ChatStatus,
   type ChipRecord,
@@ -102,7 +103,11 @@ import type {
  * A conversation or an agent page with every history entry read so far. `hasOlder` — entries older than the first
  * one read exist (live-feed KD-2): the feed holds a window, not the start of the history.
  */
-export type FeedView = { hasOlder: boolean } & (
+export type FeedView = {
+  hasOlder: boolean;
+  /** The background scripts of the agent whose feed this is, as of the latest read. */
+  scripts: readonly BackgroundScript[];
+} & (
   | {
       kind: 'thread';
       threadId: string;
@@ -185,6 +190,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       pending: page.pending,
       decisions: page.decisions,
       children: page.agents,
+      scripts: page.scripts,
       focus: page.focus,
       training: page.training,
       seenThroughSeq: page.seenThroughSeq,
@@ -203,6 +209,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
     pending: page.pending,
     decisions: page.decisions,
     children: page.children,
+    scripts: page.scripts,
     training: page.training,
   };
 }
@@ -712,6 +719,10 @@ export type ToolCallArtifact = {
   output: string | null;
   /** The tools a `try_script` run recorded and did not send (MC-10); absent for other tools. */
   recorded?: ToolResult['recorded'];
+  /** The call's script still runs in the background; absent otherwise. */
+  background?: true;
+  /** Why a code run ended `interrupted`; absent for any other call. */
+  interruption?: ToolResult['interruption'];
   /** The record a record tool's call names (MC-23); absent or null for other tools and when the feed does not know it. */
   recordName?: string | null;
   /**
@@ -897,7 +908,10 @@ const ERROR_OUTCOMES = new Set<ToolOutcome>([
 // ---------------------------------------------------------------------------------------------------
 // The feed build
 
-type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
+type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'] & {
+  /** The call's script still runs in the background (`withScript`). */
+  background?: true;
+};
 type NoticeContent = Extract<HistoryEntry, { kind: 'notice' }>['content'];
 
 const time = (iso: string): number => Date.parse(iso);
@@ -954,6 +968,17 @@ const launchedIdsOf = (
 ): NonNullable<AnswerToolCall['agentIds']> =>
   inherited ? [] : (call.agentIds ?? []);
 
+/**
+ * The result of a call whose script went to the background: nothing to show while the script runs, then its real end.
+ * The recorded text is written for the model. The call's own times stay, so the chain's time does not change.
+ */
+function withScript(result: ToolResult, script: BackgroundScript): ToolResult {
+  if (script.state === 'running')
+    return { ...result, text: null, output: null, background: true };
+  const { outcome, text, output, interruption } = script;
+  return { ...result, outcome, text, output, interruption };
+}
+
 function toolCallPart(
   call: AnswerToolCall,
   result: ToolResult | undefined,
@@ -1009,6 +1034,8 @@ function toolCallPart(
     refusalDetail: result?.refusalDetail ?? null,
     output: result?.output ?? null,
     recorded: result?.recorded,
+    background: result?.background,
+    interruption: result?.interruption,
     recordName,
     savedRecord,
     fileName,
@@ -2288,6 +2315,11 @@ export function settledFeed(
     if (entry.kind === 'tool_result')
       results.set(entry.content.callId, entry.content);
   }
+  for (const script of view.scripts) {
+    const result = results.get(script.callId);
+    if (result !== undefined)
+      results.set(script.callId, withScript(result, script));
+  }
   const trainingCards = trainingCardsOf(view, entries, results);
   const context: CallContext = {
     results,
@@ -2449,13 +2481,15 @@ const treeActive = (nodes: readonly AgentNode[]): boolean =>
 
 /**
  * The branch buttons (improvements KD-3): a conversation that is a chat, whose root and every agent of its tree
- * neither works nor waits for a decision — the facts the server refuses a fork by. False for an agent page.
+ * neither works nor waits for a decision, and that runs no background script — the facts the server refuses a fork by.
+ * False for an agent page.
  */
 export const canFork = (view: FeedView | null): boolean =>
   view?.kind === 'thread' &&
   view.thread.forkable &&
   !isActive(view.chat.status) &&
-  !treeActive(view.children);
+  !treeActive(view.children) &&
+  stripScripts(view).length === 0;
 
 /** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
 export function isComposerMessage(
@@ -2589,6 +2623,15 @@ export function stripAgents(view: FeedView | null): StripAgent[] {
       Number(a.status === 'awaiting_confirmation'),
   );
 }
+
+/** A background script that still runs. */
+export type RunningScript = Extract<BackgroundScript, { state: 'running' }>;
+
+/** The running background scripts of the feed's agent, in the server's order; empty before the first read. */
+export const stripScripts = (view: FeedView | null): RunningScript[] =>
+  view === null
+    ? []
+    : view.scripts.filter((script) => script.state === 'running');
 
 /** The conversation's root asks (MC-19): "Chat wants to run:", "Chat asks:". False for an agent page. */
 export const askedByChat = (view: FeedView, decision: Confirmation): boolean =>

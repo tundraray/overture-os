@@ -163,13 +163,13 @@ async function prepare(): Promise<Expected> {
       smallText: small.text.replaceAll(secret, REDACTED),
       bigRecords: big.value.records.length,
     };
-    // Preconditions: the big answer goes by reference and needs more than one page, its secret falls inside the
-    // preview; the small one comes whole and is one line; both are JSON on one line
+    // Preconditions: the big answer goes by reference and needs more than one page, its secret falls inside
+    // the start the preview shows; the small one comes whole and is one line; both are JSON on one line
     expect(expected.bigText.length).toBeGreaterThan(settings.storeFromChars);
     expect(tokensOf(expected.bigText)).toBeGreaterThan(settings.readMaxTokens);
     expect(
       expected.bigText.indexOf(REDACTED) + REDACTED.length,
-    ).toBeLessThanOrEqual(settings.previewChars);
+    ).toBeLessThanOrEqual(settings.previewChars / 2);
     expect(expected.smallText.length).toBeLessThanOrEqual(
       Math.min(settings.storeFromChars, LINE_CHARS),
     );
@@ -329,15 +329,18 @@ describe('INT-1: a large result - the wrapper, the pages, the search, readResult
         expect(rows.get(bigId)?.text).toBe(bigText);
         expect(rows.get(smallId)?.text).toBe(smallText);
 
-        // Then: the next model input holds the wrapper of the long answer - its size, its callId, the preview of its start, the
-        // way to read it - and nothing past the preview; the short answer whole (R-1, R-3)
+        // Then: the next model input holds the wrapper of the long answer - its size, its callId, the preview of its start and
+        // end, the way to read it - and nothing between them; the short answer whole (R-1, R-3)
+        const headChars = Math.ceil(settings.previewChars / 2);
+        const tailChars = Math.floor(settings.previewChars / 2);
         const seen = script.calls[1]?.messages ?? [];
         const wrapper = toolOutputOf(seen, bigId);
         expect(
           wrapper.startsWith(
             `<data source="tool search_logs" author="${LOGS_SERVER}">\n` +
               `[stored result] Output too large: ${bigText.length} characters. The full output is stored under callId &quot;${bigId}&quot;.\n` +
-              `Preview (first ${settings.previewChars} characters):\n${escaped(bigText.slice(0, settings.previewChars))}\n[end of preview]\n`,
+              `Preview (first ${headChars} and last ${tailChars} characters):\n${escaped(bigText.slice(0, headChars))}\n` +
+              `[${bigText.length - settings.previewChars} characters left out]\n${escaped(bigText.slice(-tailChars))}\n[end of preview]\n`,
           ),
         ).toBe(true);
         expect(wrapper).toContain(
@@ -345,8 +348,10 @@ describe('INT-1: a large result - the wrapper, the pages, the search, readResult
         );
         expect(wrapper).toContain(`readResult(&quot;${bigId}&quot;)`);
         expect(wrapper).toContain('read the whole content in sequential parts');
-        expect(wrapper).not.toContain(escaped(bigText.slice(-200)));
-        expect(wrapper).not.toContain('totalMatched');
+        const middle = Math.floor(bigText.length / 2);
+        expect(wrapper).not.toContain(
+          escaped(bigText.slice(middle, middle + 200)),
+        );
         expect(toolOutputOf(seen, smallId)).toBe(
           `<data source="tool search_logs" author="${LOGS_SERVER}">\n${escaped(smallText)}\n</data>`,
         );

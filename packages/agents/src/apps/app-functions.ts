@@ -34,6 +34,7 @@ import { McpApps, type McpAppToolAnswer } from '../mcp/mcp-apps';
 import { answerText, scriptValueOf } from '../mcp/mcp-outcome';
 import { mcpToolNameParts } from '../mcp/mcp-tool';
 import {
+  APP_FUNCTION_TIMEOUT_MS,
   type AppFunctionAnswer,
   type AppToolRefusal,
   appFunctionAnswer,
@@ -175,7 +176,7 @@ export class AppFunctions {
     let unansweredTool: string | null = null;
     let writeRejected = false;
     const answer = await this.execute(run, async (request, signal) => {
-      if (request.op === 'read') return this.answerRequest(run.scope, request);
+      if (request.op !== 'call') return this.answerRequest(run.scope, request);
       const operation = AppStoreOperationSchema.safeParse(request.name);
       if (operation.success && operation.data !== 'store_list') {
         writeRejected = true;
@@ -243,11 +244,11 @@ export class AppFunctions {
       durationMs: Date.now() - startedAt,
     });
     return answer.kind === 'failed'
-      ? { ...answer, timeoutSeconds: this.config.codeRun.timeoutMs / 1000 }
+      ? { ...answer, timeoutSeconds: APP_FUNCTION_TIMEOUT_MS / 1000 }
       : answer;
   }
 
-  /** A request of the script: a `callTool` by name; `readResult` has nothing to read in a function. */
+  /** A request of the script: a `callTool` by name; a function has no results to read and no search. */
   private answerRequest(
     scope: AppStoreScope,
     request: BridgeRequest,
@@ -255,6 +256,10 @@ export class AppFunctions {
     if (request.op === 'read')
       return Promise.resolve(
         scriptError('not_found', null, 'a function has no results to read'),
+      );
+    if (request.op === 'search')
+      return Promise.resolve(
+        scriptError('not_found', null, 'a function has no search of tools'),
       );
     const operation = AppStoreOperationSchema.safeParse(request.name);
     if (operation.success)

@@ -3,6 +3,7 @@ import {
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
   type FormAnswers,
+  isCodeRunCall,
   ScheduleAccessSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
@@ -29,8 +30,8 @@ import {
 } from '../../session/call-state';
 import type { HistoryEntry } from '../../session/history-entries';
 import {
-  ANSWER_LOST_TEXT,
   type CallEnding,
+  lostEnding,
   procedureStoredResult,
 } from '../../session/call-records';
 import {
@@ -41,7 +42,8 @@ import {
   toolRefusedEntry,
 } from '../../tools/call-check';
 import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
-import type { ToolCaller } from '../../tools/tool';
+import { startScriptTask } from '../../tools/run-code/code-run-task';
+import type { BackgroundExecution, ToolCaller } from '../../tools/tool';
 import type { NotSent, ToolExecution } from '../../tools/tool-execution';
 import type { ConfirmContext, ConfirmedSend } from '../../tools/tool-runner';
 import {
@@ -86,7 +88,6 @@ const {
   auth_required: authRequired,
   refused,
   rejected,
-  unknown,
 } = ToolOutcomeSchema.enum;
 const { repeated_call: repeatedCall } = ToolRefusalReasonSchema.enum;
 
@@ -257,6 +258,7 @@ function endingOf(
     ...(execution.childAgentId === undefined
       ? {}
       : { childTaskId: execution.childAgentId }),
+    ...(execution.background === undefined ? {} : { background: true }),
     ...(execution.skill === undefined ? {} : { skill: execution.skill }),
     ...(execution.file === undefined ? {} : { file: execution.file }),
     ...(execution.resourceUri === undefined
@@ -405,8 +407,8 @@ function commitOf(
  *   `child_finished` of its subagents this step delivers, a subagent without one as still running
  *   (data-model/design-runtime.md). Their `child_finished` become no `child_report`.
  * - A call in `sending` — its `tool_sent` intent is written and it has no result — is never sent again:
- *   `unknown` (DC-5, AC-01.2), also when the owner is disabled. A step finds it so only when a step was
- *   lost after the intent; an interrupt or a stop closes it elsewhere.
+ *   `unknown`, a code run `interrupted` by a restart, also when the owner is disabled. A step finds it so only
+ *   when a step was lost after the intent; an interrupt or a stop closes it elsewhere.
  * - Every other open call, in order: a name outside the turn's tools is `tool_not_in_definition` — not available —
  *   and arguments that do not fit the tool's schema `invalid_arguments`; a refused call never reaches its tool;
  *   a call the check allows goes through the repeat rule (agent-harness KD-5) — a third same call is
@@ -420,7 +422,9 @@ function commitOf(
  *   question's `child_finished` to the next step (Flow 2); a rejected one is
  *   `rejected`; a confirmed one is sent once through `sendConfirmed` (intent through `guard`), and the step ends
  *   after it so its result is committed before anything else runs; an `outside` call runs under the
- *   step's signal; an `in_commit` call runs in the commit, in a savepoint with its closing.
+ *   step's signal, and a code run ends the step after it, one that outlives its call with its script's task created
+ *   in the commit; an `in_commit` call runs in the commit, in a savepoint
+ *   with its closing.
  * - A tool that throws unexpectedly ends its call `tool_error` with the error's text, the error logged whole,
  *   and the step goes on (data-model/design-runtime.md KD-6); a disabled owner and a broken rule of the
  *   runtime still end the step.
@@ -478,7 +482,7 @@ export async function runToolStep(
   /** The servers a direct call of this step ended `auth_required` on. */
   const authRequiredServers = new Set<string>();
   // The step as the runner's outside calls see it: an MCP server's request card carries the session's description.
-  const callContext: ConfirmContext = {
+  const stepContext: Omit<ConfirmContext, 'toEnd'> = {
     taskId: ctx.taskId,
     signal: ctx.signal,
     logger: ctx.logger,
@@ -517,7 +521,9 @@ export async function runToolStep(
     (count, earlier) => count + earlier.result.sources.length,
     0,
   );
-  const numbered = (execution: ToolExecution): readonly ToolSource[] => {
+  const numbered = (
+    execution: ToolExecution | BackgroundExecution,
+  ): readonly ToolSource[] => {
     if (execution.kind !== 'done' || execution.links === undefined) return [];
     const sources = execution.links.map((link, index) => ({
       number: turnSources + index + 1,
@@ -531,10 +537,8 @@ export async function runToolStep(
     () =>
       agent.callRecords.close(ctx.taskId, call, marked(call, ending));
   /**
-   * Closes a call the runner ran and stores its full result in the same transaction: every successful and
-   * empty direct MCP result, as before (code-execution KD-5); only a long one reached the model as the
-   * wrapper (tool-result-reading R-1, R-4). A refusal, an error, a transport failure and a built-in tool
-   * carry no `stored` and get no row (DC-8).
+   * Closes a call the runner ran and stores its full result (`stored`) in the same transaction. A refusal, an error, a
+   * transport failure and a code run whose result reached the model whole carry none and get no row.
    */
   const closeExecuted = async (
     call: CallState,
@@ -592,6 +596,22 @@ export async function runToolStep(
     }
     return closed;
   };
+  /** Closes a call that ran outside the commit; a script that goes on in the background starts its task first. */
+  const closeOutside =
+    (
+      call: CallState,
+      run: Omit<Parameters<typeof closeExecuted>[1], 'execution'> & {
+        readonly execution: ToolExecution | BackgroundExecution;
+      },
+      decided?: CallDecision,
+    ): CallClosing =>
+    async (effects) => {
+      const execution =
+        run.execution.kind === 'background'
+          ? await startScriptTask(effects, run.execution)
+          : run.execution;
+      return closeExecuted(call, { ...run, execution }, decided);
+    };
   /**
    * Runs an in-commit tool and closes its call in a savepoint of the commit (data-model KD-6): a tool that
    * throws rolls back only its own writes and what it did through the effects (`effects.savepoint`), and its
@@ -672,20 +692,19 @@ export async function runToolStep(
   // `sending` precedes every other open call of its answer.
   for (const call of openCalls) {
     if (call.state !== sending || isDelegated(call)) continue;
-    // The intent is written and no result came back: the call may have reached its server.
-    ctx.logger.warn('tool call in sending without a result closed as unknown', {
+    // The intent is written and no result came back: the call may have reached its server, the script may have run.
+    const ending = lostEnding(call, 'restarted');
+    ctx.logger.warn('tool call in sending without a result closed', {
       callId: call.callId,
       tool: call.tool,
       server: call.server,
       args: argsOf(call),
-      outcome: unknown,
+      outcome: ending.outcome,
       reason: ctx.resumedAfterLoss
         ? 'resumed_after_loss'
         : 'sending_without_loss',
     });
-    closings.push(
-      close(call, { outcome: unknown, resultText: ANSWER_LOST_TEXT }),
-    );
+    closings.push(close(call, ending));
   }
 
   /** The delegated calls the check let through, run together after every other call of the answer (KD-4). */
@@ -730,6 +749,11 @@ export async function runToolStep(
     for (const call of openCalls) {
       if (call.state === sending) continue;
       if (ctx.signal.aborted) return abandon('signal aborted before the call');
+      const callContext: ConfirmContext = {
+        ...stepContext,
+        // The next operation of a procedure reads this one's result.
+        toEnd: call.origin.kind === 'procedure',
+      };
 
       const check = checkCall(
         { callId: call.callId, toolName: requestedName(call), args: call.args },
@@ -1015,8 +1039,8 @@ export async function runToolStep(
           return abandon('signal aborted during the confirmed call');
         const finishedAt = new Date();
         const sources = numbered(execution);
-        closings.push(() =>
-          closeExecuted(
+        closings.push(
+          closeOutside(
             call,
             { execution, sources, startedAt, finishedAt },
             callDecision,
@@ -1045,9 +1069,11 @@ export async function runToolStep(
         authRequiredServers.add(resolved.tool.mcp.server);
       const finishedAt = new Date();
       const sources = numbered(execution);
-      closings.push(() =>
-        closeExecuted(call, { execution, sources, startedAt, finishedAt }),
+      closings.push(
+        closeOutside(call, { execution, sources, startedAt, finishedAt }),
       );
+      // The end of a code run is committed at once: a step lost on a later call would lose it.
+      if (isCodeRunCall(call.tool, call.server)) return done();
     }
 
     return delegatedCalls.length > 0 ? delegate() : done();

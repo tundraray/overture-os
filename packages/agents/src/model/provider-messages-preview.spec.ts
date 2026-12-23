@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
-import { wrapperText } from '../tools/results/large-result';
+import { resultForModel } from '../tools/results/large-result';
 import type { AgentTurnMessage } from './mastra-turn';
 import {
   buildProviderMessages,
@@ -133,11 +133,12 @@ const toolMessages = (
 ];
 
 const long = 'abcdefghijklmno';
-const wrapped = wrapperText({
-  callId: 'c0',
-  text: 'x'.repeat(50),
-  previewChars: PREVIEW_CHARS,
-});
+const stored = 'x'.repeat(50);
+const wrapped = resultForModel(
+  'c0',
+  { value: stored, text: stored },
+  { storeFromChars: 20, previewChars: PREVIEW_CHARS },
+).text;
 
 describe('with the overflow mark set, the compaction step shows tool results by their start', () => {
   // Catches: the cut applied to every record or to the stored history; the cut when the mark is clear, which would shorten every ordinary summary input.

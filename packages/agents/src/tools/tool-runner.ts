@@ -33,7 +33,7 @@ import {
   type CodeCallScope,
   createCodeCall,
 } from './code-call';
-import type { ToolReview } from './tool';
+import type { BackgroundExecution, OutsideToolInput, ToolReview } from './tool';
 import {
   type AbortedExecution,
   createMcpCalls,
@@ -44,7 +44,12 @@ import {
   type ToolExecution,
 } from './tool-execution';
 import { readToolResultSettings } from './results/large-result';
-import { callTarget, isMcp, type SessionTool } from './tool-registry';
+import {
+  callTarget,
+  isMcp,
+  type SessionTool,
+  ToolRegistry,
+} from './tool-registry';
 
 /** What `planInCommit` gives the step: run inside `commit(effects)`. */
 export type InCommitPlan = (effects: StepEffects) => Promise<ToolExecution>;
@@ -58,7 +63,8 @@ interface Prepared {
 export type ConfirmedSend =
   | {
       readonly kind: 'sent';
-      readonly execution: ToolExecution | AbortedExecution;
+      readonly execution:
+        ToolExecution | BackgroundExecution | AbortedExecution;
     }
   | NotSent
   /** An in-commit tool: the intent and the call happen in the step's commit transaction. */
@@ -97,10 +103,11 @@ export type ConfirmationCard =
 export type OutsideContext = Pick<
   StepContext,
   'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
-> & {
-  readonly description: string;
-  readonly authRequiredServers: ReadonlySet<string>;
-};
+> &
+  Pick<OutsideToolInput<unknown>, 'toEnd'> & {
+    readonly description: string;
+    readonly authRequiredServers: ReadonlySet<string>;
+  };
 
 /** The user's decision a confirmed call is sent with (`sendConfirmed`). */
 export interface ConfirmedDecision {
@@ -149,6 +156,8 @@ export class ToolRunner {
     @Inject(McpElicitations) elicitations: Pick<McpElicitations, 'answer'>,
     /** Asks the user to sign in to a server that refused a direct MCP call of his turn for want of an account. */
     @Inject(McpSignIn) signIn: Pick<McpSignIn, 'request'>,
+    /** The tools of the caller's servers, read for every call a script makes. */
+    @Inject(ToolRegistry) registry: Pick<ToolRegistry, 'declaredMcpTools'>,
   ) {
     this.mcpCalls = createMcpCalls({
       client,
@@ -163,6 +172,7 @@ export class ToolRunner {
       access,
       audit,
       callMcp: this.mcpCalls.fromCode,
+      registry,
     });
   }
 
@@ -226,7 +236,7 @@ export class ToolRunner {
   async runOutside(
     call: ResolvedCall,
     ctx: OutsideContext,
-  ): Promise<ToolExecution | AbortedExecution> {
+  ): Promise<ToolExecution | BackgroundExecution | AbortedExecution> {
     const startedAt = Date.now();
     const execution = await this.execute(call, ctx);
     const { level, message, fields } = callLog(
@@ -243,7 +253,8 @@ export class ToolRunner {
    * a name that is not an MCP tool's — `not_callable_from_code`; a `write` run and a name outside the confirmed
    * list — `not_in_confirmed_script`; the gate's answer asked for this call: a disabled owner rejects, a switched-off
    * tool is `tool_disabled` and a pair it does not allow `no_access`, each with one audit record; then `checkCall`
-   * against the snapshot; a `read` run and a tool without `McpTool.readOnly` — `changing_in_read_run`.
+   * against the caller's tools as they are at this call; a `read` run and a tool without `McpTool.readOnly` —
+   * `changing_in_read_run`.
    * An allowed call goes to its server on behalf of the caller's owner; a value is not cut, a server's error
    * text is not returned.
    */
@@ -411,7 +422,7 @@ export class ToolRunner {
     ctx: OutsideContext,
     confirmed?: unknown,
     answers?: FormAnswers | null,
-  ): Promise<ToolExecution | AbortedExecution> {
+  ): Promise<ToolExecution | BackgroundExecution | AbortedExecution> {
     const { tool } = call;
     if (isMcp(tool)) {
       return this.caught(call, ctx.logger, () =>
@@ -433,6 +444,7 @@ export class ToolRunner {
         signal: ctx.signal,
         logger: ctx.logger,
         guard: (work) => ctx.guard(work),
+        toEnd: ctx.toEnd,
         ...(confirmed === undefined ? {} : { confirmed }),
         ...(answers === undefined ? {} : { answers }),
       }),

@@ -61,7 +61,7 @@
 
 ## Terms
 
-- **Показанная запись** — запись истории, которую лента показывает: все виды, кроме служебных записей вызова (`tool_confirmation`, `tool_decision`, `tool_sent`, `run_attempt`). Номера показанных записей идут с пропусками.
+- **Показанная запись** — запись истории, которую лента показывает: все виды, кроме служебных записей вызова (`tool_confirmation`, `tool_decision`, `tool_sent`). Номера показанных записей идут с пропусками.
 - **Выведенная запись остановки** — запись, которой нет в таблице: у остановленного агента лента показывает его открытые вызовы закрытыми и событие остановки с номерами после последней настоящей записи.
 - **Сигнал рантайма** — NOTIFY на канале `runtime_tree` о записи строки задачи.
 - **Событие изменения** — SSE-событие `change` вкладке: беседа, вид изменения, у `entries` — агент.
@@ -98,7 +98,7 @@ Follows the [code system](../../code-system/README.md).
 | `notify` в `packages/db` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | данные сигнала — объект, а не только `rootId` |
 | `Tasks`, `Inbox` | — | extended | сигнал называет задачу и записанный статус |
 | правило видов в `live-filter.ts` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | рядом с `noteTargets` и `deltaTargets`: сигнал рантайма → `entries` и `state` |
-| `LiveHub` | — | extended | слушает `conversation_change`, шлёт `change` и `attention` |
+| `LiveHub` | — | extended | слушает `conversation_change`, шлёт `change`, `attention` и `notice` |
 | шаг модели, шаг инструментов, `failResult` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | `attention` в коммите шага |
 | `ConversationsService` (название, уровень), `ControlOperations` (сгенерированное название, удаление) | — | extended | `summary` или `deleted` в своей записи |
 | окно истории в `ViewOperations` и `MessagesRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | последнее окно, окно перед номером, `hasOlder` |
@@ -519,3 +519,4 @@ sequenceDiagram
 | 1.4 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.5 | 2026-12-23 | Канал `conversation_change` и поток несут `notice` — уведомление не о беседе |
 | 1.6 | 2026-12-23 | Вопрос посреди шага — четвёртый отправитель `attention` `decision`, вне коммита шага (KD-4) |
+| 1.7 | 2026-12-23 | Служебных записей вызова три: попыток у запуска кода нет |

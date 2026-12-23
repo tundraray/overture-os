@@ -52,9 +52,9 @@ import { useThreadForks } from '@/features/shell/chat-header';
 import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
 import {
   formatComingTime,
-  formatDuration,
   formatFileSize,
   formatListTime,
+  formatRunMinutes,
 } from '@/i18n/formats';
 import { planTodosOf } from '@/lib/shell/chat-tasks';
 import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
@@ -382,12 +382,6 @@ function LiveAgentRow({ node }: { node: AgentNode }) {
 function AgentRow({ node, seconds }: { node: AgentNode; seconds: number }) {
   const tFormats = useTranslations('formats');
   const tAgents = useTranslations('agents');
-  // Whole minutes, so the text changes once a minute.
-  const minutes = Math.floor(seconds / 60);
-  const runTime =
-    minutes === 0
-      ? tFormats('duration.underMinute')
-      : formatDuration(tFormats, minutes * 60_000);
   const status = subtreeWaits(node)
     ? 'awaiting_confirmation'
     : agentStatusView(node);
@@ -402,7 +396,7 @@ function AgentRow({ node, seconds }: { node: AgentNode; seconds: number }) {
         href: agentPath(node.agentId),
         aside: {
           kind: 'time',
-          time: runTime,
+          time: formatRunMinutes(tFormats, seconds),
           note: status === 'queued' ? tAgents('queuedNote') : null,
         },
       }}

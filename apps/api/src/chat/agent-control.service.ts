@@ -3,6 +3,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AgentsError,
   agentTask,
+  asAgent,
   McpApps,
   type McpAppAnswer,
   type McpAppScope,
@@ -150,7 +151,7 @@ export class AgentControlService {
     return { count: counts.reduce((sum, count) => sum + count, 0) };
   }
 
-  /** `AgentPageView`: the agent with its conversation, a window of its history (live-feed KD-5), its queue, own requests and subtree. */
+  /** `AgentPageView`: the agent with its conversation, a window of its history (live-feed KD-5), its queue, own requests, subtree and background scripts. */
   async history(
     agentId: string,
     ownerId: string,
@@ -159,7 +160,7 @@ export class AgentControlService {
     const view = await this.agent(agentId, ownerId);
     const conversation = await this.conversationOps.root(view.rootId, ownerId);
     if (conversation === undefined) throw agentNotFound();
-    const [views, window, messages, confirmations, training] =
+    const [views, window, messages, confirmations, scripts, training] =
       await Promise.all([
         this.views.list(view.rootId, ownerId),
         this.views.window({
@@ -170,6 +171,7 @@ export class AgentControlService {
         }),
         this.inbox.listPending(agentId, ownerId),
         this.views.confirmations(view.rootId, ownerId),
+        this.views.scripts(agentId, view.rootId, ownerId),
         this.training.ofAgent(agentId, ownerId),
       ]);
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
@@ -188,11 +190,12 @@ export class AgentControlService {
         ...(parentDescription === undefined ? {} : { parentDescription }),
       },
       ...toWindowFields(window, query),
-      pending: toPending(messages, views, confirmations),
+      pending: toPending(messages, views, scripts, confirmations),
       decisions: confirmations
         .filter((confirmation) => confirmation.agentId === agentId)
         .map((confirmation) => toConfirmation(confirmation, views)),
       children: toAgentTree(views, agentId),
+      scripts,
       training: await this.training.conversationTraining(training, {
         agentId,
         run:
@@ -287,12 +290,15 @@ export class AgentControlService {
     return { outcome: await this.control.interrupt({ agentId, ownerId }) };
   }
 
-  /** Also a training's root (the trainer): "Stop" of a training conversation stops it. */
+  /**
+   * An agent, a background script by its id, or a training's root (the trainer): "Stop" of a training conversation
+   * stops it. A script that has already ended answers with an empty list.
+   */
   async stop(agentId: string, ownerId: string): Promise<StopResponse> {
     if (!isUuid(agentId)) throw agentNotFound();
-    const view = await this.views.get(agentId, ownerId);
+    const task = await asAgent(this.taskControl.get(agentId, ownerId));
     if (
-      view.parentId === null &&
+      task.parentId === null &&
       (await this.training.ofConversation(agentId)) === undefined
     )
       throw agentNotFound();

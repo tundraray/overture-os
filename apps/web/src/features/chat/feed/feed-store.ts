@@ -226,6 +226,8 @@ export type FeedStore = StoreApi<FeedState> & {
   decide: (decisionId: string, decision: DecisionRequest) => Promise<void>;
   /** Stops the agent, or a conversation's root. */
   stop: () => Promise<void>;
+  /** Stops a background script by its id, then re-reads the view; a script that has already ended is a success. */
+  stopScript: (scriptId: string) => Promise<void>;
   /** Resolves with the new agent the caller opens. */
   restart: () => Promise<RestartResponse>;
   /** Drops a queued read; the screen closed. */
@@ -1020,6 +1022,10 @@ export function createFeedStore({
       const agentId =
         source.kind === 'thread' ? source.threadId : source.agentId;
       await command('stop', () => api.stopAgent(agentId));
+      await reads.request();
+    },
+    stopScript: async (scriptId: string) => {
+      await command('stop script', () => api.stopAgent(scriptId), { scriptId });
       await reads.request();
     },
     restart: async () => {

@@ -86,7 +86,6 @@ function operation(
     state: result === null ? 'requested' : 'done',
     sentAt: null,
     delegation: null,
-    attempts: 0,
     result,
   };
 }
@@ -175,6 +174,30 @@ describe('procedure sequence', () => {
         { operationId: 'collect', callId: 'collect' },
         { operationId: 'analyze', callId: 'analyze' },
       ],
+    });
+  });
+
+  // Catches an interrupted script that reads as an ordinary failure, so the agent repeats what it already did.
+  it('ends with the cause of an interrupted script and its warning', () => {
+    const interrupted: HistoryContent<'tool_result'> = {
+      ...result('collect', { kind: 'invalid', reason: 'not used' }),
+      outcome: 'interrupted',
+      interruption: 'restarted',
+      procedureValue: undefined,
+    };
+    expect(
+      nextProcedureAction(
+        definition,
+        parent,
+        [operation('collect', interrupted)],
+        'coordinator',
+      ),
+    ).toEqual({
+      kind: 'incomplete',
+      operationId: 'collect',
+      reason:
+        'the run was interrupted by a server restart. Some calls of the script may have been carried out: check before repeating them.',
+      completed: [],
     });
   });
 

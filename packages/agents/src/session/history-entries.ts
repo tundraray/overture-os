@@ -7,6 +7,7 @@ import {
   FileSummarySchema,
   MentionSchema,
   MessageToolSchema,
+  RunInterruptionSchema,
   ScheduleMarkSchema,
   ToolRefusalReasonSchema,
   ToolSourceSchema,
@@ -163,7 +164,7 @@ export const HistoryContentSchemas = {
     grant: ToolGrantSchema.optional(),
   }),
   /**
-   * The intent of a confirmed call, committed before the call goes out (KD-4, Invariant 2): a call with
+   * The intent of a call sent once — a confirmed one or a code run — committed before it goes out: a call with
    * this record and no result may have reached its server and is never sent again. `args` — the
    * arguments sent when the user edited them; otherwise the answer's went out.
    */
@@ -173,11 +174,6 @@ export const HistoryContentSchemas = {
     args: z.unknown().optional(),
     /** The subagent tasks of an accepted `task` call, in its order: awaited children of its step. */
     taskIds: z.array(z.string()).optional(),
-  }),
-  /** The start of one attempt of a `run_code` read run (code-execution KD-7). */
-  run_attempt: z.object({
-    callId: z.string(),
-    attempt: z.number().int().positive(),
   }),
   /** The result of one tool call: the record that closes it. */
   tool_result: z.object({
@@ -194,6 +190,8 @@ export const HistoryContentSchemas = {
     procedureValue: ProcedureValueSchema.optional(),
     /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
     output: z.string().nullable().optional(),
+    /** Why a started code run ended `interrupted`; absent for every other call. */
+    interruption: RunInterruptionSchema.optional(),
     /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
     recorded: z.array(z.string()).optional(),
     startedAt: z.iso.datetime().nullable(),

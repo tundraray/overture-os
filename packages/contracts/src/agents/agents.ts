@@ -31,6 +31,9 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   MEMORY_REVIEW_TASK_TYPE,
 ];
 
+/** Task type of a code run that outlived its call, a child of the agent that started it: not an agent. */
+export const CODE_RUN_TASK_TYPE = 'code_run';
+
 /** Decision kind of a tool call that waits for the user's confirmation. */
 export const AGENTS_TOOL_CONFIRMATION = 'agents.tool_confirmation';
 
@@ -54,7 +57,6 @@ export const HistoryEntryKindSchema = z.enum([
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
-  'run_attempt',
   'tool_result',
   'notice',
   'event',
@@ -93,19 +95,10 @@ export type CompactionFailureReason = z.infer<
 
 /**
  * Kinds that record the state of one tool call and are keyed by its `callId`. A call is the item of a
- * `model_answer`; its state is which of these records exist (`foldCalls` of the agents package).
+ * `model_answer`; its state is which of these records exist (`foldCalls` of the agents package). A call has at most
+ * one record of each kind.
  */
 export const CALL_RECORD_KINDS = [
-  'procedure_operation',
-  'tool_confirmation',
-  'tool_decision',
-  'tool_sent',
-  'run_attempt',
-  'tool_result',
-] as const satisfies readonly HistoryEntryKind[];
-
-/** Call records a call has at most one of; a `run_code` read run may have two `run_attempt` records. */
-export const SINGLE_CALL_RECORD_KINDS = [
   'procedure_operation',
   'tool_confirmation',
   'tool_decision',
@@ -138,6 +131,10 @@ export const ToolOutcomeSchema = z.enum([
 ]);
 export type ToolOutcome = z.infer<typeof ToolOutcomeSchema>;
 
+/** Why a started code run ended `interrupted`: the user stopped it, or the server restarted under it. */
+export const RunInterruptionSchema = z.enum(['stopped', 'restarted']);
+export type RunInterruption = z.infer<typeof RunInterruptionSchema>;
+
 /** Why a tool call was refused (outcome `refused`). */
 export const ToolRefusalReasonSchema = z.enum([
   'tool_not_in_definition',
@@ -158,6 +155,8 @@ export const ToolRefusalReasonSchema = z.enum([
   'not_callable_from_code',
   'changing_in_read_run',
   'not_in_confirmed_script',
+  /** A code run found no free place: the user's or the server's limit of concurrent runs is reached. */
+  'code_run_limit',
   'record_unavailable',
   'run_limit',
   'read_only',

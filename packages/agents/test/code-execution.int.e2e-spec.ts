@@ -104,7 +104,7 @@ const TEST_TIMEOUT_MS = 120_000;
 /** The fixture's `totalMatched` for {@link WINDOW}: 500 on the first page and 129 on the second. */
 const TOTAL_MATCHED = 629;
 // The direct answer for WINDOW is 120 598 bytes of JSON, longer than the default `storeFromChars` (50 000): the model
-// gets the wrapper with a preview of its start, and the whole answer is stored under the call's callId.
+// gets the wrapper with a preview of its start and end, and the whole answer is stored under the call's callId.
 
 /**
  * The `callId` the cut mark of a direct result names, as the model reads it (inside the data envelope the
@@ -251,8 +251,8 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
           throw new Error('the model made no two tool calls');
 
         // Then: the model saw the wrapper, not the answer: its size and the direct call's callId with readResult (AC-04.1;
-        // tool-result-reading R-1), and nothing of the answer past the preview - `totalMatched`, the last key of the
-        // canonical JSON, is not there
+        // tool-result-reading R-1), and the answer only by its start and its end - `totalMatched`, the last key of
+        // the canonical JSON, is there
         const seenWrapper = toolOutputOf(
           script.calls[1]?.messages ?? [],
           searchCallId,
@@ -268,7 +268,8 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
         expect(seenWrapper).toContain(
           `readResult(&quot;${searchCallId}&quot;)`,
         );
-        expect(seenWrapper).not.toContain('totalMatched');
+        expect(seenWrapper).toMatch(/\[\d+ characters left out\]/);
+        expect(seenWrapper).toContain('totalMatched');
 
         // Then: the read run started without asking the user (AC-05.1)
         expect(await harness.sessions.confirmations(agentId, ownerId)).toEqual(
@@ -322,20 +323,19 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
         const runRows = await toolCallRowsOf(harness.db, agentId);
         expect(
           runRows.map(
-            (row) =>
-              `${row.tool} ${row.state} ${row.outcome} attempts ${row.attempts} ${row.output}`,
+            (row) => `${row.tool} ${row.state} ${row.outcome} ${row.output}`,
           ),
         ).toEqual([
-          'search_logs done success attempts 0 null',
-          'run_code done success attempts 1 records: 629 of 629',
+          'search_logs done success null',
+          'run_code done success records: 629 of 629',
         ]);
         const codeRows = await codeCallRowsOf(harness.db, agentId, runCallId);
         expect(
           codeRows.map(
             (row) =>
-              `${row.runCallId} ${row.attempt} ${row.seq} ${row.server}/${row.tool} ${row.outcome}`,
+              `${row.runCallId} ${row.seq} ${row.server}/${row.tool} ${row.outcome}`,
           ),
-        ).toEqual([`${runCallId} 1 1 ${LOGS_SERVER}/search_logs success`]);
+        ).toEqual([`${runCallId} 1 ${LOGS_SERVER}/search_logs success`]);
         expect(codeRows[0]?.args).toEqual({
           ...WINDOW,
           cursor: expect.any(String),
@@ -386,32 +386,32 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
     TEST_TIMEOUT_MS,
   );
 
-  // AC-07.4: "Given the script made 50 tool calls, when it asks for the 51st, then the call is not made, and the run ends with the error 'call limit exceeded' and does not count as a result."
+  // AC-07.4: "Given the script made 200 tool calls, when it asks for the 201st, then the call is not made, and the run ends with the error 'call limit exceeded' and does not count as a result."
   // AC-10.4: "Given the script hit a limit or failed on a syntax error or an exception, when the model takes its next turn, then it gets a text with the reason and, where there is one, the script's line number, not a cut-down result."
-  // Behavior: rows - 51 calls in a row; `Promise.all` of 100 calls; `readResult` of large results past 64 MiB in total -> "call limit exceeded" with exactly 50 audit rows (the refused 51st counts, DC-11); "call limit exceeded"; "memory exceeded" (DC-12);
+  // Behavior: rows - 201 calls in a row; `Promise.all` of 300 calls; `readResult` of large results past 64 MiB in total -> "call limit exceeded" with exactly 200 audit rows (the refused 201st counts, DC-11); "call limit exceeded"; "memory exceeded" (DC-12);
   //   the next model call carries the error text, not a truncated result; the API process still answers
-  // Catches: refused calls not counted (a script loops on refusals forever), a burst of parallel calls getting past the limit of 50, data handed to the script past 64 MiB, and the model getting a cut-off result in place of the error
+  // Catches: refused calls not counted (a script loops on refusals forever), a burst of parallel calls getting past the limit of 200, data handed to the script past 64 MiB, and the model getting a cut-off result in place of the error
   // @category: edge-case
   // @dependency: run_code tool, CodeRunner (real process), tool call counter, tool calls in `messages`, MCP fixture, ScriptedModel
   // @complexity: medium
   it(
-    'INT-1 row B: AC-07.4 the call and memory limits end the run with the error text the model sees on its next turn (rows: 51 calls, Promise.all of 100, readResult past 64 MiB)',
+    'INT-1 row B: AC-07.4 the call and memory limits end the run with the error text the model sees on its next turn (rows: 201 calls, Promise.all of 300, readResult past 64 MiB)',
     async () => {
-      // Given: the agent reads a large page directly, then runs three scripts at the production limits (50 calls, 64 MiB):
-      // 51 calls in a row, each refused and caught; `Promise.all` of 100 read calls; `readResult` of that page 1000 times (about 120 MB)
+      // Given: the agent reads a large page directly, then runs three scripts at the production limits (200 calls, 64 MiB):
+      // 201 calls in a row, each refused and caught; `Promise.all` of 300 read calls; `readResult` of that page 1000 times (about 120 MB)
       const prompt = 'Check the limits of a script';
       const model = createScriptedModel();
       const refusedInARow = [
-        'for (let call = 1; call <= 51; call += 1) {',
+        'for (let call = 1; call <= 201; call += 1) {',
         `  try { await callTool("mcp__${LOGS_SERVER}__no_such_tool", {}); } catch (refusal) { console.log(refusal.reason); }`,
         '}',
-        'return "51 calls passed";',
+        'return "201 calls passed";',
       ].join('\n');
-      const hundredAtOnce = [
+      const manyAtOnce = [
         'const calls = [];',
-        `for (let call = 1; call <= 100; call += 1) calls.push(callTool("${SEARCH_LOGS}", ${JSON.stringify(ONE_RECORD)}));`,
+        `for (let call = 1; call <= 300; call += 1) calls.push(callTool("${SEARCH_LOGS}", ${JSON.stringify(ONE_RECORD)}));`,
         'await Promise.all(calls);',
-        'return "100 calls passed";',
+        'return "300 calls passed";',
       ].join('\n');
       const readsPast64MiB = (resultId: string) =>
         [
@@ -420,8 +420,8 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
         ].join('\n');
       const script = model.script({ task: prompt }, [
         { calls: [{ tool: SEARCH_LOGS, args: WINDOW }] },
-        { calls: [runCode('51 calls in a row', refusedInARow)] },
-        { calls: [runCode('100 calls at once', hundredAtOnce)] },
+        { calls: [runCode('201 calls in a row', refusedInARow)] },
+        { calls: [runCode('300 calls at once', manyAtOnce)] },
         (messages) => ({
           calls: [
             runCode(
@@ -448,7 +448,7 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
 
         // Then: each run ended with its error text, which the model got on its next turn instead of a result (AC-07.4, AC-10.4, DC-11, DC-12)
         const callLimit = seenRunResult(
-          '[tool_error]\ntool call limit exceeded (50)',
+          '[tool_error]\ntool call limit exceeded (200)',
         );
         expect(
           toolOutputOf(script.calls[2]?.messages ?? [], refusedRunId),
@@ -484,7 +484,7 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
           'run_code tool_error null',
         ]);
 
-        // Then: refusals count as calls: exactly 50 audit rows and the 51st request never ran (DC-11)
+        // Then: refusals count as calls: exactly 200 audit rows and the 201st request never ran (DC-11)
         const refusedRows = await codeCallRowsOf(
           harness.db,
           agentId,
@@ -497,19 +497,19 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
           ),
         ).toEqual(
           Array.from(
-            { length: 50 },
+            { length: 200 },
             (_, index) =>
-              `${index + 1} mcp__${LOGS_SERVER}__no_such_tool refused tool_not_in_definition`,
+              `${index + 1} no_such_tool refused tool_not_in_definition`,
           ),
         );
 
-        // Then: a burst of 100 parallel calls got no further than 50, on the server as in the audit
+        // Then: a burst of 300 parallel calls got no further than 200, on the server as in the audit
         const burstRows = await codeCallRowsOf(harness.db, agentId, burstRunId);
         expect(
           burstRows.map((row) => `${row.server}/${row.tool} ${row.outcome}`),
         ).toEqual(
           Array.from(
-            { length: 50 },
+            { length: 200 },
             () => `${LOGS_SERVER}/search_logs success`,
           ),
         );
@@ -518,7 +518,7 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
             tool: 'search_logs',
             args: ONE_RECORD,
           }),
-        ).toHaveLength(50);
+        ).toHaveLength(200);
 
         // Then: reads are not calls, and the run past 64 MiB ended with no audit row
         expect(await codeCallRowsOf(harness.db, agentId, memoryRunId)).toEqual(
@@ -722,9 +722,9 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
         );
         expect(
           (await toolCallRowsOf(harness.db, agentId)).map(
-            (row) => `${row.tool} ${row.state} attempts ${row.attempts}`,
+            (row) => `${row.tool} ${row.state}`,
           ),
-        ).toEqual(['run_code awaiting_confirmation attempts 0']);
+        ).toEqual(['run_code awaiting_confirmation']);
 
         // Then: the request names the agent, the run and its class, carries the full script, and its "Can call"
         // list is the one tool the script names, marked "changes" (AC-05.2, AC-05.7 over the unit table); a built-in tool
@@ -807,10 +807,9 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
         // Then: the run ended once with the notes' ids, and the agent went on to its answer
         expect(
           (await toolCallRowsOf(harness.db, agentId)).map(
-            (row) =>
-              `${row.tool} ${row.state} ${row.outcome} attempts ${row.attempts}`,
+            (row) => `${row.tool} ${row.state} ${row.outcome}`,
           ),
-        ).toEqual(['run_code done success attempts 0']);
+        ).toEqual(['run_code done success']);
         const history = await historyOf(harness, agentId, ownerId);
         expect(historyLines(history)).toEqual([
           `task: ${prompt}`,
@@ -1033,8 +1032,8 @@ describe('INT-3: rights and isolation of calls from code - user A, user B, a for
         ).toEqual([
           '1 start_agent refused not_callable_from_code',
           '2 run_code refused not_callable_from_code',
-          `3 mcp__${LOGS_SERVER}__no_such_tool refused tool_not_in_definition`,
-          `4 mcp__${TRACKER_SERVER}__search_tickets refused tool_not_in_definition`,
+          `3 ${LOGS_SERVER}/no_such_tool refused tool_not_in_definition`,
+          `4 ${TRACKER_SERVER}/search_tickets refused tool_not_in_definition`,
           `5 ${BACKOFFICE_SERVER}/search_orders refused no_access`,
         ]);
         expect(
@@ -1319,12 +1318,12 @@ async function heldRunOf(held: HeldRunner, script: string): Promise<HeldRun> {
 
 describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-user limit', () => {
   // AC-10.1: "Given a run goes, when the user interrupts or stops the agent, then the run ends, and no further tool call leaves it."
-  // Design v1.3 (UC-E6, Flow 4, Invariants 4, 6): a cut-off `read` run and its open audit row close "interrupted"; a confirmed `write` run is `sending`, so its open audit row closes
-  // "unknown" at once, and the run row closes "unknown" in the first step after the stopped agent continues (`closeOpen`).
+  // Design v1.3 (UC-E6, Flow 4, Invariants 4, 6): a cut-off run of either class is `sending` and closes "interrupted" with the cause "stopped"; its cancelled call closes
+  // "interrupted" in a `read` run and "unknown" in a `write` run at once, and the run row closes in the first step after the stopped agent continues (`closeOpen`).
   // Behavior: row A - a read script calls `search_logs` in a loop, the fixture holds its third call, the agent is interrupted -> no new call reaches the fixture journal after the command
   //   (also once the held call is released and the agent continues), the executor process is gone, the run and its open audit row end "interrupted".
   //   Row B - a confirmed write script's first `create_incident_note` is held, the agent is stopped -> no new call, no process, the open audit row "unknown", the run row stays
-  //   `sending` and closes "unknown" after the agent continues, without running the script again.
+  //   `sending` and closes "interrupted" after the agent continues, without running the script again.
   // Catches: a run that keeps calling tools after the user said stop (side effects already refused), or an executor process left behind
   // @category: core-functionality
   // @dependency: run_code tool, CodeRunner (real process), runtime interrupt and stop, tool calls in `messages`, MCP fixture (held call)
@@ -1396,6 +1395,10 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
           ),
         ).toEqual(['run_code done interrupted']);
         expect(
+          resultEntryOf(await historyOf(harness, agentId, ownerId), runCallId)
+            .interruption,
+        ).toBe('stopped');
+        expect(
           codeCallLines(await codeCallRowsOf(harness.db, agentId, runCallId)),
         ).toEqual([
           `1 ${LOGS_SERVER}/search_logs success null`,
@@ -1422,7 +1425,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
   );
 
   it(
-    'INT-4 row B: AC-10.1 stopping the agent mid-way through a confirmed write run: no further call reaches the server, no executor process remains, the open audit row ends "unknown" and the run row so once the agent continues',
+    'INT-4 row B: AC-10.1 stopping the agent mid-way through a confirmed write run: no further call reaches the server, no executor process remains, the open audit row ends "unknown" and the run row "interrupted" once the agent continues',
     async () => {
       // Given: a confirmed write run of three notes; the fixture holds the first note
       const prompt = 'Write three notes, then be stopped';
@@ -1491,12 +1494,16 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
         await harness.sessions.send({ agentId, ownerId, text: 'Continue' });
         await untilTurnEnds(writer, writerScript, 2);
 
-        // Then: the run row closed "unknown" in the first step after the agent continued (Flow 4), and the script did not run again
+        // Then: the run row closed "interrupted" by the stop in the first step after the agent continued (Flow 4), and the script did not run again
         expect(
           (await toolCallRowsOf(harness.db, agentId)).map(
             (row) => `${row.tool} ${row.state} ${row.outcome}`,
           ),
-        ).toEqual(['run_code done unknown']);
+        ).toEqual(['run_code done interrupted']);
+        expect(
+          resultEntryOf(await historyOf(harness, agentId, ownerId), runCallId)
+            .interruption,
+        ).toBe('stopped');
         expect(runStarts(harness, runCallId)).toHaveLength(1);
 
         // Then: no call reached the server after the command: the second and third notes never went out (AC-10.1)
@@ -1513,15 +1520,15 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
   );
 
   // AC-07.6: "Given user A has two code runs going and there are no other runs on the server, when user A's agent starts a third, then the third script does not run, the caller gets the error 'too many concurrent runs', and the run that user B starts meanwhile goes ..."
-  // Design KD-11, DC-18: "a refusal by the user's limit does not spend a read run's attempt"; the place is freed on any end of the run.
-  // Behavior: substituted CodeRunner holds each run; `CODE_RUN_MAX_CONCURRENT_PER_USER` 2, `CODE_RUN_MAX_CONCURRENT` 4. Row 1: A has two running, A starts a third, B starts one -> A's third is `tool_error` "concurrent run limit exceeded (2)", the CodeRunner never got its script, `attempts` did not grow, B's run executes.
+  // Design KD-11, DC-18: the place is freed on any end of the run.
+  // Behavior: substituted CodeRunner holds each run; `CODE_RUN_MAX_CONCURRENT_PER_USER` 2, `CODE_RUN_MAX_CONCURRENT` 4. Row 1: A has two running, A starts a third, B starts one -> A's third is `refused` `code_run_limit` "concurrent run limit exceeded (2)", the CodeRunner never got its script, B's run executes.
   //   Row 2: A has two running, one ends in an error, A starts another -> it executes (the slot was freed by the failure)
-  // Catches: one user filling the server's executor slots (and starving everyone else), a refused run spending a read run's attempt, a slot leaked by an error end so the user is locked out of code
+  // Catches: one user filling the server's executor slots (and starving everyone else), a slot leaked by an error end so the user is locked out of code
   // @category: edge-case
-  // @dependency: run_code tool, admission counters, CodeRunner (substituted), tool calls in `messages` attempts
+  // @dependency: run_code tool, admission counters, CodeRunner (substituted), tool calls in `messages`
   // @complexity: medium
   it(
-    'INT-4 row C: AC-07.6 the third concurrent run of a user is refused without spending an attempt, another user is served, and any end of a run frees the slot',
+    'INT-4 row C: AC-07.6 the third concurrent run of a user is refused, another user is served, and any end of a run frees the slot',
     async () => {
       // Given: users A and B may read `logs`; the substituted runner holds every run; at most 2 runs of one user, 4 in all
       const userA = await newUser();
@@ -1571,8 +1578,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
         );
       const runRows = async (agentId: string) =>
         (await toolCallRowsOf(harness.db, agentId)).map(
-          (row) =>
-            `${row.tool} ${row.state} ${row.outcome} attempts ${row.attempts}`,
+          (row) => `${row.tool} ${row.state} ${row.outcome}`,
         );
       try {
         // Given: two runs of A are held
@@ -1585,22 +1591,22 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
         const thirdId = await start(userA, thirdA);
         await untilEnds(userA, thirdId, thirdA);
 
-        // Then: the third run is refused with the limit's text, the runner never got its script, and its attempt was not spent (AC-07.6, DC-18)
+        // Then: the third run is refused with the limit's text, and the runner never got its script (AC-07.6, DC-18)
         expect(
           toolOutputOf(
             thirdA.replies.calls[1]?.messages ?? [],
             toolCallIdOf(thirdA.replies, 0),
           ),
         ).toBe(
-          seenRunResult('[tool_error]\nconcurrent run limit exceeded (2)'),
+          seenRunResult(
+            '[refused: code_run_limit]\nconcurrent run limit exceeded (2)',
+          ),
         );
         expect(held.runs.map((run) => run.script)).toEqual([
           firstA.script,
           secondA.script,
         ]);
-        expect(await runRows(thirdId)).toEqual([
-          'run_code done tool_error attempts 0',
-        ]);
+        expect(await runRows(thirdId)).toEqual(['run_code done refused']);
 
         // When: B's agent starts a run while A is at the limit
         const onlyBId = await start(userB, onlyB);
@@ -1619,9 +1625,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
             toolCallIdOf(onlyB.replies, 0),
           ),
         ).toBe(seenRunResult('B done'));
-        expect(await runRows(onlyBId)).toEqual([
-          'run_code done success attempts 1',
-        ]);
+        expect(await runRows(onlyBId)).toEqual(['run_code done success']);
 
         // When: A's first run ends in an error, and A starts another run
         firstRun.end({
@@ -1632,9 +1636,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
           output: '',
         });
         await untilEnds(userA, firstId, firstA);
-        expect(await runRows(firstId)).toEqual([
-          'run_code done tool_error attempts 1',
-        ]);
+        expect(await runRows(firstId)).toEqual(['run_code done tool_error']);
         const afterFreeId = await start(userA, afterFreeA);
 
         // Then: the run executes: the failed run freed its place
@@ -1651,12 +1653,8 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
         });
         await untilEnds(userA, afterFreeId, afterFreeA);
         await untilEnds(userA, secondId, secondA);
-        expect(await runRows(afterFreeId)).toEqual([
-          'run_code done success attempts 1',
-        ]);
-        expect(await runRows(secondId)).toEqual([
-          'run_code done success attempts 1',
-        ]);
+        expect(await runRows(afterFreeId)).toEqual(['run_code done success']);
+        expect(await runRows(secondId)).toEqual(['run_code done success']);
         expect(held.runs.map((run) => run.script)).toEqual([
           firstA.script,
           secondA.script,

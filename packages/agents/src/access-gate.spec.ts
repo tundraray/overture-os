@@ -41,6 +41,7 @@ import { PromptBlocks } from './agent/prompt-blocks';
 import { ChatAgent } from './agent/chat-agent';
 import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
+import { BackgroundRuns } from './tools/run-code/background-runs';
 import { History } from './session/history';
 import type { RunStart } from './start/run-definition';
 import {
@@ -220,6 +221,7 @@ async function agentOver(access: AccessGate, session: Session) {
       history,
       new CodeCallsRepository(db),
       toolResultRows,
+      new BackgroundRuns(),
     ),
     promptBlocks: new PromptBlocks(
       // The model step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
@@ -278,6 +280,7 @@ async function agentOver(access: AccessGate, session: Session) {
         throw new Error('no call asks for a sign-in here');
       },
     },
+    registry,
   );
   const modelClient = new ModelClient(
     model.turnClient,

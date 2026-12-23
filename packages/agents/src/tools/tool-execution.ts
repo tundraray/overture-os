@@ -26,8 +26,9 @@ import {
 } from '../mcp/mcp-outcome';
 import type { StoredToolResult } from '@overture-os/db';
 import type { SkillRead } from '../session/history-entries';
+import type { BackgroundExecution } from './tool';
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
-import { cutText, maskValue, wrapperText } from './results/large-result';
+import { cutText, maskValue, resultForModel } from './results/large-result';
 import { callTarget, loggedArgs } from './tool-registry';
 import type { OutsideContext } from './tool-runner';
 import { recordedMcpCall } from '../training/training-tree';
@@ -47,12 +48,14 @@ export type ToolExecution =
       /** The value a script gets for its call from code with `success` or `empty` (code-execution KD-2). */
       readonly fullResult?: { readonly value: unknown };
       /**
-       * The full result of a direct MCP call with `success` or `empty`, or of a trainer's read, secrets masked: the step's commit
-       * stores it with the closing, whatever its length (code-execution KD-5, DC-8; tool-result-reading R-4).
+       * The full result the step's commit stores with the closing, secrets masked: of a direct MCP call with `success` or
+       * `empty` and of a trainer's read whatever its length, of a code run only when the model got the wrapper.
        */
       readonly stored?: StoredToolResult;
       /** The child a `start_agent`-like call started. */
       readonly childAgentId?: string;
+      /** The call's script goes on in its own task: closing the call leaves the run and its audit rows alone. */
+      readonly background?: true;
       /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
       readonly skill?: SkillRead;
       /** The file a `save_file` call saved (conversation-files DC-10). */
@@ -115,7 +118,7 @@ export interface CallLog {
 /** The record of one tool call the runner ran (rule 9 of the plan): ids, tool, server, arguments, outcome, reason, duration. */
 export function callLog(
   call: LoggedCall,
-  execution: ToolExecution | AbortedExecution | NotSent,
+  execution: ToolExecution | BackgroundExecution | AbortedExecution | NotSent,
   startedAt: number,
 ): CallLog {
   const fields = { ...call, durationMs: Date.now() - startedAt };
@@ -138,6 +141,12 @@ export function callLog(
         level: 'info',
         message: 'tool call finished',
         fields: { ...fields, outcome: 'refused', reason: execution.reason },
+      };
+    case 'background':
+      return {
+        level: 'info',
+        message: 'code run went to the background',
+        fields: { ...fields, title: execution.task.title },
       };
     case 'aborted':
       return {
@@ -331,34 +340,27 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     if (parts === undefined) return { ...done, text: result.text };
     const { shown, links, images } = parts;
     const text = maskSecrets(result.text);
-    const stored = (): StoredToolResult => ({
+    const answered = { ...done, links, images } as const;
+    if (result.outcome === 'tool_error') {
+      const { storeFromChars } = await resultSettings();
+      return { ...answered, text: cutText(text, storeFromChars) };
+    }
+    const stored: StoredToolResult = {
       value: maskValue(scriptValueOf(shown), maskSecrets),
       text,
-    });
-    const answered = { ...done, links, images } as const;
-    if (result.outcome === 'empty')
-      return { ...answered, text, stored: stored() };
-    const settings = await resultSettings();
-    if (result.outcome === 'tool_error')
-      return { ...answered, text: cutText(text, settings.storeFromChars) };
-    if (text.length <= settings.storeFromChars)
-      return { ...answered, text, stored: stored() };
-    logger.info('tool result wrapped', {
-      callId: call.callId,
-      server,
-      tool,
-      chars: text.length,
-      previewChars: settings.previewChars,
-    });
-    return {
-      ...answered,
-      text: wrapperText({
-        callId: call.callId,
-        text,
-        previewChars: settings.previewChars,
-      }),
-      stored: stored(),
     };
+    if (result.outcome === 'empty') return { ...answered, text, stored };
+    const settings = await resultSettings();
+    const forModel = resultForModel(call.callId, stored, settings);
+    if (forModel.stored !== undefined)
+      logger.info('tool result wrapped', {
+        callId: call.callId,
+        server,
+        tool,
+        chars: text.length,
+        previewChars: settings.previewChars,
+      });
+    return { ...answered, text: forModel.text, stored };
   }
 
   /** A script's call's answer, as today: the whole text and, with `success` or `empty`, the value. */

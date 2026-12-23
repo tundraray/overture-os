@@ -78,6 +78,7 @@ describe('load_tools gives the schemas of the step MCP tools only', () => {
       signal: new AbortController().signal,
       logger: SILENT,
       guard: (async () => ({ outcome: 'done' })) as never,
+      toEnd: false,
     });
 
     expect(result).toEqual({ kind: 'done', outcome: 'success', text });

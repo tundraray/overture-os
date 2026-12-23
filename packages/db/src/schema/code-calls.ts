@@ -23,8 +23,7 @@ export const codeCalls = app.table(
       .references(() => conversations.id, { onDelete: 'cascade' }),
     /** `callId` of the `run_code` call in the session's history. */
     runCallId: text('run_call_id').notNull(),
-    attempt: integer('attempt').notNull(),
-    /** Number of the call within its attempt. */
+    /** Number of the call within its run. */
     seq: integer('seq').notNull(),
     tool: externalText('tool').notNull(),
     /** MCP server id; null for built-in and registered tools. */
@@ -35,7 +34,7 @@ export const codeCalls = app.table(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [
-    primaryKey({ columns: [t.conversationId, t.runCallId, t.attempt, t.seq] }),
+    primaryKey({ columns: [t.conversationId, t.runCallId, t.seq] }),
     check(
       'code_calls_outcome_check',
       isOneOf(t.outcome, ToolOutcomeSchema.options),

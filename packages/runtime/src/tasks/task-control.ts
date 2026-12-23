@@ -266,7 +266,7 @@ export class TaskControl {
   }
 
   /**
-   * Whether the task waits in the queue because its owner's running tasks fill the limit (turn-context KD-7): the
+   * Whether the agent waits in the queue because its owner's running agents fill the limit (turn-context KD-7): the
    * rule the claim skips by, derived when read. Reads only for a queued task with an owner.
    */
   async waitsForSlot(task: Pick<Task, 'status' | 'ownerId'>): Promise<boolean> {

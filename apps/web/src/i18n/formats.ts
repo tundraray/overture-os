@@ -156,6 +156,17 @@ export function formatFileSize(t: FormatsTranslator, bytes: number): string {
   return t('fileSize.megabytes', { size: bytes / MEGABYTE });
 }
 
+/** A running time in whole minutes, so its text changes once a minute: "<1 min", "3 min", "2 h 14 min". */
+export function formatRunMinutes(
+  t: FormatsTranslator,
+  seconds: number,
+): string {
+  const minutes = Math.floor(seconds / 60);
+  return minutes === 0
+    ? t('duration.underMinute')
+    : formatDuration(t, minutes * 60_000);
+}
+
 /** A duration by the foundations steps: "<1 s", "42 s", "3 min 5 s", "2 h 14 min". */
 export function formatDuration(t: FormatsTranslator, ms: number): string {
   if (ms < 1000) return t('duration.underSecond');

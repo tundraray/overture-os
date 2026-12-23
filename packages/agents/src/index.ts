@@ -93,7 +93,7 @@ export type {
   HistoryWindow,
 } from './operations/agent-sessions';
 export { ControlOperations } from './operations/control-operations';
-export { agentTask } from './operations/operation-support';
+export { agentTask, asAgent } from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';
 export { compactionThreshold } from './agent/rules/compaction-rules';
 export {

@@ -14,6 +14,7 @@ import {
   allowedServerTools,
   isModelVisible,
   isPersonalServer,
+  mcpToolNameParts,
   storedMcpTools,
   usableServer,
 } from '../mcp/mcp-tool';
@@ -79,6 +80,11 @@ export function callTargetOf(
 ): ToolTarget {
   const tool = tools.find((candidate) => candidate.name === name);
   return tool === undefined ? { tool: name, server: null } : callTarget(tool);
+}
+
+/** The target a script's requested name spells; a name that is not an MCP tool's stays as written, with no server. */
+export function targetOfName(name: string): ToolTarget {
+  return mcpToolNameParts(name) ?? { tool: name, server: null };
 }
 
 /**
@@ -288,7 +294,7 @@ export class ToolRegistry {
 
   /**
    * The MCP tools of the enabled servers among the declared ones, before the owner's access filter and
-   * without accounts: the set a `run_code` run checks its calls against, so a server the owner may not use
+   * without accounts: the set every call of a script is checked against, so a server the owner may not use
    * is `no_access`, not `tool_not_in_definition` (code-execution DC-6; ADR-0011).
    */
   async declaredMcpTools(

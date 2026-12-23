@@ -19,7 +19,7 @@ import type {
   Sessions,
   SessionStart,
 } from '../session/sessions';
-import { isQuestion } from '../session/task-tree';
+import { isQuestion, isScript } from '../session/task-tree';
 import type { RecordLibrary } from '../start/record-library';
 import {
   auditStartRefusal,
@@ -78,14 +78,17 @@ export function agentNotFound(id: string): AgentsError {
   return new AgentsError('AGENT_NOT_FOUND', `Agent ${id} not found`);
 }
 
-/** The owner's agent; `AGENT_NOT_FOUND` for a missing or another owner's one, and for a question task (KD-3). */
+/**
+ * The owner's agent; `AGENT_NOT_FOUND` for a missing or another owner's one, for a question task (KD-3) and for a
+ * background script.
+ */
 export async function agentTask(
   tasks: Pick<TaskControl, 'get'>,
   agentId: string,
   ownerId: string,
 ): Promise<Task> {
   const task = await asAgent(tasks.get(agentId, ownerId));
-  if (isQuestion(task)) throw agentNotFound(agentId);
+  if (isQuestion(task) || isScript(task)) throw agentNotFound(agentId);
   return task;
 }
 

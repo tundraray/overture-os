@@ -6,7 +6,7 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { agentTasksOf } from '../../session/task-tree';
+import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
 import { modelErrorMessage } from '../../model/model-client';
 import type {
   AgentToolCall,
@@ -72,7 +72,7 @@ function answerFields(
   };
 }
 
-/** Children of the agent that keep its turn from ending. */
+/** Children of the agent, its background scripts among them, that keep its turn from ending. */
 export interface ChildrenInFlight {
   /** Children not finished yet. */
   readonly unfinished: number;
@@ -101,9 +101,10 @@ export async function childrenInFlight(
   ctx: StepContext,
 ): Promise<ChildrenInFlight> {
   const tree = await agent.tasks.listTree(ctx.rootId, agentOwner(ctx));
-  const unfinished = agentTasksOf(tree).filter(
-    (task) => task.parentId === ctx.taskId && !isFinished(task.status),
-  ).length;
+  const unfinished = [
+    ...agentTasksOf(tree).filter((task) => task.parentId === ctx.taskId),
+    ...scriptTasksOf(tree, ctx.taskId),
+  ].filter((task) => !isFinished(task.status)).length;
   const delivered = new Set(ctx.messages.map((message) => message.messageId));
   const pendingMessages = await agent.inbox.listPending(
     ctx.taskId,

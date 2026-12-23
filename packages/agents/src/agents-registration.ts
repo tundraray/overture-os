@@ -1,6 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPES,
+  CODE_RUN_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
 } from '@overture-os/contracts';
 import {
@@ -30,7 +31,9 @@ import type { AgentsConfig } from './config';
 import { ModelClient } from './model/model-client';
 import { History } from './session/history';
 import { AgentTaskInputSchema, Sessions } from './session/sessions';
+import { ScriptTaskInputSchema } from './session/task-tree';
 import { logReviewSummary } from './review/review-summary';
+import { CodeRunTask } from './tools/run-code/code-run-task';
 import { ToolRegistry } from './tools/tool-registry';
 
 /**
@@ -38,7 +41,8 @@ import { ToolRegistry } from './tools/tool-registry';
  * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
  * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end,
  * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
- * into the history, and the summary of a nightly review (daily-learning NFR-01) as a task end hook of `memory_review` tasks.
+ * into the history, the summary of a nightly review (daily-learning NFR-01) as a task end hook of `memory_review` tasks,
+ * and the handler of a background script's task with its end hook.
  * Once every module has registered its external tools it closes the registry.
  */
 /** The name of the partial answer's hooks in the runtime. */
@@ -47,6 +51,8 @@ const PARTIAL_ANSWER_HOOK = 'agents.partial-answer';
 const DELIVERED_MESSAGES_HOOK = 'agents.delivered-messages';
 /** The name of the nightly review's summary hook. */
 const REVIEW_SUMMARY_HOOK = 'agents.review-summary';
+/** The name of the hook that takes a background script's run out when its task ends. */
+const SCRIPT_END_HOOK = 'agents.script-end';
 
 @Injectable()
 export class AgentsRegistration
@@ -76,6 +82,8 @@ export class AgentsRegistration
     private readonly sessionRows: Pick<ConversationsRepository, 'find'>,
     @Inject(RuntimeModelCallsRepository)
     private readonly modelCalls: Pick<RuntimeModelCallsRepository, 'sumTree'>,
+    @Inject(CodeRunTask)
+    private readonly codeRunTask: Pick<CodeRunTask, 'step' | 'ended'>,
   ) {}
 
   onModuleInit(): void {
@@ -91,17 +99,22 @@ export class AgentsRegistration
       if (end.status === 'stopped')
         await writePartialAnswer(partialAnswer, end, 'stop');
     });
-    this.endHooks.register(DELIVERED_MESSAGES_HOOK, (end) =>
-      writeDelivered(
-        {
-          history: this.history,
-          sessions: this.sessions,
-          messageRows: this.messageRows,
-          tasks: this.tasks,
-        },
-        end,
-      ),
-    );
+    this.endHooks.register(DELIVERED_MESSAGES_HOOK, async (end) => {
+      // Only an agent has a history to write into.
+      if (AGENT_TASK_TYPES.includes(end.type))
+        await writeDelivered(
+          {
+            history: this.history,
+            sessions: this.sessions,
+            messageRows: this.messageRows,
+            tasks: this.tasks,
+          },
+          end,
+        );
+    });
+    this.endHooks.register(SCRIPT_END_HOOK, async (end) => {
+      if (end.type === CODE_RUN_TASK_TYPE) await this.codeRunTask.ended(end);
+    });
     const reviewSummary = {
       tasks: this.tasks,
       history: this.history,
@@ -121,6 +134,11 @@ export class AgentsRegistration
         step: (ctx) => this.factory.step(ctx),
       });
     }
+    this.handlers.register({
+      type: CODE_RUN_TASK_TYPE,
+      inputSchema: ScriptTaskInputSchema,
+      step: (ctx) => this.codeRunTask.step(ctx),
+    });
   }
 
   /**

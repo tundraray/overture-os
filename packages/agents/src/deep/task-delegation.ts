@@ -25,7 +25,7 @@ import {
   startChild,
   type StartChildRequest,
 } from '../tools/agents/start-child';
-import { wrapperText } from '../tools/results/large-result';
+import { resultForModel } from '../tools/results/large-result';
 import type {
   InCommitAgentTool,
   ToolCaller,
@@ -320,7 +320,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
   const { resultSettings, maxDepth } = deps;
   const { sessions, history, messageRows, callRecords } = deps;
 
-  /** The ending of a single call: the answer, a long one stored as an MCP result is; any other end as an error. */
+  /** The ending of a single call: the answer, a long one stored; any other end as an error. */
   function singleEnding(
     call: CallState,
     childTaskId: string,
@@ -337,29 +337,14 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
         stored: null,
       };
     }
-    const report = end.answer;
-    if (report.length <= settings.storeFromChars) {
-      return {
-        ending: {
-          outcome: 'success',
-          resultText: report,
-          childTaskId,
-        },
-        stored: null,
-      };
-    }
-    const text = wrapperText({
-      callId: call.callId,
-      text: report,
-      previewChars: settings.previewChars,
-    });
+    const { text, stored = null } = resultForModel(
+      call.callId,
+      { value: end.answer, text: end.answer },
+      settings,
+    );
     return {
-      ending: {
-        outcome: 'success',
-        resultText: text,
-        childTaskId,
-      },
-      stored: { value: report, text: report },
+      ending: { outcome: 'success', resultText: text, childTaskId },
+      stored,
     };
   }
 

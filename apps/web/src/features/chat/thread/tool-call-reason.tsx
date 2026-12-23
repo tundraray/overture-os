@@ -6,6 +6,7 @@ import {
   CONNECT_SERVER_TOOL,
   IdSchema,
   LIST_RECORDS_TOOL,
+  RunInterruptionSchema,
   type ChatRecordTool,
   type ChipRecord,
 } from '@overture-os/contracts';
@@ -33,6 +34,7 @@ import { cn } from '@/lib/utils';
 import {
   type CallOutcome,
   type ReasonLine,
+  field,
   libraryCallOf,
   refusalOf,
   refusalReasonOf,
@@ -159,7 +161,7 @@ export function SavedRecordActions({ record }: { record: ChipRecord }) {
 
 /**
  * The line under the header, shown even when collapsed: the refusal reason (MC-22), or the MC-10 way to
- * sign in to the server's account; other outcomes have none. A library call's refusal is `LibraryRefusalLine`.
+ * sign in to the server's account, or why a code run was interrupted; other outcomes have none. A library call's refusal is `LibraryRefusalLine`.
  * A record tool that changes a record reads its refusal as "Not saved:" and the platform's text as is (KD-4),
  * except an `unattended` one.
  */
@@ -205,6 +207,14 @@ export function reasonLine(
     return { content: tAgents('recordCard.notSaved', { reason: result }) };
   }
   if (outcome === 'refused') return refusalOf(t, artifact);
+  if (outcome === 'interrupted') {
+    const interruption = RunInterruptionSchema.safeParse(
+      field(artifact, 'interruption'),
+    ).data;
+    return interruption === undefined
+      ? null
+      : { content: tChat(`tool.interruption.${interruption}`) };
+  }
   if (outcome === 'auth_required') {
     return {
       content: tChat.rich(

@@ -162,6 +162,7 @@ export class AgentsController {
     return this.control.interrupt(agentId, ownerId);
   }
 
+  /** Stops an agent with its tree, or a background script by the id a view's `scripts` gives. */
   @RouteOutcome((answer: StopResponse) => ({ stopped: answer.stopped.length }))
   @Post(':agentId/stop')
   @HttpCode(200)

@@ -3,10 +3,10 @@ export { RuntimeError } from './errors';
 export type { CallUsage } from './ledger/model-cost';
 export { monthOf } from './ledger/month';
 export { type ModelCallRecord, TokenLedger } from './ledger/token-ledger';
-export { Inbox, type NewMessage } from './messaging/inbox';
+export { Inbox, jsonByteLength, type NewMessage } from './messaging/inbox';
 export { parseRuntimeConfig, type RuntimeConfig } from './runtime-config';
 export { RuntimeModule } from './runtime.module';
-export { CLOCK } from './runtime.tokens';
+export { CLOCK, RUNTIME_CONFIG } from './runtime.tokens';
 export { HandlerRegistry } from './steps/handler.registry';
 export {
   AWAITED_CHILDREN_MAX,

@@ -15,6 +15,7 @@ import {
 import type {
   StepContext,
   StepMessage,
+  Task,
   TaskEndHookInput,
 } from '@overture-os/runtime';
 import { z } from 'zod';
@@ -22,7 +23,13 @@ import { z } from 'zod';
 import { failureTextOf } from '../../tools/tool-runner';
 import { type ResumeMark, ResumeMarkSchema } from '../../session/resume';
 import type { NewHistoryEntry } from '../../session/history';
-import { isQuestion } from '../../session/task-tree';
+import { scriptEndingOf } from '../../session/script-ending';
+import {
+  isQuestion,
+  isScript,
+  ScriptTaskInputSchema,
+} from '../../session/task-tree';
+import { envelope } from '../../model/provider-messages';
 import { withoutRunReports } from '../../training/training-tree';
 import type { BaseAgent } from '../base-agent';
 import { agentOwner } from '../agent-state';
@@ -153,6 +160,34 @@ async function childReport(
 }
 
 /**
+ * The `notice` of a background script's end: its title, its outcome and what a call's result would say, in the data
+ * envelope — a script's title and result are text a model or a server wrote.
+ */
+function scriptNotice(
+  task: Pick<Task, 'taskId' | 'input'>,
+  notice: ChildFinishedPayload,
+): NewHistoryEntry {
+  const { title } = ScriptTaskInputSchema.parse(task.input);
+  const { outcome, interruption, text } = scriptEndingOf({
+    status: notice.status,
+    result: notice.result ?? null,
+    failure: notice.failure ?? null,
+  });
+  const ending =
+    interruption === undefined ? outcome : `${outcome} (${interruption})`;
+  return {
+    kind: 'notice',
+    content: {
+      text: `A script of yours that ran in the background has ended.\n${envelope(
+        'background script',
+        notice.taskId,
+        `Script "${title}" ended: ${ending}.\n${text === '' ? '(no result)' : text}`,
+      )}`,
+    },
+  };
+}
+
+/**
  * The history entries of the messages a step delivers, in queue order, each kind with its source tag
  * (design-agents.md): `user_message` of the user, `agent_message` with the
  * parent's `agentId`, and the runtime's `child_finished` as a `child_report` with the child's
@@ -162,9 +197,10 @@ async function childReport(
  * KD-5); nor does a `compact`, the user's command the step carries out by compacting (context-compaction KD-9);
  * nor does the `child_finished` of a child whose `task` call this step closes
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
- * reads the answer, and a stopped question has none. A subagent's `child_waiting` is a `notice` naming it and what
- * it waits for (turn-context KD-6). A question has no session, so only a child without
- * one is read from the runtime. Any other kind throws: the queue of an agent holds only these seven.
+ * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
+ * not a report. A subagent's `child_waiting` is a `notice` naming it and what
+ * it waits for (turn-context KD-6). A question and a script have no session, so only a
+ * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these seven.
  */
 export async function entriesOf(
   agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
@@ -229,9 +265,13 @@ export async function entriesOf(
       if (child === undefined) {
         const task = await agent.tasks.get(notice.taskId, agentOwner(ctx));
         if (isQuestion(task)) continue;
+        if (isScript(task)) {
+          entries.push(scriptNotice(task, notice));
+          continue;
+        }
       }
-      // An agent child has its session from its creation (KD-8) and a question, which has none, was
-      // skipped above; a child without a session would still be reported, without a description.
+      // An agent child has its session from its creation (KD-8); a question and a script, which have none, were
+      // taken above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
     } else if (message.kind === childWaiting) {
       const notice = waiting.get(message.messageId);
