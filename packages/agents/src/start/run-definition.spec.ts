@@ -173,7 +173,7 @@ describe('runDefinition', () => {
         runDefinition(deepAgent(null, { listDelegation: false })),
       expected: {
         name: 'Deep research',
-        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts; keep your last message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
+        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: without it the run does not end. Create it before your last message; keep that message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
         model: SONNET,
         maxTurns: 30,
         tools: ['task', ...NOTEPAD_TOOLS],
@@ -193,6 +193,24 @@ describe('runDefinition', () => {
         name: 'plan',
         prompt: 'You are plan.',
         model: SONNET,
+        maxTurns: 6,
+        tools: SUBAGENT_NOTEPAD,
+        servers: [],
+        startable: [],
+        agents: [],
+        listDelegation: false,
+        scripts: [],
+        skills: [],
+      },
+    },
+    {
+      case: 'the final subagent is told to write the report document',
+      definition: () => memberDefinition(deepAgent('answer'), 'answer'),
+      expected: {
+        name: 'answer',
+        prompt:
+          'You are answer.\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: without it the run does not end. Create it before your last message; keep that message short and name the document in it.',
+        model: HAIKU,
         maxTurns: 6,
         tools: SUBAGENT_NOTEPAD,
         servers: [],

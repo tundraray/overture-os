@@ -614,6 +614,18 @@ const PATTERN_SCHEMA: JsonSchemaObject = {
   additionalProperties: false,
 };
 
+/** An enumeration behind a `$ref`, in a schema of dialect 2020-12. */
+const SERVICE_SCHEMA: JsonSchemaObject = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  type: 'object',
+  $defs: { service: { type: 'string', enum: ['checkout', 'billing'] } },
+  properties: {
+    query: { type: 'string' },
+    service: { $ref: '#/$defs/service' },
+  },
+  required: ['query'],
+};
+
 const FIELD_NAMES = Array.from({ length: 60 }, (_, index) => `field${index}`);
 
 /** Sixty string fields: a number in each makes an error longer than the bound. */
@@ -666,7 +678,7 @@ describe('the arguments of a call are held against the tool schema: a refusal na
       {
         kind: 'refused',
         reason: 'invalid_arguments',
-        text: "data must have required property 'query'",
+        text: "arguments must have required property 'query'",
       },
     ],
     [
@@ -681,7 +693,17 @@ describe('the arguments of a call are held against the tool schema: a refusal na
       {
         kind: 'refused',
         reason: 'invalid_arguments',
-        text: 'data/limit must be integer',
+        text: 'arguments/limit must be integer',
+      },
+    ],
+    [
+      'an MCP call with a value outside an enumeration behind a $ref and without a required argument',
+      () =>
+        argumentCheckOf(searchWith(SERVICE_SCHEMA), { service: 'payments' }),
+      {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: 'arguments must have required property \'query\', arguments/service must be one of: "checkout", "billing"',
       },
     ],
     [
@@ -738,7 +760,7 @@ describe('the arguments of a call are held against the tool schema: a refusal na
         kind: 'refused',
         reason: 'invalid_arguments',
         text: expect.stringMatching(
-          /^data\/field0 must be string, [^]{972}\nresult cut by 728 characters$/,
+          /^arguments\/field0 must be string, [^]{967}\nresult cut by 1028 characters$/,
         ) as string,
       },
     ],
@@ -766,7 +788,7 @@ describe('the arguments of a call are held against the tool schema: a refusal na
     expect(execution).toEqual({
       kind: 'refused',
       reason: 'invalid_arguments',
-      text: "mcp__logs__search: refused, invalid_arguments (read run): data must have required property 'query'",
+      text: "mcp__logs__search: refused, invalid_arguments (read run): arguments must have required property 'query'",
     });
     expect(audits).toEqual([
       {

@@ -55,7 +55,7 @@ describe('load_tools gives the schemas of the step MCP tools only', () => {
       ['mcp__logs__search', 'mcp__secret__search'],
       [
         LOGS_READING,
-        'There is no tool "mcp__secret__search" among the tools available to you.',
+        'There is no tool "mcp__secret__search" among the tools available to you. If it is already in your tool list, call it directly, without load_tools.',
       ].join('\n\n'),
     ],
     [
@@ -66,7 +66,7 @@ describe('load_tools gives the schemas of the step MCP tools only', () => {
     [
       'nothing found is still a success',
       ['mcp__secret__search'],
-      'There is no tool "mcp__secret__search" among the tools available to you.',
+      'There is no tool "mcp__secret__search" among the tools available to you. If it is already in your tool list, call it directly, without load_tools.',
     ],
   ])('%s', async (_, names, text) => {
     const tool = createLoadToolsTool(STEP_MCP_TOOLS);

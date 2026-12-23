@@ -30,7 +30,11 @@ export type TeamMember = Subagent;
 
 /** How the run's result is written: the deep agent and its final subagent get it (design-notepad.md KD-4). */
 const REPORT_RULE =
-  'Write the full result for the user as a notepad document marked as the report, a large one in parts; keep your last message short and name the document in it.';
+  'Write the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: without it the run does not end. Create it before your last message; keep that message short and name the document in it.';
+
+/** The rule about the report document as the judge and the trainer read it: no version of an agent sets it. */
+export const REPORT_PLATFORM_RULE =
+  'The platform requires every run of a deep agent to write its full result as a notepad document marked as the report.';
 
 /** The platform text every deep agent gets after its record's prompt (deep-agents KD-2; design-task.md KD-6). */
 export const DEEP_AGENT_RULES = [

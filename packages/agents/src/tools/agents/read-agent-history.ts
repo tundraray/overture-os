@@ -63,6 +63,7 @@ function entryLines(entry: HistoryEntry): string[] | null {
           `tool=${content.tool}`,
           ...(content.server === null ? [] : [`server=${content.server}`]),
           `outcome=${content.outcome}`,
+          ...(content.outcome === 'rejected' ? ['by=user'] : []),
           ...(content.refusalReason === null
             ? []
             : [`reason=${content.refusalReason}`]),

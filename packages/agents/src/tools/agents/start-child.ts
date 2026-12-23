@@ -7,6 +7,7 @@ import {
 import type { StepEffects } from '@overture-os/runtime';
 
 import { AgentsError } from '../../errors';
+import { descriptionLine } from '../../start/chat-listing';
 import type { StartResolution, StartSource } from '../../start/resolve-start';
 import type { RunStart } from '../../start/run-definition';
 import type { AgentTaskInput, Sessions } from '../../session/sessions';
@@ -36,6 +37,8 @@ export interface StartChildScope {
   readonly callId: string;
 }
 
+type AnswerFields = NonNullable<AgentTaskInput['answerFields']>;
+
 /** What a child is started on; owner and parent are the caller's. */
 export interface StartChildRequest {
   /** The child's version, name and model, resolved by `resolveStart` before the commit. */
@@ -54,10 +57,18 @@ export interface StartChildRequest {
   readonly procedureReadOnly?: true;
   /** Set only by `start_trainer`: the child runs as the trainer of a test run. */
   readonly testRun?: true;
-  /** The fields a subagent of `task` answers with; none when absent or empty. */
-  readonly answerFields?: readonly NonNullable<
-    AgentTaskInput['answerFields']
-  >[number][];
+  /** The fields the child answers with, named at the end of its task; none when absent or empty. */
+  readonly answerFields?: Readonly<AnswerFields>;
+}
+
+/** The rule of an answer with fields. */
+function answerRule(fields: Readonly<AnswerFields>): string {
+  return [
+    'Answer with one JSON object and nothing else. Its fields, each a non-empty string:',
+    ...fields.map(
+      (field) => `- ${field.name}: ${descriptionLine(field.description)}`,
+    ),
+  ].join('\n');
 }
 
 /** The one depth rule: a child of an agent at `depth` would be deeper than `AGENT_MAX_DEPTH`. */
@@ -69,8 +80,9 @@ export function childTooDeep(depth: number, maxDepth: number): boolean {
  * The one start of a child agent inside its parent's step commit (agent-launch.md) — by a start tool, by the
  * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
  * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields as input, then its session
- * and `task` entry by `Sessions.ensureSession` in the same transaction (KD-8). After the commit the child exists
- * whole; its object is built by `AgentFactory` for each of its steps. Answers the child's id at once.
+ * and `task` entry by `Sessions.ensureSession` in the same transaction (KD-8): the prompt, then the rule of the
+ * answer when it has fields. After the commit the child exists whole; its object is built by `AgentFactory` for each
+ * of its steps. Answers the child's id at once.
  */
 export async function startChild(
   deps: StartChildDeps,
@@ -100,7 +112,10 @@ export async function startChild(
     { taskId: agentId, ownerId: caller.ownerId, parentId: caller.agentId },
     {
       run,
-      prompt,
+      prompt:
+        answerFields.length === 0
+          ? prompt
+          : `${prompt}\n\n${answerRule(answerFields)}`,
       description,
       ...(files === undefined ? {} : { files }),
       ...(forkedFrom === undefined

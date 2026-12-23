@@ -1,5 +1,9 @@
 import fc from 'fast-check';
-import type { AnswerCall, HistoryEntry } from '../session/history-entries';
+import type {
+  AnswerCall,
+  HistoryContent,
+  HistoryEntry,
+} from '../session/history-entries';
 import type { ReasoningLevel } from '@overture-os/contracts';
 import type { AgentTurnMessage, ReasoningPart } from './mastra-turn';
 import {
@@ -67,24 +71,28 @@ const answer = (
     firstTokenAt: null,
   },
 });
+const resultContent = (
+  callId: string,
+  text: string | null,
+): HistoryContent<'tool_result'> => ({
+  callId,
+  tool: 'search_logs',
+  server: 'logs',
+  args: {},
+  outcome: 'success',
+  refusalReason: null,
+  refusalDetail: null,
+  text,
+  startedAt: null,
+  finishedAt: null,
+  sources: [],
+  file: null,
+});
 const result = (seq: number, callId: string, text: string): HistoryEntry => ({
   seq,
   kind: 'tool_result',
   createdAt: AT,
-  content: {
-    callId,
-    tool: 'search_logs',
-    server: 'logs',
-    args: {},
-    outcome: 'success',
-    refusalReason: null,
-    refusalDetail: null,
-    text,
-    startedAt: null,
-    finishedAt: null,
-    sources: [],
-    file: null,
-  },
+  content: resultContent(callId, text),
 });
 const compaction = (
   seq: number,
@@ -328,6 +336,52 @@ describe("history becomes provider messages with every message after its answer'
     ],
   ])('%s', (_, input, expected) => {
     expect(buildProviderMessages(input)).toEqual(expected);
+  });
+
+  // A model that is not told who declined reports a system failure to the user.
+  it.each<
+    [
+      string,
+      Pick<HistoryContent<'tool_result'>, 'outcome' | 'refusalReason' | 'text'>,
+      string,
+    ]
+  >([
+    [
+      'a card declined without a comment names the user',
+      { outcome: 'rejected', refusalReason: null, text: null },
+      '[rejected]\nThe user declined this call, so it did not run.',
+    ],
+    [
+      'a card declined with a comment names the user and keeps the comment',
+      {
+        outcome: 'rejected',
+        refusalReason: null,
+        text: 'Use the payments queue',
+      },
+      '[rejected]\nThe user declined this call, so it did not run.\nUse the payments queue',
+    ],
+    [
+      'a refusal by rights does not name the user',
+      { outcome: 'refused', refusalReason: 'no_access', text: null },
+      '[refused: no_access]',
+    ],
+  ])('%s', (_, ending, expected) => {
+    const messages = buildProviderMessages({
+      entries: [
+        task(1, 'create a ticket'),
+        answer(2, '', [call('c1')]),
+        {
+          seq: 3,
+          kind: 'tool_result',
+          createdAt: AT,
+          content: { ...resultContent('c1', null), ...ending },
+        },
+      ],
+    });
+    expect(messages.at(-1)).toEqual({
+      role: 'tool',
+      results: [resultMessage('c1', expected)],
+    });
   });
 
   it('escapes the envelope delimiters in data, source and author', () => {

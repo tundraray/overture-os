@@ -102,7 +102,7 @@ export function createLoadToolsTool(
           );
           if (tool === undefined) {
             notFound.push(name);
-            return `There is no tool "${name}" among the tools available to you.`;
+            return `There is no tool "${name}" among the tools available to you. If it is already in your tool list, call it directly, without load_tools.`;
           }
           loaded.push(name);
           return toolReading(tool);

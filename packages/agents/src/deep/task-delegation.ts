@@ -39,7 +39,6 @@ import {
 } from './deep-definition';
 import {
   type AcceptedDelegation,
-  type AnswerField,
   type DelegationCall,
   type DelegationDecision,
   decideDelegations,
@@ -275,25 +274,11 @@ async function briefOf(
   return first?.kind === 'task' ? briefOfTask(first.content.text) : null;
 }
 
-/** The rule of an answer with fields (KD-7). */
-function answerRule(fields: readonly AnswerField[]): string {
-  return [
-    'Answer with one JSON object and nothing else. Its fields, each a non-empty string:',
-    ...fields.map(
-      (field) => `- ${field.name}: ${descriptionLine(field.description)}`,
-    ),
-  ].join('\n');
-}
-
 /**
  * The one `task` entry of a subagent (C3): the brief of the deep agent's start, then the description or the
- * instruction with the item, then the rule of the answer when fields are named.
+ * instruction with the item. `startChild` adds the rule of the answer when fields are named.
  */
-function assignmentOf(
-  brief: DeepAgentBrief | null,
-  body: string,
-  fields: readonly AnswerField[],
-): string {
+function assignmentOf(brief: DeepAgentBrief | null, body: string): string {
   const briefLines =
     brief === null
       ? []
@@ -306,11 +291,7 @@ function assignmentOf(
             ...(brief.result === '' ? [] : [`Result: ${brief.result}`]),
           ].join('\n'),
         ];
-  return [
-    ...briefLines,
-    body,
-    ...(fields.length === 0 ? [] : [answerRule(fields)]),
-  ].join('\n\n');
+  return [...briefLines, body].join('\n\n');
 }
 
 /** The subagents of an accepted call: the session description, the assignment body and the files of each. */
@@ -441,7 +422,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
             );
           const request: StartChildRequest = {
             run,
-            prompt: assignmentOf(brief, body, delegation.answerFields),
+            prompt: assignmentOf(brief, body),
             description,
             files,
             awaited: true,
