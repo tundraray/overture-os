@@ -84,6 +84,7 @@ import {
   type ThreadPlaceRequest,
   type ThreadSummary,
   type ToolChoice,
+  type ToolPair,
   type FileSummary,
 } from '@overture-os/contracts';
 import { apiRequest, downloadFile, readFileBytes } from '@/lib/api/api-request';
@@ -573,6 +574,15 @@ async function deleteDelayed(
   });
 }
 
+/** 204: the pair is no longer allowed to the conversation, also when it was not. 404 `THREAD_NOT_FOUND`. */
+async function revokeTool(threadId: string, pair: ToolPair): Promise<void> {
+  await apiRequest({
+    path: `${threadRoute(threadId)}/granted-tools/revoke`,
+    method: 'POST',
+    body: pair,
+  });
+}
+
 /** 200: the model and level of the conversation's next turn (turn-context Flow 1); 409 `MODEL_REFUSED` carries `reason`. */
 async function setThreadModel(
   threadId: string,
@@ -844,6 +854,7 @@ export const threadsApiClient = {
   delayMessage,
   sendDelayed,
   deleteDelayed,
+  revokeTool,
   setThreadModel,
   retryThread,
   compactThread,

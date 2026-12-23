@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
@@ -57,6 +58,27 @@ export function FeedRuntimeProvider({
 /** The screen's feed store; null outside `FeedProvider` and for a conversation not created yet. */
 export function useFeed(): FeedStore | null {
   return useContext(FeedContext);
+}
+
+/**
+ * «Try again» of a feed's failed read: `retrying` until the read settles, since the store keeps its error meanwhile. A
+ * retry of one feed does not show on another the screen moved to.
+ */
+export function useFeedRetry(): { retrying: boolean; retry: () => void } {
+  const feed = useFeed();
+  const [retried, setRetried] = useState<FeedStore | null>(null);
+  return {
+    retrying: feed !== null && retried === feed,
+    retry: () => {
+      if (feed === null) return;
+      setRetried(feed);
+      void feed
+        .load()
+        .finally(() =>
+          setRetried((current) => (current === feed ? null : current)),
+        );
+    },
+  };
 }
 
 const noSubscription = (): (() => void) => () => {};

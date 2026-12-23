@@ -23,6 +23,7 @@
   "promptInserted": "Текст вставлен в поле сообщения",
   "delayedScheduled": "Сообщение отправится {when}",
   "delayedDeleted": "Отложенное сообщение удалено",
+  "toolRevoked": "Разрешение отозвано: {tool}",
   "delayedRefused": "Отложенное сообщение не отправлено: {reason}",
   "sectionMoved": "Раздел «{name}» перемещён",
   "linkCopied": "Ссылка скопирована",

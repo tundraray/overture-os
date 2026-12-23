@@ -128,6 +128,8 @@ export type FeedView = { hasOlder: boolean } & (
       starredSeqs: ConversationView['starredSeqs'];
       /** The conversation's delayed messages by term, as of the latest read (composer-context KD-5). */
       delayed: ConversationView['delayed'];
+      /** The tools allowed to the conversation, in the order they were allowed. */
+      grantedTools: ConversationView['grantedTools'];
     }
   | {
       kind: 'agent';
@@ -190,6 +192,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       unavailableMentions: page.unavailableMentions,
       starredSeqs: page.starredSeqs,
       delayed: page.delayed,
+      grantedTools: page.grantedTools,
     };
   }
   return {
