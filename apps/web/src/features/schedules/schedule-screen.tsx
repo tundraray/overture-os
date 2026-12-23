@@ -44,6 +44,7 @@ import { startTimer } from '@/lib/timer';
 import { ScheduleDialog } from './schedule-dialog';
 import {
   ruleLine,
+  scheduleRefusalText,
   ScheduleStateBadge,
   useReloadAfterTerm,
   zoneLine,
@@ -57,11 +58,10 @@ const SKELETON_ROWS = [0, 1, 2, 3, 4, 5] as const;
 type Action = 'pause' | 'resume' | 'run';
 
 /**
- * The schedule page `/schedules/<id>` (UXRD Screen 3): SH-05 header, actions and settings, SH-06 history. Both are
- * read on open, after every own change, on every live change and shortly after the next term, so a trigger of the
- * pass — or a pause it makes without one — shows while the page is open (design-schedules); a re-read
- * by note or term leaves the history alone once "Show more" has added a page. Any 404 — a foreign,
- * deleted or missing schedule — is SH-08, which names nothing of the schedule.
+ * The schedule page `/schedules/<id>`: header, actions and settings, then the history. Both are read on open, after
+ * every own change, on every live event and shortly after the next term, so a trigger shows while the page is open,
+ * a refused one and the pause it brings too; a re-read by event or term leaves the history alone once "Show more"
+ * has added a page. Any 404 — a foreign, deleted or missing schedule — is "Not found", which names nothing of it.
  */
 export function ScheduleScreen({ id }: { id: string }) {
   const schedule = useResource(() => schedulesApi.get(id), id, 'schedules');
@@ -202,13 +202,15 @@ function SchedulePage({
     void act(
       'run',
       () => schedulesApi.run(scheduleId),
-      ({ conversationId }) => {
-        if (conversationId === null) {
-          toast.warning(t('notices.notSent'));
+      ({ conversationId, refusal }) => {
+        if (refusal !== null) {
+          toast.warning(
+            t('notices.notSent', { reason: scheduleRefusalText(t, refusal) }),
+          );
           return;
         }
         toast.success(t('notices.sent'), {
-          action: {
+          action: conversationId !== null && {
             label: t('notices.openConversation'),
             onClick: () => router.push(threadPath(conversationId)),
           },
@@ -409,7 +411,7 @@ function Pair({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** SH-06: the triggers, latest first, 20 at a time; a new one shows on top while the page is open, unannounced. */
+/** The triggers, latest first, 20 at a time; a new one shows on top while the page is open, unannounced. */
 function History({
   schedule,
   runs,
@@ -422,7 +424,8 @@ function History({
   const headingId = useId();
   const columns: readonly DataTableColumn[] = [
     { header: t('history.columns.time') },
-    { header: t('history.columns.conversation') },
+    // Shrinks, so the reason of a refused trigger wraps instead of scrolling the table.
+    { header: t('history.columns.conversation'), shrinks: true },
   ];
   const state = resourceTableState(
     { ...runs, data: runs.items },
@@ -472,7 +475,33 @@ function History({
   );
 }
 
-const LINK_CLASS = 'rounded-sm underline underline-offset-2 touch:py-3';
+const LINK_CLASS =
+  'rounded-sm underline underline-offset-2 focus-inset touch:py-3';
+
+/** A link to the conversation the trigger wrote to, or why it was not sent; «—» when that conversation is deleted. */
+function runOutcome(
+  { conversationId, refusal }: ScheduleRunView,
+  at: string,
+  t: SchedulesTranslator,
+): ReactNode {
+  if (refusal !== null)
+    return (
+      <span key="conversation" className="wrap-break-word whitespace-normal">
+        {t('notSent', { reason: scheduleRefusalText(t, refusal) })}
+      </span>
+    );
+  if (conversationId === null) return '—';
+  return (
+    <ShellLink
+      key="conversation"
+      href={threadPath(conversationId)}
+      aria-label={t('history.openLabel', { at })}
+      className={LINK_CLASS}
+    >
+      {t('history.open')}
+    </ShellLink>
+  );
+}
 
 function runRow(
   run: ScheduleRunView,
@@ -491,18 +520,7 @@ function runRow(
           <StateBadge variant="source">{t('history.manual')}</StateBadge>
         )}
       </span>,
-      run.conversationId === null ? (
-        '—'
-      ) : (
-        <ShellLink
-          key="conversation"
-          href={threadPath(run.conversationId)}
-          aria-label={t('history.openLabel', { at })}
-          className={LINK_CLASS}
-        >
-          {t('history.open')}
-        </ShellLink>
-      ),
+      runOutcome(run, at, t),
     ],
   };
 }

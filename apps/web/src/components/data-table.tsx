@@ -96,18 +96,23 @@ export type DataTableRow = {
   nested?: ReadonlyArray<{ key: string; cells: readonly ReactNode[] }>;
   /** The last action on the row failed: the text is shown under the row. */
   error?: ReactNode;
-  /** The outcome of an action that stays visible after the answer, such as a connection check (data-table, action outcome). */
+  /**
+   * The line under the row (data-table, action outcome): what an action ended with, such as a connection check, or a
+   * failure the record itself carries, such as a schedule's last trigger that was not sent.
+   */
   result?: DataTableResult;
 };
 
 /**
- * The line under a row with an action's outcome. `text` is the visible text (with `ok`, the time next to the badge);
- * `announcement` is what screen readers hear politely when the line appears or changes.
+ * The line under a row. `text` is the visible text (with `ok`, the time next to the badge); `announcement` is what
+ * screen readers get instead: they hear it politely when the line appears or changes. A `standing_failure` was there
+ * before the screen opened, so it is only read with its row; the screen announces one that appears later.
  */
 export type DataTableResult =
   | { state: 'pending'; text: string; announcement: string }
   | { state: 'ok'; badge: string; text: string; announcement: string }
-  | { state: 'failed'; text: string; announcement: string };
+  | { state: 'failed'; text: string; announcement: string }
+  | { state: 'standing_failure'; text: string; announcement: string };
 
 export type DataTableEmpty = {
   Icon: LucideIcon;
@@ -686,22 +691,23 @@ function RowGroup({
 
 /**
  * data-table, action outcome: a Caption line under the row. It sticks to the visible block's left edge at the block's
- * width, so it wraps instead of scrolling with a wide table; the region `status` announces start and outcome politely.
+ * width, so it wraps instead of scrolling with a wide table; the region `status` announces start and outcome politely,
+ * and a standing failure has no such region.
  */
 function ResultLine({ result }: { result: DataTableResult }) {
+  const standing = result.state === 'standing_failure';
+  const failed = standing || result.state === 'failed';
   return (
     <div className="sticky left-0 w-[100cqw] px-3 pb-1.5">
       <Collapsible shrinks>
-        <span role="status" className="sr-only">
+        <span role={standing ? undefined : 'status'} className="sr-only">
           {result.announcement}
         </span>
         <p
           aria-hidden
           className={cn(
             'flex items-start gap-1 text-caption font-medium',
-            result.state === 'failed'
-              ? 'text-destructive'
-              : 'text-muted-foreground',
+            failed ? 'text-destructive' : 'text-muted-foreground',
           )}
         >
           {result.state === 'pending' && (
@@ -710,9 +716,7 @@ function ResultLine({ result }: { result: DataTableResult }) {
               className="size-3.5 shrink-0 animate-spin"
             />
           )}
-          {result.state === 'failed' && (
-            <CircleXIcon aria-hidden className="size-3.5 shrink-0" />
-          )}
+          {failed && <CircleXIcon aria-hidden className="size-3.5 shrink-0" />}
           {result.state === 'ok' && (
             <StateBadge state="ok">{result.badge}</StateBadge>
           )}

@@ -24,6 +24,7 @@
   "delayedScheduled": "The message will be sent {when}",
   "delayedDeleted": "Scheduled message deleted",
   "delayedRefused": "Scheduled message not sent: {reason}",
+  "scheduleRefused": "Schedule “{name}” didn't run: {reason}",
   "sectionMoved": "Section “{name}” moved",
   "linkCopied": "Link copied",
   "conversationsFound": "Conversations found: {count}",

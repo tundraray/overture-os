@@ -119,9 +119,10 @@
     "openConversation": "Open conversation",
     "deleted": "Schedule deleted",
     "sent": "Instruction sent",
-    "notSent": "Instruction not sent",
+    "notSent": "Instruction not sent: {reason}",
     "conversationGone": "The conversation “{title}” was deleted — there is nowhere to send. Choose replies in a new conversation."
   },
+  "notSent": "Not sent: {reason}",
   "refusals": {
     "agent_unavailable": "the chosen agent is not available to you",
     "conversation_closed": "the conversation was deleted or doesn't accept messages",

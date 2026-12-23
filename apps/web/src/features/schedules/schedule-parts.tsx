@@ -21,7 +21,7 @@ import {
   utcOffset,
 } from '@/components/schedule-rule-field';
 
-/** The pieces the schedules list (SH-04) and a schedule's page (SH-05, SH-06) show alike. */
+/** The pieces the schedules list and a schedule's page show alike. */
 
 /** How long after a term the screen re-reads: the pass has handled the term by then. */
 const AFTER_TERM_MS = 5000;
@@ -31,8 +31,8 @@ const OVERDUE_REREAD_MS = 30_000;
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /**
- * Re-reads shortly after the term `nextRunAt` passes: the pass may change a schedule without touching any
- * conversation (it pauses one whose conversation is deleted, or a send is refused), and then no live change comes.
+ * Re-reads shortly after the term `nextRunAt` passes: a trigger refused for the same reason as the one before it
+ * touches no conversation and sends no notice, so no live event brings it. A refusal with a new reason does.
  * `data` and `error` are of the read the term came from: each answer, a failed one too, arms the timer again.
  */
 export function useReloadAfterTerm(
@@ -129,7 +129,7 @@ function earliestTerm(
 
 /**
  * The user's schedules in the server's order — active by the next run, then paused, then completed: read on mount, on
- * every live change and shortly after the nearest next term, so a new trigger or a pause the pass made shows.
+ * every live event and shortly after the nearest next term, so a new trigger shows, a refused one too.
  */
 export function useScheduleList(): Resource<ScheduleListResponse> {
   const list = useResource(schedulesApi.list, 'schedules', 'schedules');

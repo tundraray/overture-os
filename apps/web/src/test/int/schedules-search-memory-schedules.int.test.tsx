@@ -7,7 +7,7 @@
 // Mock boundary: network (MSW), next/navigation, the event source of LiveStore. The page and `schedulesApi` are real.
 //
 // Server-side proofs are not repeated here: schedule rules, rights and runs are apps/api schedules-search-memory-schedules (UC-1 .. UC-6).
-// The schedule page is tested only for its re-read after the term (a pause of the pass sends no `tree` note).
+// The schedule page is tested only for its re-read after the term, with no live event to prompt it.
 
 import {
   ScheduleViewSchema,
@@ -54,8 +54,8 @@ function createdSchedule(body: ScheduleBody): ScheduleView {
 }
 
 describe('schedules: the open page after its term', () => {
-  // Risk: the pass pauses a schedule whose conversation is deleted at its term without touching any conversation, so no `tree` note
-  //   comes; the open page must still re-read after the term instead of showing «Active» until a reload.
+  // Risk: a trigger refused for the same reason as the one before it sends no live event, even when it pauses the schedule; the
+  //   open page must still re-read after the term instead of showing «Active» until a reload.
   it('re-reads the schedule a few seconds after its next term and shows the pause the pass made', async () => {
     vi.useFakeTimers({
       toFake: ['Date', 'setTimeout', 'clearTimeout'],
