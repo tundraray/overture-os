@@ -14,13 +14,11 @@ import {
   ToolOutcomeSchema,
 } from '@overture-os/contracts';
 
-import type { SendGrant } from '../../session/call-records';
+import type { ToolGrant } from '../../session/history-entries';
 import type { Attendance } from '../../tools/tool';
 
 /** What the rule decides on, read by the step before it (improvements design-server.md KD-1, KD-2). */
 export interface CallRuleFacts {
-  /** The caller's root: a conversation's grant names it. */
-  readonly rootId: string;
   /** The pair of an MCP tool; `null` for `run_code`, a script, a library write and every other built-in tool. */
   readonly pair: ToolPair | null;
   /** The kind of the card the tool built. */
@@ -38,7 +36,7 @@ export interface CallRuleFacts {
 
 /** What becomes of a call that needs a card and has no decision of the user. */
 export type CallRuling =
-  | { readonly kind: 'send'; readonly grant: SendGrant }
+  | { readonly kind: 'send'; readonly grant: ToolGrant }
   | {
       readonly kind: 'refuse';
       readonly reason: typeof ToolRefusalReasonSchema.enum.unattended;
@@ -130,10 +128,7 @@ export function callRule(facts: CallRuleFacts): CallRuling {
       : unattended(refusal);
   }
   if (facts.pair !== null && hasPair(facts.conversationPairs, facts.pair)) {
-    return {
-      kind: 'send',
-      grant: { kind: 'conversation', rootId: facts.rootId, pair: facts.pair },
-    };
+    return { kind: 'send', grant: { kind: 'conversation' } };
   }
   return { kind: 'card' };
 }

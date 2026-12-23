@@ -22,7 +22,8 @@ import type { AgentsConfig } from '../config';
 import { McpAccounts } from '../mcp/mcp-accounts';
 import { McpClient } from '../mcp/mcp-client';
 import { McpElicitations } from '../mcp/mcp-elicitations';
-import { CallRecords, type SendGrant } from '../session/call-records';
+import { CallRecords } from '../session/call-records';
+import type { ToolGrant } from '../session/history-entries';
 import type { Session } from '../session/sessions';
 import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
 import {
@@ -101,7 +102,7 @@ export interface ConfirmedDecision {
   readonly editedArgs?: unknown;
   readonly confirmed?: unknown;
   readonly answers?: FormAnswers;
-  readonly grant?: SendGrant;
+  readonly grant?: ToolGrant;
 }
 
 /** The step context of a confirmed call: the intent goes through `guard`. */
@@ -294,8 +295,7 @@ export class ToolRunner {
    * user edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
    * the tool in its input, `outside` or `in_commit` (code-execution KD-10; deep-agents KD-3). `answers` — the
    * user's answers of the decision, given to an `outside` tool (agent-guidance KD-1). `grant` — the
-   * conversation's, for the third answer «allow in this conversation»: the intent adds the call's pair to the
-   * conversation's permission (improvements design-server.md Flow 2).
+   * conversation's, for the third answer «allow in this conversation»: the decision carries it.
    */
   sendConfirmed(
     call: ResolvedCall,
@@ -322,7 +322,7 @@ export class ToolRunner {
     call: ResolvedCall,
     ctx: ConfirmContext,
     confirmed: unknown,
-    grant?: SendGrant,
+    grant?: ToolGrant,
   ): Promise<ConfirmedSend> {
     return this.sendOnce(
       call,

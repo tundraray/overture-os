@@ -28,6 +28,7 @@
  */
 'use client';
 
+import type { ReactNode } from 'react';
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { SessionTaskStatus } from '@overture-os/contracts';
@@ -150,6 +151,31 @@ function TodoList({ todos }: { todos: readonly PlanTodo[] }) {
   );
 }
 
+/** The last row of a list: «N more», which opens the rest of the list's rows in place under itself. */
+export function MoreRows({
+  count,
+  children,
+}: {
+  count: number;
+  /** The rows under «N more», each an `li`. */
+  children: ReactNode;
+}) {
+  const t = useTranslations('agents.tasks');
+  return (
+    <li className="min-w-0">
+      <CollapsibleRoot>
+        <CollapsibleTrigger className="focus-inset text-muted-foreground hover:text-foreground flex min-h-7 items-center gap-2 rounded-md px-1 text-ui touch:min-h-10">
+          <MoreHorizontal aria-hidden className="size-4 shrink-0" />
+          <span>{t('more', { count })}</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <ul className="flex min-w-0 flex-col">{children}</ul>
+        </CollapsibleContent>
+      </CollapsibleRoot>
+    </li>
+  );
+}
+
 /**
  * The plan's tasks in order: the first `maxVisibleTodos` show, the rest open in place under «N more»; a task with a
  * description opens it in place.
@@ -171,19 +197,9 @@ export function PlanCompact({
     >
       <TodoList todos={visibleTodos} />
       {hiddenTodos.length > 0 && (
-        <li className="min-w-0">
-          <CollapsibleRoot>
-            <CollapsibleTrigger className="focus-inset text-muted-foreground hover:text-foreground flex min-h-7 items-center gap-2 rounded-md px-1 text-ui touch:min-h-10">
-              <MoreHorizontal aria-hidden className="size-4 shrink-0" />
-              <span>{t('more', { count: hiddenTodos.length })}</span>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <ul className="flex min-w-0 flex-col">
-                <TodoList todos={hiddenTodos} />
-              </ul>
-            </CollapsibleContent>
-          </CollapsibleRoot>
-        </li>
+        <MoreRows count={hiddenTodos.length}>
+          <TodoList todos={hiddenTodos} />
+        </MoreRows>
       )}
     </ul>
   );

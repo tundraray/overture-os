@@ -324,7 +324,12 @@
       "all": "Все",
       "more": "и ещё {count}",
       "headerName": "{heading}, {count}",
-      "headerDescription": "Открыть вкладку «{heading}»"
+      "headerDescription": "Открыть вкладку «{heading}»",
+      "granted": "Разрешено в этой беседе",
+      "grantedNote": "Действует и для агентов беседы",
+      "revoke": "Отозвать",
+      "revokeName": "Отозвать разрешение: {tool}, {server}",
+      "revokeFailed": "Не удалось отозвать. Попробуйте ещё раз."
     },
     "beside": {
       "untitled": "Новая беседа",

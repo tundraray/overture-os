@@ -29,6 +29,7 @@ import {
   ThreadListQuerySchema,
   ThreadNotificationLevelRequestSchema,
   ThreadPlaceRequestSchema,
+  ToolPairSchema,
   type AgentNode,
   type ConversationView,
   type ForkRequest,
@@ -47,6 +48,7 @@ import {
   type ThreadOutlineResponse,
   type ThreadPlaceRequest,
   type ThreadSummary,
+  type ToolPair,
 } from '@overture-os/contracts';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
@@ -308,6 +310,18 @@ export class ThreadsController {
   ): Promise<void> {
     const ownerId = req.user.id;
     return this.conversations.setArchived(threadId, ownerId, body.archived);
+  }
+
+  /** Takes a tool out of the conversation's permission; 204 also when it is not there. The service logs the pair. */
+  @Post(':threadId/granted-tools/revoke')
+  @HttpCode(204)
+  revokeTool(
+    @Param('threadId') threadId: string,
+    @Body(new ZodValidationPipe(ToolPairSchema)) body: ToolPair,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    return this.conversations.revokeTool(threadId, ownerId, body);
   }
 
   @RouteRequest((body) =>

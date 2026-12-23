@@ -23,6 +23,7 @@
   "promptInserted": "Text inserted into the message",
   "delayedScheduled": "The message will be sent {when}",
   "delayedDeleted": "Scheduled message deleted",
+  "toolRevoked": "Permission revoked: {tool}",
   "delayedRefused": "Scheduled message not sent: {reason}",
   "scheduleRefused": "Schedule “{name}” didn't run: {reason}",
   "sectionMoved": "Section “{name}” moved",

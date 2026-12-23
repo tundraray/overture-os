@@ -324,7 +324,12 @@
       "all": "All",
       "more": "and {count} more",
       "headerName": "{heading}, {count}",
-      "headerDescription": "Open the “{heading}” tab"
+      "headerDescription": "Open the “{heading}” tab",
+      "granted": "Allowed in this conversation",
+      "grantedNote": "Also applies to its agents",
+      "revoke": "Revoke",
+      "revokeName": "Revoke permission: {tool}, {server}",
+      "revokeFailed": "Couldn't revoke. Try again."
     },
     "beside": {
       "untitled": "New conversation",

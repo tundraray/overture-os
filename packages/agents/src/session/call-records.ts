@@ -1,6 +1,5 @@
 import {
   CodeCallsRepository,
-  ConversationsRepository,
   type CallKey,
   type StoredToolResult,
   ToolResultsRepository,
@@ -12,7 +11,6 @@ import {
   TRY_SCRIPT_TOOL,
   type ToolOutcome,
   ToolOutcomeSchema,
-  type ToolPair,
   type ToolRefusalReason,
   type ToolSource,
 } from '@overture-os/contracts';
@@ -77,25 +75,6 @@ export interface CallDecision {
   readonly args?: unknown;
   /** Whose permission sent the call (improvements design-server.md KD-3). */
   readonly grant?: ToolGrant;
-}
-
-/**
- * The permission a call is sent by, as its intent writes it: a schedule's, or the conversation's with the root
- * and the pair the intent adds to the conversation's permission (improvements design-server.md KD-2, Flow 2).
- */
-export type SendGrant =
-  | Extract<ToolGrant, { kind: 'schedule' }>
-  | {
-      readonly kind: 'conversation';
-      readonly rootId: string;
-      readonly pair: ToolPair;
-    };
-
-/** The grant of a `tool_decision` record: what a send grant says about whose permission it was. */
-function recordedGrant(grant: SendGrant): ToolGrant {
-  return grant.kind === 'schedule'
-    ? { kind: 'schedule', scheduleId: grant.scheduleId }
-    : { kind: 'conversation' };
 }
 
 /** A `run_code` read run starts at most twice: once, and once more after a lost step (KD-7, Invariant 5). */
@@ -212,8 +191,6 @@ export class CallRecords {
     @Inject(History) private readonly history: History,
     @Inject(CodeCallsRepository)
     private readonly codeCallRows: CodeCallsRepository,
-    @Inject(ConversationsRepository)
-    private readonly conversationRows: ConversationsRepository,
     @Inject(ToolResultsRepository)
     private readonly toolResultRows: ToolResultsRepository,
   ) {}
@@ -286,12 +263,11 @@ export class CallRecords {
    * Writes the user's approval and the `tool_sent` intent of a call that awaits confirmation, before
    * the call goes out (KD-4, Invariant 2). `args` — the arguments the user edited; they replace the
    * call's. `false` when the call does not await confirmation — then it must not be sent. With `grant` — the third
-   * answer «allow in this conversation» — the decision carries it and the pair joins the conversation's permission
-   * in the same write (improvements design-server.md Flow 2).
+   * answer «allow in this conversation» — the decision carries it.
    */
   markSent(
     call: CallKey & { readonly args?: unknown },
-    grant?: SendGrant,
+    grant?: ToolGrant,
   ): Promise<boolean> {
     return this.appendIntent(call, true, grant);
   }
@@ -302,14 +278,14 @@ export class CallRecords {
    * «confirmed» with its `grant` before it (improvements design-server.md KD-3). `false` when the call is sent
    * or closed already.
    */
-  markIntent(call: CallKey, grant?: SendGrant): Promise<boolean> {
+  markIntent(call: CallKey, grant?: ToolGrant): Promise<boolean> {
     return this.appendIntent(call, false, grant);
   }
 
   private async appendIntent(
     call: CallKey & { readonly args?: unknown },
     asked: boolean,
-    grant: SendGrant | undefined,
+    grant: ToolGrant | undefined,
   ): Promise<boolean> {
     const records = await this.history.callRecords(call.taskId, [call.callId]);
     const kinds = new Set(records.map((record) => record.kind));
@@ -321,7 +297,7 @@ export class CallRecords {
       return false;
     }
     const edited = call.args === undefined ? {} : { args: call.args };
-    const granted = grant === undefined ? {} : { grant: recordedGrant(grant) };
+    const granted = grant === undefined ? {} : { grant };
     await this.history.append(call.taskId, [
       ...(asked || grant !== undefined
         ? [
@@ -341,8 +317,6 @@ export class CallRecords {
         },
       },
     ]);
-    if (grant?.kind === 'conversation')
-      await this.conversationRows.grantTool(grant.rootId, grant.pair);
     return true;
   }
 

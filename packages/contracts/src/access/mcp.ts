@@ -75,10 +75,10 @@ export type McpServerStatus = z.infer<typeof McpServerStatusSchema>;
 
 /**
  * A tool of the registry list (access-levels, LevelTool and McpToolView): `readOnly` is the effective class —
- * the admin's correction, else «changes» while the tool is new, else the server's mark, without a mark «changes»;
+ * the admin's correction, else «changes» while `isNew`, else the server's mark, without a mark «changes»;
  * `serverReadOnly` is the server's mark, `null` when it gave none; `overridden` — the admin corrected the class;
- * `isNew` — a refresh added it and the admin has not marked the server's new tools reviewed since. A tool that is
- * new and not overridden is «changes» because it is new.
+ * `isNew` — not reviewed: a refresh added it or found its server mark turned to «reads», and the admin has not
+ * pressed "Mark as reviewed" since. Such a tool, when not overridden, is «changes» whatever the server's mark.
  */
 export const McpToolViewSchema = z.object({
   name: z.string(),

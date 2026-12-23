@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   AGENTS_TOOL_CONFIRMATION,
   AgentStatusSchema,
+  GrantedToolSchema,
   type HistoryEntryKind,
   type HistoryEvent,
   HistoryEventSchema,
@@ -1150,6 +1151,8 @@ export const ConversationViewSchema = z.object({
   starredSeqs: z.array(SeqSchema),
   /** The conversation's delayed messages by term, one term by creation (composer-context KD-6). */
   delayed: z.array(DelayedMessageSchema),
+  /** The MCP tools allowed to the conversation, in the order they were allowed. */
+  grantedTools: z.array(GrantedToolSchema),
 });
 export type ConversationView = z.infer<typeof ConversationViewSchema>;
 

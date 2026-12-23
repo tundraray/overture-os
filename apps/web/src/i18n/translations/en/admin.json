@@ -571,7 +571,7 @@
         "reads": "Read · {m}",
         "disabled": "off: {k}"
       },
-      "isNew": "new",
+      "isNew": "not reviewed",
       "more": "More",
       "less": "Less",
       "available": "Available",
@@ -593,10 +593,12 @@
         "reads": "Now in the “Read” group",
         "changes": "Now in the “Change” group"
       },
-      "newWarning": "New tools: {count}. Until you review them they count as changing: roles with the “Read only” level do not get them, and their calls ask for confirmation.",
+      "newWarning": "Tools to review: {count}. They are new, or the server has started to mark them as reading. Until you review them they count as changing, unless you set the class yourself: roles with the “Read only” level do not get them, and their calls ask for confirmation.",
       "markReviewed": "Mark as reviewed",
-      "newClass": "new — counts as changing",
-      "showNew": "Show new",
+      "newClass": "not reviewed — counts as changing",
+      "keepChanges": "Keep as changing",
+      "keepChangesName": "Keep as changing: {title}",
+      "showNew": "Show not reviewed",
       "showAll": "Show all",
       "confirm": {
         "title": "Make “{tool}” a reading tool?",
@@ -682,7 +684,7 @@
       },
       "read": {
         "label": "Read only",
-        "hint": "All read tools, and new read tools too"
+        "hint": "All read tools; new read tools after an administrator reviews them"
       },
       "all": {
         "label": "All",
@@ -700,7 +702,7 @@
       },
       "read": {
         "label": "Read only",
-        "hint": "Personally all read tools, and new read tools too"
+        "hint": "Personally all read tools; new read tools after an administrator reviews them"
       },
       "all": {
         "label": "All",
@@ -739,7 +741,7 @@
       "available": "available {k} of {m}"
     },
     "toolName": "{title} ({name})",
-    "isNew": "new",
+    "isNew": "not reviewed",
     "disabled": "off for everyone",
     "orphan": "Not on the server",
     "coverage": {

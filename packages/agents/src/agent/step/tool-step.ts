@@ -197,7 +197,6 @@ async function ruleOn(
       : [];
   return {
     ruling: callRule({
-      rootId: caller.rootId,
       pair,
       cardKind,
       scheduleId,
@@ -966,23 +965,15 @@ export async function runToolStep(
           );
           continue;
         } else {
-          // «Allow in this conversation» joins the pair to the conversation's permission with the intent (Flow 2);
-          // a call without a pair has nothing to allow.
-          const pair = pairOf(resolved);
+          // The answer «allow in this conversation» has already allowed the pair: the call only carries the grant.
           send = await runner.sendConfirmed(resolved, callContext, {
             editedArgs: callDecision.args,
             confirmed: callDecision.confirmed,
             ...(callDecision.answers === undefined
               ? {}
               : { answers: callDecision.answers }),
-            ...(callDecision.allowInConversation && pair !== null
-              ? {
-                  grant: {
-                    kind: 'conversation',
-                    rootId: caller.rootId,
-                    pair,
-                  },
-                }
+            ...(callDecision.allowInConversation
+              ? { grant: { kind: 'conversation' } }
               : {}),
           });
         }

@@ -31,6 +31,7 @@ import { BRIEF_PARTS } from '@/lib/agent-format';
 import {
   FeedRuntimeProvider,
   useFeed,
+  useFeedRetry,
   useFeedSelector,
 } from '@/features/chat/feed/feed-context';
 import { isDeepAgentRun, selectAgent } from '@/features/chat/feed/to-feed';
@@ -223,18 +224,12 @@ export function AgentScreen() {
   const brief = useDeepAgentBrief(agent?.agentId ?? null, deepAgent);
   const route = parseShellRoute(usePathname());
   const tasksTab = deepAgent && route.kind === 'agent' && route.tab === 'tasks';
-  // "Retry" shows the loading state until the read settles; the store keeps its error meanwhile.
-  const [retrying, setRetrying] = useState(false);
+  const { retrying, retry } = useFeedRetry();
 
   if (!retrying && loadError === 'not_found')
     return <ThreadNotice variant="agent-not-found" />;
-  if (!retrying && loadError === 'failed') {
-    const retry = () => {
-      setRetrying(true);
-      void feed.load().finally(() => setRetrying(false));
-    };
+  if (!retrying && loadError === 'failed')
     return <ThreadNotice variant="agent-load-error" onRetry={retry} />;
-  }
 
   const components = tasksTab
     ? brief === null

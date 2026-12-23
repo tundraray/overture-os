@@ -10,6 +10,7 @@ import { PageContainer } from '@/components/page-container';
 import { ShowMoreButton } from '@/components/show-more-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { nearestSurvivingKey } from '@/lib/focus';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useNow } from '@/lib/shell/use-now';
 import type { NotificationCentreStore } from './notification-centre-store';
@@ -93,14 +94,7 @@ export function NotificationCentreScreen() {
       focused.current = null;
       return;
     }
-    const index = before.indexOf(left);
-    focusRow(
-      before.slice(index + 1).find((id) => ids.includes(id)) ??
-        before
-          .slice(0, index)
-          .reverse()
-          .find((id) => ids.includes(id)),
-    );
+    focusRow(nearestSurvivingKey(before, left, (id) => ids.includes(id)));
   });
 
   const markAll = async (): Promise<void> => {

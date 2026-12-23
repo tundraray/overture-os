@@ -35,6 +35,7 @@ import {
   ApiErrorSchema,
   McpConnectionSchema,
   McpServerViewSchema,
+  McpToolViewSchema,
   RefreshMcpToolsResponseSchema,
   RoleSummarySchema,
   SignInSettingsSchema,
@@ -326,7 +327,9 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
   //      `MCP_SERVER_INCOMPLETE`; Anna's `GET /api/mcp/connections` does not list it. The admin's `GET /api/admin/mcp-servers/backoffice/connect`
   //      -> 302 to the fixture authorization URL; his return with his cookie -> 302 `/admin/servers/backoffice?connected=1`; the view is
   //      `enabled` with its tool list. `POST .../tools/refresh` by a second administrator without an account -> 409 `MCP_ACCOUNT_REQUIRED`;
-  //      by the first -> 200 with `added` and `removed` after the fixture's tool set changed.
+  //      by the first -> 200 with `added` and `removed` after the fixture's tool set changed. The added tool, which its server marks as
+  //      reading, is not reviewed yet: `PATCH .../tools/list_refunds` with `readOnly: false`, then `POST .../tools/reviewed` -> it is reviewed
+  //      and still changing, by the administrator's own correction.
   //   user connection
   //   4. AC-14.1 / AC-14.6: Anna (permitted) lists `backoffice` as `needs_auth`; Gleb (no right) gets an empty list.
   //   5. refused starts: Gleb's connect, an unknown name, a disabled server, a `shared` server -> 302
@@ -360,7 +363,8 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
   //   account treated as the first's; a login-CSRF where someone else's code or `state` binds an account in another session; a replayed return
   //   accepted; a code from another authorization server accepted (no `iss` check); a callback left open without a session, or one that
   //   spends a request without it; a demoted administrator still enabling a server and saving its tool list; a user able to connect a
-  //   server they have no right to; accounts surviving the deletion of their server.
+  //   server they have no right to; accounts surviving the deletion of their server; the class «changing» the administrator kept for a
+  //   tool not reviewed yet lost to the server's mark «reading» once the tools are marked as reviewed.
   // @category: core-functionality
   // @dependency: AdminMcpServersController, McpConnectionsController, McpRegistry, McpAccounts (begin/finish), SessionGuard, AuditLog, logger, scripted model, runtime workers, MCP fixture process + authorization server, Postgres
   // @complexity: high
@@ -737,6 +741,34 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         refreshed.removed,
         refreshed.server.toolCount,
       ]).toEqual([[ADDED_TOOL], [], 4]);
+      // When: the administrator keeps the added tool as changing and marks the tools as reviewed
+      await expectBody(
+        call(
+          admin,
+          'patch',
+          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/${ADDED_TOOL}`,
+          { readOnly: false },
+        ),
+        200,
+        McpToolViewSchema,
+      );
+      const reviewed = await view(
+        call(
+          admin,
+          'post',
+          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/reviewed`,
+        ),
+        200,
+      );
+      // Then: the tool is reviewed and stays changing, though the server marks it as reading
+      expect(
+        reviewed.tools.find((tool) => tool.name === ADDED_TOOL),
+      ).toMatchObject({
+        isNew: false,
+        readOnly: false,
+        overridden: true,
+        serverReadOnly: true,
+      });
       await keepStoredSecrets();
 
       // Row 4 (AC-14.1, AC-14.6) - Then: Anna (permitted) sees the server needing her account; Gleb (no right) sees nothing

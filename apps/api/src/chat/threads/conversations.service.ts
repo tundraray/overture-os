@@ -7,6 +7,7 @@ import {
   AgentsProviders,
   ConversationFiles,
   type ConversationExport,
+  conversationGrantEntry,
   inRootLaunchSet,
   rootDescription,
   type RootSession,
@@ -16,6 +17,7 @@ import {
   ConversationOperations,
   ControlOperations,
   StartOperations,
+  ToolRegistry,
   isRetryable,
   compactionThreshold,
 } from '@overture-os/agents';
@@ -28,6 +30,7 @@ import {
   type TrainerClosedReason,
   type FileSummary,
   type ForkRequest,
+  type GrantedTool,
   HISTORY_PAGE_SIZE,
   type HistoryEntry,
   type HistoryQuery,
@@ -55,6 +58,7 @@ import {
   type ThreadPlaceRequest,
   type ThreadSummary,
   type ToolChoice,
+  type ToolPair,
 } from '@overture-os/contracts';
 import {
   ConversationSectionsRepository,
@@ -77,6 +81,7 @@ import {
   TaskControl,
 } from '@overture-os/runtime';
 import { AccessService } from '../../access/access.service';
+import { AuditLog } from '../../audit/audit-log';
 import { isUuid } from '../../common/is-uuid';
 import { LibraryService } from '../../library/library.service';
 import {
@@ -225,6 +230,9 @@ export class ConversationsService {
     private readonly modelCalls: RuntimeModelCallsRepository,
     /** The rule of a trainer's conversation: whether it takes a message or a retry (trainer-continue KD-1). */
     private readonly training: TrainingService,
+    /** The titles of the tools allowed to the conversation. */
+    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
+    private readonly auditLog: AuditLog,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.conversations' });
@@ -889,6 +897,33 @@ export class ConversationsService {
     });
   }
 
+  /**
+   * Takes the pair out of the conversation's permission; a pair that is not there changes nothing. A change, its audit
+   * record and the conversation's `summary` are one transaction.
+   */
+  async revokeTool(
+    threadId: string,
+    ownerId: string,
+    pair: ToolPair,
+  ): Promise<void> {
+    await this.owned(threadId, ownerId);
+    const changed = await this.db.transaction(async () => {
+      if (!(await this.conversations.revokeTool(threadId, pair))) return false;
+      await this.auditLog.record(
+        conversationGrantEntry('revoked', { ownerId, rootId: threadId, pair }),
+      );
+      await this.signalSummary(threadId, ownerId);
+      return true;
+    });
+    this.logger.info('conversation tool revoked', {
+      threadId,
+      ownerId,
+      server: pair.server,
+      tool: pair.tool,
+      changed,
+    });
+  }
+
   /** The owner's live `summary` of the conversation, delivered when the open transaction commits (live-feed). */
   private signalSummary(threadId: string, ownerId: string): Promise<void> {
     return signalConversation(this.signals, {
@@ -1002,6 +1037,7 @@ export class ConversationsService {
       closedReason,
       compactable,
       nextModel,
+      grantedTools,
     ] = await Promise.all([
       this.selection(threadId, ownerId, focusTools(rootDecisions)),
       this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
@@ -1009,6 +1045,7 @@ export class ConversationsService {
       training === undefined ? null : this.training.closedReason(training),
       this.compactable(threadId, task, training !== undefined),
       this.access.findModel(nextTurn.model),
+      this.titledTools(conversation.grantedTools),
     ]);
     return {
       thread,
@@ -1050,7 +1087,19 @@ export class ConversationsService {
       unavailableMentions,
       starredSeqs,
       delayed: delayed.map(toDelayedMessage),
+      grantedTools,
     };
+  }
+
+  /** The pairs with their tools' titles from the servers' stored lists. */
+  private async titledTools(
+    pairs: readonly ToolPair[],
+  ): Promise<GrantedTool[]> {
+    const displays = await this.registry.displays(pairs);
+    return pairs.map((pair, index) => ({
+      ...pair,
+      title: displays[index].toolTitle ?? null,
+    }));
   }
 
   /**

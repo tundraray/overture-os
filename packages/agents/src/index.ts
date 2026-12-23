@@ -4,6 +4,7 @@ export {
   type AccessDeniedEntry,
   type AccessGate,
   type AuditRecord,
+  conversationGrantEntry,
   type EmbeddingVerdict,
   type GateTool,
   ModelNotConfiguredError,
