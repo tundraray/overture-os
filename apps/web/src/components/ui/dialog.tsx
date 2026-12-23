@@ -67,10 +67,13 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeDisabled = false,
   size = 'default',
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
+  /** "✕" stays in sight but does nothing now; Esc and a press outside are left to `onOpenChange`. */
+  closeDisabled?: boolean;
   size?: keyof typeof DIALOG_CONTENT_SIZE;
 }) {
   const t = useTranslations('common');
@@ -95,6 +98,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
+            disabled={closeDisabled}
             render={
               <Button
                 variant="ghost"

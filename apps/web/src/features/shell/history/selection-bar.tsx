@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ArchiveIcon,
   MailIcon,
   MailOpenIcon,
+  SendIcon,
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
@@ -28,6 +29,10 @@ import {
 import { logger } from '@/lib/logger';
 import type { ThreadListEntry } from './group-threads';
 import type { Mark, MarkItems } from './mark-items';
+import {
+  messageRecipientsOf,
+  type MessageRecipients,
+} from './message-recipients';
 import { ARCHIVE_NOTICE_MS } from './use-archive-thread';
 
 /**
@@ -51,6 +56,10 @@ type SelectionBarProps = {
   /** The selected rows in the list's order; never empty. */
   entries: readonly ThreadListEntry[];
   actions: SelectionActions;
+  /** "Send message": the list opens its dialog, which outlives the panel. */
+  onSendMessage: (selected: MessageRecipients) => void;
+  /** The "Send message" button: focus returns to it from a dialog that sent nothing. */
+  sendButtonRef: Ref<HTMLButtonElement>;
   /** Takes the selection off: after an action's outcome, or "Clear selection". */
   onClear: () => void;
   /** "Archive" or "Delete" is about to remove these rows: the list picks what takes focus once they are gone. */
@@ -65,13 +74,15 @@ const threadIdsOf = (entries: readonly ThreadListEntry[]): string[] =>
   );
 
 /**
- * The selection panel above the list (read-marks KD-6, KD-7): the number of selected rows and five icon buttons, their
- * names in the tooltip and `aria-label` so the panel fits 360 px. The buttons are busy while an action's requests run;
- * its outcome is one notice and takes the selection off.
+ * The selection panel above the list: the number of selected rows and six icon buttons, their names in the tooltip and
+ * `aria-label`; where one line has no room for the whole number, the buttons take a second one. The buttons are busy
+ * while an action's requests run; its outcome is one notice and takes the selection off.
  */
 export function SelectionBar({
   entries,
   actions,
+  onSendMessage,
+  sendButtonRef,
   onClear,
   onRemoving,
   onRestored,
@@ -81,6 +92,7 @@ export function SelectionBar({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const readable = entries.filter((entry) => actions.marksOf(entry).read);
   const unreadable = entries.filter((entry) => actions.marksOf(entry).unread);
+  const messaged = messageRecipientsOf(entries);
 
   const report = (
     action: string,
@@ -141,47 +153,66 @@ export function SelectionBar({
   };
 
   return (
-    <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-sidebar-border bg-sidebar px-2 py-1">
-      <p role="status" className="min-w-0 flex-1 truncate px-1 text-caption">
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-sidebar-border bg-sidebar px-2 py-1">
+      <p role="status" className="flex-1 px-1 text-caption whitespace-nowrap">
         {t('selection.count', { count: entries.length })}
       </p>
-      <BarButton
-        label={t('selection.archive')}
-        disabled={busy}
-        onClick={() => void archive()}
-      >
-        <ArchiveIcon aria-hidden />
-      </BarButton>
-      <BarButton
-        label={t('selection.delete')}
-        disabled={busy}
-        onClick={() => setConfirmDelete(true)}
-      >
-        <Trash2Icon aria-hidden />
-      </BarButton>
-      <BarButton
-        label={t('selection.markRead')}
-        disabled={busy || readable.length === 0}
-        onClick={() =>
-          void run('markRead', readable, () => actions.mark(readable, 'read'))
-        }
-      >
-        <MailOpenIcon aria-hidden />
-      </BarButton>
-      <BarButton
-        label={t('selection.markUnread')}
-        disabled={busy || unreadable.length === 0}
-        onClick={() =>
-          void run('markUnread', unreadable, () =>
-            actions.mark(unreadable, 'unread'),
-          )
-        }
-      >
-        <MailIcon aria-hidden />
-      </BarButton>
-      <BarButton label={t('selection.clear')} disabled={busy} onClick={onClear}>
-        <XIcon aria-hidden />
-      </BarButton>
+      <div className="flex gap-0.5">
+        <BarButton
+          label={t('selection.archive')}
+          disabled={busy}
+          onClick={() => void archive()}
+        >
+          <ArchiveIcon aria-hidden />
+        </BarButton>
+        <BarButton
+          label={t('selection.delete')}
+          disabled={busy}
+          onClick={() => setConfirmDelete(true)}
+        >
+          <Trash2Icon aria-hidden />
+        </BarButton>
+        <BarButton
+          label={t('selection.markRead')}
+          disabled={busy || readable.length === 0}
+          onClick={() =>
+            void run('markRead', readable, () => actions.mark(readable, 'read'))
+          }
+        >
+          <MailOpenIcon aria-hidden />
+        </BarButton>
+        <BarButton
+          label={t('selection.markUnread')}
+          disabled={busy || unreadable.length === 0}
+          onClick={() =>
+            void run('markUnread', unreadable, () =>
+              actions.mark(unreadable, 'unread'),
+            )
+          }
+        >
+          <MailIcon aria-hidden />
+        </BarButton>
+        <BarButton
+          ref={sendButtonRef}
+          label={t('selection.sendMessage')}
+          disabled={busy || messaged.recipients.length === 0}
+          blockedReason={
+            messaged.recipients.length === 0 && messaged.trainings > 0
+              ? t('selection.onlyTrainings')
+              : undefined
+          }
+          onClick={() => onSendMessage(messaged)}
+        >
+          <SendIcon aria-hidden />
+        </BarButton>
+        <BarButton
+          label={t('selection.clear')}
+          disabled={busy}
+          onClick={onClear}
+        >
+          <XIcon aria-hidden />
+        </BarButton>
+      </div>
       <DeleteSelectedDialog
         open={confirmDelete}
         count={entries.length}
@@ -196,32 +227,47 @@ export function SelectionBar({
 }
 
 function BarButton({
+  ref,
   label,
   disabled,
+  blockedReason,
   onClick,
   children,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   label: string;
   disabled: boolean;
+  /** Why the button is unavailable: it then stays in the Tab order and tells it in the tooltip and the description. */
+  blockedReason?: string;
   onClick: () => void;
   children: ReactNode;
 }) {
+  const reasonId = useId();
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button
+            ref={ref}
             variant="ghost"
             size="icon-sm"
+            className="aria-disabled:opacity-50"
             aria-label={label}
+            aria-describedby={blockedReason && reasonId}
             disabled={disabled}
+            focusableWhenDisabled={blockedReason !== undefined}
             onClick={onClick}
           />
         }
       >
         {children}
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      {blockedReason !== undefined && (
+        <span id={reasonId} className="sr-only">
+          {blockedReason}
+        </span>
+      )}
+      <TooltipContent>{blockedReason ?? label}</TooltipContent>
     </Tooltip>
   );
 }

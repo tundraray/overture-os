@@ -120,7 +120,25 @@
       "clear": "Clear selection",
       "deleteTitle": "{count, plural, one {Delete # conversation permanently?} other {Delete # conversations permanently?}}",
       "archived": "{count, plural, one {# conversation archived} other {# conversations archived}}",
-      "changeFailed": "{count, plural, one {Couldn't change # conversation} other {Couldn't change # conversations}}"
+      "changeFailed": "{count, plural, one {Couldn't change # conversation} other {Couldn't change # conversations}}",
+      "sendMessage": "Send message",
+      "onlyTrainings": "Only training conversations are selected: write to the trainer in the conversation itself."
+    },
+    "send": {
+      "text": "Message",
+      "keys": "Enter for a new line, {modifier}+Enter to send",
+      "recipients": "Recipients · {count}",
+      "recipientsLeft": "Recipients: {count}",
+      "remove": "Remove: {title}",
+      "trainings": "{count, plural, one {# training conversation is} other {# training conversations are}} not included: write to the trainer in the conversation itself.",
+      "quota": "Every conversation will answer, and every answer uses your quota.",
+      "submit": "Send",
+      "sending": "Sending…",
+      "retry": "Try again",
+      "sent": "Sent",
+      "notSent": "Not sent",
+      "failed": "The message didn't reach {count} of {total} conversations.",
+      "delivered": "{count, plural, one {Message sent to # conversation} other {Message sent to # conversations}}"
     }
   },
   "deleteDialog": {

@@ -16,7 +16,10 @@ import type { logger as appLogger } from '@/lib/logger';
 /** The composer of a new conversation (`/`). */
 export const NEW_THREAD_TARGET = 'new';
 
-/** A conversation id, or `NEW_THREAD_TARGET`. */
+/** The dialog that sends one message to the selected conversations: one draft, whatever the selection. */
+export const SELECTED_TARGET = 'selected';
+
+/** A conversation id, `NEW_THREAD_TARGET` or `SELECTED_TARGET`. */
 export type SeedTarget = string;
 
 /** The action chip "Create and test an agent" (create-and-test KD-1): its composer starts a test run. */

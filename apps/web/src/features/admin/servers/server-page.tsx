@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { InfoIcon, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { McpErrorCode, type McpServerView } from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
@@ -34,6 +34,7 @@ import {
   CAPTION,
   describeRefusal,
   FormError,
+  FormNote,
   RECORD_TABS,
 } from '@/components/admin-form';
 import { RecordPlaceholder, useAdminTitles } from '@/components/admin-header';
@@ -250,17 +251,7 @@ export function ServerPage({
           }
           onSaved={server.reload}
         />
-        {data.status === 'disabled' && (
-          <p
-            className={cn(
-              CAPTION,
-              'flex items-start gap-2 text-muted-foreground',
-            )}
-          >
-            <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            {t('disabledHint')}
-          </p>
-        )}
+        {data.status === 'disabled' && <FormNote>{t('disabledHint')}</FormNote>}
         {toolsNotice !== null && <FormError>{toolsNotice}</FormError>}
       </div>
       <Tabs value={tab} className="mt-6 gap-4">

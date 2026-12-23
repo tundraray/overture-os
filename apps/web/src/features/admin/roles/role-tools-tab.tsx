@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { InfoIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   toolCoverage,
@@ -24,7 +23,7 @@ import { useResource, type Resource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { adminPath, adminRecordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
-import { CAPTION, FormWarning } from '@/components/admin-form';
+import { CAPTION, FormNote, FormWarning } from '@/components/admin-form';
 import {
   DataTable,
   LoadError,
@@ -234,12 +233,7 @@ function SuperAdminSummary({
   }));
   return (
     <div className="flex flex-col gap-3">
-      <p
-        className={cn(CAPTION, 'flex items-start gap-2 text-muted-foreground')}
-      >
-        <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-        {t('superAdmin')}
-      </p>
+      <FormNote>{t('superAdmin')}</FormNote>
       <DataTable
         caption={caption}
         columns={columns}
