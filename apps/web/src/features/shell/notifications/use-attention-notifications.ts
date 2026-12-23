@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import {
   levelAllows,
+  levelAllowsNotice,
   type AttentionEvent,
   type Notice,
 } from '@overture-os/contracts';
@@ -256,15 +257,7 @@ export function useAttentionNotifications(): void {
         return skipped('no_permission');
       const user = currentUser.getState().user;
       if (user === null) return skipped('user_not_read');
-      // A notice has no conversation: the user's own level decides, as for a failure.
-      if (
-        !levelAllows({
-          threadLevel: null,
-          userLevel: user.notificationLevel,
-          event: 'failure',
-        })
-      )
-        return skipped('level');
+      if (!levelAllowsNotice(user.notificationLevel)) return skipped('level');
       try {
         notify({
           ...noticeTexts(notice, {

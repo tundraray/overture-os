@@ -35,7 +35,7 @@ const SEND_NOW_ATTRIBUTE = 'data-delayed-send';
 type RowState = { busy: 'send' | 'delete' } | { error: string } | undefined;
 
 /**
- * The block «Scheduled» above the composer (message-queue.md, variant «Отложено»): the conversation's delayed messages by
+ * The block «Scheduled» above the composer (message-queue.md, the scheduled variant): the conversation's delayed messages by
  * term, each with «Send now» and «Delete». It follows the conversation's view and reads nothing itself; a refusal that
  * appears while the block is open is announced once.
  */

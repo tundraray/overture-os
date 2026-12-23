@@ -3,6 +3,7 @@ import { LOGGER, type Logger, rememberSecret } from '@overture-os/common';
 import { ConversationOperations } from '@overture-os/agents';
 import {
   levelAllows,
+  levelAllowsNotice,
   NotificationLevelSchema,
   type AttentionEvent,
   type Notice,
@@ -197,8 +198,7 @@ export class PushService {
   }
 
   /**
-   * Stops at the first "no": the owner's subscriptions, the user's row, the user's own level — a notice has no
-   * conversation, and its level is that of a failure.
+   * Stops at the first "no": the owner's subscriptions, the user's row, the user's own level.
    */
   private async deliverNotice(ownerId: string, notice: Notice): Promise<void> {
     const { kind, path } = notice;
@@ -209,11 +209,7 @@ export class PushService {
     const user = await this.users.findById(ownerId);
     if (user === undefined) return skipped('no_user');
     if (
-      !levelAllows({
-        threadLevel: null,
-        userLevel: NotificationLevelSchema.parse(user.notificationLevel),
-        event: 'failure',
-      })
+      !levelAllowsNotice(NotificationLevelSchema.parse(user.notificationLevel))
     )
       return skipped('level');
     await this.deliverToAll({
