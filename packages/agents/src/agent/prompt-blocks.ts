@@ -26,7 +26,7 @@ const ORGANISATION_HEADING =
 /** The line before the text of the user the task runs for. */
 const PERSONAL_HEADING = 'Instructions from the user you work for:';
 
-/** The two instruction blocks of a model step, each `null` when its text is empty (AC-03.2, AC-04.7). */
+/** The two instruction blocks of an agent's state, each `null` when its text is empty (AC-03.2, AC-04.7). */
 export interface InstructionBlocks {
   readonly organisation: string | null;
   readonly personal: string | null;
@@ -37,9 +37,9 @@ function block(heading: string, text: string): string | null {
 }
 
 /**
- * The data of the blocks of a model or compaction call (step-prompt-block.md), read fresh before every call and
- * never kept (ADR-0023): the instructions, the turn context, the memory index, the session's task list for the state
- * message, a schedule's access level and the settings of large results.
+ * The data of the state an agent tells its model (step-prompt-block.md), read fresh once a step and never kept in the
+ * object (ADR-0023): the instructions, the turn context, the memory index, the session's task list; and a schedule's
+ * access level and the settings of large results.
  */
 @Injectable()
 export class PromptBlocks {
@@ -59,7 +59,7 @@ export class PromptBlocks {
     private readonly scheduleRows: Pick<SchedulesRepository, 'findOwned'>,
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>,
-    /** The date of the turn context block (turn-context KD-1); the tests fix it. */
+    /** The date of the turn context (turn-context KD-1); the tests fix it. */
     @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
   ) {}
 
@@ -130,7 +130,7 @@ export class PromptBlocks {
     return context;
   }
 
-  /** The memory block of a step (`memoryBlock`): the same records give the same text in the model and compaction steps. */
+  /** The memory block of a step (`memoryBlock`): the same records give the same text on every step. */
   memory(
     caller: Parameters<typeof memoryBlock>[1],
     logger: Logger,
@@ -142,7 +142,7 @@ export class PromptBlocks {
     );
   }
 
-  /** The session's task list, for the state message of every model call (context-compaction KD-6). */
+  /** The session's task list, a section of the state (context-compaction KD-6). */
   taskList(taskId: string): ReturnType<ConversationTasksRepository['list']> {
     return this.sessionTaskRows.list(taskId);
   }

@@ -181,7 +181,7 @@ describe('the request estimate counts the last call, the new entries and the ans
       requestEstimate({
         lastInputTokens,
         entries,
-        stateMessage: null,
+        startText: '',
         outputRoom,
       }),
     ).toBe(estimate);
@@ -205,7 +205,7 @@ describe('the request estimate counts the last call, the new entries and the ans
     };
     const input = {
       lastInputTokens: null,
-      stateMessage: null,
+      startText: '',
       outputRoom: 1000,
     };
     expect(
@@ -216,17 +216,20 @@ describe('the request estimate counts the last call, the new entries and the ans
     ).toBe(requestEstimate({ ...input, entries: [answer(1)] }));
   });
 
-  // KD-6, DD §Risks «Много потомков или файлов»: the state message is new on every call, so it is counted even with
-  // the provider's count of the last call, which held the previous one.
-  it('the state message the call ends with is counted', () => {
+  // Red if a conversation with long instructions or skills calls the model past the threshold after a compaction, or
+  // pays for the start twice once the provider has counted it.
+  it.each<[string, number | null, number]>([
+    ['without a count the text of the start is counted', null, 200],
+    ['a count holds the start already', 5_000, 5_000],
+  ])('%s', (_, lastInputTokens, expected) => {
     expect(
       requestEstimate({
-        lastInputTokens: 5_000,
+        lastInputTokens,
         entries: [answer(1)],
-        stateMessage: 'a'.repeat(800),
+        startText: 'a'.repeat(800),
         outputRoom: 1_000,
       }),
-    ).toBe(5_000 + answerTokens + 200 + 1_000);
+    ).toBe(expected + answerTokens + 1_000);
   });
 });
 

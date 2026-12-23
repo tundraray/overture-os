@@ -1,5 +1,6 @@
 import {
   AGENTS_TOOL_CONFIRMATION,
+  choosesTrainer,
   inPlanMode,
   PROPOSE_STEPS_TOOL,
   START_TRAINER_TOOL,
@@ -7,6 +8,7 @@ import {
 import type { StepContext } from '@overture-os/runtime';
 
 import { awaitsTrainer } from '../../training/start-trainer';
+import type { NewHistoryEntry } from '../../session/history';
 import type { Attendance } from '../../tools/tool';
 import { procedureReadTool } from '../../tools/procedure-read-only';
 import { isMcp, type SessionTool } from '../../tools/tool-registry';
@@ -28,15 +30,29 @@ export interface MessageMarks {
 
 /**
  * The marks of the root's last message, straight from the table in one read, and the approval plan mode waits for,
- * read from the table too: compaction may have hidden the loaded part of the history.
+ * read from the table too: compaction may have hidden the loaded part of the history. A message among `delivered`, the
+ * entries the root's step has not written yet, is the last one, and nothing was approved or started after it.
  */
 export async function messageMarksOf(
   agent: Pick<BaseAgent, 'history' | 'messageRows'>,
   ctx: Pick<StepContext, 'taskId' | 'rootId'>,
+  delivered: readonly NewHistoryEntry[],
 ): Promise<MessageMarks> {
+  const isRoot = ctx.taskId === ctx.rootId;
+  const unwritten = isRoot
+    ? delivered.findLast((entry) => entry.kind === 'user_message')
+    : undefined;
+  if (unwritten !== undefined) {
+    const { schedule, tools } = unwritten.content;
+    return {
+      scheduleId: schedule?.scheduleId ?? null,
+      planMode: inPlanMode(tools),
+      awaitsTrainer: choosesTrainer(tools),
+    };
+  }
   const last = await agent.history.lastMessage(ctx.rootId);
   const scheduleId = last?.content.schedule?.scheduleId ?? null;
-  if (last === undefined || ctx.taskId !== ctx.rootId)
+  if (last === undefined || !isRoot)
     return { scheduleId, planMode: false, awaitsTrainer: false };
   return {
     scheduleId,

@@ -35,7 +35,7 @@ import { type AgentTask, BaseAgent } from '../agent/base-agent';
 import { chatTurns } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { StepPrelude } from '../agent/step/step-common';
-import type { TurnTools } from '../agent/step/turn-tools';
+import type { StepRequest } from '../agent/step/step-request';
 import type { Attendance, ToolDeclaration } from '../tools/tool';
 import { agentTaskInputOf, type Session } from '../session/sessions';
 import { taskLine } from '../tools/task-list/task-list-rules';
@@ -191,13 +191,13 @@ export class Trainer extends BaseAgent {
     ctx: StepContext,
     session: Session,
     view: SessionHistory,
-    turn: TurnTools,
+    request: StepRequest,
     prelude?: StepPrelude,
   ): Promise<StepResult> {
     if (this.input.testRun === true) {
       const next = await nextTestRunMove(this, ctx);
       return next.move.kind === 'model'
-        ? super.modelStep(ctx, session, view, turn, prelude)
+        ? super.modelStep(ctx, session, view, request, prelude)
         : runTestRunStep(this, ctx, next, view, prelude);
     }
     const [row, pool] = await Promise.all([
@@ -237,7 +237,7 @@ export class Trainer extends BaseAgent {
       reserveReached,
     });
     if (move === 'code') return runTrainerStep(this, ctx, row, prelude);
-    const result = await super.modelStep(ctx, session, view, turn, prelude);
+    const result = await super.modelStep(ctx, session, view, request, prelude);
     // A message reaching a round stopped, capped or failed before its end ends the round `stopped`.
     if (
       ended ||

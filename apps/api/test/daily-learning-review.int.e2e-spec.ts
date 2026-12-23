@@ -14,7 +14,11 @@
 // Not here: the due rule (unit), the review's tool set and the spend outside the quota (the part's paid check), the admin page (web).
 
 import { randomUUID } from 'node:crypto';
-import { type ScriptedReply, userText } from '@overture-os/agents/testing';
+import {
+  conversationMessages,
+  type ScriptedReply,
+  userText,
+} from '@overture-os/agents/testing';
 import {
   NightlyReviewStartedSchema,
   type RecordDetail,
@@ -89,7 +93,7 @@ let isolation: { anyaRun: string; borisRun: string } | undefined;
  * writes to the agent's memory and writes one fact to her own memory.
  */
 const reviewReply: ScriptedReply = (messages) => {
-  const first = messages.at(-1)?.role === 'user';
+  const first = conversationMessages(messages).at(-1)?.role === 'user';
   const [task] = messages;
   const text = task?.role === 'user' ? userText(task.content) : '';
   if (first && isolation !== undefined && text.includes(isolation.anyaRun))

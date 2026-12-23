@@ -5,6 +5,7 @@ import {
   eq,
   getTableColumns,
   inArray,
+  or,
   type SQL,
   sql,
 } from 'drizzle-orm';
@@ -70,9 +71,10 @@ export class FilesRepository {
 
   /**
    * The files of `ownerId` the entries of the tree `rootId` refer to, newest first, each once, with the conversation
-   * that saved one (its name and task type), null for an upload.
+   * that saved one (its name and task type), null for an upload. `unwritten` — the files of messages being delivered,
+   * which no entry refers to yet, listed as if one did.
    */
-  listInTree(rootId: string, ownerId: string) {
+  listInTree(rootId: string, ownerId: string, unwritten: readonly string[]) {
     return this.db.client
       .select({
         ...withoutBytes,
@@ -85,7 +87,10 @@ export class FilesRepository {
       .where(
         and(
           eq(files.ownerId, ownerId),
-          inArray(files.id, this.treeFileIds(rootId)),
+          or(
+            inArray(files.id, this.treeFileIds(rootId)),
+            inArray(files.id, [...unwritten]),
+          ),
         ),
       )
       .orderBy(desc(files.createdAt), desc(files.id));

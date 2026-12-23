@@ -37,6 +37,7 @@
 import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
   availableTools,
+  conversationMessages,
   createScriptedModel,
   type RecordedModelCall,
   type ReplyFromInput,
@@ -179,7 +180,7 @@ type Turns = Readonly<Record<string, ScriptedAnswer>>;
  */
 function byMessage(turns: Turns): ReplyFromInput {
   return (messages) => {
-    const last = messages.at(-1);
+    const last = conversationMessages(messages).at(-1);
     if (last?.role !== 'user') return TURN_DONE;
     const text = typedText(last.content);
     const answer = turns[text];

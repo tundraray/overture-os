@@ -418,7 +418,7 @@ describe('createMastraTurnClient caches the history, not the temporary message a
     async (_, messages, marked) => {
       const run = runTurn([SEARCH_LOGS], () => streamedAnswer(null), {
         messages,
-        temporaryMessage: 'Your current state.',
+        temporaryMessage: 'Write a summary.',
       });
       await run.result;
 
@@ -427,7 +427,7 @@ describe('createMastraTurnClient caches the history, not the temporary message a
       );
       expect(blocks.at(-1)).toEqual({
         type: 'text',
-        text: 'Your current state.',
+        text: 'Write a summary.',
       });
       expect(
         blocks

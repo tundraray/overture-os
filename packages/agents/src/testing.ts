@@ -216,14 +216,11 @@ export interface RecordedModelCall {
   readonly model: string;
   /** The reasoning level the request goes with (turn-context KD-3). */
   readonly reasoning: ReasoningLevel;
-  /** The system text exactly as the provider would get it: the definition's prompt, the memory block, the standing rules. */
+  /** The system text exactly as the provider would get it: the start of the conversation's requests. */
   readonly instructions: string;
-  /** The history of the session exactly as the provider would get it. */
+  /** The history of the session exactly as the provider would get it, the platform messages included. */
   readonly messages: readonly AgentTurnMessage[];
-  /**
-   * The message sent after the history for this call only: the state message of a model step, the request of a
-   * compaction; `null` — the call has none.
-   */
+  /** The message sent after the history for this call only, the request of a compaction; `null` — the call has none. */
   readonly temporaryMessage: string | null;
   /** Names of the tools offered to the model. */
   readonly toolNames: readonly string[];
@@ -381,9 +378,9 @@ export function createScriptedModel(): ScriptedModel {
   const calls: RecordedModelCall[] = [];
   let nextCallId = 0;
 
-  /** The latest user message whose user text equals a script's task decides; else the definition name; else a defect of the test. */
+  /** The latest words of a person that equal a script's task decide; else the definition name; else a defect of the test. */
   function scriptOf(call: AgentTurnCall): ScriptState {
-    for (const message of [...call.messages].reverse()) {
+    for (const message of conversationMessages(call.messages).reverse()) {
       if (message.role !== 'user') continue;
       const text = typedText(message.content);
       const byTask = scripts.find(
@@ -406,8 +403,9 @@ export function createScriptedModel(): ScriptedModel {
    * answer the notice interrupted, so a script lists only the answer and not the document.
    */
   function reportReply(call: AgentTurnCall): AgentTurnGeneration | undefined {
-    const last = call.messages.at(-1);
-    const answer = [...call.messages]
+    const messages = conversationMessages(call.messages);
+    const last = messages.at(-1);
+    const answer = [...messages]
       .reverse()
       .find(
         (message) => message.role === 'assistant' && message.content !== '',
@@ -676,6 +674,39 @@ export function userText(
     .join('');
 }
 
+/** Whether the message is the platform's; anyone else's text has the tag escaped, so none reads as one. */
+function isPlatformMessage(message: AgentTurnMessage): boolean {
+  return (
+    message.role === 'user' &&
+    userText(message.content).startsWith('<platform-message>')
+  );
+}
+
+/** The messages of a call without the platform's: what the user, the agents and the tools said. */
+export function conversationMessages(
+  messages: readonly AgentTurnMessage[],
+): AgentTurnMessage[] {
+  return messages.filter((message) => !isPlatformMessage(message));
+}
+
+/** The texts of the platform messages of a call, in order. */
+export function platformMessages(
+  messages: readonly AgentTurnMessage[],
+): string[] {
+  return messages.flatMap((message) =>
+    message.role === 'user' && isPlatformMessage(message)
+      ? [userText(message.content)]
+      : [],
+  );
+}
+
+/** Everything a call tells the model of the agent's state: the system text, then the platform messages in order. */
+export function toldState(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+): string {
+  return [call.instructions, ...platformMessages(call.messages)].join('\n\n');
+}
+
 /** The text of a user message as the user wrote it: `userText` without the sent line the model reads before it. */
 export function typedText(
   content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
@@ -724,10 +755,11 @@ export function availableTools(call: RecordedModelCall | undefined): string[] {
 
 /**
  * A model input as short literal lines: `user: <text>`, `assistant: <text> [<tool>, …]`,
- * `tool: <tool>, …` — what the tests compare with expected literals.
+ * `tool: <tool>, …` — what the tests compare with expected literals. Platform messages are left out
+ * (`platformMessages` gives them).
  */
 export function inputLines(messages: readonly AgentTurnMessage[]): string[] {
-  return messages.map((message) => {
+  return conversationMessages(messages).map((message) => {
     switch (message.role) {
       case 'user':
         return `user: ${typedText(message.content)}`;

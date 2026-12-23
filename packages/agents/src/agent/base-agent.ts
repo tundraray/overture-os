@@ -72,6 +72,7 @@ import {
   type SessionHistory,
   agentOwner,
 } from './agent-state';
+import { startText } from './rules/request-start';
 import {
   overflowAfterCompaction,
   runCompactionStep,
@@ -93,7 +94,7 @@ import {
   turnChoiceOf,
   withPrelude,
 } from './step/prelude';
-import { entriesOf, hasOtherMessages } from './step/deliver';
+import { hasOtherMessages } from './step/deliver';
 import type {
   CallClosing,
   Delegation,
@@ -107,7 +108,11 @@ import {
   type TurnEnd,
 } from './step/model-step';
 import { signalAttention, type StepPrelude } from './step/step-common';
-import { readStateMessage } from './step/state-message';
+import {
+  readStepRequest,
+  stepEntries,
+  type StepRequest,
+} from './step/step-request';
 import { runToolStep } from './step/tool-step';
 import { assembleTurnTools, type TurnTools } from './step/turn-tools';
 import { endOfTurn } from './rules/turn-rules';
@@ -180,8 +185,8 @@ interface Launch {
  * the caller and the declaration — and the state of its session (`AgentState`): the row, the history the model sees
  * and its calls. The database is the only source of truth: a step only reads the state, and its writes go to the
  * commit. Nothing outlives the step: the step's tools (`assembleTurnTools`), the owner's list of records and the
- * descriptions read from it (`stepToolsOf`), the memory block, the task list and the children in flight are read on
- * every step.
+ * descriptions read from it (`stepToolsOf`), the state the model is told (`readStepRequest`) and the children in flight
+ * are read on every step.
  *
  * The class is abstract and holds what every agent does. Its five subclasses, one task type each: `Agent`
  * (`agent.ts`) — an agent's record and a deep agent's subagent; `ChatAgent` (`chat-agent.ts`) — a conversation's
@@ -208,8 +213,8 @@ export abstract class BaseAgent {
   /** The closings of the step's calls and the full results of direct MCP calls. */
   @Inject(CallRecords) readonly callRecords!: CallRecords;
   /**
-   * The data of the blocks of every model and compaction call: the instructions, the turn context, the memory
-   * index, the task list of the state message, a schedule's access level (step-prompt-block.md).
+   * The data of the agent's state a step reads once: the instructions, the turn context, the memory index, the task
+   * list; and a schedule's access level (step-prompt-block.md).
    */
   @Inject(PromptBlocks) readonly promptBlocks!: PromptBlocks;
   /**
@@ -240,7 +245,7 @@ export abstract class BaseAgent {
   /** The spending cap of a training tree, asked before each of its model calls (`callModel`). */
   @Inject(TrainingBudget)
   readonly trainingBudget!: Pick<TrainingBudget, 'ensure'>;
-  /** The agent's files: the state message of every model call lists them (context-compaction KD-6), `task` checks the files it hands (DC-11), the closing of an MCP call saves its images (chat-elements KD-3). */
+  /** The agent's files: its state lists them (context-compaction KD-6), `task` checks the files it hands (DC-11), the closing of an MCP call saves its images (chat-elements KD-3). */
   @Inject(ConversationFiles)
   readonly files!: Pick<
     ConversationFiles,
@@ -450,8 +455,8 @@ export abstract class BaseAgent {
   }
 
   /**
-   * The organisation's and the task owner's instruction blocks of a model step (agent-guidance KD-4). Overridden by
-   * `MemoryReview`, whose system text is its prompt and its memory block only.
+   * The organisation's and the task owner's instruction blocks of the agent's state (agent-guidance KD-4). Overridden
+   * by `MemoryReview`, whose agent gets no instructions.
    */
   instructionBlocks(ctx: StepContext): Promise<InstructionBlocks> {
     return this.promptBlocks.instructions(ctx);
@@ -507,7 +512,8 @@ export abstract class BaseAgent {
    *    closes the open calls and writes `interrupted`; with no other message the agent is marked and waits,
    *    with one the step goes on to its work.
    * 3. The tools of the step, assembled anew (`assembleTurnTools`).
-   * 4. The work: open calls → the tool step; otherwise one rule (`stepWork`, context-compaction KD-1) chooses by
+   * 4. The work: open calls → the tool step; otherwise the step's request is read once (`readStepRequest`): the start,
+   *    what changed since it, the tools and the marks; then one rule (`stepWork`, context-compaction KD-1) chooses by
    *    the request estimate with the answer room against the threshold of the session's model (its limits, read
    *    here), the overflow mark and the history: the compaction step, the model step (its turn limit check is d3)
    *    or the `context_overflow` failure. A `compact` closes the open calls like a stop and goes to the compaction
@@ -549,6 +555,7 @@ export abstract class BaseAgent {
         prelude,
       );
     }
+    const request = await readStepRequest(this, ctx, state, turn);
     // The verdict is asked after the turn's choice is adopted, so the threshold and the answer room are of the
     // model the step calls (context-window KD-5, AC-01.5); asked on every step, so a change holds from the next one.
     // A refused model has no limits here: the step's call ends in the refusal.
@@ -565,11 +572,9 @@ export abstract class BaseAgent {
       entries: [
         ...(state.forkPrefix?.entries ?? []),
         ...state.entries,
-        ...(prelude?.entries ?? []),
-        ...(await entriesOf(this, ctx)),
+        ...stepEntries(prelude?.entries ?? [], request),
       ],
-      // The model step reads it again for its call: a state message read here only sizes the request.
-      stateMessage: await readStateMessage(this, ctx),
+      startText: startText(request.state.start),
       outputRoom,
     });
     const compaction: CompactionInput = {
@@ -610,12 +615,18 @@ export abstract class BaseAgent {
     // A compaction is written only here, with no call left open: the state from the last compaction on relies on it.
     switch (work) {
       case 'overflow':
-        return overflowAfterCompaction(this, ctx, session, prelude);
+        return overflowAfterCompaction(
+          this,
+          ctx,
+          session,
+          request.delivered,
+          prelude,
+        );
       case 'manual':
       case 'compaction':
-        return this.compactionStep(ctx, session, state, turn, prelude);
+        return this.compactionStep(ctx, session, state, request, prelude);
       case 'model':
-        return this.modelStep(ctx, session, state, turn, prelude);
+        return this.modelStep(ctx, session, state, request, prelude);
     }
   }
 
@@ -638,24 +649,24 @@ export abstract class BaseAgent {
     ctx: StepContext,
     session: Session,
     view: SessionHistory,
-    turn: TurnTools,
+    request: StepRequest,
     prelude?: StepPrelude,
   ): Promise<StepResult> {
-    return runCompactionStep(this, ctx, session, view, turn, prelude);
+    return runCompactionStep(this, ctx, session, view, request, prelude);
   }
 
   /**
-   * The model step (KD-1): the definition from the version, the turn limit, the prompt with its memory and
-   * task blocks, the turn's tools, one model call, the answer entry and the end of the turn (`model-step.ts`).
+   * The model step (KD-1): the definition from the version, the turn limit, the request with its start and what
+   * changed since, one model call, the answer entry and the end of the turn (`model-step.ts`).
    */
   modelStep(
     ctx: StepContext,
     session: Session,
     view: SessionHistory,
-    turn: TurnTools,
+    request: StepRequest,
     prelude?: StepPrelude,
   ): Promise<StepResult> {
-    return runModelStep(this, ctx, session, view, turn, prelude);
+    return runModelStep(this, ctx, session, view, request, prelude);
   }
 
   /**

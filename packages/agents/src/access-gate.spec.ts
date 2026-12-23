@@ -39,6 +39,7 @@ import type {
 import { historyFacts } from './agent/rules/compaction-rules';
 import { PromptBlocks } from './agent/prompt-blocks';
 import { ChatAgent } from './agent/chat-agent';
+import { readStepRequest } from './agent/step/step-request';
 import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
 import { History } from './session/history';
@@ -223,7 +224,7 @@ async function agentOver(access: AccessGate, session: Session) {
       toolResultRows,
     ),
     promptBlocks: new PromptBlocks(
-      // The model step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
+      // The step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
       {
         read: async () => ({ value: { text: '' } }),
       } as unknown as SettingsRepository,
@@ -373,10 +374,18 @@ function deniedModel(reason: string): AccessDeniedEntry {
 }
 
 /** The history of a session with no entry yet. */
-const NO_HISTORY = { entries: [], lastSeq: 0 };
+const NO_HISTORY = { entries: [], lastSeq: 0, requestStart: null };
 
-const modelStep = ({ agent, ctx, turn }: RefusedAgent) =>
-  agent.modelStep(ctx, SESSION, NO_HISTORY, turn);
+const requestOf = ({ agent, ctx, turn }: RefusedAgent) =>
+  readStepRequest(agent, ctx, NO_HISTORY, turn);
+
+const modelStep = async (refused: RefusedAgent) =>
+  refused.agent.modelStep(
+    refused.ctx,
+    SESSION,
+    NO_HISTORY,
+    await requestOf(refused),
+  );
 
 describe("an agent whose model call is refused by the gate ends `failed` with the verdict's reason; the audit hook runs once, never for `owner_disabled`", () => {
   it.each<
@@ -402,8 +411,13 @@ describe("an agent whose model call is refused by the gate ends `failed` with th
     [
       'the compaction step on a spent quota',
       QUOTA,
-      ({ agent, ctx, turn }) =>
-        agent.compactionStep(ctx, SESSION, NO_HISTORY, turn),
+      async (refused) =>
+        refused.agent.compactionStep(
+          refused.ctx,
+          SESSION,
+          NO_HISTORY,
+          await requestOf(refused),
+        ),
       [deniedModel('quota_exhausted')],
     ],
   ])('%s', async (_, refusal, act, audits) => {

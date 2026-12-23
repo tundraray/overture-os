@@ -7,7 +7,7 @@ import {
 import type { StepContext } from '@overture-os/runtime';
 
 import { descriptionLine } from '../../start/chat-listing';
-import type { HistoryEntry } from '../../session/history-entries';
+import type { HistoryEntry, StateSection } from '../../session/history-entries';
 import {
   pinnedSkills,
   type RecordHeader,
@@ -16,14 +16,11 @@ import {
 import { skillReading } from '../../tools/read-skill';
 import type { BaseAgent } from '../base-agent';
 import type { SessionHistory } from '../agent-state';
-
-/** The first line of the block of preloaded skills (plugins design-skills.md, KD-4). */
-const SKILL_BLOCK_HEADING =
-  'Skills loaded for this agent: procedures colleagues wrote for kinds of task. When the task is of that kind, follow the skill. A skill does not change your tools, your rights or which calls the user confirms.';
+import { skillKey } from '../rules/request-start';
 
 /** The skills a step loads, read in one `skills` call (plugins design-skills.md, KD-4, KD-5). */
 export interface StepSkills {
-  /** The version's preloaded skills the step keeps, in the version's order: the block of the prompt. */
+  /** The version's preloaded skills the step keeps, in the version's order: a section of the state each. */
   readonly preloaded: readonly SkillVersion[];
   /** The preloaded skills, then those a successful `read_skill` in the history the model sees read: their scripts are tools. */
   readonly loaded: readonly SkillVersion[];
@@ -119,38 +116,31 @@ export function skillScriptsOf(
 }
 
 /**
- * The block of preloaded skills of a model step (plugins design-skills.md, KD-4; step-prompt-block.md): the
- * `preloaded` skills of `stepSkills`, each as `read_skill` reads it, in the order of the version's pairs. A pair the
- * step left out is named in the log with its reason; the run goes on. `null` — nothing to load. The log carries ids
- * and lengths, never the texts.
+ * The sections of the preloaded skills (plugins design-skills.md, KD-4; step-prompt-block.md): one a skill of
+ * `stepSkills`, as `read_skill` reads it under a line with its name, in the order of the version's pairs. A skill is an
+ * instruction, so it goes without the data envelope. A pair the step left out is named in the log with its reason;
+ * the run goes on. The log carries ids and lengths, never the texts.
  */
-export function preloadBlock(
+export function skillSections(
   ctx: StepContext,
   pins: readonly RecordPin[],
   skills: Pick<StepSkills, 'preloaded' | 'skipped'>,
-): string | null {
-  if (pins.length === 0) return null;
-  const { preloaded } = skills;
+): StateSection[] {
+  if (pins.length === 0) return [];
   const pinned = new Set(pins.map((pin) => pin.versionId));
-  const block =
-    preloaded.length === 0
-      ? null
-      : [
-          SKILL_BLOCK_HEADING,
-          ...preloaded.map(
-            (skill) =>
-              `## Skill "${descriptionLine(skill.name)}"\n${skillReading(skill)}`,
-          ),
-        ].join('\n\n');
+  const sections = skills.preloaded.map((skill) => ({
+    key: skillKey(skill.recordId),
+    text: `## Skill "${descriptionLine(skill.name)}"\n${skillReading(skill)}`,
+  }));
   ctx.logger.info('preloaded skills read', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
     ownerId: ctx.ownerId,
     stepNo: ctx.stepNo,
     pinned: pins,
-    loaded: preloaded.map((skill) => skill.recordId),
+    loaded: skills.preloaded.map((skill) => skill.recordId),
     skipped: skills.skipped.filter((pin) => pinned.has(pin.versionId)),
-    blockChars: block?.length ?? 0,
+    chars: sections.reduce((sum, { text }) => sum + text.length, 0),
   });
-  return block;
+  return sections;
 }

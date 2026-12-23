@@ -77,6 +77,7 @@ const StateSectionSchema = z.object({
   key: z.string().min(1),
   text: z.string().min(1),
 });
+export type StateSection = z.infer<typeof StateSectionSchema>;
 
 /**
  * The start every request of a conversation repeats word for word (`conversations.request_start`): the constant
@@ -90,6 +91,7 @@ export const RequestStartSchema = z.object({
   /** `seq` of the last history entry when the start was built; 0 without one. */
   seq: z.number().int().nonnegative(),
 });
+export type RequestStart = z.infer<typeof RequestStartSchema>;
 
 /**
  * The content of a history entry by its kind (design-agents.md, Contract «HistoryEntry»): the `content`

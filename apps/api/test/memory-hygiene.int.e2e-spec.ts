@@ -216,8 +216,8 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
         expect(refusal?.text).toContain('third text');
       }
       // the step after `forget` does not list the record; the step after re-creating it does again
-      expect(run.instructions[8]).not.toContain(DESCRIPTION);
-      expect(run.instructions[10]).toContain(DESCRIPTION);
+      expect(run.latestState[8]).not.toContain(DESCRIPTION);
+      expect(run.latestState[10]).toContain(DESCRIPTION);
 
       // the refused secret description made no record of its own
       expect(
@@ -537,7 +537,7 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
           DONE,
         ],
       });
-      expect(next.instructions[0]).toContain(DESCRIPTION);
+      expect(next.latestState[0]).toContain(DESCRIPTION);
       expect(memoryResults(next.results)).toEqual([
         expect.objectContaining({
           outcome: 'success',
@@ -596,7 +596,7 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
         question: `After the erase ${record.id}`,
         answers: [DONE],
       });
-      expect(after.instructions[0]).not.toContain(DESCRIPTION);
+      expect(after.latestState[0]).not.toContain(DESCRIPTION);
     },
     TEST_TIMEOUT_MS,
   );

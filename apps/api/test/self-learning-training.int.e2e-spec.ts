@@ -15,6 +15,7 @@
 
 import { randomUUID } from 'node:crypto';
 import {
+  conversationMessages,
   createLatch,
   modelError,
   type RecordedModelCall,
@@ -173,7 +174,7 @@ function deepAgentReply(
   } = {},
 ): ScriptedReply {
   return (messages: readonly AgentTurnMessage[], call: RecordedModelCall) => {
-    const first = messages.at(-1)?.role === 'user';
+    const first = conversationMessages(messages).at(-1)?.role === 'user';
     if (call.instructions.includes(prompts.proposed))
       return { text: PROPOSED_REPORT };
     const own = call.instructions.includes(prompts.past)

@@ -24,6 +24,7 @@ import {
   WAITING_RULE,
 } from '@overture-os/agents';
 import {
+  conversationMessages,
   createLatch,
   createScriptedModel,
   inputLines,
@@ -256,7 +257,7 @@ function lastToolOutput(
   script: Script,
   call: number,
 ): { toolName: string; output: unknown }[] {
-  const messages = script.calls[call - 1].messages;
+  const messages = conversationMessages(script.calls[call - 1].messages);
   const last = messages[messages.length - 1];
   if (last.role !== 'tool')
     throw new Error(

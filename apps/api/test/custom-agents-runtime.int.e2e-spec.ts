@@ -73,6 +73,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
+  conversationMessages,
   createScriptedModel,
   DEFAULT_USAGE,
   type ScriptedModel,
@@ -158,9 +159,9 @@ interface ModelCall {
 }
 
 function modelCallOf(call: TurnCall): ModelCall {
-  const lastUser = [...call.messages]
-    .reverse()
-    .find((message) => message.role === 'user');
+  const lastUser = conversationMessages(call.messages).findLast(
+    (message) => message.role === 'user',
+  );
   return {
     agentName: call.agentName,
     instructions: call.instructions,

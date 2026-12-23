@@ -110,20 +110,19 @@ function shownEntry(
  * The tokens of the request the step is about to send, with the room for its answer (context-compaction KD-2):
  * the provider's count of the last call plus the UTF-8 bytes of every entry from that call's answer on — the
  * step's own entries included — or, with no count (a new session, after a compaction), the bytes of every entry
- * the model reads, the tail's tool results by the preview the call shows them by (KD-5); the state message the call
- * ends with is counted always (KD-6). The system text and the tool descriptions of an uncounted request are covered
- * by the 10% between the threshold and the window.
+ * the model reads, the tail's tool results by the preview the call shows them by (KD-5), and of the start of the
+ * request. The tool descriptions of an uncounted request are covered by the 10% between the threshold and the window.
  */
 export function requestEstimate(input: {
   readonly lastInputTokens: number | null;
   /** The entries the model reads, in order: the fork prefix, the own history, the step's own entries. */
   readonly entries: readonly NewHistoryEntry[];
-  /** The state message the call ends with (KD-6), `null` without one: new on every call, so always counted. */
-  readonly stateMessage: string | null;
+  /** The system text the call goes with; the provider's count holds it already. */
+  readonly startText: string;
   /** The answer limit the call goes with (KD-3). */
   readonly outputRoom: number;
 }): number {
-  const { lastInputTokens, stateMessage, outputRoom } = input;
+  const { lastInputTokens, startText, outputRoom } = input;
   const entries = withoutProcedureOperations(input.entries);
   const since =
     lastInputTokens === null
@@ -137,7 +136,7 @@ export function requestEstimate(input: {
     .slice(since)
     .reduce(
       (sum, entry) => sum + entryBytes(shownEntry(entry, previewChars)),
-      utf8Bytes(stateMessage ?? ''),
+      lastInputTokens === null ? utf8Bytes(startText) : 0,
     );
   return (lastInputTokens ?? 0) + tokensOfBytes(bytes) + outputRoom;
 }

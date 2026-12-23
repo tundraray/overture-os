@@ -60,32 +60,13 @@ import {
   type StreamTurnOptions,
   type UserContentPart,
 } from './mastra-turn';
-import {
-  DATA_PREAMBLE,
-  LANGUAGE_RULE,
-  withReasoningOf,
-} from './provider-messages';
+import { withReasoningOf } from './provider-messages';
 import {
   classifyRejection,
   type ProviderError,
   type ProviderRejectionReason,
 } from './provider-rejection';
 import { tokensOfBytes, utf8Bytes } from './token-estimate';
-
-/**
- * How to read a stored result and when to reach for `run_code` (code-execution PRD FR-01, AC-01.3):
- * appended after the data preamble to the instructions of every model call of an agent.
- */
-export const CODE_RULE = [
-  'When a tool result comes to you as a stored result, read it in parts with read_tool_result or find lines with',
-  'search_tool_result; before a summary or an analysis of it, read all of it or say which part you read.',
-  'Use run_code to count, aggregate or match data, also over a stored result (readResult), or when the work is',
-  'a chain of more than three or four tool calls. Otherwise call tools directly.',
-  'In a script, call tools with callTool under their names (mcp__<server>__<tool>) with the arguments their schemas',
-  'describe; a tool listed only in the load_tools catalogue is loaded with load_tools before you write its call.',
-  "When a tool called from a script fails with a tool error, the script gets only the outcome, without the server's",
-  'message; to see the message, call that tool directly.',
-].join('\n');
 
 /**
  * The output limit of a call to a model the catalogue gives no limit (model-catalogue PRD Constraints, KD-4).
@@ -147,7 +128,7 @@ export interface ModelCallRequest {
    * and sends back the reasoning parts of the messages only then, and only those of this model (KD-3).
    */
   readonly reasoning: ReasoningLevel;
-  /** The definition's prompt; the data preamble and the code rule are appended here. */
+  /** The system text, sent as it is. */
   readonly instructions: string;
   /** The history of the session. */
   readonly messages: readonly AgentTurnMessage[];
@@ -655,7 +636,7 @@ export class ModelClient {
           agentName: request.agentName,
           model: request.model,
           connection: connected.connection,
-          instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
+          instructions: request.instructions,
           messages,
           temporaryMessage: request.temporaryMessage,
           tools: request.tools,

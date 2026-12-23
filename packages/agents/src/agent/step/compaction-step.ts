@@ -10,9 +10,8 @@ import { modelErrorMessage } from '../../model/model-client';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
-import { entriesOf } from './deliver';
 import { messageMarksOf, offeredTools } from './offered-tools';
-import { stepToolsOf, type TurnTools } from './turn-tools';
+import type { StepRequest } from './step-request';
 import {
   auditRefusal,
   callUnlessAborted,
@@ -24,10 +23,10 @@ import {
   providerMessagesOf,
   refusedResult,
   type StepPrelude,
-  withStepBlocks,
 } from './step-common';
 import { agentOwner, type SessionHistory } from '../agent-state';
 import { compactionFailureOutcome } from '../rules/compaction-rules';
+import { startText } from '../rules/request-start';
 import { SUMMARY_SECTIONS, summaryCheck } from '../rules/summary-sections';
 import { tailBoundary } from '../rules/tail-boundary';
 import type { HistoryEntry } from '../../session/history-entries';
@@ -88,10 +87,11 @@ export async function overflowAfterCompaction(
   agent: BaseAgent,
   ctx: StepContext,
   session: Session,
+  /** The entries of the messages the step delivers. */
+  delivered: readonly NewHistoryEntry[],
   prelude?: StepPrelude,
 ): Promise<StepResult> {
   const startedAt = Date.now();
-  const delivered = await entriesOf(agent, ctx);
   ctx.logger.info(
     'agent step finished',
     stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
@@ -144,7 +144,8 @@ function failureEvent(
  * the session summarizes the history it sees through the tail's boundary under the six headings (context-compaction
  * KD-4, KD-5); the step writes a `compaction` entry with the summary rebuilt by `summaryCheck`, the boundary
  * (`throughSeq`) and the tail's preview length (`tailPreviewChars`), the `compacted` event,
- * then the delivered messages (KD-1), clears `last_input_tokens` and the overflow mark and returns `continue`. The
+ * then the delivered messages (KD-1), clears `last_input_tokens`, the overflow mark and the start of the requests, which
+ * the next model step builds anew, and returns `continue`. The
  * call is not a turn (DC-1). Earlier entries stay: the model sees the summary, the tail and what follows, the user reads
  * the whole history. An empty summary or one without a heading in its place compacts nothing (context-compaction
  * KD-7, Flow 2): the prelude, the `compaction_failed` event and the delivered messages are written, `last_input_tokens` stays and the mark is cleared; the third failure in a row and any
@@ -162,14 +163,17 @@ export async function runCompactionStep(
   session: Session,
   /** The history the model sees, as the agent holds it. */
   view: SessionHistory,
-  /** The tools of the agent's turn. */
-  turn: TurnTools,
+  /** What the step read of the state and the tools (`readStepRequest`). */
+  request: StepRequest,
   prelude?: StepPrelude,
 ): Promise<StepResult> {
   const { audit, history } = agent;
   const startedAt = Date.now();
   const { definition } = agent;
-  const delivered = await entriesOf(agent, ctx);
+  // The request goes with the start of the model step's. What changed since is left out: a compaction written puts it
+  // into the new start, and after a failed one the next model step tells it.
+  const { delivered } = request;
+  const { start } = request.state;
   // The prelude is written before the summary and goes after the tail's boundary with the last step; the delivered
   // messages follow the compaction entry (context-compaction KD-5).
   const shown = previewEntries(view.lastSeq, prelude?.entries ?? []);
@@ -179,19 +183,11 @@ export async function runCompactionStep(
     threshold,
     outputRoom,
   });
-  // The model step's system text without the instructions (design-memory.md KD-3, agent-guidance KD-3).
-  const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
-  // The marks of the root's last message, read once for the turn context and the offer. A message this step
-  // delivers is written only in its commit, so they are of the last message written before it.
-  const marks = await messageMarksOf(agent, ctx);
-  // The same turn context as the model step's (turn-context KD-1, DD §AC FR-01).
-  const context = await agent.promptBlocks.turnContext(ctx, marks.scheduleId);
-  // History holds tool calls, and the provider takes them only with the tools defined: the same tools a model
-  // step would offer now (`offeredTools`); the summary calls no tool.
-  const step = await stepToolsOf(agent, ctx, turn, view);
+  // History holds tool calls, and the provider takes them only with the tools defined: the tools of the last request,
+  // so by the marks of the last message written, not of one this step delivers; the summary calls no tool.
   const sessionTools = await offeredTools(agent, ctx, {
-    tools: step.offered,
-    marks,
+    tools: request.tools.offered,
+    marks: await messageMarksOf(agent, ctx, []),
   });
   // After an overflow the model sees long tool results by their start (runtime-fixes KD-5); the history stays whole.
   // A tail whose last step passes its room is shown so in every call until the next compaction (KD-5, AC-03.3).
@@ -223,20 +219,12 @@ export async function runCompactionStep(
       model: session.model,
       // A summary needs no reasoning: the compaction call never pays for it, whatever the conversation's level.
       reasoning: 'off',
-      // The compaction does not work for the user: no instruction block (agent-guidance KD-3) and no
-      // preloaded skills (plugins design-skills.md, KD-4).
-      instructions: withStepBlocks(definition.prompt, {
-        organisation: null,
-        personal: null,
-        skills: null,
-        memory,
-        turn: context.block,
-      }),
+      instructions: startText(start),
       messages: providerMessagesOf(
         { ...view, entries: coveredEntries(view.entries, tail.throughSeq) },
         coveredEntries(shown, tail.throughSeq),
         {
-          timeZone: context.timeZone,
+          timeZone: start.timeZone,
           ...(previewChars === undefined
             ? {}
             : { toolResultPreviewChars: previewChars }),
@@ -399,7 +387,7 @@ export async function runCompactionStep(
         ...(await writePrelude()),
         {
           kind: 'compaction',
-          // The tasks and files are not in the summary: every model call reads them anew (context-compaction KD-6).
+          // The tasks and files are not in the summary: the new start holds them (context-compaction KD-6).
           content: {
             summary: checked.summary,
             throughSeq: tail.throughSeq,

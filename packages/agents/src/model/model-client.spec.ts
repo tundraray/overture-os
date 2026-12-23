@@ -22,8 +22,7 @@ import {
   ProviderStreamError,
 } from './mastra-turn';
 import { createProviderRegistryDouble } from '../testing';
-import { CODE_RULE, ModelClient, type TextDelta } from './model-client';
-import { DATA_PREAMBLE, LANGUAGE_RULE } from './provider-messages';
+import { ModelClient, type TextDelta } from './model-client';
 
 /**
  * One attempt of the port: its reasoning parts, its text parts, then the provider status it fails with or the cancel
@@ -584,10 +583,10 @@ describe('the model verdict comes before the request: a refusal makes no call, a
   });
 });
 
-// The rule of when to write code reaches the model with every agent call. An answer the provider ended at the output
+// The system text goes as the caller built it, so a stored start stays the same word for word. An answer the provider ended at the output
 // length limit is marked `cutOff`, any other finish reason is not; the flag is the same for every caller of `call`
 // (model step, compaction).
-describe('ModelClient sends the code rule and marks an answer cut off at the length limit', () => {
+describe('ModelClient sends the system text as it is and marks an answer cut off at the length limit', () => {
   it.each<[string, boolean]>([
     ['length', true],
     ['stop', false],
@@ -632,8 +631,6 @@ describe('ModelClient sends the code rule and marks an answer cut off at the len
     });
 
     expect(result).toMatchObject({ kind: 'answer', cutOff });
-    expect(sent).toEqual([
-      `You are a chat.\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
-    ]);
+    expect(sent).toEqual(['You are a chat.']);
   });
 });

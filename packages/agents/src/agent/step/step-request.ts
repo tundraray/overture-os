@@ -1,0 +1,108 @@
+import type { StepContext } from '@overture-os/runtime';
+
+import type { NewHistoryEntry } from '../../session/history';
+import type { StateSection } from '../../session/history-entries';
+import type { AgentState } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
+import { constantPrompt } from '../platform-rules';
+import { type RequestState, requestStateOf } from '../rules/request-start';
+import { entriesOf } from './deliver';
+import { type MessageMarks, messageMarksOf } from './offered-tools';
+import { skillSections } from './skill-block';
+import { listSections, readLists } from './state-message';
+import { type StepTools, stepToolsOf, type TurnTools } from './turn-tools';
+
+/**
+ * What a step with no open call read once, before it chose its work: the model step and the compaction step take their
+ * request from it and read none of it again.
+ */
+export interface StepRequest {
+  /** The entries of the messages the step delivers, not written yet. */
+  readonly delivered: readonly NewHistoryEntry[];
+  readonly tools: StepTools;
+  /** The marks of the root's last message, one the step delivers included. */
+  readonly marks: MessageMarks;
+  /** The start of the request and what changed since it. */
+  readonly state: RequestState;
+}
+
+/**
+ * The entries a model step adds before its call, in order: the prelude, the platform message about what changed, the
+ * messages it delivers. The words of the user come last, so the model answers them and not the platform.
+ */
+export function stepEntries(
+  prelude: readonly NewHistoryEntry[],
+  request: Pick<StepRequest, 'state' | 'delivered'>,
+): NewHistoryEntry[] {
+  const { change } = request.state;
+  return [
+    ...prelude,
+    ...(change === null ? [] : [change]),
+    ...request.delivered,
+  ];
+}
+
+/** A section of one text; none for `null`, the empty one. */
+function sectionOf(key: string, text: string | null): StateSection[] {
+  return text === null ? [] : [{ key, text }];
+}
+
+/**
+ * Reads what the step's request is made of. The delivered entries count as written: a file attached to a message is in
+ * the file list, and the zone and the marks are of the turn the message starts. Every section of the state is read here
+ * and nowhere else in the step, in the order the model gets them.
+ */
+export async function readStepRequest(
+  agent: BaseAgent,
+  ctx: StepContext,
+  state: Omit<AgentState, 'session' | 'calls'>,
+  turn: TurnTools,
+): Promise<StepRequest> {
+  const startedAt = Date.now();
+  const delivered = await entriesOf(agent, ctx);
+  // The turn's tools with the scripts of the skills the step loaded (plugins design-skills.md, KD-4, KD-5): the
+  // versions the pairs pin, read once for the sections and the scripts' tools, never kept.
+  const tools = await stepToolsOf(agent, ctx, turn, state);
+  const marks = await messageMarksOf(agent, ctx, delivered);
+  const instructions = await agent.instructionBlocks(ctx);
+  const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
+  const context = await agent.promptBlocks.turnContext(ctx, marks.scheduleId);
+  const lists = await readLists(agent, ctx, delivered);
+
+  const request = requestStateOf({
+    stored: state.requestStart,
+    entries: state.entries,
+    lastSeq: state.lastSeq,
+    now: {
+      prompt: constantPrompt(agent),
+      sections: [
+        ...sectionOf('organisation', instructions.organisation),
+        ...sectionOf('personal', instructions.personal),
+        ...skillSections(ctx, agent.definition.skills, tools.skills),
+        ...sectionOf('memory', memory),
+        ...sectionOf('turn', context.block),
+        ...listSections(lists),
+      ],
+      timeZone: context.timeZone,
+    },
+  });
+  // Keys and lengths only: the texts hold the user's instructions, memory and files.
+  ctx.logger.info('request state read', {
+    agentId: ctx.taskId,
+    rootId: ctx.rootId,
+    ownerId: ctx.ownerId,
+    stepNo: ctx.stepNo,
+    start: request.kind,
+    startSeq: request.start.seq,
+    promptChars: request.start.prompt.length,
+    startSections: request.start.sections.map(({ key, text }) => ({
+      key,
+      chars: text.length,
+    })),
+    changedSections: (request.change?.content.sections ?? []).map(
+      ({ key, text, gone }) => ({ key, chars: text.length, gone }),
+    ),
+    durationMs: Date.now() - startedAt,
+  });
+  return { delivered, tools, marks, state: request };
+}

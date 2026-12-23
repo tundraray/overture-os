@@ -289,7 +289,7 @@ export class ConversationOperations {
 
   private async buildExport(root: RootSession): Promise<ConversationExport> {
     const { rootId, ownerId } = root;
-    const files = await this.fileRows.listInTree(rootId, ownerId);
+    const files = await this.fileRows.listInTree(rootId, ownerId, []);
     if (filesExceedExportLimit(files.map((file) => file.size))) return tooLarge;
     const entries = await this.messageRows.after(rootId, 0);
     const toolResults = await this.resultRows.ofSession(rootId);

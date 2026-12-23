@@ -378,37 +378,3 @@ export async function callUnlessAborted<T>(
     return undefined;
   }
 }
-
-/** The blocks of a step's system text, each `null` when empty (step-prompt-block.md). */
-interface StepBlocks {
-  /** The administrator's instruction (agent-guidance KD-3); the compaction step passes `null`. */
-  readonly organisation: string | null;
-  /** The task owner's instruction; the compaction step passes `null`. */
-  readonly personal: string | null;
-  /** The preloaded skills (plugins design-skills.md, KD-4); the compaction step passes `null`. */
-  readonly skills: string | null;
-  readonly memory: string | null;
-  /** The date, zone and name of the turn (turn-context KD-1): never empty, the last block. */
-  readonly turn: string;
-}
-
-/**
- * The system text of a step (step-prompt-block.md; self-learning design-memory.md KD-3; agent-guidance KD-3;
- * plugins design-skills.md KD-4): the definition's prompt, then each block after an empty line in a fixed order,
- * from the most constant to the most live — the organisation's instruction, the owner's instruction, the
- * preloaded skills, memory, then the turn context (turn-context KD-1) — so the start of the text stays the same
- * from step to step. The model step and the compaction step both build their `instructions` here; the compaction
- * passes no instruction and no skills.
- */
-export function withStepBlocks(prompt: string, blocks: StepBlocks): string {
-  return [
-    prompt,
-    blocks.organisation,
-    blocks.personal,
-    blocks.skills,
-    blocks.memory,
-    blocks.turn,
-  ]
-    .filter((part) => part !== null)
-    .join('\n\n');
-}

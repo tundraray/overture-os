@@ -86,7 +86,10 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
   } as unknown as Session;
   return {
     sessions: { get: async () => session },
-    conversationRows: { recordCounts: async () => [] },
+    conversationRows: {
+      recordCounts: async () => [],
+      requestStart: async () => null,
+    },
     history: { visible: async () => [] },
     library: { version: async () => run.version },
     config: { maxDepth: MAX_DEPTH },

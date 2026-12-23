@@ -35,6 +35,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
+  conversationMessages,
   createLatch,
   createScriptedModel,
   DEFAULT_USAGE,
@@ -125,9 +126,9 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
     async streamTurn(call, options) {
       if (call.purpose === 'complete_text')
         return scripted.turnClient.streamTurn(call, options);
-      const lastUser = [...call.messages]
-        .reverse()
-        .find((message) => message.role === 'user');
+      const lastUser = conversationMessages(call.messages).findLast(
+        (message) => message.role === 'user',
+      );
       calls.push({
         instructions: call.instructions,
         lastUser:

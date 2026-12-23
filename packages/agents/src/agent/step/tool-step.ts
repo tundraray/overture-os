@@ -450,7 +450,7 @@ export async function runToolStep(
   // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
   // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
   // `read_skill` and a start by name read the step's list.
-  const { scheduleId, planMode } = await messageMarksOf(agent, ctx);
+  const { scheduleId, planMode } = await messageMarksOf(agent, ctx, []);
   const caller: ToolCaller = {
     ...agent.caller,
     attendance: await attendanceOf(agent, scheduleId),

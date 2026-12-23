@@ -16,6 +16,7 @@
 
 import { randomUUID } from 'node:crypto';
 import {
+  conversationMessages,
   createLatch,
   modelError,
   type RecordedModelCall,
@@ -193,7 +194,8 @@ function scriptTest(
   const reply: ScriptedReply = (messages, recorded) => {
     if (recorded.instructions.includes(prompts.proposed))
       return answers.proposed ?? { text: PASS };
-    return answers.calls !== undefined && messages.at(-1)?.role === 'user'
+    return answers.calls !== undefined &&
+      conversationMessages(messages).at(-1)?.role === 'user'
       ? { calls: answers.calls }
       : answers.base;
   };

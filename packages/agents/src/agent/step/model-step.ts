@@ -16,9 +16,8 @@ import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import { callTargetOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
-import { entriesOf } from './deliver';
-import { messageMarksOf, offeredTools } from './offered-tools';
-import { stepToolsOf, type TurnTools } from './turn-tools';
+import { offeredTools } from './offered-tools';
+import { stepEntries, type StepRequest } from './step-request';
 import {
   callUnlessAborted,
   FAILURE_REASONS,
@@ -29,10 +28,8 @@ import {
   providerMessagesOf,
   refusedResult,
   type StepPrelude,
-  withStepBlocks,
 } from './step-common';
-import { preloadBlock } from './skill-block';
-import { readStateMessage } from './state-message';
+import { startText } from '../rules/request-start';
 import {
   type EndOfTurn,
   type EndOfTurnInput,
@@ -119,11 +116,12 @@ export async function childrenInFlight(
 /**
  * The model step of an agent, called by `BaseAgent.modelStep` (design-agents.md: KD-1, KD-2, KD-6, step choice
  * d3–d4, end of turn, Flow 1, Flow 2, DC-1, DC-3, DC-4, Invariants 4, 6): the delivered
- * messages, one model call, the answer with its open calls. `turn` — the tools of the agent's turn; `prelude` —
- * what the agent writes first (continuation, interrupt).
+ * messages, one model call, the answer with its open calls. `request` — what the step read of the state and the tools
+ * (`readStepRequest`); `prelude` — what the agent writes first (continuation, interrupt).
  *
- * - The turn limit spent → `fail` `turn_limit`, the delivered messages written before the `failed` event.
- * - Otherwise the prelude, the delivered messages and their session fields are written by
+ * - The turn limit spent → `fail` `turn_limit`, the delivered messages written before the `failed` event; the model is
+ *   told nothing, so neither a start nor a change is written.
+ * - Otherwise the step's entries (`stepEntries`), their session fields and a start just built are written by
  *   `ctx.guardWithDelivery` before the call (runtime-fixes KD-1); fenced → `continue` without a call or a write.
  *   Then the model of the session
  *   (Invariant 6) gets the history and the step's tools. A provider that keeps failing → `fail`
@@ -145,7 +143,7 @@ export async function runModelStep(
   session: Session,
   /** The history the model sees, as the agent holds it. */
   view: SessionHistory,
-  turn: TurnTools,
+  request: StepRequest,
   prelude?: StepPrelude,
 ): Promise<StepResult> {
   const { audit } = agent;
@@ -157,11 +155,9 @@ export async function runModelStep(
     prelude?.patch.turns ?? session.turns,
     ctx.messages,
   );
-  const delivered = await entriesOf(agent, ctx);
-  const writeStepEntries = async (): Promise<NewHistoryEntry[]> => [
-    ...(prelude === undefined ? [] : await prelude.write()),
-    ...delivered,
-  ];
+  const { delivered, state } = request;
+  const writePrelude = async (): Promise<readonly NewHistoryEntry[]> =>
+    prelude === undefined ? [] : prelude.write();
   const basePatch: SessionPatch = { ...prelude?.patch };
 
   // The version's `maxTurns` is spent: the step fails instead of calling the model.
@@ -179,21 +175,31 @@ export async function runModelStep(
       reason: FAILURE_REASONS.turn_limit,
       model: session.model,
       message: `Agent ${definition.name} used all ${definition.maxTurns} turns of its assignment`,
-      writeEntries: writeStepEntries,
+      writeEntries: async () => [...(await writePrelude()), ...delivered],
       patch: basePatch,
     });
   }
 
-  const shown = previewEntries(view.lastSeq, [
-    ...(prelude?.entries ?? []),
-    ...delivered,
-  ]);
+  const shown = previewEntries(
+    view.lastSeq,
+    stepEntries(prelude?.entries ?? [], request),
+  );
   // KD-1 (runtime-fixes design-steps.md): the step's debt and its session fields lie in history before the
   // call, with the messages marked delivered; an interrupt or a stop during the call then finds the question
-  // written, and a step repeated after a restart gets no message again. The commit writes only the answer.
+  // written, and a step repeated after a restart gets no message again. The start and the change lie there too, so what
+  // the model was told is known whatever the call ends in. The commit writes only the answer.
   const debt = await ctx.guardWithDelivery(async () => {
-    await agent.history.append(ctx.taskId, await writeStepEntries());
-    await agent.sessions.turnPrepared(ctx.taskId, basePatch, turns);
+    await agent.history.append(
+      ctx.taskId,
+      stepEntries(await writePrelude(), request),
+    );
+    await agent.sessions.turnPrepared(
+      ctx.taskId,
+      state.kind === 'built'
+        ? { ...basePatch, requestStart: state.start }
+        : basePatch,
+      turns,
+    );
   });
   if (debt.outcome === 'fenced') {
     ctx.logger.info(
@@ -205,28 +211,12 @@ export async function runModelStep(
     );
     return { outcome: 'continue' };
   }
-  // The turn's tools with the scripts of the skills the step loaded (plugins design-skills.md, KD-4, KD-5): the
-  // versions the pairs pin, read once for the block and the scripts' tools, never kept.
-  const step = await stepToolsOf(agent, ctx, turn, view);
-  const skills = preloadBlock(ctx, definition.skills, step.skills);
-  // Memory is live data read beside the version on every step (design-memory.md KD-3); a failed read fails the step.
-  const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
-  // The two instructions are live data too (agent-guidance KD-4): a change reaches the next step.
-  const instructions = await agent.instructionBlocks(ctx);
-  // The date, zone and name of the turn, read for every call (turn-context KD-1); the send times follow its zone.
-  // The marks of the root's last message, read once for the turn context and the offer. The delivered message is
-  // written above, so the schedule mark read here is this turn's.
-  const marks = await messageMarksOf(agent, ctx);
-  const context = await agent.promptBlocks.turnContext(ctx, marks.scheduleId);
   // The model gets what the step shows (deferred-tools KD-3) without what this turn could not call anyway
   // (`offeredTools`); a call is still matched against every tool of the step below.
   const shownTools = await offeredTools(agent, ctx, {
-    tools: step.offered,
-    marks,
+    tools: request.tools.offered,
+    marks: request.marks,
   });
-  // The tasks, files and descendants, read anew for every call and never written to the history: sent after it as
-  // the call's temporary message, so a change does not reset the provider's cache of the history.
-  const state = await readStateMessage(agent, ctx);
   const result = await callUnlessAborted(ctx, () =>
     agent.callModel({
       ownerId: agentOwner(ctx),
@@ -235,16 +225,10 @@ export async function runModelStep(
       agentName: definition.name,
       model: session.model,
       reasoning: session.reasoning,
-      instructions: withStepBlocks(agent.executionPrompt, {
-        ...instructions,
-        skills,
-        memory,
-        turn: context.block,
-      }),
+      instructions: startText(state.start),
       messages: providerMessagesOf(view, shown, {
-        timeZone: context.timeZone,
+        timeZone: state.start.timeZone,
       }),
-      temporaryMessage: state ?? undefined,
       tools: shownTools,
       streamsText: true,
       signal: ctx.signal,
@@ -318,7 +302,7 @@ export async function runModelStep(
         callId: call.toolCallId,
         // A name the step's tools lack stays as the model wrote it: the tool step refuses it. A tool the step hid
         // is still among them, so a call of it keeps its server and meets its own rule.
-        ...callTargetOf(step.tools, call.toolName),
+        ...callTargetOf(request.tools.tools, call.toolName),
         args: call.args,
       })),
       // The parts go back to the same model on the next calls (turn-context KD-3); an answer without them keeps none.
