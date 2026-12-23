@@ -44,6 +44,7 @@ import {
 import { listEntriesOf } from './list-entries';
 import {
   actionsButtonOf,
+  focusTargetAmong,
   focusTargetAfterRemoval,
   linkOfRow,
   rowsOf,
@@ -59,6 +60,8 @@ import {
   type RowSelection,
 } from './thread-history-item';
 import { SelectionBar, type SelectionActions } from './selection-bar';
+import type { MessageRecipients } from './message-recipients';
+import { SendToSelectedDialog } from './send-to-selected-dialog';
 import { markItemsOf, type Mark } from './mark-items';
 import type { PlacesStore } from './places-store';
 import {
@@ -67,6 +70,7 @@ import {
   type SectionHeaderProps,
 } from './section-header';
 import { ThreadTitleField } from '@/components/thread-title-field';
+import { SELECTED_TARGET } from '@/lib/shell/composer-seed';
 import { useShellServices, useShellStatus } from '@/lib/shell/shell-services';
 import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
 import { useOpenBranch } from '@/features/chat/thread/use-open-branch';
@@ -268,6 +272,7 @@ export function ThreadHistoryListView({
   onDelete,
   selectionActions,
 }: ThreadHistoryListViewProps) {
+  const { composerSeed } = useShellServices();
   const showArchivedNotice = useArchivedNotice();
   const t = useTranslations('shell');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -315,10 +320,7 @@ export function ThreadHistoryListView({
     if (restoredEntry === null || state.kind !== 'ready' || root === null)
       return;
     setRestoredEntry(null);
-    (
-      linkOfRow(root, restoredEntry) ??
-      root.querySelector<HTMLElement>(THREAD_LINK_SELECTOR)
-    )?.focus();
+    focusTargetAmong(root, [restoredEntry])?.focus();
   }, [restoredEntry, state]);
 
   // A conversation placed from its menu: its link takes focus once it is drawn at its new place.
@@ -481,6 +483,23 @@ export function ThreadHistoryListView({
       ),
     );
 
+  // The recipients of the open "Send message" dialog as they were at the press. Held here because the panel leaves with
+  // the selection, while the dialog stays until it is closed.
+  const [messaging, setMessaging] = useState<MessageRecipients | null>(null);
+  const sendButtonRef = useRef<HTMLButtonElement>(null);
+  const openMessageDialog = (selected: MessageRecipients): void => {
+    composerSeed.open(SELECTED_TARGET);
+    setMessaging(selected);
+  };
+  // The panel's button while the panel is there: a send takes the selection off and the panel with it.
+  const focusAfterMessaging = (
+    recipientIds: readonly string[],
+  ): HTMLElement | null => {
+    const root = rootRef.current;
+    if (root === null) return null;
+    return sendButtonRef.current ?? focusTargetAmong(root, recipientIds);
+  };
+
   const { drag, onPointerDown } = useListDrag({ groups, sections, places });
 
   const sectionControls = (group: SectionGroup): SectionControls => {
@@ -556,6 +575,8 @@ export function ThreadHistoryListView({
         <SelectionBar
           entries={selectedEntries}
           actions={selectionActions}
+          onSendMessage={openMessageDialog}
+          sendButtonRef={sendButtonRef}
           onClear={() => setSelection(NO_SELECTION)}
           onRemoving={focusAfterRemoval}
           onRestored={(entry) => setRestoredEntry(entry.id)}
@@ -620,6 +641,14 @@ export function ThreadHistoryListView({
         />
       )}
       {sectionDeleteDialog}
+      {messaging !== null && (
+        <SendToSelectedDialog
+          selected={messaging}
+          onSent={() => setSelection(NO_SELECTION)}
+          onClosed={() => setMessaging(null)}
+          finalFocus={focusAfterMessaging}
+        />
+      )}
     </div>
   );
 }
