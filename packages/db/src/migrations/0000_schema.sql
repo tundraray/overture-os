@@ -99,8 +99,8 @@ CREATE TABLE "app"."messages" (
 	"call_id" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "messages_conversation_id_seq_pk" PRIMARY KEY("conversation_id","seq"),
-	CONSTRAINT "messages_kind_check" CHECK ("app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')),
-	CONSTRAINT "messages_call_id_check" CHECK (("app"."messages"."call_id" is not null) = ("app"."messages"."kind" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result')))
+	CONSTRAINT "messages_kind_check" CHECK ("app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction')),
+	CONSTRAINT "messages_call_id_check" CHECK (("app"."messages"."call_id" is not null) = ("app"."messages"."kind" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result')))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."tool_results" (
@@ -115,7 +115,6 @@ CREATE TABLE "app"."tool_results" (
 CREATE TABLE "app"."code_calls" (
 	"conversation_id" uuid NOT NULL,
 	"run_call_id" text NOT NULL,
-	"attempt" integer NOT NULL,
 	"seq" integer NOT NULL,
 	"tool" text NOT NULL,
 	"server" text,
@@ -123,9 +122,9 @@ CREATE TABLE "app"."code_calls" (
 	"outcome" text,
 	"refusal_reason" text,
 	"finished_at" timestamp with time zone,
-	CONSTRAINT "code_calls_conversation_id_run_call_id_attempt_seq_pk" PRIMARY KEY("conversation_id","run_call_id","attempt","seq"),
+	CONSTRAINT "code_calls_conversation_id_run_call_id_seq_pk" PRIMARY KEY("conversation_id","run_call_id","seq"),
 	CONSTRAINT "code_calls_outcome_check" CHECK ("app"."code_calls"."outcome" in ('success', 'empty', 'tool_error', 'transport_failure', 'refused', 'rejected', 'interrupted', 'unknown', 'auth_required', 'recorded')),
-	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
+	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'code_run_limit', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."conversation_tasks" (
@@ -173,10 +172,12 @@ CREATE TABLE "app"."mcp_servers" (
 CREATE TABLE "app"."mcp_accounts" (
 	"owner_id" uuid NOT NULL,
 	"server" text NOT NULL,
-	"access_token" text NOT NULL,
+	"access_token" text,
 	"refresh_token" text,
 	"expires_at" timestamp with time zone,
-	CONSTRAINT "mcp_accounts_owner_id_server_pk" PRIMARY KEY("owner_id","server")
+	"expiry_warning" text,
+	CONSTRAINT "mcp_accounts_owner_id_server_pk" PRIMARY KEY("owner_id","server"),
+	CONSTRAINT "mcp_accounts_expiry_warning_check" CHECK ("app"."mcp_accounts"."expiry_warning" in ('planned', 'passed'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."model_providers" (
@@ -724,6 +725,7 @@ CREATE UNIQUE INDEX "messages_call_once_idx" ON "app"."messages" USING btree ("c
 CREATE INDEX "messages_text_search_idx" ON "app"."messages" USING gin (to_tsvector('russian'::regconfig, left(("content" ->> 'text'), 100000))) WHERE "app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'model_answer', 'tool_result');--> statement-breakpoint
 CREATE INDEX "tool_results_text_search_idx" ON "app"."tool_results" USING gin (to_tsvector('russian'::regconfig, left("text", 100000)));--> statement-breakpoint
 CREATE INDEX "conversation_sections_owner_idx" ON "app"."conversation_sections" USING btree ("owner_id","position","created_at");--> statement-breakpoint
+CREATE INDEX "mcp_accounts_due_idx" ON "app"."mcp_accounts" USING btree ("expires_at") WHERE "app"."mcp_accounts"."access_token" is not null and "app"."mcp_accounts"."refresh_token" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_users_email_idx" ON "app"."identity_users" USING btree ("email");--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_users_login_idx" ON "app"."identity_users" USING btree ("login");--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_roles_name_idx" ON "app"."identity_roles" USING btree (lower("name"));--> statement-breakpoint
