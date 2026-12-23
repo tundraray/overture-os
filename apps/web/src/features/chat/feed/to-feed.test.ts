@@ -2,6 +2,7 @@ import type { FileSummary, Form, HistoryEntry } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it } from 'vitest';
 
+import { feedMessages } from '@/test/feed-messages';
 import {
   agentContent,
   agentPageView,
@@ -31,7 +32,6 @@ import {
   scheduleCardOf,
   stripAgents,
   taskCardOf,
-  toFeed,
   trayEntries,
   waitingDecisions,
   type Draft,
@@ -396,7 +396,7 @@ const testRunTraining = {
   round: 1,
 };
 
-describe('toFeed', () => {
+describe('the feed build', () => {
   // chat-aui-model KD-1, KD-2, KD-5, DC-1, Invariants 1, 2, AC-01.1, AC-01.2, AC-01.6, AC-02.1, AC-02.2, AC-03.3,
   // AC-08.1, AC-08.2 (the rule): one message per turn, its parts in entry order with each call's results right after
   // the call, the waiting call under the chain; and the tray. Catches a card message between a turn's opening message
@@ -784,10 +784,10 @@ describe('toFeed', () => {
       feed: ['seq-1', 'turn-1 text', 'draft text'],
     },
   ])(
-    'toFeed draws one message per turn: $name',
+    'the feed draws one message per turn: $name',
     ({ view, draft = null, optimistic = [], feed, tray = [], turn }) => {
       const feedView = feedViewOf(view);
-      const messages = toFeed(feedView, draft, optimistic, new Map());
+      const messages = feedMessages(feedView, draft, optimistic);
 
       expect(summary(messages)).toEqual(feed);
       if (turn !== undefined) {
@@ -905,14 +905,17 @@ describe('toFeed', () => {
       id: 'local-o1',
       files: ['c.pdf'],
     },
-  ])('toFeed carries the files of $name', ({ view, optimistic, id, files }) => {
-    const message = toFeed(view, null, optimistic, new Map()).find(
-      (feedMessage) => feedMessage.id === id,
-    );
-    const carried = message?.metadata?.custom?.['files'] as
-      FileSummary[] | undefined;
-    expect(carried?.map((file) => file.name)).toEqual(files);
-  });
+  ])(
+    'the feed carries the files of $name',
+    ({ view, optimistic, id, files }) => {
+      const message = feedMessages(view, null, optimistic).find(
+        (feedMessage) => feedMessage.id === id,
+      );
+      const carried = message?.metadata?.custom?.['files'] as
+        FileSummary[] | undefined;
+      expect(carried?.map((file) => file.name)).toEqual(files);
+    },
+  );
 
   // composer-context DC-5, DC-6, UXRD MN-03: a message's mentions as its pills show them and the tiles beside them.
   // Catches an unavailable mention that still leads to its thing, and a large snapshot's file shown as a tile.
@@ -966,7 +969,7 @@ describe('toFeed', () => {
       tiles: ['b.png'],
     },
   ])(
-    'toFeed shows the mentions of a message: $name',
+    'the feed shows the mentions of a message: $name',
     ({ mention, unavailable, files, pill, tiles }) => {
       const view = feedViewOf(
         conversationView({
@@ -981,7 +984,7 @@ describe('toFeed', () => {
           unavailableMentions: unavailable,
         }),
       );
-      const custom = toFeed(view, null, [], new Map()).find(
+      const custom = feedMessages(view).find(
         (message) => message.id === 'seq-2',
       )?.metadata?.custom;
       expect(custom?.['mentions']).toEqual([pill]);
@@ -1030,7 +1033,7 @@ describe('toFeed', () => {
       approval: undefined,
     },
   ])('the approval of a call: $name', ({ decision, approval }) => {
-    const messages = toFeed(
+    const messages = feedMessages(
       feedViewOf(
         conversationView({
           entries: [
@@ -1068,9 +1071,6 @@ describe('toFeed', () => {
           ],
         }),
       ),
-      null,
-      [],
-      new Map(),
     );
     const call = messages
       .flatMap((message) =>
@@ -1114,7 +1114,7 @@ describe('toFeed', () => {
   ])(
     'the call of an answered request: $name',
     ({ resolution, callState, args, state }) => {
-      const messages = toFeed(
+      const messages = feedMessages(
         feedViewOf(
           conversationView({
             entries: [
@@ -1152,9 +1152,6 @@ describe('toFeed', () => {
             ],
           }),
         ),
-        null,
-        [],
-        new Map(),
       );
       const call = messages
         .flatMap((message) =>
@@ -1220,7 +1217,7 @@ describe('toFeed', () => {
         resolvedAt: fixtureTime(2.4),
       },
     );
-    const messages = toFeed(
+    const messages = feedMessages(
       feedViewOf(
         conversationView({
           entries: [
@@ -1231,9 +1228,6 @@ describe('toFeed', () => {
           decisions: [card],
         }),
       ),
-      null,
-      [],
-      new Map(),
     );
     const call = messages
       .flatMap((message) =>
@@ -1646,14 +1640,14 @@ describe('toFeed', () => {
       ],
       turns: ['turn-1 plan:c1 time:0.5+-+6.5', 'turn-8 plan:c4 time:7.5+-+3.5'],
     },
-  ])('toFeed times the turn: $name', (row) => {
+  ])('the feed times the turn: $name', (row) => {
     const view = feedViewOf(
       conversationView({
         entries: row.entries,
         hasOlder: row.hasOlder ?? false,
       }),
     );
-    const turns = toFeed(view, null, [], new Map()).flatMap((feedMessage) => {
+    const turns = feedMessages(view).flatMap((feedMessage) => {
       if (feedMessage.id?.startsWith('turn-') !== true) return [];
       const plan = partsOf(feedMessage).flatMap((part) =>
         part.type === 'tool-call' &&
@@ -1701,7 +1695,7 @@ describe('toFeed', () => {
         ],
       }),
     );
-    const calls = toFeed(view, null, [], new Map())
+    const calls = feedMessages(view)
       .flatMap(partsOf)
       .flatMap((part) => {
         if (part.type !== 'tool-call') return [];
@@ -1785,7 +1779,7 @@ describe('toFeed', () => {
       view,
     });
 
-    expect(summary(toFeed(view, draft, [], new Map()))).toEqual(feed);
+    expect(summary(feedMessages(view, draft))).toEqual(feed);
   });
 
   // A read that was on the way while the next model call began streaming: it brings the earlier call's answer, which
@@ -1840,7 +1834,7 @@ describe('toFeed', () => {
       outcome: 'success',
       app: undefined,
     },
-  ])('toFeed sets mcp.app for $name', ({ outcome, resourceUri, app }) => {
+  ])('the feed sets mcp.app for $name', ({ outcome, resourceUri, app }) => {
     const call = { callId: 'c1', tool: 'show_ticket_card', server: 'tracker' };
     const view = feedViewOf(
       conversationView({
@@ -1862,7 +1856,7 @@ describe('toFeed', () => {
         ],
       }),
     );
-    const parts = toFeed(view, null, [], new Map()).flatMap((message) =>
+    const parts = feedMessages(view).flatMap((message) =>
       typeof message.content === 'string' ? [] : message.content,
     );
     const part = parts.find((p) => p.type === 'tool-call');
@@ -1923,7 +1917,7 @@ describe('toFeed', () => {
       );
     /** Each message's id with its training cards as `card:<number>:<name>:<last>:<result version>` and result lines. */
     const cards = (view: ReturnType<typeof trainingView>) =>
-      toFeed(view, null, [], new Map()).map((feedMessage) =>
+      feedMessages(view).map((feedMessage) =>
         [
           feedMessage.id,
           ...partsOf(feedMessage).flatMap((part) => {
@@ -2029,7 +2023,7 @@ describe('toFeed', () => {
           content: { text: 'No version', trainingRound: null },
         },
       ]);
-      expect(summary(toFeed(view, null, [], new Map())).at(-1)).toBe(
+      expect(summary(feedMessages(view)).at(-1)).toBe(
         'turn-1 text~ tool:search#c1 text data-training-round',
       );
     });
@@ -2268,7 +2262,7 @@ describe('newDividerSeq', () => {
     range: { afterSeq: number; throughSeq: number },
   ) =>
     newDividerSeq(
-      toFeed(feedViewOf(conversationView({ entries })), null, [], new Map()),
+      feedMessages(feedViewOf(conversationView({ entries }))),
       range,
       null,
     );
@@ -2418,7 +2412,7 @@ describe('a failed event carries the model of the failed call', () => {
     },
   ])('$name', ({ view, expected }) => {
     // The failure ends the turn the task opened: its error, or its last line.
-    const message = toFeed(view, null, [], new Map()).find(
+    const message = feedMessages(view).find(
       (candidate) => candidate.id === 'turn-1',
     );
     const status = message?.status;
@@ -2676,7 +2670,7 @@ describe('app build groups', () => {
         entries: [task, ...entries],
       }),
     );
-    const drawn = toFeed(view, draft, [], new Map())
+    const drawn = feedMessages(view, draft)
       .flatMap(partsOf)
       .flatMap((part) => {
         if (part.type !== 'tool-call' || part.toolName === 'find_runbooks')

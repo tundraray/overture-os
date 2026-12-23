@@ -8,7 +8,7 @@
 // Harness (src/test/, same as agent-platform-web.int.test.tsx and self-learning-web.int.test.tsx): `renderWithRuntime({ pathname })`
 //   mounts ChatRuntimeProvider + ChatShell + Toaster with mocked next/navigation; MSW server from '@/test/msw-server'
 //   (`onUnhandledRequest: 'error'`); fixtures of '@/test/fixtures', built to pass the schemas of `packages/contracts`.
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore. Real: the shell, LiveStore, FeedStore, toFeed,
+// Mock boundary: network (MSW), next/navigation, the event source of LiveStore. Real: the shell, LiveStore, FeedStore, to-feed,
 //   `changedFields`, DecisionCard, DefinitionView, RecordPage, DeepAgentCard, SessionTaskList and AgentScreen. Do NOT mock
 //   any of them.
 //
@@ -155,7 +155,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
   // Catches: an omitted subagent the card does not name (the person would approve a team that silently lost a member), and a mark on
   //   what did not change.
   // @category: core-functionality
-  // @dependency: toFeed, DecisionCard, DefinitionView, changedFields, FeedStore, LiveStore, MSW, next/navigation mock
+  // @dependency: to-feed, DecisionCard, DefinitionView, changedFields, FeedStore, LiveStore, MSW, next/navigation mock
   // @complexity: medium
   it('WEB-2 (b): the edit card marks changed, new and removed subagents', async () => {
     // Arrange: the open card of the chat's `edit_record`

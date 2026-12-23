@@ -9,7 +9,8 @@ import {
   type WaitingCardProps,
 } from '@/features/chat/cards/card-parts';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
-import { feedViewOf, toFeed } from '@/features/chat/feed/to-feed';
+import { feedViewOf } from '@/features/chat/feed/to-feed';
+import { feedMessages } from '@/test/feed-messages';
 import {
   confirmation,
   conversationView,
@@ -116,7 +117,7 @@ function feed(): ThreadMessageLike[] {
       }),
     ],
   });
-  return toFeed(feedViewOf(view), null, [], new Map());
+  return feedMessages(feedViewOf(view));
 }
 
 /** The open request of a `write` run, asked by the conversation's root. */

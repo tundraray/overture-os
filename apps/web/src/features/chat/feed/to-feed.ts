@@ -562,7 +562,7 @@ export type AnswerRefusedPartData = {
   missingReport: string;
 };
 
-/** The queued row (turn-context KD-5) carries nothing: `toFeed` places it by `chat.waitReason`. */
+/** The queued row (turn-context KD-5) carries nothing: `liveTail` places it by `chat.waitReason`. */
 export type QueuedPartData = Record<string, never>;
 
 export type FeedPartName = (typeof FEED_PART)[keyof typeof FEED_PART];
@@ -892,7 +892,7 @@ const ERROR_OUTCOMES = new Set<ToolOutcome>([
 ]);
 
 // ---------------------------------------------------------------------------------------------------
-// toFeed
+// The feed build
 
 type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
 type NoticeContent = Extract<HistoryEntry, { kind: 'notice' }>['content'];
@@ -1632,7 +1632,7 @@ function turnStartOf(entry: HistoryEntry): number | null {
   }
 }
 
-/** A turn as `toFeed` gathers its message (KD-1): built in entry order, then drawn once by `turnMessage`. */
+/** A turn as the feed build gathers its message: built in entry order, then drawn by `turnMessage`. */
 type Turn = {
   /** `turn-{seq}` of the entry that opened it, or of its first entry in the window. */
   id: string;
@@ -2240,17 +2240,24 @@ function placeEntry(
   }
 }
 
+/** The part of the feed that stays the same while the model writes. */
+export type SettledFeed = {
+  view: FeedView;
+  /** The messages no draft changes. */
+  messages: ThreadMessageLike[];
+  /** The turn the next step continues, not a message yet; null — the next step starts a message of its own. */
+  openTurn: Turn | null;
+};
+
 /**
- * Feed messages with stable ids (chat-aui-model KD-1): each opening entry its own message (`seq-*`), then one message
+ * The feed of what the store has read, with stable ids: each opening entry its own message (`seq-*`), then one message
  * per turn (`turn-*`) with the turn's parts in entry order, each call's results right after it; lines between turns
- * (`seq-*`); the first training card first; optimistic feed entries, then the draft or the queued row, last.
+ * (`seq-*`); the first training card first. The turn still open is left to `liveTail`.
  */
-export function toFeed(
+export function settledFeed(
   view: FeedView,
-  draft: Draft | null,
-  optimistic: readonly OptimisticEntry[],
   reasoningTimes: ReadonlyMap<number, ReasoningTime>,
-): ThreadMessageLike[] {
+): SettledFeed {
   const entries = [...view.entries].sort((a, b) => a.seq - b.seq);
   const results = new Map<string, ToolResult>();
   const launched = new Set<string>();
@@ -2298,27 +2305,37 @@ export function toFeed(
   for (let index = 0; index < entries.length; index += 1)
     turn = placeEntry(turn, entries[index], entries[index + 1], feed);
 
-  const live = draft === null ? [] : draftParts(draft);
-  // After an answer without calls the agent's next step answers a message the store has not read yet: the draft is
-  // its own message, and the turn before it is not running.
+  // After an answer without calls the agent's next step answers a message the store has not read yet, so the turn
+  // before it is done.
   const last = entries.at(-1);
-  const answered =
-    last !== undefined && last.kind === 'model_answer' && endsTurn(last);
-  const draftJoins = turn !== null && !answered;
-  if (turn !== null) {
-    if (draftJoins) turn.parts.push(...live);
+  if (last?.kind === 'model_answer' && endsTurn(last))
+    turn = closeTurn(turn, feed);
+  return { view, messages, openTurn: turn };
+}
+
+/**
+ * The messages after the settled ones: the open turn with the draft's parts, the optimistic feed entries, then the
+ * draft's own message when no turn is open, or the queued row. The settled feed is only read, so the next piece of the
+ * answer starts from the same turn.
+ */
+export function liveTail(
+  { view, openTurn }: SettledFeed,
+  draft: Draft | null,
+  optimistic: readonly OptimisticEntry[],
+): ThreadMessageLike[] {
+  const messages: ThreadMessageLike[] = [];
+  const live = draft === null ? [] : draftParts(draft);
+  if (openTurn !== null) {
+    const turn = { ...openTurn, parts: [...openTurn.parts, ...live] };
     if (drawsMessage(turn))
       messages.push(
-        turnMessage(turn, {
-          view,
-          running: !answered && statusOf(view) === 'working',
-        }),
+        turnMessage(turn, { view, running: statusOf(view) === 'working' }),
       );
   }
   for (const entry of optimistic) {
     if (entry.place === 'feed') messages.push(optimisticMessage(entry));
   }
-  if (!draftJoins && live.length > 0) messages.push(draftMessage(live));
+  if (openTurn === null && live.length > 0) messages.push(draftMessage(live));
   else if (
     live.length === 0 &&
     view.kind === 'thread' &&
@@ -2466,7 +2483,7 @@ export function feedSeqOf(messageId: string): number | null {
   return match === null ? null : Number(match[1]);
 }
 
-/** A feed message as the divider rule reads it: from `toFeed`, or as assistant-ui holds it. */
+/** A feed message as the divider rule reads it: as the feed build gives it, or as assistant-ui holds it. */
 type FeedMessageRef = {
   readonly id?: string | undefined;
   readonly metadata?:

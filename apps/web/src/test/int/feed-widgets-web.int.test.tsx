@@ -4,7 +4,7 @@
 //
 // Harness (src/test/): `renderWithRuntime({ pathname })` mounts the shell with mocked next/navigation and a test live source;
 //   MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`); answers built to pass the schemas of `packages/contracts`.
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore. The panel store, the feed stores, toFeed, the
+// Mock boundary: network (MSW), next/navigation, the event source of LiveStore. The panel store, the feed stores, to-feed, the
 //   widget registry, assistant-ui and every component are real.
 //
 // Lower levels hold the rules these tests only wire: the panel store's matching, closing and saving rules

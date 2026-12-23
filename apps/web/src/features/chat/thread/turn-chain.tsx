@@ -47,7 +47,7 @@ import {
 } from './tool-call-outcome';
 
 type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
-/** A part as the rules below read it: its type and the fields `toFeed` put on it. */
+/** A part as the rules below read it: its type and the fields the feed build put on it. */
 export type TurnPart = { readonly type: string };
 
 /** The group paths of a turn's message (chat-aui-model KD-2). */
@@ -246,7 +246,7 @@ export function chainCountsOf(parts: readonly TurnPart[]): ChainCounts {
 /** The time the turn's message carries (`metadata.timing`, KD-6). */
 type TurnTiming = { streamStartTime?: number; totalStreamTime?: number };
 
-/** A part's `timing` as `toFeed` put it: a call's start and end from its result. */
+/** A part's `timing` as the feed build put it: a call's start and end from its result. */
 function timingOf(
   part: TurnPart,
 ): { startedAt: number; completedAt?: number } | null {

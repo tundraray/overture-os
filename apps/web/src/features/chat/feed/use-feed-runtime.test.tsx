@@ -14,8 +14,8 @@ import {
 import type { ConversationView } from '@overture-os/contracts';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
-import { agentNode, conversationView } from '@/test/fixtures';
-import { render, screen, waitFor } from '@/test/render';
+import { agentNode, conversationView, historyEntry } from '@/test/fixtures';
+import { act, render, renderHook, screen, waitFor } from '@/test/render';
 import { createFeedStore, type FeedStore } from './feed-store';
 import { useFeedRuntime } from './use-feed-runtime';
 
@@ -95,5 +95,75 @@ describe('useFeedRuntime - running state and queue (FR-09, AC-07.3)', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(send).toHaveBeenLastCalledWith('second'));
     expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+const NO_TOOLS = {};
+
+describe('useFeedRuntime - a piece of the answer rebuilds only the turn being written', () => {
+  // Catches: a finished turn's message built or translated again for every piece, so a long conversation slows the
+  //   answer down; a draft part written into the settled turn, so the next piece draws it twice.
+  it('keeps the messages of finished turns and draws each draft part once', async () => {
+    const call = { callId: 'c1', tool: 'search', server: null, args: {} };
+    const feed = await loadedFeed(
+      conversationView({
+        chat: { ...base, status: 'working' },
+        entries: [
+          historyEntry({ kind: 'task', seq: 1 }),
+          historyEntry({ kind: 'model_answer', seq: 2 }),
+          historyEntry({ kind: 'user_message', seq: 3 }),
+          historyEntry({ kind: 'model_answer', seq: 4 }),
+          historyEntry({ kind: 'user_message', seq: 5 }),
+          historyEntry({
+            kind: 'model_answer',
+            seq: 6,
+            content: { text: '', toolCalls: [{ ...call, state: 'done' }] },
+          }),
+          historyEntry({ kind: 'tool_result', seq: 7, content: call }),
+        ],
+      }),
+    );
+    const { result } = renderHook(() => useFeedRuntime(feed, NO_TOOLS));
+    const held = () => result.current.thread.getState().messages;
+    const piece = (
+      kind: 'reasoning' | 'text',
+      offset: number,
+      text: string,
+    ): void =>
+      act(() =>
+        feed.applyDelta({
+          agentId: 'root',
+          generationId: 'generation-2',
+          kind,
+          offset,
+          text,
+        }),
+      );
+    /** The ids of the messages the runtime holds now and did not hold before the pieces. */
+    const rebuiltBy = (write: () => void): string[] => {
+      const before = new Set(held());
+      write();
+      return held()
+        .filter((message) => !before.has(message))
+        .map((message) => message.id);
+    };
+    expect(held()).toHaveLength(6);
+
+    expect(rebuiltBy(() => piece('reasoning', 0, 'Look'))).toEqual(['turn-5']);
+    expect(
+      rebuiltBy(() => {
+        piece('text', 0, 'Hel');
+        piece('text', 3, 'lo');
+      }),
+    ).toEqual(['turn-5']);
+    expect(
+      held()
+        .at(-1)
+        ?.content.map((part) =>
+          part.type === 'text' || part.type === 'reasoning'
+            ? `${part.type}:${part.text}`
+            : part.type,
+        ),
+    ).toEqual(['tool-call', 'reasoning:Look', 'text:Hello']);
   });
 });

@@ -7,7 +7,7 @@
 //   `packages/contracts`. The documents of the conversation live in one map the handlers read on every request, so a test changes
 //   the server's document and sends the live `documents` event, as the API does after a write.
 // Mock boundary: network (MSW), next/navigation, the event source of LiveStore. The panel, the edit drafts, the leave guard,
-//   toFeed, the cards and every component are real.
+//   to-feed, the cards and every component are real.
 //
 // Budget (part web): Integration 5 of 5, E2E 0.
 //

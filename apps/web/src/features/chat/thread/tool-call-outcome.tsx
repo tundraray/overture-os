@@ -225,7 +225,7 @@ export function toolCallNaming(
   };
 }
 
-/** What a call's outcome is read from: its part as toFeed builds it. */
+/** What a call's outcome is read from: its part as the feed build makes it. */
 type OutcomeSource = Pick<
   ToolCallMessagePart,
   'artifact' | 'toolName' | 'approval'
@@ -234,7 +234,7 @@ type OutcomeSource = Pick<
 /**
  * The outcome of a call (chat-aui-model FR-10, FR-12): a call that asked the user reads its request from the library's
  * approval gate — waiting while it is pending, «no answer» once cancelled — and everything else from the `artifact`
- * toFeed puts on its part. A value the contract does not hold reads as `unknown` and is warned about once.
+ * the feed build puts on its part. A value the contract does not hold reads as `unknown` and is warned about once.
  */
 export function outcomeOf({
   artifact,
