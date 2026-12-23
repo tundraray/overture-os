@@ -200,7 +200,7 @@ const ConnectQuestionSchema = z.object({
   payload: z.object({ content: McpConnectCardSchema }),
 });
 
-function connectCardOf(input: unknown): McpConnectCard | undefined {
+export function connectCardOf(input: unknown): McpConnectCard | undefined {
   const parsed = ConnectQuestionSchema.safeParse(input);
   return parsed.success ? parsed.data.payload.content : undefined;
 }

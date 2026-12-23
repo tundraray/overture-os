@@ -232,18 +232,24 @@ type OutcomeSource = Pick<
 >;
 
 /**
- * The outcome of a call (chat-aui-model FR-10, FR-12): a call that asked the user reads its request from the library's
- * approval gate — waiting while it is pending, «no answer» once cancelled — and everything else from the `artifact`
- * toFeed puts on its part. A value the contract does not hold reads as `unknown` and is warned about once.
+ * The outcome of a call: a call that asked the user reads its request from the library's approval gate — waiting while
+ * it is pending, «no answer» once cancelled while the call has no outcome of its own — and everything else from the
+ * `artifact` toFeed puts on its part. A value the contract does not hold reads as `unknown` and is warned about once.
  */
 export function outcomeOf({
   artifact,
   toolName,
   approval,
 }: OutcomeSource): CallOutcome {
-  if (approval?.resolution !== undefined) return 'no_answer';
-  if (approval !== undefined && approval.approved === undefined)
+  if (approval?.resolution !== undefined) {
+    if (
+      field(artifact, 'state') !== 'done' ||
+      field(artifact, 'outcome') === 'interrupted'
+    )
+      return 'no_answer';
+  } else if (approval !== undefined && approval.approved === undefined) {
     return 'awaiting_confirmation';
+  }
   const state = ToolCallStateSchema.safeParse(field(artifact, 'state'));
   if (!state.success) {
     warnOnce('state', field(artifact, 'state'));
