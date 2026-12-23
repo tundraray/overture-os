@@ -44,10 +44,10 @@ const firstAction = (row: HTMLElement): HTMLElement | null =>
   row.querySelector<HTMLElement>('a[href], button:not(:disabled)');
 
 /**
- * MA-01 of UXRD Screen 3: a row per personal-OAuth or personal-token server the user may use, read when the page
+ * A row per personal-OAuth or personal-token server the user may use, read when the page
  * opens (read-on-open). "Connect" is a link: the connect route answers 302 to the
  * authorization server (web-api-client: a navigation instead of a request). The return from it lands here with
- * `connected` or `error=connect_failed` in the address. A personal-token row opens one token form at a time (MA-04).
+ * `connected` or `error=connect_failed` in the address. A personal-token row opens one token form at a time.
  * An address with `server` alone, from a notification about a connection, leads the focus to that server's row.
  */
 export function ConnectionsSection() {

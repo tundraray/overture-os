@@ -348,13 +348,13 @@ function isExchangeFailure(error: unknown): boolean {
 }
 
 /**
- * Accounts of users on `oauth` and `token` servers (KD-4, KD-5, KD-6; personal-token KD-1, KD-5): the
- * connection by OAuth with PKCE or by a personal token the user pastes, the token read from the database at
- * the moment of the call and an OAuth one refreshed before it, and the connection ended (`end`) when access is
- * lost: its row stays without tokens, with the time of the end, until the user connects again or disconnects.
- * Every change of a personal token is audited as `mcp_token_changed` through `ACCESS_AUDIT`, in the transaction of
- * the change. Tokens live in `mcp_accounts` only; in process memory are the connection requests and the refreshes in flight (ADR-0001). The authorization server is called outside any
- * transaction (repository-over-transaction.md). No operation returns a token, and none is logged.
+ * Accounts of users on `oauth` and `token` servers: the connection by OAuth with PKCE or by a personal token the user
+ * pastes, the token read from the database at the moment of the call and an OAuth one refreshed before it, and the
+ * connection ended (`end`) when access is lost: its row stays without tokens, with the time of the end, until the user
+ * connects again or disconnects. Every change of a personal token is audited as `mcp_token_changed` through
+ * `ACCESS_AUDIT`, in the transaction of the change. Tokens live in `mcp_accounts` only; in process memory are the
+ * connection requests and the refreshes in flight. The authorization server is called outside any transaction
+ * (repository-over-transaction.md). No operation returns a token, and none is logged.
  */
 @Injectable()
 export class McpAccounts {
@@ -694,10 +694,10 @@ export class McpAccounts {
   }
 
   /**
-   * The credentials of a call, read from the database just before it (KD-5, Invariant 3): a shared token from
+   * The credentials of a call, read from the database just before it: a shared token from
    * the server row, or the owner's account, refreshed first when it can be and less than 60 seconds of access are
    * left. Without a live connection, or when it ends here, the call gets `auth_required` and is not sent; an
-   * unreachable authorization server gives `failure` and the account stays (Flow 3). A server removed
+   * unreachable authorization server gives `failure` and the account stays. A server removed
    * meanwhile is `server_gone`; so is a switched-off one for an agent's `call`, while the `admin` reads the
    * tools of a server in any status.
    */
@@ -1033,9 +1033,7 @@ export class McpAccounts {
     account: ConnectedAccount,
   ): Promise<void> {
     const told = await this.db.transaction(async () => {
-      const changed = await this.mcpAccountRows.update(account, {
-        expiryWarning: ExpiryWarning.passed,
-      });
+      const changed = await this.mcpAccountRows.passWarning(account);
       if (!changed) return undefined;
       return this.tellOwner(server, account.ownerId, 'ending');
     });

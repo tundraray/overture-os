@@ -28,7 +28,7 @@ export function warnedBy(now: Date): Date {
 export function plannedWarning(
   term: AccessTerm,
   now: Date,
-): ExpiryWarning | null {
+): typeof ExpiryWarning.planned | null {
   const end = knownEnd(term);
   return end !== null && end > warnedBy(now) ? ExpiryWarning.planned : null;
 }

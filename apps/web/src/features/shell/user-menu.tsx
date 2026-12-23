@@ -113,9 +113,9 @@ function menuLabel(
 const TOOLTIP_DELAY_MS = 300;
 
 /**
- * UM-01 (SB-11, RL-04) + TM-01 + SP-01: the signed-in user's avatar at the bottom of the rail, its name in a
+ * The signed-in user's avatar at the bottom of the rail, its name in a
  * tooltip; the menu to its right holds the name, the email and the month's spend, "My access", the mode, the line
- * "Theme: …" to the theme section and "Sign out" — no "Admin panel": it is in the rail (RL-03).
+ * "Theme: …" to the theme section and "Sign out" — no "Admin panel": it is in the rail.
  * Servers the user has to connect put a `--warning` dot on the avatar and the dot with their count next
  * to "My access".
  */

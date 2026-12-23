@@ -162,7 +162,7 @@ export interface ExternalTools {
 }
 
 /**
- * The servers the owner may connect (DC-1): among the given enabled ones, those in a personal mode he has no
+ * The servers the owner may connect: among the given enabled ones, those in a personal mode he has no
  * live connection to where the gate allows him at least one tool the admin left on; none for a disabled owner.
  */
 export function connectableServers(
@@ -248,16 +248,15 @@ export class ToolRegistry {
 
   /**
    * The one entry of the registry: the external tools of an agent's turn, for the owner of its task and what its
-   * agent declares (tool-declaration.md; design-mcp-connect.md DC-1; design-runtime.md KD-4, KD-6).
+   * agent declares (tool-declaration.md).
    *
    * - The registered tools the declaration selects (`declaredTools`): those it names, the `rootOnly` ones for a
    *   root. A tool with `describe` reads as it says for this declaration.
    * - The MCP tools of the declared servers (`*` — all) that are enabled in the registry, not switched off by the
-   *   admin (access-levels KD-2), whose server–tool pair the gate allows the owner (one `AccessGate.tools` per
+   *   admin, whose server–tool pair the gate allows the owner (one `AccessGate.tools` per
    *   set; a disabled owner gets no MCP tool, and his model call fails the step) and, for an `oauth` or `token`
-   *   server, that the owner is connected to; a tool the listing shows only to its widget is never among them
-   *   (chat-forms AC-05.6).
-   * - From the same two reads, the declared servers he may still connect (`connectableServers`, personal-token KD-2).
+   *   server, that the owner is connected to; a tool the listing shows only to its widget is never among them.
+   * - From the same two reads, the declared servers he may still connect (`connectableServers`).
    */
   async toolsFor(
     ownerId: string,
