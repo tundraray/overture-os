@@ -739,10 +739,10 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
   //      the same new access token, the stored account holds the new tokens. Nothing asks Anna anything.
   //   2. DC-3 / AC-14.5: the fixture revokes Anna's refresh tokens and her `expires_at` is moved into the past again -> her agent calls the
   //      tool -> outcome `auth_required` (not `refused`, not `transport_failure`), the text the model gets names "My access", the journal
-  //      got no request for this call, the `mcp_accounts` row is deleted, `connections(anya)` is `needs_auth`, her next model call has
+  //      got no request for this call, the `mcp_accounts` row stays without tokens, `connections(anya)` is `ended`, her next model call has
   //      no `backoffice` tool and the agent stays running. Boris's account and call are untouched.
   //   3. the same loss through the other door: a still-valid access token which the server answers 401 to, and a refresh that then fails
-  //      -> `auth_required`, row deleted.
+  //      -> `auth_required`, the row stays without tokens.
   //   4. DC-10: the fixture revokes the shared token of `tracker` -> Anna's call to `tracker` ends `transport_failure` with reason
   //      `unauthorized` in the log, and her `backoffice` account is still there (a shared-token fault is the administrator's, not the user's).
   //   5. UC-E4: a `drop_connection` rule on one `logs` call -> `transport_failure`, the step does not fail and the agent goes on to its next
@@ -933,11 +933,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
 
         // 2. DC-3 / AC-14.5: Anna's refresh tokens are revoked and her access is past its time again -> the call
         //    ends `auth_required` before any request to the server, the model is told to go to My access, the
-        //    account row is gone and her status is `needs_auth`; her next set has no `backoffice` tool and the agent
+        //    account row keeps no token but the moment of the end, and her status is `ended`; her next set has no `backoffice` tool and the agent
         //    keeps working. Boris's account is untouched
         await control.revoke({ account: 'anya', which: 'refresh' });
         await expireAccount(harness, anya);
         const lostAt = anyaFirst.script.calls.length;
+        const beforeLoss = Date.now();
         await turn(harness, anyaFirst, READ_AFTER_REVOKE);
         expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
           `${anya} ${BACKOFFICE_SERVER}/search_orders auth_required`,
@@ -955,9 +956,17 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             args: ORDERS_REFRESH_REVOKED,
           }),
         ).toEqual([]);
-        expect(await accountRowOf(harness, anya)).toBeUndefined();
+        const endedRow = await accountRowOf(harness, anya);
+        expect(endedRow).toMatchObject({
+          accessToken: null,
+          refreshToken: null,
+          expiryWarning: null,
+        });
+        expect(endedRow?.expiresAt?.getTime()).toBeGreaterThanOrEqual(
+          beforeLoss,
+        );
         expect(await connectionLines(harness, anya)).toEqual([
-          `${BACKOFFICE_SERVER} needs_auth`,
+          `${BACKOFFICE_SERVER} ended`,
         ]);
         expect(
           availableTools(await turn(harness, anyaFirst, AFTER_LOSS)),
@@ -973,7 +982,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         expect((await control.stats('boris')).refreshes).toBe(1);
 
         // 3. the same loss through the other door: Anna connects again, then her live access token and her
-        //    refresh tokens are revoked -> the server answers 401, the one refresh fails -> `auth_required`, row gone
+        //    refresh tokens are revoked -> the server answers 401, the one refresh fails -> `auth_required`, no token kept
         expect(
           (
             await connectAccount(harness, anya, BACKOFFICE_SERVER, {
@@ -997,7 +1006,10 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             args: ORDERS_ACCESS_REVOKED,
           }),
         ).toEqual([]);
-        expect(await accountRowOf(harness, anya)).toBeUndefined();
+        expect(await accountRowOf(harness, anya)).toMatchObject({
+          accessToken: null,
+          refreshToken: null,
+        });
 
         // 4. DC-10: Anna connects again; the shared token of `tracker` stops working -> her call ends
         //    `transport_failure` with reason `unauthorized`, and her `backoffice` account stays

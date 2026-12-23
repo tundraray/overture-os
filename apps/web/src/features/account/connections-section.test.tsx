@@ -22,6 +22,8 @@ const JIRA: McpConnection = {
   url: 'https://jira.example.com/mcp',
   mode: 'oauth',
   status: 'connected',
+  expiresAt: null,
+  schedules: [],
 };
 
 function serveConnections(list: McpConnection[]): void {

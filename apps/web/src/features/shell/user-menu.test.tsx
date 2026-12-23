@@ -82,6 +82,8 @@ const JIRA: McpConnection = {
   url: 'https://jira.example.com/mcp',
   mode: 'oauth',
   status: 'connected',
+  expiresAt: null,
+  schedules: [],
 };
 
 afterEach(() => {
@@ -167,7 +169,14 @@ describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
     server.use(
       http.get('/api/mcp/connections', () => HttpResponse.json(list)),
       http.delete('/api/mcp/connections/jira', () => {
-        list = [{ ...JIRA, status: 'needs_auth' }];
+        list = [
+          {
+            server: JIRA.server,
+            url: JIRA.url,
+            mode: JIRA.mode,
+            status: 'needs_auth',
+          },
+        ];
         return new HttpResponse(null, { status: 204 });
       }),
     );

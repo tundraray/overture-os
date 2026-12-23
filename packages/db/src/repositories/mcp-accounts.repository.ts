@@ -1,16 +1,31 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../db';
-import { mcpAccounts } from '../schema';
+import { type ExpiryWarning, mcpAccounts } from '../schema';
 
-/** A row of `mcp_accounts`: a user's own credentials on a server. */
+/** A row of `mcp_accounts`: a user's connection to a server, live or ended. */
 export type McpAccountRow = typeof mcpAccounts.$inferSelect;
 
-/** Tokens as the authorization server issued them; stored as is. */
+/** Tokens as the authorization server issued them, stored as is, with the warning planned for their end. */
 export interface McpTokens {
   readonly accessToken: string;
   readonly refreshToken: string | null;
   readonly expiresAt: Date | null;
+  readonly expiryWarning: ExpiryWarning | null;
 }
+
+/** An account as its reader saw it: a change applies only while the row still holds this access token. */
+export interface HeldMcpAccount {
+  readonly ownerId: string;
+  readonly server: string;
+  readonly accessToken: string;
+}
+
+export type McpAccountChange = Partial<
+  Pick<
+    McpAccountRow,
+    'accessToken' | 'refreshToken' | 'expiresAt' | 'expiryWarning'
+  >
+>;
 
 /** An account a connection writes. */
 export interface NewMcpAccount extends McpTokens {
@@ -55,6 +70,7 @@ export class McpAccountsRepository {
       accessToken: account.accessToken,
       refreshToken: account.refreshToken,
       expiresAt: account.expiresAt,
+      expiryWarning: account.expiryWarning,
     };
     await this.db.client
       .insert(mcpAccounts)
@@ -69,26 +85,33 @@ export class McpAccountsRepository {
       });
   }
 
-  /** Writes refreshed tokens; `false` when the account is gone (disconnected meanwhile). */
-  async updateTokens(
-    server: string,
-    ownerId: string,
-    tokens: McpTokens,
+  /** Changes the account while it holds the same access token; `false` when it was replaced, ended or removed meanwhile. */
+  async update(
+    held: HeldMcpAccount,
+    change: McpAccountChange,
   ): Promise<boolean> {
     const rows = await this.db.client
       .update(mcpAccounts)
-      .set(tokens)
-      .where(accountKey(server, ownerId))
+      .set(change)
+      .where(
+        and(
+          accountKey(held.server, held.ownerId),
+          eq(mcpAccounts.accessToken, held.accessToken),
+        ),
+      )
       .returning({ server: mcpAccounts.server });
     return rows.length > 0;
   }
 
-  /** Removes the account; `false` when there was none. */
-  async delete(server: string, ownerId: string): Promise<boolean> {
-    const rows = await this.db.client
+  /** Removes the account and returns its row; `undefined` when there was none. */
+  async delete(
+    server: string,
+    ownerId: string,
+  ): Promise<McpAccountRow | undefined> {
+    const [row] = await this.db.client
       .delete(mcpAccounts)
       .where(accountKey(server, ownerId))
-      .returning({ server: mcpAccounts.server });
-    return rows.length > 0;
+      .returning();
+    return row;
   }
 }

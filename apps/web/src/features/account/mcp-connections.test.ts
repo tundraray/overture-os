@@ -6,12 +6,15 @@ import { createMcpConnectionsStore } from './mcp-connections';
 
 const API = 'http://api.test';
 
-const row = (status: McpConnection['status']): McpConnection => ({
+const JIRA = {
   server: 'jira',
   url: 'https://jira.example.com/mcp',
   mode: 'oauth',
-  status,
-});
+} as const;
+const ROWS = {
+  needs_auth: { ...JIRA, status: 'needs_auth' },
+  connected: { ...JIRA, status: 'connected', expiresAt: null, schedules: [] },
+} satisfies Record<string, McpConnection>;
 
 // Risk: the store shows a list older than one it already holds, or drops the only list a read brought.
 describe('McpConnectionsStore.read keeps the rows of the newest successful read', () => {
@@ -45,10 +48,10 @@ describe('McpConnectionsStore.read keeps the rows of the newest successful read'
     answers[1]!(
       second === 'error'
         ? HttpResponse.json({ code: 'internal' }, { status: 500 })
-        : HttpResponse.json([row(second)]),
+        : HttpResponse.json([ROWS[second]]),
     );
     await newer.catch(() => undefined);
-    answers[0]!(HttpResponse.json([row(first)]));
+    answers[0]!(HttpResponse.json([ROWS[first]]));
     await older;
 
     expect(store.getState().rows.map((r) => r.status)).toEqual([expected]);

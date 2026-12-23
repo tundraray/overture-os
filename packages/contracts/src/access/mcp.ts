@@ -235,19 +235,36 @@ export type RefreshMcpToolsResponse = z.infer<
 
 // ---------- User: connections ----------
 
-export const McpConnectionStatusSchema = z.enum(['connected', 'needs_auth']);
-
 /** The modes in which each user connects his own account: the web shows a sign-in or a token field. */
 export const McpPersonalModeSchema = McpServerModeSchema.exclude(['shared']);
 export type McpPersonalMode = z.infer<typeof McpPersonalModeSchema>;
 
-/** Row of GET /api/mcp/connections (by server name). */
-export const McpConnectionSchema = z.object({
+const connectionFields = {
   server: McpServerNameSchema,
   url: McpServerUrlSchema,
   mode: McpPersonalModeSchema,
-  status: McpConnectionStatusSchema,
-});
+};
+
+/**
+ * Row of GET /api/mcp/connections (by server name). `expiresAt` — the known end of the connection, `null` when it
+ * renews itself or its end is unknown. `schedules` — names of the user's active schedules that may use the server, the
+ * nearest term first; empty for a connected server until the moment of its warning has passed.
+ */
+export const McpConnectionSchema = z.discriminatedUnion('status', [
+  z.object({ ...connectionFields, status: z.literal('needs_auth') }),
+  z.object({
+    ...connectionFields,
+    status: z.literal('connected'),
+    expiresAt: z.iso.datetime().nullable(),
+    schedules: z.array(z.string()),
+  }),
+  z.object({
+    ...connectionFields,
+    status: z.literal('ended'),
+    endedAt: z.iso.datetime(),
+    schedules: z.array(z.string()),
+  }),
+]);
 export type McpConnection = z.infer<typeof McpConnectionSchema>;
 
 /** Body of PUT /api/mcp/connections/:server/token: the user's own token, stored unchecked (personal-token KD-1). */

@@ -31,11 +31,18 @@ export function createMcpConnectionsStore(): McpConnectionsStore {
   }));
   const changed = (): void =>
     store.setState((state) => ({ version: state.version + 1 }));
-  /** The DELETE and the PUT answer 204 with no body, and the only change is this row's status (MA-01, MA-04). */
-  const patchStatus = (server: string, status: McpConnection['status']): void =>
-    store.setState((state) => ({
-      rows: state.rows.map((row) =>
-        row.server === server ? { ...row, status } : row,
+  /** The DELETE and the PUT answer 204 with no body: the row becomes a whole new value, without the earlier status's fields. */
+  const replaceRow = (
+    server: string,
+    state:
+      | { status: 'needs_auth' }
+      | { status: 'connected'; expiresAt: null; schedules: [] },
+  ): void =>
+    store.setState(({ rows }) => ({
+      rows: rows.map((row) =>
+        row.server === server
+          ? { server: row.server, url: row.url, mode: row.mode, ...state }
+          : row,
       ),
     }));
   // An answer from a read older than the one the rows come from does not replace them; a failed newer read keeps them.
@@ -55,12 +62,16 @@ export function createMcpConnectionsStore(): McpConnectionsStore {
     },
     disconnect: async (server: string): Promise<void> => {
       await mcpApi.disconnect(server);
-      patchStatus(server, 'needs_auth');
+      replaceRow(server, { status: 'needs_auth' });
       changed();
     },
     saveToken: async (server: string, token: string): Promise<void> => {
       await mcpApi.saveToken(server, token);
-      patchStatus(server, 'connected');
+      replaceRow(server, {
+        status: 'connected',
+        expiresAt: null,
+        schedules: [],
+      });
       changed();
     },
     changed,
