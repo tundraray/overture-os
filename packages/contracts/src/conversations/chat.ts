@@ -6,6 +6,7 @@ import {
   type HistoryEntryKind,
   type HistoryEvent,
   HistoryEventSchema,
+  RunInterruptionSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
   ToolRefusalReasonSchema,
@@ -813,6 +814,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string().nullable(),
       /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
       output: z.string().nullable().optional(),
+      /** Why a started code run ended `interrupted`; absent for every other call. */
+      interruption: RunInterruptionSchema.optional(),
       /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
       recorded: z.array(z.string()).optional(),
       startedAt: z.iso.datetime().nullable(),
@@ -838,6 +841,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
        * the trainer found nothing to improve; absent for other notices.
        */
       trainingRound: TrainingRoundSchema.nullable().optional(),
+      /** The call whose background script ended, when the notice tells its outcome; absent for other notices. */
+      scriptCallId: z.string().min(1).optional(),
     }),
   ),
   entry(
@@ -1052,6 +1057,39 @@ export type Confirmation = z.infer<typeof ConfirmationSchema>;
 // ---------------------------------------------------------------------------------------------------
 // Views
 
+/** The fields of a background script in both states. */
+const BackgroundScriptShape = {
+  /** The script's task: `POST /agents/:agentId/stop` takes it. */
+  id: z.string().min(1),
+  /** The call in the feed that started the script. */
+  callId: z.string().min(1),
+  /** The run's description, or the saved script's name. */
+  title: z.string(),
+  /** The saved script's name; `null` for a `run_code` call. */
+  script: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+};
+
+/**
+ * A code run that outlived its call: the call's result says it went to the background, and its real end is here,
+ * with the fields of a call's result.
+ */
+export const BackgroundScriptSchema = z.discriminatedUnion('state', [
+  z.object({ ...BackgroundScriptShape, state: z.literal('running') }),
+  z.object({
+    ...BackgroundScriptShape,
+    state: z.literal('finished'),
+    finishedAt: z.iso.datetime(),
+    outcome: ToolOutcomeSchema,
+    text: z.string().nullable(),
+    /** What the script printed; `null` when the run failed. */
+    output: z.string().nullable(),
+    /** Why the script ended `interrupted`; absent for every other outcome. */
+    interruption: RunInterruptionSchema.optional(),
+  }),
+]);
+export type BackgroundScript = z.infer<typeof BackgroundScriptSchema>;
+
 /** Chat status for the composer (design-chat.md, State Transitions). */
 export const ChatStatusSchema = z.enum([
   'idle',
@@ -1147,6 +1185,8 @@ export const ConversationViewSchema = z.object({
   pending: z.array(PendingMessageSchema),
   decisions: z.array(ConfirmationSchema),
   agents: z.array(AgentNodeSchema),
+  /** The root's own background scripts, running and finished, by start time. */
+  scripts: z.array(BackgroundScriptSchema),
   /** `null` while the chat has not touched a record. */
   focus: RecordFocusSchema.nullable(),
   training: ConversationTrainingSchema,
@@ -1177,6 +1217,8 @@ export const AgentPageViewSchema = z.object({
   pending: z.array(PendingMessageSchema),
   decisions: z.array(ConfirmationSchema),
   children: z.array(AgentNodeSchema),
+  /** The agent's own background scripts, running and finished, by start time. */
+  scripts: z.array(BackgroundScriptSchema),
   training: ConversationTrainingSchema,
 });
 export type AgentPageView = z.infer<typeof AgentPageViewSchema>;

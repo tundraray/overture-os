@@ -2,6 +2,7 @@ import { createLogger } from '@overture-os/common';
 import {
   type AgentContent,
   type AgentVersion,
+  CODE_RUN_TASK_TYPE,
   RUN_CODE_TOOL,
   RunCodeArgsSchema,
 } from '@overture-os/contracts';
@@ -13,7 +14,7 @@ import {
   type Database,
   Db,
 } from '@overture-os/db';
-import type { StepContext } from '@overture-os/runtime';
+import type { StepContext, Task } from '@overture-os/runtime';
 import { z } from 'zod';
 import {
   type AccessDeniedEntry,
@@ -32,6 +33,11 @@ import type { AgentTaskInput, Session } from '../../session/sessions';
 import type { BaseAgent } from '../../agent/base-agent';
 import { ChatAgent } from '../../agent/chat-agent';
 import type { AgentTool, ToolCaller } from '../tool';
+import { BackgroundRuns } from '../run-code/background-runs';
+import {
+  createMessageAgentTool,
+  createStopAgentTool,
+} from './agent-control-tools';
 import { gateStart, type StartTarget } from './tool-gate';
 import {
   type McpSessionTool,
@@ -162,6 +168,7 @@ const OUTSIDE = {
   signal: new AbortController().signal,
   logger: SILENT,
   guard: NO_SERVER_CALLS,
+  toEnd: false,
   deadline: Number.MAX_SAFE_INTEGER,
   yieldSlot: () => {},
   description: 'Agent',
@@ -197,6 +204,7 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
       new CodeCallsRepository(DB),
       new ConversationsRepository(DB),
       new ToolResultsRepository(DB),
+      new BackgroundRuns(),
     ),
     { callTool: NO_SERVER_CALLS },
     { credentialsFor: doubles.credentialsFor ?? NO_SERVER_CALLS },
@@ -381,7 +389,6 @@ const OPEN_PURGE: CallState = {
   state: 'requested',
   sentAt: null,
   delegation: null,
-  attempts: 0,
   result: null,
 };
 
@@ -778,5 +785,63 @@ describe('the arguments of a call are held against the tool schema: a refusal na
         reason: 'invalid_arguments',
       },
     ]);
+  });
+});
+
+// Catches: a script its agent cannot stop, a script of another agent of the tree it can, and a message sent to a
+// script, which has nobody to read it.
+describe('a background script is stopped by its own agent and takes no messages', () => {
+  const inTree = (taskId: string, type: string, parentId: string | null) =>
+    ({ taskId, type, parentId, status: 'running', input: {} }) as Task;
+  const TREE = [
+    inTree(CALLER.agentId, 'chat', null),
+    inTree('script-1', CODE_RUN_TASK_TYPE, CALLER.agentId),
+    inTree('agent-2', 'agent', CALLER.agentId),
+    inTree('script-2', CODE_RUN_TASK_TYPE, 'agent-2'),
+  ];
+  const stopped: string[] = [];
+  const tasks = {
+    listTree: async () => TREE,
+    stop: async (taskId: string) => {
+      stopped.push(taskId);
+      return [taskId];
+    },
+  } as unknown as Parameters<typeof createStopAgentTool>[0]['tasks'];
+  const inputOf = <Args>(args: Args) => ({
+    args,
+    caller: CALLER,
+    callId: 'call-1',
+    signal: new AbortController().signal,
+    logger: SILENT,
+    guard: NO_SERVER_CALLS,
+    toEnd: false,
+  });
+
+  it.each([
+    ['its own script', 'script-1', { kind: 'done' }, ['script-1']],
+    [
+      "its subagent's script",
+      'script-2',
+      { kind: 'refused', reason: 'unknown_agent' },
+      [],
+    ],
+  ])('stop_agent of %s', async (_, agentId, result, expected) => {
+    stopped.length = 0;
+    expect(
+      await createStopAgentTool({ tasks }).execute(inputOf({ agentId })),
+    ).toMatchObject(result);
+    expect(stopped).toEqual(expected);
+  });
+
+  it('message_agent to its own script', async () => {
+    const tool = createMessageAgentTool({ tasks });
+    expect(
+      await tool.execute({
+        ...inputOf({ agentId: 'script-1', message: 'hurry' }),
+        effects: {
+          enqueue: NO_SERVER_CALLS,
+        } as unknown as Parameters<typeof tool.execute>[0]['effects'],
+      }),
+    ).toEqual({ kind: 'refused', reason: 'unknown_agent' });
   });
 });

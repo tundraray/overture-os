@@ -5,9 +5,10 @@ import type {
   RunEntryCount,
   RuntimeModelCallsRepository,
 } from '@overture-os/db';
-import type { Task } from '@overture-os/runtime';
+import { isFinished, type Task } from '@overture-os/runtime';
 
-import { descendantsOf } from '../session/task-tree';
+import { scriptEndingOf } from '../session/script-ending';
+import { descendantsOf, scriptTasksOf } from '../session/task-tree';
 import { runTasks } from './training-tree';
 
 /**
@@ -31,6 +32,7 @@ type ErrorKind = keyof RunNumbers['errors'];
 
 const LIMIT_REASONS: readonly (string | null)[] = [
   'run_limit',
+  'code_run_limit',
   'depth_limit',
   'repeated_call',
 ];
@@ -84,6 +86,14 @@ function runProfile(
     const kind = errorKind(entry);
     if (kind !== null) errors[kind] += entry.count;
   }
+  // The call of a script that went to the background ended well; the script's own failure is in its task.
+  errors.procedures += members
+    .flatMap((task) => scriptTasksOf(tree, task.taskId))
+    .filter(
+      (script) =>
+        isFinished(script.status) &&
+        scriptEndingOf(script).outcome === 'tool_error',
+    ).length;
   const models = [...new Set(calls.map((call) => call.model))].map((model) => {
     const ofModel = calls.filter((call) => call.model === model);
     return {

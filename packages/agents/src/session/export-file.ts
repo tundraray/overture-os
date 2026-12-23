@@ -4,7 +4,6 @@ import {
   HistoryEntryKindSchema,
   MAX_FILE_MB_MAX,
   MEGABYTE,
-  SINGLE_CALL_RECORD_KINDS,
 } from '@overture-os/contracts';
 import { z } from 'zod';
 import { callIdOf, HistoryContentSchemas } from './history-entries';
@@ -36,9 +35,6 @@ const ExportEntrySchema = z.discriminatedUnion(
     ...EntrySchema[],
   ],
 );
-
-const isSingleRecord = (kind: HistoryEntryKind): boolean =>
-  (SINGLE_CALL_RECORD_KINDS as readonly HistoryEntryKind[]).includes(kind);
 
 const hasRepeats = (keys: readonly string[]): boolean =>
   new Set(keys).size !== keys.length;
@@ -87,14 +83,12 @@ export const ExportFileSchema = z
       entries.some((entry, at) => at > 0 && entry.seq <= entries[at - 1]!.seq)
     )
       ctx.addIssue({ code: 'custom', message: 'entry numbers do not grow' });
-    // A call has at most one record of each single kind and one full result (`messages_call_once_idx`).
-    const singleRecords = entries.flatMap((entry) => {
+    // A call has at most one record of each kind and one full result (`messages_call_once_idx`).
+    const callRecords = entries.flatMap((entry) => {
       const callId = callIdOf(entry.content);
-      return callId !== null && isSingleRecord(entry.kind)
-        ? [`${entry.kind} ${callId}`]
-        : [];
+      return callId === null ? [] : [`${entry.kind} ${callId}`];
     });
-    if (hasRepeats(singleRecords))
+    if (hasRepeats(callRecords))
       ctx.addIssue({ code: 'custom', message: 'a call record repeats' });
     if (hasRepeats(toolResults.map((result) => result.callId)))
       ctx.addIssue({ code: 'custom', message: 'a full result repeats' });

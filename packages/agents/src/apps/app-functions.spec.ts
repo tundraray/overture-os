@@ -70,7 +70,7 @@ describe('AppFunctions', () => {
       );
       const functions = new AppFunctions(
         readThenWrite(),
-        { codeRun: { timeoutMs: 1000, memoryMb: 64 } } as AgentsConfig,
+        { codeRun: { memoryMb: 64 } } as AgentsConfig,
         { list, create } as unknown as AppStore,
         {} as McpApps,
         () => Promise.resolve(),
@@ -129,7 +129,7 @@ describe('AppFunctions', () => {
     };
     const functions = new AppFunctions(
       runner,
-      { codeRun: { timeoutMs: 1000, memoryMb: 64 } } as AgentsConfig,
+      { codeRun: { memoryMb: 64 } } as AgentsConfig,
       {} as AppStore,
       {
         callTool: vi.fn(() => Promise.resolve(answers.shift())),

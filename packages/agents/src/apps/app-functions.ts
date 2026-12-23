@@ -31,6 +31,7 @@ import { McpApps } from '../mcp/mcp-apps';
 import { scriptValueOf } from '../mcp/mcp-outcome';
 import { mcpToolNameParts } from '../mcp/mcp-tool';
 import {
+  APP_FUNCTION_TIMEOUT_MS,
   type AppFunctionAnswer,
   type AppToolRefusal,
   appFunctionAnswer,
@@ -211,7 +212,7 @@ export class AppFunctions {
       durationMs: Date.now() - startedAt,
     });
     return answer.kind === 'failed'
-      ? { ...answer, timeoutSeconds: this.config.codeRun.timeoutMs / 1000 }
+      ? { ...answer, timeoutSeconds: APP_FUNCTION_TIMEOUT_MS / 1000 }
       : answer;
   }
 

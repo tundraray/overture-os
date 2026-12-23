@@ -14,15 +14,12 @@ import type {
 import type { AgentsConfig } from '../../config';
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { CallRecords } from '../../session/call-records';
-import type { OutsideAgentTool, ToolCaller } from '../tool';
+import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
 import type { ToolRegistry } from '../tool-registry';
 import type { ToolRunner } from '../tool-runner';
-import {
-  confirmedNamesOf,
-  outcomeOfRun,
-  RunCodeTool,
-  runTexts,
-} from './run-code';
+import { BackgroundRuns } from './background-runs';
+import { confirmedNamesOf, outcomeOfRun, RunCodeTool } from './run-code';
+import { runTexts } from './run-texts';
 
 const TEXTS = runTexts({
   timeoutMs: 30000,
@@ -151,18 +148,27 @@ describe('a confirmed write run takes its tool names only from the decided reque
   });
 });
 
-/** A script tool over a code runner that returns `value` and counts its runs. */
-function scriptRun(script: SkillScript, value: string | null) {
+/** A script tool over a code runner whose every run ends as `end` says; it counts the runs. */
+function scriptRun(
+  script: SkillScript,
+  end: string | null | (() => RunOutcome | Promise<RunOutcome>),
+  guard: OutsideToolInput<unknown>['guard'] = async (work) => ({
+    outcome: 'committed',
+    value: await work(),
+  }),
+) {
   const runs: unknown[] = [];
   const codeRunner: CodeRunner = {
     run: async (request) => {
       runs.push(request.input);
-      return { status: 'returned', value, output: '' };
+      return typeof end === 'function'
+        ? end()
+        : { status: 'returned', value: end, output: '' };
     },
   };
   const tool = new RunCodeTool(
     codeRunner,
-    { startAttempt: async () => 1 } as unknown as CallRecords,
+    { markIntent: async () => true } as unknown as CallRecords,
     {} as CodeCallsRepository,
     {} as ToolResultsRepository,
     {
@@ -189,6 +195,7 @@ function scriptRun(script: SkillScript, value: string | null) {
     } as unknown as Pick<AgentsConfig, 'codeRun'>,
     (text) => text.replaceAll('s3cret', '[redacted]'),
     {} as ConversationFiles,
+    new BackgroundRuns(),
   );
   const scriptTool = tool.scriptTool(
     script,
@@ -209,7 +216,9 @@ function scriptRun(script: SkillScript, value: string | null) {
         callId: 'call',
         signal: new AbortController().signal,
         logger: createLogger({ sinks: [], minLevel: 'error' }),
-        guard: async (work) => ({ outcome: 'committed', value: await work() }),
+        guard,
+        toEnd: true,
+        confirmed: { canCall: [] },
       }),
   };
 }
@@ -415,3 +424,75 @@ it('a result over the threshold reaches the model as the wrapper and is stored w
     },
   });
 });
+
+// Catches: a run over a limit that starts anyway or reads as a failed script, and a text that names the other limit.
+describe('a run without a free place is refused and the script does not run', () => {
+  const REFUSED = { kind: 'refused', reason: 'code_run_limit' };
+
+  it("the user's third run at once, until one of his runs ends", async () => {
+    const ends: ((outcome: RunOutcome) => void)[] = [];
+    const run = scriptRun(
+      { ...SCRIPT, outputFields: null },
+      () => new Promise<RunOutcome>((resolve) => ends.push(resolve)),
+    );
+    const first = run.call(INPUT);
+    const second = run.call(INPUT);
+    await vi.waitFor(() => expect(run.runs).toHaveLength(2));
+
+    expect(await run.call(INPUT)).toEqual({
+      ...REFUSED,
+      text: 'concurrent run limit exceeded (2)',
+    });
+    expect(run.runs).toHaveLength(2);
+
+    ends[0]?.(failed('crashed', null, null));
+    await first;
+    const afterFree = run.call(INPUT);
+    await vi.waitFor(() => expect(run.runs).toHaveLength(3));
+    ends[1]?.(returned('1'));
+    ends[2]?.(returned('2'));
+    expect(await second).toMatchObject({ outcome: 'success', text: '1' });
+    expect(await afterFree).toMatchObject({ outcome: 'success', text: '2' });
+  });
+
+  it('a run the executor has no slot for', async () => {
+    const run = scriptRun(SCRIPT, () => failed('busy', null, null));
+
+    expect(await run.call(INPUT)).toEqual({
+      ...REFUSED,
+      text: 'the code executor is busy',
+    });
+  });
+});
+
+// Catches: a script started without a stored intent, which the next step would start a second time.
+it('a read run whose intent is fenced starts no process', async () => {
+  const run = scriptRun(SCRIPT, '{"count":1}', async () => ({
+    outcome: 'fenced',
+  }));
+
+  await run.call(INPUT);
+
+  expect(run.runs).toHaveLength(0);
+});
+
+// Catches: a changing script that failed halfway and whose text lets the agent repeat its calls blindly.
+it.each([
+  ['read', 'time limit exceeded (30 s)'],
+  [
+    'write',
+    'time limit exceeded (30 s). Some calls of the script may have been carried out: check before repeating them.',
+  ],
+] as const)(
+  'a failed %s run says whether its calls may have been carried out',
+  async (runClass, text) => {
+    const run = scriptRun({ ...SCRIPT, class: runClass }, () =>
+      failed('timeout', null, null),
+    );
+
+    expect(await run.call(INPUT)).toMatchObject({
+      outcome: 'tool_error',
+      text,
+    });
+  },
+);

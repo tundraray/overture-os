@@ -115,7 +115,6 @@ function entryLines(entry: HistoryEntry): string[] | null {
     case 'tool_confirmation':
     case 'tool_decision':
     case 'tool_sent':
-    case 'run_attempt':
       return null;
   }
 }

@@ -70,11 +70,11 @@ describe('a function run ends in the answer of its route', () => {
   });
 });
 
-// An app's run keeps the time and memory of the sandbox settings, and every byte budget equals its memory limit,
+// An app's run keeps its own time and the memory of the sandbox settings, and every byte budget equals its memory limit,
 // not the budgets of `run_code`.
 describe("an app function's run limits", () => {
-  it('takes time and memory from the settings and sets every byte budget to the memory limit', () => {
-    expect(appRunLimits({ timeoutMs: 30_000, memoryMb: 512 })).toEqual({
+  it('takes the memory from the settings and sets every byte budget to the memory limit', () => {
+    expect(appRunLimits({ memoryMb: 512 })).toEqual({
       timeoutMs: 30_000,
       memoryMb: 512,
       resultMaxBytes: 536_870_912,

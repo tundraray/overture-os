@@ -390,7 +390,6 @@ export function buildProviderMessages(
         case 'tool_confirmation':
         case 'tool_decision':
         case 'tool_sent':
-        case 'run_attempt':
           break;
         default:
           if (openCalls.size > 0) deferred.push(messageOf(entry));

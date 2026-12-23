@@ -30,7 +30,7 @@ export interface CallState {
   /** The arguments the call has for the model and the tool: the ones sent when the user edited them. */
   readonly args: unknown;
   readonly state: ToolCallState;
-  /** When the confirmed call went out (`tool_sent`); `null` for a call without the intent. */
+  /** When the call went out (`tool_sent`); `null` for a call without the intent. */
   readonly sentAt: string | null;
   /**
    * The subagent tasks a sent `task` call waits for and the task of the list it names (deep-agents/design-task.md
@@ -38,8 +38,6 @@ export interface CallState {
    * of its subagents (data-model/design-runtime.md).
    */
   readonly delegation: CallDelegation | null;
-  /** How many attempts of a `run_code` read run started. */
-  readonly attempts: number;
   /** The closing record; `null` while the call is open. */
   readonly result: HistoryContent<'tool_result'> | null;
 }
@@ -120,7 +118,6 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
               position,
               sentAt: null,
               delegation: null,
-              attempts: 0,
               result: null,
             },
             confirmationAsked: false,
@@ -146,7 +143,6 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
             position: 0,
             sentAt: null,
             delegation: null,
-            attempts: 0,
             result: null,
           },
           confirmationAsked: false,
@@ -171,11 +167,6 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
             sentAt: content.startedAt,
             delegation,
           };
-        });
-        break;
-      case 'run_attempt':
-        update(entry.content.callId, (folding) => {
-          folding.call = { ...folding.call, attempts: entry.content.attempt };
         });
         break;
       case 'tool_result':
