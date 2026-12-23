@@ -29,8 +29,9 @@ export const isSendAtPassed = (error: unknown): boolean =>
   error.code === ThreadsErrorCodeSchema.enum.SEND_AT_PASSED;
 
 /**
- * MC-9 reason. «Agent unavailable» names the message's one record, and none of several: the refusal does not say which.
- * A row without records cannot carry that refusal, and reads as any other.
+ * The reason under a refused row. «Agent unavailable» names the message's one record, and none of several: the refusal
+ * does not say which. A refusal this conversation cannot have reads as any other: an unavailable agent of a row without
+ * records, or `model_unavailable`, which only the start of a new conversation gives.
  */
 export function delayedReasonText(
   t: ChatTranslator,

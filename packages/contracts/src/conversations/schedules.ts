@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ChatTextSchema } from './chat';
+import { SendRefusalSchema } from './notices';
 import { LanguageSchema } from '../access/identity';
 import { ChipRecordSchema, StartableKindSchema } from '../agents/library';
 
@@ -233,6 +234,8 @@ export const ScheduleRunViewSchema = z.object({
   manual: z.boolean(),
   /** The conversation the instruction went to; `null` when the send was refused or that conversation is deleted. */
   conversationId: z.string().min(1).nullable(),
+  /** Why the send was refused; `null` when the instruction was sent, its conversation deleted since or not. */
+  refusal: SendRefusalSchema.nullable(),
 });
 export type ScheduleRunView = z.infer<typeof ScheduleRunViewSchema>;
 

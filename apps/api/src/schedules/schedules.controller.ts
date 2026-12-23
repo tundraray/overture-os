@@ -157,6 +157,7 @@ export class SchedulesController {
   @RouteOutcome((run: ScheduleRunView) => ({
     runId: run.id,
     conversationId: run.conversationId,
+    refusal: run.refusal,
   }))
   @Post(':scheduleId/run')
   @HttpCode(200)

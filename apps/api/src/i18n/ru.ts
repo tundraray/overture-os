@@ -43,6 +43,7 @@ export const ru: ApiTexts = {
       reasons: {
         agent_unavailable: 'выбранный агент вам недоступен',
         conversation_closed: 'беседа удалена или не принимает сообщения',
+        model_unavailable: 'модель или её провайдер недоступны',
         not_accepted: 'платформа не приняла сообщение',
       },
     },

@@ -47,6 +47,7 @@ export const en = {
         agent_unavailable: 'the chosen agent is not available to you',
         conversation_closed:
           "the conversation was deleted or doesn't accept messages",
+        model_unavailable: 'the model or its provider is not available',
         not_accepted: "the platform didn't accept the message",
       },
     },

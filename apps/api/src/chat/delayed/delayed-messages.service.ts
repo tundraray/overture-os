@@ -26,12 +26,12 @@ import {
 import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
+import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';
 import {
   claimSends,
   type ClaimSource,
-  refusalOf,
   toDelayedMessage,
 } from './delayed-message';
 import { httpError } from '../../common/api-error';
@@ -203,7 +203,7 @@ export class DelayedMessagesService implements OnModuleInit {
   /**
    * The claim of one row (due-row-pass.md): `hold` is the transaction's first write, then the rule decides on the row
    * as it is now. The send goes from the user in a savepoint; a disabled user's message is not sent and is
-   * refused `not_accepted`, as the schedules' triggers skip him. The same commit deletes the row or writes the
+   * refused `not_accepted`, as a schedule's is. The same commit deletes the row or writes the
    * refusal. `undefined` — nothing was sent (the row is gone, another's, or refused and claimed by the pass);
    * otherwise the refusal, `null` when the message was accepted.
    */

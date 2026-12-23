@@ -2,12 +2,13 @@ import { z } from 'zod';
 
 /**
  * Why the chat did not accept a message sent without the user at the screen, a delayed one or a schedule's: a chosen
- * record is not available to the user, the conversation is missing or does not accept messages, or any other refusal
- * of the send.
+ * record is not available to the user, the conversation is missing or does not accept messages, a new conversation
+ * could not start because of its model or the model's provider, or any other refusal of the send.
  */
 export const SendRefusalSchema = z.enum([
   'agent_unavailable',
   'conversation_closed',
+  'model_unavailable',
   'not_accepted',
 ]);
 export type SendRefusal = z.infer<typeof SendRefusalSchema>;

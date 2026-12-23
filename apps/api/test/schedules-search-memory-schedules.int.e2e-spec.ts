@@ -231,13 +231,14 @@ function schedulesOf(api: ChatApi) {
 interface RunRow {
   readonly id: string;
   readonly conversationId: string | null;
+  readonly refusal: string | null;
   readonly manual: boolean;
   readonly dueAt: Date;
 }
 
 async function runRows(scheduleId: string): Promise<RunRow[]> {
   const { rows } = await harness.pool.query<RunRow>(
-    `SELECT id, conversation_id AS "conversationId", manual, due_at AS "dueAt"
+    `SELECT id, conversation_id AS "conversationId", refusal, manual, due_at AS "dueAt"
        FROM app.schedule_runs WHERE schedule_id = $1 ORDER BY due_at, id`,
     [scheduleId],
   );
@@ -484,6 +485,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
           dueAt: '2030-03-04T09:00:00.000Z',
           manual: false,
           conversationId: thread.id,
+          refusal: null,
         },
       ]);
       expect((await schedules.get(created.id)).nextRunAt).toBe(
@@ -976,7 +978,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       });
 
       // The conversation is deleted: its rows no longer offer it, «Run now» is refused and writes nothing, and the next term
-      // pauses «this conversation» without a row while «new conversation» goes on
+      // pauses «this conversation» with a refused row while «new conversation» goes on
       await anna.deleteThread(threadId);
       expect((await schedules.runs(here.id)).runs).toMatchObject([
         { manual: true, conversationId: null },
@@ -1001,7 +1003,14 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         nextRunAt: null,
         conversation: { id: threadId, deleted: true },
       });
-      expect(await runRows(here.id)).toHaveLength(2);
+      const hereRuns = await runRows(here.id);
+      expect(hereRuns).toHaveLength(3);
+      expect(hereRuns.at(-1)).toMatchObject({
+        dueAt: at('2030-07-05T09:00:00Z'),
+        manual: false,
+        conversationId: null,
+        refusal: 'conversation_closed',
+      });
       for (const action of ['resume', 'run'])
         expect(
           (
