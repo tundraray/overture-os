@@ -82,6 +82,18 @@ function trainerNotice(seq: number): HistoryEntry {
   };
 }
 
+function platformMessage(seq: number): HistoryEntry {
+  return {
+    seq,
+    kind: 'platform_message',
+    createdAt,
+    content: {
+      sections: [{ key: 'tasks', text: 'Your task list: empty', gone: false }],
+      timeZone: null,
+    },
+  };
+}
+
 /** A tool result with the given text. */
 function toolResult(seq: number, text: string): HistoryEntry {
   return {
@@ -257,6 +269,13 @@ describe('the step chooses a model call, a compaction or a failure', () => {
       true,
       [compaction(1), answer(2)],
       'compaction',
+    ],
+    [
+      'only an event and a platform message after the summary at the threshold: no room to free',
+      900,
+      false,
+      [compaction(1), compacted(2), platformMessage(3)],
+      'overflow',
     ],
     [
       'one token below the threshold: calls the model',

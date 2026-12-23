@@ -6,17 +6,22 @@ import {
   MEGABYTE,
   SINGLE_CALL_RECORD_KINDS,
 } from '@overture-os/contracts';
+import type { MessageRow } from '@overture-os/db';
 import { z } from 'zod';
 import { callIdOf, HistoryContentSchemas } from './history-entries';
 
 /** The mark of an export file; a file without it is not one (history-organisation DD «Файл выгрузки»). */
 export const EXPORT_FORMAT = 'overture-os.conversation';
 
+/** The kinds a file holds: a platform message is the owner's private state and never enters or leaves with a file. */
+const ExportedKindSchema = HistoryEntryKindSchema.exclude(['platform_message']);
+type ExportedKind = z.infer<typeof ExportedKindSchema>;
+
 /**
  * An entry of the root of one kind in its stored form: the content checked by the schema of its kind. The call an
  * entry is about is not a field: the import derives it from the content as an append does.
  */
-const entryOf = <K extends HistoryEntryKind>(kind: K) =>
+const entryOf = <K extends ExportedKind>(kind: K) =>
   z.strictObject({
     seq: z.number().int().positive(),
     kind: z.literal(kind),
@@ -25,16 +30,13 @@ const entryOf = <K extends HistoryEntryKind>(kind: K) =>
   });
 
 type EntrySchema = {
-  [K in HistoryEntryKind]: ReturnType<typeof entryOf<K>>;
-}[HistoryEntryKind];
+  [K in ExportedKind]: ReturnType<typeof entryOf<K>>;
+}[ExportedKind];
 
 // One schema per kind, built from the kind's own content schema; TypeScript cannot keep the pairs through `map`.
 const ExportEntrySchema = z.discriminatedUnion(
   'kind',
-  HistoryEntryKindSchema.options.map(entryOf) as [
-    EntrySchema,
-    ...EntrySchema[],
-  ],
+  ExportedKindSchema.options.map(entryOf) as [EntrySchema, ...EntrySchema[]],
 );
 
 const isSingleRecord = (kind: HistoryEntryKind): boolean =>
@@ -100,6 +102,13 @@ export const ExportFileSchema = z
       ctx.addIssue({ code: 'custom', message: 'a full result repeats' });
   });
 export type ExportFile = z.infer<typeof ExportFileSchema>;
+
+/** The stored entries as the file holds them: without platform messages, the others under their own numbers. */
+export function exportedEntries(rows: readonly MessageRow[]) {
+  return rows
+    .filter((row) => row.kind !== 'platform_message')
+    .map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+}
 
 /** The limit of an export file in bytes: the largest body the web's rewrite passes to the API (KD-5). */
 const EXPORT_LIMIT_BYTES = MAX_FILE_MB_MAX * MEGABYTE;

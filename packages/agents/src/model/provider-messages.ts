@@ -50,6 +50,19 @@ export function envelope(source: string, author: string, data: string): string {
   return `<data source="${escapeData(source)}" author="${escapeData(author)}">\n${escapeData(data)}\n</data>`;
 }
 
+/** The first line of a platform message: whose words it is, how to read its parts and what to do next. */
+export const PLATFORM_MESSAGE_HEADING =
+  'From the platform, not from the user. The parts below changed; each is complete and replaces what you were told about it: ' +
+  "what it does not list no longer exists. Use it, do not retell it unless asked, and go on with the user's latest words.";
+
+/** The start of an opening or a closing platform message tag, in any case and spacing. */
+const PLATFORM_TAG_START = /<(?=\s*(?:\/\s*)?platform-message)/gi;
+
+/** Escapes the platform message tag in any other text, so nobody but the platform opens or closes the wrapper. */
+function escapePlatformTag(text: string): string {
+  return text.replace(PLATFORM_TAG_START, '&lt;');
+}
+
 /** The author of what the package itself produced: a built-in tool's result, a compaction summary. */
 const PACKAGE_AUTHOR = 'agents';
 
@@ -215,31 +228,45 @@ type MessageEntry = Extract<
       | 'child_report'
       | 'notice'
       | 'event'
-      | 'compaction';
+      | 'compaction'
+      | 'platform_message';
   }
 >;
 
 /**
  * A user's message as the model sees it: its text, after a reference to each attachment that `ModelClient`
- * resolves on the call (conversation-files KD-4); no bytes are read here.
+ * resolves on the call (conversation-files KD-4); no bytes are read here. The platform tag is escaped in the text
+ * and in the file names.
  */
 function userMessage(
   content: HistoryContent<'task' | 'user_message'>,
 ): AgentTurnMessage {
-  if (content.files.length === 0)
-    return { role: 'user', content: content.text };
+  const text = escapePlatformTag(content.text);
+  if (content.files.length === 0) return { role: 'user', content: text };
   return {
     role: 'user',
     content: [
-      ...content.files.map((file) => ({ type: 'file_ref' as const, file })),
-      ...(content.text === ''
-        ? []
-        : [{ type: 'text' as const, text: content.text }]),
+      ...content.files.map((file) => ({
+        type: 'file_ref' as const,
+        file: { ...file, name: escapePlatformTag(file.name) },
+      })),
+      ...(text === '' ? [] : [{ type: 'text' as const, text }]),
     ],
   };
 }
 
-/** A message entry as the model sees it; user text goes as is, data in the envelope. */
+/** The changed parts of the state in the platform's wrapper; a text inside cannot close it. */
+function platformMessageText(
+  content: HistoryContent<'platform_message'>,
+): string {
+  const sections = content.sections.map(({ text }) => escapePlatformTag(text));
+  return `<platform-message>\n${[PLATFORM_MESSAGE_HEADING, ...sections].join('\n\n')}\n</platform-message>`;
+}
+
+/**
+ * A message entry as the model sees it: user text, notices and events go as they are with the platform tag escaped,
+ * data in the envelope, which escapes every tag, and a platform message in its own wrapper.
+ */
 function messageOf(entry: MessageEntry): AgentTurnMessage {
   switch (entry.kind) {
     case 'task':
@@ -264,9 +291,17 @@ function messageOf(entry: MessageEntry): AgentTurnMessage {
         ),
       };
     case 'notice':
-      return { role: 'user', content: `[notice] ${entry.content.text}` };
+      return {
+        role: 'user',
+        content: escapePlatformTag(`[notice] ${entry.content.text}`),
+      };
     case 'event':
-      return { role: 'user', content: eventText(entry.content) };
+      return {
+        role: 'user',
+        content: escapePlatformTag(eventText(entry.content)),
+      };
+    case 'platform_message':
+      return { role: 'user', content: platformMessageText(entry.content) };
     case 'compaction':
       return {
         role: 'user',

@@ -110,15 +110,19 @@ function mentionText(mention: Mention, files: readonly FileSummary[]): string {
 }
 
 /**
- * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the
- * turn's zone (turn-context KD-1), a line per chosen record after it, a line per mention after that (composer-context
- * DC-3), the trainer's line when it asks for the trainer and the plan mode line last when it was sent in plan mode (KD-4).
+ * The entries as the model reads them, taken in order: a task or a message carries the time it was sent before its
+ * text (turn-context KD-1), in `startZone` until a platform message names another zone and in that one after it, a
+ * line per chosen record after the text, a line per mention after that (composer-context DC-3), the trainer's line when
+ * it asks for the trainer and the plan mode line last when it was sent in plan mode (KD-4).
  */
 function asModelReads(
   entries: readonly HistoryEntry[],
-  timeZone: string,
+  startZone: string,
 ): HistoryEntry[] {
+  let timeZone = startZone;
   return entries.map((entry) => {
+    if (entry.kind === 'platform_message')
+      timeZone = entry.content.timeZone ?? timeZone;
     if (entry.kind === 'task' || entry.kind === 'user_message') {
       const { sentAt, tools, mentions, files } = entry.content;
       const marked = [
@@ -140,7 +144,7 @@ function asModelReads(
 
 /**
  * The provider messages of a step: the history read, then the entries not written yet (`shown`); `timeZone` — the
- * zone of the step's turn context, the send times are shown in it (turn-context KD-1); `toolResultPreviewChars` —
+ * zone the send times are shown in from the start (turn-context KD-1); `toolResultPreviewChars` —
  * the compaction with the overflow mark shows long tool results by their start (KD-5).
  */
 export function providerMessagesOf(

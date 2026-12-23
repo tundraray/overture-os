@@ -35,6 +35,7 @@ import { hasOpenDelegation } from '../session/call-state';
 import { signalConversation } from '../session/conversation-signal';
 import {
   EXPORT_FORMAT,
+  exportedEntries,
   ExportFileSchema,
   filesExceedExportLimit,
 } from '../session/export-file';
@@ -306,10 +307,7 @@ export class ConversationOperations {
     const exported = ExportFileSchema.parse({
       format: EXPORT_FORMAT,
       title: root.title === '' ? null : root.title,
-      entries: entries.map((entry) => ({
-        ...entry,
-        createdAt: entry.createdAt.toISOString(),
-      })),
+      entries: exportedEntries(entries),
       toolResults,
       documents: documents.map((document) => ({
         ...document,

@@ -21,7 +21,10 @@ export function closedCallsOfTurn(state: {
   readonly entries: readonly HistoryEntry[];
   readonly calls: readonly CallState[];
 }): ClosedCall[] {
-  const turnEnd = state.entries.findLast((entry) => endsTurn(entry))?.seq ?? 0;
+  const turnEnd =
+    state.entries.findLast(
+      (entry) => entry.kind !== 'platform_message' && endsTurn(entry),
+    )?.seq ?? 0;
   return state.calls.filter(
     (call): call is ClosedCall =>
       call.answerSeq > turnEnd && call.result !== null,

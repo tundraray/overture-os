@@ -72,6 +72,25 @@ const ProcedureValueSchema = z.discriminatedUnion('kind', [
 ]);
 export type ProcedureValue = z.infer<typeof ProcedureValueSchema>;
 
+/** One part of the state the model is told, under its constant key: a task list, an instruction, a skill. */
+const StateSectionSchema = z.object({
+  key: z.string().min(1),
+  text: z.string().min(1),
+});
+
+/**
+ * The start every request of a conversation repeats word for word (`conversations.request_start`): the constant
+ * prompt, then the sections in order.
+ */
+export const RequestStartSchema = z.object({
+  prompt: z.string(),
+  sections: z.array(StateSectionSchema),
+  /** The zone the send times of messages are shown in from the start of the request. */
+  timeZone: z.string().min(1),
+  /** `seq` of the last history entry when the start was built; 0 without one. */
+  seq: z.number().int().nonnegative(),
+});
+
 /**
  * The content of a history entry by its kind (design-agents.md, Contract «HistoryEntry»): the `content`
  * of an `messages` row. A tool call is an item of its `model_answer`; what happened to it are the
@@ -239,6 +258,22 @@ export const HistoryContentSchemas = {
     throughSeq: z.number().int().nonnegative(),
     /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim (context-compaction KD-5). */
     tailPreviewChars: z.number().int().min(1).nullable(),
+  }),
+  /**
+   * What changed in the state after the request start, for the model only: it holds the owner's instruction and
+   * memory, so no person and no other agent reads it.
+   */
+  platform_message: z.object({
+    sections: z
+      .array(
+        StateSectionSchema.extend({
+          /** The section exists no more; `text` says so. */
+          gone: z.boolean(),
+        }),
+      )
+      .min(1),
+    /** The zone the send times are shown in from here on; `null` when the message does not tell about the zone. */
+    timeZone: z.string().min(1).nullable(),
   }),
 } as const satisfies Record<HistoryEntryKind, z.ZodType>;
 

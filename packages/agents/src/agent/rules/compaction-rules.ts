@@ -32,8 +32,8 @@ export function compactionThreshold(window: number | null): number {
 /** What the step's choice reads of the history the model sees (context-compaction KD-1, KD-7). */
 export interface HistoryFacts {
   /**
-   * A compaction entry with only events after it: nothing the model reads came after the summary (no answer, no
-   * delivered message, no child report, no notice), so a second compaction would free no room.
+   * A compaction entry with only events and platform messages after it: no work came after the summary (no answer,
+   * no delivered message, no child report, no notice), so a second compaction would free no room.
    */
   readonly nothingNewSinceCompaction: boolean;
   /** A `compaction_failed` event after the last model answer; a manual one does not count (KD-9). */
@@ -64,7 +64,10 @@ export function historyFacts(entries: readonly HistoryEntry[]): HistoryFacts {
       lastCompaction >= 0 &&
       entries
         .slice(lastCompaction + 1)
-        .every((entry) => entry.kind === 'event'),
+        .every(
+          (entry) =>
+            entry.kind === 'event' || entry.kind === 'platform_message',
+        ),
     failedSinceAnswer: entries.slice(lastAnswer + 1).some(isCompactionFailure),
     failuresSinceCompaction: entries
       .slice(lastCompaction + 1)
@@ -144,7 +147,7 @@ export type StepWork = 'model' | 'compaction' | 'overflow';
 
 /**
  * The work of a step with no open call (context-compaction KD-1, «Как шаг выбирает работу»), by four questions in
- * order: a compaction with nothing new after it but events and still no room (the request at the threshold, or an
+ * order: a compaction with nothing new after it but events and platform messages and still no room (the request at the threshold, or an
  * overflow after it) fails — entries added since (an answer, a delivered message, a child report, a notice) compact
  * again; an overflow mark compacts (a compaction clears the mark, so a set one is an overflow after the last
  * compaction); a request below the threshold calls the model; a failed compaction since the last answer leaves

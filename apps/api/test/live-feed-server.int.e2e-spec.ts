@@ -76,6 +76,7 @@ const SERVICE_KINDS = [
   'tool_decision',
   'tool_sent',
   'run_attempt',
+  'platform_message',
 ];
 
 /** A `start_agent` call of a scripted answer for the built-in general agent. */

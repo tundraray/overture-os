@@ -43,7 +43,7 @@ export const SET_PERSONAL_INSTRUCTIONS_TOOL = 'set_personal_instructions';
 /** The main chat's tool that proposes the order of steps of a message sent in plan mode (turn-context KD-4). */
 export const PROPOSE_STEPS_TOOL = 'propose_steps';
 
-/** Kind of a history entry. */
+/** Kind of a history entry; `platform_message` is read by the model only and never shown to a person. */
 export const HistoryEntryKindSchema = z.enum([
   'task',
   'user_message',
@@ -59,6 +59,7 @@ export const HistoryEntryKindSchema = z.enum([
   'notice',
   'event',
   'compaction',
+  'platform_message',
 ]);
 export type HistoryEntryKind = z.infer<typeof HistoryEntryKindSchema>;
 

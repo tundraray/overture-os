@@ -21,7 +21,7 @@ import { conversations } from './conversations';
 
 /**
  * The entries a search reads: the texts the feed shows (conversation-search KD-3). Call records, notices,
- * events, compactions and child reports are not searched.
+ * events, compactions, child reports and platform messages are not searched.
  */
 export const SEARCHED_MESSAGE_KINDS = [
   'task',
