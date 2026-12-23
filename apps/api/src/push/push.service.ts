@@ -51,6 +51,17 @@ function noticeTexts(
       const { lead, reasons } = texts.scheduleRefused;
       return { title: notice.name, body: `${lead} ${reasons[notice.refusal]}` };
     }
+    case 'mcp_connection': {
+      const { server, event, schedules, moreSchedules } = notice;
+      const { title, body } = texts.mcpConnection[event];
+      return {
+        title: title(server),
+        body:
+          schedules.length === 0
+            ? body
+            : `${body}\n${texts.mcpConnection.schedules(schedules, moreSchedules)}`,
+      };
+    }
   }
 }
 

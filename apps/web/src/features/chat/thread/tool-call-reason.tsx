@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
+  ACCOUNT_PATH,
   CONNECT_SERVER_TOOL,
   IdSchema,
   LIST_RECORDS_TOOL,
@@ -29,7 +30,7 @@ import {
   describeRefusal,
   type RefusalText,
 } from '@/features/library/library-errors';
-import { ACCOUNT_PATH, recordPath } from '@/lib/shell-route';
+import { recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 import {
   type CallOutcome,

@@ -62,6 +62,7 @@ vi.mock('next/navigation', async (importOriginal) => {
         navigation.getPathname,
         navigation.getPathname,
       ),
+    useSearchParams: () => new URLSearchParams(window.location.search),
     useRouter: (): AppRouterInstance => {
       if (navigation.state.router === undefined) {
         throw new Error(

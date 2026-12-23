@@ -2,12 +2,17 @@ import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { McpConnection } from '@overture-os/contracts';
 import { Toaster } from '@/components/ui/sonner';
 import { server } from '@/test/msw-server';
 import { ConnectionsSection } from './connections-section';
 import { ShellServicesProvider } from '@/test/shell-services';
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 const API = 'http://api.test';
 
@@ -22,6 +27,8 @@ const JIRA: McpConnection = {
   url: 'https://jira.example.com/mcp',
   mode: 'oauth',
   status: 'connected',
+  expiresAt: null,
+  schedules: [],
 };
 
 function serveConnections(list: McpConnection[]): void {
@@ -56,6 +63,15 @@ describe('«Connections» (MA-01): a row per server with its badge and action, a
     server.use(
       http.delete(`${API}/api/mcp/connections/:server`, ({ params }) => {
         deleted = String(params.server);
+        serveConnections([
+          SENTRY,
+          {
+            server: JIRA.server,
+            url: JIRA.url,
+            mode: JIRA.mode,
+            status: 'needs_auth',
+          },
+        ]);
         return new HttpResponse(null, { status: 204 });
       }),
     );

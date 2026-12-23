@@ -1,12 +1,12 @@
 import {
   ALL_SERVERS,
+  contentParts,
   type MissingRight,
   type PluginComposition,
   type PluginContent,
   type PluginDraft,
   type RecordBody,
 } from '@overture-os/contracts';
-import { contentParts } from './record-content';
 
 /**
  * What a plugin holds as its viewer may see it (plugins design-plugins.md, KD-4): pure, over

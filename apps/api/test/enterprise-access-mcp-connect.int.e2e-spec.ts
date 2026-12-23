@@ -450,7 +450,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         const accounts = await pool.query<{
           owner_id: string;
           server: string;
-          access_token: string;
+          access_token: string | null;
           refresh_token: string | null;
         }>(
           'SELECT owner_id, server, access_token, refresh_token FROM app.mcp_accounts WHERE server = ANY($1)',
@@ -892,6 +892,8 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           url: backofficeUrl,
           mode: 'oauth',
           status: 'connected',
+          expiresAt: null,
+          schedules: [],
         },
       ]);
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual(
@@ -1048,7 +1050,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           history.chat.status === 'idle' && history.entries.length === 5,
         'the scripted run of row 11',
       );
-      // Then: the logs call succeeds, the back-office call ends without a sign-in and the account is gone
+      // Then: the logs call succeeds, the back-office call ends without a sign-in and her connection stays in her list as ended
       expect(run.entries.map(entryLine)).toEqual([
         `task: ${RUN_TASK}`,
         `model_answer:  [${LOGS_SERVER}/get_trace, ${BACKOFFICE_SERVER}/get_order]`,
@@ -1056,7 +1058,9 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         'tool_result: get_order auth_required',
         'model_answer: Read the trace; the order needs your account. []',
       ]);
-      expect(await ownersOn(BACKOFFICE_SERVER)).toEqual([admin.id]);
+      expect(
+        (await connections(anya)).map((row) => [row.server, row.status]),
+      ).toEqual([[BACKOFFICE_SERVER, 'ended']]);
 
       // Row 10 (AC-13.6) - Given: Anna, Boris and the administrator have accounts on `backoffice`
       expect([

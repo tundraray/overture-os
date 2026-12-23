@@ -14,14 +14,17 @@ export type ConnectReturn =
 export type AdminConnectReturn =
   'connected' | 'connect_failed' | 'tools_failed';
 
-const RETURN_PARAMS = ['connected', 'error', 'server'] as const;
+/** The server whose row an address of `/account` leads to; next to `error`, the server that failed to connect. */
+export const SERVER_PARAM = 'server';
+
+const RETURN_PARAMS = ['connected', 'error', SERVER_PARAM] as const;
 
 function parseConnectReturn(params: URLSearchParams): ConnectReturn | null {
   const connected = params.get('connected');
   if (connected !== null && connected !== '')
     return { kind: 'connected', server: connected };
   if (params.get('error') === 'connect_failed') {
-    const server = params.get('server');
+    const server = params.get(SERVER_PARAM);
     return {
       kind: 'failed',
       server: server === null || server === '' ? null : server,
@@ -39,6 +42,20 @@ function parseAdminConnectReturn(
   return null;
 }
 
+/** Removes the parameters from the address; an address without them is left as it was. */
+function dropParams(names: readonly string[]): void {
+  const url = new URL(window.location.href);
+  if (!names.some((name) => url.searchParams.has(name))) return;
+  for (const name of names) url.searchParams.delete(name);
+  // `null`, not the current state: Next's router takes an outside replace into its own address only when the
+  // state lacks its marker, and otherwise puts the old query back on its next refresh (the language switch).
+  window.history.replaceState(
+    null,
+    '',
+    `${url.pathname}${url.search}${url.hash}`,
+  );
+}
+
 /**
  * Reads the outcome from the address once and removes the return parameters, so a reload does not repeat it.
  * The address is left as it was when it carries no outcome.
@@ -48,17 +65,12 @@ function takeReturn<Outcome>(
 ): Outcome | null {
   const outcome = parse(new URLSearchParams(window.location.search));
   if (outcome === null) return null;
-  const url = new URL(window.location.href);
-  for (const name of RETURN_PARAMS) url.searchParams.delete(name);
-  // `null`, not the current state: Next's router takes an outside replace into its own address only when the
-  // state lacks its marker, and otherwise puts the old query back on its next refresh (the language switch).
-  window.history.replaceState(
-    null,
-    '',
-    `${url.pathname}${url.search}${url.hash}`,
-  );
+  dropParams(RETURN_PARAMS);
   return outcome;
 }
+
+/** The row the address led to has the focus: without the parameter the same address leads to it again. */
+export const dropServerParam = (): void => dropParams([SERVER_PARAM]);
 
 /** The user's return on `/account`. */
 export function takeConnectReturn(): ConnectReturn | null {

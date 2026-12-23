@@ -33,6 +33,7 @@ import { McpElicitations } from './mcp/mcp-elicitations';
 import { McpSignIn } from './mcp/mcp-sign-in';
 import { McpRegistry } from './mcp/mcp-registry';
 import { MidStepQuestions } from './mcp/mid-step-questions';
+import { ServerSchedules } from './mcp/server-schedules';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
 import { ControlOperations } from './operations/control-operations';
@@ -171,6 +172,7 @@ export class AgentsModule {
         McpElicitations,
         McpSignIn,
         ConnectRequests,
+        ServerSchedules,
         ToolRunner,
         TrainingBudget,
         RunCodeTool,

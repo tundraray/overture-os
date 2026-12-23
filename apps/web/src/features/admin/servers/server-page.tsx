@@ -6,7 +6,11 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { McpErrorCode, type McpServerView } from '@overture-os/contracts';
+import {
+  ACCOUNT_PATH,
+  McpErrorCode,
+  type McpServerView,
+} from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ThreadNotice } from '@/components/thread-notice';
@@ -21,7 +25,6 @@ import { isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { takeAdminConnectReturn } from '@/features/account/connect-return';
 import {
-  ACCOUNT_PATH,
   adminPath,
   adminRecordPath,
   adminRecordTabPath,

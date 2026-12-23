@@ -1,6 +1,8 @@
 import {
   ALL_SERVERS,
   type AppProgramProblem,
+  contentParts,
+  type ContentPart,
   FORK_AGENT,
   type LibraryRejectReason,
   type RecordBody,
@@ -10,11 +12,9 @@ import {
 import type { SaveBody } from '../library.types';
 import {
   bodySkills,
-  contentParts,
   contentSkills,
   fieldPath,
   isNameTaken,
-  type ContentPart,
 } from './record-content';
 import { appProgramProblems } from './app-program';
 

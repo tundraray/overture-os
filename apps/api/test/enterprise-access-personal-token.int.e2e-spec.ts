@@ -108,7 +108,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     return token;
   };
   const storedToken = async (ownerId: string): Promise<string | null> => {
-    const { rows } = await database.pool.query<{ access_token: string }>(
+    const { rows } = await database.pool.query<{ access_token: string | null }>(
       'SELECT access_token FROM app.mcp_accounts WHERE server = $1 AND owner_id = $2',
       [TRACKER, ownerId],
     );
@@ -249,7 +249,14 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       expect((await saveToken(boris.session, borisToken)).status).toBe(204);
       // Then: Anna's list says connected, with no value
       expect(await connections(anna.session)).toEqual([
-        { server: TRACKER, url, mode: 'token', status: 'connected' },
+        {
+          server: TRACKER,
+          url,
+          mode: 'token',
+          status: 'connected',
+          expiresAt: null,
+          schedules: [],
+        },
       ]);
 
       // When: both agents call the tracker; Then: each call carries its owner's token

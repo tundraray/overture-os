@@ -3,6 +3,7 @@
 import { BellIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
+  ACCOUNT_PATH,
   NotificationLevelSchema,
   type NotificationLevel,
 } from '@overture-os/contracts';
@@ -17,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useMediaQuery } from '@/features/shell/use-media-query';
 import type { NotificationPermissionState } from '@/lib/shell/notifications-store';
-import { ACCOUNT_PATH, NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
+import { NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
 import { MENU_ROW } from '@/components/thread-menu';
 
