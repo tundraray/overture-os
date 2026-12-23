@@ -205,6 +205,9 @@ function ScriptItem({ script }: { script: RunningScript }) {
       return;
     }
     setStopping(false);
+    // The user may have moved the focus while the request was on its way.
+    const active = document.activeElement;
+    if (active !== button && active !== document.body) return;
     // The neighbour may have ended while the request was on its way.
     if (neighbour?.isConnected && neighbour.closest('[inert]') === null)
       neighbour.focus();

@@ -61,7 +61,7 @@ import {
   type RunHold,
   type ScriptEnd,
 } from './background-runs';
-import { canCallOf } from './can-call';
+import { type CanCallEntry, canCallOf } from './can-call';
 import { partlyDone, runTexts, type RunTexts } from './run-texts';
 import { checkFields } from './typed-fields';
 
@@ -71,6 +71,9 @@ const NO_CONFIRMED_LIST =
 
 /** How long a call waits for its script; a longer one goes to the background unless the caller needs its end. */
 export const BACKGROUND_AFTER_MS = 30_000;
+
+/** The longest query of a script's `searchTools`: the search runs synchronously in the API process. */
+const SEARCH_QUERY_MAX_CHARS = 500;
 
 type DoneResult = Extract<ToolRunResult, { kind: 'done' }> &
   Pick<FinishedScript, 'outcome'>;
@@ -149,18 +152,18 @@ export function outcomeOfRun(
   return { kind: 'done', outcome: 'success', text: outcome.value, output };
 }
 
-export type ConfirmedNames =
-  | { readonly ok: true; readonly names: readonly string[] }
+export type ConfirmedCalls =
+  | { readonly ok: true; readonly canCall: readonly CanCallEntry[] }
   | { readonly ok: false; readonly text: string };
 
 /**
- * The tool names a confirmed `write` run may call: only the "Can call" list of the decided
- * request (KD-10, DC-16). A request without a readable list gives no names, and the run does not start.
+ * The tools a confirmed `write` run may call, as the card showed them: only the "Can call" list of the decided
+ * request (KD-10, DC-16). A request without a readable list gives none, and the run does not start.
  */
-export function confirmedNamesOf(confirmed: unknown): ConfirmedNames {
+export function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
   const parsed = RunCodeConfirmationContentSchema.safeParse(confirmed);
   return parsed.success
-    ? { ok: true, names: parsed.data.canCall.map((entry) => entry.name) }
+    ? { ok: true, canCall: parsed.data.canCall }
     : { ok: false, text: NO_CONFIRMED_LIST };
 }
 
@@ -450,12 +453,33 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
 
   /**
    * A script's `searchTools`: the MCP tools of the caller's servers its owner may use at this moment. It writes
-   * nothing, so it is not counted as a call and does not wait for the holder of the run.
+   * nothing, so it does not wait for the holder of the run, and searches are counted apart from calls.
    */
   async function answerSearch(
     run: RunScope,
     { query }: Extract<BridgeRequest, { op: 'search' }>,
+    seq: number,
   ): Promise<RequestAnswer> {
+    if (seq > deps.codeRun.maxToolCalls) {
+      run.logger.warn('code run reached its search limit', {
+        seq,
+        maxSearches: deps.codeRun.maxToolCalls,
+      });
+      return { kind: 'finish', reason: 'call_limit' };
+    }
+    if (query.length > SEARCH_QUERY_MAX_CHARS) {
+      run.logger.info('code run search refused: the query is too long', {
+        queryChars: query.length,
+      });
+      return {
+        kind: 'error',
+        error: {
+          outcome: 'refused',
+          reason: 'invalid_arguments',
+          text: `the query is longer than ${SEARCH_QUERY_MAX_CHARS} characters`,
+        },
+      };
+    }
     const startedAt = Date.now();
     const { tools } = await deps.registry.toolsFor(run.caller.ownerId, {
       servers: run.caller.servers,
@@ -483,6 +507,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
   ): Promise<ScriptEnd> {
     const startedAt = Date.now();
     let calls = 0;
+    let searches = 0;
     let lastCall: Promise<RequestAnswer | 'fenced'> | undefined;
     // The tools whose calls a training tree recorded and did not send, in call order (design-training.md).
     const recorded: string[] = [];
@@ -505,7 +530,10 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       },
       onRequest: async (request, runSignal) => {
         if (request.op === 'read') return answerRead(run, request);
-        if (request.op === 'search') return answerSearch(run, request);
+        if (request.op === 'search') {
+          searches += 1;
+          return answerSearch(run, request, searches);
+        }
         calls += 1;
         lastCall = answerCall(run, request, calls, runSignal);
         const answer = await lastCall;
@@ -649,16 +677,16 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       };
     }
     // A `write` run starts only with the list of its decided request; a `read` run has none.
-    let confirmedNames: readonly string[] | undefined;
+    let confirmedCalls: readonly CanCallEntry[] | undefined;
     if (request.runClass === 'write') {
-      const confirmed = confirmedNamesOf(call.confirmed);
+      const confirmed = confirmedCallsOf(call.confirmed);
       if (!confirmed.ok) {
         logger.warn(
           'code run not started: the decided request has no readable list',
         );
         return failure(confirmed.text);
       }
-      confirmedNames = confirmed.names;
+      confirmedCalls = confirmed.canCall;
     }
     const release = seats.take(caller.ownerId);
     if (release === undefined) {
@@ -695,7 +723,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
         codeScope: {
           caller,
           runClass: request.runClass,
-          ...(confirmedNames === undefined ? {} : { confirmedNames }),
+          ...(confirmedCalls === undefined ? {} : { confirmedCalls }),
           callId,
           signal: hold.signal,
           logger,

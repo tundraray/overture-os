@@ -126,8 +126,8 @@ describe('the child reports of a step', () => {
   });
 });
 
-// Catches: the end of a background script told as an agent's report, told twice, or not tied to its call.
-describe("the end of a background script is one notice with the script's call", () => {
+// Catches: the end of a background script told as an agent's report or told twice.
+describe('the end of a background script is one notice', () => {
   const SCRIPT = '00000000-0000-4000-8000-000000000004';
   const deps = {
     sessions: { getMany: async () => new Map() },
@@ -184,10 +184,7 @@ describe("the end of a background script is one notice with the script's call", 
     );
 
     expect(entries).toEqual([
-      {
-        kind: 'notice',
-        content: { text: expect.any(String), scriptCallId: 'call-7' },
-      },
+      { kind: 'notice', content: { text: expect.any(String) } },
     ]);
     const [notice] = entries;
     const text = notice?.kind === 'notice' ? notice.content.text : '';

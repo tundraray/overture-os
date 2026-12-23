@@ -19,7 +19,7 @@ import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
 import type { McpSessionTool, ToolRegistry } from '../tool-registry';
 import type { ToolRunner } from '../tool-runner';
 import { BackgroundRuns } from './background-runs';
-import { confirmedNamesOf, outcomeOfRun, RunCodeTool } from './run-code';
+import { confirmedCallsOf, outcomeOfRun, RunCodeTool } from './run-code';
 import { runTexts } from './run-texts';
 
 const TEXTS = runTexts({
@@ -109,10 +109,10 @@ describe("a run outcome becomes the model's outcome", () => {
 });
 
 // DC-16, KD-10: a confirmed write run calls only the tools of the decided request's list.
-describe('a confirmed write run takes its tool names only from the decided request', () => {
+describe('a confirmed write run takes its tools only from the decided request', () => {
   it.each([
     [
-      'the names of a list by the schema',
+      'the entries of a list by the schema',
       {
         canCall: [
           { name: 'mcp__backoffice__create_incident_note', changes: true },
@@ -121,13 +121,13 @@ describe('a confirmed write run takes its tool names only from the decided reque
       },
       {
         ok: true,
-        names: [
-          'mcp__backoffice__create_incident_note',
-          'mcp__logs__search_logs',
+        canCall: [
+          { name: 'mcp__backoffice__create_incident_note', changes: true },
+          { name: 'mcp__logs__search_logs', changes: false },
         ],
       },
     ],
-    ['no names from an empty list', { canCall: [] }, { ok: true, names: [] }],
+    ['no tools from an empty list', { canCall: [] }, { ok: true, canCall: [] }],
     [
       'an error when the request has no content',
       undefined,
@@ -145,7 +145,7 @@ describe('a confirmed write run takes its tool names only from the decided reque
       },
     ],
   ] as const)('gives %s', (_case, confirmed, expected) => {
-    expect(confirmedNamesOf(confirmed)).toEqual(expected);
+    expect(confirmedCallsOf(confirmed)).toEqual(expected);
   });
 });
 
@@ -524,6 +524,48 @@ it('a script finds only the tools its owner has now, and a search is not a call'
     },
   ]);
   expect(run.calls).toEqual([1]);
+});
+
+// Catches: a script whose searches hold the event loop of the whole API process.
+describe('the searches of a script are bounded', () => {
+  it.each([
+    [
+      'a query over the length',
+      1,
+      'x'.repeat(501),
+      {
+        kind: 'error',
+        error: {
+          outcome: 'refused',
+          reason: 'invalid_arguments',
+          text: 'the query is longer than 500 characters',
+        },
+      },
+    ],
+    [
+      'a search over the count',
+      51,
+      'logs',
+      { kind: 'finish', reason: 'call_limit' },
+    ],
+  ])('%s', async (_, searches, query, expected) => {
+    let last: unknown;
+    const run = scriptRun(
+      { ...SCRIPT, outputFields: null },
+      async (request) => {
+        for (let id = 1; id <= searches; id += 1)
+          last = await request.onRequest(
+            { op: 'search', id, query },
+            new AbortController().signal,
+          );
+        return returned('1');
+      },
+    );
+
+    await run.call(INPUT);
+
+    expect(last).toEqual(expected);
+  });
 });
 
 // Catches: a script started without a stored intent, which the next step would start a second time.

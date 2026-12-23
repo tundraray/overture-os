@@ -97,7 +97,10 @@ function hasRunInFlight(view: ConversationView): boolean {
 function hasScriptEnded(view: ConversationView): boolean {
   return view.entries.some(
     (entry) =>
-      entry.kind === 'notice' && entry.content.scriptCallId !== undefined,
+      entry.kind === 'notice' &&
+      entry.content.text.startsWith(
+        'A script of yours that ran in the background',
+      ),
   );
 }
 

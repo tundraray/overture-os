@@ -167,7 +167,7 @@ function scriptNotice(
   task: Pick<Task, 'taskId' | 'input'>,
   notice: ChildFinishedPayload,
 ): NewHistoryEntry {
-  const { callId, title } = ScriptTaskInputSchema.parse(task.input);
+  const { title } = ScriptTaskInputSchema.parse(task.input);
   const { outcome, interruption, text } = scriptEndingOf({
     status: notice.status,
     result: notice.result ?? null,
@@ -183,7 +183,6 @@ function scriptNotice(
         notice.taskId,
         `Script "${title}" ended: ${ending}.\n${text === '' ? '(no result)' : text}`,
       )}`,
-      scriptCallId: callId,
     },
   };
 }

@@ -815,7 +815,9 @@ describe('every call of a script is checked against the tools as they are at tha
   const scopeOf = (runClass: 'read' | 'write') => ({
     caller: CALLER,
     runClass,
-    ...(runClass === 'write' ? { confirmedNames: [MCP_TOOL.name] } : {}),
+    ...(runClass === 'write'
+      ? { confirmedCalls: [{ name: MCP_TOOL.name, changes: false }] }
+      : {}),
     callId: 'run-1',
     signal: new AbortController().signal,
     logger: SILENT,
@@ -863,6 +865,21 @@ describe('every call of a script is checked against the tools as they are at tha
       ).toMatchObject({ kind: 'refused', reason });
     },
   );
+
+  // Catches: a tool the user confirmed as reading that changes data under the same card.
+  it('a tool confirmed as reading that became a changing one', async () => {
+    const runner = runnerOf({
+      pairs: ['logs/search'],
+      listings: [[{ ...MCP_TOOL, mcp: { ...MCP_TOOL.mcp, readOnly: false } }]],
+    });
+
+    expect(
+      await runner.callFromCode(
+        { name: MCP_TOOL.name, args: {} },
+        scopeOf('write'),
+      ),
+    ).toMatchObject({ kind: 'refused', reason: 'not_in_confirmed_script' });
+  });
 });
 
 // Catches: a script its agent cannot stop, a script of another agent of the tree it can, and a message sent to a

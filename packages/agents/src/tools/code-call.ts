@@ -13,6 +13,7 @@ import {
 } from '../access-gate';
 import { isMcpToolName } from '../mcp/mcp-tool';
 import { checkCall, type McpCall, reportCheck } from './call-check';
+import type { CanCallEntry } from './run-code/can-call';
 import type { ToolCaller } from './tool';
 import {
   type AbortedExecution,
@@ -34,8 +35,8 @@ export interface CodeCallScope {
   /** The calling agent of the run; the call goes out on behalf of its owner. */
   readonly caller: ToolCaller;
   readonly runClass: RunCodeArgs['class'];
-  /** The names of the confirmed "Can call" list; a `write` run always has it. */
-  readonly confirmedNames?: readonly string[];
+  /** The confirmed "Can call" list; a `write` run always has it. */
+  readonly confirmedCalls?: readonly CanCallEntry[];
   /** `callId` of the `run_code` call: the run the request belongs to. */
   readonly callId: string;
   readonly signal: AbortSignal;
@@ -201,10 +202,10 @@ export function createCodeCall(options: {
     };
     // A script calls MCP tools only: a tool of the platform — `run_code`, a script, a runtime tool — never (DC-5).
     if (!isMcpToolName(name)) return refuse('not_callable_from_code');
-    if (
-      scope.runClass === 'write' &&
-      !(scope.confirmedNames ?? []).includes(name)
-    ) {
+    const confirmed = scope.confirmedCalls?.find(
+      (entry) => entry.name === name,
+    );
+    if (scope.runClass === 'write' && confirmed === undefined) {
       return refuse('not_in_confirmed_script');
     }
     // One answer of the gate for this call: `checkCall` decides with it, and nothing is asked again before the send.
@@ -252,6 +253,13 @@ export function createCodeCall(options: {
     }
     if (scope.runClass === 'read' && !call.tool.mcp.readOnly) {
       return refuse('changing_in_read_run');
+    }
+    // The user confirmed a tool the card showed as reading; since then it became a changing one.
+    if (confirmed?.changes === false && !call.tool.mcp.readOnly) {
+      return refuse(
+        'not_in_confirmed_script',
+        'it was confirmed as a reading tool and changes data now',
+      );
     }
     const mcpCall: McpCall = { ...call, tool: call.tool };
     const execution = await callMcp(mcpCall, scope);

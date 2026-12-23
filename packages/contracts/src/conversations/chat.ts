@@ -841,8 +841,6 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
        * the trainer found nothing to improve; absent for other notices.
        */
       trainingRound: TrainingRoundSchema.nullable().optional(),
-      /** The call whose background script ended, when the notice tells its outcome; absent for other notices. */
-      scriptCallId: z.string().min(1).optional(),
     }),
   ),
   entry(
