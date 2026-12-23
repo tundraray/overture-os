@@ -352,6 +352,7 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
           {
             agentId: call.caller.agentId,
             ownerId: call.caller.ownerId,
+            rootId: call.caller.rootId,
             description: scope.description,
             callId: call.callId,
             server,

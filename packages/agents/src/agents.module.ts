@@ -31,6 +31,7 @@ import { AppFunctions } from './apps/app-functions';
 import { McpClient } from './mcp/mcp-client';
 import { McpElicitations } from './mcp/mcp-elicitations';
 import { McpRegistry } from './mcp/mcp-registry';
+import { MidStepQuestions } from './mcp/mid-step-questions';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
 import { ControlOperations } from './operations/control-operations';
@@ -163,6 +164,7 @@ export class AgentsModule {
         // The data of the blocks of every model and compaction call (step-prompt-block.md).
         PromptBlocks,
         McpClient,
+        MidStepQuestions,
         McpElicitations,
         ConnectRequests,
         ToolRunner,
