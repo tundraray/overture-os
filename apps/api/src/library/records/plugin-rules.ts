@@ -2,8 +2,8 @@ import type { PluginContent, RecordKind } from '@overture-os/contracts';
 import type { LibraryActor } from '../library.types';
 
 /**
- * Who leads a plugin, which records are whose, what a release holds and where a rollback goes (plugins
- * design-plugins.md, KD-2, KD-4, KD-7): pure rules over rows already read.
+ * Who leads a plugin, which records are whose, what a release holds and where the rollback of a plugin or an app
+ * goes: pure rules over rows already read.
  */
 
 interface OwnedRecord {
@@ -108,7 +108,7 @@ export function decideRelease(input: {
   };
 }
 
-/** The version a rollback activates (KD-4): the highest number below the active one; `undefined` — the first is active. */
+/** The version a rollback activates: the highest number below the active one; `undefined` — the first is active. */
 export function rollbackTarget<T extends { readonly number: number }>(
   versions: readonly T[],
   activeNumber: number,

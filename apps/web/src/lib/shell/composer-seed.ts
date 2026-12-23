@@ -121,6 +121,8 @@ export type ComposerSeedState = {
   pills: ReadonlyMap<SeedTarget, readonly Pill[]>;
   /** Template text not yet taken by the target's composer. */
   texts: ReadonlyMap<SeedTarget, string>;
+  /** Text waiting for the target's field to put it after what is there. */
+  appended: ReadonlyMap<SeedTarget, string>;
   /** The model and level chosen before the first message (turn-context KD-1); it goes with that message. */
   choices: ReadonlyMap<SeedTarget, ModelChoice>;
   /** Targets whose next message goes in plan mode, «Agree on steps first» (turn-context KD-2). */
@@ -140,13 +142,17 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   put: (target: SeedTarget, seed: Seed) => void;
   /** The template text of `target`, once; `null` when there is none or it was already taken. */
   takeText: (target: SeedTarget) => string | null;
+  /** The text waits to go after the draft of the target's field, and after a text already waiting; nothing else changes. */
+  append: (target: SeedTarget, text: string) => void;
+  /** The text waiting to go after the target's draft, once; `null` when there is none. */
+  takeAppended: (target: SeedTarget) => string | null;
   /** The chip goes: its «✕», Backspace in the empty field, or a send took it; a chip put again since then is new and stays. */
   removeChip: (target: SeedTarget, chip: SeedChip) => void;
   /** The target's model choice becomes `choice`; `null` drops it once the first message is accepted. */
   choose: (target: SeedTarget, choice: ModelChoice | null) => void;
   /** Turns plan mode of the target's next message on or off; an accepted send turns it off (AC-09.1). */
   setPlan: (target: SeedTarget, on: boolean) => void;
-  /** The conversation `from` is gone: its chips, pills, untaken text, plan mode and files go to `to` (Flow 3, turn-context Flow 2). */
+  /** The conversation `from` is gone: its chips, pills, untaken texts, plan mode and files go to `to` (Flow 3, turn-context Flow 2). */
   move: (from: SeedTarget, to: SeedTarget) => void;
   /** Puts files after the target's own: new tiles, or the tiles of a message that did not go; a tile already there stays once. */
   addFiles: (target: SeedTarget, files: readonly ComposerFile[]) => void;
@@ -189,6 +195,10 @@ type Seed = {
   text?: string;
   quote?: FieldQuote;
 };
+
+/** `added` after `text` with an empty line between them; alone when there is no text. */
+export const afterText = (text: string | undefined, added: string): string =>
+  text === undefined || text === '' ? added : `${text}\n\n${added}`;
 
 function without<V>(
   map: ReadonlyMap<SeedTarget, V>,
@@ -319,6 +329,7 @@ export function createComposerSeed({
     chips: new Map(),
     pills: new Map(),
     texts: new Map(),
+    appended: new Map(),
     choices: new Map(),
     plans: new Set(),
     files: new Map(),
@@ -396,6 +407,23 @@ export function createComposerSeed({
       set({ texts: without(texts, target) });
       return text;
     },
+    append: (target: SeedTarget, text: string): void => {
+      const { appended } = get();
+      set({
+        appended: withEntry(
+          appended,
+          target,
+          afterText(appended.get(target), text),
+        ),
+      });
+    },
+    takeAppended: (target: SeedTarget): string | null => {
+      const { appended } = get();
+      const text = appended.get(target);
+      if (text === undefined) return null;
+      set({ appended: without(appended, target) });
+      return text;
+    },
     removeChip: (target: SeedTarget, chip: SeedChip): void => {
       const { chips } = get();
       const rest = (chips.get(target) ?? []).filter((other) => other !== chip);
@@ -415,7 +443,9 @@ export function createComposerSeed({
       set({ plans: next });
     },
     move: (from: SeedTarget, to: SeedTarget): void => {
-      const { typed, quotes, chips, pills, texts, plans, files } = get();
+      const { typed, quotes, chips, pills, texts, appended, plans, files } =
+        get();
+      const moved = appended.get(from);
       const plan = plans.has(from) || plans.has(to);
       const nextPlans = new Set(plans);
       nextPlans.delete(from);
@@ -451,6 +481,13 @@ export function createComposerSeed({
           without(texts, from),
           to,
           texts.get(from) ?? texts.get(to),
+        ),
+        appended: withEntry(
+          without(appended, from),
+          to,
+          moved === undefined
+            ? appended.get(to)
+            : afterText(appended.get(to), moved),
         ),
         plans: nextPlans,
         files: withEntry(

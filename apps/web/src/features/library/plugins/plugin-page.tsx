@@ -61,6 +61,7 @@ import { DeleteRecordDialog } from '../delete-record-dialog';
 import { RecipientNoteView } from '../definition-view';
 import { AddToPluginDialog, TextInput, droppedNames } from './plugin-dialogs';
 import { RECORD_KIND_ICON, RecordLabel } from '../record-label';
+import { RollbackRecordDialog } from '../rollback-record-dialog';
 import { useHeldRecord } from '../use-held-record';
 import { AudienceButton } from '../share-dialog';
 
@@ -411,25 +412,6 @@ function LeadPlugin({
     }
   }
 
-  async function rollback(): Promise<void> {
-    try {
-      const result = await recordAction(
-        {
-          recordId: plugin.id,
-          kind: 'plugin',
-          action: 'rollback',
-          version: plugin.version,
-        },
-        () => libraryApi.rollback(plugin.id, plugin.version),
-      );
-      setFocusVersion(result.version);
-      toast.success(tPage('rolledBack', { version: result.version }));
-      void libraryIndex.refresh();
-    } finally {
-      reload();
-    }
-  }
-
   const onAdded = (result: CopyResult): void => {
     setAdded({
       id: result.record.id,
@@ -525,24 +507,14 @@ function LeadPlugin({
         )}
       </section>
       {rollbackTo !== null && (
-        <ConfirmDialog
+        <RollbackRecordDialog
+          record={plugin}
+          toVersion={rollbackTo}
+          body={tPage('rollbackBody', { version: rollbackTo })}
           open={rollingBack}
           onOpenChange={setRollingBack}
-          title={tPage('rollbackTitle', {
-            name: heldName,
-            version: rollbackTo,
-          })}
-          body={tPage('rollbackBody', { version: rollbackTo })}
-          confirmLabel={tPage('rollbackConfirm')}
-          confirmVariant="default"
-          onConfirm={rollback}
-          // `recordAction` has logged the refusal.
-          refusalText={(cause) =>
-            describeLibraryError(tErrors, cause, {
-              where: 'plugin_release',
-              admin: !plugin.mine,
-            }).text
-          }
+          onRolledBack={setFocusVersion}
+          onSettled={reload}
         />
       )}
       <Composition

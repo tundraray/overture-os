@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
@@ -14,6 +14,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { MenuTrigger } from '@/features/library/library-row';
 import { RecordLabelRest } from '@/features/library/record-label';
+import { RollbackRecordDialog } from '@/features/library/rollback-record-dialog';
+import { useAppendInNewChat } from '@/features/library/use-in-chat';
 import {
   AudienceTrigger,
   audienceButtonText,
@@ -67,6 +69,7 @@ function AppPageView({
   const t = useTranslations('apps');
   const recordId = record.id;
   const { newChatWith } = useShellActions();
+  const toField = useAppendInNewChat();
   // The page has no conversation: a button opens a new one with its message and the app's tab selected.
   const toChat = useMemo(
     () => (text: string) =>
@@ -94,6 +97,7 @@ function AppPageView({
           record={record}
           onUnavailable={onUnavailable}
           toChat={toChat}
+          toField={toField}
         />
       </section>
     </PageContainer>
@@ -101,8 +105,9 @@ function AppPageView({
 }
 
 /**
- * The owner's header: "Who can see it: …" and "Refine in chat", then «⋯» with "Delete". Below 768 px the first two
- * move into «⋯».
+ * The owner's header: "Who can see it: …" and "Refine in chat", then «⋯» with "Roll back to version {N}" and
+ * "Delete". Below 768 px the first two move into «⋯». Versions have no gaps, so the previous one is the number below;
+ * version 1 has none.
  */
 function OwnerActions({
   record,
@@ -111,10 +116,16 @@ function OwnerActions({
   record: AppRecord;
   onShared: () => void;
 }) {
+  const t = useTranslations('apps');
   const tLibrary = useTranslations('library');
   const locale = useLocale();
   const actions = useAppOwnerActions({ record, onShared, leaveToList: true });
   const refine = tLibrary('editor.header.refine');
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const [rollingBack, setRollingBack] = useState(false);
+  const previous = record.version > 1 ? record.version - 1 : null;
+  // The dialog leaves with the last version to return to and does not come back with the next edit.
+  if (previous === null && rollingBack) setRollingBack(false);
   return (
     <div className="flex min-w-0 items-center gap-2">
       <div className="hidden min-w-0 items-center gap-2 md:flex">
@@ -124,7 +135,7 @@ function OwnerActions({
         </Button>
       </div>
       <DropdownMenu>
-        <MenuTrigger name={record.name} />
+        <MenuTrigger ref={menuRef} name={record.name} />
         <DropdownMenuContent align="end" className="w-auto min-w-45">
           <DropdownMenuItem className="md:hidden" onClick={actions.share}>
             {audienceButtonText(tLibrary, record.audience, locale)}
@@ -132,6 +143,11 @@ function OwnerActions({
           <DropdownMenuItem className="md:hidden" onClick={actions.refine}>
             {refine}
           </DropdownMenuItem>
+          {previous !== null && (
+            <DropdownMenuItem onClick={() => setRollingBack(true)}>
+              {tLibrary('pluginPage.rollback', { version: previous })}
+            </DropdownMenuItem>
+          )}
           {actions.remove !== null && (
             <DropdownMenuItem variant="destructive" onClick={actions.remove}>
               {tLibrary('row.delete')}
@@ -140,6 +156,16 @@ function OwnerActions({
         </DropdownMenuContent>
       </DropdownMenu>
       {actions.dialogs}
+      {previous !== null && (
+        <RollbackRecordDialog
+          record={record}
+          toVersion={previous}
+          body={t('rollbackBody', { version: previous })}
+          open={rollingBack}
+          onOpenChange={setRollingBack}
+          returnFocus={menuRef}
+        />
+      )}
     </div>
   );
 }

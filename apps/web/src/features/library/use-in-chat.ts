@@ -32,22 +32,46 @@ export type InChatSeed = {
 };
 
 /**
- * "Use in chat" and every other way into a conversation with a seed (design-web.md, KD-5): the chip
- * or template goes to `composerSeed` for the target — a conversation by id, a new one by default — then the
- * shell goes to that conversation and the focus to its message field. Nothing is sent: the run starts with
- * the user's message.
+ * Goes to a conversation, asking about unsaved changes first: `put` leaves in `composerSeed` what its field takes, then
+ * the shell opens it with the focus in the message field.
  */
-export function useInChat(): (seed: InChatSeed, target?: SeedTarget) => void {
-  const { composerSeed } = useShellServices();
+function useGoToField(): (target: SeedTarget, put: () => void) => void {
   const router = useRouter();
   const leaveThenGo = useLeaveThenGo();
   return useCallback(
-    (seed: InChatSeed, target: SeedTarget = NEW_THREAD_TARGET) =>
+    (target: SeedTarget, put: () => void) =>
       leaveThenGo(() => {
-        composerSeed.put(target, seed);
+        put();
         router.push(target === NEW_THREAD_TARGET ? '/' : threadPath(target));
         focusShellTarget('composer');
       }),
-    [composerSeed, router, leaveThenGo],
+    [router, leaveThenGo],
+  );
+}
+
+/**
+ * "Use in chat" and every other way into a conversation with a seed: the chip or template goes to `composerSeed` for
+ * the target — a conversation by id, a new one by default. Nothing is sent: the run starts with the user's message.
+ */
+export function useInChat(): (seed: InChatSeed, target?: SeedTarget) => void {
+  const { composerSeed } = useShellServices();
+  const goToField = useGoToField();
+  return useCallback(
+    (seed: InChatSeed, target: SeedTarget = NEW_THREAD_TARGET) =>
+      goToField(target, () => composerSeed.put(target, seed)),
+    [composerSeed, goToField],
+  );
+}
+
+/** Puts a text after the draft of a new conversation's field and goes there; nothing is sent. */
+export function useAppendInNewChat(): (text: string) => void {
+  const { composerSeed } = useShellServices();
+  const goToField = useGoToField();
+  return useCallback(
+    (text: string) =>
+      goToField(NEW_THREAD_TARGET, () =>
+        composerSeed.append(NEW_THREAD_TARGET, text),
+      ),
+    [composerSeed, goToField],
   );
 }

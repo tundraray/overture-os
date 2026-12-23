@@ -1,25 +1,29 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { CallOutcome } from './call-outcome';
 
+/** A call of the program that started, and its outcome once it ends. */
+export type StartedCall = {
+  name: string;
+  outcome: Promise<CallOutcome>;
+  /** Before the call ends: its outcome is a control's own, and blocks reading the same call do not get it. */
+  claim: () => void;
+};
+
 /**
  * How the calls of one open app ended. The renderer gives a block only a query's error text, so the block reads the
- * outcome here, by the call's name and arguments; a control reads the outcomes of the writes its action made.
+ * outcome here, by the call's name and arguments; a control waits for the outcome of the call its step started.
  */
 export type CallLogState = {
-  /** The outcome of the last call with each name and arguments, by `callKey`. */
+  /** The outcome of the last call with each name and arguments that no control claimed, by `callKey`. */
   outcomes: Readonly<Record<string, CallOutcome>>;
-  /** The outcomes of the store writes, in the order they ended. */
-  writes: readonly CallOutcome[];
+  /** The last call started; `null` before the first one. */
+  lastCall: StartedCall | null;
   /** A call was answered that the app is not visible to the viewer. */
   unavailable: boolean;
   /** A call was answered that the viewer has not consented to the app's version. */
   consentRequired: boolean;
-  record: (call: {
-    name: string;
-    args: unknown;
-    write: boolean;
-    outcome: CallOutcome;
-  }) => void;
+  /** A call starts; the returned function takes its outcome when it ends. */
+  start: (name: string, args: unknown) => (outcome: CallOutcome) => void;
 };
 
 export type CallLog = StoreApi<CallLogState>;
@@ -31,16 +35,27 @@ export const callKey = (name: string, args: unknown): string =>
 export function createCallLog(): CallLog {
   return createStore<CallLogState>()((set) => ({
     outcomes: {},
-    writes: [],
+    lastCall: null,
     unavailable: false,
     consentRequired: false,
-    record: ({ name, args, write, outcome }) =>
-      set((state) => ({
-        outcomes: { ...state.outcomes, [callKey(name, args)]: outcome },
-        writes: write ? [...state.writes, outcome] : state.writes,
-        unavailable: state.unavailable || outcome.kind === 'unavailable',
-        consentRequired:
-          state.consentRequired || outcome.kind === 'consent_required',
-      })),
+    start: (name, args) => {
+      const ended = Promise.withResolvers<CallOutcome>();
+      let claimed = false;
+      const claim = () => {
+        claimed = true;
+      };
+      set({ lastCall: { name, outcome: ended.promise, claim } });
+      return (outcome) => {
+        set((state) => ({
+          outcomes: claimed
+            ? state.outcomes
+            : { ...state.outcomes, [callKey(name, args)]: outcome },
+          unavailable: state.unavailable || outcome.kind === 'unavailable',
+          consentRequired:
+            state.consentRequired || outcome.kind === 'consent_required',
+        }));
+        ended.resolve(outcome);
+      };
+    },
   }));
 }

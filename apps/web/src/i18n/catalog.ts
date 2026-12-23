@@ -67,6 +67,7 @@ export type Messages = typeof en;
  * `useTranslations(namespace)`.
  */
 export type AgentsTranslator = ReturnType<typeof useTranslations<'agents'>>;
+export type AppsTranslator = ReturnType<typeof useTranslations<'apps'>>;
 export type ChatTranslator = ReturnType<typeof useTranslations<'chat'>>;
 export type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
 export type FormatsTranslator = ReturnType<typeof useTranslations<'formats'>>;

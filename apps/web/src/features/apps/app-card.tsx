@@ -42,12 +42,13 @@ export type AppCardView = {
 
 /**
  * The card's state from its build group and the app's row in `libraryIndex`: `live`
- * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card shows the
- * newer of its own version and the list's, so it shows its success before the list catches up.
+ * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card shows its
+ * own version until the list catches up with it (`caughtUp`), then the list's, which is lower after a rollback.
  */
 export function appCardView(
   { appId, stage, saved }: AppBuildData,
   live: RecordSummary | null | undefined,
+  caughtUp: boolean,
 ): AppCardView {
   if (appId !== null && live === null)
     return { state: 'gone', line: { key: 'unavailable' } };
@@ -61,7 +62,7 @@ export function appCardView(
         state: 'default',
         line: {
           key: saved?.edited === true ? 'changed' : 'saved',
-          version: Math.max(saved?.version ?? 0, live?.version ?? 0),
+          version: caughtUp ? openVersion : (saved?.version ?? openVersion),
         },
       };
     case 'not_saved':
@@ -84,9 +85,34 @@ export function appCardView(
 }
 
 /**
+ * Whether the library list has been read after the success that saved version `saved`: it held that version or a newer
+ * one, or the one more read asked for here has brought a lower one. A failed read leaves the list behind.
+ */
+function useListCaughtUp(
+  saved: number | null,
+  listed: number | undefined,
+): boolean {
+  const { libraryIndex } = useShellServices();
+  const [readFor, setReadFor] = useState<number | null>(null);
+  if (saved !== null && readFor !== saved && (listed ?? 0) >= saved)
+    setReadFor(saved);
+  const behind =
+    listed !== undefined &&
+    saved !== null &&
+    readFor !== saved &&
+    listed < saved;
+  useEffect(() => {
+    if (!behind) return;
+    void libraryIndex.refresh().then(() => {
+      if (libraryIndex.getState().status !== 'error') setReadFor(saved);
+    });
+  }, [behind, saved, libraryIndex]);
+  return saved !== null && readFor === saved;
+}
+
+/**
  * The app card of a build group: the app's name and the group's line.
- * «Открыть» opens the app's tab in its current version and exists once the app has an id. A success newer than the
- * library list asks the list to be read again.
+ * «Открыть» opens the app's tab in its current version and exists once the app has an id.
  */
 export function AppCard({
   data,
@@ -96,15 +122,9 @@ export function AppCard({
   onOpen: OpenCard;
 }) {
   const t = useTranslations('apps.card');
-  const { libraryIndex } = useShellServices();
   const live = useLiveRecord(data.appId);
-  const behind =
-    live != null && data.saved !== null && live.version < data.saved.version;
-  useEffect(() => {
-    if (behind) void libraryIndex.refresh();
-  }, [behind, libraryIndex]);
-
-  const { state, line } = appCardView(data, live);
+  const caughtUp = useListCaughtUp(data.saved?.version ?? null, live?.version);
+  const { state, line } = appCardView(data, live, caughtUp);
   const name = data.name ?? live?.name ?? t('unnamed');
   return (
     <CompactCard

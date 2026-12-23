@@ -11,8 +11,8 @@ import {
 import { logger } from '@/lib/logger';
 
 /**
- * Every change of a record the web makes (design-web.md, logging); `release`, `rollback`, `restore` and `enable`
- * are a plugin's (plugins design-web.md).
+ * Every change of a record the web makes; `release`, `restore` and `enable` are a plugin's, `rollback` is a plugin's
+ * or an app's.
  */
 export type RecordChange =
   | 'create'

@@ -1,5 +1,5 @@
 import type { ASTNode } from '@openuidev/lang-core';
-import { isMcpToolName } from '@overture-os/agents';
+import { mcpToolNameParts } from '@overture-os/agents';
 import {
   APP_ROOT_COMPONENT,
   AppStoreOperationSchema,
@@ -71,6 +71,6 @@ function callable(name: string, functionNames: ReadonlySet<string>): boolean {
   return (
     AppStoreOperationSchema.safeParse(name).success ||
     functionNames.has(name) ||
-    isMcpToolName(name)
+    mcpToolNameParts(name) !== null
   );
 }

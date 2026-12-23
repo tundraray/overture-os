@@ -66,7 +66,7 @@ export type LibraryErrorWhere =
   | 'test_run'
   /** The "New plugin" dialog (plugins NP-01). */
   | 'new_plugin'
-  /** The plugin page's base form and release block (plugins PL-02). */
+  /** The plugin page's base form and release block, and the rollback dialog of a plugin or an app. */
   | 'plugin_release'
   /** The "Add to plugin" dialog (plugins AP-01). */
   | 'add_to_plugin';

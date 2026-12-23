@@ -28,14 +28,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { cn } from '@/lib/utils';
+import { FixFailureButton } from './app-fix';
 import { useAppScreen } from './app-screen-context';
 import { callKey } from './call-log';
 import {
   blockState,
   type BlockState,
-  type CallFailure,
-  type FailureCause,
+  type PlacedFailure,
 } from './call-outcome';
+import { failureReason } from './failure-reason';
 
 /** Whether a block stands inside a titled group, where its state line has no frame of its own. */
 export const InGroupContext = createContext(false);
@@ -61,12 +62,15 @@ function useBlockState(
     sources === null || id === undefined ? undefined : sources.components[id];
   const queries = (component?.queries ?? []).map((name) => {
     const query = sources?.queries[name];
+    const call = query?.toolName;
+    const outcome =
+      call === undefined ? undefined : outcomes[callKey(call, query?.args)];
     return {
       loading: query?.loading ?? false,
       outcome:
-        query?.toolName === undefined
+        call === undefined || outcome === undefined
           ? undefined
-          : outcomes[callKey(query.toolName, query.args)],
+          : { ...outcome, statement: name, call },
       interval:
         program?.queryStatements.find((s) => s.statementId === name)
           ?.refreshAST != null,
@@ -128,53 +132,23 @@ function BlockSkeleton({
   }
 }
 
-const CAUSE_KEY = {
-  function_not_found: 'functionNotFound',
-  function_failed: 'functionFailed',
-  server_down: 'serverDown',
-  server_account: 'serverAccount',
-  invalid_call: 'invalidCall',
-  record_gone: 'recordGone',
-  network: 'network',
-  other: 'other',
-} as const satisfies Record<FailureCause, string>;
-
-/** The reason of a failed call in words: the tool's or the function's own text, or the catalogue's. */
-export function useFailureReason(): (failure: CallFailure) => string {
-  const t = useTranslations('apps.block');
-  return (failure) => {
-    switch (failure.kind) {
-      case 'refused':
-        return failure.reason === 'no_access'
-          ? t('noAccess', { tool: failure.tool })
-          : t('readOnly');
-      case 'limit':
-        return failure.reason === 'timeout'
-          ? t('timeout', { seconds: failure.timeoutSeconds })
-          : t('memory');
-      case 'error':
-        return 'text' in failure.reason
-          ? failure.reason.text
-          : t(`cause.${CAUSE_KEY[failure.reason.cause]}`);
-    }
-  };
-}
-
 /** A reason longer than this may not fit two lines: «Details» opens it whole. */
 const LONG_REASON = 160;
 
-/** The line of a block's state in place of its data: its icon, its text and its note. */
+/** The line of a block's state in place of its data: its icon, its text, its note and what can be done about it. */
 function StateLine({
   Icon,
   danger = false,
   text,
   note,
+  failure,
   onRetry,
 }: {
   Icon: LucideIcon;
   danger?: boolean;
   text: string;
   note?: string;
+  failure?: PlacedFailure;
   onRetry?: () => void;
 }) {
   const t = useTranslations('apps.block');
@@ -209,17 +183,14 @@ function StateLine({
           )}
         </div>
       )}
-      {onRetry !== undefined && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-2 ml-6 self-start"
-          onClick={onRetry}
-        >
-          {t('retry')}
-        </Button>
-      )}
+      <div className="mt-2 ml-6 flex flex-wrap gap-2 empty:hidden">
+        {onRetry !== undefined && (
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            {t('retry')}
+          </Button>
+        )}
+        {failure !== undefined && <FixFailureButton failure={failure} />}
+      </div>
     </div>
   );
 }
@@ -232,28 +203,29 @@ function StateView({
   state: Exclude<BlockState, { kind: 'loading' | 'data' }>;
   onRetry: () => void;
 }) {
-  const t = useTranslations('apps.block');
-  const reasonOf = useFailureReason();
+  const t = useTranslations('apps');
   switch (state.kind) {
     case 'empty':
-      return <StateLine Icon={InboxIcon} text={t('noData')} />;
+      return <StateLine Icon={InboxIcon} text={t('block.noData')} />;
     case 'refused':
       return (
         <StateLine
           Icon={LockIcon}
-          text={reasonOf(state)}
+          text={failureReason(t, state)}
           note={
             state.reason === 'no_access'
-              ? t('noAccessNote')
-              : t('readOnlyNote', { tool: state.tool })
+              ? t('block.noAccessNote')
+              : t('block.readOnlyNote', { tool: state.tool })
           }
+          failure={state}
         />
       );
     case 'limit':
       return (
         <StateLine
           Icon={TimerOffIcon}
-          text={reasonOf(state)}
+          text={failureReason(t, state)}
+          failure={state}
           onRetry={onRetry}
         />
       );
@@ -262,8 +234,9 @@ function StateView({
         <StateLine
           Icon={CircleXIcon}
           danger
-          text={t('failed')}
-          note={reasonOf(state)}
+          text={t('block.failed')}
+          note={failureReason(t, state)}
+          failure={state}
           onRetry={onRetry}
         />
       );
@@ -294,16 +267,15 @@ export function Block({
   const { client } = useAppScreen();
   const { retry } = useRendererQuery();
   const { announcer } = useShellServices();
-  const reasonOf = useFailureReason();
-  const t = useTranslations('apps.block');
+  const t = useTranslations('apps');
   const retrying = useRef(false);
 
   const settledText =
     state.kind === 'loading' || state.kind === 'data'
       ? null
       : state.kind === 'empty'
-        ? t('noData')
-        : reasonOf(state);
+        ? t('block.noData')
+        : failureReason(t, state);
   useEffect(() => {
     if (!retrying.current || state.kind === 'loading') return;
     retrying.current = false;

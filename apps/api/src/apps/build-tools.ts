@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   AppFunctions,
+  appToolData,
   type AppStoreScope,
+  McpApps,
   ToolRegistry,
   type InCommitAgentTool,
   type ToolCaller,
@@ -33,11 +35,18 @@ import {
 } from './app-build-rules';
 import {
   changedTrialCalls,
+  FIX_SAVED_APP,
+  functionOutcome,
+  hasAppError,
+  INVALID_ARGUMENTS,
+  isPlainObject,
+  resendEdit,
+  toolsFailed,
   trialCalls,
-  trialOutcomeOf,
   trialReport,
   type TrialCall,
   type TrialOutcome,
+  type TrialResult,
 } from './app-trial';
 
 /** How a program is written: the rules both build tools give the model above the component set. */
@@ -53,7 +62,8 @@ const PROGRAM_RULES = [
   '- Store: `store_list` {collection, where?, orderBy?, order?: "asc"|"desc"}, `store_create` {collection, data}, `store_update` {collection, id, data}, `store_delete` {collection, id}. A record has `id`, `createdAt`, `updatedAt` and its data fields; a collection appears with its first record and is shared by everyone who opens the app.',
   '- Actions of a button: `@Run(queryOrMutation)`, `@Set($name, value)`, `@Reset($name)`, `@ToAssistant("message")`; several steps go in `Action([...])`.',
   '- Built-ins: @Count, @Sum, @Avg, @Min, @Max, @Round(n, digits), @First, @Last, @Filter(list, "field", "==", value), @Sort(list, "field", "desc"), @Each(list, "item", Component(item.field)) with the component inline.',
-  '- Saving runs each new or changed function a Query calls once, with the initial values of the variables, and shows you what it returned.',
+  '- Saving runs once each new or changed Query of a function or an MCP tool, with the initial values of the variables, and shows you what it returned: choose initial values the call works with.',
+  '- Only read tools work in an app: a tool that changes something is refused, in a Query, a Mutation and a function alike.',
   "- A function is a short JavaScript script run in a sandbox without network or files: the body of an async function that returns a JSON value. It sees only the global `input` (the arguments of the call) and `await callTool(name, args)` for store operations and MCP tools. Use one to join or count data the program cannot. Read the fields of a tool's answer directly (`r.data.issues`), never through fallbacks such as `(r && r.x) || []`: a wrong guess of the answer's shape must fail, not return empty data.",
   'A refusal invalid_arguments names each problem by its statement: fix those statements and call again.',
 ];
@@ -75,6 +85,7 @@ const COMPONENTS = [
 const CREATE_DESCRIPTION = [
   "Build an app and save it in the user's library: a screen he opens again, with live data, inputs, buttons and a store of its own.",
   'Use it when the user asks for an app, a dashboard, a tracker, a checklist or a form to keep. It is saved at once, without a card.',
+  'It is saved even when a call fails in the trial run: fix an error of the app with edit_app.',
   ...PROGRAM_RULES,
   ...COMPONENTS,
 ].join('\n');
@@ -83,6 +94,7 @@ const EDIT_DESCRIPTION = [
   'Change an app the user owns and save it as its new version.',
   'For an app not built in this conversation, find its id with list_records and its program with read_record first.',
   '`patch` holds only the changed or new statements: a statement replaces the one of its name, `name = null` removes one, and statements the root no longer reaches are dropped. `functions` replace the ones of their names or are added; `removeFunctions` removes functions by name.',
+  'An edit whose trial run finds an error of the app is refused as a whole and the current version stays: send the whole edit again with the fix.',
   ...PROGRAM_RULES,
   ...COMPONENTS,
 ].join('\n');
@@ -91,26 +103,34 @@ interface BuildToolsOptions {
   readonly records: Pick<LibraryRecords, 'viewerOf' | 'visibleOne'>;
   readonly saving: Pick<LibrarySave, 'save'>;
   readonly functions: Pick<AppFunctions, 'trial'>;
+  readonly mcpApps: Pick<McpApps, 'callTool'>;
   readonly logger: Logger;
 }
 
-/** What a function's trial gave, by the function's name. */
-type TrialOutcomes = readonly {
-  readonly name: string;
-  readonly outcome: TrialOutcome;
-}[];
-
-/** What `create_app` reads before its commit: the author and the trial of the new content's functions. */
+/** What `create_app` reads before its commit: the author and the trial of the new content's calls. */
 interface CreatePrepared {
   readonly author: LibraryViewer;
-  readonly trial: TrialOutcomes;
+  readonly trial: readonly TrialResult[];
 }
 
 /** What `edit_app` reads before its commit: the author, the app it may change and the trial of the edited content. */
 interface EditPrepared {
   readonly author: LibraryViewer;
   readonly target: ReturnType<typeof appEditTarget<AppCandidate>>;
-  readonly trial: TrialOutcomes;
+  readonly trial: readonly TrialResult[];
+}
+
+/** A trial in the log: each call with its outcome, the cause and the reasons of a failure; no data and no texts. */
+function trialFields(trial: readonly TrialResult[]) {
+  return trial.map(({ statement, name, outcome }) => ({
+    statement,
+    call: name,
+    outcome: outcome.kind,
+    ...(outcome.kind === 'failed' && {
+      cause: outcome.cause,
+      reasons: outcome.failures.map(({ tool, reason }) => ({ tool, reason })),
+    }),
+  }));
 }
 
 type AppCandidate = NonNullable<
@@ -128,15 +148,47 @@ interface BuildCall {
  * The two app build tools of the main chat: deferred, so the model reads them only after `load_tools`, and run in the
  * step's commit without a card — the library's save checks the program, writes the version and its audit event. The
  * user is read before the commit. The log names the conversation, the call, the app, the outcome and the duration;
- * never the program or a function's code.
+ * never the program, a function's code or a call's result.
  */
 function createBuildTools({
   records,
   saving,
   functions,
+  mcpApps,
   logger,
 }: BuildToolsOptions) {
   const log = logger.child({ service: 'apps.build_tools' });
+
+  /** One call with the user's rights, as the open app makes it; a function's store writes are not run. */
+  async function outcomeOf(
+    { name, target, args }: TrialCall,
+    scope: AppStoreScope,
+  ): Promise<TrialOutcome> {
+    if (args.kind === 'waits') return { kind: 'not_tried' };
+    const { input } = args;
+    if (!isPlainObject(input)) return INVALID_ARGUMENTS;
+    if (target.kind === 'function')
+      return functionOutcome(
+        await functions.trial({
+          scope,
+          fn: target.fn,
+          input,
+          signal: new AbortController().signal,
+        }),
+      );
+    const answer = await mcpApps.callTool(
+      {
+        ownerId: scope.viewerId,
+        server: target.server,
+        source: { kind: 'app', appId: scope.appId },
+      },
+      { tool: target.tool, args: input },
+    );
+    const data = appToolData(name, answer);
+    return data.failure === null
+      ? { kind: 'value', value: data.result }
+      : toolsFailed([data.failure]);
+  }
 
   /**
    * Runs the content's calls `calls` picks, before the commit: a content the save will refuse is not tried. A new app's
@@ -146,26 +198,18 @@ function createBuildTools({
     content: AppContent,
     calls: (content: AppContent) => readonly TrialCall[],
     scope: AppStoreScope,
-  ): Promise<TrialOutcomes> {
+  ): Promise<readonly TrialResult[]> {
     const functionNames = content.functions.map((fn) => fn.name);
     if (
       appProgramProblems({ program: content.program, functionNames }).length > 0
     )
       return [];
     return Promise.all(
-      calls(content).map(async ({ fn, input }) => ({
-        name: fn.name,
-        outcome:
-          input === null
-            ? ({ kind: 'not_tried' } as const)
-            : trialOutcomeOf(
-                await functions.trial({
-                  scope,
-                  fn,
-                  input,
-                  signal: new AbortController().signal,
-                }),
-              ),
+      calls(content).map(async (call) => ({
+        statement: call.statement,
+        name: call.name,
+        emptyArguments: call.emptyArguments,
+        outcome: await outcomeOf(call, scope),
       })),
     );
   }
@@ -192,11 +236,13 @@ function createBuildTools({
     call: BuildCall,
     appId: string | null,
     refusal: BuildRefusal,
+    trial: readonly TrialResult[],
   ): ToolRunResult {
     call.log.info('app build tool call', {
       appId,
       outcome: 'refused',
       reason: refusal.reason,
+      trial: trialFields(trial),
       durationMs: Date.now() - call.startedAt,
     });
     return { kind: 'refused', ...refusal };
@@ -208,25 +254,22 @@ function createBuildTools({
     appId: string | null,
     result: SaveResult,
     name: string,
-    trial: TrialOutcomes,
+    trial: readonly TrialResult[],
   ): ToolRunResult {
     if (result.outcome === 'refused')
-      return refused(call, appId, buildRefusalOf(result, name));
+      return refused(call, appId, buildRefusalOf(result, name), trial);
     const app = { appId: result.record.id, version: result.record.version };
     call.log.info('app build tool call', {
       ...app,
       outcome: 'saved',
-      trial: trial.map(({ name: fn, outcome }) => ({
-        fn,
-        outcome: outcome.kind,
-      })),
+      trial: trialFields(trial),
       durationMs: Date.now() - call.startedAt,
     });
     const saved =
       call.tool === CREATE_APP_TOOL
         ? `Saved: the new app ${app.appId}, version ${app.version}. The user opens it from this conversation or his library.`
         : `Saved: app ${app.appId} is now in version ${app.version}.`;
-    const report = trialReport(trial);
+    const report = trialReport(trial, FIX_SAVED_APP);
     const text = report === '' ? saved : `${saved}\n\n${report}`;
     return { kind: 'done', outcome: 'success', text, app };
   }
@@ -305,10 +348,20 @@ function createBuildTools({
           `${EDIT_APP_TOOL} of agent ${caller.agentId} runs without its prepare`,
         );
       const call = callOf(EDIT_APP_TOOL, caller, callId);
-      const { target } = prepared;
+      const { target, trial } = prepared;
       if (target.kind === 'refused')
-        return refused(call, args.appId, target.refusal);
+        return refused(call, args.appId, target.refusal, trial);
       const { record } = target;
+      if (hasAppError(trial))
+        return refused(
+          call,
+          record.id,
+          {
+            reason: 'invalid_arguments',
+            text: trialReport(trial, resendEdit(record.version)),
+          },
+          trial,
+        );
       const name = args.name ?? record.name;
       const result = await saving.save({
         scope: 'user',
@@ -324,7 +377,7 @@ function createBuildTools({
         servers: [],
         models: [],
       });
-      return answered(call, record.id, result, name, prepared.trial);
+      return answered(call, record.id, result, name, trial);
     },
   };
 
@@ -342,6 +395,7 @@ export class BuildToolsRegistration implements OnModuleInit {
     private readonly records: LibraryRecords,
     private readonly saving: LibrarySave,
     @Inject(AppFunctions) private readonly functions: AppFunctions,
+    @Inject(McpApps) private readonly mcpApps: McpApps,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -350,6 +404,7 @@ export class BuildToolsRegistration implements OnModuleInit {
       records: this.records,
       saving: this.saving,
       functions: this.functions,
+      mcpApps: this.mcpApps,
       logger: this.logger,
     });
     for (const tool of tools) this.registry.register(tool);
