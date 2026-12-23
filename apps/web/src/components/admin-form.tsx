@@ -107,7 +107,7 @@ export function FormError({ children }: { children: ReactNode }) {
 /** A quiet explanation in a form: what will happen, or why something is left out. */
 export function FormNote({ children }: { children: ReactNode }) {
   return (
-    <p className="flex items-start gap-1.5 text-caption text-muted-foreground">
+    <p className="flex items-start gap-2 text-caption text-muted-foreground">
       <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       {children}
     </p>
