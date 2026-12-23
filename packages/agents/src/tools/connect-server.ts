@@ -36,13 +36,13 @@ function unattendedText(server: string): string {
 }
 
 function noAccessText(server: string): string {
-  return `Server ${server} cannot be connected: it is not available to the user.`;
+  return `Server ${server} cannot be connected: it is not among the servers you may ask to connect.`;
 }
 
 /**
- * `connect_server`: its argument is the name of a server; the state of the conversation lists those the owner may
- * connect. Before the card the server is checked (`McpAccounts.connectCard`): a server that is unknown, off, shared or
- * not allowed to him is refused `no_access` and nobody is asked. The card is of the kind
+ * `connect_server`: its argument is the name of a server of the list the state of the conversation gives
+ * (`ToolCaller.connectable`). Any other server — not declared by the agent, connected already, unknown, off, shared or
+ * not allowed to the owner — is refused `no_access` before a card and nobody is asked. The card is of the kind
  * `agents.connect` with the server's name, address and mode; the token never passes through the tool. After the
  * user's decision the server is connected; without a decision — a training tree — nobody could answer, and the
  * call is refused `unattended` without touching the account.
@@ -69,15 +69,18 @@ export function createConnectServerTool(deps: {
       kind: AGENTS_CONNECT_CONFIRMATION,
       content: (args) => ({ server: args.server }),
       async review(args, caller) {
-        const card = await deps.accounts.connectCard(
-          caller.ownerId,
-          args.server,
+        const listed = caller.connectable.some(
+          ({ server }) => server === args.server,
         );
+        const card = listed
+          ? await deps.accounts.connectCard(caller.ownerId, args.server)
+          : undefined;
         logger.info('connection card reviewed', {
           agentId: caller.agentId,
           rootId: caller.rootId,
           ownerId: caller.ownerId,
           server: args.server,
+          listed,
           outcome: card === undefined ? 'no_access' : 'card',
           mode: card?.mode,
         });

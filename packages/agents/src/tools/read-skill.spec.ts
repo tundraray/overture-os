@@ -170,6 +170,7 @@ function callerOf(
     preloadedSkills: preloaded,
     loadedSkills: preloaded,
     candidates: [],
+    connectable: [],
     ordinaryTools: new Set(),
     ...own,
   };

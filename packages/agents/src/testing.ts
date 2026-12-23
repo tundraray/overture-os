@@ -786,7 +786,7 @@ function toldLists(
   return lists;
 }
 
-/** The lines of the list under a heading of `CATALOGUE_HEADINGS` as a call tells the model of it now; none without it. */
+/** The lines of the list under its heading (`CATALOGUE_HEADINGS`, `UNAVAILABLE_HEADING`) as a call tells the model of it now; none without it. */
 export function listUnder(
   call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
   heading: string,
@@ -822,21 +822,6 @@ export function catalogueOf(call: RecordedModelCall): string[] {
   );
 }
 
-/** The names of the tools a call tells the model it cannot call now, by the newest text about them. */
-function unavailableOf(
-  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
-): string[] {
-  if (!sectionInForce(call, UNAVAILABLE_HEADING)) return [];
-  const lines = toldState(call).split('\n');
-  const told = lines.slice(lines.lastIndexOf(UNAVAILABLE_HEADING) + 1);
-  return told
-    .slice(
-      0,
-      told.findIndex((line) => !line.startsWith('- ')),
-    )
-    .map((line) => line.slice(2));
-}
-
 /**
  * The tools the model of a call can reach: the names its list holds and those it may load instead of `load_tools`, each
  * once, without the ones it is told it cannot call now — what an access test compares, whether an MCP tool is loaded or
@@ -844,7 +829,7 @@ function unavailableOf(
  */
 export function availableTools(call: RecordedModelCall | undefined): string[] {
   if (call === undefined) return [];
-  const unavailable = unavailableOf(call);
+  const unavailable = listUnder(call, UNAVAILABLE_HEADING);
   const names = call.toolNames.flatMap((name) =>
     name === LOAD_TOOLS_TOOL ? catalogueOf(call) : [name],
   );

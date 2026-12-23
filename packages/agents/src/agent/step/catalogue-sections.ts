@@ -137,20 +137,19 @@ export function catalogueSections({
 }
 
 /**
- * The tools the model was described and cannot call now (`unavailableTools`), in the platform's own words: the list of
- * tools of the request still holds them. The cause is not told.
+ * The tools the model was described and cannot call now (`unavailableTools`): the list of tools of the request still
+ * holds them. The names come from the history, which a person may have imported, so they go in the data envelope; what
+ * to do is the platform's words after it. The cause is not told.
  */
 export function unavailableSections(names: readonly string[]): StateSection[] {
-  return names.length === 0
-    ? []
-    : [
-        {
-          key: 'unavailable',
-          text: [
-            UNAVAILABLE_HEADING,
-            ...names.map((name) => `- ${descriptionLine(name)}`),
-            'A call of any of them is refused, though your tool list may still hold it. Go on without them; the other tools of the list work.',
-          ].join('\n'),
-        },
-      ];
+  return listSection({
+    key: 'unavailable',
+    source: 'tools you cannot call',
+    author: 'users and servers',
+    heading: UNAVAILABLE_HEADING,
+    lines: names.map((name) => `- ${descriptionLine(name)}`),
+  }).map((section) => ({
+    ...section,
+    text: `${section.text}\nA call of any of them is refused, though your tool list may still hold it. Go on without them; the other tools of the list work.`,
+  }));
 }

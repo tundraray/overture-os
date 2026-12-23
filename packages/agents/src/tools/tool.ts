@@ -19,7 +19,7 @@ import type {
   SkillRead,
 } from '../session/history-entries';
 import type { RunStart } from '../start/run-definition';
-import type { SessionTool } from './tool-registry';
+import type { ConnectableServer, SessionTool } from './tool-registry';
 
 /**
  * What an agent declares of its tools — plain data its class makes from its definition. It selects the agent's
@@ -134,6 +134,11 @@ export interface ToolCaller {
   readonly loadedSkills: readonly SkillVersion[];
   /** The step's tools the caller may ever call: `load_tools` finds names among them. Empty in the agent's own caller. */
   readonly candidates: readonly SessionTool[];
+  /**
+   * The servers the state lists as those the owner may connect: `connect_server` asks for no other. Empty in the
+   * agent's own caller.
+   */
+  readonly connectable: readonly ConnectableServer[];
   /**
    * The names of the tools the start of the request holds for the agent itself: no call opens them. Empty in the
    * agent's own caller.

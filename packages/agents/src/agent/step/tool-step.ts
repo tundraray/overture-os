@@ -455,7 +455,8 @@ export async function runToolStep(
   } = await stepToolsOf(agent, ctx, turn, state);
   // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
   // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
-  // `read_skill` and a start by name read the step's list, `load_tools` the candidates. Of the start of the request the
+  // `read_skill` and a start by name read the step's list, `load_tools` the candidates, `connect_server` the servers the
+  // state lists. Of the start of the request the
   // step takes only the names no call opens; a script step of a procedure may run before the first request has one.
   const { scheduleId, planMode } = await messageMarksOf(agent, ctx, []);
   const caller: ToolCaller = {
@@ -465,6 +466,7 @@ export async function runToolStep(
     preloadedSkills: skills.preloaded,
     loadedSkills: skills.loaded,
     candidates,
+    connectable: turn.connectable,
     ordinaryTools: new Set(
       (state.requestStart?.tools ?? []).flatMap(({ name, loaded }) =>
         loaded ? [] : [name],

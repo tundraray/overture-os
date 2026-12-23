@@ -380,6 +380,7 @@ export abstract class BaseAgent {
         preloadedSkills: [],
         loadedSkills: [],
         candidates: [],
+        connectable: [],
         ordinaryTools: new Set(),
       },
       declaration: {

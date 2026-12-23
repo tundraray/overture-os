@@ -35,10 +35,12 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
+  CATALOGUE_HEADINGS,
   conversationMessages,
   createLatch,
   createScriptedModel,
   DEFAULT_USAGE,
+  listUnder,
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
@@ -99,7 +101,7 @@ const START_AGENT = 'start_agent';
 const START_DEEP_AGENT = 'start_deep_agent';
 
 // ---------------------------------------------------------------------------------------------------------------
-// The model double: the scripted model behind a recorder of each call's instructions and tool descriptions
+// The model double: the scripted model behind a recorder of each call's instructions and messages
 // ---------------------------------------------------------------------------------------------------------------
 
 type TurnClient = ScriptedModel['turnClient'];
@@ -108,7 +110,7 @@ interface ModelCall {
   readonly instructions: string;
   /** The task or the user's message the call answers. */
   readonly lastUser: string | undefined;
-  readonly tools: ReadonlyMap<string, string>;
+  readonly messages: Parameters<TurnClient['streamTurn']>[0]['messages'];
 }
 
 function isUnscripted(error: unknown): boolean {
@@ -133,7 +135,7 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
         instructions: call.instructions,
         lastUser:
           lastUser?.role === 'user' ? typedText(lastUser.content) : undefined,
-        tools: new Map(call.tools.map((tool) => [tool.name, tool.description])),
+        messages: call.messages,
       });
       try {
         return await scripted.turnClient.streamTurn(call, options);
@@ -455,7 +457,11 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       ).toBe(false);
       expect(await catalogueRowsNamed(hidden)).toEqual(rowsBefore);
       const [listing] = callsFor(invisible.message);
-      expect(listing?.tools.get(START_AGENT)).not.toContain(hidden);
+      if (listing === undefined)
+        throw new Error('No model call answered the message');
+      expect(
+        listUnder(listing, CATALOGUE_HEADINGS.agents).join('\n'),
+      ).not.toContain(hidden);
       const [hiddenAnswer, nowhereAnswer] = resultsOf(
         invisible.view,
         START_AGENT,

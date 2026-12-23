@@ -99,6 +99,7 @@ const CALLER: ToolCaller = {
   preloadedSkills: [],
   loadedSkills: [],
   candidates: [],
+  connectable: [],
   ordinaryTools: new Set(),
 };
 
