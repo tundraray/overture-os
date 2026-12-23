@@ -6,6 +6,7 @@ import {
   agentContent,
   agentPageView,
   agentNode,
+  backgroundScript,
   confirmation,
   conversationView,
   fixtureId,
@@ -2119,6 +2120,11 @@ describe('canFork', () => {
       view: conversationView({
         agents: [agentNode({ agentId: 'a1', status: 'awaiting_confirmation' })],
       }),
+      expected: false,
+    },
+    {
+      name: 'a background script runs',
+      view: conversationView({ scripts: [backgroundScript({})] }),
       expected: false,
     },
     {

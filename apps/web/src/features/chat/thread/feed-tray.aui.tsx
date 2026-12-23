@@ -15,6 +15,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
   stripAgents,
+  stripScripts,
   trayEntries,
   waitingDecisions,
   type OptimisticEntry,
@@ -44,6 +45,7 @@ const FeedTrayArea: FC = () => {
     NO_OPTIMISTIC,
   );
   const agents = useMemo(() => stripAgents(view), [view]);
+  const scripts = useMemo(() => stripScripts(view), [view]);
   const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
   const decisions = useMemo(() => waitingDecisions(view), [view]);
   const stack = useWaitingStack(decisions, area);
@@ -60,7 +62,11 @@ const FeedTrayArea: FC = () => {
       className="mb-2 flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
     >
       <DelayedTray delayed={delayed} folded={mobile && decisions.length > 0} />
-      <AgentsStrip agents={agents} onOpenDecision={stack.reveal} />
+      <AgentsStrip
+        agents={agents}
+        scripts={scripts}
+        onOpenDecision={stack.reveal}
+      />
       <QueueTray
         tray={tray}
         folded={mobile && decisions.length > 0}

@@ -9,6 +9,7 @@ import {
   AgentNodeSchema,
   AgentPageViewSchema,
   AgentViewSchema,
+  BackgroundScriptSchema,
   ConfirmationSchema,
   ConversationMatchSchema,
   ConversationSearchResponseSchema,
@@ -57,6 +58,7 @@ import {
   type AgentNode,
   type AgentPageView,
   type AgentView,
+  type BackgroundScript,
   type CatalogModel,
   type MyModel,
   type Confirmation,
@@ -415,6 +417,21 @@ export function recordConfirmation(
   });
 }
 
+/** A background script; it runs unless `state` and an end say otherwise. */
+export function backgroundScript(
+  overrides: Partial<BackgroundScript>,
+): BackgroundScript {
+  return BackgroundScriptSchema.parse({
+    id: 'script-1',
+    callId: 'c1',
+    title: 'Counting 5xx errors by service',
+    script: null,
+    startedAt: fixtureTime(1),
+    state: 'running',
+    ...overrides,
+  });
+}
+
 /**
  * GET /threads/:id/history of an idle conversation `t1` with root `root` and nothing read yet. The user has seen
  * every entry (no «New» divider, improvements KD-4) unless `seenThroughSeq` says otherwise.
@@ -443,6 +460,7 @@ export function conversationView(
     pending: [],
     decisions: [],
     agents: [],
+    scripts: [],
     focus: null,
     training: null,
     seenThroughSeq: Math.max(
@@ -502,6 +520,7 @@ export function agentPageView(
     pending: [],
     decisions: [],
     children: [],
+    scripts: [],
     training: null,
     ...rest,
   });

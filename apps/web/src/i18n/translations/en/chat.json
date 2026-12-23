@@ -52,9 +52,21 @@
     "send": "Send"
   },
   "agentsStrip": {
-    "region": "Conversation agents",
-    "heading": "{count, plural, =1 {Agent · 1} other {Agents · #}}",
-    "agent": "{name}, {status}"
+    "region": {
+      "agents": "Conversation agents",
+      "scripts": "Conversation scripts",
+      "both": "Conversation agents and scripts"
+    },
+    "heading": {
+      "agents": "{count, plural, =1 {Agent · 1} other {Agents · #}}",
+      "scripts": "{count, plural, =1 {Script · 1} other {Scripts · #}}",
+      "both": "In progress · {count}"
+    },
+    "agent": "{name}, {status}",
+    "script": "{name}, running for {time}",
+    "stop": "Stop",
+    "stopScript": "Stop script: {name}",
+    "stopFailed": "Couldn't stop the script. Try again."
   },
   "loadEarlier": "Show earlier messages",
   "loadingEarlier": "Loading earlier messages…",
@@ -263,6 +275,7 @@
   "tool": {
     "outcome": {
       "running": "running",
+      "background": "running in the background",
       "success": "done",
       "empty": "empty result",
       "tool_error": "tool error",
@@ -277,6 +290,10 @@
       "connected": "connected",
       "no_answer": "no answer",
       "unknown": "outcome unknown"
+    },
+    "interruption": {
+      "stopped": "The script was stopped",
+      "restarted": "The server restarted and interrupted the script"
     },
     "trigger": "{tool}: {outcome}, {time}",
     "authRequired": "Connect your {server} account in “<link>My access</link>”",
