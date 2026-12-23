@@ -15,6 +15,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
+import { ACCOUNT_PATH } from '@overture-os/contracts';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -35,7 +36,7 @@ import {
 import { describeApiError } from '@/lib/api/api-request';
 import { displayName, initialsOf } from '@/features/auth/current-user';
 import { logger } from '@/lib/logger';
-import { ACCOUNT_PATH, ACCOUNT_THEME_PATH } from '@/lib/shell-route';
+import { ACCOUNT_THEME_PATH } from '@/lib/shell-route';
 import { useCurrentTheme } from '@/features/shell/use-current-theme';
 import type { ShellTranslator } from '@/i18n/catalog';
 import { formatMonth, type Formatter } from '@/i18n/formats';

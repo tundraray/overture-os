@@ -1,6 +1,6 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import type { Db } from '../db';
-import { type ExpiryWarning, mcpAccounts } from '../schema';
+import { ExpiryWarning, mcpAccounts } from '../schema';
 
 /** A row of `mcp_accounts`: a user's connection to a server, live or ended. */
 export type McpAccountRow = typeof mcpAccounts.$inferSelect;
@@ -64,6 +64,38 @@ export class McpAccountsRepository {
       .orderBy(asc(mcpAccounts.server));
   }
 
+  /**
+   * Connections with a known end that came by `endedBy`, or by `warnedBy` while their warning is still ahead; the
+   * earliest end first.
+   */
+  listDue(
+    { endedBy, warnedBy }: { readonly endedBy: Date; readonly warnedBy: Date },
+    limit: number,
+  ): Promise<McpAccountRow[]> {
+    return this.db.client
+      .select()
+      .from(mcpAccounts)
+      .where(
+        and(
+          isNotNull(mcpAccounts.accessToken),
+          isNull(mcpAccounts.refreshToken),
+          or(
+            lte(mcpAccounts.expiresAt, endedBy),
+            and(
+              lte(mcpAccounts.expiresAt, warnedBy),
+              eq(mcpAccounts.expiryWarning, ExpiryWarning.planned),
+            ),
+          ),
+        ),
+      )
+      .orderBy(
+        asc(mcpAccounts.expiresAt),
+        asc(mcpAccounts.ownerId),
+        asc(mcpAccounts.server),
+      )
+      .limit(limit);
+  }
+
   /** Saves a fresh connection; a reconnection replaces the tokens. */
   async upsert(account: NewMcpAccount): Promise<void> {
     const connected = {
@@ -85,7 +117,10 @@ export class McpAccountsRepository {
       });
   }
 
-  /** Changes the account while it holds the same access token; `false` when it was replaced, ended or removed meanwhile. */
+  /**
+   * Changes the account while it holds the same access token; `false` when it was replaced, ended or removed
+   * meanwhile. A warning passes only once: `false` too when it is no longer planned.
+   */
   async update(
     held: HeldMcpAccount,
     change: McpAccountChange,
@@ -97,6 +132,9 @@ export class McpAccountsRepository {
         and(
           accountKey(held.server, held.ownerId),
           eq(mcpAccounts.accessToken, held.accessToken),
+          change.expiryWarning === ExpiryWarning.passed
+            ? eq(mcpAccounts.expiryWarning, ExpiryWarning.planned)
+            : undefined,
         ),
       )
       .returning({ server: mcpAccounts.server });

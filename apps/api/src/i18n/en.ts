@@ -50,6 +50,23 @@ export const en = {
         not_accepted: "the platform didn't accept the message",
       },
     },
+    /** The notice of a connection to an MCP server; `schedules` is its last line, for one schedule or more. */
+    mcpConnection: {
+      ended: {
+        title: (server: string) => `${server}: connection ended`,
+        body: 'Agents are working without this server. Connect it again.',
+      },
+      ending: {
+        title: (server: string) => `${server}: connection ends soon`,
+        body: "It ends within 24 hours. Connect the server again so agents don't lose it.",
+      },
+      schedules: (names: readonly string[], more: number): string => {
+        const quoted = names.map((name) => `“${name}”`).join(', ');
+        if (names.length + more === 1)
+          return `The schedule ${quoted} may use this server.`;
+        return `Schedules that may use this server: ${quoted}${more === 0 ? '' : ` and ${more} more`}.`;
+      },
+    },
   },
   /** The mark added to a copied record's name. */
   recordCopy: { suffix: ' — copy' },

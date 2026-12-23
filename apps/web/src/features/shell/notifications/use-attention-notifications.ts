@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import {
+  ACCOUNT_PATH,
   levelAllows,
   type AttentionEvent,
   type Notice,
@@ -21,7 +22,6 @@ import type { LiveAttention } from '@/lib/live/live-store';
 import { logger } from '@/lib/logger';
 import type { NotificationPermissionState } from '@/lib/shell/notifications-store';
 import {
-  ACCOUNT_PATH,
   NOTIFICATIONS_SECTION_ID,
   parseShellRoute,
   threadPath,
@@ -71,6 +71,24 @@ function noticeTexts(
           reason: scheduleRefusalText(schedules, notice.refusal),
         }),
       };
+    case 'mcp_connection': {
+      const { server, event, schedules: named, moreSchedules: more } = notice;
+      const body = shell(`notifications.notice.mcp_connection.${event}.body`);
+      const names = named
+        .map((name) =>
+          shell('notifications.notice.mcp_connection.scheduleName', { name }),
+        )
+        .join(', ');
+      return {
+        title: shell(`notifications.notice.mcp_connection.${event}.title`, {
+          server,
+        }),
+        body:
+          named.length === 0
+            ? body
+            : `${body}\n${shell('notifications.notice.mcp_connection.schedules', { count: named.length + more, names, more })}`,
+      };
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 // Overture OS service worker (docs/code-system/patterns/service-worker.md).
 // It shows a push and hands its click to a window of Overture OS; the tab does the rest. It imports nothing from the
-// app: texts and the `path` of a notice arrive ready in the push, the other addresses follow `threadPath` and
-// `ACCOUNT_PATH` of `lib/shell-route.ts`.
+// app: texts and the `path` of a notice arrive ready in the push, the other addresses follow `threadPath` of
+// `lib/shell-route.ts` and `ACCOUNT_PATH` of `@overture-os/contracts`.
 // There is no `fetch` handler, so pages, the API and the event stream pass by it.
 
 /** One tag for the test notification: a new one replaces the previous (uxrd.md AP-04). */

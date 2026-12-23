@@ -1,4 +1,8 @@
-import { SCHEDULES_PATH } from '@overture-os/contracts';
+import {
+  ACCOUNT_PATH,
+  CONNECTIONS_SECTION_ID,
+  SCHEDULES_PATH,
+} from '@overture-os/contracts';
 
 const CHAT_PATH_PREFIX = '/chat/';
 /** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
@@ -6,14 +10,12 @@ const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 export const AGENTS_PATH = '/agents';
 /** The notification centre (attention-push AP-09). */
 const NOTIFICATIONS_PATH = '/notifications';
-/** "My access" (UXRD Screen 3). */
-export const ACCOUNT_PATH = '/account';
 /**
  * The sections of "My access", each with its anchor — the section's `id` — that leads focus to it; the route compares
  * the path only.
  */
 export const ACCOUNT_SECTION_IDS = [
-  'connections',
+  CONNECTIONS_SECTION_ID,
   'models',
   'memory',
   'password',

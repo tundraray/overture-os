@@ -267,6 +267,15 @@ export const McpConnectionSchema = z.discriminatedUnion('status', [
 ]);
 export type McpConnection = z.infer<typeof McpConnectionSchema>;
 
+/** The address of "My access" in the web. */
+export const ACCOUNT_PATH = '/account';
+/** The anchor of the section "Connections" on "My access". */
+export const CONNECTIONS_SECTION_ID = 'connections';
+
+/** The only way the address of a server's row in the user's connections is built. */
+export const connectionPath = (server: string): string =>
+  `${ACCOUNT_PATH}?server=${encodeURIComponent(server)}#${CONNECTIONS_SECTION_ID}`;
+
 /** Body of PUT /api/mcp/connections/:server/token: the user's own token, stored unchecked (personal-token KD-1). */
 export const SaveMcpTokenBodySchema = z.strictObject({
   token: McpTokenSchema,

@@ -17,6 +17,7 @@ import {
   type McpConnectResult,
 } from '@overture-os/agents';
 import {
+  ACCOUNT_PATH,
   SaveMcpTokenBodySchema,
   type McpConnection,
   type SaveMcpTokenBody,
@@ -36,7 +37,7 @@ import { mcpAnswer } from './mcp.errors';
 
 /** The web's "My access" page with the outcome of a connection. */
 function accountPage(query: Record<string, string>): string {
-  return `${frontendOrigin()}/account?${new URLSearchParams(query).toString()}`;
+  return `${frontendOrigin()}${ACCOUNT_PATH}?${new URLSearchParams(query).toString()}`;
 }
 
 /** The web's page of a conversation with the outcome of a connection begun from its card (personal-token DC-4). */

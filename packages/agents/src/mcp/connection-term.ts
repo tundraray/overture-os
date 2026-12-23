@@ -19,13 +19,16 @@ export function knownEnd({ refreshToken, expiresAt }: AccessTerm): Date | null {
   return refreshToken === null ? expiresAt : null;
 }
 
+/** A connection whose known end comes by this moment is due for its warning at `now`. */
+export function warnedBy(now: Date): Date {
+  return new Date(now.getTime() + WARNING_BEFORE_END_MS);
+}
+
 /** The warning of a connection saved at `now`: planned only when its known end is more than 24 hours away. */
 export function plannedWarning(
   term: AccessTerm,
   now: Date,
 ): ExpiryWarning | null {
   const end = knownEnd(term);
-  return end !== null && end.getTime() - now.getTime() > WARNING_BEFORE_END_MS
-    ? ExpiryWarning.planned
-    : null;
+  return end !== null && end > warnedBy(now) ? ExpiryWarning.planned : null;
 }

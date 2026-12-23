@@ -153,7 +153,19 @@
       "failure": "Failed: the agent stopped with an error"
     },
     "notice": {
-      "schedule_refused": "The schedule didn't run: {reason}"
+      "schedule_refused": "The schedule didn't run: {reason}",
+      "mcp_connection": {
+        "ended": {
+          "title": "{server}: connection ended",
+          "body": "Agents are working without this server. Connect it again."
+        },
+        "ending": {
+          "title": "{server}: connection ends soon",
+          "body": "It ends within 24 hours. Connect the server again so agents don't lose it."
+        },
+        "scheduleName": "“{name}”",
+        "schedules": "{count, plural, =1 {The schedule {names} may use this server.} other {Schedules that may use this server: {names}{more, plural, =0 {} other { and # more}}.}}"
+      }
     }
   },
   "spend": {

@@ -53,12 +53,15 @@ import {
   AGENTS_LOGGER,
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
+import { signalConversation } from '../session/conversation-signal';
 import {
   type ConnectedAccount,
   isConnected,
   knownEnd,
   plannedWarning,
+  warnedBy,
 } from './connection-term';
+import { type ConnectionEvent, connectionNotice } from './connection-notice';
 import {
   type ConnectRequest,
   ConnectRequests,
@@ -88,6 +91,12 @@ export type McpTokenSource = 'list' | 'card' | 'registration';
 
 /** Why a connection ended: the refresh was refused, the server answered 401, or its known end has passed. */
 type EndReason = 'refresh_refused' | 'unauthorized' | 'expired';
+
+/** What the owner was told of his connection, for the log: the schedules are counted, never named. */
+interface Told {
+  readonly notified: boolean;
+  readonly schedules: number;
+}
 
 /** A personal token to store for the pair «user — server» (personal-token KD-1); never logged. */
 export interface McpTokenSave {
@@ -368,7 +377,7 @@ export class McpAccounts {
     private readonly mcpAccountRows: McpAccountsRepository,
     @Inject(ConnectRequests) private readonly requests: ConnectRequests,
     @Inject(ServerSchedules) private readonly schedules: ServerSchedules,
-    /** The owner's open questions: the connection cards an account write closes (personal-token KD-3). */
+    /** The owner's open questions, the cards an account write closes, and the sender of his live events. */
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
     @Inject(TaskControl) private readonly tasks: Pick<TaskControl, 'answer'>,
@@ -781,6 +790,46 @@ export class McpAccounts {
     });
   }
 
+  /**
+   * One pass over the connections with a known end, at most `limit` of them, the earliest end first: one whose end
+   * has passed ends, one whose end is within 24 hours is warned about. Each is written on its own, so a failure is
+   * logged and leaves the rest. `true` — the batch was full and some connection went through.
+   */
+  async passDue(limit: number): Promise<boolean> {
+    const startedAt = performance.now();
+    const now = new Date();
+    const due = (
+      await this.mcpAccountRows.listDue(
+        { endedBy: now, warnedBy: warnedBy(now) },
+        limit,
+      )
+    ).filter(isConnected);
+    let failed = 0;
+    for (const account of due) {
+      rememberTokens(account);
+      try {
+        await this.settleDue(account, now);
+      } catch (error) {
+        failed += 1;
+        // The transaction rolled back: the connection stays due and the next pass takes it again.
+        this.logger.error('mcp connection pass failed', {
+          server: account.server,
+          ownerId: account.ownerId,
+          expiresAt: account.expiresAt,
+          error,
+        });
+      }
+    }
+    const more = due.length === limit && failed < due.length;
+    this.logger.info('mcp connection pass', {
+      due: due.length,
+      failed,
+      more,
+      durationMs: Math.round(performance.now() - startedAt),
+    });
+    return more;
+  }
+
   /** Names of enabled servers of any mode with at least one tool the gate allows the user, by name (KD-4). */
   async usable(ownerId: string): Promise<string[]> {
     return (await this.usableServers(ownerId)).rows.map((row) => row.name);
@@ -931,8 +980,9 @@ export class McpAccounts {
 
   /**
    * The one end of a connection: erases its tokens and keeps the time — the known end when it has passed, otherwise
-   * now — and audits a lost personal token from `system`, in one transaction. The row changes only while it holds
-   * the token the caller worked with, so a new connection made meanwhile stays; `false` then.
+   * now — audits a lost personal token from `system` and tells the owner, in one transaction. The row
+   * changes only while it holds the token the caller worked with, so a new connection made meanwhile stays; `false`
+   * then.
    */
   private async end(
     server: McpServerRow,
@@ -940,14 +990,15 @@ export class McpAccounts {
     reason: EndReason,
   ): Promise<boolean> {
     const now = new Date();
-    const ended = await this.db.transaction(async () => {
+    const told = await this.db.transaction(async () => {
       const changed = await this.mcpAccountRows.update(account, {
         accessToken: null,
         refreshToken: null,
         expiresAt: passedEnd(account, now) ?? now,
         expiryWarning: null,
       });
-      if (changed && isTokenServer(server)) {
+      if (!changed) return undefined;
+      if (isTokenServer(server)) {
         await this.audit(
           tokenChanged(SYSTEM_ACTOR, server.name, {
             before: true,
@@ -955,15 +1006,71 @@ export class McpAccounts {
           }),
         );
       }
-      return changed;
+      return this.tellOwner(server, account.ownerId, 'ended');
     });
     this.logger.warn('mcp connection end', {
       server: server.name,
       ownerId: account.ownerId,
       reason,
-      outcome: ended ? 'ended' : 'changed_meanwhile',
+      outcome: told === undefined ? 'changed_meanwhile' : 'ended',
+      ...told,
     });
-    return ended;
+    return told !== undefined;
+  }
+
+  /** A connection of the pass: its end when that has passed, otherwise its warning. */
+  private async settleDue(account: ConnectedAccount, now: Date): Promise<void> {
+    const server = await this.mcpServerRows.find(account.server);
+    // A server removed since the batch was read took its accounts with it.
+    if (server === undefined) return;
+    if (passedEnd(account, now) === null) await this.warn(server, account);
+    else await this.end(server, account, 'expired');
+  }
+
+  /** Marks the moment of the warning as passed and tells the owner, in one transaction and only once. */
+  private async warn(
+    server: McpServerRow,
+    account: ConnectedAccount,
+  ): Promise<void> {
+    const told = await this.db.transaction(async () => {
+      const changed = await this.mcpAccountRows.update(account, {
+        expiryWarning: ExpiryWarning.passed,
+      });
+      if (!changed) return undefined;
+      return this.tellOwner(server, account.ownerId, 'ending');
+    });
+    this.logger.info('mcp connection warning', {
+      server: server.name,
+      ownerId: account.ownerId,
+      expiresAt: account.expiresAt,
+      outcome: told === undefined ? 'changed_meanwhile' : 'passed',
+      ...told,
+    });
+  }
+
+  /**
+   * Sends the owner the notice of his connection, in the transaction open here; nothing when the server is not in
+   * his list of connections: switched off, not allowed to him, or he is disabled.
+   */
+  private async tellOwner(
+    server: McpServerRow,
+    ownerId: string,
+    event: ConnectionEvent,
+  ): Promise<Told> {
+    if (!usableServer(server, await this.access.tools(ownerId)))
+      return { notified: false, schedules: 0 };
+    const schedules =
+      (await this.schedules.namesByServer(ownerId, [server.name])).get(
+        server.name,
+      ) ?? [];
+    await signalConversation(this.taskRows, {
+      ownerId,
+      event: {
+        type: 'notice',
+        data: connectionNotice(server.name, event, schedules),
+      },
+    });
+    return { notified: true, schedules: schedules.length };
   }
 
   /** Ends the connection; when its row changed meanwhile, gives the account the user has now, if he has one. */

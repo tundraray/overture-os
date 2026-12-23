@@ -26,5 +26,16 @@ export const NoticeSchema = z.discriminatedUnion('kind', [
     name: z.string(),
     refusal: SendRefusalSchema,
   }),
+  /** The user's connection to an MCP server has ended or ends within 24 hours. */
+  z.object({
+    kind: z.literal('mcp_connection'),
+    path: z.string(),
+    server: z.string(),
+    event: z.enum(['ending', 'ended']),
+    /** Schedules that may use the server, at most three, the nearest term first; the sender has cut long names. */
+    schedules: z.array(z.string()),
+    /** How many more schedules may use the server. */
+    moreSchedules: z.number().int().nonnegative(),
+  }),
 ]);
 export type Notice = z.infer<typeof NoticeSchema>;
