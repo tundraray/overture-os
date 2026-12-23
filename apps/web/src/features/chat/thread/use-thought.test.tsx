@@ -92,6 +92,8 @@ describe('the time between thoughts', () => {
     rerender({ thought: null });
     wait(20_000);
     expect(spoken).toEqual(['first', 'third']);
+    rerender({ thought: 'third' });
+    expect(spoken).toEqual(['first', 'third']);
 
     rerender({ thought: 'fourth' });
     rerender({ thought: 'fifth' });

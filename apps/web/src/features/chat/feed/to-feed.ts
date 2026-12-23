@@ -562,7 +562,7 @@ export type AnswerRefusedPartData = {
   missingReport: string;
 };
 
-/** The queued row (turn-context KD-5) carries nothing: `liveTail` places it by `chat.waitReason`. */
+/** The queued row carries nothing: `liveTail` places it by `chat.waitReason`. */
 export type QueuedPartData = Record<string, never>;
 
 export type FeedPartName = (typeof FEED_PART)[keyof typeof FEED_PART];

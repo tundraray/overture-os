@@ -473,7 +473,7 @@ export const MessageQuote: FC = () => {
 const TurnTimeCaption: FC = () => {
   const t = useTranslations('chat.turnTime');
   const tFormats = useTranslations('formats');
-  // The turn's time the feed build put on its message (chat-aui-model KD-6).
+  // The turn's time the feed build put on its message.
   const time = useMessageTiming();
   const running = useAuiState((s) => s.thread.isRunning);
   const visibility = useActionBarVisibility();

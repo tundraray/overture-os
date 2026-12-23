@@ -19,7 +19,7 @@ const entries = [
   historyEntry({ kind: 'model_answer', seq: 52 }),
 ];
 
-describe('the feed build - partial history window (KD-3)', () => {
+describe('the feed build - partial history window', () => {
   // AC: AC-07.2 "given more unread than fits, then the feed stands on the last entries, and the divider is found in the earlier entries."
   // Catches: a divider on the first reply of the window while the first unread lies above it; the first message text
   //   shown as the refusal text of a send in a long conversation.

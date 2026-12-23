@@ -60,23 +60,29 @@ export function useHeldThought(thought: string | null): string | null {
 
 /**
  * Announces a new thought at once, or once ten seconds have passed since the last announced one, then the latest; a
- * thought gone by then is not announced. No thought in between — a call, a text, the turn's end — does not reset the time.
+ * thought gone by then is not announced, nor is one equal to the last announced. No thought in between — a call, a text,
+ * the turn's end — does not reset the time.
  */
 export function useThoughtAnnouncements(
   announcer: AnnouncerStore | null,
   thought: string | null,
 ): void {
-  const announcedAt = useRef<number | null>(null);
+  const announced = useRef<{ text: string; at: number } | null>(null);
   useEffect(() => {
-    if (announcer === null || thought === null) return;
+    if (
+      announcer === null ||
+      thought === null ||
+      thought === announced.current?.text
+    )
+      return;
     const announce = () => {
-      announcedAt.current = Date.now();
+      announced.current = { text: thought, at: Date.now() };
       announcer.getState().announce('announce.thought', { thought });
     };
     const wait =
-      announcedAt.current === null
+      announced.current === null
         ? 0
-        : announcedAt.current + ANNOUNCE_INTERVAL_MS - Date.now();
+        : announced.current.at + ANNOUNCE_INTERVAL_MS - Date.now();
     if (wait <= 0) {
       announce();
       return;

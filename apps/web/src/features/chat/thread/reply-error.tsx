@@ -39,8 +39,8 @@ function errorField(error: unknown, name: string): string | null {
 }
 
 /**
- * The text of a reply error: MC-11 naming the failed call's model by the `ReplyErrorData` the feed build puts on the message
- * (turn-context KD-8), the form without the name when it has none, or the generic one.
+ * The text of a reply error: it names the failed call's model by the `ReplyErrorData` the feed build puts on the message,
+ * uses the form without the name when it has none, or the generic one.
  */
 function replyErrorText(t: ErrorsTranslator, error: unknown): string {
   return replyFailureText(

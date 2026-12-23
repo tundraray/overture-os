@@ -261,6 +261,7 @@ const ThreadRoot: FC<{
                           {() => <ThreadMessage />}
                         </ThreadPrimitive.Messages>
                       </div>
+                      <ThoughtAnnouncer />
                     </>
                   )}
 
@@ -336,7 +337,6 @@ const ThreadRoot: FC<{
                 </div>
               </ThreadPrimitive.Viewport>
               {takesQuote && <FeedSelectionActions />}
-              <ThoughtAnnouncer />
             </ThreadPrimitive.Root>
           </FileDropZone>
         </NewDividerContext.Provider>
