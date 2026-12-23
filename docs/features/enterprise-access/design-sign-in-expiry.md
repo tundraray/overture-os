@@ -1,6 +1,6 @@
 # Корпоративный вход и управление доступом — Design Document — sign-in-expiry
 
-**Status:** Draft · **Date:** 2026-12-23 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) — UM-01, MA-01, MA-04, MA-05, KD-15–KD-17, MC-46, MC-47 · **Depends on:** [design-mcp-connect.md](./design-mcp-connect.md#contract-definitions), [design-personal-token.md](./design-personal-token.md#contract-definitions), [attention-push/design-server.md](../attention-push/design-server.md#notice-contract)
+**Status:** Approved · **Date:** 2026-12-23 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) — UM-01, MA-01, MA-04, MA-05, KD-15–KD-17, MC-46, MC-47 · **Depends on:** [design-mcp-connect.md](./design-mcp-connect.md#contract-definitions), [design-personal-token.md](./design-personal-token.md#contract-definitions), [attention-push/design-server.md](../attention-push/design-server.md#notice-contract)
 
 ## Snapshot
 
@@ -34,7 +34,7 @@
 
 Срок известен заранее только у подключения, где есть `expires_at` и нет токена обновления. Проход по образцу [due-row-pass.md](../../code-system/patterns/due-row-pass.md) раз в 5 секунд читает такие строки и делает два дела: заканчивает вышедшие и отмечает те, до конца которых осталось 24 часа.
 
-Конец отметки не требует: после него в строке нет токена, и проход её больше не видит. Предупреждению отметка нужна, иначе оно приходило бы каждые 5 секунд. Её хранит колонка `expiry_warning` с тремя состояниями:
+Конец отметки не требует: после него в строке нет токена, и проход её больше не видит. Предупреждению отметка нужна, иначе оно приходило бы каждые 5 секунд. `passed` пишется только поверх `planned`, пока в строке тот же токен, поэтому два наложившихся прохода дают одно предупреждение. Отметку хранит колонка `expiry_warning` с тремя состояниями:
 
 - `planned` — предупреждение впереди; так пишет подключение, до конца которого при сохранении больше 24 часов;
 - `passed` — момент предупреждения прошёл;
@@ -441,7 +441,7 @@ sequenceDiagram
 +  }),
 ```
 
-- `path` — `/account?server={сервер}#connections` (`uxrd.md` KD-16). Его строит функция в `contracts`, рядом с `McpConnection`; адрес страницы `/account` переезжает туда же и становится общим для API и веба.
+- `path` — `/account?server={сервер}#connections` (`uxrd.md` KD-16). Его строит функция в `contracts`, рядом с `McpConnection`; адрес страницы `/account` и якорь секции `connections` — общие константы там же, для API и веба.
 - `event` — `ending` за 24 часа, `ended` о конце.
 - `schedules` — от нуля до трёх имён в порядке списка подключений. Обрезает их отправитель, поэтому тексты вкладки и push не повторяют это правило.
 - `moreSchedules` — сколько расписаний не названо.
@@ -516,4 +516,4 @@ stateDiagram-v2
 
 | Version | Date | Change |
 |---------|------|--------|
-| 1.0 | 2026-12-23 | Первая версия |
+| 1.0 | 2026-12-23 | Первая версия; утверждён |
