@@ -126,9 +126,7 @@
       "fixTitle": "Fix {fix} · “{name}”",
       "now": "Now: {task}",
       "firstRound": "First version — {passed} of {total}",
-      "fixRound": "Fix {fix} — {passed} of {total}",
-      "inLibrary": "The agent is already in your library.",
-      "notCreated": "The agent was not created."
+      "fixRound": "Fix {fix} — {passed} of {total}"
     },
     "offer": {
       "title": "There is a similar agent",

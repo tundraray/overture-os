@@ -191,8 +191,7 @@
     "title": "{kind, select, plugin {Delete the plugin “{name}”?} app {Delete app “{name}”?} other {Delete “{name}”?}}",
     "onlyYou": "{kind, select, app {The app and all its records disappear for you and everyone you shared it with.} skill {The skill will be deleted for good. Agents it is connected to will work without it.} plugin {Its agents and skills will disappear for everyone who has it. Conversations and your own records stay.} other {The {kind, select, agent {agent} other {deep agent}} will be deleted for good. Runs already in progress will finish.}}",
     "confirm": "Delete",
-    "deleted": "{kind, select, agent {Agent deleted} skill {Skill deleted} plugin {Plugin deleted} app {App “{name}” deleted} other {Deep agent deleted}}",
-    "skillAgents": "Agents it is connected to will work without it."
+    "deleted": "{kind, select, agent {Agent deleted} skill {Skill deleted} plugin {Plugin deleted} app {App “{name}” deleted} other {Deep agent deleted}}"
   },
   "share": {
     "title": "Share “{name}”",

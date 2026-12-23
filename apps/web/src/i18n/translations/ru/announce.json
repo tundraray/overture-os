@@ -3,7 +3,6 @@
   "retrying": "Повторяем ответ",
   "saved": "Сохранено",
   "copySaved": "Копия «{name}» сохранена",
-  "tookNewVersion": "Взята новая версия «{name}»",
   "messageQueued": "Сообщение ждёт доставки",
   "loadingEarlier": "Загружаем предыдущие сообщения…",
   "chipInComposer": "{kind, select, skill {Скилл «{name}» прикреплён} other {«{name}» в поле сообщения — опишите задачу и отправьте}}",

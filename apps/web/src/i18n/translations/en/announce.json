@@ -3,7 +3,6 @@
   "retrying": "Retrying the answer",
   "saved": "Saved",
   "copySaved": "Copy “{name}” saved",
-  "tookNewVersion": "Took the new version of “{name}”",
   "messageQueued": "A message is waiting to be delivered",
   "loadingEarlier": "Loading earlier messages…",
   "chipInComposer": "{kind, select, skill {Skill “{name}” attached} other {“{name}” is in the message field — describe the task and send}}",

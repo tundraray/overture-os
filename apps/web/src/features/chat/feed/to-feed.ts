@@ -1280,34 +1280,6 @@ function stringField(value: unknown, key: string): string | undefined {
   return typeof field === 'string' && field !== '' ? field : undefined;
 }
 
-/**
- * The question of the confirmed brief that started a deep agent: the last approved brief created not later than
- * it whose confirmed deep agent name is the run's, without case (data-model design-agents.md, KD-5: a temporary
- * deep agent has no record, only its name). The built `AgentNode` carries no brief, so the feed's own decisions are
- * the source. Undefined for a run that is no deep agent's and when no brief matches.
- */
-export function briefQuestionOf(
-  decisions: readonly Confirmation[],
-  node: AgentNode,
-): string | undefined {
-  if (!isDeepAgentRun(node)) return undefined;
-  const brief = decisions
-    .filter(
-      (c) =>
-        c.kind === AGENTS_BRIEF_CONFIRMATION &&
-        c.resolution?.approve === true &&
-        stringField(c.resolution.args, 'deepAgent')?.toLowerCase() ===
-          node.name.toLowerCase() &&
-        time(c.createdAt) <= time(node.createdAt),
-    )
-    .sort((a, b) => time(b.createdAt) - time(a.createdAt))[0];
-  if (brief?.resolution == null) return undefined;
-  return (
-    stringField(brief.resolution.args, 'question') ??
-    stringField(brief.content, 'question')
-  );
-}
-
 /** A test run card as `testRunCardsOf` places it; the answer of its call gives its time. */
 type TestRunCard = Omit<TestRunCardPartData, 'createdAt'> & { key: string };
 

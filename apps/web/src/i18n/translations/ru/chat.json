@@ -126,9 +126,7 @@
       "fixTitle": "Исправление {fix} · «{name}»",
       "now": "Сейчас: {task}",
       "firstRound": "Первая версия — {passed} из {total}",
-      "fixRound": "Исправление {fix} — {passed} из {total}",
-      "inLibrary": "Агент уже в вашей библиотеке.",
-      "notCreated": "Агент не создан."
+      "fixRound": "Исправление {fix} — {passed} из {total}"
     },
     "offer": {
       "title": "Есть похожий агент",

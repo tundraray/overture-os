@@ -16,13 +16,11 @@ import {
   pendingMessage,
   recordConfirmation,
   threadSummary,
-  DEEP_AGENT_NAME,
   deepAgentOrigin,
 } from '@/test/fixtures';
 
 import {
   applyDraftPart,
-  briefQuestionOf,
   canFork,
   draftAfterRead,
   feedViewOf,
@@ -1240,43 +1238,6 @@ describe('the feed build', () => {
         ? Reflect.get(Object(call.artifact), 'savedRecord')
         : undefined,
     ).toEqual(saved);
-  });
-
-  // UXRD run card part 4: the deep agent's run shows the question of the brief that started it; data-model KD-5:
-  // the brief names its deep agent by name (here in another case), and another deep agent's brief is not its.
-  it('a deep agent run takes the question its brief ran with', () => {
-    const brief = (
-      decisionId: string,
-      deepAgent: string,
-      asked: string,
-      ran: string,
-      at: number,
-    ) => {
-      const args = { deepAgent, question: asked, boundaries: '', result: '' };
-      return confirmation({
-        decisionId,
-        agentId: 'root',
-        kind: 'agents.brief',
-        args,
-        content: args,
-        status: 'resolved',
-        resolution: { approve: true, args: { ...args, question: ran } },
-        createdAt: fixtureTime(at),
-        resolvedAt: fixtureTime(at + 0.05),
-      });
-    };
-    const decisions = [
-      brief('brief', 'research', 'Original', 'Corrected', 2.2),
-      brief('other-brief', 'Log research', 'Someone else', 'Someone else', 2.3),
-    ];
-    const run = agentNode({
-      agentId: 'w1',
-      name: DEEP_AGENT_NAME,
-      origin: deepAgentOrigin(),
-      createdAt: fixtureTime(2.5),
-    });
-
-    expect(briefQuestionOf(decisions, run)).toBe('Corrected');
   });
 
   // chat-scheduling KD-1, tracker-chat KD-4 and design-extras KD-5 (AC-07.1, AC-07.5, AC-09.2): what a tool record's card
