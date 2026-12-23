@@ -65,7 +65,8 @@ export const COMPACTION_REQUEST = [
   'Under a heading with nothing to say, write "None.".',
   'Summarize the whole conversation above. The newest messages may stay for you word for word next to this summary; ' +
     'leave nothing out because of that.',
-  'Do not retell platform messages: the task list, files, agents, memory, instructions, skills and date reach you separately.',
+  'Do not retell platform messages or what you were told before the conversation: ' +
+    'the task list, files, agents, memory, instructions, skills, date and details about the user reach you separately.',
   'Answer with the summary text only; do not call tools.',
 ].join('\n');
 

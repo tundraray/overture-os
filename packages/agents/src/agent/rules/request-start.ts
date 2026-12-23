@@ -1,3 +1,4 @@
+import { escapePlatformTag } from '../../model/provider-messages';
 import type { NewHistoryEntry } from '../../session/history';
 import type {
   HistoryEntry,
@@ -153,7 +154,13 @@ export function requestStateOf(input: {
   };
 }
 
-/** The system text of every request with this start: its constant prompt, then its sections. */
+/**
+ * The system text of every request with this start: its constant prompt, then its sections with the platform tag
+ * escaped, so a skill or an instruction cannot pass for a platform message.
+ */
 export function startText(start: RequestStart): string {
-  return [start.prompt, ...start.sections.map(({ text }) => text)].join('\n\n');
+  return [
+    start.prompt,
+    ...start.sections.map(({ text }) => escapePlatformTag(text)),
+  ].join('\n\n');
 }

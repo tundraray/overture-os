@@ -60,7 +60,7 @@ export const PLATFORM_MESSAGE_HEADING =
 const PLATFORM_TAG_START = /<(?=\s*(?:\/\s*)?platform-message)/gi;
 
 /** Escapes the platform message tag in any other text, so nobody but the platform opens or closes the wrapper. */
-function escapePlatformTag(text: string): string {
+export function escapePlatformTag(text: string): string {
   return text.replace(PLATFORM_TAG_START, '&lt;');
 }
 
