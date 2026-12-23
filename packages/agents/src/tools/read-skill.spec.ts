@@ -163,6 +163,7 @@ function callerOf(preloaded: readonly SkillVersion[]): ToolCaller {
     attendance: { kind: 'user' },
     listed: LISTED,
     preloadedSkills: preloaded,
+    loadable: [],
   };
 }
 

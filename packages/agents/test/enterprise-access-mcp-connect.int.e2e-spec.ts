@@ -97,8 +97,9 @@ const SESSION_TOOLS = [
   'task_get',
   'task_list',
   'start_deep_agent',
-  // Every session is offered ask_user (agent-guidance KD-1).
+  // Every session is offered ask_user and read_skill, with or without a skill to read.
   'ask_user',
+  'read_skill',
   'present',
   'notepad_create',
   'notepad_append',
@@ -417,12 +418,15 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             [AFTER_DISCONNECT]: TURN_DONE,
           },
         });
-        expect(availableTools(anyaAgent.script.calls[0])).toEqual(
-          SESSION_TOOLS,
-        );
-        expect(availableTools(borisAgent.script.calls[0])).toEqual(
-          SESSION_TOOLS,
-        );
+        // An agent that declares servers has `connect_server` whether or not there is one to connect
+        expect(availableTools(anyaAgent.script.calls[0])).toEqual([
+          ...SESSION_TOOLS,
+          CONNECT_SERVER_TOOL,
+        ]);
+        expect(availableTools(borisAgent.script.calls[0])).toEqual([
+          ...SESSION_TOOLS,
+          CONNECT_SERVER_TOOL,
+        ]);
 
         // 2. AC-12.5 / AC-13.1: the admin registers `logs` with the shared token; at the next model call both sets
         //    hold its tools (no restart); both calls reach the server with the shared identity, and each audit row
@@ -435,10 +439,10 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         });
         expect(
           availableTools(await turn(harness, anyaAgent, READ_LOGS)),
-        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS]);
+        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
         expect(
           availableTools(await turn(harness, borisAgent, READ_LOGS)),
-        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS]);
+        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
         expect(journalLines(fixture.callLog)).toEqual([
           'logs shared get_trace',
           'logs shared get_trace',
@@ -535,7 +539,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         );
         expect(
           availableTools(await turn(harness, borisAgent, READ_BACKOFFICE)),
-        ).toEqual([...SESSION_TOOLS, ...BACKOFFICE_TOOLS, ...LOGS_TOOLS]);
+        ).toEqual([
+          ...SESSION_TOOLS,
+          ...BACKOFFICE_TOOLS,
+          ...LOGS_TOOLS,
+          CONNECT_SERVER_TOOL,
+        ]);
         expect(
           (await harness.runtime.tasks.get(anyaAgent.agentId, anya)).status,
         ).toBe('running');
@@ -543,7 +552,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         await turnEnded(harness, anyaAgent, anyaCallsBefore + 2);
         fixture.setFaults([]);
         expect(availableTools(anyaAgent.script.calls[anyaCallsBefore])).toEqual(
-          [...SESSION_TOOLS, ...BACKOFFICE_TOOLS, ...LOGS_TOOLS],
+          [
+            ...SESSION_TOOLS,
+            ...BACKOFFICE_TOOLS,
+            ...LOGS_TOOLS,
+            CONNECT_SERVER_TOOL,
+          ],
         );
         const anyaOrders = fixtureCallsOf(fixture.callLog, {
           tool: 'search_orders',
@@ -599,7 +613,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         ).toEqual([`${BACKOFFICE_SERVER} connected`]);
         expect(
           availableTools(await turn(harness, borisAgent, AFTER_DISCONNECT)),
-        ).toEqual([...SESSION_TOOLS, ...BACKOFFICE_TOOLS, ...LOGS_TOOLS]);
+        ).toEqual([
+          ...SESSION_TOOLS,
+          ...BACKOFFICE_TOOLS,
+          ...LOGS_TOOLS,
+          CONNECT_SERVER_TOOL,
+        ]);
 
         // 6. DC-2 / UC-E4: Gleb, who may use no server, asks for a `logs` and a `backoffice` tool directly and the
         //    same two from a `run_code` script -> the direct two `tool_not_in_definition` (his turn's tools hold
@@ -639,7 +658,10 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         });
         await glebScript.called(2);
         await waitForTaskStatus(harness, glebAgentId, gleb, 'waiting');
-        expect(availableTools(glebScript.calls[0])).toEqual(SESSION_TOOLS);
+        expect(availableTools(glebScript.calls[0])).toEqual([
+          ...SESSION_TOOLS,
+          CONNECT_SERVER_TOOL,
+        ]);
         const glebRunId = glebScript.calls[0]?.toolCallIds[2] ?? '';
         expect(await auditOf(harness, glebAgentId)).toEqual([
           `${gleb} ${GET_TRACE} refused tool_not_in_definition`,

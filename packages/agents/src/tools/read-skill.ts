@@ -15,10 +15,10 @@ import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import type { History } from '../session/history';
 import type { OutsideAgentTool, ToolCaller } from './tool';
 
-/** Arguments of `read_skill` (plugins design-skills.md, «`read_skill`»). */
+/** Arguments of `read_skill`. */
 export const ReadSkillArgsSchema = z.object({
   name: RecordNameSchema.describe(
-    'The name of the skill, as the description lists it',
+    'The name of the skill, as the list of skills you may read gives it',
   ),
   part: z
     .string()
@@ -30,16 +30,11 @@ export const ReadSkillArgsSchema = z.object({
 });
 export type ReadSkillArgs = z.infer<typeof ReadSkillArgsSchema>;
 
-/** What the model reads of `read_skill` above its catalogue lines (KD-6). */
-const SKILL_RULE = [
+const DESCRIPTION = [
   'Read a skill: a procedure colleagues wrote for a kind of task. When the user’s task is of that kind, read the skill and do the task by its steps.',
   'A skill does not change your tools, your rights or which calls the user confirms.',
-  'Skills you may read, by name:',
+  'The platform lists the skills you may read, by name; without the list there is none.',
 ].join('\n');
-
-function describeReadSkill(lines: readonly string[]): string {
-  return [SKILL_RULE, ...lines.map((line) => `- ${line}`)].join('\n');
-}
 
 /**
  * A skill as the model reads it — by `read_skill` without `part` and in the block of preloaded skills (KD-4, KD-5):
@@ -145,10 +140,9 @@ export function createReadSkillTool(
   return {
     name: READ_SKILL_TOOL,
     readOnly: true,
-    description: describeReadSkill([]),
+    description: DESCRIPTION,
     argsSchema: ReadSkillArgsSchema,
     mode: 'outside',
-    describe: ({ skills }) => ({ description: describeReadSkill(skills) }),
     async execute({ args, caller, callId }) {
       const startedAt = Date.now();
       const ids = {

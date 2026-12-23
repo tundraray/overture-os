@@ -5,7 +5,6 @@ import type { MastraModelConfig } from '@mastra/core/llm';
 import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
-import type { z } from 'zod';
 
 import type { AnswerPart } from '../session/history-entries';
 import { type ProviderOptions, providerAdapter } from './providers/adapters';
@@ -24,14 +23,14 @@ export interface JsonSchemaObject {
 }
 
 /**
- * One tool as the model sees it: its name, description and argument schema — a zod schema of a
- * built-in tool or the JSON Schema an MCP server listed, sent unchanged (KD-6). It has no
- * `execute`: the package checks and runs the call itself.
+ * One tool as the model sees it, the same form for a built-in tool and an MCP one. It has no `execute`: the package
+ * checks and runs the call itself.
  */
 export interface AgentToolDefinition {
   readonly name: string;
   readonly description: string;
-  readonly inputSchema: z.ZodType<unknown> | JsonSchemaObject;
+  /** The JSON Schema of the arguments as JSON text: a text keeps the order of its keys wherever it is stored. */
+  readonly schema: string;
 }
 
 /** One tool call of a model answer, as the model wrote it; its arguments are not checked yet. */
@@ -391,9 +390,13 @@ function turnTools(
   tools: readonly AgentToolDefinition[],
 ): Record<string, ReturnType<typeof createTool>> {
   return Object.fromEntries(
-    tools.map(({ name, description, inputSchema }) => [
+    tools.map(({ name, description, schema }) => [
       name,
-      createTool({ id: name, description, inputSchema }),
+      createTool({
+        id: name,
+        description,
+        inputSchema: JSON.parse(schema) as JsonSchemaObject,
+      }),
     ]),
   );
 }

@@ -30,18 +30,8 @@ export interface ToolDeclaration {
   readonly tools: readonly string[];
   /** The agent is a conversation's root: it also gets the tools marked `rootOnly`. */
   readonly root: boolean;
-  /**
-   * Lines of whom the agent may start or call — the agents of `start_agent`, the subagents of `task` — for the
-   * description of the tool that does it; `null` — not listed, the tool keeps its own description.
-   */
-  readonly startable: readonly string[] | null;
-  /** Lines of the deep agents the agent may start, for the description of the tool that does it; `null` — not listed. */
-  readonly deepAgents: readonly string[] | null;
-  /**
-   * The skill catalogue (plugins design-skills.md, KD-3): lines of the skills of the owner's list the model may
-   * pick itself, for the description of `read_skill`; filled by `offeredDeclaration`, empty otherwise.
-   */
-  readonly skills: readonly string[];
+  /** Lines of the subagents the agent's version lets it call, for the description of `task`; empty without a team. */
+  readonly startable: readonly string[];
   /** The agent may give the same work for a list of items. */
   readonly listDelegation: boolean;
   /**
@@ -128,9 +118,8 @@ export interface ToolCaller {
    */
   readonly attendance: Attendance;
   /**
-   * The step's list (the owner's `listVisible`, read on every step by `stepToolsOf`; the turn's tool list from
-   * `assembleTurnTools` does not hold it): `read_skill` and a start by name pick their record from it (plugins
-   * design-skills.md, KD-2). Empty in the agent's own caller, which no step has read.
+   * The step's list (the owner's `listVisible`, read once on every step by `stepToolsOf`): `read_skill` and a start by
+   * name pick their record from it. Empty in the agent's own caller, which no step has read.
    */
   readonly listed: readonly RecordHeader[];
   /**
@@ -138,6 +127,8 @@ export interface ToolCaller {
    * skill reads its pinned version. Empty in the agent's own caller.
    */
   readonly preloadedSkills: readonly SkillVersion[];
+  /** The step's tools `load_tools` finds names among (`StepTools.loadable`). Empty in the agent's own caller. */
+  readonly loadable: readonly SessionTool[];
 }
 
 /** What a tool's execution ends with; a refusal does not reach any external system. */
@@ -261,14 +252,15 @@ interface AgentToolBase<Args> {
   readonly argsSchema: z.ZodType<Args>;
   readonly confirmation?: ToolConfirmation<Args>;
   /**
-   * The description and the schema of a tool that depend on the agent — whom it may start, which fields its
-   * flags allow — built from its declaration; without it the tool reads the same for every agent.
+   * The description and the schema of a tool that depend on the agent's version — its subagents, which fields its
+   * flags allow — built from its declaration; without it the tool reads the same for every agent. What changes with the
+   * owner's rights or library is never here: the model is told of it by a section of the state.
    */
   describe?(declaration: ToolDeclaration): ToolDescription<Args>;
   /** A conversation's root gets the tool without naming it, and nobody else does (KD-6, Invariant 4). */
   readonly rootOnly?: boolean;
   /**
-   * The model sees the tool only as a line of the `load_tools` catalogue, as an MCP tool, until a `load_tools` call
+   * The model sees the tool only as a line of the list of tools it may load, as an MCP tool, until a `load_tools` call
    * loads it: its description and schema stay out of the requests that do not need it.
    */
   readonly deferred?: boolean;

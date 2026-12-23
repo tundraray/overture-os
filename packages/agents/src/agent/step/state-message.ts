@@ -28,18 +28,26 @@ export interface CurrentState {
  * A list of the state as its section: the platform's heading, then the lines in the data envelope — their titles,
  * names and descriptions were written by models and people. An empty list has no section.
  */
-function listSection(
-  key: string,
-  source: string,
-  heading: string,
-  lines: readonly string[],
-): StateSection[] {
+export function listSection({
+  key,
+  source,
+  author,
+  heading,
+  lines,
+}: {
+  readonly key: string;
+  /** What the lines are and who wrote them, as the envelope names it. */
+  readonly source: string;
+  readonly author: string;
+  readonly heading: string;
+  readonly lines: readonly string[];
+}): StateSection[] {
   return lines.length === 0
     ? []
     : [
         {
           key,
-          text: `${heading}\n${envelope(source, MODEL_AUTHOR, lines.join('\n'))}`,
+          text: `${heading}\n${envelope(source, author, lines.join('\n'))}`,
         },
       ];
 }
@@ -47,27 +55,31 @@ function listSection(
 /** The sections of the task list, the files and the descendants with their status; none for an empty list. */
 export function listSections(state: CurrentState): StateSection[] {
   return [
-    ...listSection(
-      'tasks',
-      'your task list',
-      'Your task list (task_list), by number:',
-      state.tasks.map(taskLine),
-    ),
-    ...listSection(
-      'files',
-      'your files',
-      'Your files (read a text file with read_file):',
-      state.files.map(fileLine),
-    ),
-    ...listSection(
-      'agents',
-      'your agents',
-      'The agents you started and the agents they started (list_agents):',
-      state.agents.map(
+    ...listSection({
+      key: 'tasks',
+      source: 'your task list',
+      author: MODEL_AUTHOR,
+      heading: 'Your task list (task_list), by number:',
+      lines: state.tasks.map(taskLine),
+    }),
+    ...listSection({
+      key: 'files',
+      source: 'your files',
+      author: MODEL_AUTHOR,
+      heading: 'Your files (read a text file with read_file):',
+      lines: state.files.map(fileLine),
+    }),
+    ...listSection({
+      key: 'agents',
+      source: 'your agents',
+      author: MODEL_AUTHOR,
+      heading:
+        'The agents you started and the agents they started (list_agents):',
+      lines: state.agents.map(
         (agent) =>
           `- ${agent.agentId} "${agent.name}", ${agent.model}, ${agent.status}: ${agent.description}`,
       ),
-    ),
+    }),
   ];
 }
 

@@ -41,7 +41,11 @@ import {
   type SkillContent,
 } from '@overture-os/contracts';
 import { skillScriptToolName } from '@overture-os/agents';
-import { toldState } from '@overture-os/agents/testing';
+import {
+  CATALOGUE_HEADINGS,
+  listUnder,
+  toldState,
+} from '@overture-os/agents/testing';
 import { waitFor } from '@overture-os/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -865,7 +869,11 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
         ['success', null, expect.stringContaining(ownText)],
         refusedRead(foreignSkill.name),
       ]);
-      const catalogue = root.calls[0]?.toolDescriptions[READ_SKILL_TOOL] ?? '';
+      const [firstCall] = root.calls;
+      if (firstCall === undefined) throw new Error('the chat made no call');
+      const catalogue = listUnder(firstCall, CATALOGUE_HEADINGS.skills).join(
+        '\n',
+      );
       expect(catalogue).toContain(ownSkill.name);
       expect(catalogue).not.toContain(foreignSkill.name);
       // The script of the read skill is a tool of the next step and runs

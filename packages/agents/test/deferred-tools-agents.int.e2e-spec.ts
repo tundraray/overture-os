@@ -49,7 +49,7 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
   //   `load_tools` result from the history (the tool never shown), the loaded tool shown without its schema, and the call of the loaded tool not
   //   reaching the server.
   it(
-    'step 1 offers load_tools with the catalogue of the allowed MCP tools and no MCP schema; after load_tools the next request offers the loaded tool with its schema, and its call reaches the server',
+    'step 1 offers load_tools, lists the allowed MCP tools and sends no MCP schema; after load_tools the next request offers the loaded tool with its schema, and its call reaches the server',
     async () => {
       // Given: a user allowed `logs` only, whose agent's definition names every server
       const ownerId = await newUser();
@@ -85,7 +85,7 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
         const [first, second] = script.calls;
 
-        // Then (AC-01.1): the first request has `load_tools` and no MCP tool; its catalogue lists the `logs` tools only
+        // Then (AC-01.1): the first request has `load_tools` and no MCP tool; the lists of tools to load name those of `logs` only
         expect(first?.toolNames).toContain(LOAD_TOOLS_TOOL);
         expect(
           first?.toolNames.filter((name) => name.startsWith('mcp__')),

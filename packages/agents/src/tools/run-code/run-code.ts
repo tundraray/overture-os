@@ -180,7 +180,7 @@ const SCRIPT_API = [
   'through tool results instead of reading them yourself. The script is the body of an async function:',
   'top-level `await` and `return` work; the returned value is your result. The script has no network, files,',
   'timers, modules or `Intl`. It has exactly these functions:',
-  '- `callTool(name, args)` calls an MCP tool by its name in the catalogue of `load_tools`',
+  '- `callTool(name, args)` calls an MCP tool by its name in the list of tools you may load',
   '  (`mcp__<server>__<tool>`) with the arguments its schema describes. Before you write calls of a tool in a',
   '  script, load its schema with `load_tools`.',
   '  `callTool` resolves with the full answer of the tool; a refusal or a tool error rejects with',

@@ -9,7 +9,6 @@ import {
   TRAINER_TOOLS,
   TRY_SCRIPT_TOOL,
 } from '@overture-os/contracts';
-import { type RecordHeader } from '../start/record-library';
 import {
   AgentsRepository,
   ConversationTasksRepository,
@@ -36,7 +35,7 @@ import { chatTurns } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { StepPrelude } from '../agent/step/step-common';
 import type { StepRequest } from '../agent/step/step-request';
-import type { Attendance, ToolDeclaration } from '../tools/tool';
+import type { Attendance } from '../tools/tool';
 import { agentTaskInputOf, type Session } from '../session/sessions';
 import { taskLine } from '../tools/task-list/task-list-rules';
 import type { AgentTool } from '../tools/tool';
@@ -51,7 +50,6 @@ import { nextTestRunMove, relayNote, runTestRunStep } from './test-run-step';
 import { ACCESS_GATE } from '../agents.tokens';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import type { StartDeps } from '../start/resolve-start';
-import { RETRAIN_TOOL } from './retrain';
 import {
   openAttemptOf,
   proposalClosed,
@@ -296,22 +294,6 @@ export class Trainer extends BaseAgent {
   ): Promise<boolean> {
     const spend = await roundSpend(this, ctx, row.baseReplays);
     return row.capUsd - spend.spentUsd <= spend.baseReplaysUsd;
-  }
-
-  /** `retrain` is offered only in a training whose latest round has its end: its summary's reason or `stopped`. */
-  override async offeredDeclaration(
-    ctx: StepContext,
-    listed: readonly RecordHeader[],
-  ): Promise<ToolDeclaration> {
-    const declaration = await super.offeredDeclaration(ctx, listed);
-    if (!declaration.tools.includes(RETRAIN_TOOL)) return declaration;
-    const row = await this.trainingRows.find(ctx.taskId);
-    return (row?.roundEnds[row.round - 1] ?? null) !== null
-      ? declaration
-      : {
-          ...declaration,
-          tools: declaration.tools.filter((tool) => tool !== RETRAIN_TOOL),
-        };
   }
 
   /** A user's message to a training starts a new turn, as a chat's does (trainer-continue KD-5). */

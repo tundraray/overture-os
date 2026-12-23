@@ -35,6 +35,10 @@ import {
 } from '@overture-os/mcp-fixture';
 import type { CallUsage } from '@overture-os/runtime';
 
+import {
+  CATALOGUE_HEADINGS,
+  serverToolsHeading,
+} from './agent/step/catalogue-sections';
 import { COMPACTION_REQUEST } from './agent/step/compaction-step';
 import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
@@ -226,7 +230,7 @@ export interface RecordedModelCall {
   readonly toolNames: readonly string[];
   /** The description of each offered tool, by name, exactly as the provider would get it. */
   readonly toolDescriptions: Readonly<Record<string, string>>;
-  /** The argument schema of each offered tool, by name, exactly as the provider would get it. */
+  /** The argument schema of each offered tool, by name, parsed. */
   readonly toolSchemas: Readonly<Record<string, unknown>>;
   /** Ids the double gave the tool calls of its answer, in order; empty until it answered. */
   readonly toolCallIds: string[];
@@ -495,7 +499,10 @@ export function createScriptedModel(): ScriptedModel {
           call.tools.map((tool) => [tool.name, tool.description]),
         ),
         toolSchemas: Object.fromEntries(
-          call.tools.map((tool) => [tool.name, tool.inputSchema]),
+          call.tools.map((tool): [string, unknown] => [
+            tool.name,
+            JSON.parse(tool.schema),
+          ]),
         ),
         toolCallIds: [],
       };
@@ -734,17 +741,63 @@ export function scriptedSummary(done: string): string {
   ].join('\n\n');
 }
 
-/** The deferred tool names the `load_tools` catalogue of a call lists, in its order; none without `load_tools`. */
+export { CATALOGUE_HEADINGS };
+
+/** The line a section that is no more goes as; it quotes the section's first line. */
+const GONE_LINE = /^No longer in effect: "(.+)"\. /;
+
+/**
+ * The lists a call tells the model of by the time it answers, each under its heading: the newest text of a list
+ * replaces the earlier one, and a list that is no longer in effect is gone.
+ */
+function toldLists(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+): Map<string, string[]> {
+  const lines = toldState(call).split('\n');
+  const lists = new Map<string, string[]>();
+  lines.forEach((line, index) => {
+    const gone = GONE_LINE.exec(line)?.[1];
+    if (gone !== undefined) lists.delete(gone);
+    if (lines[index + 1]?.startsWith('<data ') !== true) return;
+    const end = lines.indexOf('</data>', index);
+    lists.set(
+      line,
+      lines
+        .slice(index + 2, end)
+        .filter((item) => item.startsWith('- '))
+        .map((item) => item.slice(2)),
+    );
+  });
+  return lists;
+}
+
+/** The lines of the list under a heading of `CATALOGUE_HEADINGS` as a call tells the model of it now; none without it. */
+export function listUnder(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+  heading: string,
+): string[] {
+  return toldLists(call).get(heading) ?? [];
+}
+
+const SERVER_HEADING = new RegExp(`^${serverToolsHeading('[a-z0-9-]+')}$`);
+
+/**
+ * The names of the deferred tools a call tells the model it may load: the platform's, then each server's by its name,
+ * whichever list the model was told of first.
+ */
 export function catalogueOf(call: RecordedModelCall): string[] {
-  return (call.toolDescriptions[LOAD_TOOLS_TOOL] ?? '')
-    .split('\n')
-    .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2).split(' — ')[0] ?? '');
+  const lists = toldLists(call);
+  const servers = [...lists.keys()]
+    .filter((heading) => SERVER_HEADING.test(heading))
+    .sort();
+  return [CATALOGUE_HEADINGS.platformTools, ...servers].flatMap((heading) =>
+    (lists.get(heading) ?? []).map((line) => line.split(' — ')[0] ?? ''),
+  );
 }
 
 /**
- * The tools the model of a call can reach: the names it is shown, with `load_tools` in place of the deferred tools its
- * catalogue lists — what an access test compares, whether an MCP tool is loaded or only listed.
+ * The tools the model of a call can reach: the names it is shown, with `load_tools` in place of the deferred tools it
+ * may load — what an access test compares, whether an MCP tool is loaded or only listed.
  */
 export function availableTools(call: RecordedModelCall | undefined): string[] {
   if (call === undefined) return [];

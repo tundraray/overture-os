@@ -9,11 +9,20 @@ import type { StepContext } from '@overture-os/runtime';
 
 import { awaitsTrainer } from '../../training/start-trainer';
 import type { NewHistoryEntry } from '../../session/history';
-import type { Attendance } from '../../tools/tool';
+import type { AgentToolDefinition } from '../../model/mastra-turn';
+import type { Attendance, ToolCaller } from '../../tools/tool';
 import { procedureReadTool } from '../../tools/procedure-read-only';
-import { isMcp, type SessionTool } from '../../tools/tool-registry';
+import {
+  isMcp,
+  type SessionTool,
+  toolDefinitionOf,
+} from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
-import { type OfferFacts, toolOffer } from '../rules/call-rule';
+import {
+  answeredByTheUser,
+  type OfferFacts,
+  toolOffer,
+} from '../rules/call-rule';
 
 /** The marks of the root's last message as a step reads them (message-mark.md). */
 export interface MessageMarks {
@@ -123,6 +132,26 @@ export function toolFactsOf(
   };
 }
 
+/**
+ * The candidates: the step's tools without those this agent can never call, so the model is never told of them. A
+ * read-only procedure operation has only what reads, `run_code` in its reading form (`procedureReadTool`); an agent
+ * nobody ever attends has no card only the user answers. Both hold for the agent's whole life. The set a call runs from
+ * is not narrowed: `checkCall` answers a call of a left out tool with its own reason.
+ */
+export function candidateTools(
+  tools: readonly SessionTool[],
+  caller: Pick<ToolCaller, 'procedureReadOnly' | 'attendance'>,
+): SessionTool[] {
+  const nobodyAttends = caller.attendance.kind === 'nobody';
+  return tools.flatMap((listed): SessionTool[] => {
+    const tool = procedureReadTool(listed, caller);
+    if (tool === null) return [];
+    return nobodyAttends && answeredByTheUser(toolFactsOf(tool).cardKind)
+      ? []
+      : [tool];
+  });
+}
+
 /** The tool as it reads without its card (`ToolConfirmation.withoutCard`); a tool that says nothing of it stays whole. */
 function withoutCard(tool: SessionTool): SessionTool {
   if (isMcp(tool)) return tool;
@@ -145,18 +174,13 @@ export async function offeredTools(
   agent: Pick<BaseAgent, 'promptBlocks' | 'caller'>,
   ctx: StepContext,
   { tools, marks }: { tools: readonly SessionTool[]; marks: MessageMarks },
-): Promise<SessionTool[]> {
+): Promise<AgentToolDefinition[]> {
   const { planMode, awaitsTrainer } = marks;
   const attendance = await attendanceOf(agent, marks.scheduleId);
 
   const hidden: { tool: string; reason: string }[] = [];
   const narrowed: string[] = [];
-  const shown = tools.flatMap((listed): SessionTool[] => {
-    const tool = procedureReadTool(listed, agent.caller);
-    if (tool === null) {
-      hidden.push({ tool: listed.name, reason: 'procedure_read_only' });
-      return [];
-    }
+  const shown = tools.flatMap((tool): SessionTool[] => {
     const offer = toolOffer({
       ...toolFactsOf(tool),
       planMode,
@@ -184,5 +208,5 @@ export async function offeredTools(
       withoutCard: narrowed,
     });
   }
-  return shown;
+  return shown.map(toolDefinitionOf);
 }

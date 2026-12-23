@@ -440,22 +440,24 @@ export async function runToolStep(
     return { outcome: 'continue' };
   };
 
-  // The turn's tools and the scripts of the step's loaded skills, as the model step offered them (plugins
-  // design-skills.md, KD-5): a script of a skill no longer loaded is `tool_not_in_definition`.
+  // The turn's tools and the scripts of the step's loaded skills: a script of a skill no longer loaded is
+  // `tool_not_in_definition`.
   const {
     tools: sessionTools,
     listed,
+    loadable,
     skills,
   } = await stepToolsOf(agent, ctx, turn, state);
   // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
   // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
-  // `read_skill` and a start by name read the step's list.
+  // `read_skill` and a start by name read the step's list, `load_tools` the tools the step may load.
   const { scheduleId, planMode } = await messageMarksOf(agent, ctx, []);
   const caller: ToolCaller = {
     ...agent.caller,
     attendance: await attendanceOf(agent, scheduleId),
     listed,
     preloadedSkills: skills.preloaded,
+    loadable,
   };
   // The step as the runner's outside calls see it: an MCP server's request card carries the session's description.
   const callContext: ConfirmContext = {

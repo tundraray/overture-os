@@ -349,15 +349,15 @@ type Generated =
   | ModelError;
 
 /**
- * The bytes of a request: the instructions, the messages (the temporary one included) and the tools with
- * the JSON Schemas of the MCP ones. A built-in tool's zod schema is not serialized, so it counts by its name and description.
+ * The bytes of a request: the instructions, the messages (the temporary one included) and the tools with the JSON
+ * Schemas of their arguments.
  */
 function requestBytes(call: AgentTurnCall): number {
-  const tools = call.tools.map(({ name, description, inputSchema }) => [
-    name,
-    description,
-    '_zod' in inputSchema ? null : inputSchema,
-  ]);
+  const tools = call.tools.map(({ name, description }) => [name, description]);
+  const schemaBytes = call.tools.reduce(
+    (sum, { schema }) => sum + utf8Bytes(schema),
+    0,
+  );
   // A file's bytes count as the base64 the request carries; they are never serialized here.
   let fileBytes = 0;
   const messages = call.messages.map((message) =>
@@ -375,6 +375,7 @@ function requestBytes(call: AgentTurnCall): number {
   return (
     utf8Bytes(call.instructions) +
     utf8Bytes(JSON.stringify([messages, tools])) +
+    schemaBytes +
     utf8Bytes(call.temporaryMessage ?? '') +
     fileBytes
   );

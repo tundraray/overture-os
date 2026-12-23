@@ -27,7 +27,7 @@
 // - Unit level: the model chain and the version/name per start path, an unknown deep agent name starting a temporary default deep
 //   agent among them (`resolve-start.spec.ts`); the rule of `task` and of the wrong kind (`tool-gate.spec.ts`, `delegation-rules.spec.ts`);
 //   `start_deep_agent` with the name of an ordinary agent answering `not_allowed` (`start-deep-agent.spec.ts`; the real kind filter
-//   is exercised here once, through `start_agent`); "the tool description lists only the winner of each name" (`chat-listing.spec.ts`).
+//   is exercised here once, through `start_agent`); "the list of agents to start names only the winner of each name" (`chat-listing.spec.ts`).
 //
 // Mock boundary: the model is the scripted double (`AGENT_TURN_CLIENT`); `LibraryService`, `AccessService`, the repositories, the runtime and Postgres
 //   are real - this level exists because visibility of the owner of the tree is the isolation rule and only the real library has it.

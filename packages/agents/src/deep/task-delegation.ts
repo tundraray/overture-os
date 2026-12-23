@@ -130,7 +130,7 @@ function describeTask(
       : 'Give description: the whole assignment.',
     'With answerFields the subagent answers with one JSON object of those fields.',
     'Subagents you may call (subagentType):',
-    ...(declaration.startable ?? []).map((line) => `- ${line}`),
+    ...declaration.startable.map((line) => `- ${line}`),
   ].join('\n');
 }
 

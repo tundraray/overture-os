@@ -90,9 +90,6 @@ describe('which decisions a card takes', () => {
 // Catches: a call without a decision reported as connected.
 it('connect_server without a decision is refused unattended', async () => {
   const tool = createConnectServerTool({
-    connectable: [
-      { server: 'tracker', url: 'https://tracker.test/mcp', note: '' },
-    ],
     accounts: { connectCard: async () => undefined },
     logger: SILENT,
   });

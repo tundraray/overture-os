@@ -24,7 +24,6 @@ import type { RunStart } from '../start/run-definition';
 import { createConnectServerTool } from '../tools/connect-server';
 import type { AgentTool } from '../tools/tool';
 import {
-  type ConnectableServer,
   type McpSessionTool,
   sessionToolOf,
   ToolRegistry,
@@ -32,6 +31,7 @@ import {
 import { Agent } from './agent';
 import type { AgentTask, BaseAgent } from './base-agent';
 import { ChatAgent } from './chat-agent';
+import { catalogueSections } from './step/catalogue-sections';
 import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 
 // design-runtime.md KD-6, Invariant 4, UC-E6, AC-18.4 (rule): the root's tools — the runtime tool
@@ -377,123 +377,120 @@ describe("a deep agent's task follows its version", () => {
   });
 });
 
-// plugins design-skills.md KD-2 (AC-01.2, AC-02.1): every session kind - the chat, an agent, a subagent, a deep agent -
-// offers `read_skill` from the step's list alone: only while the list holds a skill. The catalogue's lines are rows of
-// `chat-listing.spec.ts`.
-// Catches: a kind that keeps `read_skill` without a skill in the list, or drops it with one.
-describe('every session kind offers read_skill only while the step list holds a skill', () => {
-  const skillHeader = (
-    n: number,
-    name: string,
-    offerInChat: boolean,
-  ): RecordHeader => ({
-    id: `00000000-0000-4000-8000-00000000030${n}`,
-    kind: 'skill',
-    name,
-    description: `When ${name}`,
-    version: 1,
-    versionId: `00000000-0000-4000-8000-00000000040${n}`,
-    builtinKey: null,
-    author: { id: OWNER, name: 'Boris', disabled: false },
-    mine: true,
-    shared: false,
-    offerInChat,
-  });
-  const WITH_SKILLS = [
-    skillHeader(1, 'Reconcile', true),
-    skillHeader(2, 'Manual', false),
-  ];
+const TRIAGE: RecordHeader = {
+  id: '00000000-0000-4000-8000-000000000501',
+  kind: 'agent',
+  name: 'Triage',
+  description: 'Sorts the incidents',
+  version: 1,
+  versionId: '00000000-0000-4000-8000-000000000502',
+  builtinKey: null,
+  author: { id: OWNER, name: 'Boris', disabled: false },
+  mine: true,
+  shared: false,
+  offerInChat: false,
+};
 
-  it.each<[string, AgentOf, RunStart]>([
-    ['the chat', CHAT, agentRun()],
-    ['an agent', AGENT, agentRun()],
-    ['a deep agent', DEEP, DEEP_AGENT],
-  ])('%s', async (_, agentOf, run) => {
-    const agent = await agentOf(run);
-    const withSkills = await agent.offeredDeclaration(CTX, WITH_SKILLS);
-    const without = await agent.offeredDeclaration(CTX, []);
+const NO_HISTORY = { entries: [], lastSeq: 0 };
 
-    expect([
-      withSkills.tools.includes('read_skill'),
-      without.tools.includes('read_skill'),
-    ]).toEqual([true, false]);
-  });
-});
-
-// Records are data, the tool list is the turn's (tool-declaration.md): a record the owner's list gains after the turn
-// was assembled - an agent created earlier in the same turn - is in a later step's list, which a start by name picks
-// from (`ToolCaller.listed`), and in the start tool's description, while the step keeps the turn's set of tools.
-// Catches: the owner's list frozen at the turn's start, so "create agent X, then start_agent X" starts a temporary X.
-describe("a step reads the owner's list anew and keeps the turn's tools", () => {
-  it('an agent created after the turn started is in the next step list and in the start tool description', async () => {
-    const created: RecordHeader = {
-      id: '00000000-0000-4000-8000-000000000501',
-      kind: 'agent',
-      name: 'Triage',
-      description: 'Sorts the incidents',
-      version: 1,
-      versionId: '00000000-0000-4000-8000-000000000502',
-      builtinKey: null,
-      author: { id: OWNER, name: 'Boris', disabled: false },
-      mine: true,
-      shared: false,
-      offerInChat: false,
-    };
-    let visible: RecordHeader[] = [];
-    const startAgent: AgentTool = {
-      ...stubTool('start_agent'),
-      describe: ({ startable }) => ({
-        description: `Starts: ${(startable ?? []).join('; ')}`,
+/** The agent with a stubbed library, registry and runtime tools, and a real `connect_server`. */
+function withTools(
+  agent: BaseAgent,
+  deps: {
+    readonly registry: BaseAgent['registry'];
+    readonly visible?: () => RecordHeader[];
+  },
+): BaseAgent {
+  return Object.assign(agent, {
+    library: {
+      listVisible: async () => deps.visible?.() ?? [],
+      skills: async () => [],
+    } as unknown as BaseAgent['library'],
+    registry: deps.registry,
+    runtimeTools: { tools: [stubTool('start_agent')], maxDepth: MAX_DEPTH },
+    ownTools: {
+      named: [stubTool('ask_user'), stubTool('read_skill')],
+      reading: [],
+      files: [],
+      codeRun: {
+        runCodeTool: stubTool('run_code'),
+        scriptTool: () => stubTool('script'),
+      },
+      connectServer: createConnectServerTool({
+        accounts: { connectCard: async () => undefined },
+        logger: SILENT,
       }),
-    };
-    const deps = {
-      library: {
-        listVisible: async () => visible,
-        skills: async () => [],
-      } as unknown as BaseAgent['library'],
-      registry: registryOfStubs(),
-      runtimeTools: { tools: [startAgent], maxDepth: MAX_DEPTH },
-      ownTools: {
-        named: [],
-        reading: [],
-        files: [],
-        codeRun: {
-          runCodeTool: stubTool('run_code'),
-          scriptTool: () => stubTool('script'),
-        },
-      } as unknown as BaseAgent['ownTools'],
-    };
-    const agent = Object.assign(await CHAT(agentRun()), deps);
-    const turn = await assembleTurnTools(agent, CTX);
-    visible = [created];
+    } as unknown as BaseAgent['ownTools'],
+  });
+}
 
-    const step = await stepToolsOf(agent, CTX, turn, {
-      entries: [],
-      lastSeq: 0,
-    });
+// Red if the owner's list is frozen at the turn's start, so "create agent X, then start_agent X" starts a temporary X.
+it('an agent created after the tools were assembled is in the next step list and among the agents to start', async () => {
+  let visible: RecordHeader[] = [];
+  const agent = withTools(await CHAT(agentRun()), {
+    registry: registryOfStubs(),
+    visible: () => visible,
+  });
+  const turn = await assembleTurnTools(agent, CTX);
+  visible = [TRIAGE];
 
-    expect({
-      listed: step.listed.map((header) => header.name),
-      tools: step.tools.map((tool) => tool.name),
-      startAgent: step.tools.find((tool) => tool.name === 'start_agent')
-        ?.description,
-    }).toEqual({
-      listed: ['Triage'],
-      tools: turn.tools.map((tool) => tool.name),
-      startAgent: 'Starts: Triage (yours) — Sorts the incidents',
-    });
+  const step = await stepToolsOf(agent, CTX, turn, NO_HISTORY);
+
+  expect({
+    listed: step.listed.map((header) => header.name),
+    tools: step.tools.map((tool) => tool.name),
+    agents: (await agent.catalogueLines(CTX, step.listed)).agents,
+  }).toEqual({
+    listed: ['Triage'],
+    tools: turn.tools.map((tool) => tool.name),
+    agents: ['Triage (yours) — Sorts the incidents'],
   });
 });
 
-// deferred-tools design-agents.md KD-2–KD-5 (AC-01.1, AC-01.3, AC-03.2, AC-03.3, AC-02.4, AC-04.2, AC-05.1, AC-06.1):
-// a step shows the model its MCP tools only as the catalogue of `load_tools`, and those a successful `load_tools` of
-// the history the model sees — the fork's prefix included — loaded, at the end, in the order of first loading, each
-// once and only while the step still has them; a call runs from every tool of the step. personal-token KD-2: with a
-// server the owner may connect, `connect_server` stands next to `load_tools` and names it; without one it is absent.
-// Catches: the set a call runs from narrowed to the show, the fork's prefix lost, the loaded out of the order of first
-// loading or twice, a tool without a right in the show or the catalogue, `load_tools` without an MCP tool,
-// `connect_server` without a server to connect.
-describe('a step shows its MCP tools by the catalogue and the loaded ones, and runs a call of any', () => {
+// Red if the first right, connection or skill of the owner changes the list of tools.
+it('an agent with declared servers has load_tools, connect_server and read_skill before its owner may use any of them, and no list names anything', async () => {
+  const run = agentRun();
+  if (run.version.kind !== 'agent') throw new Error('not an agent');
+  const agent = withTools(
+    await AGENT({
+      ...run,
+      version: {
+        ...run.version,
+        content: { ...run.version.content, servers: ['*'] },
+      },
+    }),
+    {
+      registry: {
+        toolsFor: async () => ({ tools: [], connectable: [] }),
+      } as unknown as BaseAgent['registry'],
+    },
+  );
+
+  const turn = await assembleTurnTools(agent, CTX);
+  const step = await stepToolsOf(agent, CTX, turn, NO_HISTORY);
+
+  expect(step.offered.map((tool) => tool.name)).toEqual([
+    'start_agent',
+    'ask_user',
+    'read_skill',
+    'run_code',
+    'load_tools',
+    'connect_server',
+  ]);
+  expect(
+    catalogueSections({
+      lines: await agent.catalogueLines(CTX, step.listed),
+      tools: step,
+      connectable: turn.connectable,
+    }),
+  ).toEqual([]);
+});
+
+// A step shows the model a deferred tool only after a successful `load_tools` of the history it sees — the fork's prefix
+// included — named it: at the end, in the order of first loading, each once and only while the step still has the tool.
+// Red if the set a call runs from is narrowed to the show, the fork's prefix is lost, the loaded are out of order or
+// twice, or a tool without a right is shown or may be loaded.
+describe('a step shows the loaded deferred tools, may load all it has, and runs a call of any', () => {
   function mcpTool(tool: string): McpSessionTool {
     return {
       kind: 'external',
@@ -532,156 +529,73 @@ describe('a step shows its MCP tools by the catalogue and the loaded ones, and r
       },
     };
   }
-  const RULE_LINES = 3;
-  const TRACKER: ConnectableServer = {
-    server: 'tracker',
-    url: 'https://tracker.test/mcp',
-    note: 'Tasks of the team',
-  };
 
   it.each<
     [
       string,
       McpSessionTool[],
-      {
-        prefix?: HistoryEntry[];
-        entries: HistoryEntry[];
-        connectable?: ConnectableServer[];
-      },
-      {
-        offered: string[];
-        tools: string[];
-        catalogue: string[] | null;
-        connectLines?: string[];
-      },
+      { prefix?: HistoryEntry[]; entries: HistoryEntry[] },
+      { shown: string[]; loadable: string[] },
     ]
   >([
     [
-      'nothing loaded: the show holds no MCP tool, the catalogue and the run set hold all',
+      'nothing loaded: no deferred tool is shown, all may be loaded',
       [SEARCH, TAIL],
       { entries: [] },
-      {
-        offered: ['ask_user', 'load_tools'],
-        tools: [
-          'ask_user',
-          'mcp__logs__search',
-          'mcp__logs__tail',
-          'load_tools',
-        ],
-        catalogue: [
-          '- mcp__logs__search — search the logs',
-          '- mcp__logs__tail — tail the logs',
-        ],
-      },
+      { shown: [], loadable: [SEARCH.name, TAIL.name] },
     ],
     [
       'loaded in the fork prefix and the own history, one name twice, a refused load ignored',
       [SEARCH, TAIL],
       {
-        prefix: [loadToolsResult(['mcp__logs__tail'])],
+        prefix: [loadToolsResult([TAIL.name])],
         entries: [
-          loadToolsResult(['mcp__logs__search'], 'refused'),
-          loadToolsResult(['mcp__logs__search', 'mcp__logs__tail']),
+          loadToolsResult([SEARCH.name], 'refused'),
+          loadToolsResult([SEARCH.name, TAIL.name]),
         ],
       },
       {
-        offered: [
-          'ask_user',
-          'load_tools',
-          'mcp__logs__tail',
-          'mcp__logs__search',
-        ],
-        tools: [
-          'ask_user',
-          'mcp__logs__search',
-          'mcp__logs__tail',
-          'load_tools',
-        ],
-        catalogue: [
-          '- mcp__logs__search — search the logs',
-          '- mcp__logs__tail — tail the logs',
-        ],
+        shown: [TAIL.name, SEARCH.name],
+        loadable: [SEARCH.name, TAIL.name],
       },
     ],
     [
-      'a loaded name the step no longer has is neither in the catalogue nor in the show',
+      'a loaded name the step no longer has is neither shown nor loadable',
       [SEARCH],
-      { entries: [loadToolsResult(['mcp__logs__tail'])] },
-      {
-        offered: ['ask_user', 'load_tools'],
-        tools: ['ask_user', 'mcp__logs__search', 'load_tools'],
-        catalogue: ['- mcp__logs__search — search the logs'],
-      },
+      { entries: [loadToolsResult([TAIL.name])] },
+      { shown: [], loadable: [SEARCH.name] },
     ],
-    [
-      'no MCP tool: no load_tools',
-      [],
-      { entries: [loadToolsResult(['mcp__logs__tail'])] },
-      { offered: ['ask_user'], tools: ['ask_user'], catalogue: null },
-    ],
-    [
-      'a server to connect: connect_server after load_tools names it, its address and note',
-      [SEARCH],
-      { entries: [], connectable: [TRACKER] },
-      {
-        offered: ['ask_user', 'load_tools', 'connect_server'],
-        tools: [
-          'ask_user',
-          'mcp__logs__search',
-          'load_tools',
-          'connect_server',
-        ],
-        catalogue: ['- mcp__logs__search — search the logs'],
-        connectLines: [
-          '- tracker — https://tracker.test/mcp — Tasks of the team',
-        ],
-      },
-    ],
-  ])('%s', async (_, mcpTools, history, expected) => {
-    const agent = Object.assign(await CHAT(agentRun()), {
-      library: {
-        listVisible: async () => [],
-        skills: async () => [],
-      } as unknown as BaseAgent['library'],
-      ownTools: {
-        connectServer: (connectable) =>
-          createConnectServerTool({
-            connectable,
-            accounts: { connectCard: async () => undefined },
-            logger: SILENT,
-          }),
-      } as Pick<
-        BaseAgent['ownTools'],
-        'connectServer'
-      > as BaseAgent['ownTools'],
+  ])('%s', async (_, mcpTools, history, { shown, loadable }) => {
+    const agent = withTools(await CHAT(agentRun()), {
+      registry: registryOfStubs(),
     });
-    const declaration = await agent.offeredDeclaration(CTX, []);
-    const turn = {
-      declaration,
-      tools: [
-        sessionToolOf(stubTool('ask_user'), 'own', declaration),
-        ...mcpTools,
-      ],
-      connectable: history.connectable ?? [],
-    };
+    const askUser = sessionToolOf(
+      stubTool('ask_user'),
+      'own',
+      agent.declaration,
+    );
 
-    const step = await stepToolsOf(agent, CTX, turn, {
-      ...(history.prefix === undefined
-        ? {}
-        : { forkPrefix: { throughSeq: seq, entries: history.prefix } }),
-      entries: history.entries,
-      lastSeq: seq,
-    });
+    const step = await stepToolsOf(
+      agent,
+      CTX,
+      { tools: [askUser, ...mcpTools] },
+      {
+        ...(history.prefix === undefined
+          ? {}
+          : { forkPrefix: { throughSeq: seq, entries: history.prefix } }),
+        entries: history.entries,
+        lastSeq: seq,
+      },
+    );
 
-    const loadTools = step.offered.find((tool) => tool.name === 'load_tools');
-    const connect = step.offered.find((tool) => tool.name === 'connect_server');
     expect({
       offered: step.offered.map((tool) => tool.name),
+      loadable: step.loadable.map((tool) => tool.name),
       tools: step.tools.map((tool) => tool.name),
-      catalogue: loadTools?.description.split('\n').slice(RULE_LINES) ?? null,
-      ...(connect === undefined
-        ? {}
-        : { connectLines: connect.description.split('\n').slice(RULE_LINES) }),
-    }).toEqual(expected);
+    }).toEqual({
+      offered: ['ask_user', ...shown],
+      loadable,
+      tools: ['ask_user', ...mcpTools.map((tool) => tool.name)],
+    });
   });
 });

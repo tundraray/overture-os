@@ -1,0 +1,130 @@
+import {
+  CONNECT_SERVER_TOOL,
+  READ_SKILL_TOOL,
+  START_AGENT_TOOL,
+  START_DEEP_AGENT_TOOL,
+} from '@overture-os/contracts';
+
+import type { StateSection } from '../../session/history-entries';
+import type { CatalogueLines } from '../../start/chat-listing';
+import { descriptionLine } from '../../start/chat-listing';
+import { serverLine } from '../../tools/connect-server';
+import { catalogueLine, LOAD_TOOLS_TOOL } from '../../tools/load-tools';
+import {
+  type ConnectableServer,
+  isMcp,
+  type McpSessionTool,
+} from '../../tools/tool-registry';
+import { listSection } from './state-message';
+import type { StepTools } from './turn-tools';
+
+/** The first line of each list: it tells the list from the others, so the line that ends it names it. */
+export const CATALOGUE_HEADINGS = {
+  agents: `Agents you may start with ${START_AGENT_TOOL}, by name:`,
+  deepAgents: `Deep agents you may start with ${START_DEEP_AGENT_TOOL}, by name:`,
+  skills: `Skills you may read with ${READ_SKILL_TOOL}, by name:`,
+  platformTools: `Tools of the platform you may load with ${LOAD_TOOLS_TOOL}, by name:`,
+  servers: `Servers you may ask the user to connect with ${CONNECT_SERVER_TOOL}, by name:`,
+} as const;
+
+/** The first line of a server's list; the name is safe outside the envelope: latin letters, digits and dashes. */
+export function serverToolsHeading(server: string): string {
+  return `Tools of server ${server} you may load with ${LOAD_TOOLS_TOOL}, by name:`;
+}
+
+/** A section per server, so a change of one server says nothing of the others: the administrator's note, then its tools. */
+function serverSections(tools: readonly McpSessionTool[]): StateSection[] {
+  const servers = new Set(tools.map((tool) => tool.mcp.server));
+  return [...servers].flatMap((server) => {
+    const own = tools.filter((tool) => tool.mcp.server === server);
+    const note = descriptionLine(own[0]?.serverNote ?? '');
+    return listSection({
+      key: `tools:${server}`,
+      source: `tools of server ${server}`,
+      author: `server ${server}`,
+      heading: serverToolsHeading(server),
+      lines: [
+        ...(note === '' ? [] : [`Note of the administrator: ${note}`]),
+        ...own.map(catalogueLine),
+      ],
+    });
+  });
+}
+
+/**
+ * What the agent may start, read, load and connect now, a section each: only while the tool that does it is among the
+ * candidates and the list is not empty. Names, descriptions, notes and addresses are written by people and servers, so
+ * they go in the data envelope, one line each.
+ */
+export function catalogueSections({
+  lines,
+  tools: { candidates, loadable },
+  connectable,
+}: {
+  readonly lines: CatalogueLines;
+  readonly tools: Pick<StepTools, 'candidates' | 'loadable'>;
+  readonly connectable: readonly ConnectableServer[];
+}): StateSection[] {
+  const has = (name: string): boolean =>
+    candidates.some((tool) => tool.name === name);
+  const records = (
+    key: string,
+    tool: string,
+    source: string,
+    heading: string,
+    names: readonly string[],
+  ): StateSection[] =>
+    has(tool)
+      ? listSection({
+          key,
+          source,
+          author: 'users',
+          heading,
+          lines: names.map((line) => `- ${line}`),
+        })
+      : [];
+  return [
+    ...records(
+      'start:agents',
+      START_AGENT_TOOL,
+      'agents to start',
+      CATALOGUE_HEADINGS.agents,
+      lines.agents,
+    ),
+    ...records(
+      'start:deep',
+      START_DEEP_AGENT_TOOL,
+      'deep agents to start',
+      CATALOGUE_HEADINGS.deepAgents,
+      lines.deepAgents,
+    ),
+    ...records(
+      'skills',
+      READ_SKILL_TOOL,
+      'skills to read',
+      CATALOGUE_HEADINGS.skills,
+      lines.skills,
+    ),
+    ...(has(LOAD_TOOLS_TOOL)
+      ? [
+          ...listSection({
+            key: 'tools',
+            source: 'tools of the platform',
+            author: 'platform',
+            heading: CATALOGUE_HEADINGS.platformTools,
+            lines: loadable.filter((tool) => !isMcp(tool)).map(catalogueLine),
+          }),
+          ...serverSections(loadable.filter(isMcp)),
+        ]
+      : []),
+    ...(has(CONNECT_SERVER_TOOL)
+      ? listSection({
+          key: 'connect',
+          source: 'servers to connect',
+          author: 'administrators',
+          heading: CATALOGUE_HEADINGS.servers,
+          lines: connectable.map(serverLine),
+        })
+      : []),
+  ];
+}

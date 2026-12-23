@@ -97,6 +97,7 @@ const CALLER: ToolCaller = {
   attendance: { kind: 'user' },
   listed: [],
   preloadedSkills: [],
+  loadable: [],
 };
 
 const MCP_TOOL: McpSessionTool = {
@@ -246,8 +247,6 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
     tools: [],
     root: false,
     startable: [],
-    deepAgents: null,
-    skills: [],
     listDelegation: false,
     scripts: [],
   });
@@ -575,7 +574,6 @@ describe("a call from code is admitted only when the gate allows its server–to
             },
             [OPEN_PURGE],
             {
-              declaration: agent.declaration,
               tools: [MCP_TOOL],
               connectable: [],
             },

@@ -10,6 +10,7 @@ import {
   type ModelCallRecord,
   systemClock,
 } from '@overture-os/runtime';
+import { z } from 'zod';
 import type {
   AccessDeniedEntry,
   AccessGate,
@@ -22,6 +23,8 @@ import {
   ProviderStreamError,
 } from './mastra-turn';
 import { createProviderRegistryDouble } from '../testing';
+import type { McpTool } from '../mcp/mcp-tool';
+import { toolDefinitionOf } from '../tools/tool-registry';
 import { ModelClient, type TextDelta } from './model-client';
 
 /**
@@ -633,4 +636,76 @@ describe('ModelClient sends the system text as it is and marks an answer cut off
     expect(result).toMatchObject({ kind: 'answer', cutOff });
     expect(sent).toEqual(['You are a chat.']);
   });
+});
+
+// Red if the schema of a built-in tool is not counted: a chat with many built-in tools is then compacted too late.
+it('a built-in tool and an MCP tool of the same schema add the same to the size of a request', async () => {
+  const name = 'search';
+  const description = 'Searches';
+  const argsSchema = z.object({ query: z.string() });
+  const builtIn = toolDefinitionOf({
+    kind: 'own',
+    name,
+    description,
+    inputSchema: argsSchema,
+    tool: {
+      name,
+      description,
+      argsSchema,
+      mode: 'outside',
+      execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
+    },
+  });
+  const mcp = toolDefinitionOf({
+    kind: 'external',
+    name,
+    description,
+    inputSchema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { query: { type: 'string' } },
+      required: ['query'],
+    },
+    mcp: {} as McpTool,
+    serverNote: '',
+  });
+  // A request that fails after its answer began is recorded by the estimate of its size.
+  const estimates: number[] = [];
+  const logger = loggerDouble();
+  for (const tools of [[], [builtIn], [mcp]]) {
+    const client = createModelClient({
+      turnClient: portDouble([{ parts: ['Go'], failWith: 503 }]),
+      ledger: {
+        record: async ({ usage }) => {
+          estimates.push(usage.inputTokens);
+          return { callId: 'model-call-1', costUsd: 0 };
+        },
+      },
+      providers: READY_PROVIDERS,
+      logger,
+      access: ALLOWING_GATE,
+      audit: async () => {},
+    });
+    await client.call({
+      ownerId: 'owner-1',
+      rootId: 'root-1',
+      taskId: 'agent-1',
+      agentName: 'chat',
+      model: 'anthropic/claude-turn',
+      instructions: 'You are a chat.',
+      messages: [{ role: 'user', content: 'Hi' }],
+      tools,
+      streamsText: false,
+      reasoning: 'off',
+      payerId: 'owner-1',
+      verdict: ALLOWED,
+      signal: new AbortController().signal,
+      logger,
+    });
+  }
+
+  const [without = 0, withBuiltIn = 0, withMcp = 0] = estimates;
+  expect(withBuiltIn).toBe(withMcp);
+  // The schema alone is over a hundred bytes, four to a token.
+  expect(withBuiltIn - without).toBeGreaterThan(25);
 });

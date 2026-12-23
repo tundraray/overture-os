@@ -342,8 +342,8 @@ async function agentOver(access: AccessGate, session: Session) {
   return {
     ctx,
     agent,
-    /** The turn the steps get: the agent's declaration and no tools. */
-    turn: { declaration: agent.declaration, tools: [], connectable: [] },
+    /** The turn the steps get: no tools. */
+    turn: { tools: [], connectable: [] },
     audits,
     /** Model calls and tool runs that started. */
     started: () => model.calls.length + toolRuns,

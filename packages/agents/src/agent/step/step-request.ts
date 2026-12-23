@@ -6,6 +6,7 @@ import type { AgentState } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { constantPrompt } from '../platform-rules';
 import { type RequestState, requestStateOf } from '../rules/request-start';
+import { catalogueSections } from './catalogue-sections';
 import { entriesOf } from './deliver';
 import { type MessageMarks, messageMarksOf } from './offered-tools';
 import { skillSections } from './skill-block';
@@ -60,14 +61,15 @@ export async function readStepRequest(
 ): Promise<StepRequest> {
   const startedAt = Date.now();
   const delivered = await entriesOf(agent, ctx);
-  // The turn's tools with the scripts of the skills the step loaded (plugins design-skills.md, KD-4, KD-5): the
-  // versions the pairs pin, read once for the sections and the scripts' tools, never kept.
+  // The turn's tools with the scripts of the skills the step loaded and the owner's records: read once for the
+  // sections and the calls, never kept.
   const tools = await stepToolsOf(agent, ctx, turn, state);
   const marks = await messageMarksOf(agent, ctx, delivered);
   const instructions = await agent.instructionBlocks(ctx);
   const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
   const context = await agent.promptBlocks.turnContext(ctx, marks.scheduleId);
   const lists = await readLists(agent, ctx, delivered);
+  const lines = await agent.catalogueLines(ctx, tools.listed);
 
   const request = requestStateOf({
     stored: state.requestStart,
@@ -82,6 +84,11 @@ export async function readStepRequest(
         ...sectionOf('memory', memory),
         ...sectionOf('turn', context.block),
         ...listSections(lists),
+        ...catalogueSections({
+          lines,
+          tools,
+          connectable: turn.connectable,
+        }),
       ],
       timeZone: context.timeZone,
     },

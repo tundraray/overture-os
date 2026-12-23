@@ -40,7 +40,11 @@ import { CallRecords } from '../session/call-records';
 import { History } from '../session/history';
 import type { ProcedureValue } from '../session/history-entries';
 import { type RecordLibrary, type RecordHeader } from '../start/record-library';
-import { CHAT_LISTING_BUDGET, chatListing } from '../start/chat-listing';
+import {
+  type CatalogueLines,
+  CHAT_LISTING_BUDGET,
+  chatListing,
+} from '../start/chat-listing';
 import { type CallState, isDelegated } from '../session/call-state';
 import {
   type RunDefinition,
@@ -122,25 +126,6 @@ import { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 const { interrupt, compact } = AgentMessageKindSchema.enum;
 const { done } = ToolCallStateSchema.enum;
 
-/**
- * The declaration of a turn with its skill catalogue (plugins design-skills.md, KD-2, KD-3): `read_skill` stays
- * only while the owner's list holds a skill, whatever its flag, and the catalogue lines go to its description.
- */
-export function withSkillCatalogue(
-  declaration: ToolDeclaration,
-  listed: readonly RecordHeader[],
-  skills: readonly string[],
-): ToolDeclaration {
-  const anySkill = listed.some((header) => header.kind === 'skill');
-  return {
-    ...declaration,
-    skills,
-    tools: anySkill
-      ? declaration.tools
-      : declaration.tools.filter((name) => name !== READ_SKILL_TOOL),
-  };
-}
-
 /** The task an agent is of: the fields of the step's context that never change. */
 export type AgentTask = Pick<
   StepContext,
@@ -184,8 +169,8 @@ interface Launch {
  * The object holds what `start` read — the task, its parsed input, the version its session names, the definition,
  * the caller and the declaration — and the state of its session (`AgentState`): the row, the history the model sees
  * and its calls. The database is the only source of truth: a step only reads the state, and its writes go to the
- * commit. Nothing outlives the step: the step's tools (`assembleTurnTools`), the owner's list of records and the
- * descriptions read from it (`stepToolsOf`), the state the model is told (`readStepRequest`) and the children in flight
+ * commit. Nothing outlives the step: the step's tools (`assembleTurnTools`), the owner's list of records
+ * (`stepToolsOf`), the state the model is told (`readStepRequest`) and the children in flight
  * are read on every step.
  *
  * The class is abstract and holds what every agent does. Its five subclasses, one task type each: `Agent`
@@ -236,9 +221,8 @@ export abstract class BaseAgent {
    */
   @Inject(ACCESS_AUDIT) readonly audit!: AccessAudit;
   /**
-   * The catalogue as the owner sees it now: the lines of an agent's `start_agent` and the chat listing are
-   * read from it on every step (KD-4; data-model design-agents.md, KD-6), and so is the skill catalogue of a
-   * version's `read_skill` (agent-guidance KD-6). An agent's start reads its version from it.
+   * The catalogue as the owner sees it now, read once on every step: the records the agent is told of and those a call
+   * by name finds. An agent's start reads its version from it.
    */
   @Inject(RECORD_LIBRARY) readonly library!: RecordLibrary;
   @Inject(ModelClient) readonly modelClient!: Pick<ModelClient, 'call'>;
@@ -316,8 +300,7 @@ export abstract class BaseAgent {
   /**
    * What the agent declares of its tools, as plain data of its definition: its servers, the tools it names — its
    * version's, its kind's (`kindTools`) and the task-list tools when it keeps a task list, a root always does —
-   * and whom it may call when the version fixes it (a deep agent's team). Whom a root or an agent may start is
-   * read on every step (`offeredDeclaration`). The turn's tools are selected by it.
+   * and whom it may call when the version fixes it (a deep agent's team). The turn's tools are selected by it.
    */
   get declaration(): ToolDeclaration {
     return this.launched().declaration;
@@ -396,14 +379,13 @@ export abstract class BaseAgent {
         attendance: this.attendanceOf(trainingId !== null),
         listed: [],
         preloadedSkills: [],
+        loadable: [],
       },
       declaration: {
         servers: definition.servers,
         tools: [...definition.tools, ...this.kindTools, ...this.taskListTools],
         root: this.root,
-        startable: this.root ? null : definition.startable,
-        deepAgents: null,
-        skills: [],
+        startable: definition.startable,
         listDelegation: definition.listDelegation,
         scripts: definition.scripts,
       },
@@ -481,8 +463,7 @@ export abstract class BaseAgent {
   }
 
   /**
-   * Tools the agent's kind declares beyond its version's: `ask_user` (agent-guidance KD-1), `read_skill`, which a
-   * turn keeps only while its list holds a skill (plugins design-skills.md, KD-3), and the file tools and `run_code`
+   * Tools the agent's kind declares beyond its version's: `ask_user`, `read_skill`, and the file tools and `run_code`
    * with the version's scripts (`FILES_AND_CODE`). Overridden by `ChatAgent`, `Trainer`, which has no `ask_user`,
    * and `MemoryReview`, which has none of them.
    */
@@ -670,17 +651,13 @@ export abstract class BaseAgent {
   }
 
   /**
-   * The declaration out of the owner's list (`listed`, his `listVisible`; plugins design-skills.md, KD-2): at a
-   * turn's start it selects the turn's tools, on every step it describes them (`stepToolsOf`). `declaration` with the skill
-   * catalogue of the list's skills through `chatListing` in `CHAT_LISTING_BUDGET`. A kind that declares no
-   * `read_skill` (the nightly review) gets no catalogue. Overridden by `Agent` and `ChatAgent`.
+   * The records of the owner's list (`listed`, his `listVisible`) the model is told it may start or read: the list's
+   * skills through `chatListing` in `CHAT_LISTING_BUDGET`. Overridden by `Agent` and `ChatAgent`.
    */
-  async offeredDeclaration(
+  async catalogueLines(
     ctx: StepContext,
     listed: readonly RecordHeader[],
-  ): Promise<ToolDeclaration> {
-    if (!this.declaration.tools.includes(READ_SKILL_TOOL))
-      return this.declaration;
+  ): Promise<CatalogueLines> {
     const skills = listed.filter((header) => header.kind === 'skill');
     const listing = chatListing({
       headers: skills,
@@ -697,7 +674,7 @@ export abstract class BaseAgent {
       described: listing.described,
       length: listing.skills.reduce((sum, line) => sum + line.length, 0),
     });
-    return withSkillCatalogue(this.declaration, listed, listing.skills);
+    return listing;
   }
 
   /** The turn counter after the step's messages are delivered (DC-1): unchanged. Overridden by `ChatAgent`. */

@@ -32,7 +32,6 @@ import { createToolResultTools } from '../tools/results/tool-result-tools';
 import { RunCodeTool } from '../tools/run-code/run-code';
 import type { AgentTool, ToolDeclaration } from '../tools/tool';
 import {
-  type ConnectableServer,
   declaredTools,
   type SessionTool,
   sessionToolOf,
@@ -61,10 +60,8 @@ export class OwnTools {
   readonly files: readonly AgentTool[];
   /** `run_code` (every agent's, code-execution KD-3) and the tools of scripts, over the one code run. */
   readonly codeRun: Pick<RunCodeTool, 'runCodeTool' | 'scriptTool'>;
-  /** `connect_server` of a step over the servers its owner may connect (personal-token KD-2). */
-  readonly connectServer: (
-    connectable: readonly [ConnectableServer, ...ConnectableServer[]],
-  ) => AgentTool;
+  /** `connect_server`: given to every agent that declares servers, whichever of them its owner may connect. */
+  readonly connectServer: AgentTool;
 
   constructor(
     @Inject(History) history: History,
@@ -82,8 +79,7 @@ export class OwnTools {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.codeRun = runCode;
-    this.connectServer = (connectable) =>
-      createConnectServerTool({ connectable, accounts, logger });
+    this.connectServer = createConnectServerTool({ accounts, logger });
     this.reading = createToolResultTools({
       toolResultRows,
       settingsRows,

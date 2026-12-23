@@ -1,10 +1,12 @@
-// KD-3 (design-chat.md): the model is called as a stream — text parts reach `onText` in order, the tool
-// call and the usage are collected from the stream, a provider error rejects the call. KD-6
-// (design-agents.md): the zod argument schema of a built-in tool reaches the provider
+// The model is called as a stream — text parts reach `onText` in order, the tool
+// call and the usage are collected from the stream, a provider error rejects the call. The zod
+// argument schema of a built-in tool reaches the provider
 // request as the model must see it. Only the provider network (the global `fetch` the AI SDK calls) is
 // replaced; the Anthropic adapter, Mastra and the AI SDK are real.
 import { CreateRecordBodySchema } from '@overture-os/contracts';
 import { z } from 'zod';
+
+import { toolDefinitionOf } from '../tools/tool-registry';
 import {
   type AgentToolDefinition,
   type AgentTurnCall,
@@ -15,7 +17,7 @@ import {
 const SEARCH_LOGS: AgentToolDefinition = {
   name: 'mcp__logs__search_logs',
   description: 'Search log lines',
-  inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
+  schema: '{"type":"object","properties":{"query":{"type":"string"}}}',
 };
 
 /**
@@ -374,7 +376,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
       {
         name: 'load_tools',
         description: 'Load tool schemas',
-        inputSchema: z.object({ names: z.array(z.string()) }),
+        schema: '{"type":"object","properties":{"names":{"type":"array"}}}',
       },
     ]);
     const generation = await run.result;
@@ -424,16 +426,29 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
 describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
   // A record's name once carried two patterns, which reached the model as an empty object instead of a string.
   it('a zod schema of a built-in tool reaches the provider as a JSON Schema object', async () => {
+    const argsSchema = z.object({
+      agentId: z.string(),
+      name: CreateRecordBodySchema.options[0].shape.name,
+    });
     const run = runTurn(
       [
-        {
+        toolDefinitionOf({
+          kind: 'runtime',
           name: 'stop_agent',
           description: 'Stop a child agent',
-          inputSchema: z.object({
-            agentId: z.string(),
-            name: CreateRecordBodySchema.options[0].shape.name,
-          }),
-        },
+          inputSchema: argsSchema,
+          tool: {
+            name: 'stop_agent',
+            description: 'Stop a child agent',
+            argsSchema,
+            mode: 'outside',
+            execute: async () => ({
+              kind: 'done',
+              outcome: 'success',
+              text: '',
+            }),
+          },
+        }),
       ],
       () => streamedAnswer(null),
     );

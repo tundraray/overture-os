@@ -1,6 +1,19 @@
+import {
+  AGENTS_CONNECT_CONFIRMATION,
+  AGENTS_QUESTION_CONFIRMATION,
+  RUN_CODE_TOOL,
+} from '@overture-os/contracts';
+import { z } from 'zod';
+
 import type { NewHistoryEntry } from '../../session/history';
+import type { Attendance } from '../../tools/tool';
+import type { SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
-import { type MessageMarks, messageMarksOf } from './offered-tools';
+import {
+  candidateTools,
+  type MessageMarks,
+  messageMarksOf,
+} from './offered-tools';
 
 // turn-context KD-4, AC-03.3, AC-03.6, AC-03.7, Invariant 1. Catches: plan mode applied to a subagent's step, kept
 // after the approved order of steps, or lost after a rejection; a message without the mark read as plan mode; the marks
@@ -102,5 +115,90 @@ describe('plan mode of a step', () => {
         delivered,
       ),
     ).resolves.toEqual(expected);
+  });
+});
+
+function mcpTool(name: string, readOnly: boolean): SessionTool {
+  return {
+    kind: 'external',
+    name,
+    description: name,
+    inputSchema: { type: 'object' },
+    mcp: { readOnly },
+    serverNote: '',
+  } as SessionTool;
+}
+
+/** An own tool with its card, if it asks one; `readingAs` is how it reads without the card. */
+function ownTool(
+  name: string,
+  { card, readingAs }: { card?: string; readingAs?: string } = {},
+): SessionTool {
+  const argsSchema = z.object({});
+  return {
+    kind: 'own',
+    name,
+    description: name,
+    inputSchema: argsSchema,
+    tool: {
+      name,
+      description: name,
+      argsSchema,
+      readOnly: card === undefined,
+      mode: 'outside',
+      execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
+      ...(card === undefined
+        ? {}
+        : {
+            confirmation: {
+              kind: card,
+              editableArgs: false,
+              content: () => ({}),
+              ...(readingAs === undefined
+                ? {}
+                : { withoutCard: { description: readingAs, argsSchema } }),
+            },
+          }),
+    },
+  };
+}
+
+// Red if a training or a read-only operation is told of a tool, or may load one, whose call is always refused.
+describe('the candidates leave out what the agent can never call', () => {
+  const TOOLS = [
+    mcpTool('mcp__logs__search', true),
+    mcpTool('mcp__logs__purge', false),
+    ownTool('load_tools'),
+    ownTool('ask_user', { card: AGENTS_QUESTION_CONFIRMATION }),
+    ownTool('connect_server', { card: AGENTS_CONNECT_CONFIRMATION }),
+    ownTool(RUN_CODE_TOOL, { card: 'code', readingAs: 'only reads' }),
+  ];
+
+  it.each<
+    [
+      string,
+      { attendance: Attendance; procedureReadOnly?: true },
+      readonly string[],
+    ]
+  >([
+    [
+      'the user is there: every tool',
+      { attendance: { kind: 'user' } },
+      TOOLS.map((tool) => tool.description),
+    ],
+    [
+      'nobody ever attends: no card only the user answers',
+      { attendance: { kind: 'nobody' } },
+      ['mcp__logs__search', 'mcp__logs__purge', 'load_tools', RUN_CODE_TOOL],
+    ],
+    [
+      'a read-only operation: what reads, the code in its reading form',
+      { attendance: { kind: 'nobody' }, procedureReadOnly: true },
+      ['mcp__logs__search', 'load_tools', 'only reads'],
+    ],
+  ])('%s', (_, caller, descriptions) => {
+    expect(
+      candidateTools(TOOLS, caller).map((tool) => tool.description),
+    ).toEqual(descriptions);
   });
 });

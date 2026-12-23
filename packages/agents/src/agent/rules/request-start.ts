@@ -39,7 +39,7 @@ export type RequestState =
 /** The kind of a skill's section; its key adds the skill's record id. */
 const SKILL = 'skill';
 
-/** The order of the sections in the start and in a message, by the kind of their key. */
+/** The order of the sections in the start and in a message: a whole key, or the kind before the colon of a longer one. */
 const SECTION_ORDER = [
   'organisation',
   'personal',
@@ -49,6 +49,11 @@ const SECTION_ORDER = [
   'tasks',
   'files',
   'agents',
+  'start:agents',
+  'start:deep',
+  'skills',
+  'tools',
+  'connect',
 ] as const;
 
 type SectionKind = (typeof SECTION_ORDER)[number];
@@ -59,7 +64,9 @@ export function skillKey(recordId: string): string {
 }
 
 function rankOf(key: string): number {
-  return SECTION_ORDER.indexOf(key.split(':')[0] as SectionKind);
+  return SECTION_ORDER.findIndex(
+    (kind) => key === kind || key.startsWith(`${kind}:`),
+  );
 }
 
 /** The section whose text also says in which zone the message times are shown. */
