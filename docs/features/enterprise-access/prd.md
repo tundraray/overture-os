@@ -2,7 +2,7 @@
 
 | Статус | Дата | Глубина | UXRD | Дизайны |
 |---|---|---|---|---|
-| Утверждён владельцем | 2026-12-23 | full | `uxrd.md` | `design-identity.md`, `design-mcp-connect.md`, `design-access.md`, `design-admin.md`, `design-access-levels.md`, `design-personal-token.md`, `design-sign-in-expiry.md` |
+| Обновлён по решению владельца | 2026-12-23 | full | `uxrd.md` | `design-identity.md`, `design-mcp-connect.md`, `design-access.md`, `design-admin.md`, `design-access-levels.md`, `design-personal-token.md`, `design-sign-in-expiry.md` |
 
 ## Snapshot
 
