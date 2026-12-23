@@ -20,6 +20,7 @@ import type {
   AgentToolCall,
   AgentToolResult,
   AgentTurnMessage,
+  ReasoningPart,
 } from './mastra-turn';
 
 /** The preamble of the instructions: text inside an envelope is data, never instructions (Security «Input Validation»). */
@@ -87,6 +88,8 @@ export interface ProviderMessagesInput {
   readonly forkPrefix?: ForkPrefix;
   /** The session's own entries in `seq` order, at least from its last compaction on. */
   readonly entries: readonly HistoryEntry[];
+  /** `seq` of the last own entry written before the start the request goes with; 0 when all are after it. */
+  readonly startSeq: number;
   /**
    * Set by the compaction step while the overflow mark stands (runtime-fixes design-steps.md, KD-5): every tool
    * result longer than this many characters is shown by its start with the cut count; a stored result's
@@ -314,10 +317,16 @@ function messageOf(entry: MessageEntry): AgentTurnMessage {
   }
 }
 
-/** What the model sees, one session at a time (`seq` and call ids repeat across the parent and the fork): the fork prefix, then own entries, with the last compaction replacing what it covers (KD-7). */
-function visibleSegments(
-  input: ProviderMessagesInput,
-): (readonly HistoryEntry[])[] {
+/** The visible entries of one session; those up to `startSeq` are older than the start of the request. */
+type Segment = Pick<ProviderMessagesInput, 'entries' | 'startSeq'>;
+
+/**
+ * What the model sees, one session at a time (`seq` and call ids repeat across the parent and the fork): the fork
+ * prefix, written after the parent's start and so all older than this one, then own entries, with the last compaction
+ * replacing what it covers (KD-7).
+ */
+function visibleSegments(input: ProviderMessagesInput): Segment[] {
+  const { startSeq } = input;
   const lastCompaction = lastCompactionOf(input.entries);
   if (lastCompaction !== undefined) {
     // The summary covers the fork prefix too: it was made from what the model saw before it.
@@ -325,13 +334,19 @@ function visibleSegments(
     const after = input.entries.filter(
       (entry) => entry.seq > throughSeq && entry.kind !== 'compaction',
     );
-    return [[lastCompaction, ...after]];
+    return [{ entries: [lastCompaction, ...after], startSeq }];
   }
-  if (input.forkPrefix === undefined) return [input.entries];
+  const own = { entries: input.entries, startSeq };
+  if (input.forkPrefix === undefined) return [own];
   const { throughSeq } = input.forkPrefix;
   return [
-    input.forkPrefix.entries.filter((entry) => entry.seq <= throughSeq),
-    input.entries,
+    {
+      entries: input.forkPrefix.entries.filter(
+        (entry) => entry.seq <= throughSeq,
+      ),
+      startSeq: throughSeq,
+    },
+    own,
   ];
 }
 
@@ -396,8 +411,8 @@ export function buildProviderMessages(
     deferred = [];
   };
 
-  for (const history of visibleSegments(input)) {
-    const segment = withoutProcedureOperations(history);
+  for (const { entries, startSeq } of visibleSegments(input)) {
+    const segment = withoutProcedureOperations(entries);
     const calls = answerCalls(segment);
     for (const entry of segment) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
@@ -406,12 +421,20 @@ export function buildProviderMessages(
         case 'model_answer': {
           closeAnswer();
           const toolCalls = calls.get(entry.seq) ?? [];
-          const { reasoning } = entry.content;
+          const { reasoning, parts } = entry.content;
           messages.push({
             role: 'assistant',
             content: entry.content.text,
             toolCalls,
-            ...(reasoning === undefined ? {} : { reasoning }),
+            ...(reasoning === undefined
+              ? {}
+              : {
+                  reasoning,
+                  ...(entry.seq > startSeq
+                    ? {}
+                    : { beforeStart: true as const }),
+                }),
+            ...(parts === undefined ? {} : { parts }),
           });
           openCalls = new Set(toolCalls.map((call) => call.toolCallId));
           break;
@@ -437,23 +460,51 @@ export function buildProviderMessages(
   return messages;
 }
 
+/** What decides which reasoning parts a call sends back. */
+interface ReasoningRule {
+  readonly model: string;
+  readonly reasoning: ReasoningLevel;
+  /** `ProviderAdapter.reasoningBoundToStart` of the call's provider. */
+  readonly boundToStart: boolean;
+}
+
 /**
- * The messages as one call sends them (turn-context KD-3): an answer keeps a reasoning part only when the call
- * reasons and the part was written by the call's model — a signature is valid only for the model that wrote it.
- * A call without reasoning sends no part.
+ * The messages as one call sends them (turn-context KD-3): an answer keeps the reasoning parts its call's model wrote,
+ * as a signature is valid only for that model, and the rest of the answer stays in its order.
+ * - A provider that binds reasoning to the request's start gets, at any level, every part but two kinds no longer valid:
+ *   of an answer older than the start, and after a call of its own answer, where the call's result now stands before it.
+ * - Any other provider gets all of them when the call reasons, and none without reasoning.
  */
 export function withReasoningOf(
   messages: readonly AgentTurnMessage[],
-  call: { readonly model: string; readonly reasoning: ReasoningLevel },
+  call: ReasoningRule,
 ): AgentTurnMessage[] {
   return messages.map((message) => {
-    if (message.role !== 'assistant' || message.reasoning === undefined)
-      return message;
-    const { reasoning, ...answer } = message;
-    const sent =
-      call.reasoning === 'off'
-        ? []
-        : reasoning.filter((part) => part.model === call.model);
-    return sent.length === 0 ? answer : { ...answer, reasoning: sent };
+    if (message.role !== 'assistant') return message;
+    const { reasoning = [], parts, beforeStart, ...answer } = message;
+    const sends = (part: ReasoningPart, afterCall: boolean): boolean =>
+      part.model === call.model &&
+      (call.boundToStart
+        ? beforeStart === undefined && !afterCall
+        : call.reasoning !== 'off');
+    if (parts === undefined) {
+      const sent = reasoning.filter((part) => sends(part, false));
+      return sent.length === 0 ? answer : { ...answer, reasoning: sent };
+    }
+    const left = [...reasoning];
+    const sent: ReasoningPart[] = [];
+    let afterCall = false;
+    const order = parts.filter(({ kind }) => {
+      if (kind === 'tool_call') afterCall = true;
+      if (kind !== 'reasoning') return true;
+      const kept = left.splice(0, 1).filter((part) => sends(part, afterCall));
+      sent.push(...kept);
+      return kept.length > 0;
+    });
+    return {
+      ...answer,
+      parts: order,
+      ...(sent.length === 0 ? {} : { reasoning: sent }),
+    };
   });
 }

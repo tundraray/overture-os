@@ -138,7 +138,9 @@ const toolCall = (callId: string, args: unknown = {}) => ({
 });
 
 describe("history becomes provider messages with every message after its answer's last result", () => {
-  it.each<[string, ProviderMessagesInput, AgentTurnMessage[]]>([
+  it.each<
+    [string, Omit<ProviderMessagesInput, 'startSeq'>, AgentTurnMessage[]]
+  >([
     [
       'a result, then two messages, then the next answer',
       {
@@ -329,7 +331,7 @@ describe("history becomes provider messages with every message after its answer'
       ],
     ],
   ])('%s', (_, input, expected) => {
-    expect(buildProviderMessages(input)).toEqual(expected);
+    expect(buildProviderMessages({ ...input, startSeq: 0 })).toEqual(expected);
   });
 
   it('escapes the envelope delimiters in data, source and author', () => {
@@ -400,7 +402,7 @@ describe("history becomes provider messages with every message after its answer'
             }
           });
 
-          const messages = buildProviderMessages({ entries });
+          const messages = buildProviderMessages({ entries, startSeq: 0 });
 
           messages.forEach((message, index) => {
             if (message.role !== 'assistant' || message.toolCalls.length === 0)
@@ -524,61 +526,121 @@ describe('the platform message wrapper is written by the platform only', () => {
       ),
     ],
   ])('%s', (_, entry, expected) => {
-    expect(buildProviderMessages({ entries: [entry] })).toEqual([expected]);
+    expect(buildProviderMessages({ entries: [entry], startSeq: 0 })).toEqual([
+      expected,
+    ]);
   });
 });
 
-// turn-context KD-3: a signed reasoning part goes back only to the model that wrote it, and only when the call
-// reasons; it stays with its answer in the tool loop.
-describe('reasoning parts go back with their answer only to their own model and only when the call reasons', () => {
+// A provider that binds reasoning to the request's start refuses a request with a part it no longer holds for; a lost
+// valid part breaks the chain, and Gemini needs the signatures of the running turn.
+describe('a call sends back the reasoning parts that are valid for its provider', () => {
   const HAIKU = 'anthropic/claude-haiku-5-5';
-  const SONNET = 'anthropic/claude-sonnet-5-5';
-  const signed = (model: string): ReasoningPart => ({
-    text: 'check the logs first',
-    providerMetadata: { anthropic: { signature: `sig-${model}` } },
+  const signed = (text: string, model = HAIKU): ReasoningPart => ({
+    text,
+    providerMetadata: { anthropic: { signature: `sig-${text}` } },
     model,
   });
-  const reasoned: HistoryEntry = {
-    seq: 2,
+  const reasoned = (
+    seq: number,
+    callId: string,
+    reasoning: ReasoningPart[],
+  ): HistoryEntry => ({
+    seq,
     kind: 'model_answer',
     createdAt: AT,
     content: {
       text: '',
-      toolCalls: [call('c1')],
-      reasoning: [signed(HAIKU)],
-      generationId: 'generation-1',
+      toolCalls: [call(callId)],
+      reasoning,
+      generationId: `generation-${seq}`,
+      firstTokenAt: null,
+    },
+  });
+  const twoCalls: HistoryEntry = {
+    seq: 6,
+    kind: 'model_answer',
+    createdAt: AT,
+    content: {
+      text: 'and the orders',
+      toolCalls: [call('c3'), call('c4')],
+      reasoning: [signed('before the call'), signed('after the call')],
+      parts: [
+        { kind: 'reasoning' },
+        { kind: 'tool_call' },
+        { kind: 'reasoning' },
+        { kind: 'text', length: 14 },
+        { kind: 'tool_call' },
+      ],
+      generationId: 'generation-6',
       firstTokenAt: null,
     },
   };
-  const history: ProviderMessagesInput = {
-    entries: [task(1, 'find the incident'), reasoned, result(3, 'c1', 'found')],
-  };
-  const sentWith = (
-    parts: readonly ReasoningPart[] | null,
-  ): AgentTurnMessage[] => [
-    { role: 'user', content: 'find the incident' },
-    {
-      role: 'assistant',
-      content: '',
-      toolCalls: [toolCall('c1')],
-      ...(parts === null ? {} : { reasoning: parts }),
+  const input: ProviderMessagesInput = {
+    forkPrefix: {
+      throughSeq: 9,
+      entries: [task(1, 'parent task'), reasoned(9, 'c0', [signed('parent')])],
     },
-    { role: 'tool', results: [resultMessage('c1', 'found')] },
+    entries: [
+      task(1, 'find the incident'),
+      reasoned(2, 'c1', [signed('old')]),
+      result(3, 'c1', 'found'),
+      reasoned(4, 'c2', [signed('new'), signed('foreign', 'openai/gpt-6')]),
+      result(5, 'c2', 'found'),
+      twoCalls,
+      result(7, 'c3', 'found'),
+      result(8, 'c4', 'found'),
+    ],
+    startSeq: 3,
+  };
+  const everything = [
+    'parent',
+    'old',
+    'new',
+    'before the call',
+    'after the call',
   ];
 
-  it.each<[string, string, ReasoningLevel, AgentTurnMessage[]]>([
-    [
-      'the same model with reasoning on',
-      HAIKU,
-      'high',
-      sentWith([signed(HAIKU)]),
-    ],
-    ['another model with reasoning on', SONNET, 'high', sentWith(null)],
-    ['the same model at off', HAIKU, 'off', sentWith(null)],
-  ])('%s', (_, model, reasoning, expected) => {
+  it.each<[string, boolean, ReasoningLevel, string[]]>([
+    ['bound to the start', true, 'high', ['new', 'before the call']],
+    ['bound to the start, at off', true, 'off', ['new', 'before the call']],
+    ['not bound', false, 'high', everything],
+    ['not bound, at off', false, 'off', []],
+  ])('%s', (_, boundToStart, reasoning, expected) => {
+    const sent = withReasoningOf(buildProviderMessages(input), {
+      model: HAIKU,
+      reasoning,
+      boundToStart,
+    });
+
     expect(
-      withReasoningOf(buildProviderMessages(history), { model, reasoning }),
+      sent.flatMap((message) =>
+        message.role === 'assistant'
+          ? (message.reasoning ?? []).map(({ text }) => text)
+          : [],
+      ),
     ).toEqual(expected);
+  });
+
+  it('keeps the text and the calls in their order around a part left out', () => {
+    const sent = withReasoningOf(buildProviderMessages(input), {
+      model: HAIKU,
+      reasoning: 'high',
+      boundToStart: true,
+    });
+
+    expect(sent.at(-2)).toEqual({
+      role: 'assistant',
+      content: 'and the orders',
+      toolCalls: [toolCall('c3'), toolCall('c4')],
+      reasoning: [signed('before the call')],
+      parts: [
+        { kind: 'reasoning' },
+        { kind: 'tool_call' },
+        { kind: 'text', length: 14 },
+        { kind: 'tool_call' },
+      ],
+    });
   });
 });
 
@@ -608,7 +670,10 @@ it('projects only the model call and result of a procedure', () => {
     result(4, 'internal', 'raw data'),
     result(5, 'parent', 'procedure result'),
   ];
-  expect(buildProviderMessages({ entries })).toEqual(
-    buildProviderMessages({ entries: [entries[0]!, entries[1]!, entries[4]!] }),
+  expect(buildProviderMessages({ entries, startSeq: 0 })).toEqual(
+    buildProviderMessages({
+      entries: [entries[0]!, entries[1]!, entries[4]!],
+      startSeq: 0,
+    }),
   );
 });

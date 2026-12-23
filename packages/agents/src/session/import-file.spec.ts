@@ -276,13 +276,14 @@ describe('importedEntries leaves the ties to the source behind', () => {
               model: 'm',
             },
           ],
+          parts: [{ kind: 'tool_call' }, { kind: 'reasoning' }],
         },
       },
       record(4, 'tool_sent', { startedAt: AT, taskIds: ['t1'] }),
     ]),
   );
 
-  it('drops the schedule mark, the plan mode, the subagent tasks and the reasoning parts', () => {
+  it('drops the schedule mark, the plan mode, the subagent tasks, the reasoning parts and the order that names them', () => {
     if (parsed.kind !== 'file')
       throw new Error('the fixture is not an export file');
     expect(

@@ -36,6 +36,20 @@ const ReasoningPartSchema = z.object({
 });
 
 /**
+ * The place of one part in a model answer, without its content: that is the next one of `reasoning`, the next `length`
+ * characters of `text`, or the next one of `toolCalls`.
+ */
+const AnswerPartSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('reasoning') }),
+  z.object({
+    kind: z.literal('text'),
+    length: z.number().int().positive(),
+  }),
+  z.object({ kind: z.literal('tool_call') }),
+]);
+export type AnswerPart = z.infer<typeof AnswerPartSchema>;
+
+/**
  * The permission a call went by without a card, or with the third answer of one (improvements design-server.md,
  * Data Model): a schedule's, with its id, or the conversation's.
  */
@@ -151,7 +165,8 @@ export const HistoryContentSchemas = {
   }),
   /**
    * A model answer: its text, the calls it requested, in order, and its reasoning parts — absent when the answer
-   * had none (turn-context KD-3).
+   * had none (turn-context KD-3). `parts` is there only when the model did not write them in the usual order:
+   * reasoning, text, calls.
    */
   model_answer: z.object({
     /** The model call that wrote the answer: the id its streamed parts carried. */
@@ -159,6 +174,7 @@ export const HistoryContentSchemas = {
     text: z.string(),
     toolCalls: z.array(AnswerCallSchema),
     reasoning: z.array(ReasoningPartSchema).optional(),
+    parts: z.array(AnswerPartSchema).optional(),
     /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
     firstTokenAt: z.iso.datetime().nullable(),
   }),

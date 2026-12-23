@@ -225,6 +225,9 @@ export async function runCompactionStep(
         coveredEntries(shown, tail.throughSeq),
         {
           timeZone: start.timeZone,
+          // The request leaves entries out and shortens results, so no answer stands after what it was written after:
+          // all of them count as older than the start.
+          startSeq: view.lastSeq,
           ...(previewChars === undefined
             ? {}
             : { toolResultPreviewChars: previewChars }),

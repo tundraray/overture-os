@@ -210,6 +210,66 @@ interface ProbeRun {
   readonly result: Promise<AgentTurnGeneration>;
 }
 
+/** One content block of an answer and the deltas that fill it. */
+interface StreamedBlock {
+  readonly start: Record<string, unknown>;
+  readonly deltas: readonly Record<string, unknown>[];
+}
+
+const thinkingBlock: StreamedBlock = {
+  start: { type: 'thinking', thinking: '' },
+  deltas: [
+    { type: 'thinking_delta', thinking: 'check the logs first' },
+    { type: 'signature_delta', signature: 'sig-1' },
+  ],
+};
+const textBlock = (text: string): StreamedBlock => ({
+  start: { type: 'text', text: '' },
+  deltas: [{ type: 'text_delta', text }],
+});
+const callBlock = (id: string): StreamedBlock => ({
+  start: { type: 'tool_use', id, name: SEARCH_LOGS.name, input: {} },
+  deltas: [{ type: 'input_json_delta', partial_json: '{"query":"errors"}' }],
+});
+
+/** A Messages API event stream of an answer with these content blocks, in order. */
+function streamedBlocks(blocks: readonly StreamedBlock[]): Response {
+  const events: ({ readonly type: string } & Record<string, unknown>)[] = [
+    {
+      type: 'message_start',
+      message: {
+        id: 'msg_probe',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-probe',
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        usage: { input_tokens: 12, output_tokens: 1 },
+      },
+    },
+    ...blocks.flatMap(({ start, deltas }, index) => [
+      { type: 'content_block_start', index, content_block: start },
+      ...deltas.map((delta) => ({ type: 'content_block_delta', index, delta })),
+      { type: 'content_block_stop', index },
+    ]),
+    {
+      type: 'message_delta',
+      delta: { stop_reason: 'tool_use', stop_sequence: null },
+      usage: { output_tokens: 9 },
+    },
+    { type: 'message_stop' },
+  ];
+  return new Response(
+    events
+      .map(
+        (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
+      )
+      .join(''),
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -438,4 +498,77 @@ describe('createMastraTurnClient caches the history, not the temporary message a
       ).toEqual(marked);
     },
   );
+});
+
+// Parts put back in another order break the signature of the reasoning and show the model an answer it did not write.
+describe('createMastraTurnClient keeps the order of the parts of an answer', () => {
+  it('an answer whose parts alternate goes back in the order the model wrote it', async () => {
+    const answered = await runTurn([SEARCH_LOGS], () =>
+      streamedBlocks([
+        thinkingBlock,
+        callBlock('toolu_1'),
+        textBlock('Now the orders.'),
+        callBlock('toolu_2'),
+      ]),
+    ).result;
+
+    expect(answered.parts).toEqual([
+      { kind: 'reasoning' },
+      { kind: 'tool_call' },
+      { kind: 'text', length: 15 },
+      { kind: 'tool_call' },
+    ]);
+
+    const next = runTurn([SEARCH_LOGS], () => streamedAnswer(null), {
+      messages: [
+        { role: 'user', content: 'Find the errors.' },
+        {
+          role: 'assistant',
+          content: answered.text,
+          toolCalls: answered.toolCalls,
+          reasoning: answered.reasoning,
+          parts: answered.parts,
+        },
+        {
+          role: 'tool',
+          results: answered.toolCalls.map(({ toolCallId, toolName }) => ({
+            toolCallId,
+            toolName,
+            output: 'two errors',
+          })),
+        },
+      ],
+    });
+    await next.result;
+
+    expect(
+      (next.bodies.at(-1)?.messages ?? [])
+        .filter((message) => message.role === 'assistant')
+        .flatMap((message) => message.content)
+        .map((block) => [
+          block.type,
+          block.signature ?? block.text ?? block.id,
+        ]),
+    ).toEqual([
+      ['thinking', 'sig-1'],
+      ['tool_use', 'toolu_1'],
+      ['text', 'Now the orders.'],
+      ['tool_use', 'toolu_2'],
+    ]);
+  });
+
+  it('an answer in the usual order names none', async () => {
+    const answered = await runTurn([SEARCH_LOGS], () =>
+      streamedBlocks([
+        thinkingBlock,
+        textBlock('Looking.'),
+        callBlock('toolu_1'),
+        callBlock('toolu_2'),
+      ]),
+    ).result;
+
+    expect(answered.reasoning).toHaveLength(1);
+    expect(answered.toolCalls).toHaveLength(2);
+    expect(answered.parts).toBeUndefined();
+  });
 });

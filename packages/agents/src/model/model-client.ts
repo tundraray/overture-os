@@ -124,8 +124,8 @@ export interface ModelCallRequest {
   /** The session's model (`anthropic/…`), an id of the model catalogue (Invariant 6). */
   readonly model: string;
   /**
-   * The level the step runs on (turn-context KD-2); the call reasons at it only when the catalogue marks the model,
-   * and sends back the reasoning parts of the messages only then, and only those of this model (KD-3).
+   * The level the step runs on (turn-context KD-2); the call reasons at it only when the catalogue marks the model.
+   * Which reasoning parts of the messages go back is decided by the level and the provider (`withReasoningOf`).
    */
   readonly reasoning: ReasoningLevel;
   /** The system text, sent as it is. */
@@ -172,6 +172,8 @@ export interface ModelAnswer {
   /** The reasoning parts of the answer, with the provider metadata and the model id they go back with (KD-3). */
   readonly reasoning: readonly ReasoningPart[];
   readonly toolCalls: readonly AgentToolCall[];
+  /** The order the model wrote the parts in; absent for the usual one (`AgentTurnGeneration.parts`). */
+  readonly parts?: AgentTurnGeneration['parts'];
   readonly usage: CallUsage;
   readonly modelCallId: string;
   /** The id every part of this answer carried, made before the request; the history keeps it with the answer. */
@@ -616,7 +618,12 @@ export class ModelClient {
     );
     const maxOutputTokens = outputLimitOf(verdict);
     const messages = await this.withFiles(
-      withReasoningOf(request.messages, { model: request.model, reasoning }),
+      withReasoningOf(request.messages, {
+        model: request.model,
+        reasoning,
+        boundToStart: providerAdapter(connected.connection.kind)
+          .reasoningBoundToStart,
+      }),
       {
         request,
         vision: verdict.vision,
@@ -694,6 +701,7 @@ export class ModelClient {
       text: generation.text,
       reasoning: generation.reasoning,
       toolCalls: generation.toolCalls,
+      parts: generation.parts,
       usage,
       modelCallId: callId,
       generationId,

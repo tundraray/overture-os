@@ -39,6 +39,7 @@ const sentLines = (
 ): string[] =>
   providerMessagesOf({ entries: read, lastSeq: read.length }, shown, {
     timeZone: 'UTC',
+    startSeq: 0,
   }).flatMap((message) =>
     message.role === 'user' &&
     typeof message.content === 'string' &&

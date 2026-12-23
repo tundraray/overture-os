@@ -7,6 +7,7 @@ import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
 import type { z } from 'zod';
 
+import type { AnswerPart } from '../session/history-entries';
 import { type ProviderOptions, providerAdapter } from './providers/adapters';
 import type { ProviderConnection } from './providers/provider-registry';
 
@@ -99,6 +100,10 @@ type AnswerOrResults =
       readonly content: string;
       readonly toolCalls: readonly AgentToolCall[];
       readonly reasoning?: readonly ReasoningPart[];
+      /** The order the model wrote the parts in; absent for the usual one: reasoning, text, calls. */
+      readonly parts?: readonly AnswerPart[];
+      /** Its reasoning was written after another start of the request than the call sends. */
+      readonly beforeStart?: true;
     }
   | { readonly role: 'tool'; readonly results: readonly AgentToolResult[] };
 
@@ -163,6 +168,8 @@ export interface AgentTurnGeneration {
   readonly text: string;
   readonly reasoning: readonly ReasoningPart[];
   readonly toolCalls: readonly AgentToolCall[];
+  /** The order the model wrote the parts in; absent for the usual one: reasoning, text, calls. */
+  readonly parts?: readonly AnswerPart[];
   readonly usage: CallUsage;
   /** The provider's error that cut the answer while the model wrote a tool call; absent for a whole answer. */
   readonly streamError?: string;
@@ -246,33 +253,78 @@ function userContent(content: string | readonly UserContentPart[]) {
   );
 }
 
+/** One part of a model answer in the form `stream` sends it. */
+type AnswerContentPart =
+  | { readonly type: 'text'; readonly text: string }
+  | {
+      readonly type: 'reasoning';
+      readonly text: string;
+      readonly providerOptions?: ProviderMetadata;
+    }
+  | {
+      readonly type: 'tool-call';
+      readonly toolCallId: string;
+      readonly toolName: string;
+      readonly input: unknown;
+    };
+
+/** The parts of a model answer in the form `stream` sends them, in the order the model wrote them. */
+function answerContent({
+  content,
+  toolCalls,
+  reasoning = [],
+  parts,
+}: Extract<SentTurnMessage, { role: 'assistant' }>): AnswerContentPart[] {
+  const reasoningParts = reasoning.map(
+    ({ text, providerMetadata }): AnswerContentPart => ({
+      type: 'reasoning',
+      text,
+      ...(providerMetadata === null
+        ? {}
+        : { providerOptions: providerMetadata }),
+    }),
+  );
+  const callParts = toolCalls.map(
+    ({ toolCallId, toolName, args }): AnswerContentPart => ({
+      type: 'tool-call',
+      toolCallId,
+      toolName,
+      input: args,
+    }),
+  );
+  const textPart = (text: string): AnswerContentPart => ({
+    type: 'text',
+    text,
+  });
+  if (parts === undefined)
+    return [
+      ...reasoningParts,
+      ...(content === '' ? [] : [textPart(content)]),
+      ...callParts,
+    ];
+  let textFrom = 0;
+  return parts.flatMap((part): AnswerContentPart[] => {
+    switch (part.kind) {
+      case 'reasoning':
+        return reasoningParts.splice(0, 1);
+      case 'text': {
+        const from = textFrom;
+        textFrom += part.length;
+        return [textPart(content.slice(from, textFrom))];
+      }
+      case 'tool_call':
+        return callParts.splice(0, 1);
+    }
+  });
+}
+
 /** One session message in the form `stream` sends it. */
 function turnMessage(message: SentTurnMessage) {
   switch (message.role) {
     case 'user':
       return { role: 'user' as const, content: userContent(message.content) };
     case 'assistant':
-      return {
-        role: 'assistant' as const,
-        content: [
-          ...(message.reasoning ?? []).map(({ text, providerMetadata }) => ({
-            type: 'reasoning' as const,
-            text,
-            ...(providerMetadata === null
-              ? {}
-              : { providerOptions: providerMetadata }),
-          })),
-          ...(message.content === ''
-            ? []
-            : [{ type: 'text' as const, text: message.content }]),
-          ...message.toolCalls.map(({ toolCallId, toolName, args }) => ({
-            type: 'tool-call' as const,
-            toolCallId,
-            toolName,
-            input: args,
-          })),
-        ],
-      };
+      return { role: 'assistant' as const, content: answerContent(message) };
     case 'tool':
       return {
         role: 'tool' as const,
@@ -346,9 +398,27 @@ function turnTools(
   );
 }
 
-/** What the full stream carried: the answer's text, and each streamed tool call's name and arguments text by call id. */
+/** The order an answer usually has. */
+const USUAL_ORDER: readonly AnswerPart['kind'][] = [
+  'reasoning',
+  'text',
+  'tool_call',
+];
+
+function inUsualOrder(parts: readonly AnswerPart[]): boolean {
+  const places = parts.map(({ kind }) => USUAL_ORDER.indexOf(kind));
+  return places.every(
+    (place, index) => index === 0 || place >= places[index - 1]!,
+  );
+}
+
+/**
+ * What the full stream carried: the answer's text, the order of its parts, and each streamed tool call's name and
+ * arguments text by call id.
+ */
 interface StreamedParts {
   readonly text: string;
+  readonly parts: readonly AnswerPart[];
   readonly argsTexts: Map<string, string>;
   readonly toolNames: Map<string, string>;
 }
@@ -369,9 +439,29 @@ async function readParts(
 ): Promise<StreamedParts> {
   const toolNames = new Map<string, string>();
   const argsTexts = new Map<string, string>();
+  const parts: AnswerPart[] = [];
+  // The output keeps one reasoning part and one call per id, so an id has one place too.
+  const placed = new Set<string>();
+  const place = (kind: 'reasoning' | 'tool_call', id: string): void => {
+    const key = `${kind}:${id}`;
+    if (placed.has(key)) return;
+    placed.add(key);
+    parts.push({ kind });
+  };
   let text = '';
   for await (const part of fullStream) {
+    if (part.type === 'reasoning-start') place('reasoning', part.payload.id);
+    else if (part.type === 'tool-call')
+      place('tool_call', part.payload.toolCallId);
     if (part.type === 'text-delta' && part.payload.text !== '') {
+      const { length } = part.payload.text;
+      const last = parts.at(-1);
+      if (last?.kind === 'text')
+        parts[parts.length - 1] = {
+          kind: 'text',
+          length: last.length + length,
+        };
+      else parts.push({ kind: 'text', length });
       text += part.payload.text;
       onText(part.payload.text);
     } else if (part.type === 'reasoning-delta' && part.payload.text !== '')
@@ -399,7 +489,7 @@ async function readParts(
         text: JSON.stringify(part.payload.args),
       });
   }
-  return { text, argsTexts, toolNames };
+  return { text, parts, argsTexts, toolNames };
 }
 
 /**
@@ -561,6 +651,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
                 args: payload.args,
               },
         ),
+        ...(inUsualOrder(streamed.parts) ? {} : { parts: streamed.parts }),
         usage: callUsage(usage),
       };
     },

@@ -144,7 +144,8 @@ function asModelReads(
 
 /**
  * The provider messages of a step: the history read, then the entries not written yet (`shown`); `timeZone` — the
- * zone the send times are shown in from the start (turn-context KD-1); `toolResultPreviewChars` —
+ * zone the send times are shown in from the start (turn-context KD-1); `startSeq` — the last own entry older than the
+ * start the request goes with; `toolResultPreviewChars` —
  * the compaction with the overflow mark shows long tool results by their start (KD-5).
  */
 export function providerMessagesOf(
@@ -152,12 +153,14 @@ export function providerMessagesOf(
   shown: readonly HistoryEntry[],
   options: {
     readonly timeZone: string;
+    readonly startSeq: number;
     readonly toolResultPreviewChars?: number;
   },
 ): AgentTurnMessage[] {
   const { forkPrefix } = view;
-  const { timeZone, toolResultPreviewChars } = options;
+  const { timeZone, startSeq, toolResultPreviewChars } = options;
   return buildProviderMessages({
+    startSeq,
     ...(toolResultPreviewChars === undefined ? {} : { toolResultPreviewChars }),
     ...(forkPrefix === undefined
       ? {}

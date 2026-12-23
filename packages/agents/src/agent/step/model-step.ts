@@ -228,6 +228,7 @@ export async function runModelStep(
       instructions: startText(state.start),
       messages: providerMessagesOf(view, shown, {
         timeZone: state.start.timeZone,
+        startSeq: state.start.seq,
       }),
       tools: shownTools,
       streamsText: true,
@@ -309,6 +310,7 @@ export async function runModelStep(
       ...(result.reasoning.length === 0
         ? {}
         : { reasoning: [...result.reasoning] }),
+      ...(result.parts === undefined ? {} : { parts: [...result.parts] }),
       firstTokenAt: result.firstTokenAt,
     },
   };

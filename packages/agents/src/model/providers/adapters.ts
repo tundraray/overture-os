@@ -49,13 +49,18 @@ export interface ProviderEmbeddings {
 
 /**
  * Everything that depends on the provider's kind (KD-3): the AI SDK model on the connection's address and
- * key, the cache mark, the embeddings, the «tools not accepted» and context overflow markers of an error body, the check
+ * key, the cache mark, whether reasoning is bound to the request's start, the embeddings, the «tools not accepted» and context overflow markers of an error body, the check
  * request and the reading of the model list. Building a model touches no network; the key is read from the connection on every call (KD-1).
  */
 export interface ProviderAdapter {
   languageModel(connection: ProviderConnection, modelName: string): TurnModel;
   /** The «cache up to here» mark of a message, or `null` when the provider caches the request's start itself. */
   readonly cacheMark: ProviderOptions | null;
+  /**
+   * Whether a signed reasoning part is valid only while everything the request holds before it stays the same: such a
+   * provider may refuse a request with a part written after another start.
+   */
+  readonly reasoningBoundToStart: boolean;
   /**
    * The provider options of a call with a reasoning level, or `null` when the kind needs none: the AI SDK turns the
    * level into the provider's fields itself (model-catalogue KD-2).
@@ -198,6 +203,7 @@ const anthropicAdapter: ProviderAdapter = {
     })(modelName);
   },
   cacheMark: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+  reasoningBoundToStart: true,
   // Adaptive reasoning sends its text by itself.
   reasoningOptions: null,
   embeddings: null,
@@ -260,6 +266,7 @@ const geminiAdapter: ProviderAdapter = {
     return geminiProvider(connection)(modelName);
   },
   cacheMark: null,
+  reasoningBoundToStart: false,
   // Gemini sends the text of its reasoning only when asked; the AI SDK sets the level but does not ask (AC-11.1).
   reasoningOptions: { google: { thinkingConfig: { includeThoughts: true } } },
   embeddings: {
@@ -327,6 +334,7 @@ const openAICompatibleAdapter: ProviderAdapter = {
     return openAICompatibleProvider(connection).chatModel(modelName);
   },
   cacheMark: null,
+  reasoningBoundToStart: false,
   // The server sends the reasoning text by itself.
   reasoningOptions: null,
   embeddings: {

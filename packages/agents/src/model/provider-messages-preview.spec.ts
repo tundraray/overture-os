@@ -207,6 +207,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
 
     const messages = buildProviderMessages({
       entries,
+      startSeq: 0,
       ...(previewChars === undefined
         ? {}
         : { toolResultPreviewChars: previewChars }),
@@ -240,7 +241,7 @@ describe('the tail of a compaction with tailPreviewChars shows long tool results
       result(8, page, long),
     ];
 
-    const messages = buildProviderMessages({ entries });
+    const messages = buildProviderMessages({ entries, startSeq: 0 });
 
     expect(messages).toEqual([
       {
