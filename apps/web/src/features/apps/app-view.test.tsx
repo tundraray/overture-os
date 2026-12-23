@@ -81,6 +81,19 @@ const RECOUNT_PROGRAM = [
   'refreshButton = Button("Refresh", Action([@Run(errors)]))',
 ].join('\n');
 
+const functionFailed = () =>
+  HttpResponse.json(
+    {
+      statusCode: 422,
+      message: 'Function failed',
+      errorCode: 'APP_FUNCTION_FAILED',
+      reason: 'exception',
+      text: 'x is undefined',
+      timeoutSeconds: 10,
+    },
+    { status: 422 },
+  );
+
 const RECOUNT_FIX =
   'Fix the app “Task board”.\n\nPlace: program statement recount, call errorsByService.\nError:\n> x is undefined';
 
@@ -104,17 +117,7 @@ describe("AppView: a button's function fails while a block's query to it succeed
         if (calls === 1) return HttpResponse.json({ value: { total: '5' } });
         if (calls === 3) return HttpResponse.json({ value: { total: '7' } });
         await recounted.promise;
-        return HttpResponse.json(
-          {
-            statusCode: 422,
-            message: 'Function failed',
-            errorCode: 'APP_FUNCTION_FAILED',
-            reason: 'exception',
-            text: 'x is undefined',
-            timeoutSeconds: 10,
-          },
-          { status: 422 },
-        );
+        return functionFailed();
       }),
     );
     render(
@@ -150,5 +153,57 @@ describe("AppView: a button's function fails while a block's query to it succeed
     expect(buttons).toHaveLength(messages.length);
     for (const button of buttons) await user.click(button);
     expect(toField.mock.calls).toEqual(messages);
+  });
+});
+
+const SAVE_THEN_RECOUNT_PROGRAM = [
+  'root = App("Tasks", [add])',
+  '$title = ""',
+  'save = Mutation("store_create", {collection: "tasks", data: {title: $title}})',
+  'recount = Mutation("errorsByService", {hours: 24})',
+  'add = Form([TextField("Title", $title)], Button("Add", Action([@Run(save), @Run(recount)])))',
+].join('\n');
+
+// Catches a form that keeps a record it has saved, so a second press saves it again.
+describe('AppView: a form saves a record and the function after it fails', () => {
+  it('clears the field and keeps the error', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post('/api/apps/app-1/collections/tasks', () =>
+        HttpResponse.json({
+          id: 'task-1',
+          createdAt: '2026-12-13T10:00:00.000Z',
+          updatedAt: '2026-12-13T10:00:00.000Z',
+          title: 'Buy milk',
+        }),
+      ),
+      http.post('/api/apps/app-1/code/errorsByService', functionFailed),
+    );
+    render(
+      <ShellServicesProvider>
+        <AppView
+          record={{
+            ...COLLEAGUES_APP,
+            mine: true,
+            consented: true,
+            content: { program: SAVE_THEN_RECOUNT_PROGRAM, functions: [] },
+          }}
+          onUnavailable={() => {}}
+          toChat={null}
+          toField={() => {}}
+        />
+      </ShellServicesProvider>,
+    );
+    const title = await screen.findByRole('textbox', { name: /Title/ });
+    await user.type(title, 'Buy milk');
+    expect(title).toHaveValue('Buy milk');
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not done: x is undefined',
+    );
+    await waitFor(() => expect(title).toHaveValue(''));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });

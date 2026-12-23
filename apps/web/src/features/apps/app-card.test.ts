@@ -8,12 +8,13 @@ const app = (version: number) =>
 
 // The card's line from its group and the library list.
 // Catches an unsaved change shown as ready, a deleted app still shown as saved, and a card showing an older version
-// than the one its call saved.
+// than the one its call saved, or a version its owner has rolled back.
 describe('appCardView', () => {
   it.each<{
     name: string;
     data: Omit<AppBuildData, 'name' | 'preview'>;
     live: ReturnType<typeof app> | null | undefined;
+    caughtUp?: boolean;
     view: string;
   }>([
     {
@@ -44,7 +45,19 @@ describe('appCardView', () => {
         saved: { version: 1, edited: false },
       },
       live: app(3),
+      caughtUp: true,
       view: 'default saved 3',
+    },
+    {
+      name: 'a saved version rolled back shows the lower current version',
+      data: {
+        appId: 'a1',
+        stage: 'saved',
+        saved: { version: 3, edited: true },
+      },
+      live: app(2),
+      caughtUp: true,
+      view: 'default changed 2',
     },
     {
       name: 'a saved app the list no longer holds is unavailable',
@@ -80,10 +93,11 @@ describe('appCardView', () => {
       live: null,
       view: 'failed buildStopped -',
     },
-  ])('$name', ({ data, live, view }) => {
+  ])('$name', ({ data, live, caughtUp = false, view }) => {
     const { state, line } = appCardView(
       { ...data, name: null, preview: null },
       live,
+      caughtUp,
     );
     expect(`${state} ${line?.key ?? '-'} ${line?.version ?? '-'}`).toBe(view);
   });

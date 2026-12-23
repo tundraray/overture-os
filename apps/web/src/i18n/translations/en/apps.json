@@ -11,6 +11,7 @@
   "share": "Share",
   "refineTemplate": "Change the app “{name}”: ",
   "pageLoading": "Loading app…",
+  "rollbackBody": "The app opens in version {version} for you and everyone you shared it with. Its records, name, description and sharing stay.",
   "notDrawn": "{count, plural, one {# block not shown: the program has an error. Ask the chat to fix the app.} other {# blocks not shown: the program has an error. Ask the chat to fix the app.}}",
   "fix": {
     "button": "Fix in chat",
@@ -61,7 +62,7 @@
     "fixing": "Fixing errors…",
     "saved": "App · version {version}",
     "changed": "Changed · version {version}",
-    "changeNotSaved": "Change not saved: the program still has errors · version {version} is open",
+    "changeNotSaved": "Change not saved: the app still has errors · version {version} is open",
     "changeStopped": "Change stopped · version {version} is open",
     "notBuilt": "App not built: the program still has errors",
     "buildStopped": "Build stopped",
