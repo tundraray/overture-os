@@ -116,10 +116,17 @@ export class CodeRunTask {
       };
     }
     if (end?.kind !== 'done') {
-      logger.warn('background script lost', {
-        agentId: key.taskId,
-        adopted: end !== undefined,
-      });
+      // The end hook of a stopped task kills the run before the step's signal comes.
+      const stopped =
+        end?.kind === 'aborted' &&
+        (!ctx.signal.aborted || ctx.signal.reason === 'stopped');
+      if (stopped)
+        logger.info('background script stopped', { agentId: key.taskId });
+      else
+        logger.warn('background script lost', {
+          agentId: key.taskId,
+          adopted: end !== undefined,
+        });
       return {
         outcome: 'fail',
         reason: SCRIPT_FAILURE.restarted,

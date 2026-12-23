@@ -28,7 +28,6 @@ import { BackgroundRuns } from './background-runs';
 import { CodeRunTask } from './code-run-task';
 import { BACKGROUND_AFTER_MS, RunCodeTool } from './run-code';
 
-const LOGGER = createLogger({ sinks: [], minLevel: 'error' });
 const PAYLOAD_MAX_BYTES = 2_000;
 const TASK_ID = 'script-1';
 const CALL = {
@@ -46,6 +45,11 @@ interface Process {
 
 /** One place per user, so a place that stays taken refuses the next run. */
 function setUp() {
+  const warnings: string[] = [];
+  const logger = createLogger({
+    sinks: [{ write: ({ message }) => warnings.push(message) }],
+    minLevel: 'warn',
+  });
   const processes: Process[] = [];
   const codeRunner: CodeRunner = {
     run: (request) =>
@@ -140,7 +144,7 @@ function setUp() {
       } as unknown as ToolCaller,
       callId: 'call',
       signal: new AbortController().signal,
-      logger: LOGGER,
+      logger,
       guard: async (work) =>
         step.ended
           ? { outcome: 'fenced' }
@@ -173,9 +177,10 @@ function setUp() {
     settingsRows,
     { get: async () => task } as unknown as TaskControl,
     { inboxPayloadMaxBytes: PAYLOAD_MAX_BYTES },
-    LOGGER,
+    logger,
   );
   return {
+    warnings,
     step,
     processes,
     rows,
@@ -197,7 +202,7 @@ function setUp() {
       handler.step({
         ...task,
         signal: new AbortController().signal,
-        logger: LOGGER,
+        logger,
         guard: async (work: () => Promise<unknown>) => ({
           outcome: 'committed',
           value: await work(),
@@ -299,7 +304,8 @@ it('a call made between the step and the task waits for the task and is sent onc
 });
 
 describe('the end of the task kills a live run', () => {
-  // Catches: a stopped script that works on, holds the user's place, or leaves an audit row open or closed twice.
+  // Catches: a stopped script that works on, holds the user's place, or leaves an audit row open or closed twice,
+  //   or is logged as a lost one.
   it('the process gets the signal, the place is free, the open row is closed once', async () => {
     const run = setUp();
     run.server.hang = true;
@@ -318,6 +324,7 @@ describe('the end of the task kills a live run', () => {
 
     expect(process.request.signal?.aborted).toBe(true);
     expect(run.rows).toEqual([['interrupted']]);
+    expect(run.warnings).toEqual([]);
     run.step.ended = false;
     void run.call();
     await vi.advanceTimersByTimeAsync(0);
