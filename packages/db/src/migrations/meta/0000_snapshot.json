@@ -1,5 +1,5 @@
 {
-  "id": "fd941524-c5eb-4bae-87d3-20a9fbbeb399",
+  "id": "053be9c8-66eb-475e-a675-1e2e97b2fe33",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1152,11 +1152,11 @@
       "checkConstraints": {
         "messages_kind_check": {
           "name": "messages_kind_check",
-          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')"
+          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction')"
         },
         "messages_call_id_check": {
           "name": "messages_call_id_check",
-          "value": "(\"app\".\"messages\".\"call_id\" is not null) = (\"app\".\"messages\".\"kind\" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result'))"
+          "value": "(\"app\".\"messages\".\"call_id\" is not null) = (\"app\".\"messages\".\"kind\" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result'))"
         }
       },
       "isRLSEnabled": false
@@ -1260,12 +1260,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "attempt": {
-          "name": "attempt",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "seq": {
           "name": "seq",
           "type": "integer",
@@ -1327,12 +1321,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "code_calls_conversation_id_run_call_id_attempt_seq_pk": {
-          "name": "code_calls_conversation_id_run_call_id_attempt_seq_pk",
+        "code_calls_conversation_id_run_call_id_seq_pk": {
+          "name": "code_calls_conversation_id_run_call_id_seq_pk",
           "columns": [
             "conversation_id",
             "run_call_id",
-            "attempt",
             "seq"
           ]
         }
@@ -1346,7 +1339,7 @@
         },
         "code_calls_refusal_reason_check": {
           "name": "code_calls_refusal_reason_check",
-          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
+          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'code_run_limit', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
         }
       },
       "isRLSEnabled": false

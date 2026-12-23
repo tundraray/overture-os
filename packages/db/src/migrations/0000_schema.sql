@@ -99,8 +99,8 @@ CREATE TABLE "app"."messages" (
 	"call_id" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "messages_conversation_id_seq_pk" PRIMARY KEY("conversation_id","seq"),
-	CONSTRAINT "messages_kind_check" CHECK ("app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')),
-	CONSTRAINT "messages_call_id_check" CHECK (("app"."messages"."call_id" is not null) = ("app"."messages"."kind" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result')))
+	CONSTRAINT "messages_kind_check" CHECK ("app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction')),
+	CONSTRAINT "messages_call_id_check" CHECK (("app"."messages"."call_id" is not null) = ("app"."messages"."kind" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result')))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."tool_results" (
@@ -115,7 +115,6 @@ CREATE TABLE "app"."tool_results" (
 CREATE TABLE "app"."code_calls" (
 	"conversation_id" uuid NOT NULL,
 	"run_call_id" text NOT NULL,
-	"attempt" integer NOT NULL,
 	"seq" integer NOT NULL,
 	"tool" text NOT NULL,
 	"server" text,
@@ -123,9 +122,9 @@ CREATE TABLE "app"."code_calls" (
 	"outcome" text,
 	"refusal_reason" text,
 	"finished_at" timestamp with time zone,
-	CONSTRAINT "code_calls_conversation_id_run_call_id_attempt_seq_pk" PRIMARY KEY("conversation_id","run_call_id","attempt","seq"),
+	CONSTRAINT "code_calls_conversation_id_run_call_id_seq_pk" PRIMARY KEY("conversation_id","run_call_id","seq"),
 	CONSTRAINT "code_calls_outcome_check" CHECK ("app"."code_calls"."outcome" in ('success', 'empty', 'tool_error', 'transport_failure', 'refused', 'rejected', 'interrupted', 'unknown', 'auth_required', 'recorded')),
-	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
+	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'code_run_limit', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."conversation_tasks" (
