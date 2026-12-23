@@ -156,6 +156,9 @@ function withSourceLines(
     .join('\n');
 }
 
+/** A card the user declined: the platform's own refusals have the outcome `refused`. */
+const DECLINED_BY_USER = 'The user declined this call, so it did not run.';
+
 function toolResultOf(
   result: HistoryContent<'tool_result'>,
   previewChars: number | undefined,
@@ -169,6 +172,7 @@ function toolResultOf(
       ? text
       : [
           `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
+          result.outcome === 'rejected' ? DECLINED_BY_USER : '',
           text,
         ]
           .filter((part) => part !== '')

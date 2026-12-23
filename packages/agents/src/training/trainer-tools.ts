@@ -23,6 +23,7 @@ import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
 import type { AccessGate } from '../access-gate';
+import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
 import {
   pinnedSkills,
   type RecordHeader,
@@ -486,6 +487,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
       );
       return {
         result: await storedAnswer(callId, {
+          platformRule: `${REPORT_PLATFORM_RULE} No version of the agent changes this.`,
           version: number,
           activeVersion: agent?.version ?? null,
           content,
