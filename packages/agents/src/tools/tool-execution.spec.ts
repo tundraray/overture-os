@@ -101,6 +101,7 @@ async function directCall(options: {
     deadline: Date.now() + 60_000,
     description: 'Look up',
     yieldSlot: () => {},
+    toEnd: false,
     authRequiredServers: new Set(options.authRequiredServers),
   });
   return {
