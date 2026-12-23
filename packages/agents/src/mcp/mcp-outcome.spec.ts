@@ -1,8 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/client';
-import type { McpCallResponse } from './mcp-client';
 import type { McpFailureReason } from './mcp-failure';
 import {
   answerParts,
+  type McpCallEnd,
   type McpLink,
   type McpOutcomeResult,
   answerText,
@@ -15,7 +15,7 @@ import {
 
 const SERVER = 'backoffice';
 
-function result(fields: Partial<CallToolResult>): McpCallResponse {
+function result(fields: Partial<CallToolResult>): McpCallEnd {
   return { kind: 'result', result: { content: [], ...fields } };
 }
 
@@ -28,7 +28,7 @@ const runbook: CallToolResult['content'][number] = {
 
 describe('an MCP response becomes one outcome and read-only comes only from readOnlyHint', () => {
   // The fourth value is `shown`, a direct call's answer without its links and images (`answerParts`).
-  it.each<[string, McpCallResponse, McpOutcomeResult, CallToolResult?]>([
+  it.each<[string, McpCallEnd, McpOutcomeResult, CallToolResult?]>([
     [
       'a text result is a success',
       result({ content: [{ type: 'text', text: 'two errors' }] }),
@@ -53,12 +53,27 @@ describe('an MCP response becomes one outcome and read-only comes only from read
       { outcome: 'empty', text: '' },
     ],
     [
-      // design-mcp-connect.md KD-5: no usable account is its own outcome, with the page to fix it on
-      'no usable account of the owner is auth_required naming the server',
-      { kind: 'auth_required' },
+      'a refused sign-in forbids asking the user again',
+      { kind: 'auth_required', reason: 'declined' },
       {
         outcome: 'auth_required',
-        text: 'Access to backoffice is not connected, or the server rejected it. The user connects it on the page My access, or you ask them to with connect_server.',
+        text: 'The call to backoffice was not carried out. Go on without backoffice. The user refused to sign in. Do not ask them again, not with connect_server either, until they bring it up themselves.',
+      },
+    ],
+    [
+      'an unanswered sign-in is told to the user and not asked again at once',
+      { kind: 'auth_required', reason: 'no_answer' },
+      {
+        outcome: 'auth_required',
+        text: 'The call to backoffice was not carried out. Go on without backoffice. No sign-in came in time. Tell the user they need to sign in to this server, and do not ask them to connect it again right away.',
+      },
+    ],
+    [
+      'where nobody attends the text advises neither connect_server nor asking the user',
+      { kind: 'auth_required', reason: 'nobody_attends' },
+      {
+        outcome: 'auth_required',
+        text: 'The call to backoffice was not carried out. Go on without backoffice. The server needs a personal sign-in, and nobody can sign in during this run.',
       },
     ],
     [

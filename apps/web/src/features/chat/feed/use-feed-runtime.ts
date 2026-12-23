@@ -49,12 +49,15 @@ import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { isQuoteInfo, quotedText } from '@/features/chat/quote';
 
 import type { FeedState, FeedStore } from './feed-store';
-import { isBusy, toFeed } from './to-feed';
+import { isBusy, liveTail, settledFeed, type FeedView } from './to-feed';
 
 /** A part of a message's content as the feed gives it. */
 type TurnContentPart = Exclude<ThreadMessageLike['content'], string>[number];
 
 const NO_MESSAGES: ThreadMessageLike[] = [];
+/** One function for every render: the library translates the whole feed again when it changes. */
+const convertMessage = (message: ThreadMessageLike): ThreadMessageLike =>
+  message;
 const noSubscription = (): (() => void) => () => {};
 /** One empty list, so the composer sees no change in the queue on every render. */
 const NO_QUEUE_ITEMS: readonly QueueItemState[] = [];
@@ -232,16 +235,59 @@ function feedQueue(
   };
 }
 
+/** The messages with the steps of each turn's chain first; whether a call is a step reads the registry's `tools`. */
+function chainsFirst(
+  messages: readonly ThreadMessageLike[],
+  tools: FeedWidgets['tools'],
+  kind: FeedView['kind'],
+): ThreadMessageLike[] {
+  const pathOf = (part: TurnContentPart) =>
+    turnPathOf(
+      part,
+      // The feed gives every call its arguments; the library's part type leaves them optional.
+      part.type === 'tool-call' &&
+        standsAlone(tools, { ...part, args: part.args ?? {} }, kind),
+    );
+  return messages.map((message) =>
+    message.role === 'assistant' && Array.isArray(message.content)
+      ? { ...message, content: stepsFirst(message.content, pathOf) }
+      : message,
+  );
+}
+
+/**
+ * The feed's messages. The settled ones are built once per read of the history, so a piece of the answer builds only
+ * the live tail and leaves every other message the same object, which the library does not translate again.
+ */
+function useFeedMessages(
+  state: FeedState | null,
+  tools: FeedWidgets['tools'],
+): ThreadMessageLike[] {
+  const view = state?.view ?? null;
+  const reasoningTimes = state?.reasoningTimes;
+  const settled = useMemo(() => {
+    if (view === null || reasoningTimes === undefined) return null;
+    const feed = settledFeed(view, reasoningTimes);
+    return { ...feed, messages: chainsFirst(feed.messages, tools, view.kind) };
+  }, [view, reasoningTimes, tools]);
+  return useMemo(() => {
+    if (state === null || settled === null) return NO_MESSAGES;
+    const tail = liveTail(settled, state.draft, state.optimistic);
+    return [
+      ...settled.messages,
+      ...chainsFirst(tail, tools, settled.view.kind),
+    ];
+  }, [state, settled, tools]);
+}
+
 /**
  * assistant-ui over a feed store (design-web.md, KD-1, Contract «useFeedRuntime»): messages from
- * `toFeed`, `onNew` → `send`, `isLoading` until the first read, `hasEarlier` and `onLoadEarlier` for an earlier window.
+ * `useFeedMessages`, `onNew` → `send`, `isLoading` until the first read, `hasEarlier` and `onLoadEarlier` for an earlier window.
  * `isRunning` is the feed's own agent working or waiting for a decision (`isBusy`; background agents do not count); with it the library
  * would close "Send", so the `queue` keeps it open and takes the message straight to the server (FR-09). `onCancel`
  * interrupts this feed's agent: the composer's `ComposerPrimitive.Cancel` is "Interrupt" (agent-platform KD-1). No
  * `onEdit` or `onReload`.
- * `feed` is null for a conversation not created yet; `send` then decides where the text goes. Each turn's message
- * puts the steps of its chain first (`stepsFirst`); whether a call is a step or a result it draws reads the registry's
- * `tools`.
+ * `feed` is null for a conversation not created yet; `send` then decides where the text goes.
  */
 export function useFeedRuntime(
   feed: FeedStore | null,
@@ -250,32 +296,12 @@ export function useFeedRuntime(
     feed === null ? Promise.resolve() : sendToFeed(feed, text),
 ): AssistantRuntime {
   const state = useFeedState(feed);
-  const messages = useMemo(() => {
-    if (state === null || state.view === null) return NO_MESSAGES;
-    const kind = state.view.kind;
-    const pathOf = (part: TurnContentPart) =>
-      turnPathOf(
-        part,
-        // The feed gives every call its arguments; the library's part type leaves them optional.
-        part.type === 'tool-call' &&
-          standsAlone(tools, { ...part, args: part.args ?? {} }, kind),
-      );
-    return toFeed(
-      state.view,
-      state.draft,
-      state.optimistic,
-      state.reasoningTimes,
-    ).map((message) =>
-      message.role === 'assistant' && Array.isArray(message.content)
-        ? { ...message, content: stepsFirst(message.content, pathOf) }
-        : message,
-    );
-  }, [state, tools]);
+  const messages = useFeedMessages(state, tools);
   const queue = useMemo(() => feedQueue(send), [send]);
 
   return useExternalStoreRuntime<ThreadMessageLike>({
     messages,
-    convertMessage: (message) => message,
+    convertMessage,
     isLoading: state !== null && !state.loaded && state.loadError === null,
     isRunning: isBusy(state?.view ?? null),
     queue,

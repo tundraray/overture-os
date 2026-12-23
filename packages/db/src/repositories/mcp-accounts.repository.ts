@@ -1,16 +1,38 @@
-import { and, asc, eq } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  type SQL,
+} from 'drizzle-orm';
 import type { Db } from '../db';
-import { mcpAccounts } from '../schema';
+import { ExpiryWarning, mcpAccounts } from '../schema';
 
-/** A row of `mcp_accounts`: a user's own credentials on a server. */
+/** A row of `mcp_accounts`: a user's connection to a server, live or ended. */
 export type McpAccountRow = typeof mcpAccounts.$inferSelect;
 
-/** Tokens as the authorization server issued them; stored as is. */
+/** Tokens as the authorization server issued them, stored as is, with the warning planned for their end. */
 export interface McpTokens {
   readonly accessToken: string;
   readonly refreshToken: string | null;
   readonly expiresAt: Date | null;
+  readonly expiryWarning: typeof ExpiryWarning.planned | null;
 }
+
+/** An account as its reader saw it: a change applies only while the row still holds this access token. */
+export interface HeldMcpAccount {
+  readonly ownerId: string;
+  readonly server: string;
+  readonly accessToken: string;
+}
+
+export type McpAccountChange = Partial<
+  Pick<McpAccountRow, 'accessToken' | 'refreshToken' | 'expiresAt'> &
+    Pick<McpTokens, 'expiryWarning'>
+>;
 
 /** An account a connection writes. */
 export interface NewMcpAccount extends McpTokens {
@@ -20,6 +42,14 @@ export interface NewMcpAccount extends McpTokens {
 
 function accountKey(server: string, ownerId: string) {
   return and(eq(mcpAccounts.server, server), eq(mcpAccounts.ownerId, ownerId));
+}
+
+/** The account while it holds the access token its reader saw. */
+function stillHeld(held: HeldMcpAccount) {
+  return and(
+    accountKey(held.server, held.ownerId),
+    eq(mcpAccounts.accessToken, held.accessToken),
+  );
 }
 
 /**
@@ -49,12 +79,45 @@ export class McpAccountsRepository {
       .orderBy(asc(mcpAccounts.server));
   }
 
+  /**
+   * Connections with a known end that came by `endedBy`, or by `warnedBy` while their warning is still ahead; the
+   * earliest end first.
+   */
+  listDue(
+    { endedBy, warnedBy }: { readonly endedBy: Date; readonly warnedBy: Date },
+    limit: number,
+  ): Promise<McpAccountRow[]> {
+    return this.db.client
+      .select()
+      .from(mcpAccounts)
+      .where(
+        and(
+          isNotNull(mcpAccounts.accessToken),
+          isNull(mcpAccounts.refreshToken),
+          or(
+            lte(mcpAccounts.expiresAt, endedBy),
+            and(
+              lte(mcpAccounts.expiresAt, warnedBy),
+              eq(mcpAccounts.expiryWarning, ExpiryWarning.planned),
+            ),
+          ),
+        ),
+      )
+      .orderBy(
+        asc(mcpAccounts.expiresAt),
+        asc(mcpAccounts.ownerId),
+        asc(mcpAccounts.server),
+      )
+      .limit(limit);
+  }
+
   /** Saves a fresh connection; a reconnection replaces the tokens. */
   async upsert(account: NewMcpAccount): Promise<void> {
     const connected = {
       accessToken: account.accessToken,
       refreshToken: account.refreshToken,
       expiresAt: account.expiresAt,
+      expiryWarning: account.expiryWarning,
     };
     await this.db.client
       .insert(mcpAccounts)
@@ -69,25 +132,49 @@ export class McpAccountsRepository {
       });
   }
 
-  /** Writes refreshed tokens; `false` when the account is gone (disconnected meanwhile). */
-  async updateTokens(
+  /**
+   * Changes the account while it holds the same access token; `false` when it was replaced, ended or removed
+   * meanwhile.
+   */
+  update(held: HeldMcpAccount, change: McpAccountChange): Promise<boolean> {
+    return this.write(change, stillHeld(held));
+  }
+
+  /**
+   * Marks the warning as passed while the account holds the same access token and the warning is still planned;
+   * `false` otherwise, so it passes only once.
+   */
+  passWarning(held: HeldMcpAccount): Promise<boolean> {
+    return this.write(
+      { expiryWarning: ExpiryWarning.passed },
+      and(
+        stillHeld(held),
+        eq(mcpAccounts.expiryWarning, ExpiryWarning.planned),
+      ),
+    );
+  }
+
+  /** Removes the account and returns its row; `undefined` when there was none. */
+  async delete(
     server: string,
     ownerId: string,
-    tokens: McpTokens,
+  ): Promise<McpAccountRow | undefined> {
+    const [row] = await this.db.client
+      .delete(mcpAccounts)
+      .where(accountKey(server, ownerId))
+      .returning();
+    return row;
+  }
+
+  /** Writes the change to the rows the condition matches; `false` when it matches none. */
+  private async write(
+    change: Partial<McpAccountRow>,
+    condition: SQL | undefined,
   ): Promise<boolean> {
     const rows = await this.db.client
       .update(mcpAccounts)
-      .set(tokens)
-      .where(accountKey(server, ownerId))
-      .returning({ server: mcpAccounts.server });
-    return rows.length > 0;
-  }
-
-  /** Removes the account; `false` when there was none. */
-  async delete(server: string, ownerId: string): Promise<boolean> {
-    const rows = await this.db.client
-      .delete(mcpAccounts)
-      .where(accountKey(server, ownerId))
+      .set(change)
+      .where(condition)
       .returning({ server: mcpAccounts.server });
     return rows.length > 0;
   }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ClockIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { ScheduleToolAction } from '@overture-os/contracts';
+import { schedulePath, type ScheduleToolAction } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
@@ -14,7 +14,6 @@ import {
 import { TabReloadError, TabState } from '@/components/tab-state';
 import { useResource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
-import { schedulePath } from '@/lib/shell-route';
 import { schedulesApi } from '@/lib/api/schedules-api';
 import { ScheduleForm } from './schedule-dialog';
 import { ruleLine, zoneLine } from './schedule-parts';

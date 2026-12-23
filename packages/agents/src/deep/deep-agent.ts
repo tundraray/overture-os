@@ -32,7 +32,7 @@ import type { CallState } from '../session/call-state';
 import { procedureStoredResult } from '../session/call-records';
 import type { ProcedureValue } from '../session/history-entries';
 import { MASK_SECRETS } from '../agents.tokens';
-import { wrapperText } from '../tools/results/large-result';
+import { resultForModel } from '../tools/results/large-result';
 import {
   nextProcedureAction,
   procedureTool,
@@ -256,27 +256,20 @@ export class DeepAgent extends BaseAgent {
             evidence: result.evidence,
           }
         : result;
-    const text = JSON.stringify(value);
-    const settings = await this.promptBlocks.toolResultSettings();
-    const stored = text.length > settings.storeFromChars;
+    const { text, stored } = resultForModel(
+      active.callId,
+      { value, text: JSON.stringify(value) },
+      await this.promptBlocks.toolResultSettings(),
+    );
     return {
       outcome: 'continue',
       commit: async () => {
         const closed = await this.callRecords.close(ctx.taskId, active, {
           outcome: result.kind === 'completed' ? 'success' : 'tool_error',
-          resultText: stored
-            ? wrapperText({
-                callId: active.callId,
-                text,
-                previewChars: settings.previewChars,
-              })
-            : text,
+          resultText: text,
         });
-        if (closed !== undefined && stored)
-          await this.callRecords.storeResult(ctx.taskId, active.callId, {
-            value,
-            text,
-          });
+        if (closed !== undefined && stored !== undefined)
+          await this.callRecords.storeResult(ctx.taskId, active.callId, stored);
         await this.history.append(ctx.taskId, await entriesOf(this, ctx));
       },
     };

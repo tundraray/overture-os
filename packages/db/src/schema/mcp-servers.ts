@@ -28,7 +28,10 @@ export const mcpServers = app.table(
       .$type<McpToolSettings>()
       .notNull()
       .default({}),
-    /** Tool names refreshes added since the administrator last marked them reviewed; empty after registration. */
+    /**
+     * Names of the tools not reviewed: refreshes added them or found their server mark turned to "reads" since the
+     * administrator last pressed "Mark as reviewed"; empty after registration.
+     */
     newTools: text('new_tools')
       .array()
       .notNull()

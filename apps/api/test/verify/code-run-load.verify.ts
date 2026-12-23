@@ -6,8 +6,8 @@
 //
 // One boot of the real `AppModule` with runtime workers (`createTestApp`): the scripted model plays both users, the
 // code runs go through the real executor processes with the production limits (`CODE_RUN_*` defaults). User A keeps
-// two runs at their limits — an endless loop (held until the 30 s time limit) and a growing heap (up to the memory
-// limit, asked again after each failure) — while user B reads the conversation list and writes to the chat.
+// two runs at their limits — an endless loop (in the background after 30 s, up to the 10 min time limit) and a growing
+// heap (up to the memory limit, asked again after each failure) — while user B reads the conversation list and writes to the chat.
 
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -42,7 +42,7 @@ const TIMED_ROUNDS = 50;
 const RUNS_START_MS = 60_000;
 const MEASUREMENT_MS = 300_000;
 
-/** Runs until the run's time limit stops it. */
+/** Runs until the run's time limit, longer than the whole measurement, stops it. */
 const ENDLESS_LOOP_SCRIPT = 'while (true) {}';
 /** Grows the heap until the run's memory limit stops it. */
 const GROWING_HEAP_SCRIPT = [
@@ -82,13 +82,24 @@ function runCodeCall(description: string, script: string) {
   return { tool: 'run_code', args: { description, class: 'read', script } };
 }
 
-/** Whether the conversation's chat has a `run_code` call whose run is in flight: a read run stays `requested` (it has no intent). */
+/** Whether the conversation's chat has a `run_code` call whose run is in flight: its intent is written. */
 function hasRunInFlight(view: ConversationView): boolean {
   return view.entries.some(
     (entry) =>
       entry.kind === 'model_answer' &&
       entry.content.toolCalls.some(
-        (call) => call.tool === 'run_code' && call.state === 'requested',
+        (call) => call.tool === 'run_code' && call.state === 'sending',
+      ),
+  );
+}
+
+/** Whether the chat was told the end of a script that had gone to the background. */
+function hasScriptEnded(view: ConversationView): boolean {
+  return view.entries.some(
+    (entry) =>
+      entry.kind === 'notice' &&
+      entry.content.text.startsWith(
+        'A script of yours that ran in the background',
       ),
   );
 }
@@ -119,8 +130,8 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
   it(
     'user B reads the conversation list and writes to the chat within the budgets while user A runs an endless loop and a growing heap',
     async () => {
-      // Given: one app with runtime workers; A's two conversations each ask for one run at its limit, again after
-      // every failure; B's chat answers every message with text; B has 200 conversations
+      // Given: one app with runtime workers; A's two conversations each ask for one run at its limit, the growing
+      // heap again after every failure; B's chat answers every message with text; B has 200 conversations
       const harness = await createTestApp({ workers: true });
       let roleId: string | undefined;
       let adminId: string | undefined;
@@ -131,11 +142,11 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
         const heapTask = 'UC-N3: grow the heap';
         const chatTask = 'UC-N3: hello';
         harness.model.completeText({ text: 'UC-N3' });
-        harness.model.script({ task: loopTask }, [], {
-          thereafter: {
-            calls: [runCodeCall('Endless loop', ENDLESS_LOOP_SCRIPT)],
-          },
-        });
+        harness.model.script(
+          { task: loopTask },
+          [{ calls: [runCodeCall('Endless loop', ENDLESS_LOOP_SCRIPT)] }],
+          { thereafter: { text: 'Waiting for the script.' } },
+        );
         harness.model.script({ task: heapTask }, [], {
           thereafter: {
             calls: [runCodeCall('Growing memory', GROWING_HEAP_SCRIPT)],
@@ -209,8 +220,7 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
         // Then: the loop run was still at its limit when B finished, so every timed request met the load
         const loopAfter = await userA.history(loop.id);
         const heapAfter = await userA.history(heap.id);
-        // A's chats stop asking for runs before the app closes
-        await userA.interrupt(loop.id);
+        // A's chat stops asking for runs before the app closes; the close ends the loop
         await userA.interrupt(heap.id);
         logger.info("UC-N3: user B under user A's runs at their limits", {
           rounds: TIMED_ROUNDS,
@@ -220,10 +230,9 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
           messageP95Ms: Math.round(p95(messageMs)),
           messageMaxMs: Math.round(Math.max(...messageMs)),
           messageBudgetMs: MESSAGE_P95_BUDGET_MS,
-          loopRunsFinished: finishedRuns(loopAfter),
           heapRunsFinished: finishedRuns(heapAfter),
         });
-        expect(hasRunInFlight(loopAfter)).toBe(true);
+        expect(hasScriptEnded(loopAfter)).toBe(false);
 
         // Then: B's p95 is within the budgets (NFR-04, AC-10.5)
         expect(p95(listMs), 'list p95, ms').toBeLessThanOrEqual(

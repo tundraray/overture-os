@@ -23,6 +23,7 @@ import {
   useStateField,
   useTriggerAction,
   type ActionPlan,
+  type ActionStep,
   type StateField,
 } from '@openuidev/react-lang';
 import type { FormField } from '@overture-os/contracts';
@@ -42,9 +43,15 @@ import {
   type FieldDraft,
 } from '@/features/chat/cards/form/form-draft';
 import { useShellServices } from '@/lib/shell/shell-services';
+import { FixFailureButton } from './app-fix';
 import { useAppScreen, type ChatMessage } from './app-screen-context';
-import { useFailureReason } from './app-block';
-import { isFailure, type CallFailure } from './call-outcome';
+import { callKindOf } from './apps-api';
+import {
+  isFailure,
+  type CallFailure,
+  type PlacedFailure,
+} from './call-outcome';
+import { failureReason } from './failure-reason';
 
 /** The program's action of a button: the steps the renderer evaluated it to; anything else runs nothing. */
 export const isActionPlan = (action: unknown): action is ActionPlan =>
@@ -55,51 +62,83 @@ export const isActionPlan = (action: unknown): action is ActionPlan =>
 
 /** «Not saved: {reason}» of a failed write. */
 export function useNotSavedText(): (failure: CallFailure) => string {
-  const t = useTranslations('apps.control');
-  const reasonOf = useFailureReason();
-  return (failure) => t('notSaved', { reason: reasonOf(failure) });
+  const t = useTranslations('apps');
+  return (failure) =>
+    t('control.notSaved', { reason: failureReason(t, failure) });
 }
 
-/** A write in progress and how the last one ended, for a form or a button that changes records. */
-type WriteRun = {
+/** The action of a form or a button in progress and the change that failed in the last one. */
+type ActionRun = {
   busy: boolean;
-  failure: CallFailure | null;
-  /** Runs the action and reads, from the call log, how the store writes it made ended; true when none failed. */
-  run: (action: () => Promise<void> | void) => Promise<boolean>;
+  failure: PlacedFailure | null;
+  /** Runs the steps in order, each with `trigger`; true when every change they made succeeded. */
+  run: (
+    steps: readonly ActionStep[],
+    trigger: (step: ActionStep) => Promise<void> | void,
+  ) => Promise<boolean>;
 };
 
 /**
- * The renderer's action does not say whether its Mutation failed, so the outcome is read from the call log: the
- * writes the action made. A failed write keeps what was entered; a saved one is announced once.
+ * The renderer's action does not say whether its Mutation failed, so the outcome is read from the call log. The
+ * renderer starts a Mutation's call before the trigger returns, so the call last started right then is the step's own,
+ * whatever queries run beside it; no new call means the Mutation already runs from another press. A change that failed
+ * or did not start stops the steps after it. A record that failed to save keeps what was entered; a saved one is
+ * announced once, also when a function or a tool after it failed, so a second press does not save it again.
  */
-function useWriteRun(onSaved: () => void): WriteRun {
+function useActionRun(onSaved: () => void): ActionRun {
   const { log } = useAppScreen();
   const { announcer } = useShellServices();
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<CallFailure | null>(null);
+  const [failure, setFailure] = useState<PlacedFailure | null>(null);
   return {
     busy,
     failure,
-    run: async (action) => {
-      const from = log.getState().writes.length;
+    run: async (steps, trigger) => {
+      let saved = false;
+      let done = true;
       setBusy(true);
       setFailure(null);
       try {
-        await action();
+        for (const step of steps) {
+          const before = log.getState().lastCall;
+          const triggered = trigger(step);
+          const started = log.getState().lastCall;
+          if (step.type !== 'run' || step.refType !== 'mutation') {
+            await triggered;
+            continue;
+          }
+          if (started === null || started === before) {
+            await triggered;
+            done = false;
+            break;
+          }
+          started.claim();
+          await triggered;
+          const outcome = await started.outcome;
+          const call = callKindOf(started.name);
+          const write =
+            call.kind === 'store' && call.operation !== 'store_list';
+          if (isFailure(outcome))
+            setFailure({
+              ...outcome,
+              statement: step.statementId,
+              call: started.name,
+            });
+          if (outcome.kind !== 'ok') {
+            done = false;
+            if (write) saved = false;
+            break;
+          }
+          saved ||= write;
+        }
       } finally {
         setBusy(false);
       }
-      const writes = log.getState().writes.slice(from);
-      const failed = writes.find(isFailure);
-      if (failed !== undefined) {
-        setFailure(failed);
-        return false;
-      }
-      if (writes.length > 0) {
+      if (saved) {
         announcer.getState().announce('apps.control.saved');
         onSaved();
       }
-      return true;
+      return done;
     },
   };
 }
@@ -159,25 +198,38 @@ function useChatSend(): {
   };
 }
 
-/** The form a field or a button stands in: its write and the count of its clearings. */
+/** The form a field or a button stands in: its action and the count of its clearings. */
 const AppFormContext = createContext<{
-  write: WriteRun;
+  action: ActionRun;
   cleared: number;
 } | null>(null);
 
-/** A form's error line: a Caption in `--destructive`, announced as an alert. */
-function WriteError({ failure }: { failure: CallFailure }) {
+/**
+ * The error line of a form or a button: a Caption in `--destructive`, announced as an alert. A record was not saved,
+ * or a function or a tool was not done; under the latter the owner gets «Fix in chat».
+ */
+function ActionError({ failure }: { failure: PlacedFailure }) {
+  const t = useTranslations('apps');
   const notSaved = useNotSavedText();
+  const store = callKindOf(failure.call).kind === 'store';
   return (
-    <p role="alert" className="text-destructive text-caption break-words">
-      {notSaved(failure)}
-    </p>
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      <p
+        role="alert"
+        className="text-destructive text-caption max-w-full break-words"
+      >
+        {store
+          ? notSaved(failure)
+          : t('control.notDone', { reason: failureReason(t, failure) })}
+      </p>
+      {!store && <FixFailureButton failure={failure} />}
+    </div>
   );
 }
 
 /**
  * A form of the program: its fields, the error over its button and the button. A saved
- * write clears the fields and puts the focus in the first one.
+ * record clears the fields and puts the focus in the first one.
  */
 export function AppForm({
   name,
@@ -191,7 +243,7 @@ export function AppForm({
   button: ReactNode;
 }) {
   const [cleared, setCleared] = useState(0);
-  const write = useWriteRun(() => setCleared((count) => count + 1));
+  const action = useActionRun(() => setCleared((count) => count + 1));
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (cleared === 0) return;
@@ -203,7 +255,7 @@ export function AppForm({
   }, [cleared]);
   return (
     <FormNameContext.Provider value={name}>
-      <AppFormContext.Provider value={{ write, cleared }}>
+      <AppFormContext.Provider value={{ action, cleared }}>
         <form
           ref={formRef}
           aria-label={title}
@@ -214,7 +266,7 @@ export function AppForm({
             <h4 className="font-medium break-words">{title}</h4>
           )}
           {children}
-          {write.failure !== null && <WriteError failure={write.failure} />}
+          {action.failure !== null && <ActionError failure={action.failure} />}
           {button}
         </form>
       </AppFormContext.Provider>
@@ -225,7 +277,7 @@ export function AppForm({
 /**
  * A button of the program. In a form it is the form's `default` submit button, and Enter in a field presses it;
  * elsewhere it is `outline`, with its own error line under it. A button whose action sends to the conversation runs
- * its other steps first and sends only when none of its writes failed; focus comes back to it while it is on screen.
+ * its other steps first and sends only when every change they made succeeded; focus comes back to it while it is on screen.
  */
 export function AppButton({
   label,
@@ -239,19 +291,21 @@ export function AppButton({
   const formName = useFormName();
   const streaming = useIsStreaming();
   const form = useContext(AppFormContext);
-  const own = useWriteRun(() => {});
-  const write = form?.write ?? own;
+  const own = useActionRun(() => {});
+  const actionRun = form?.action ?? own;
   const chat = useChatSend();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const descriptionId = useId();
   const plan = isActionPlan(action) ? action : undefined;
   const messages = plan === undefined ? [] : chatMessagesOf(plan);
   const toChat = messages.length > 0;
-  const busy = write.busy || chat.busy;
+  const busy = actionRun.busy || chat.busy;
 
-  const press = async (): Promise<void> => {
-    const written = await write.run(() => triggerAction(label, formName, plan));
-    if (!toChat || !written) return;
+  const press = async (steps: readonly ActionStep[]): Promise<void> => {
+    const done = await actionRun.run(steps, (step) =>
+      triggerAction(label, formName, { steps: [step] }),
+    );
+    if (!toChat || !done) return;
     await chat.send(messages);
     // Disabled while it sent, the button lost focus; a host that moved focus on (the composer) keeps it.
     const button = buttonRef.current;
@@ -273,7 +327,7 @@ export function AppButton({
         disabled={
           streaming || plan === undefined || busy || (toChat && !chat.available)
         }
-        onClick={() => void press()}
+        onClick={() => plan !== undefined && void press(plan.steps)}
       >
         {busy ? (
           <StatusGlyph Icon={LoaderCircleIcon} spinning />
@@ -288,7 +342,7 @@ export function AppButton({
         </span>
       )}
       {form === null && own.failure !== null && (
-        <WriteError failure={own.failure} />
+        <ActionError failure={own.failure} />
       )}
       {chat.failed && (
         <p role="alert" className="text-destructive text-caption break-words">
@@ -310,7 +364,7 @@ export const textBinding: FieldBinding<string> = {
   value: (draft) => (typeof draft === 'string' ? draft : null),
 };
 
-/** Whether the field stands in a form whose write runs, and the field's clearing after a saved write. */
+/** Whether the field stands in a form whose action runs, and the field's clearing after a saved write. */
 function useFormField(clear: () => void): { busy: boolean } {
   const form = useContext(AppFormContext);
   const cleared = form?.cleared ?? 0;
@@ -318,7 +372,7 @@ function useFormField(clear: () => void): { busy: boolean } {
   useEffect(() => {
     if (cleared > 0) onCleared();
   }, [cleared]);
-  return { busy: form?.write.busy ?? false };
+  return { busy: form?.action.busy ?? false };
 }
 
 /**

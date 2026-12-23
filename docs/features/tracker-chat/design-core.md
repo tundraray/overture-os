@@ -202,7 +202,7 @@ config:
 flowchart TB
     entry(["▶ в истории беседы<br/>успешный manage_task"])
     subgraph web["web"]
-        tofeed["1 · toFeed<br/>вызов manage_task"]
+        tofeed["1 · settledFeed<br/>вызов manage_task"]
         widgets["2 · FEED_WIDGETS<br/>запись manage_task"]
         card["3 · карточка задачи<br/>CompactCard"]
         panel["4 · стор панели<br/>вкладка task"]
@@ -454,3 +454,4 @@ sequenceDiagram
 | 1.2 | 2026-12-05 | По PRD 1.2 `manage_task` не предлагается в беседе задачи: без `rootOnly`, его называет `ChatAgent` без отметки `trackerTask`; `list_tasks` там остаётся |
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.4 | 2026-12-12 | Фича chat-library: карточка задачи — запись реестра `manage_task` класса `card` по имени инструмента (KD-4) |
+| 1.5 | 2026-12-23 | По коду: вызов `manage_task` в ленту ставит `settledFeed` (C3) |

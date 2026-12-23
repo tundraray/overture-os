@@ -42,6 +42,7 @@ import { ChatAgent } from './agent/chat-agent';
 import { readStepRequest } from './agent/step/step-request';
 import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
+import { BackgroundRuns } from './tools/run-code/background-runs';
 import { History } from './session/history';
 import type { RunStart } from './start/run-definition';
 import {
@@ -220,8 +221,8 @@ async function agentOver(access: AccessGate, session: Session) {
     callRecords: new CallRecords(
       history,
       new CodeCallsRepository(db),
-      sessionRows,
       toolResultRows,
+      new BackgroundRuns(),
     ),
     promptBlocks: new PromptBlocks(
       // The step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
@@ -275,6 +276,12 @@ async function agentOver(access: AccessGate, session: Session) {
         throw new Error('no server asks for data here');
       },
     },
+    {
+      request: async () => {
+        throw new Error('no call asks for a sign-in here');
+      },
+    },
+    registry,
   );
   const modelClient = new ModelClient(
     model.turnClient,

@@ -1,4 +1,8 @@
-import type { ToolOutcome, ToolRefusalReason } from '@overture-os/contracts';
+import {
+  type ToolOutcome,
+  ToolOutcomeSchema,
+  type ToolRefusalReason,
+} from '@overture-os/contracts';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { codeCalls } from '../schema';
@@ -14,8 +18,7 @@ export interface NewCodeCall {
   readonly taskId: string;
   /** `callId` of the `run_code` call. */
   readonly runCallId: string;
-  readonly attempt: number;
-  /** Number of the call within its attempt. */
+  /** Number of the call within its run. */
   readonly seq: number;
   readonly tool: string;
   /** MCP server id; null for built-in and registered tools. */
@@ -27,7 +30,6 @@ export interface NewCodeCall {
 export interface CodeCallKey {
   readonly taskId: string;
   readonly runCallId: string;
-  readonly attempt: number;
   readonly seq: number;
 }
 
@@ -42,7 +44,6 @@ function byKey(call: CodeCallKey) {
   return and(
     eq(codeCalls.conversationId, call.taskId),
     eq(codeCalls.runCallId, call.runCallId),
-    eq(codeCalls.attempt, call.attempt),
     eq(codeCalls.seq, call.seq),
   );
 }
@@ -80,11 +81,14 @@ export class CodeCallsRepository {
     return closed.length > 0;
   }
 
-  /** Closes every open row of the run, of any attempt, with the given outcome. */
-  async closeOpenOfRun(run: CallKey, outcome: ToolOutcome): Promise<void> {
+  /** Closes every open row of a run that ended as `unknown`: nobody saw the server's answer. */
+  async closeOpenOfRun(run: CallKey): Promise<void> {
     await this.db.client
       .update(codeCalls)
-      .set({ outcome, finishedAt: sql`now()` })
+      .set({
+        outcome: ToolOutcomeSchema.enum.unknown,
+        finishedAt: sql`now()`,
+      })
       .where(
         and(
           eq(codeCalls.conversationId, run.taskId),

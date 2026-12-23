@@ -1359,8 +1359,6 @@ export interface ToolCallRow {
   readonly childTaskId: string | null;
   readonly startedAt: Date | null;
   readonly finishedAt: Date | null;
-  /** How many attempts of a `run_code` read run started. */
-  readonly attempts: number;
   readonly output: string | null;
 }
 

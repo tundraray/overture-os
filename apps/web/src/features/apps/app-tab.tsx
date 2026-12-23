@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
@@ -15,10 +15,14 @@ import {
 import { isMobileViewport } from '@/hooks/use-mobile';
 import { focusShellTarget } from '@/lib/focus';
 import { appPath } from '@/lib/shell-route';
-import { useShellServices } from '@/lib/shell/shell-services';
+import { NEW_THREAD_TARGET } from '@/lib/shell/composer-seed';
+import {
+  useShellServices,
+  type ShellServices,
+} from '@/lib/shell/shell-services';
 import { cn } from '@/lib/utils';
 import { AppRead, type AppRecord } from './app-read';
-import type { ToChat } from './app-screen-context';
+import type { ToChat, ToField } from './app-screen-context';
 import { AppView } from './app-view';
 
 /**
@@ -55,6 +59,7 @@ function AppTabView({
 }) {
   const t = useTranslations('apps.tab');
   const toChat = useTabToChat();
+  const toField = useTabToField();
   return (
     <section
       aria-label={record.name}
@@ -90,15 +95,22 @@ function AppTabView({
         record={record}
         onUnavailable={onUnavailable}
         toChat={toChat}
+        toField={toField}
       />
     </section>
   );
 }
 
+/** Shows the conversation's field with the focus in it: below 768 px the shelf covers it, so the shelf closes. */
+function showField(panel: ShellServices['panel']): void {
+  if (isMobileViewport() && panel.getState().open) panel.toggle();
+  focusShellTarget('composer');
+}
+
 /**
  * A button's message goes to the tab's conversation in the quiet mode of "To main chat": a busy chat puts it in the
- * queue tray, and a refusal rejects without touching the composer (the store logs it). Below 768 px the shelf covers
- * the feed: it closes, and focus goes to the message field. Null before the conversation has an id.
+ * queue tray, and a refusal rejects without touching the composer (the store logs it). Below 768 px the field
+ * is shown. Null before the conversation has an id.
  */
 function useTabToChat(): ToChat | null {
   const { panel, feeds } = useShellServices();
@@ -109,10 +121,21 @@ function useTabToChat(): ToChat | null {
         ? null
         : async (text: string) => {
             await feeds.forThread(threadId).send(text, { quiet: true });
-            if (!isMobileViewport()) return;
-            if (panel.getState().open) panel.toggle();
-            focusShellTarget('composer');
+            if (isMobileViewport()) showField(panel);
           },
     [threadId, panel, feeds],
+  );
+}
+
+/** A message about the app goes after the draft of the tab's conversation, and its field is shown. */
+function useTabToField(): ToField {
+  const { panel, composerSeed } = useShellServices();
+  const threadId = useStore(panel, (state) => state.threadId);
+  return useCallback(
+    (text: string) => {
+      composerSeed.append(threadId ?? NEW_THREAD_TARGET, text);
+      showField(panel);
+    },
+    [threadId, panel, composerSeed],
   );
 }

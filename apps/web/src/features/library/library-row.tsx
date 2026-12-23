@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type MouseEvent } from 'react';
+import { useId, useState, type MouseEvent, type Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -328,14 +328,18 @@ export function MenuTrigger({
   name,
   pending = false,
   describedBy,
+  ref,
 }: {
   name: string;
   pending?: boolean;
   describedBy?: string;
+  /** The button, for a dialog that returns focus to it. */
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const t = useTranslations('library');
   return (
     <DropdownMenuTrigger
+      ref={ref}
       render={
         <Button
           variant="ghost"

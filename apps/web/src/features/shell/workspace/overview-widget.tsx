@@ -11,7 +11,7 @@ import { usePanelControls } from '@/features/chat/cards/compact-card';
 import { cn } from '@/lib/utils';
 
 /** How many items a widget's preview shows before «and N more». */
-const PREVIEW_ITEMS = 3;
+export const PREVIEW_ITEMS = 3;
 
 /** A widget's data: still read, not read, or its items — none means no widget. */
 export type WidgetItems<T> =
@@ -29,6 +29,40 @@ export function itemsOfResource<D, T>(
   return resource.status === 'error'
     ? { status: 'error', retry: resource.reload }
     : { status: 'loading' };
+}
+
+/** The conversation's view as its widgets read it: null until a read succeeds; `failed` — the last read did not. */
+export type ViewRead<V> = {
+  view: V | null;
+  failed: boolean;
+  retrying: boolean;
+  retry: () => void;
+};
+
+/** What stands in place of items the view cannot give: the error with its retry, a skeleton while a read runs. */
+const withoutItems = ({
+  failed,
+  retrying,
+  retry,
+}: ViewRead<unknown>): WidgetItems<never> =>
+  failed && !retrying ? { status: 'error', retry } : { status: 'loading' };
+
+/** The items of the conversation's view; once it was read, a failed re-read keeps its last items. */
+export function itemsOfView<V, T>(
+  read: ViewRead<V>,
+  itemsOf: (view: V) => readonly T[],
+): WidgetItems<T> {
+  return read.view === null
+    ? withoutItems(read)
+    : { status: 'ready', items: itemsOf(read.view) };
+}
+
+/** The tools allowed to the conversation: after a failed read an empty list may be stale, so it is not «none». */
+export function grantedToolItems<T>(
+  read: ViewRead<{ grantedTools: readonly T[] }>,
+): WidgetItems<T> {
+  const widget = itemsOfView(read, (view) => view.grantedTools);
+  return read.failed && widgetHidden(widget) ? withoutItems(read) : widget;
 }
 
 /** A widget that shows nothing: read, and without items. */

@@ -8,7 +8,10 @@ const CODE_RULE = [
   'Use run_code to count, aggregate or match data, also over a stored result (readResult), or when the work is',
   'a chain of more than three or four tool calls. Otherwise call tools directly.',
   'In a script, call tools with callTool under their names (mcp__<server>__<tool>) with the arguments their schemas',
-  'describe; a tool named only in a list of tools you may load is loaded with load_tools before you write its call.',
+  'describe; the script finds a tool and its schema itself with searchTools, so loading it with load_tools first is',
+  'not required. A changing tool is called only from a write script whose code names it literally.',
+  'A long script goes on in the background and its outcome comes to you as a message: do not start it again and do',
+  'not poll for it.',
   "When a tool called from a script fails with a tool error, the script gets only the outcome, without the server's",
   'message; to see the message, call that tool directly.',
 ].join('\n');
@@ -16,7 +19,7 @@ const CODE_RULE = [
 /** What a platform message is and what force its parts have: the model knows it before the first one comes. */
 const PLATFORM_MESSAGE_RULE =
   'Messages wrapped in <platform-message> come from the platform you run on, not from the user. ' +
-  'They tell you what changed after the start of this conversation: the date, your tasks, files and agents, memory, instructions, skills, ' +
+  'They tell you what changed after the start of this conversation: the date, your tasks, files, agents and running scripts, memory, instructions, skills, ' +
   'the agents you may start, the skills you may read, the tools you may load, the servers the user may connect, ' +
   'the mode you work in: plan mode, a run of a schedule, a request for the trainer. ' +
   'The newest text about a part replaces everything said about it earlier. ' +

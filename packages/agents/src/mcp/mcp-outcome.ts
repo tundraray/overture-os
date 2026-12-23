@@ -2,6 +2,7 @@ import type { ToolOutcome, ToolSource } from '@overture-os/contracts';
 import type { CallToolResult } from '@modelcontextprotocol/client';
 import type { McpCallResponse } from './mcp-client';
 import type { McpFailureReason } from './mcp-failure';
+import type { SignInOutcome } from './mcp-sign-in';
 
 /**
  * The outcomes an MCP call can have: those of a response, and `recorded` of a call never sent; refusals,
@@ -28,6 +29,24 @@ export interface McpOutcomeResult {
   /** Why the call got no answer; only with `transport_failure` and `unknown`. */
   readonly reason?: McpFailureReason;
 }
+
+/**
+ * Why a call that needed the owner's sign-in ended without one: a request to sign in that brought no account
+ * (`SignInOutcome`), or `already_asked` — an earlier call of the step to the server ended so and the user is not asked
+ * again; `rejected_again` — the server refused the call sent after the sign-in too; `nobody_attends` — nobody can
+ * answer in this run; `from_script` — a script's call, which asks nobody.
+ */
+export type AuthRequiredReason =
+  | Exclude<SignInOutcome, 'signed_in' | 'aborted'>
+  | 'already_asked'
+  | 'rejected_again'
+  | 'nobody_attends'
+  | 'from_script';
+
+/** How an MCP call ended for good: the server's response, or no sign-in and why. */
+export type McpCallEnd =
+  | Exclude<McpCallResponse, { readonly kind: 'auth_required' }>
+  | { readonly kind: 'auth_required'; readonly reason: AuthRequiredReason };
 
 /** The called tool as `toOutcome` needs it: its server and whether it only reads (`readOnlyHint`). */
 export interface OutcomeTarget {
@@ -140,9 +159,30 @@ function isEmpty(result: CallToolResult): boolean {
   return result.content.length === 0 && result.structuredContent === undefined;
 }
 
-/** What the model reads when the owner has no usable account on the server (KD-5). */
-function authRequiredText(server: string): string {
-  return `Access to ${server} is not connected, or the server rejected it. The user connects it on the page My access, or you ask them to with connect_server.`;
+/** Why there was no sign-in and what to do about it, as the model reads it after the common part of the text. */
+const AUTH_REQUIRED_TEXTS: Readonly<Record<AuthRequiredReason, string>> = {
+  declined:
+    'The user refused to sign in. Do not ask them again, not with connect_server either, until they bring it up themselves.',
+  no_answer:
+    'No sign-in came in time. Tell the user they need to sign in to this server, and do not ask them to connect it again right away.',
+  already_asked:
+    'An earlier call of this step already ended without a sign-in, so the user is not asked anew. Do not ask them again.',
+  no_access:
+    'The user has no access to this tool or server, and connecting the server does not change that.',
+  rejected_again:
+    'The server refused the call even after the user signed in. Tell the user so, and do not ask them to sign in again.',
+  nobody_attends:
+    'The server needs a personal sign-in, and nobody can sign in during this run.',
+  from_script:
+    'The server needs the user to sign in. If the task needs it, you may ask the user to connect it with connect_server.',
+};
+
+/** What the model reads when the call ended for want of the owner's sign-in. */
+function authRequiredText(server: string, reason: AuthRequiredReason): string {
+  return (
+    `The call to ${server} was not carried out. Go on without ${server}. ` +
+    AUTH_REQUIRED_TEXTS[reason]
+  );
 }
 
 /**
@@ -171,18 +211,20 @@ function failureOutcome(
 }
 
 /**
- * Turns an MCP response into exactly one outcome of the call (design-agents.md, Flow 1, Failure handling;
- * design-mcp-connect.md KD-5 for `auth_required`; agent-harness design-core.md KD-4 for `unknown`). The outcome is
- * judged on the whole answer; the text is built from `shown` — a direct call's answer without its links and images
- * (`answerParts`), the whole answer for a script's call.
+ * Turns the end of an MCP call into exactly one outcome of the call. The outcome is judged on the whole answer; the
+ * text is built from `shown` — a direct call's answer without its links and images (`answerParts`), the whole answer
+ * for a script's call.
  */
 export function toOutcome(
-  response: McpCallResponse,
+  response: McpCallEnd,
   target: OutcomeTarget,
   shown?: CallToolResult,
 ): McpOutcomeResult {
   if (response.kind === 'auth_required') {
-    return { outcome: 'auth_required', text: authRequiredText(target.server) };
+    return {
+      outcome: 'auth_required',
+      text: authRequiredText(target.server, response.reason),
+    };
   }
   if (response.kind === 'failure') {
     return failureOutcome(response.reason, target);

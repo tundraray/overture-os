@@ -3,9 +3,8 @@ import {
   fullChars,
   linesOf,
   pageOf,
-  previewOf,
+  resultForModel,
   searchOf,
-  wrapperText,
 } from './large-result';
 
 // R-1…R-3 of the tool-result-reading plan; risk «a page splits a character or a very long line».
@@ -17,43 +16,66 @@ const ONE_LINE_JSON = `{${'x'.repeat(4_498)}}`;
 const PAIR_ON_LINE_CAP = `${'a'.repeat(1_999)}😀b`;
 const FOUR_LINES = 'a\nb\nc\nd\n';
 
+/** The wrapper of `text` under `call-7` with a preview of `previewChars`. */
+const wrapperOf = (text: string, previewChars: number): string =>
+  resultForModel(
+    'call-7',
+    { value: text, text },
+    { storeFromChars: 0, previewChars },
+  ).text;
+
 describe('a stored result is replaced by the wrapper and read in exact parts', () => {
   it.each([
     [
-      'the cut goes back to a line break past half of the preview',
-      'line one\nline two\nline three',
+      'both cuts move to the line breaks near them',
+      'line one\nline two\nline three\nline four\nline five',
+      24,
+      [
+        'Preview (first 8 and last 9 characters):',
+        'line one',
+        '[31 characters left out]',
+        'line five',
+      ],
+    ],
+    [
+      'line breaks far from the cuts keep the whole halves',
+      'ab\ncdefghijkl_____________mnopqrstuvw\nxy',
       20,
-      'line one\nline two',
+      [
+        'Preview (first 10 and last 10 characters):',
+        'ab\ncdefghi',
+        '[20 characters left out]',
+        'qrstuvw\nxy',
+      ],
     ],
     [
-      'a line break not past half keeps the whole preview',
-      'ab\ncdefghijklmnop',
+      'neither cut splits a surrogate pair',
+      'abcd😀efghij😀klmn',
       10,
-      'ab\ncdefghi',
+      [
+        'Preview (first 4 and last 4 characters):',
+        'abcd',
+        '[10 characters left out]',
+        'klmn',
+      ],
     ],
-    [
-      'a line break exactly at half keeps the whole preview',
-      'abcde\nfghijk',
-      10,
-      'abcde\nfghi',
-    ],
-    ['the preview never splits a surrogate pair', 'abcd😀efgh', 5, 'abcd'],
-    ['a text that fits is its own preview', 'a\nb', 10, 'a\nb'],
   ])('preview: %s', (_case, text, previewChars, expected) => {
-    expect(previewOf(text, previewChars)).toBe(expected);
+    expect(wrapperOf(text, previewChars)).toContain(
+      `\n${[...expected, '[end of preview]'].join('\n')}\n`,
+    );
   });
 
   it('a stored result is replaced by the wrapper with its size, callId, preview and how to read it', () => {
-    const text = 'first line\nsecond line\nthird line';
-    expect(wrapperText({ callId: 'call-7', text, previewChars: 25 })).toBe(
+    expect(wrapperOf('first line\nsecond line\nthird line', 24)).toBe(
       [
         '[stored result] Output too large: 33 characters. The full output is stored under callId "call-7".',
-        'Preview (first 22 characters):',
+        'Preview (first 10 and last 10 characters):',
         'first line',
-        'second line',
+        '[13 characters left out]',
+        'third line',
         '[end of preview]',
-        'Read the rest with read_tool_result (callId "call-7", offset = first line, from 1) or search it with search_tool_result (callId, pattern); in run_code: readResult("call-7").',
-        'This is an MCP result: for a summary or an analysis, read the whole content in sequential parts; if you did not, say which part you read.',
+        'Read the rest with read_tool_result (callId "call-7", offset = first line, from 1) or search it with search_tool_result (callId, pattern); if you have run_code, a script reads it with readResult("call-7").',
+        'For a summary or an analysis, read the whole content in sequential parts; if you did not, say which part you read.',
       ].join('\n'),
     );
   });
@@ -62,11 +84,7 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
   it.each([
     [
       'a wrapper names the stored length',
-      wrapperText({
-        callId: 'call-7',
-        text: 'first line\nsecond line\nthird line',
-        previewChars: 25,
-      }),
+      wrapperOf('first line\nsecond line\nthird line', 24),
       33,
     ],
     ['a plain result is its own length', 'abcde', 5],

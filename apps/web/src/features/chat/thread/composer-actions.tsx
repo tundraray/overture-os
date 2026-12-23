@@ -13,7 +13,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAui, useAuiState } from '@assistant-ui/react';
-import { isStartableKind, type ChipRecord } from '@overture-os/contracts';
+import {
+  ACCOUNT_PATH,
+  isStartableKind,
+  type ChipRecord,
+} from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import { COMPOSER_ICON_BUTTON } from '@/features/chat/thread/composer-classes';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
@@ -35,7 +39,6 @@ import { builtinName } from '@/i18n/builtin-name';
 import { focusShellTarget, shellTargetElement } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { canUseInChat } from '@/features/library/record-rules';
-import { ACCOUNT_PATH } from '@/lib/shell-route';
 import {
   NEW_THREAD_TARGET,
   TEST_RUN_ACTION,

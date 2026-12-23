@@ -2,8 +2,8 @@ import type { ConversationChangeSignal } from '@overture-os/contracts';
 import type { RuntimeTasksRepository } from '@overture-os/db';
 
 /**
- * The `LISTEN` channel of the conversation's own writes (live-feed design-server.md, KD-2): the title, the
- * notification level, the deletion and the attention events, which the runtime does not know about. Each
+ * The `LISTEN` channel of what the runtime does not know about: a conversation's title, notification level,
+ * deletion and attention events, and the notices about a page that is not a conversation. Each
  * notification is a ready event with its owner (`ConversationChangeSignal`); the API's live hub sends it to that
  * owner's streams as it is.
  */

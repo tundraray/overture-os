@@ -1,17 +1,21 @@
+import {
+  ACCOUNT_PATH,
+  CONNECTIONS_SECTION_ID,
+  SCHEDULES_PATH,
+} from '@overture-os/contracts';
+
 const CHAT_PATH_PREFIX = '/chat/';
 /** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
 const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 export const AGENTS_PATH = '/agents';
 /** The notification centre (attention-push AP-09). */
 const NOTIFICATIONS_PATH = '/notifications';
-/** "My access" (UXRD Screen 3). */
-export const ACCOUNT_PATH = '/account';
 /**
  * The sections of "My access", each with its anchor — the section's `id` — that leads focus to it; the route compares
  * the path only.
  */
 export const ACCOUNT_SECTION_IDS = [
-  'connections',
+  CONNECTIONS_SECTION_ID,
   'models',
   'memory',
   'password',
@@ -61,7 +65,6 @@ const ADMIN_PATH_PREFIX = `${ADMIN_PATH}/`;
 /** Outside `/admin/servers/…` because a server may be named `new`. */
 const REGISTER_SERVER_PATH = `${ADMIN_PATH_PREFIX}register-server`;
 const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
-const SCHEDULES_PATH = '/schedules';
 /** "My apps" and an app's page. */
 const APPS_PATH = '/apps';
 const APPS_PATH_PREFIX = `${APPS_PATH}/`;
@@ -207,12 +210,8 @@ export const memoryPath = (id: string): string =>
 export const newRecordPath = (kind: FormKind): string =>
   `${NEW_PATH_PREFIX}${kind}`;
 
-/** The only way the schedules list path is built (UXRD SH-04). */
+/** The only way the schedules list path is built; a schedule's page is `schedulePath` of `@overture-os/contracts`. */
 export const schedulesPath = (): string => SCHEDULES_PATH;
-
-/** The only way a schedule page path is built (UXRD SH-05); an unknown or foreign id shows SH-08 there. */
-export const schedulePath = (id: string): string =>
-  `${SCHEDULES_PATH_PREFIX}${encodeURIComponent(id)}`;
 
 /** The only way the path of "My apps" is built. */
 export const appsPath = (): string => APPS_PATH;

@@ -501,7 +501,7 @@ sequenceDiagram
 - **`DELETE /api/library/:id`** — ставит отметку удаления на запись, которую смотрящий может менять. Returns 204. 404, 403 `RECORD_READ_ONLY`.
 - **`GET /api/library/choices`** — что сотрудник может выбрать в своей записи. Returns `servers` — имена доступных ему серверов, `defaultModel` — модель новой записи по правилу замены из Flow 3 или `null`, пока администратор её не выбрал, и `defaultMaxTurns` (KD-9). Список разрешённых моделей с именами веб берёт из `GET /api/access/models`.
 - **`PUT /api/library/:id/audience`** — держатели своей личной записи или плагина (KD-10). Тело `{ everyone, roleIds, userIds }`; версия записи не меняется, событие — `library_audience`. Returns `RecordDetail`. 404 `RECORD_NOT_FOUND` — запись не видна; 403 `RECORD_READ_ONLY` — смотрящий не владелец личной записи и не ведущий плагина, или запись системная, или это запись плагина; 403 `ADMIN_REQUIRED` — не администратор поменял «все» или роли; 422 `RECORD_REJECTED` с причиной `holder_not_found`.
-- **`POST /api/library/:id/rollback`**, **`POST /api/library/:id/restore`**, **`PUT /api/library/:id/enabled`** — маршруты плагина: [plugins design-plugins.md](../plugins/design-plugins.md#contract-definitions).
+- **`POST /api/library/:id/rollback`**, **`POST /api/library/:id/restore`**, **`PUT /api/library/:id/enabled`** — маршруты плагина: [plugins design-plugins.md](../plugins/design-plugins.md#contract-definitions). `rollback` принимает и личное приложение владельца: [app-builder design-api.md](../app-builder/design-api.md#contract-definitions).
 
 **Маршруты панели**
 
@@ -659,3 +659,4 @@ sequenceDiagram
 | 1.8 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.9 | 2026-12-06 | По коду: каталог `agents` и `agent_versions`, видимость по plugins KD-3, настройка в `settings`; таблицы, версии, плагины и порт — ссылками на data-model и plugins |
 | 1.10 | 2026-12-06 | Решения владельца: держатели у личной записи тем же маршрутом и решением `decideAudience`, что у плагина (KD-10, DC-12, UC-E7); администратор создаёт и удаляет системную запись маршрутами панели `POST /api/admin/library` и `DELETE /api/admin/library/:id` (KD-11, DC-13, DC-14, UC-7) |
+| 1.11 | 2026-12-23 | `rollback` принимает и личное приложение владельца |

@@ -19,6 +19,7 @@ import {
   ScheduleStateSchema,
   ScheduleTargetSchema,
   type ScheduleView,
+  SendRefusalSchema,
   StartableKindSchema,
 } from '@overture-os/contracts';
 import {
@@ -54,7 +55,7 @@ import { httpError } from '../common/api-error';
 const resumable = (schedule: ScheduleRow): boolean =>
   schedule.state !== 'completed' && schedule.pausedBecause === null;
 
-/** One history row; a deleted conversation is not offered: its id is `null` (AC-08.2). */
+/** One history row; a deleted conversation is not offered: its id is `null`. */
 const toRunView = ({
   run,
   conversationDeletedAt,
@@ -63,6 +64,7 @@ const toRunView = ({
   dueAt: run.dueAt.toISOString(),
   manual: run.manual,
   conversationId: conversationDeletedAt === null ? run.conversationId : null,
+  refusal: SendRefusalSchema.nullable().parse(run.refusal),
 });
 
 /** Position of the last row of a history page: `dueAt` in ms and `id`. */

@@ -90,7 +90,8 @@ export function createTryScriptTool(
           scriptName: args.name,
           fields: args,
         },
-        { ...input, caller: { ...caller, servers } },
+        // The trainer judges the draft by this call's result.
+        { ...input, toEnd: true, caller: { ...caller, servers } },
       );
     },
   };

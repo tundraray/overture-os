@@ -30,7 +30,10 @@ import { AppStore } from './apps/app-store';
 import { AppFunctions } from './apps/app-functions';
 import { McpClient } from './mcp/mcp-client';
 import { McpElicitations } from './mcp/mcp-elicitations';
+import { McpSignIn } from './mcp/mcp-sign-in';
 import { McpRegistry } from './mcp/mcp-registry';
+import { MidStepQuestions } from './mcp/mid-step-questions';
+import { ServerSchedules } from './mcp/server-schedules';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
 import { ControlOperations } from './operations/control-operations';
@@ -48,6 +51,8 @@ import { MemoryRecords } from './tools/memory/memory-records';
 import { NotepadDocuments } from './tools/notepad/notepad-documents';
 import { Sessions } from './session/sessions';
 import { RuntimeTools } from './tools/agents/runtime-tools';
+import { BackgroundRuns } from './tools/run-code/background-runs';
+import { CodeRunTask } from './tools/run-code/code-run-task';
 import { RunCodeTool } from './tools/run-code/run-code';
 import { ToolRegistry } from './tools/tool-registry';
 import { ToolRunner } from './tools/tool-runner';
@@ -111,7 +116,7 @@ const PUBLIC_SERVICES = [
  * `DbModule` and the services of `RuntimeModule`, both global; the package reads no environment (ADR-0004).
  *
  * In memory it keeps only the tools (the runtime tools, the agents' own tools and the registry of external tools),
- * the open MCP connection requests and the token refreshes in flight — an agent object lives for one step; the MCP registry, the accounts and every run's version are in Postgres
+ * the open MCP connection requests, the token refreshes in flight and the scripts running in the background — an agent object lives for one step; the MCP registry, the accounts and every run's version are in Postgres
  * (ADR-0001, ADR-0017).
  *
  * `onModuleInit` — the registrations in the runtime (`AgentsRegistration`); `onApplicationBootstrap` — the
@@ -163,11 +168,17 @@ export class AgentsModule {
         // The data of the blocks of every model and compaction call (step-prompt-block.md).
         PromptBlocks,
         McpClient,
+        MidStepQuestions,
         McpElicitations,
+        McpSignIn,
         ConnectRequests,
+        ServerSchedules,
         ToolRunner,
         TrainingBudget,
         RunCodeTool,
+        // Scripts that outlived their call: the live runs and the task that adopts them.
+        BackgroundRuns,
+        CodeRunTask,
         // The runtime tools and the agents' own tools (tool-declaration.md).
         RuntimeTools,
         OwnTools,

@@ -9,9 +9,8 @@ import {
 import { conversations } from './conversations';
 
 /**
- * Full result of a successful or empty direct MCP call (code-execution KD-5; tool-result-reading R-1, R-4):
- * the one place of the full result, keyed by the call of its session's history, with the known secrets
- * masked.
+ * The one place of a call's full result, keyed by the call of its session's history, with the known secrets masked:
+ * of every successful or empty direct MCP call, and of any other call whose result reached the model as the wrapper.
  */
 export const toolResults = app.table(
   'tool_results',

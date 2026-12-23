@@ -76,4 +76,37 @@ describe('DataTable', () => {
       await waitFor(() => expect(target).toHaveFocus());
     },
   );
+
+  // Catches: a screen that opens with several standing failures reading all of them out as live announcements.
+  it('a standing failure shows its text and is read with the row, not announced', () => {
+    render(
+      <DataTable
+        caption="Schedules"
+        columns={[{ header: 'Schedule' }]}
+        state={{
+          status: 'ready',
+          rows: [
+            {
+              key: 'a',
+              name: 'Payments summary',
+              cells: ['Payments summary'],
+              result: {
+                state: 'standing_failure',
+                text: 'Not sent: no agent',
+                announcement: 'Schedule “Payments summary” didn’t run',
+              },
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Not sent: no agent')).toBeVisible();
+    expect(
+      screen.getByRole('row', {
+        name: 'Schedule “Payments summary” didn’t run',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
 });

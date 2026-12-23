@@ -22,7 +22,9 @@ import type { AgentsConfig } from '../config';
 import { McpAccounts } from '../mcp/mcp-accounts';
 import { McpClient } from '../mcp/mcp-client';
 import { McpElicitations } from '../mcp/mcp-elicitations';
-import { CallRecords, type SendGrant } from '../session/call-records';
+import { McpSignIn } from '../mcp/mcp-sign-in';
+import { CallRecords } from '../session/call-records';
+import type { ToolGrant } from '../session/history-entries';
 import type { Session } from '../session/sessions';
 import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
 import {
@@ -31,7 +33,7 @@ import {
   type CodeCallScope,
   createCodeCall,
 } from './code-call';
-import type { ToolReview } from './tool';
+import type { BackgroundExecution, OutsideToolInput, ToolReview } from './tool';
 import {
   type AbortedExecution,
   createMcpCalls,
@@ -42,7 +44,12 @@ import {
   type ToolExecution,
 } from './tool-execution';
 import { readToolResultSettings } from './results/large-result';
-import { callTarget, isMcp, type SessionTool } from './tool-registry';
+import {
+  callTarget,
+  isMcp,
+  type SessionTool,
+  ToolRegistry,
+} from './tool-registry';
 
 /** What `planInCommit` gives the step: run inside `commit(effects)`. */
 export type InCommitPlan = (effects: StepEffects) => Promise<ToolExecution>;
@@ -56,7 +63,8 @@ interface Prepared {
 export type ConfirmedSend =
   | {
       readonly kind: 'sent';
-      readonly execution: ToolExecution | AbortedExecution;
+      readonly execution:
+        ToolExecution | BackgroundExecution | AbortedExecution;
     }
   | NotSent
   /** An in-commit tool: the intent and the call happen in the step's commit transaction. */
@@ -88,20 +96,25 @@ export type ConfirmationCard =
 
 /**
  * The step context the runner needs for an outside call; the tool gets the signal, logger and guard in its input. An
- * MCP call waits for a server's request no later than `deadline`, and its card carries the caller's session
- * `description` (chat-forms KD-4).
+ * MCP call waits for the user no later than `deadline`, and its card carries the caller's session `description`.
+ * `authRequiredServers` — the servers an earlier direct call of the step ended `auth_required` on:
+ * the user is not asked to sign in to them again in this step.
  */
 export type OutsideContext = Pick<
   StepContext,
   'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
-> & { readonly description: string };
+> &
+  Pick<OutsideToolInput<unknown>, 'toEnd'> & {
+    readonly description: string;
+    readonly authRequiredServers: ReadonlySet<string>;
+  };
 
 /** The user's decision a confirmed call is sent with (`sendConfirmed`). */
 export interface ConfirmedDecision {
   readonly editedArgs?: unknown;
   readonly confirmed?: unknown;
   readonly answers?: FormAnswers;
-  readonly grant?: SendGrant;
+  readonly grant?: ToolGrant;
 }
 
 /** The step context of a confirmed call: the intent goes through `guard`. */
@@ -141,6 +154,10 @@ export class ToolRunner {
     @Inject(MASK_SECRETS) mask: (text: string) => string,
     /** Answers a server's request for data during a direct MCP call of a user's turn (chat-forms KD-4). */
     @Inject(McpElicitations) elicitations: Pick<McpElicitations, 'answer'>,
+    /** Asks the user to sign in to a server that refused a direct MCP call of his turn for want of an account. */
+    @Inject(McpSignIn) signIn: Pick<McpSignIn, 'request'>,
+    /** The tools of the caller's servers, read for every call a script makes. */
+    @Inject(ToolRegistry) registry: Pick<ToolRegistry, 'declaredMcpTools'>,
   ) {
     this.mcpCalls = createMcpCalls({
       client,
@@ -149,11 +166,13 @@ export class ToolRunner {
       resultSettings: () => readToolResultSettings(settingsRows),
       maskSecrets: mask,
       elicitations,
+      signIn,
     });
     this.codeCall = createCodeCall({
       access,
       audit,
       callMcp: this.mcpCalls.fromCode,
+      registry,
     });
   }
 
@@ -217,7 +236,7 @@ export class ToolRunner {
   async runOutside(
     call: ResolvedCall,
     ctx: OutsideContext,
-  ): Promise<ToolExecution | AbortedExecution> {
+  ): Promise<ToolExecution | BackgroundExecution | AbortedExecution> {
     const startedAt = Date.now();
     const execution = await this.execute(call, ctx);
     const { level, message, fields } = callLog(
@@ -234,7 +253,8 @@ export class ToolRunner {
    * a name that is not an MCP tool's — `not_callable_from_code`; a `write` run and a name outside the confirmed
    * list — `not_in_confirmed_script`; the gate's answer asked for this call: a disabled owner rejects, a switched-off
    * tool is `tool_disabled` and a pair it does not allow `no_access`, each with one audit record; then `checkCall`
-   * against the snapshot; a `read` run and a tool without `McpTool.readOnly` — `changing_in_read_run`.
+   * against the caller's tools as they are at this call; a `read` run and a tool without `McpTool.readOnly` —
+   * `changing_in_read_run`.
    * An allowed call goes to its server on behalf of the caller's owner; a value is not cut, a server's error
    * text is not returned.
    */
@@ -294,8 +314,7 @@ export class ToolRunner {
    * user edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
    * the tool in its input, `outside` or `in_commit` (code-execution KD-10; deep-agents KD-3). `answers` — the
    * user's answers of the decision, given to an `outside` tool (agent-guidance KD-1). `grant` — the
-   * conversation's, for the third answer «allow in this conversation»: the intent adds the call's pair to the
-   * conversation's permission (improvements design-server.md Flow 2).
+   * conversation's, for the third answer «allow in this conversation»: the decision carries it.
    */
   sendConfirmed(
     call: ResolvedCall,
@@ -322,7 +341,7 @@ export class ToolRunner {
     call: ResolvedCall,
     ctx: ConfirmContext,
     confirmed: unknown,
-    grant?: SendGrant,
+    grant?: ToolGrant,
   ): Promise<ConfirmedSend> {
     return this.sendOnce(
       call,
@@ -403,7 +422,7 @@ export class ToolRunner {
     ctx: OutsideContext,
     confirmed?: unknown,
     answers?: FormAnswers | null,
-  ): Promise<ToolExecution | AbortedExecution> {
+  ): Promise<ToolExecution | BackgroundExecution | AbortedExecution> {
     const { tool } = call;
     if (isMcp(tool)) {
       return this.caught(call, ctx.logger, () =>
@@ -425,6 +444,7 @@ export class ToolRunner {
         signal: ctx.signal,
         logger: ctx.logger,
         guard: (work) => ctx.guard(work),
+        toEnd: ctx.toEnd,
         ...(confirmed === undefined ? {} : { confirmed }),
         ...(answers === undefined ? {} : { answers }),
       }),

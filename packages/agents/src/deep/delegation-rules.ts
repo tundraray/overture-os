@@ -17,7 +17,7 @@ export const TASK_TABLE_MAX_CHARS = 20_000;
 const CUT_ITEM_MAX_CHARS = 100;
 
 /** A field of the answer a delegation asks for (KD-7). */
-export interface AnswerField {
+interface AnswerField {
   readonly name: string;
   readonly description: string;
 }

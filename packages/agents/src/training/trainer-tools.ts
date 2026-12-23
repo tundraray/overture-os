@@ -23,6 +23,7 @@ import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
 import type { AccessGate } from '../access-gate';
+import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
 import {
   pinnedSkills,
   type RecordHeader,
@@ -110,7 +111,7 @@ const ConversationArgsSchema = z.object({
   conversation: z
     .uuid()
     .describe(
-      'The id of a past task (its conversation), as past_tasks lists it',
+      'The id of a past task (its conversation), as past_tasks lists it, or of a replay of this training',
     ),
 });
 
@@ -207,16 +208,20 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     };
   }
 
-  /** Whether the conversation is a past task of the training's agent for the training's starter. */
-  async function isPastTask(
+  /**
+   * What the conversation the model named is to the trainer: a replay of its own training, a past task of the trained
+   * agent for the training's starter, or `null` — a run it may not read.
+   */
+  async function readableRun(
     caller: ToolCaller,
     training: AgentTrainingRow,
     conversation: string,
-  ): Promise<boolean> {
+  ): Promise<'replay' | 'past_task' | null> {
+    if (replaysOf(training).has(conversation)) return 'replay';
     const found = await pastTaskIds(deps, caller.ownerId, training.agentId, {
       conversationId: conversation,
     });
-    return found.length > 0;
+    return found.length > 0 ? 'past_task' : null;
   }
 
   const profileRows = {
@@ -295,9 +300,8 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
       "Read one past task of the trained agent, or one replay of this training, by its conversation id: the task, the tool calls of the deep agent and its subagents with their outcomes, call IDs and procedure operation origins, the short answer, the user's messages after the report, the documents of its notepad and the profile of the run — its numbers, the spend by model, by the run's agent and each subagent, and every model call with its cost.",
     argsSchema: ConversationArgsSchema,
     async run({ conversation }, { training }, { caller, callId }) {
-      const replay = replaysOf(training).has(conversation);
-      if (!replay && !(await isPastTask(caller, training, conversation)))
-        return { result: NO_SUCH_PAST_TASK };
+      const run = await readableRun(caller, training, conversation);
+      if (run === null) return { result: NO_SUCH_PAST_TASK };
       const past = await pastRunTree(deps, conversation);
       const [value, profile] = await Promise.all([
         readPastRun(deps, past),
@@ -309,7 +313,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           ...value,
           profile: { ...profile, reAsks: value.reAsks.length },
         }),
-        counts: replay ? { replays: 1 } : { tasks: 1 },
+        counts: run === 'replay' ? { replays: 1 } : { tasks: 1 },
       };
     },
   });
@@ -317,21 +321,23 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const readPastDocument = readTool({
     name: READ_PAST_DOCUMENT_TOOL,
     description:
-      'Read a page of a document of a past task by the conversation id and the document number: lines from offset (1 = first), at most limit lines and one page of a bounded size. The report of the run is its document marked report.',
+      'Read a page of a document of a past task or of a replay of this training by its conversation id and the document number: lines from offset (1 = first), at most limit lines and one page of a bounded size. The report of the run is its document marked report.',
     argsSchema: DocumentArgsSchema,
     async run(args, { training }, { caller }) {
-      const document = (await isPastTask(caller, training, args.conversation))
-        ? await documentRows.findInNotepad(
-            { runId: args.conversation },
-            args.document,
-          )
-        : undefined;
+      const run = await readableRun(caller, training, args.conversation);
+      const document =
+        run === null
+          ? undefined
+          : await documentRows.findInNotepad(
+              { runId: args.conversation },
+              args.document,
+            );
       if (document === undefined)
         return {
           result: {
             kind: 'refused',
             reason: 'invalid_arguments',
-            text: 'There is no such document of a past task.',
+            text: 'There is no such document of a past task or of a replay of this training.',
           },
         };
       const page = await readPage(
@@ -486,6 +492,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
       );
       return {
         result: await storedAnswer(callId, {
+          platformRule: `${REPORT_PLATFORM_RULE} No version of the agent changes this.`,
           version: number,
           activeVersion: agent?.version ?? null,
           content,

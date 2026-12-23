@@ -1,20 +1,23 @@
+import { SendRefusalSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
+  text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { conversations } from './conversations';
-import { createdAt } from './helpers';
+import { createdAt, isOneOf } from './helpers';
 import { schedules } from './schedules';
 
 /**
- * The history of a schedule (schedules-search-memory design-schedules.md, Data Model): one row per trigger, written
- * in the transaction that sent the instruction and never changed (rule 3). The conversation key has no cascade — a
- * conversation is deleted by a mark — and is null when the send was refused (rule 2).
+ * The history of a schedule: one row per trigger, written in the transaction that sent the instruction and never
+ * changed. A row has either the conversation or the reason its send was refused. The conversation key has no
+ * cascade: a conversation is deleted by a mark.
  */
 export const scheduleRuns = app.table(
   'schedule_runs',
@@ -28,6 +31,8 @@ export const scheduleRuns = app.table(
     manual: boolean('manual').notNull().default(false),
     /** The conversation the instruction went to. */
     conversationId: uuid('conversation_id').references(() => conversations.id),
+    /** Why the send was refused; null when it was sent. */
+    refusal: text('refusal'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -42,5 +47,9 @@ export const scheduleRuns = app.table(
       t.id.desc(),
     ),
     index('schedule_runs_conversation_idx').on(t.conversationId),
+    check(
+      'schedule_runs_refusal_check',
+      isOneOf(t.refusal, SendRefusalSchema.options),
+    ),
   ],
 );

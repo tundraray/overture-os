@@ -36,7 +36,7 @@ function child(
   };
 }
 
-const NOTHING: CurrentState = { tasks: [], files: [], agents: [] };
+const NOTHING: CurrentState = { tasks: [], files: [], agents: [], scripts: [] };
 
 const list = (source: string, heading: string, lines: string): string =>
   `${heading}\n<data source="${source}" author="agent model">\n${lines}\n</data>`;
@@ -53,9 +53,9 @@ const agents = (lines: string): string =>
 
 // Each list is a section of its own in its own data envelope. Red if a task title, a file name or a description
 // written by a model or a person reads as an instruction, or if an empty list has a section.
-describe('the task list, the files and the descendants are sections in the data envelope', () => {
+describe('the task list, the files, the descendants and the scripts are sections in the data envelope', () => {
   it.each<[string, CurrentState, readonly StateSection[]]>([
-    ['three empty lists: no section', NOTHING, []],
+    ['empty lists: no section', NOTHING, []],
     [
       'a closed and an open task, each with its status, then a file and two descendants',
       {
@@ -65,6 +65,7 @@ describe('the task list, the files and the descendants are sections in the data 
         ],
         files: [FILE],
         agents: [child('agent-1', 'working'), child('agent-2', 'completed')],
+        scripts: [],
       },
       [
         {
@@ -84,6 +85,23 @@ describe('the task list, the files and the descendants are sections in the data 
           text: agents(
             '- agent-1 &quot;Researcher&quot;, model-a, working: Find sources\n' +
               '- agent-2 &quot;Researcher&quot;, model-a, completed: Find sources',
+          ),
+        },
+      ],
+    ],
+    [
+      'a running script, its title on one line',
+      {
+        ...NOTHING,
+        scripts: [{ scriptId: 'script-1', title: 'Count\nerrors' }],
+      },
+      [
+        {
+          key: 'scripts',
+          text: list(
+            'your scripts',
+            'Your scripts that run in the background; their outcomes will come as messages:',
+            '- script-1 &quot;Count\\nerrors&quot;',
           ),
         },
       ],

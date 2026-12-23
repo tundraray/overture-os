@@ -32,12 +32,15 @@
 
 import { randomUUID } from 'node:crypto';
 import {
+  AGENTS_CONNECT_CONFIRMATION,
   ApiErrorSchema,
   McpConnectionSchema,
   McpServerViewSchema,
+  McpToolViewSchema,
   RefreshMcpToolsResponseSchema,
   RoleSummarySchema,
   SignInSettingsSchema,
+  type ConversationView,
   type HistoryEntry,
   type McpConnection,
   type SignInSettings,
@@ -326,7 +329,9 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
   //      `MCP_SERVER_INCOMPLETE`; Anna's `GET /api/mcp/connections` does not list it. The admin's `GET /api/admin/mcp-servers/backoffice/connect`
   //      -> 302 to the fixture authorization URL; his return with his cookie -> 302 `/admin/servers/backoffice?connected=1`; the view is
   //      `enabled` with its tool list. `POST .../tools/refresh` by a second administrator without an account -> 409 `MCP_ACCOUNT_REQUIRED`;
-  //      by the first -> 200 with `added` and `removed` after the fixture's tool set changed.
+  //      by the first -> 200 with `added` and `removed` after the fixture's tool set changed. The added tool, which its server marks as
+  //      reading, is not reviewed yet: `PATCH .../tools/list_refunds` with `readOnly: false`, then `POST .../tools/reviewed` -> it is reviewed
+  //      and still changing, by the administrator's own correction.
   //   user connection
   //   4. AC-14.1 / AC-14.6: Anna (permitted) lists `backoffice` as `needs_auth`; Gleb (no right) gets an empty list.
   //   5. refused starts: Gleb's connect, an unknown name, a disabled server, a `shared` server -> 302
@@ -344,7 +349,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
   //      server is still `awaiting_admin_account`, and the audit holds `access_denied` for this user.
   //   9. `DELETE /api/mcp/connections/backoffice` by Anna -> 204, her list is `needs_auth`; the same call again with no account -> 204.
   //   11a (the run before the deletion, so its history names the server): Anna connects again, the authorization server then revokes her
-  //       tokens; one scripted run of her chat calls `logs` (success) and `backoffice` (the account is lost on the call: `auth_required`).
+  //       tokens; one scripted run of her chat calls `logs` (success) and `backoffice` (the account is lost on the call: a connection card, "Not now", `auth_required`).
   //   deletion
   //   10. AC-13.6: Anna, Boris and the administrator have accounts on `backoffice`; `DELETE /api/admin/mcp-servers/backoffice` -> 204; no row of
   //       `mcp_accounts` names `backoffice` any more; tool calls in `messages` history rows of the server stay with the name as text.
@@ -360,7 +365,8 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
   //   account treated as the first's; a login-CSRF where someone else's code or `state` binds an account in another session; a replayed return
   //   accepted; a code from another authorization server accepted (no `iss` check); a callback left open without a session, or one that
   //   spends a request without it; a demoted administrator still enabling a server and saving its tool list; a user able to connect a
-  //   server they have no right to; accounts surviving the deletion of their server.
+  //   server they have no right to; accounts surviving the deletion of their server; the class «changing» the administrator kept for a
+  //   tool not reviewed yet lost to the server's mark «reading» once the tools are marked as reviewed.
   // @category: core-functionality
   // @dependency: AdminMcpServersController, McpConnectionsController, McpRegistry, McpAccounts (begin/finish), SessionGuard, AuditLog, logger, scripted model, runtime workers, MCP fixture process + authorization server, Postgres
   // @complexity: high
@@ -444,7 +450,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         const accounts = await pool.query<{
           owner_id: string;
           server: string;
-          access_token: string;
+          access_token: string | null;
           refresh_token: string | null;
         }>(
           'SELECT owner_id, server, access_token, refresh_token FROM app.mcp_accounts WHERE server = ANY($1)',
@@ -737,6 +743,34 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         refreshed.removed,
         refreshed.server.toolCount,
       ]).toEqual([[ADDED_TOOL], [], 4]);
+      // When: the administrator keeps the added tool as changing and marks the tools as reviewed
+      await expectBody(
+        call(
+          admin,
+          'patch',
+          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/${ADDED_TOOL}`,
+          { readOnly: false },
+        ),
+        200,
+        McpToolViewSchema,
+      );
+      const reviewed = await view(
+        call(
+          admin,
+          'post',
+          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/reviewed`,
+        ),
+        200,
+      );
+      // Then: the tool is reviewed and stays changing, though the server marks it as reading
+      expect(
+        reviewed.tools.find((tool) => tool.name === ADDED_TOOL),
+      ).toMatchObject({
+        isNew: false,
+        readOnly: false,
+        overridden: true,
+        serverReadOnly: true,
+      });
       await keepStoredSecrets();
 
       // Row 4 (AC-14.1, AC-14.6) - Then: Anna (permitted) sees the server needing her account; Gleb (no right) sees nothing
@@ -858,6 +892,8 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           url: backofficeUrl,
           mode: 'oauth',
           status: 'connected',
+          expiresAt: null,
+          schedules: [],
         },
       ]);
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual(
@@ -992,13 +1028,29 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       const anyaApi = chatApi(app, anya);
       const thread = await anyaApi.createThread();
       await anyaApi.send(thread.id, RUN_TASK);
+      // The back-office call finds the account lost and asks Anna to connect; she answers «Not now»
+      const openCard = (history: ConversationView) =>
+        history.decisions.find(
+          (decision) =>
+            decision.kind === AGENTS_CONNECT_CONFIRMATION &&
+            decision.status === 'open',
+        );
+      const card = openCard(
+        await waitFor(
+          () => anyaApi.history(thread.id),
+          (history) => openCard(history) !== undefined,
+          'the connection card of row 11',
+        ),
+      );
+      if (card === undefined) throw new Error('no connection card');
+      await anyaApi.decide(card.decisionId, { approve: false });
       const run = await waitFor(
         () => anyaApi.history(thread.id),
         (history) =>
           history.chat.status === 'idle' && history.entries.length === 5,
         'the scripted run of row 11',
       );
-      // Then: the logs call succeeds, the back-office call finds the account lost and the account is gone
+      // Then: the logs call succeeds, the back-office call ends without a sign-in and her connection stays in her list as ended
       expect(run.entries.map(entryLine)).toEqual([
         `task: ${RUN_TASK}`,
         `model_answer:  [${LOGS_SERVER}/get_trace, ${BACKOFFICE_SERVER}/get_order]`,
@@ -1006,7 +1058,9 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         'tool_result: get_order auth_required',
         'model_answer: Read the trace; the order needs your account. []',
       ]);
-      expect(await ownersOn(BACKOFFICE_SERVER)).toEqual([admin.id]);
+      expect(
+        (await connections(anya)).map((row) => [row.server, row.status]),
+      ).toEqual([[BACKOFFICE_SERVER, 'ended']]);
 
       // Row 10 (AC-13.6) - Given: Anna, Boris and the administrator have accounts on `backoffice`
       expect([

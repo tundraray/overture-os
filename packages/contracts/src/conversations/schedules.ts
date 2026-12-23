@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ChatTextSchema } from './chat';
+import { SendRefusalSchema } from './notices';
 import { LanguageSchema } from '../access/identity';
 import { ChipRecordSchema, StartableKindSchema } from '../agents/library';
 
@@ -15,6 +16,12 @@ export const SCHEDULE_NAME_MAX_LENGTH = 100;
 export const SCHEDULE_RUNS_PAGE_SIZE = 20;
 /** Max period of an `every_hours` rule: a year; a larger one would overflow the date of the next term. */
 export const SCHEDULE_EVERY_HOURS_MAX = 8760;
+
+/** The address of the user's schedules in the web. */
+export const SCHEDULES_PATH = '/schedules';
+/** The only way the address of a schedule's page is built, by the API and the web. */
+export const schedulePath = (id: string): string =>
+  `${SCHEDULES_PATH}/${encodeURIComponent(id)}`;
 
 /** Where a run answers: a new conversation each time, or the conversation the schedule was created in. */
 export const ScheduleTargetSchema = z.enum([
@@ -227,6 +234,8 @@ export const ScheduleRunViewSchema = z.object({
   manual: z.boolean(),
   /** The conversation the instruction went to; `null` when the send was refused or that conversation is deleted. */
   conversationId: z.string().min(1).nullable(),
+  /** Why the send was refused; `null` when the instruction was sent, its conversation deleted since or not. */
+  refusal: SendRefusalSchema.nullable(),
 });
 export type ScheduleRunView = z.infer<typeof ScheduleRunViewSchema>;
 

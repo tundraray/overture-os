@@ -1,9 +1,20 @@
 import {
+  AGENT_TASK_TYPES,
   type TaskStatus,
   TaskStatusSchema,
   type WaitReason,
 } from '@overture-os/contracts';
-import { and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { alias, type PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import { runtimeTasks } from '../schema';
@@ -58,7 +69,7 @@ function writeColumns(
 
 const { queued, running, waiting } = TaskStatusSchema.enum;
 
-/** The running tasks of a ready task's owner, counted inside the claim's query. */
+/** The running agents of a ready task's owner, counted inside the claim's query. */
 const ownerRunning = alias(runtimeTasks, 'owner_running');
 
 export type NewRuntimeTaskRow = Pick<
@@ -226,9 +237,9 @@ export class RuntimeTasksRepository {
   }
 
   /**
-   * The oldest `queued` task of the given types outside a deleted tree whose owner runs fewer tasks than
-   * `perOwner` (turn-context KD-7): a full owner's task is skipped, not waited on. `0` — no limit; a task
-   * without an owner is never limited.
+   * The oldest `queued` task of the given types outside a deleted tree whose owner runs fewer agents than
+   * `perOwner` (turn-context KD-7): a full owner's agent is skipped, not waited on. `0` — no limit; a task
+   * without an owner, or one that is not an agent, is never limited.
    */
   async findReady(
     types: readonly string[],
@@ -247,6 +258,7 @@ export class RuntimeTasksRepository {
             ? undefined
             : or(
                 isNull(runtimeTasks.ownerId),
+                notInArray(runtimeTasks.type, [...AGENT_TASK_TYPES]),
                 sql`${this.db.client
                   .select({ count: count() })
                   .from(ownerRunning)
@@ -254,6 +266,7 @@ export class RuntimeTasksRepository {
                     and(
                       eq(ownerRunning.ownerId, runtimeTasks.ownerId),
                       eq(ownerRunning.status, running),
+                      inArray(ownerRunning.type, [...AGENT_TASK_TYPES]),
                     ),
                   )} < ${perOwner}`,
               ),
@@ -283,7 +296,7 @@ export class RuntimeTasksRepository {
       .orderBy(asc(runtimeTasks.createdSeq));
   }
 
-  /** How many tasks of the owner are `running`, of any type. */
+  /** How many agents of the owner are `running`. */
   async countRunningOfOwner(ownerId: string): Promise<number> {
     const [row] = await this.db.client
       .select({ count: count() })
@@ -292,6 +305,7 @@ export class RuntimeTasksRepository {
         and(
           eq(runtimeTasks.ownerId, ownerId),
           eq(runtimeTasks.status, running),
+          inArray(runtimeTasks.type, [...AGENT_TASK_TYPES]),
         ),
       );
     return row?.count ?? 0;

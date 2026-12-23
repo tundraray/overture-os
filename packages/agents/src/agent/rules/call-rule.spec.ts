@@ -21,14 +21,12 @@ import {
 // chat-scheduling design-server.md KD-3, «How the call rule works» (FR-03). Catches: a `read` run that sends a
 // changing call; a `full` run that sends a card that is not a changing kind; a brief refused in a run; a
 // conversation's grant matched by its server alone or lost in an ordinary turn.
-const ROOT = 'root-1';
 const SCHEDULE = 'schedule-1';
 const CREATE_ISSUE = { server: 'tracker', tool: 'create_issue' };
 const DELETE_ISSUE = { server: 'tracker', tool: 'delete_issue' };
 
 function facts(overrides: Partial<CallRuleFacts>): CallRuleFacts {
   return {
-    rootId: ROOT,
     pair: CREATE_ISSUE,
     cardKind: AGENTS_TOOL_CONFIRMATION,
     scheduleId: null,
@@ -53,10 +51,7 @@ describe('the call rule of a call that needs a card', () => {
     [
       'a human turn sends a pair granted in the conversation under its grant',
       facts({ conversationPairs: [CREATE_ISSUE] }),
-      {
-        kind: 'send',
-        grant: { kind: 'conversation', rootId: ROOT, pair: CREATE_ISSUE },
-      },
+      { kind: 'send', grant: { kind: 'conversation' } },
     ],
     [
       'a human turn shows the card for another tool of a granted server',

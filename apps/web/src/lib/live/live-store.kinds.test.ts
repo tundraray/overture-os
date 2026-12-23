@@ -29,7 +29,7 @@ describe('live-store - subscription by kind (KD-1)', () => {
   // AC: AC-06.2 "…the mark of this conversation in the list is updated, while the feed of the open conversation is not re-read."
   // AC: AC-06.3 "…an unknown kind of change arrived, then every part of the screen shows the current state without a page reload."
   // Catches: a filter that lets every `change` through; a filter that drops an unknown kind; a thread-scoped subscriber
-  //   that fires on another thread's `state`.
+  //   that fires on another thread's `state`; an event type the store does not listen for on the source.
   // @category: core-functionality
   // @dependency: LiveStore, raw live source
   // @complexity: medium
@@ -38,43 +38,59 @@ describe('live-store - subscription by kind (KD-1)', () => {
       row: 'entries of the root agent of thread X',
       type: 'change',
       body: { threadId: X, kind: 'entries', agentId: X },
-      called: { feedX: ['change'], list: [], attention: [] },
+      called: { feedX: ['change'], list: [], attention: [], notice: [] },
     },
     {
       row: 'entries of a subagent of thread X',
       type: 'change',
       body: { threadId: X, kind: 'entries', agentId: 'subagent' },
-      called: { feedX: [], list: [], attention: [] },
+      called: { feedX: [], list: [], attention: [], notice: [] },
     },
     {
       row: 'state of thread Y',
       type: 'change',
       body: { threadId: Y, kind: 'state' },
-      called: { feedX: [], list: ['change'], attention: [] },
+      called: { feedX: [], list: ['change'], attention: [], notice: [] },
     },
     {
       row: 'deleted of thread X',
       type: 'change',
       body: { threadId: X, kind: 'deleted' },
-      called: { feedX: ['change'], list: ['change'], attention: [] },
+      called: {
+        feedX: ['change'],
+        list: ['change'],
+        attention: [],
+        notice: [],
+      },
     },
     {
       row: 'a kind the web does not know',
       type: 'change',
       body: { threadId: X, kind: 'archived' },
-      called: { feedX: ['ready'], list: ['ready'], attention: [] },
+      called: { feedX: ['ready'], list: ['ready'], attention: [], notice: [] },
     },
     {
       row: 'a change that fails the schema',
       type: 'change',
       body: { kind: 'state' },
-      called: { feedX: ['ready'], list: ['ready'], attention: [] },
+      called: { feedX: ['ready'], list: ['ready'], attention: [], notice: [] },
     },
     {
       row: 'attention',
       type: 'attention',
       body: { threadId: X, event: 'answer' },
-      called: { feedX: [], list: [], attention: ['attention'] },
+      called: { feedX: [], list: [], attention: ['attention'], notice: [] },
+    },
+    {
+      row: 'notice',
+      type: 'notice',
+      body: {
+        kind: 'schedule_refused',
+        path: '/schedules/s-1',
+        name: 'Digest',
+        refusal: 'not_accepted',
+      },
+      called: { feedX: [], list: [], attention: [], notice: ['notice'] },
     },
   ])(
     'AC-06.1 AC-06.2 AC-06.3: $row reaches only the subscribers of its kind and thread; an unknown one reaches all as ready',
@@ -93,6 +109,7 @@ describe('live-store - subscription by kind (KD-1)', () => {
         feedX: [] as string[],
         list: [] as string[],
         attention: [] as string[],
+        notice: [] as string[],
       };
       // The feed of thread X and the conversation list, as design-web subscribes them; each also listens to `ready`.
       live.onChange(
@@ -109,6 +126,7 @@ describe('live-store - subscription by kind (KD-1)', () => {
       );
       live.onReady(() => seen.list.push('ready'));
       live.onAttention(() => seen.attention.push('attention'));
+      live.onNotice(() => seen.notice.push('notice'));
 
       source?.send(type, JSON.stringify(body));
 

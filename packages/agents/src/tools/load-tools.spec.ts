@@ -38,6 +38,7 @@ const load = (names: string[]) =>
     signal: new AbortController().signal,
     logger: SILENT,
     guard: (async () => ({ outcome: 'done' })) as never,
+    toEnd: false,
   });
 
 it('load_tools opens a known tool once, and says which names are in the list already and which are not there', async () => {

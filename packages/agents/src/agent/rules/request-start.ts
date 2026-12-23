@@ -52,6 +52,7 @@ const SECTION_ORDER = [
   'tasks',
   'files',
   'agents',
+  'scripts',
   'start:agents',
   'start:deep',
   'skills',

@@ -2,7 +2,7 @@ import {
   LibraryErrorCode,
   ThreadsErrorCodeSchema,
   chosenRecords,
-  type DelayedRefusal,
+  type SendRefusal,
   type MessageTool,
 } from '@overture-os/contracts';
 import type { ChatTranslator } from '@/i18n/catalog';
@@ -14,7 +14,7 @@ import { isApiRequestError } from '@/lib/api/api-request';
  */
 
 /** The reason a refused delay names (DC-14): a chosen record is gone, the conversation is gone, or anything else. */
-function delayRefusalOf(error: unknown): DelayedRefusal {
+function delayRefusalOf(error: unknown): SendRefusal {
   if (!isApiRequestError(error)) return 'not_accepted';
   if (error.code === LibraryErrorCode.RECORD_NOT_FOUND)
     return 'agent_unavailable';
@@ -29,12 +29,13 @@ export const isSendAtPassed = (error: unknown): boolean =>
   error.code === ThreadsErrorCodeSchema.enum.SEND_AT_PASSED;
 
 /**
- * MC-9 reason. «Agent unavailable» names the message's one record, and none of several: the refusal does not say which.
- * A row without records cannot carry that refusal, and reads as any other.
+ * The reason under a refused row. «Agent unavailable» names the message's one record, and none of several: the refusal
+ * does not say which. A refusal this conversation cannot have reads as any other: an unavailable agent of a row without
+ * records, or `model_unavailable`, which only the start of a new conversation gives.
  */
 export function delayedReasonText(
   t: ChatTranslator,
-  refusal: DelayedRefusal,
+  refusal: SendRefusal,
   tools: readonly MessageTool[],
 ): string {
   const [record, ...others] = chosenRecords(tools);

@@ -4,6 +4,7 @@ export {
   type AccessDeniedEntry,
   type AccessGate,
   type AuditRecord,
+  conversationGrantEntry,
   type EmbeddingVerdict,
   type GateTool,
   ModelNotConfiguredError,
@@ -28,6 +29,8 @@ export {
   type AppFunctionRunAnswer,
   type AppFunctionTrialAnswer,
   AppFunctions,
+  appToolData,
+  type AppToolFailure,
 } from './apps/app-functions';
 export {
   ACCESS_AUDIT,
@@ -64,7 +67,6 @@ export {
 } from './mcp/mcp-apps';
 export { mcpToolName, mcpToolNameParts } from './mcp/mcp-tool';
 export { McpError, type McpRefusalCode } from './mcp/mcp-errors';
-export { isMcpToolName } from './mcp/mcp-tool';
 export {
   McpRegistry,
   type McpConnectResult,
@@ -91,7 +93,7 @@ export type {
   HistoryWindow,
 } from './operations/agent-sessions';
 export { ControlOperations } from './operations/control-operations';
-export { agentTask } from './operations/operation-support';
+export { agentTask, asAgent } from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';
 export { compactionThreshold } from './agent/rules/compaction-rules';
 export {

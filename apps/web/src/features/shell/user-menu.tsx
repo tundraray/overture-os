@@ -15,6 +15,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
+import { ACCOUNT_PATH } from '@overture-os/contracts';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -35,16 +36,15 @@ import {
 import { describeApiError } from '@/lib/api/api-request';
 import { displayName, initialsOf } from '@/features/auth/current-user';
 import { logger } from '@/lib/logger';
-import { ACCOUNT_PATH, ACCOUNT_THEME_PATH } from '@/lib/shell-route';
+import { ACCOUNT_THEME_PATH } from '@/lib/shell-route';
 import { useCurrentTheme } from '@/features/shell/use-current-theme';
+import type { ShellTranslator } from '@/i18n/catalog';
 import { formatMonth, type Formatter } from '@/i18n/formats';
 import { useSpend, type SpendState } from '@/features/shell/spend';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ShellLink } from '@/components/shell-link';
-
-type ShellTranslator = ReturnType<typeof useTranslations<'shell'>>;
 
 /** Marks the user block's trigger (SB-11); focus lands on it once the offer LF-03 is gone (live-feed UXRD). */
 export const USER_MENU_ATTRIBUTE = 'data-shell-user-menu';
@@ -85,24 +85,14 @@ function spendText(
 }
 
 /**
- * UM-01: how many personal-OAuth servers still wait for the user's sign-in, read when the shell mounts
- * and again after each change of the connections in this tab ("Disconnect" on "My access"). A failed read
- * keeps the last count; before the first read nothing is shown.
+ * How many servers wait for the user to connect them, for the first time or again. The store keeps its list current;
+ * before the first read nothing is shown.
  */
-function useNeedsAuthCount(): number {
+function useToConnectCount(): number {
   const { mcpConnections } = useShellServices();
-  const version = useStore(mcpConnections, (state) => state.version);
-  useEffect(() => {
-    mcpConnections.read().catch((error: unknown) => {
-      logger.error(
-        'user menu: mcp connections read failed',
-        describeApiError(error),
-      );
-    });
-  }, [mcpConnections, version]);
   return useStore(
     mcpConnections,
-    (state) => state.rows.filter((row) => row.status === 'needs_auth').length,
+    (state) => state.rows.filter((row) => row.status !== 'connected').length,
   );
 }
 
@@ -110,12 +100,12 @@ function useNeedsAuthCount(): number {
 function menuLabel(
   t: ShellTranslator,
   name: string | null,
-  needsAuth: number,
+  toConnect: number,
 ): string {
   return t('userMenu.label', {
     named: name === null ? 'no' : 'yes',
     name: name ?? '',
-    needsAuth,
+    toConnect,
   });
 }
 
@@ -123,10 +113,10 @@ function menuLabel(
 const TOOLTIP_DELAY_MS = 300;
 
 /**
- * UM-01 (SB-11, RL-04) + TM-01 + SP-01: the signed-in user's avatar at the bottom of the rail, its name in a
+ * The signed-in user's avatar at the bottom of the rail, its name in a
  * tooltip; the menu to its right holds the name, the email and the month's spend, "My access", the mode, the line
- * "Theme: …" to the theme section and "Sign out" — no "Admin panel": it is in the rail (RL-03).
- * Servers waiting for the user's sign-in put a `--warning` dot on the avatar and the dot with their count next
+ * "Theme: …" to the theme section and "Sign out" — no "Admin panel": it is in the rail.
+ * Servers the user has to connect put a `--warning` dot on the avatar and the dot with their count next
  * to "My access".
  */
 export function UserMenu({
@@ -142,7 +132,7 @@ export function UserMenu({
   const t = useTranslations('shell');
   const format = useFormatter();
   const spendLine = spendText(spend, t, format);
-  const needsAuth = useNeedsAuthCount();
+  const toConnect = useToConnectCount();
   const { currentUser, leaveGuard } = useShellServices();
   const { openShortcuts } = useShellActions();
   const user = useStore(currentUser, (current) => current.user);
@@ -177,7 +167,7 @@ export function UserMenu({
           render={
             <DropdownMenuTrigger
               {...{ [USER_MENU_ATTRIBUTE]: '' }}
-              aria-label={menuLabel(t, name, needsAuth)}
+              aria-label={menuLabel(t, name, toConnect)}
               className={triggerClassName}
             />
           }
@@ -186,7 +176,7 @@ export function UserMenu({
             <AvatarFallback>
               {name === null ? '' : initialsOf(name)}
             </AvatarFallback>
-            {needsAuth > 0 && (
+            {toConnect > 0 && (
               <span className="absolute top-0 right-0 size-1.5 rounded-full bg-warning" />
             )}
           </Avatar>
@@ -236,13 +226,13 @@ export function UserMenu({
           <KeyRoundIcon aria-hidden />
           {t('userMenu.myAccess')}
           {/* The trigger's name already tells a screen reader the count. */}
-          {needsAuth > 0 && (
+          {toConnect > 0 && (
             <span
               aria-hidden
               className="ml-auto flex items-center gap-1.5 text-warning tabular-nums"
             >
               <span className="size-1.5 rounded-full bg-warning" />
-              {needsAuth}
+              {toConnect}
             </span>
           )}
         </DropdownMenuItem>

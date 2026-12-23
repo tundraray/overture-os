@@ -727,7 +727,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
           {
             toolName: 'start_deep_agent',
             output:
-              '<data source="tool start_deep_agent" author="agents">\n[rejected]\n</data>',
+              '<data source="tool start_deep_agent" author="agents">\n[rejected]\nThe user declined this call, so it did not run.\n</data>',
           },
         ]);
         expect(

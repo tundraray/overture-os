@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   ChevronDownIcon,
@@ -15,6 +15,7 @@ import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { formatComingTime } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
+import { useAnnounceRefusals } from '@/lib/shell/use-announce-refusals';
 import { cn } from '@/lib/utils';
 import { entryText } from '@/features/chat/cards/queue-tray';
 import {
@@ -34,9 +35,9 @@ const SEND_NOW_ATTRIBUTE = 'data-delayed-send';
 type RowState = { busy: 'send' | 'delete' } | { error: string } | undefined;
 
 /**
- * The block «Scheduled» above the composer (composer-context LT-02, LT-03, KD-5; message-queue.md, variant «Отложено»):
- * the conversation's delayed messages by term, each with «Send now» and «Delete». It follows the conversation's view and
- * reads nothing itself; a refusal that appears while the block is open is announced once (MC-9).
+ * The block «Scheduled» above the composer (message-queue.md, the scheduled variant): the conversation's delayed messages by
+ * term, each with «Send now» and «Delete». It follows the conversation's view and reads nothing itself; a refusal that
+ * appears while the block is open is announced once.
  */
 export function DelayedTray({
   delayed,
@@ -58,7 +59,10 @@ export function DelayedTray({
   const [expanded, setExpanded] = useState(false);
   const [states, setStates] = useState<Record<string, RowState>>({});
   const [initialIds] = useState(() => new Set(delayed.map((row) => row.id)));
-  useAnnounceRefusals(delayed);
+  useAnnounceRefusals(delayed, (row, refusal) => ({
+    key: 'announce.delayedRefused',
+    values: { reason: delayedReasonText(tChat, refusal, row.tools) },
+  }));
 
   if (delayed.length === 0 || feed === null) return null;
 
@@ -257,26 +261,4 @@ export function DelayedTray({
       )}
     </section>
   );
-}
-
-/**
- * MC-9: a refusal that appears on a row while the block is open is announced once, politely; rows already refused when
- * the block appeared are not.
- */
-function useAnnounceRefusals(delayed: readonly DelayedMessage[]): void {
-  const t = useTranslations('chat');
-  const { announcer } = useShellServices();
-  const known = useRef(
-    new Map(delayed.map((row) => [row.id, row.refusal] as const)),
-  );
-  useEffect(() => {
-    for (const row of delayed) {
-      const before = known.current.get(row.id);
-      if (row.refusal !== null && row.refusal !== before)
-        announcer.getState().announce('announce.delayedRefused', {
-          reason: delayedReasonText(t, row.refusal, row.tools),
-        });
-    }
-    known.current = new Map(delayed.map((row) => [row.id, row.refusal]));
-  }, [announcer, delayed, t]);
 }

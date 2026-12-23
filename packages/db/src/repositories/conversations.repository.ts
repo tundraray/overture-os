@@ -583,10 +583,10 @@ export class ConversationsRepository {
     return row?.grantedTools ?? [];
   }
 
-  /** Adds the pair to the root's `granted_tools` in one `UPDATE`; a pair already there is not added again. */
-  async grantTool(rootId: string, pair: ToolPair): Promise<void> {
+  /** Adds the pair to the end of the root's `granted_tools` in one `UPDATE`; `false` when it is already there. */
+  async grantTool(rootId: string, pair: ToolPair): Promise<boolean> {
     const added = storableJson([{ server: pair.server, tool: pair.tool }]);
-    await this.db.client
+    const rows = await this.db.client
       .update(conversations)
       .set({
         grantedTools: sql`${conversations.grantedTools} || ${added}::jsonb`,
@@ -597,7 +597,31 @@ export class ConversationsRepository {
           isRoot,
           sql`not (${conversations.grantedTools} @> ${added}::jsonb)`,
         ),
-      );
+      )
+      .returning({ id: conversations.id });
+    return rows.length > 0;
+  }
+
+  /**
+   * Takes the pair out of the root's `granted_tools` in one `UPDATE`, the others keep their order; `false` when it is
+   * not there.
+   */
+  async revokeTool(rootId: string, pair: ToolPair): Promise<boolean> {
+    const revoked = storableJson({ server: pair.server, tool: pair.tool });
+    const rows = await this.db.client
+      .update(conversations)
+      .set({
+        grantedTools: sql`(select coalesce(jsonb_agg(granted.pair order by granted.place), '[]'::jsonb) from jsonb_array_elements(${conversations.grantedTools}) with ordinality as granted(pair, place) where granted.pair <> ${revoked}::jsonb)`,
+      })
+      .where(
+        and(
+          eq(conversations.id, rootId),
+          isRoot,
+          sql`${conversations.grantedTools} @> jsonb_build_array(${revoked}::jsonb)`,
+        ),
+      )
+      .returning({ id: conversations.id });
+    return rows.length > 0;
   }
 
   /**

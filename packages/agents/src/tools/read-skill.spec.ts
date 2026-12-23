@@ -219,7 +219,10 @@ async function read(
     signal: new AbortController().signal,
     logger,
     guard: (async () => {}) as never,
+    toEnd: false,
   });
+  if (result.kind === 'background')
+    throw new Error('reading a skill runs no script');
   return { result, log };
 }
 

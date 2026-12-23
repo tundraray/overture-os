@@ -1,11 +1,14 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   type AgentsConfig,
   AgentsModule as AgentsPackageModule,
+  McpAccounts,
   parseAgentsConfig,
 } from '@overture-os/agents';
+import { BackgroundPasses } from '@overture-os/runtime';
 import { AccessModule } from '../access/access.module';
+import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
 import { IdentityModule } from '../identity/identity.module';
 import { createAppLogger } from '../logging/app-logger';
 import { SettingsModule } from '../settings/settings.module';
@@ -67,6 +70,9 @@ const agentsPackage = AgentsPackageModule.forRootAsync({
  * Its controllers are the HTTP layer of `McpRegistry` and `McpAccounts` (a user's MCP accounts and the admin's registry),
  * of `AgentsProviders` (the admin's model provider registry) and the admin's settings of large tool results
  * (through `SettingsService`).
+ *
+ * It registers the pass over the users' MCP connections with a known end (`McpAccounts.passDue`) in the runtime's
+ * background passes.
  */
 @Module({
   imports: [IdentityModule, AccessModule, SettingsModule, agentsPackage],
@@ -79,4 +85,17 @@ const agentsPackage = AgentsPackageModule.forRootAsync({
   providers: [McpAdminService, ModelProvidersAdminService],
   exports: [agentsPackage],
 })
-export class AgentsModule {}
+export class AgentsModule implements OnModuleInit {
+  constructor(
+    @Inject(BackgroundPasses) private readonly passes: BackgroundPasses,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+  ) {}
+
+  onModuleInit(): void {
+    this.passes.register({
+      name: 'mcp-connections',
+      periodMs: SCHEDULE_PASS_PERIOD_MS,
+      pass: () => this.accounts.passDue(SCHEDULE_PASS_BATCH),
+    });
+  }
+}

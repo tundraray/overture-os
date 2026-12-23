@@ -1,5 +1,5 @@
-// code-execution / code-execution E2E Test - Design Doc: docs/features/code-execution/design-code-execution.md (Test Strategy UC-E7; DC-15)
-// PRD: docs/features/code-execution/prd.md v1.8 (AC-10.2, AC-10.6)
+// code-execution / code-execution E2E Test - Design Doc: docs/features/code-execution/design-code-execution.md (Test Strategy UC-E7; DC-23, DC-24)
+// PRD: docs/features/code-execution/prd.md (AC-10.2, AC-10.10)
 // Test Type: End-to-End Test (child-process harness: a real process is killed, a second one continues)
 //
 // Harness: the child-process technique of `packages/runtime/test/agent-platform-runtime.e2e-spec.ts`. Here the child (`test/support/codeRunChildMain.ts`, run from source through `tsx`, started by
@@ -14,7 +14,7 @@
 //
 // Budget: E2E 1 of 2 in this part (E2E-2, the executor process boundary, is `packages/code-runner/test/executor-process.e2e-spec.ts`).
 //
-// AC -> proving test: AC-10.2 (write): row C; AC-10.6 (read, once): rows A, B; DC-15: row B
+// AC -> proving test: AC-10.2 (read): row A; AC-10.2 (write): row B
 
 import { createScriptedModel } from '@overture-os/agents/testing';
 import {
@@ -33,7 +33,6 @@ import {
   createAgentsHarness,
   historyLines,
   historyOf,
-  LOST_ANSWER,
   testRecord,
   toolCallRowsOf,
 } from './support/agentsHarness';
@@ -57,6 +56,10 @@ const SERVERS = { logs: LOGS_SERVER, backoffice: BACKOFFICE_SERVER };
 const CODE_RUN = codeRunRecord(SERVERS);
 const READ_RUN = readRun(SERVERS);
 const WRITE_RUN = writeRun(SERVERS);
+
+/** What the model reads for a run cut off by a restart, written out independently of the code. */
+const RESTARTED_RUN =
+  'the run was interrupted by a server restart. Some calls of the script may have been carried out: check before repeating them.';
 
 const TEST_TIMEOUT_MS = 300_000;
 /** How long a step may take to reach its point, a lost step included (reaper 0.2 s). */
@@ -198,19 +201,19 @@ function journalLines(scene: Scene): string[] {
   );
 }
 
-/** The run's row: `<tool> <outcome> attempts <n> <result text or ->`. */
+/** The run's row: `<tool> <outcome> <result text or ->`. */
 async function runLine(scene: Scene, agentId: string): Promise<string> {
   const run = await runOf(scene, agentId);
-  return `${run.tool} ${run.outcome ?? 'open'} attempts ${run.attempts} ${run.resultText ?? '-'}`;
+  return `${run.tool} ${run.outcome ?? 'open'} ${run.resultText ?? '-'}`;
 }
 
-/** The audit rows of the script's calls: `<attempt>/<seq> <server>/<tool> <outcome>`. */
+/** The audit rows of the script's calls: `<seq> <server>/<tool> <outcome>`. */
 async function codeCallLines(scene: Scene, agentId: string): Promise<string[]> {
   const { callId } = await runOf(scene, agentId);
   const rows = await codeCallRowsOf(scene.control.db, agentId, callId);
   return rows.map(
     (row) =>
-      `${row.attempt}/${row.seq} ${row.server ?? '-'}/${row.tool} ${row.outcome ?? 'open'}`,
+      `${row.seq} ${row.server ?? '-'}/${row.tool} ${row.outcome ?? 'open'}`,
   );
 }
 
@@ -225,18 +228,15 @@ function historyOfRun(run: ScenarioRun, resultLine: string): string[] {
 
 describe('E2E-1: a server restart in the middle of a run (killed process, second instance)', () => {
   // User Journey: the user's agent is running a script that calls tools; the server dies mid-run and is started again
-  // AC-10.6: "Given a `read` run goes, when the server is stopped and started again, then the platform runs this run again exactly once: the run's log shows one re-execution, and the agent gets its result or error, as from an ordinary run."
-  // AC-10.2: "Given a `write` run goes, when the server is stopped and started again, then the run does not repeat by itself, and the agent gets the result 'outcome unknown: the run was interrupted by a restart'."
-  // Design DC-15: "A read run lost by a restart a second time is not run a third time: the call is closed with the error 'the run was interrupted by a restart twice'."
-  // Verification: rows - A a read run killed during a from-code call; B the same run killed a second time; C a confirmed write run killed after its first from-code call
-  // Behavior: process killed at the point -> a second instance continues -> A: the read script runs once more, exactly once, the log has one "re-execution" record and the agent gets the result; B: the error "the run was interrupted by a restart twice" and no third execution;
-  //   C: the result "outcome unknown", and the fixture journal holds no more calls than before the restart (the script is not run again)
-  // Catches: a restart that repeats a mutating script (a note created twice), or one that loses a read run for good, or a read run that a crash loop re-executes forever
+  // AC-10.2: a run of either class interrupted by a restart does not repeat by itself, and the agent gets the cause and the warning that some calls may have been carried out.
+  // Verification: rows - A a read run killed during a from-code call; B a confirmed write run killed during its first from-code call
+  // Behavior: process killed at the point -> a second instance continues -> the run ends "interrupted" with the restart named, no executor starts, and the fixture journal holds no more calls than before the restart
+  // Catches: a restart that runs a script a second time (a note created twice), or one that leaves the run open for good
   // @category: e2e
   // @dependency: full-system (two OS processes, Postgres, runtime, agents, code-runner executor, MCP fixture)
   // @complexity: high
   it(
-    'E2E-1 row A: AC-10.6 a read run killed mid-call is executed once more, exactly once, and the agent gets its result',
+    'E2E-1 row A: AC-10.2 a read run killed mid-call ends "interrupted" by the restart and is not executed again',
     async () => {
       // Given: the fixture holds the first get_trace of the script; the first API process runs the read run
       const scene = await openScene((latch) => [
@@ -255,33 +255,22 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
         await untilReported(scene, second, agentId, READ_RUN);
         await second.stop();
 
-        // Then: the killed process took its one executor with it; the second ran the script once more, in one executor
+        // Then: the killed process took its one executor with it; the second started none and nothing more reached the server
         const { callId } = await runOf(scene, agentId);
         expect(killedExecutors).toHaveLength(1);
-        expect(second.executorPids(callId)).toHaveLength(1);
-        expect(journalLines(scene)).toEqual([
-          'get_trace wait_for_file',
-          'get_trace answered',
-        ]);
+        expect(second.executorPids(callId)).toEqual([]);
+        expect(journalLines(scene)).toEqual(['get_trace wait_for_file']);
 
-        // Then: one re-execution record in the run's log (attempt 2); the call of attempt 1 is interrupted, attempt 2 succeeded
-        expect(
-          second
-            .runLogs(callId, 'code run re-executed after a lost step')
-            .map((record) => record.fields.attempt),
-        ).toEqual([2]);
+        // Then: nobody saw the server's answer to the held call, and the agent got the cause and reported
         expect(await codeCallLines(scene, agentId)).toEqual([
-          `1/1 ${LOGS_SERVER}/get_trace interrupted`,
-          `2/1 ${LOGS_SERVER}/get_trace success`,
+          `1 ${LOGS_SERVER}/get_trace unknown`,
         ]);
-
-        // Then: the agent got the script's result as from an ordinary run and reported
         expect(await runLine(scene, agentId)).toBe(
-          'run_code success attempts 2 trace read',
+          `run_code interrupted ${RESTARTED_RUN}`,
         );
         expect(
           historyLines(await historyOf(scene.control, agentId, scene.ownerId)),
-        ).toEqual(historyOfRun(READ_RUN, 'tool_result: run_code success'));
+        ).toEqual(historyOfRun(READ_RUN, 'tool_result: run_code interrupted'));
       } finally {
         await closeScene(scene);
       }
@@ -290,64 +279,7 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
   );
 
   it(
-    'E2E-1 row B: DC-15 a read run killed twice ends with "the run was interrupted by a restart twice" and is not executed a third time',
-    async () => {
-      // Given: the fixture holds the first two get_trace calls; the first API process runs the read run
-      const scene = await openScene((latch) => [
-        holdCall('get_trace', TRACE, latch, [1, 2]),
-      ]);
-      try {
-        const first = await scene.children.start(scene.scenario);
-        const agentId = await startAgent(scene, READ_RUN);
-
-        // When: the API process dies during attempt 1, the second one during attempt 2, and a third starts
-        await killDuringCall(scene, first, agentId, {
-          tool: 'get_trace',
-          count: 1,
-        });
-        const second = await scene.children.start(scene.scenario);
-        await killDuringCall(scene, second, agentId, {
-          tool: 'get_trace',
-          count: 2,
-        });
-        const third = await scene.children.start(scene.scenario);
-        await untilReported(scene, third, agentId, READ_RUN);
-        await third.stop();
-
-        // Then: the third process started no executor for the run and nothing more reached the server
-        const { callId } = await runOf(scene, agentId);
-        expect(third.executorPids(callId)).toEqual([]);
-        expect(
-          third.runLogs(
-            callId,
-            'code run not started: it was lost to a restart twice',
-          ),
-        ).toHaveLength(1);
-        expect(journalLines(scene)).toEqual([
-          'get_trace wait_for_file',
-          'get_trace wait_for_file',
-        ]);
-
-        // Then: both attempts' calls are interrupted, attempts stays 2, and the agent got the error and reported
-        expect(await codeCallLines(scene, agentId)).toEqual([
-          `1/1 ${LOGS_SERVER}/get_trace interrupted`,
-          `2/1 ${LOGS_SERVER}/get_trace interrupted`,
-        ]);
-        expect(await runLine(scene, agentId)).toBe(
-          'run_code tool_error attempts 2 the run was interrupted by a restart twice',
-        );
-        expect(
-          historyLines(await historyOf(scene.control, agentId, scene.ownerId)),
-        ).toEqual(historyOfRun(READ_RUN, 'tool_result: run_code tool_error'));
-      } finally {
-        await closeScene(scene);
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'E2E-1 row C: AC-10.2 a confirmed write run killed after its first call ends "outcome unknown" and the server journal grows by no further call',
+    'E2E-1 row B: AC-10.2 a confirmed write run killed after its first call ends "interrupted" by the restart and the server journal grows by no further call',
     async () => {
       // Given: the fixture holds the first note of the script; the user approves the write run
       const scene = await openScene((latch) => [
@@ -392,16 +324,16 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
         ]);
         expect(journalLines(scene)).toEqual(journalBeforeRestart);
 
-        // Then: the run and its sent call end "outcome unknown"; a write run counts no attempts
+        // Then: the run ends "interrupted" and its sent call "outcome unknown"
         expect(await codeCallLines(scene, agentId)).toEqual([
-          `1/1 ${BACKOFFICE_SERVER}/create_incident_note unknown`,
+          `1 ${BACKOFFICE_SERVER}/create_incident_note unknown`,
         ]);
         expect(await runLine(scene, agentId)).toBe(
-          `run_code unknown attempts 0 ${LOST_ANSWER}`,
+          `run_code interrupted ${RESTARTED_RUN}`,
         );
         expect(
           historyLines(await historyOf(scene.control, agentId, scene.ownerId)),
-        ).toEqual(historyOfRun(WRITE_RUN, 'tool_result: run_code unknown'));
+        ).toEqual(historyOfRun(WRITE_RUN, 'tool_result: run_code interrupted'));
       } finally {
         await closeScene(scene);
       }

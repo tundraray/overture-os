@@ -213,6 +213,9 @@ function resultAuthor({ tool, server }: HistoryContent<'tool_result'>): string {
   return server ?? (byModel ? MODEL_AUTHOR : PACKAGE_AUTHOR);
 }
 
+/** A card the user declined: the platform's own refusals have the outcome `refused`. */
+const DECLINED_BY_USER = 'The user declined this call, so it did not run.';
+
 /**
  * A call's result in the data envelope. The tools it opened are read after its text, whole even in a preview, and
  * `opened` holds the other form of the result, by references: `withToolReferences` chooses between them.
@@ -232,6 +235,7 @@ function toolResultOf(
       ? text
       : [
           `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
+          result.outcome === 'rejected' ? DECLINED_BY_USER : '',
           text,
         ]
           .filter((part) => part !== '')
@@ -510,7 +514,6 @@ export function buildProviderMessages(
         case 'tool_confirmation':
         case 'tool_decision':
         case 'tool_sent':
-        case 'run_attempt':
           break;
         default:
           if (openCalls.size > 0) deferred.push(messageOf(entry));

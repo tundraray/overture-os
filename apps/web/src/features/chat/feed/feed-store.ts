@@ -7,7 +7,7 @@ import {
   type LiveDelta,
   type AgentPageView,
   type DecisionRequest,
-  type DelayedRefusal,
+  type SendRefusal,
   type FileSummary,
   type HistoryEntry,
   type HistoryQuery,
@@ -16,6 +16,7 @@ import {
   type ModelChoice,
   type RestartResponse,
   type SendMessageResponse,
+  type ToolPair,
   toToolChoice,
 } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -111,6 +112,8 @@ export type FeedState = {
   lastSeq: number;
   /** The last load of an earlier window failed: the feed shows MC-1 with "Retry" in place of the button (KD-2). */
   earlierFailed: boolean;
+  /** The last re-read failed: `view` is what an earlier read brought, null when none did. */
+  refreshFailed: boolean;
   /** The observed agent's answer and reasoning assembled from `delta` parts. */
   draft: Draft | null;
   /**
@@ -147,6 +150,8 @@ type SendOptions = {
 };
 
 export type FeedStore = StoreApi<FeedState> & {
+  /** Speaks for this feed: the beside conversation is heard only while focus is in the panel. */
+  announcer: AnnouncerStore;
   /**
    * The first read takes the last window of the history, and its failure is the screen's load error; a later one
    * reads on from `lastSeq`, and its failure keeps the view (design-web.md, Error handling).
@@ -196,9 +201,14 @@ export type FeedStore = StoreApi<FeedState> & {
    * Sends the delayed message now and re-reads the conversation after the answer. Resolves with the refusal the row
    * keeps, or null — the message went; rejects when the request failed, 404 `DELAYED_NOT_FOUND` included.
    */
-  sendDelayedNow: (delayedId: string) => Promise<DelayedRefusal | null>;
+  sendDelayedNow: (delayedId: string) => Promise<SendRefusal | null>;
   /** Deletes the delayed message and re-reads the conversation after the answer; rejects as `sendDelayedNow` does. */
   deleteDelayed: (delayedId: string) => Promise<void>;
+  /**
+   * Takes the tool out of the conversation's permission and re-reads the conversation after the answer, whatever it is:
+   * once this settles, the view's `grantedTools` is the list in force. Rejects when the server did not take it.
+   */
+  revokeTool: (pair: ToolPair) => Promise<void>;
   /**
    * Runs the conversation root's failed turn again, then re-reads the view, as `interrupt` does (turn-context KD-4,
    * Flow 3). Rejects when the server did not take it: 409 `RETRY_NOT_AVAILABLE`, or another failure.
@@ -216,6 +226,8 @@ export type FeedStore = StoreApi<FeedState> & {
   decide: (decisionId: string, decision: DecisionRequest) => Promise<void>;
   /** Stops the agent, or a conversation's root. */
   stop: () => Promise<void>;
+  /** Stops a background script by its id, then re-reads the view; a script that has already ended is a success. */
+  stopScript: (scriptId: string) => Promise<void>;
   /** Resolves with the new agent the caller opens. */
   restart: () => Promise<RestartResponse>;
   /** Drops a queued read; the screen closed. */
@@ -278,6 +290,7 @@ export function createFeedStore({
     view: null,
     lastSeq: 0,
     earlierFailed: false,
+    refreshFailed: false,
     draft: null,
     reasoningTimes: new Map(),
     optimistic: [],
@@ -420,6 +433,7 @@ export function createFeedStore({
         set({ loadError: 'not_found' });
       } else if (refreshing) {
         logger.warn('feed refresh failed', { ...description, ...ids });
+        set({ refreshFailed: true });
       } else {
         logger.warn('feed load failed', { ...description, ...ids });
         setHistory('load_failed');
@@ -470,6 +484,7 @@ export function createFeedStore({
       optimistic: remaining(current.optimistic, eligible, view),
       loaded: true,
       loadError: null,
+      refreshFailed: false,
     });
     setHistory('ready');
     // MC-25 only from a re-read: the first load announces nothing.
@@ -535,6 +550,7 @@ export function createFeedStore({
       ),
       lastSeq: Math.max(seq, entries.at(-1)?.seq ?? seq),
       earlierFailed: false,
+      refreshFailed: false,
     });
     // The rest of the history comes with the ordinary re-read, below the match; not awaited — it queues after this job.
     if (newer.nextAfterSeq !== null) void reads.request();
@@ -828,8 +844,8 @@ export function createFeedStore({
     return source.threadId;
   }
 
-  /** A delayed message's operation: the conversation is re-read after its answer, whatever the answer (KD-5). */
-  async function delayedCommand<T>(
+  /** A command whose outcome is logged and after which the conversation is re-read, whatever the answer. */
+  async function rereadCommand<T>(
     name: string,
     run: () => Promise<T>,
     extra: Record<string, string> = {},
@@ -850,6 +866,7 @@ export function createFeedStore({
   }
 
   return Object.assign(store, {
+    announcer,
     load: () => reads.request(),
     loadEarlier: () => inQueue(readEarlier),
     openAt: (seq: number) => inQueue(() => readAround(seq)),
@@ -933,7 +950,7 @@ export function createFeedStore({
     },
     delay: async ({ tools, files, pills, ...message }: DelayedFieldMessage) => {
       const threadId = threadOnly('delay');
-      await delayedCommand(
+      await rereadCommand(
         'delay',
         () =>
           api.delayMessage(threadId, {
@@ -947,7 +964,7 @@ export function createFeedStore({
     },
     sendDelayedNow: async (delayedId: string) => {
       const threadId = threadOnly('sendDelayedNow');
-      const { refusal } = await delayedCommand(
+      const { refusal } = await rereadCommand(
         'send delayed',
         () => api.sendDelayed(threadId, delayedId),
         { delayedId },
@@ -956,10 +973,18 @@ export function createFeedStore({
     },
     deleteDelayed: async (delayedId: string) => {
       const threadId = threadOnly('deleteDelayed');
-      await delayedCommand(
+      await rereadCommand(
         'delete delayed',
         () => api.deleteDelayed(threadId, delayedId),
         { delayedId },
+      );
+    },
+    revokeTool: async ({ server, tool }: ToolPair) => {
+      const threadId = threadOnly('revokeTool');
+      await rereadCommand(
+        'revoke tool',
+        () => api.revokeTool(threadId, { server, tool }),
+        { server, tool },
       );
     },
     retry: async () => {
@@ -997,6 +1022,10 @@ export function createFeedStore({
       const agentId =
         source.kind === 'thread' ? source.threadId : source.agentId;
       await command('stop', () => api.stopAgent(agentId));
+      await reads.request();
+    },
+    stopScript: async (scriptId: string) => {
+      await command('stop script', () => api.stopAgent(scriptId), { scriptId });
       await reads.request();
     },
     restart: async () => {

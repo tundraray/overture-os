@@ -13,6 +13,7 @@ import {
 } from '@overture-os/contracts';
 import {
   Db,
+  ExpiryWarning,
   McpAccountsRepository,
   McpServersRepository,
   RuntimeTasksRepository,
@@ -33,7 +34,11 @@ import {
   type OAuthClientInformationMixed,
   type OAuthTokens,
 } from '@modelcontextprotocol/client';
-import { QUESTION_TASK_TYPE, TaskControl } from '@overture-os/runtime';
+import {
+  passDueRows,
+  QUESTION_TASK_TYPE,
+  TaskControl,
+} from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -52,6 +57,15 @@ import {
   AGENTS_LOGGER,
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
+import { signalConversation } from '../session/conversation-signal';
+import {
+  type ConnectedAccount,
+  isConnected,
+  knownEnd,
+  plannedWarning,
+  warnedBy,
+} from './connection-term';
+import { type ConnectionEvent, connectionNotice } from './connection-notice';
 import {
   type ConnectRequest,
   ConnectRequests,
@@ -70,6 +84,7 @@ import {
   isPersonalServer,
   usableServer,
 } from './mcp-tool';
+import { ServerSchedules } from './server-schedules';
 import { checkServerUrl } from './server-url';
 
 /** A token closer than this to its end is refreshed before the call (Runtime settings). */
@@ -77,6 +92,15 @@ const REFRESH_BEFORE_EXPIRY_MS = 60 * 1000;
 
 /** Where a personal token came from, for the log: the user's list, a connection card or the admin's registration. */
 export type McpTokenSource = 'list' | 'card' | 'registration';
+
+/** Why a connection ended: the refresh was refused, the server answered 401, or its known end has passed. */
+type EndReason = 'refresh_refused' | 'unauthorized' | 'expired';
+
+/** What the owner was told of his connection, for the log: the schedules are counted, never named. */
+interface Told {
+  readonly notified: boolean;
+  readonly schedules: number;
+}
 
 /** A personal token to store for the pair «user — server» (personal-token KD-1); never logged. */
 export interface McpTokenSave {
@@ -148,8 +172,8 @@ export type McpCredentials =
       readonly url: string;
       readonly auth: McpAuth;
       /**
-       * Called when the call ended `auth_required`: the server refused even the refreshed token, so the
-       * account is lost and its row deleted (KD-5). A no-op for a shared token.
+       * Called when the call ended `auth_required`: the server refused the token, even a refreshed one, so the
+       * connection ends unless the call's refresh already ended it. A no-op for a shared token.
        */
       rejected(): Promise<void>;
     }
@@ -200,7 +224,7 @@ const ConnectQuestionSchema = z.object({
   payload: z.object({ content: McpConnectCardSchema }),
 });
 
-function connectCardOf(input: unknown): McpConnectCard | undefined {
+export function connectCardOf(input: unknown): McpConnectCard | undefined {
   const parsed = ConnectQuestionSchema.safeParse(input);
   return parsed.success ? parsed.data.payload.content : undefined;
 }
@@ -241,13 +265,17 @@ function tokensOf(tokens: OAuthTokens, now: Date): McpTokens {
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token ?? null,
   });
-  return {
-    accessToken: tokens.access_token,
+  const term = {
     refreshToken: tokens.refresh_token ?? null,
     expiresAt:
       tokens.expires_in === undefined
         ? null
         : new Date(now.getTime() + tokens.expires_in * 1000),
+  };
+  return {
+    accessToken: tokens.access_token,
+    ...term,
+    expiryWarning: plannedWarning(term, now),
   };
 }
 
@@ -263,6 +291,49 @@ function expiresSoon(account: McpAccountRow): boolean {
     account.expiresAt !== null &&
     account.expiresAt.getTime() - Date.now() < REFRESH_BEFORE_EXPIRY_MS
   );
+}
+
+/** The known end of the connection when it has already passed. */
+function passedEnd(account: McpAccountRow, now: Date): Date | null {
+  const end = knownEnd(account);
+  return end !== null && end <= now ? end : null;
+}
+
+/** The list names the schedules of a connection that has ended or whose warning moment has passed. */
+function namesSchedules(account: McpAccountRow | undefined): boolean {
+  return (
+    account !== undefined &&
+    (!isConnected(account) || account.expiryWarning === ExpiryWarning.passed)
+  );
+}
+
+/** The row of the user's list for a server and his account on it. */
+function connectionOf(
+  row: McpServerRow,
+  account: McpAccountRow | undefined,
+  schedules: readonly string[],
+): McpConnection {
+  const server = {
+    server: row.name,
+    url: row.url,
+    mode: McpPersonalModeSchema.parse(row.mode),
+  };
+  if (account === undefined) return { ...server, status: 'needs_auth' };
+  if (isConnected(account))
+    return {
+      ...server,
+      status: 'connected',
+      expiresAt: knownEnd(account)?.toISOString() ?? null,
+      schedules: [...schedules],
+    };
+  if (account.expiresAt === null)
+    throw new Error(`The ended connection to ${row.name} has no time of end`);
+  return {
+    ...server,
+    status: 'ended',
+    endedAt: account.expiresAt.toISOString(),
+    schedules: [...schedules],
+  };
 }
 
 function isInvalidGrant(error: unknown): boolean {
@@ -281,18 +352,21 @@ function isExchangeFailure(error: unknown): boolean {
 }
 
 /**
- * Accounts of users on `oauth` and `token` servers (KD-4, KD-5, KD-6; personal-token KD-1, KD-5): the
- * connection by OAuth with PKCE or by a personal token the user pastes, the token read from the database at
- * the moment of the call and an OAuth one refreshed before it, and the account deleted when it can no longer be
- * refreshed or the server rejected a personal token. Every change of a personal token is audited as
- * `mcp_token_changed` through `ACCESS_AUDIT`, in the transaction of the change. Tokens live in `mcp_accounts` only; in process memory are the connection
- * requests and the refreshes in flight (ADR-0001). The authorization server is called outside any
- * transaction (repository-over-transaction.md). No operation returns a token, and none is logged.
+ * Accounts of users on `oauth` and `token` servers: the connection by OAuth with PKCE or by a personal token the user
+ * pastes, the token read from the database at the moment of the call and an OAuth one refreshed before it, and the
+ * connection ended (`end`) when access is lost: its row stays without tokens, with the time of the end, until the user
+ * connects again or disconnects. Every change of a personal token is audited as `mcp_token_changed` through
+ * `ACCESS_AUDIT`, in the transaction of the change. Tokens live in `mcp_accounts` only; in process memory are the
+ * connection requests and the refreshes in flight. The authorization server is called outside any transaction
+ * (repository-over-transaction.md). No operation returns a token, and none is logged.
  */
 @Injectable()
 export class McpAccounts {
-  /** One refresh at a time per pair «server — owner» (DC-4, Invariant 4): the others wait for it. */
-  private readonly refreshes = new Map<string, Promise<string | undefined>>();
+  /** One refresh at a time per access token of a pair «server — owner»: the others wait for it. */
+  private readonly refreshes = new Map<
+    string,
+    Promise<ConnectedAccount | undefined>
+  >();
   private readonly logger: Logger;
   /** `MCP_CALL_TIMEOUT_MS`: bounds a code exchange and a token refresh. */
   private readonly callTimeoutMs: number;
@@ -306,7 +380,8 @@ export class McpAccounts {
     @Inject(McpAccountsRepository)
     private readonly mcpAccountRows: McpAccountsRepository,
     @Inject(ConnectRequests) private readonly requests: ConnectRequests,
-    /** The owner's open questions: the connection cards an account write closes (personal-token KD-3). */
+    @Inject(ServerSchedules) private readonly schedules: ServerSchedules,
+    /** The owner's open questions, the cards an account write closes, and the sender of his live events. */
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
     @Inject(TaskControl) private readonly tasks: Pick<TaskControl, 'answer'>,
@@ -324,24 +399,30 @@ export class McpAccounts {
 
   /**
    * Enabled `oauth` and `token` servers with at least one tool the gate allows the user, by name, with their
-   * mode and his account status (AC-14.1, AC-14.6, AC-41.1); none for a disabled user.
+   * mode and the state of his connection; none for a disabled user. The schedules are read once, and only when a
+   * row names them.
    */
   async connections(ownerId: string): Promise<McpConnection[]> {
     const servers = (await this.usableServers(ownerId)).rows.filter(
       isPersonalServer,
     );
     if (servers.length === 0) return [];
-    const connected = new Set(
-      (await this.mcpAccountRows.listOwned(ownerId)).map(
-        (account) => account.server,
-      ),
+    const accounts = new Map(
+      (await this.mcpAccountRows.listOwned(ownerId)).map((account) => [
+        account.server,
+        account,
+      ]),
     );
-    return servers.map((row) => ({
-      server: row.name,
-      url: row.url,
-      mode: McpPersonalModeSchema.parse(row.mode),
-      status: connected.has(row.name) ? 'connected' : 'needs_auth',
-    }));
+    const naming = servers
+      .map((row) => row.name)
+      .filter((name) => namesSchedules(accounts.get(name)));
+    const schedules: ReadonlyMap<string, readonly string[]> =
+      naming.length === 0
+        ? new Map()
+        : await this.schedules.namesByServer(ownerId, naming);
+    return servers.map((row) =>
+      connectionOf(row, accounts.get(row.name), schedules.get(row.name) ?? []),
+    );
   }
 
   /**
@@ -368,9 +449,10 @@ export class McpAccounts {
   }
 
   /**
-   * The content of a connection card for the server (AC-42.6, DC-1): an enabled `oauth` or `token` server with at
-   * least one tool the gate allows the user; `undefined` otherwise. Whether the agent declares the server and the user
-   * has no account on it yet is not read here: the caller asks only for a server of the step's list of those to connect.
+   * The content of a connection card for the server: an enabled `oauth` or `token` server with at least one tool the
+   * gate allows the user; `undefined` otherwise. Whether the user is connected already is not read here: the caller asks
+   * only for a server of the step's list of those to connect, or for the server that has just refused a call for want of
+   * an account.
    */
   async connectCard(
     ownerId: string,
@@ -400,22 +482,20 @@ export class McpAccounts {
     const { ownerId, server, token, source } = input;
     rememberSecret(token);
     const { replaced, closed } = await this.db.transaction(async () => {
-      const before = await this.mcpAccountRows.find(server, ownerId);
+      const before = isConnected(
+        await this.mcpAccountRows.find(server, ownerId),
+      );
       await this.mcpAccountRows.upsert({
         ownerId,
         server,
         accessToken: token,
         refreshToken: null,
         expiresAt: null,
+        expiryWarning: null,
       });
-      await this.audit(
-        tokenChanged(ownerId, server, {
-          before: before !== undefined,
-          after: true,
-        }),
-      );
+      await this.audit(tokenChanged(ownerId, server, { before, after: true }));
       return {
-        replaced: before !== undefined,
+        replaced: before,
         closed: await this.closeConnectCards(ownerId, server),
       };
     });
@@ -619,10 +699,10 @@ export class McpAccounts {
   }
 
   /**
-   * The credentials of a call, read from the database just before it (KD-5, Invariant 3): a shared token from
-   * the server row, or the owner's account, refreshed first when less than 60 seconds of access are left.
-   * Without an account, or when the refresh lost it, the call gets `auth_required` and is not sent (DC-3); an
-   * unreachable authorization server gives `failure` and the account stays (Flow 3). A server removed
+   * The credentials of a call, read from the database just before it: a shared token from
+   * the server row, or the owner's account, refreshed first when it can be and less than 60 seconds of access are
+   * left. Without a live connection, or when it ends here, the call gets `auth_required` and is not sent; an
+   * unreachable authorization server gives `failure` and the account stays. A server removed
    * meanwhile is `server_gone`; so is a switched-off one for an agent's `call`, while the `admin` reads the
    * tools of a server in any status.
    */
@@ -654,12 +734,12 @@ export class McpAccounts {
       };
     }
     const account = await this.mcpAccountRows.find(server, ownerId);
-    if (account === undefined) {
+    if (!isConnected(account)) {
       this.logger.info('mcp token issued', {
         server,
         ownerId,
         outcome: 'auth_required',
-        reason: 'no_account',
+        reason: account === undefined ? 'no_account' : 'connection_ended',
         use,
       });
       return { kind: 'auth_required' };
@@ -673,43 +753,35 @@ export class McpAccounts {
         source: 'personal_token',
         use,
       });
-      return this.tokenCredentials(
-        row.url,
-        { server, ownerId },
-        account.accessToken,
-      );
+      return this.tokenCredentials(row, account);
     }
-    let accessToken = account.accessToken;
-    if (expiresSoon(account)) {
-      try {
-        const refreshed = await this.refresh(server, ownerId, accessToken);
-        if (refreshed === undefined) return { kind: 'auth_required' };
-        accessToken = refreshed;
-      } catch (error) {
-        const reason = transportFailureReason(error);
-        if (reason === undefined) throw error;
-        return { kind: 'failure', reason };
-      }
-    } else {
-      this.logger.info('mcp token issued', {
-        server,
-        ownerId,
-        outcome: 'issued',
-        expiresIn: expiresIn(account.expiresAt),
-      });
+    let usable: ConnectedAccount | undefined;
+    try {
+      usable = await this.usableAccount(row, account);
+    } catch (error) {
+      const reason = transportFailureReason(error);
+      if (reason === undefined) throw error;
+      return { kind: 'failure', reason };
     }
-    return this.oauthCredentials(row.url, { server, ownerId }, accessToken);
+    if (usable === undefined) return { kind: 'auth_required' };
+    this.logger.info('mcp token issued', {
+      server,
+      ownerId,
+      outcome: 'issued',
+      expiresIn: expiresIn(usable.expiresAt),
+    });
+    return this.oauthCredentials(row, usable);
   }
 
   /**
-   * Removes the user's account on the server; no account is a success too (AC-14.4). A personal token removed
-   * is audited in the same transaction (DC-5).
+   * Removes the user's account on the server, an ended connection too; no account is a success as well. A personal
+   * token removed is audited in the same transaction; an ended connection holds none.
    */
   async disconnect(ownerId: string, server: string): Promise<void> {
     const row = await this.mcpServerRows.find(server);
     const removed = await this.db.transaction(async () => {
       const deleted = await this.mcpAccountRows.delete(server, ownerId);
-      if (deleted && isTokenServer(row)) {
+      if (isConnected(deleted) && isTokenServer(row)) {
         await this.audit(
           tokenChanged(ownerId, server, { before: true, after: false }),
         );
@@ -719,7 +791,38 @@ export class McpAccounts {
     this.logger.info('mcp account disconnected', {
       ownerId,
       server,
-      outcome: removed ? 'removed' : 'none',
+      outcome: removed === undefined ? 'none' : 'removed',
+    });
+  }
+
+  /**
+   * One pass over the connections with a known end, at most `limit` of them, the earliest end first: one whose end
+   * has passed ends, one whose end is within 24 hours is warned about. Each is written on its own, so a failure is
+   * logged and leaves the rest. `true` — the batch was full and some connection went through.
+   */
+  async passDue(limit: number): Promise<boolean> {
+    const now = new Date();
+    const due = await this.mcpAccountRows.listDue(
+      { endedBy: now, warnedBy: warnedBy(now) },
+      limit,
+    );
+    return passDueRows({
+      due: due.filter(isConnected),
+      limit,
+      claim: (account) => {
+        rememberTokens(account);
+        return this.settleDue(account, now);
+      },
+      fieldsOf: (account) => ({
+        server: account.server,
+        ownerId: account.ownerId,
+        expiresAt: account.expiresAt,
+      }),
+      logger: this.logger,
+      messages: {
+        pass: 'mcp connection pass',
+        failed: 'mcp connection pass failed',
+      },
     });
   }
 
@@ -794,93 +897,207 @@ export class McpAccounts {
     }
   }
 
+  /** The owner's account on the server while it holds a token, its tokens registered as secrets. */
+  private async liveAccount(
+    server: string,
+    ownerId: string,
+  ): Promise<ConnectedAccount | undefined> {
+    const account = await this.mcpAccountRows.find(server, ownerId);
+    if (!isConnected(account)) return undefined;
+    rememberTokens(account);
+    return account;
+  }
+
+  /**
+   * The `oauth` account a call goes out with, or `undefined` when the connection has ended. One without a refresh
+   * token is sent as it is up to its very end; after its known end the connection ends here.
+   */
+  private async usableAccount(
+    server: McpServerRow,
+    account: ConnectedAccount,
+  ): Promise<ConnectedAccount | undefined> {
+    if (passedEnd(account, new Date()) !== null)
+      return this.endOrCurrent(server, account, 'expired');
+    if (account.refreshToken !== null && expiresSoon(account))
+      return this.refresh(server, account);
+    return account;
+  }
+
   /**
    * An `oauth` call's auth: the token sent is the one read for this call; a 401 refreshes it once through
-   * the same one-at-a-time refresh. A lost account makes `onUnauthorized` throw `UnauthorizedError`, which the
+   * the same one-at-a-time refresh. An ended connection makes `onUnauthorized` throw `UnauthorizedError`, which the
    * client maps to `auth_required`; an unreachable authorization server rethrows its transport error.
    */
   private oauthCredentials(
-    url: string,
-    { server, ownerId }: { readonly server: string; readonly ownerId: string },
-    accessToken: string,
+    server: McpServerRow,
+    account: ConnectedAccount,
   ): McpCredentials {
-    let current = accessToken;
+    /** `undefined` once the refresh found the connection ended or gone. */
+    let current: ConnectedAccount | undefined = account;
     return {
       kind: 'ready',
-      url,
+      url: server.url,
       auth: {
         mode: 'oauth',
-        token: () => Promise.resolve(current),
+        token: () => Promise.resolve(current?.accessToken),
         onUnauthorized: async () => {
-          const refreshed = await this.refresh(server, ownerId, current);
-          if (refreshed === undefined)
-            throw new UnauthorizedError(`MCP account on ${server} is lost`);
-          current = refreshed;
+          if (current !== undefined)
+            current = await this.refresh(server, current);
+          if (current === undefined)
+            throw new UnauthorizedError(
+              `The connection to MCP server ${server.name} has ended`,
+            );
         },
       },
       rejected: async () => {
-        const account = await this.mcpAccountRows.find(server, ownerId);
-        if (account?.accessToken !== current) return;
-        await this.mcpAccountRows.delete(server, ownerId);
-        this.logger.warn('mcp account lost', {
-          server,
-          ownerId,
-          reason: 'unauthorized_after_refresh',
-        });
+        if (current !== undefined)
+          await this.end(server, current, 'unauthorized');
       },
     };
   }
 
-  /**
-   * A `token` call's auth: the user's token as stored, never refreshed. A 401 loses the account (KD-5): the
-   * row is deleted only while it still holds the token that was sent, and the loss is audited from `system`.
-   */
+  /** A `token` call's auth: the user's token as stored, never refreshed; a 401 ends the connection. */
   private tokenCredentials(
-    url: string,
-    { server, ownerId }: { readonly server: string; readonly ownerId: string },
-    token: string,
+    server: McpServerRow,
+    account: ConnectedAccount,
   ): McpCredentials {
     return {
       kind: 'ready',
-      url,
-      auth: { mode: 'token', token: () => Promise.resolve(token) },
+      url: server.url,
+      auth: {
+        mode: 'token',
+        token: () => Promise.resolve(account.accessToken),
+      },
       rejected: async () => {
-        const removed = await this.db.transaction(async () => {
-          const account = await this.mcpAccountRows.find(server, ownerId);
-          if (account?.accessToken !== token) return false;
-          await this.mcpAccountRows.delete(server, ownerId);
-          await this.audit(
-            tokenChanged(SYSTEM_ACTOR, server, { before: true, after: false }),
-          );
-          return true;
-        });
-        this.logger.warn('mcp account lost', {
-          server,
-          ownerId,
-          reason: 'token_rejected',
-          outcome: removed ? 'removed' : 'replaced_meanwhile',
-        });
+        await this.end(server, account, 'unauthorized');
       },
     };
   }
 
   /**
-   * The new access token of the pair, or `undefined` when the account is lost. A refresh already running for
-   * the pair is joined, not repeated: a rotating authorization server would revoke the whole chain for a
-   * reused refresh token (DC-4).
+   * The one end of a connection: erases its tokens and keeps the time — the known end when it has passed, otherwise
+   * now — audits a lost personal token from `system` and tells the owner, in one transaction. The row
+   * changes only while it holds the token the caller worked with, so a new connection made meanwhile stays; `false`
+   * then.
+   */
+  private async end(
+    server: McpServerRow,
+    account: ConnectedAccount,
+    reason: EndReason,
+  ): Promise<boolean> {
+    const now = new Date();
+    const told = await this.db.transaction(async () => {
+      const changed = await this.mcpAccountRows.update(account, {
+        accessToken: null,
+        refreshToken: null,
+        expiresAt: passedEnd(account, now) ?? now,
+        expiryWarning: null,
+      });
+      if (!changed) return undefined;
+      if (isTokenServer(server)) {
+        await this.audit(
+          tokenChanged(SYSTEM_ACTOR, server.name, {
+            before: true,
+            after: false,
+          }),
+        );
+      }
+      return this.tellOwner(server, account.ownerId, 'ended');
+    });
+    this.logger.warn('mcp connection end', {
+      server: server.name,
+      ownerId: account.ownerId,
+      reason,
+      outcome: told === undefined ? 'changed_meanwhile' : 'ended',
+      ...told,
+    });
+    return told !== undefined;
+  }
+
+  /** A connection of the pass: its end when that has passed, otherwise its warning. */
+  private async settleDue(account: ConnectedAccount, now: Date): Promise<void> {
+    const server = await this.mcpServerRows.find(account.server);
+    // A server removed since the batch was read took its accounts with it.
+    if (server === undefined) return;
+    if (passedEnd(account, now) === null) await this.warn(server, account);
+    else await this.end(server, account, 'expired');
+  }
+
+  /** Marks the moment of the warning as passed and tells the owner, in one transaction and only once. */
+  private async warn(
+    server: McpServerRow,
+    account: ConnectedAccount,
+  ): Promise<void> {
+    const told = await this.db.transaction(async () => {
+      const changed = await this.mcpAccountRows.passWarning(account);
+      if (!changed) return undefined;
+      return this.tellOwner(server, account.ownerId, 'ending');
+    });
+    this.logger.info('mcp connection warning', {
+      server: server.name,
+      ownerId: account.ownerId,
+      expiresAt: account.expiresAt,
+      outcome: told === undefined ? 'changed_meanwhile' : 'passed',
+      ...told,
+    });
+  }
+
+  /**
+   * Sends the owner the notice of his connection, in the transaction open here; nothing when the server is not in
+   * his list of connections: switched off, not allowed to him, or he is disabled.
+   */
+  private async tellOwner(
+    server: McpServerRow,
+    ownerId: string,
+    event: ConnectionEvent,
+  ): Promise<Told> {
+    if (!usableServer(server, await this.access.tools(ownerId)))
+      return { notified: false, schedules: 0 };
+    const schedules =
+      (await this.schedules.namesByServer(ownerId, [server.name])).get(
+        server.name,
+      ) ?? [];
+    await signalConversation(this.taskRows, {
+      ownerId,
+      event: {
+        type: 'notice',
+        data: connectionNotice(server.name, event, schedules),
+      },
+    });
+    return { notified: true, schedules: schedules.length };
+  }
+
+  /** Ends the connection; when its row changed meanwhile, gives the account the user has now, if he has one. */
+  private async endOrCurrent(
+    server: McpServerRow,
+    account: ConnectedAccount,
+    reason: EndReason,
+  ): Promise<ConnectedAccount | undefined> {
+    return (await this.end(server, account, reason))
+      ? undefined
+      : this.liveAccount(server.name, account.ownerId);
+  }
+
+  /**
+   * The account with a new access token, or `undefined` when the connection has ended. A refresh already running for
+   * the same token is joined, not repeated: a rotating authorization server would revoke the whole chain for a
+   * reused refresh token.
    */
   private refresh(
-    server: string,
-    ownerId: string,
-    staleToken: string,
-  ): Promise<string | undefined> {
-    const key = JSON.stringify([server, ownerId]);
+    server: McpServerRow,
+    stale: ConnectedAccount,
+  ): Promise<ConnectedAccount | undefined> {
+    const { ownerId } = stale;
+    const key = JSON.stringify([server.name, ownerId, stale.accessToken]);
     const running = this.refreshes.get(key);
     if (running !== undefined) {
-      this.logger.info('mcp token refresh joined', { server, ownerId });
+      this.logger.info('mcp token refresh joined', {
+        server: server.name,
+        ownerId,
+      });
       return running;
     }
-    const refresh = this.runRefresh(server, ownerId, staleToken).finally(() =>
+    const refresh = this.runRefresh(server, stale).finally(() =>
       this.refreshes.delete(key),
     );
     this.refreshes.set(key, refresh);
@@ -888,37 +1105,31 @@ export class McpAccounts {
   }
 
   /**
-   * Refreshes only when the stored token is still the stale one (a refresh that finished meanwhile is used
-   * as is). `invalid_grant`, no refresh token or a vanished account lose the account (DC-3); a transport
-   * failure propagates and the account stays. The new tokens are stored before the promise resolves.
+   * Refreshes only when the stored token is still the stale one; a token stored meanwhile, by another refresh or a
+   * new sign-in, is used as is, and late refreshed tokens never replace it. `invalid_grant` or no refresh token end
+   * the connection; any other failure propagates and the connection stays. The new tokens are stored before the
+   * promise resolves.
    */
   private async runRefresh(
-    server: string,
-    ownerId: string,
-    staleToken: string,
-  ): Promise<string | undefined> {
-    const { logger, mcpServerRows, mcpAccountRows } = this;
+    server: McpServerRow,
+    stale: ConnectedAccount,
+  ): Promise<ConnectedAccount | undefined> {
     const startedAt = performance.now();
-    const fields = { server, ownerId };
+    const fields = { server: server.name, ownerId: stale.ownerId };
     const durationMs = () => Math.round(performance.now() - startedAt);
-    const lost = async (reason: string): Promise<undefined> => {
-      await mcpAccountRows.delete(server, ownerId);
-      logger.warn('mcp token refresh', {
+    const account = await this.liveAccount(server.name, stale.ownerId);
+    if (account === undefined) {
+      this.logger.info('mcp token refresh', {
         ...fields,
-        outcome: 'account_lost',
-        reason,
+        outcome: 'not_connected',
         durationMs: durationMs(),
       });
       return undefined;
-    };
-    const account = await mcpAccountRows.find(server, ownerId);
-    if (account === undefined) return lost('no_account');
-    rememberTokens(account);
-    if (account.accessToken !== staleToken) return account.accessToken;
-    const row = await mcpServerRows.find(server);
-    if (account.refreshToken === null || !isOAuthServer(row))
-      return lost('no_refresh_token');
-    const { url, metadata, client } = oauthServerOf(row);
+    }
+    if (account.accessToken !== stale.accessToken) return account;
+    if (account.refreshToken === null)
+      return this.endOrCurrent(server, account, 'unauthorized');
+    const { url, metadata, client } = oauthServerOf(server);
     let tokens: McpTokens;
     try {
       const refreshed = await refreshAuthorization(metadata.issuer, {
@@ -930,8 +1141,9 @@ export class McpAccounts {
       });
       tokens = tokensOf(refreshed, new Date());
     } catch (error) {
-      if (isInvalidGrant(error)) return lost('invalid_grant');
-      logger.warn('mcp token refresh', {
+      if (isInvalidGrant(error))
+        return this.endOrCurrent(server, account, 'refresh_refused');
+      this.logger.warn('mcp token refresh', {
         ...fields,
         outcome: 'failed',
         reason: transportFailureReason(error),
@@ -940,14 +1152,15 @@ export class McpAccounts {
       });
       throw error;
     }
-    if (!(await mcpAccountRows.updateTokens(server, ownerId, tokens)))
-      return lost('disconnected_meanwhile');
-    logger.info('mcp token refresh', {
+    const stored = await this.mcpAccountRows.update(account, tokens);
+    this.logger.info('mcp token refresh', {
       ...fields,
-      outcome: 'refreshed',
+      outcome: stored ? 'refreshed' : 'changed_meanwhile',
       expiresIn: expiresIn(tokens.expiresAt),
       durationMs: durationMs(),
     });
-    return tokens.accessToken;
+    return stored
+      ? { ...account, ...tokens }
+      : this.liveAccount(server.name, stale.ownerId);
   }
 }

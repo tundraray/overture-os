@@ -2,7 +2,7 @@ import type { CodeRunner, RequestAnswer } from '@overture-os/code-runner';
 import type { Logger } from '@overture-os/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentsConfig } from '../config';
-import type { McpApps } from '../mcp/mcp-apps';
+import type { McpApps, McpAppToolAnswer } from '../mcp/mcp-apps';
 import { AppFunctions } from './app-functions';
 import type { AppStore } from './app-store';
 
@@ -70,7 +70,7 @@ describe('AppFunctions', () => {
       );
       const functions = new AppFunctions(
         readThenWrite(),
-        { codeRun: { timeoutMs: 1000, memoryMb: 64 } } as AgentsConfig,
+        { codeRun: { memoryMb: 64 } } as AgentsConfig,
         { list, create } as unknown as AppStore,
         {} as McpApps,
         () => Promise.resolve(),
@@ -94,42 +94,93 @@ describe('AppFunctions', () => {
     },
   );
 
-  // A function reads an MCP answer as a script does, and a trial names a tool that failed under the function even when
-  // the function caught it. Catches the raw MCP envelope reaching a function, and a tool's failure read as an error of
-  // the function's code, which sends an agent to edit code that is right.
-  it('a trial gives the parsed answer and names the tool that failed', async () => {
-    const answers = [
+  // Catches: a function of an open app that gets the catalogue of its viewer's tools.
+  it.each(['run', 'trial'] as const)(
+    'a search of tools is refused in a %s',
+    async (mode) => {
+      const runner: CodeRunner = {
+        run: async (request) => {
+          const answer = await request.onRequest(
+            { op: 'search', id: 1, query: 'issues' },
+            new AbortController().signal,
+          );
+          return {
+            status: 'returned',
+            value: JSON.stringify(answer.kind),
+            output: '',
+          };
+        },
+      };
+      const functions = new AppFunctions(
+        runner,
+        { codeRun: { memoryMb: 64 } } as AgentsConfig,
+        {} as AppStore,
+        {} as McpApps,
+        () => Promise.resolve(),
+        silentLogger(),
+      );
+      const run = {
+        scope: { appId: 'app-1', viewerId: 'user-1' },
+        fn: { name: 'find', description: 'Finds tools', code: '' },
+        input: {},
+        signal: new AbortController().signal,
+      };
+
+      const answer =
+        mode === 'run'
+          ? await functions.run(run)
+          : (await functions.trial(run)).answer;
+
+      expect(answer).toEqual({ kind: 'value', value: 'error' });
+    },
+  );
+
+  // A trial names each MCP call that gave no data even when the function caught it, and the one the run did not wait
+  // for. Catches the raw MCP envelope reaching a function, a server's error or a refusal lost behind a returned value,
+  // and a slow server read as a slow function.
+  it('a trial names the failed tools, the unanswered one and a rejected write', async () => {
+    const answers: (McpAppToolAnswer | Promise<never>)[] = [
       {
         kind: 'result',
         result: {
           content: [{ type: 'text', text: '{"data":{"issues":[1]}}' }],
         },
       },
+      {
+        kind: 'result',
+        result: {
+          content: [{ type: 'text', text: 'Unknown field sprnt' }],
+          isError: true,
+        },
+      },
+      { kind: 'refused', reason: 'not_read_only' },
       { kind: 'failed', reason: 'transport_failure' },
+      new Promise<never>(() => {}),
     ];
+    const read: RequestAnswer[] = [];
     const runner: CodeRunner = {
       run: async (request) => {
-        const signal = new AbortController().signal;
-        const call = () =>
-          request.onRequest(
-            { op: 'call', id: 1, name: 'mcp__jira__search', args: {} },
-            signal,
-          );
-        const first = await call();
-        const second = await call();
+        const call = (name: string, signal: AbortSignal) =>
+          request.onRequest({ op: 'call', id: 1, name, args: {} }, signal);
+        const open = new AbortController().signal;
+        for (let i = 0; i < 4; i += 1)
+          read.push(await call('mcp__jira__search', open));
+        await call('store_create', open);
+        const stopped = new AbortController();
+        void call('mcp__logs__search', stopped.signal);
+        stopped.abort();
         return {
-          status: 'returned',
-          value: JSON.stringify([
-            first.kind === 'value' ? first.value : null,
-            second.kind,
-          ]),
+          status: 'failed',
+          reason: 'timeout',
+          text: null,
+          line: null,
           output: '',
         };
       },
     };
     const functions = new AppFunctions(
       runner,
-      { codeRun: { timeoutMs: 1000, memoryMb: 64 } } as AgentsConfig,
+      { codeRun: { memoryMb: 64 } } as AgentsConfig,
       {} as AppStore,
       {
         callTool: vi.fn(() => Promise.resolve(answers.shift())),
@@ -145,11 +196,28 @@ describe('AppFunctions', () => {
       signal: new AbortController().signal,
     });
 
+    expect(read.slice(0, 2)).toEqual([
+      { kind: 'value', value: { data: { issues: [1] } } },
+      { kind: 'value', value: 'Unknown field sprnt' },
+    ]);
     expect(trial).toEqual({
-      answer: { kind: 'value', value: [{ data: { issues: [1] } }, 'error'] },
+      answer: {
+        kind: 'failed',
+        reason: 'timeout',
+        text: null,
+        timeoutSeconds: 30,
+      },
       toolFailures: [
-        { tool: 'mcp__jira__search', reason: 'transport_failure' },
+        {
+          tool: 'mcp__jira__search',
+          reason: 'tool_error',
+          text: 'Unknown field sprnt',
+        },
+        { tool: 'mcp__jira__search', reason: 'not_read_only', text: null },
+        { tool: 'mcp__jira__search', reason: 'transport_failure', text: null },
       ],
+      unansweredTool: 'mcp__logs__search',
+      writeRejected: true,
     });
   });
 });

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
+import { InfoIcon } from 'lucide-react';
 import {
   Renderer,
   type OpenUIError,
@@ -22,11 +23,13 @@ import { AppConsentScreen } from './app-consent-screen';
 import { appComponentLibrary } from './app-library';
 import type { AppRecord } from './app-read';
 import { AppSendCard } from './app-send-card';
+import { FixNotDrawnButton } from './app-fix';
 import { appCallClient } from './apps-api';
 import {
   AppScreenContext,
   type ChatMessage,
   type ToChat,
+  type ToField,
 } from './app-screen-context';
 import { createCallLog } from './call-log';
 import { createSendGate } from './send-gate';
@@ -55,11 +58,13 @@ export function AppView({
   record,
   onUnavailable,
   toChat,
+  toField,
 }: {
   record: AppRecord;
   onUnavailable: () => void;
   /** Sends a text to the host's conversation; null — none to send to. The screen asks first for a colleague's app. */
   toChat: ToChat | null;
+  toField: ToField;
 }) {
   const { announcer } = useShellServices();
   const [gate, dispatch] = useReducer(consentGate, record, openedGate);
@@ -82,6 +87,7 @@ export function AppView({
           onUnavailable={onUnavailable}
           onConsentRequired={() => dispatch('required')}
           toChat={toChat}
+          toField={toField}
         />
       ) : (
         <AppConsentScreen record={record} onGiven={given} />
@@ -94,7 +100,8 @@ export function AppView({
  * The app's body: the program drawn by the web's component set, its Query and Mutation calls sent to the app's
  * routes. The program's text is drawn only through the set's components, as text. Each block shows its own state; a
  * call answered that the app is gone calls `onUnavailable`, and the host reads the app again; one answered that the
- * viewer has not consented calls `onConsentRequired`. The owner sees how many statements could not be drawn. A
+ * viewer has not consented calls `onConsentRequired`. The owner sees how many statements could not be drawn,
+ * with «Fix in chat». A
  * button's message to the conversation goes through the send card first in a colleague's app.
  */
 function AppBody({
@@ -102,25 +109,19 @@ function AppBody({
   onUnavailable,
   onConsentRequired,
   toChat,
+  toField,
 }: {
   record: AppRecord;
   onUnavailable: () => void;
   onConsentRequired: () => void;
   toChat: ToChat | null;
+  toField: ToField;
 }) {
   const t = useTranslations('apps');
-  const { id: appId, content, mine } = record;
+  const { id: appId, name, content, mine } = record;
   const [log] = useState(createCallLog);
   const [sendGate] = useState(() => createSendGate({ mine }));
-  const client = useMemo(
-    () =>
-      appCallClient({
-        appId,
-        functionNames: content.functions.map((fn) => fn.name),
-        log,
-      }),
-    [appId, content.functions, log],
-  );
+  const client = useMemo(() => appCallClient({ appId, log }), [appId, log]);
   const [program, setProgram] = useState<ParseResult | null>(null);
   const [dropped, setDropped] = useState<string[]>([]);
   const unavailable = useStore(log, (state) => state.unavailable);
@@ -147,9 +148,10 @@ function AppBody({
         toChat === null
           ? null
           : (message: ChatMessage) => sendGate.getState().send(message, toChat),
+      fix: mine ? { appName: name, toField } : null,
       cardWaiting: pending !== null,
     }),
-    [client, log, program, toChat, sendGate, pending],
+    [client, log, program, toChat, sendGate, mine, name, toField, pending],
   );
   return (
     <AppScreenContext.Provider value={screen}>
@@ -173,9 +175,15 @@ function AppBody({
         <AppContentSlot />
       </Renderer.Root>
       {mine && dropped.length > 0 && (
-        <p className="text-muted-foreground text-caption mt-3 break-words">
-          {t('notDrawn', { count: dropped.length })}
-        </p>
+        <div className="mt-4 flex flex-col items-start gap-2">
+          <p className="text-muted-foreground text-caption flex items-start gap-2">
+            <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">
+              {t('notDrawn', { count: dropped.length })}
+            </span>
+          </p>
+          <FixNotDrawnButton names={dropped} />
+        </div>
       )}
       {pending !== null && toChat !== null && (
         // Over the blocks at the bottom edge of the app's area, without moving them.

@@ -173,9 +173,7 @@ describe('parseImportFile accepts only a file the import can write', () => {
       text: exportText([
         task,
         answer,
-        record(3, 'run_attempt', { attempt: 1 }),
-        record(4, 'run_attempt', { attempt: 2 }),
-        record(5, 'tool_sent', { startedAt: AT }),
+        record(3, 'tool_sent', { startedAt: AT }),
       ]),
       valid: true,
     },

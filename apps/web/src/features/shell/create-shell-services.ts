@@ -50,6 +50,7 @@ import {
   type OpenEventSource,
 } from '@/lib/live/live-store';
 import { logger } from '@/lib/logger';
+import { noteThreadMessageAccepted } from '@/lib/shell/message-accepted';
 import {
   createNotificationsStore,
   type NotificationsStore,
@@ -203,11 +204,8 @@ function createThreadFeeds({
         status,
         announcer: feedAnnouncer(remoteId, { announcer, panel }),
         logger,
-        // An accepted message starts an agent's work: the moment the offer LF-03 may appear (live-feed KD-5).
-        onActivity: () => {
-          status.getState().bumpActivity(itemId, Date.now());
-          notifications.noteMessageAccepted();
-        },
+        onActivity: () =>
+          noteThreadMessageAccepted({ status, notifications }, itemId),
       });
       const unsubscribers = [
         // The root agent's id is the conversation's, so `agentId` keeps the records of its own answer alone.
@@ -395,7 +393,7 @@ export function createShellServices({
     composerSeed: createComposerSeed({ currentUser, logger }),
     createdHandoff: createHandoff(),
     agentFocus: createHandoff(),
-    mcpConnections: createMcpConnectionsStore(),
+    mcpConnections: createMcpConnectionsStore({ live, logger }),
     spend: createSpendStore({ api: apiClient, logger }),
     feedModels: createFeedModelsRead(),
     leaveGuard,

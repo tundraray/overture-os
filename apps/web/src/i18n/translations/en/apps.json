@@ -11,7 +11,13 @@
   "share": "Share",
   "refineTemplate": "Change the app “{name}”: ",
   "pageLoading": "Loading app…",
+  "rollbackBody": "The app opens in version {version} for you and everyone you shared it with. Its records, name, description and sharing stay.",
   "notDrawn": "{count, plural, one {# block not shown: the program has an error. Ask the chat to fix the app.} other {# blocks not shown: the program has an error. Ask the chat to fix the app.}}",
+  "fix": {
+    "button": "Fix in chat",
+    "failure": "Fix the app “{name}”.\n\nPlace: program statement {statement}, call {call}.\nError:\n{error}",
+    "notDrawn": "Fix the app “{name}”.\n\nBlocks not shown: {names}."
+  },
   "block": {
     "noData": "No data",
     "noAccess": "No access to tool “{tool}”",
@@ -43,6 +49,7 @@
     "deleteTitle": "Delete the record?",
     "deleteBody": "It disappears for everyone who opens the app.",
     "notSaved": "Not saved: {reason}",
+    "notDone": "Not done: {reason}",
     "saved": "Saved",
     "deleted": "Deleted",
     "toChatDescription": "Sends a message to the conversation",
@@ -55,7 +62,7 @@
     "fixing": "Fixing errors…",
     "saved": "App · version {version}",
     "changed": "Changed · version {version}",
-    "changeNotSaved": "Change not saved: the program still has errors · version {version} is open",
+    "changeNotSaved": "Change not saved: the app still has errors · version {version} is open",
     "changeStopped": "Change stopped · version {version} is open",
     "notBuilt": "App not built: the program still has errors",
     "buildStopped": "Build stopped",

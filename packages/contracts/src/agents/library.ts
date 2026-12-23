@@ -978,7 +978,7 @@ export const CopyRecordBodySchema = z.object({
 });
 export type CopyRecordBody = z.infer<typeof CopyRecordBodySchema>;
 
-/** Body of POST /api/library/:id/rollback: the number of the active version the lead saw. */
+/** Body of POST /api/library/:id/rollback: the active version the plugin's lead or the app's owner saw. */
 export const RollbackRecordBodySchema = z.object({ version: VersionSchema });
 export type RollbackRecordBody = z.infer<typeof RollbackRecordBodySchema>;
 
@@ -1227,6 +1227,40 @@ export function isStartable<T extends { readonly kind: RecordKind }>(
   record: T,
 ): record is Extract<T, { kind: StartableKind }> {
   return isStartableKind(record.kind);
+}
+
+/**
+ * One holder of a model and servers: the agent or the deep agent itself (`subagent` `null`), or a
+ * subagent. A `null` model is the default chat model, resolved at the start.
+ */
+export interface ContentPart {
+  readonly subagent: string | null;
+  /** Where the part lives in the content: `''` for the record itself, `subagents.N` for a subagent. */
+  readonly path: string;
+  readonly servers: readonly string[];
+  readonly model: string | null;
+}
+
+/**
+ * Every model of the content with its servers: an agent's one, a deep agent's own and its subagents'; a skill
+ * and a plugin have none.
+ */
+export function contentParts(
+  body: RecordBody | CreateLibraryBody,
+): ContentPart[] {
+  if (!isStartable(body)) return [];
+  const { servers, model } = body.content;
+  const own: ContentPart = { subagent: null, path: '', servers, model };
+  if (body.kind === 'agent') return [own];
+  return [
+    own,
+    ...body.content.subagents.map((subagent, index) => ({
+      subagent: subagent.name,
+      path: `subagents.${index}`,
+      servers: subagent.servers,
+      model: subagent.model,
+    })),
+  ];
 }
 
 /**

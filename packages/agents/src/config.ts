@@ -1,11 +1,11 @@
 import type { RunBudgets } from '@overture-os/code-runner';
 import { z } from 'zod';
 
-/** The limit of a `run_code` result, bytes (AC-07.3): the executor's protocol, not a setting. */
-const CODE_RUN_RESULT_MAX_BYTES = 16_384;
-
 const KIB = 1024;
 const MIB = 1024 * KIB;
+
+/** The limit of a `run_code` result, bytes of its JSON: the executor's protocol, not a setting. */
+export const CODE_RUN_RESULT_MAX_BYTES = 1 * MIB;
 
 /** The protocol's byte budgets of a `run_code` run: the executor's protocol, not settings. */
 const CODE_RUN_BUDGETS: RunBudgets = {
@@ -33,10 +33,10 @@ const AgentsEnvSchema = z.object({
   AGENT_MAX_DEPTH: positiveInteger(4),
   MCP_CALL_TIMEOUT_MS: positiveInteger(60_000),
   // design-code-execution.md, Runtime settings.
-  CODE_RUN_TIMEOUT_MS: positiveInteger(30_000),
+  CODE_RUN_TIMEOUT_MS: positiveInteger(600_000),
   CODE_RUN_MEMORY_MB: positiveInteger(512),
-  CODE_RUN_MAX_TOOL_CALLS: positiveInteger(50),
-  CODE_RUN_MAX_CONCURRENT: positiveInteger(4),
+  CODE_RUN_MAX_TOOL_CALLS: positiveInteger(200),
+  CODE_RUN_MAX_CONCURRENT: positiveInteger(16),
   CODE_RUN_MAX_CONCURRENT_PER_USER: positiveInteger(4),
   // Development is anything but `production`, unset included (plan Notes 10).
   NODE_ENV: z.preprocess(unsetWhenEmpty, z.string().optional()),

@@ -19,6 +19,7 @@ import type {
   SkillRead,
 } from '../session/history-entries';
 import type { RunStart } from '../start/run-definition';
+import type { ScriptTaskInput } from '../session/task-tree';
 import type { ConnectableServer, SessionTool } from './tool-registry';
 
 /**
@@ -183,6 +184,15 @@ export type ToolRunResult =
       readonly text?: string;
     };
 
+/**
+ * A code run that outlived its call and is in `BackgroundRuns` already: the step's commit starts the script's task and
+ * closes the call with its id.
+ */
+export interface BackgroundExecution {
+  readonly kind: 'background';
+  readonly task: ScriptTaskInput;
+}
+
 /** Input of a tool executed inside the commit transaction of the step: no external calls. */
 export interface InCommitToolInput<Args, Prepared = unknown> {
   readonly callId: string;
@@ -206,6 +216,8 @@ export interface OutsideToolInput<Args> {
   readonly logger: Logger;
   /** The step's `guard`: the tool writes its rows only from the current attempt (code-execution KD-6). */
   readonly guard: StepContext['guard'];
+  /** The caller needs the result in this call: a code run is waited for and never goes to the background. */
+  readonly toEnd: boolean;
   /** `content` of the resolved request when the call runs on confirmation; absent otherwise (KD-10). */
   readonly confirmed?: unknown;
   /**
@@ -320,7 +332,9 @@ export interface InCommitAgentTool<
 /** Runs outside a transaction. */
 export interface OutsideAgentTool<Args> extends AgentToolBase<Args> {
   readonly mode: 'outside';
-  execute(input: OutsideToolInput<Args>): Promise<ToolRunResult>;
+  execute(
+    input: OutsideToolInput<Args>,
+  ): Promise<ToolRunResult | BackgroundExecution>;
 }
 
 /**

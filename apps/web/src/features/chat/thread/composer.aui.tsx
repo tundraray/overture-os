@@ -31,6 +31,7 @@ import { COMPOSER_SEND_BUTTON } from './composer-classes';
 import {
   NO_FILES,
   lastOwnText,
+  useAppendedText,
   useSavedField,
   useSeedText,
   useSendFailure,
@@ -101,6 +102,7 @@ export const Composer: FC<{
   // Before the seed text: a template text still waiting decides that the saved one is not taken.
   useSavedField(savedTarget);
   useSeedText(textTarget);
+  useAppendedText(savedTarget);
   const trackerTask = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
     false,

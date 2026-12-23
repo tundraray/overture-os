@@ -8,8 +8,9 @@ import type { NewHistoryEntry } from '../../session/history';
 import type { StateSection } from '../../session/history-entries';
 import {
   type AgentSnapshot,
-  agentsSnapshot,
+  startedWork,
 } from '../../tools/agents/agent-control-tools';
+import type { RunningScript } from '../../session/task-tree';
 import { taskLine } from '../../tools/task-list/task-list-rules';
 import type { BaseAgent } from '../base-agent';
 import { agentOwner } from '../agent-state';
@@ -22,6 +23,8 @@ export interface CurrentState {
   readonly files: readonly ThreadFile[];
   /** The agent's descendants, the snapshot of `list_agents`. */
   readonly agents: readonly AgentSnapshot[];
+  /** The agent's own scripts that run in the background. */
+  readonly scripts: readonly RunningScript[];
 }
 
 /**
@@ -52,7 +55,7 @@ export function listSection({
       ];
 }
 
-/** The sections of the task list, the files and the descendants with their status; none for an empty list. */
+/** The sections of the task list, the files, the descendants and the running scripts; none for an empty list. */
 export function listSections(state: CurrentState): StateSection[] {
   return [
     ...listSection({
@@ -80,12 +83,22 @@ export function listSections(state: CurrentState): StateSection[] {
           `- ${agent.agentId} "${agent.name}", ${agent.model}, ${agent.status}: ${agent.description}`,
       ),
     }),
+    ...listSection({
+      key: 'scripts',
+      source: 'your scripts',
+      author: MODEL_AUTHOR,
+      heading:
+        'Your scripts that run in the background; their outcomes will come as messages:',
+      lines: state.scripts.map(
+        (script) => `- ${script.scriptId} ${JSON.stringify(script.title)}`,
+      ),
+    }),
   ];
 }
 
 /**
  * The lists of the agent's state, read now from their sources: the session's task list, the agent's files with those
- * of the messages this step delivers, and the snapshot of `list_agents` (context-compaction KD-6).
+ * of the messages this step delivers, the descendants and the running scripts.
  */
 export async function readLists(
   agent: Pick<BaseAgent, 'promptBlocks' | 'files' | 'tasks' | 'sessions'>,
@@ -94,14 +107,14 @@ export async function readLists(
   delivered: readonly NewHistoryEntry[],
 ): Promise<CurrentState> {
   const ownerId = agentOwner(ctx);
-  const [tasks, files, agents] = await Promise.all([
+  const [tasks, files, { agents, scripts }] = await Promise.all([
     agent.promptBlocks.taskList(ctx.taskId),
     agent.files.listOfAgent(ctx.taskId, ctx.rootId, ownerId, delivered),
-    agentsSnapshot(agent, {
+    startedWork(agent, {
       rootId: ctx.rootId,
       ownerId,
       agentId: ctx.taskId,
     }),
   ]);
-  return { tasks, files, agents };
+  return { tasks, files, agents, scripts };
 }

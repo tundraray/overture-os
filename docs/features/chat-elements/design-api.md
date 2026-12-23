@@ -22,7 +22,7 @@
 
 Ход в истории агента — записи после конца его прошлого хода. Конец хода — ответ модели без вызовов инструментов или событие `interrupted`, `stopped` или `failed`, смотря что позже: прерывание до первого текста и сбой ответа не пишут. Эти записи лежат в самой истории, поэтому отдельного счётчика ходов не нужно.
 
-Правило конца хода — одна чистая функция `endsTurn` в `@overture-os/contracts` рядом с `HistoryEntrySchema` ([pure-decision.md](../../code-system/patterns/pure-decision.md); вход и выход — в [Contract Definitions](#contract-definitions)). Её зовут шаг инструментов и лента экрана (`toFeed`, [design-web.md](./design-web.md), KD-1), и своей копии правила нет ни у одной стороны. Копия в шаге разошлась бы с экраном при первой правке, и метки повели бы не к тем источникам. Шаг находит в видимой истории, которую он уже прочитал, последнюю запись, для которой `endsTurn` истинна; вызовы ответов после неё — вызовы текущего хода.
+Правило конца хода — одна чистая функция `endsTurn` в `@overture-os/contracts` рядом с `HistoryEntrySchema` ([pure-decision.md](../../code-system/patterns/pure-decision.md); вход и выход — в [Contract Definitions](#contract-definitions)). Её зовут шаг инструментов и лента экрана (`settledFeed`, [design-web.md](./design-web.md), KD-1), и своей копии правила нет ни у одной стороны. Копия в шаге разошлась бы с экраном при первой правке, и метки повели бы не к тем источникам. Шаг находит в видимой истории, которую он уже прочитал, последнюю запись, для которой `endsTurn` истинна; вызовы ответов после неё — вызовы текущего хода.
 
 Первый номер вызова в шаге равен числу источников у закрытых вызовов текущего хода (`state.calls` — свёрнутые вызовы видимой истории) плюс один. Дальше цикл шага прибавляет источники каждого вызова в порядке вызовов, сразу после того как вызов исполнен. Так же считает прошлые вызовы правило повтора ([agent-harness design-core.md](../agent-harness/design-core.md), KD-5), и это второе применение способа записано паттерном [folded-call-count.md](../../code-system/patterns/folded-call-count.md).
 
@@ -92,7 +92,7 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | Нумерация источников в шаге инструментов | [folded-call-count.md](../../code-system/patterns/folded-call-count.md) — новый паттерн, KD-2 | new | второй счёт по свёрнутым вызовам после правила повтора; поле в таблице не нужно, число выводится из прочитанной истории |
-| Правило конца хода `endsTurn` в `contracts` | [pure-decision.md](../../code-system/patterns/pure-decision.md), KD-2 | new | правило нужно шагу инструментов и `toFeed` части `web`; в коде его нет: шаг до фичи не делил историю на ходы, а `OPENS_TURN` веба ищет начало карточек проверки, а не конец хода |
+| Правило конца хода `endsTurn` в `contracts` | [pure-decision.md](../../code-system/patterns/pure-decision.md), KD-2 | new | правило нужно шагу инструментов и `settledFeed` части `web` |
 | Имена инструментов списка задач | — | extended | константы переезжают из `packages/agents` в `contracts`, как `MANAGE_TASK_TOOL`; по ним карточка плана части `web` находит вызовы (design-web.md, KD-2) |
 | Картинки в файлы в закрытии вызова | [outside-result-in-commit.md](../../code-system/patterns/outside-result-in-commit.md) — новый паттерн, KD-3 | new | второй итог внешнего вызова после `stored`; пробовали запись при вызове — она оставляет файлы без ссылок |
 | Запись картинки агентом в `ConversationFiles` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | операция записи байтов от агента с пределом; `save` пишет только текст, а `upload` не проверяет предел и не знает агента |
@@ -676,7 +676,7 @@ sequenceDiagram
 
 - Вход — одна запись истории агента: и форма хранения из `agents`, и форма экрана `HistoryEntry` из `contracts`. Функция читает только `kind`, `content.toolCalls` у `model_answer` и `content.event` у `event`; тип входа — узкая форма из этих полей, поэтому обе формы проходят без отображения.
 - Выход — `true` для `model_answer` с пустым `toolCalls` и для `event` с событием `interrupted`, `stopped` или `failed`; `false` для любой другой записи. Функция чистая и отказов не даёт.
-- Зовут: шаг инструментов (`runToolStep`, KD-2) и лента экрана (`toFeed`, design-web.md, KD-1).
+- Зовут: шаг инструментов (`runToolStep`, KD-2) и лента экрана (`settledFeed`, design-web.md, KD-1).
 
 **Имена инструментов списка задач**
 
@@ -733,3 +733,4 @@ sequenceDiagram
 | 1.2 | 2026-12-12 | Картинки ответа MCP ограничены только пределом `file_settings.maxFileMb`, как у `save_file`; строка о несохранённой картинке задана; число картинок не ограничено (решение владельца) |
 | 1.3 | 2026-12-13 | По chat-aui-model: история сабагента читает его страница (Contract Definitions) |
 | 1.4 | 2026-12-13 | Окно модели следующего хода экран берёт из `AccessService.findModel` |
+| 1.5 | 2026-12-23 | По коду: `endsTurn` на экране зовёт `settledFeed` (KD-2, Building-block Inventory, Contract Definitions) |

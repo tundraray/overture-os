@@ -121,7 +121,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     return token;
   };
   const storedToken = async (ownerId: string): Promise<string | null> => {
-    const { rows } = await database.pool.query<{ access_token: string }>(
+    const { rows } = await database.pool.query<{ access_token: string | null }>(
       'SELECT access_token FROM app.mcp_accounts WHERE server = $1 AND owner_id = $2',
       [TRACKER, ownerId],
     );
@@ -262,7 +262,14 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       expect((await saveToken(boris.session, borisToken)).status).toBe(204);
       // Then: Anna's list says connected, with no value
       expect(await connections(anna.session)).toEqual([
-        { server: TRACKER, url, mode: 'token', status: 'connected' },
+        {
+          server: TRACKER,
+          url,
+          mode: 'token',
+          status: 'connected',
+          expiresAt: null,
+          schedules: [],
+        },
       ]);
 
       // When: both agents call the tracker; Then: each call carries its owner's token
@@ -434,14 +441,47 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
         ),
       ).toEqual(['success']);
 
-      // When: the server rejects her token on the next call
+      // When: the server rejects her token on the next call, and she answers its connection card «Not now»
       await harness.fixture.control.revokePersonalToken('vera');
-      const rejected = await searchOnce(vera, 'PT-E3 rejected');
+      replies.on('PT-E3 rejected', { text: DONE }, [
+        { calls: [{ tool: SEARCH, args: { status: 'open' } }] },
+      ]);
+      const rejectedThread = await startChat(vera, 'PT-E3 rejected');
+      const asked = await viewWhen(
+        vera,
+        rejectedThread,
+        (view) => openConnectCard(view) !== undefined,
+        'the connection card of the rejected call',
+      );
+      const callCard = openConnectCard(asked);
+      if (callCard === undefined) throw new Error('no connection card');
       expect(
-        toolResultsOf(rejected, 'search_tickets').map(
-          (result) => result.outcome,
-        ),
-      ).toEqual(['auth_required']);
+        (
+          await call(
+            vera.session,
+            'post',
+            `/decisions/${callCard.decisionId}`,
+            { approve: false },
+          )
+        ).status,
+      ).toBe(200);
+      const rejected = await viewWhen(
+        vera,
+        rejectedThread,
+        answered,
+        'the end of the rejected call',
+      );
+      expect(
+        toolResultsOf(rejected, 'search_tickets').map((result) => [
+          result.outcome,
+          result.text,
+        ]),
+      ).toEqual([
+        [
+          'auth_required',
+          expect.stringContaining('The user refused to sign in.'),
+        ],
+      ]);
       expect(await storedToken(vera.session.id)).toBeNull();
 
       // When: she saves a new token from the list, and a save fails its schema check

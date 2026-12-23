@@ -75,7 +75,6 @@ const SERVICE_KINDS = [
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
-  'run_attempt',
   'platform_message',
 ];
 
@@ -600,11 +599,11 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         await harness.pool.query(
           `INSERT INTO app.messages (conversation_id, seq, kind, content, call_id)
            SELECT $1, (SELECT max(seq) FROM app.messages WHERE conversation_id = $1) + g,
-                  CASE WHEN g % 2 = 0 THEN 'user_message' ELSE 'run_attempt' END,
+                  CASE WHEN g % 2 = 0 THEN 'user_message' ELSE 'tool_sent' END,
                   CASE WHEN g % 2 = 0
                        THEN jsonb_build_object('text', 'seeded ' || g, 'tools', '[]'::jsonb, 'schedule', NULL,
                                           'sentAt', '2026-01-01T00:00:00.000Z', 'files', '[]'::jsonb, 'mentions', '[]'::jsonb)
-                       ELSE jsonb_build_object('callId', 'seed-' || g, 'attempt', 1) END,
+                       ELSE jsonb_build_object('callId', 'seed-' || g, 'startedAt', '2026-01-01T00:00:00.000Z') END,
                   CASE WHEN g % 2 = 0 THEN NULL ELSE 'seed-' || g END
              FROM generate_series(1, $2::int) g`,
           [conversationId, (total - real.length) * 2],
