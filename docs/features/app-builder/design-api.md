@@ -243,8 +243,8 @@ config:
   flowchart:
     curve: step
   themeCSS: |
-    @keyframes lit_c3build{0%,18%{stroke:#991b1b;stroke-width:6px}20%,100%{stroke:#f4a5a5;stroke-width:2px}}
-    @keyframes litr_c3build{0%,18%{stroke:#1d4ed8;stroke-width:6px}20%,100%{stroke:#9ec1f7;stroke-width:2px}}
+    @keyframes lit_c3build{0%,15%{stroke:#991b1b;stroke-width:6px}16.67%,100%{stroke:#f4a5a5;stroke-width:2px}}
+    @keyframes litr_c3build{0%,15%{stroke:#1d4ed8;stroke-width:6px}16.67%,100%{stroke:#9ec1f7;stroke-width:2px}}
 ---
 flowchart TB
     entry(["▶ Аня просит дашборд"])
@@ -253,7 +253,10 @@ flowchart TB
         load["load_tools<br/>каталог отложенных"]
         build["2 · create_app, edit_app<br/>инструменты сборки"]
         check["3 · проверка программы<br/>lang-core"]
-        save["4 · LibrarySave<br/>версия записи"]
+        trial["4 · пробный запуск<br/>вызовы программы"]
+        fns["AppFunctions<br/>проба функции"]
+        mcpApps["McpApps<br/>права владельца"]
+        save["5 · LibrarySave<br/>версия записи"]
         delta["DeltaPublisher<br/>части tool_args"]
     end
     spec["набор компонентов<br/>contracts"]
@@ -261,9 +264,13 @@ flowchart TB
     entry --> chat
     chat e1@-->|"вызов"| build
     build e2@-->|"программа"| check
-    check e3@-->|"верная программа"| save
-    save e4@-->|"запись и версия"| pg
-    build e5@-->|"итог или ошибки"| chat
+    check e3@-->|"верная программа"| trial
+    trial e4@-->|"можно сохранить"| save
+    save e5@-->|"запись и версия"| pg
+    build e6@-->|"итог или ошибки"| chat
+    trial -->|"функция"| fns
+    trial -->|"прямой запрос MCP"| mcpApps
+    fns -->|"callTool"| mcpApps
     chat -.->|"загрузка"| load
     chat -->|"поток аргументов"| delta
     spec --> check
@@ -272,19 +279,21 @@ flowchart TB
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
-    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 6s linear 0s infinite
-    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 6s linear 1.2s infinite
-    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 6s linear 2.4s infinite
-    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 6s linear 3.6s infinite
-    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3build 6s linear 4.8s infinite
+    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 7.2s linear 0s infinite
+    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 7.2s linear 1.2s infinite
+    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 7.2s linear 2.4s infinite
+    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 7.2s linear 3.6s infinite
+    classDef w5 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3build 7.2s linear 4.8s infinite
+    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3build 7.2s linear 6s infinite
     class entry entry
-    class chat,load,save,delta,pg changed
-    class build,check,spec new
+    class chat,load,save,delta,pg,mcpApps changed
+    class build,check,trial,fns,spec new
     class e1 w1
     class e2 w2
     class e3 w3
     class e4 w4
-    class e5 r1
+    class e5 w5
+    class e6 r1
 ```
 
 `ChatAgent` называет `create_app` и `edit_app` в объявлении; модуль приложений `apps/api` регистрирует их отложенными, и схемы доходят до модели после `load_tools` (KD-2). Инструменты работают в коммите шага (`in_commit`), как инструменты записей чата: `LibrarySave` пишет запись, версию и аудит `library_*` в точке сохранения внутри транзакции коммита. Пробный запуск вызовов программы идёт раньше, в подготовке вызова (KD-9, Flow 5).
@@ -658,7 +667,7 @@ flowchart TB
 - **`create_app`** — создаёт приложение Ани: аргументы `name`, `description` (обязательное непустое, DC-4), `program` и `functions`. Успех возвращает в `tool_result.app` id и версию, в том числе когда пробный запуск нашёл ошибку (AC-16.8). Отказы: `invalid_arguments` со списком ошибок программы; `name_taken`, если у Ани уже есть запись с этим именем.
 - **`edit_app`** — меняет приложение по `appId`: аргументы `patch` (только изменённые строки программы), `functions` (новые или заменяемые по имени), `removeFunctions` (имена), необязательные `name` и `description`. Успех — `tool_result.app` с новой версией. Отказы: `record_unavailable` для приложения, которого сотрудник не видит, и для id записи другого вида; `read_only` для не владельца — по правилу личной записи (`isPersonalOf`), раньше проверки программы и пробного запуска; `name_taken` для занятого имени, в том числе системного (`system_name`); `version_conflict`, если приложение изменилось, пока модель правила его; `invalid_arguments` для ошибок программы и для ошибки приложения в пробном запуске.
 
-**Пробный запуск в ответе модели.** Успех обоих инструментов и отказ `edit_app` несут строку на каждый пробный вызов: имя строки программы, имя функции или инструмента и итог — форму значения или причину. Текст ошибки сервера или скрипта обрезан до того же предела, что и форма значения. После строк идёт по одному указанию на каждый встретившийся класс:
+**Пробный запуск в ответе модели.** Успех обоих инструментов и отказ `edit_app` несут строку на каждый пробный вызов: имя строки программы, имя функции или инструмента и итог — форму значения или причину. Текст ошибки сервера или скрипта обрезан до того же предела, что и форма значения. Когда вызов упал с ошибкой приложения, а начальные значения переменных оставили его аргумент пустым (`null`, `""` или пустой список), причина называет этот аргумент и переменную, если аргумент — она сама. После строк идёт по одному указанию на каждый встретившийся класс:
 
 - ошибка приложения — исправить названные вызовы. В отказе `edit_app` сказано ещё, что правка не сохранена, какая версия открыта и что правку надо прислать целиком, а не только исправление; после `create_app` — исправить через `edit_app`;
 - внешняя причина — приложение ради этого вызова не менять, а сотруднику назвать вызов и причину. При `no_access` — сверить имя инструмента: оно может быть неверным, или у сотрудника нет права;
@@ -780,3 +789,4 @@ erDiagram
 | 1.4 | 2026-12-13 | Согласие смотрящего на чужое приложение по версии (PRD FR-13): KD-8, таблица `app_consents`, маршруты `/consent`, код `APP_CONSENT_REQUIRED`, причина аудита `no_consent`, Flow 4 |
 | 1.5 | 2026-12-21 | Функции и инструменты MCP вызываются `POST` с телом `{ args }`; `edit_app` проверяет владельца до пробного запуска функций |
 | 1.6 | 2026-12-23 | Правка с ошибкой приложения в пробном запуске отклоняется, прямые запросы к MCP пробуются вместе с функциями (PRD FR-16, KD-9, Flow 5); возврат личного приложения к предыдущей версии маршрутом отката плагина (PRD FR-17, KD-10) |
+| 1.7 | 2026-12-23 | Пробный запуск и его вызовы на диаграмме C3 сборки приложения; причина для модели называет пустой аргумент и переменную |
