@@ -7,7 +7,6 @@ import {
 } from '@overture-os/contracts';
 import {
   CodeCallsRepository,
-  ConversationsRepository,
   MessagesRepository,
   ToolResultsRepository,
   type Database,
@@ -195,7 +194,6 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
     new CallRecords(
       new History(new MessagesRepository(DB)),
       new CodeCallsRepository(DB),
-      new ConversationsRepository(DB),
       new ToolResultsRepository(DB),
     ),
     { callTool: NO_SERVER_CALLS },

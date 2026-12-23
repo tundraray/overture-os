@@ -3,6 +3,7 @@ import type {
   McpAppRefusalReason,
   ModelPrice,
   ModelReasoningLevel,
+  ToolPair,
 } from '@overture-os/contracts';
 import type { FailReason } from '@overture-os/code-runner';
 
@@ -219,11 +220,44 @@ export interface AppFunctionCallEntry {
   readonly reason?: FailReason;
 }
 
+/** A pair joined a conversation's permission or left it: one record per change of the list. */
+export interface ConversationGrantEntry {
+  readonly kind: 'conversation_grant';
+  readonly actor: string;
+  readonly objectType: 'conversation';
+  readonly objectId: string;
+  readonly before: ToolPair | null;
+  readonly after: ToolPair | null;
+  readonly outcome: 'granted' | 'revoked';
+}
+
+/** The record of a change of a conversation's permission by its owner. */
+export function conversationGrantEntry(
+  outcome: ConversationGrantEntry['outcome'],
+  change: {
+    readonly ownerId: string;
+    readonly rootId: string;
+    readonly pair: ToolPair;
+  },
+): ConversationGrantEntry {
+  const granted = outcome === 'granted';
+  return {
+    kind: 'conversation_grant',
+    actor: change.ownerId,
+    objectType: 'conversation',
+    objectId: change.rootId,
+    before: granted ? null : change.pair,
+    after: granted ? change.pair : null,
+    outcome,
+  };
+}
+
 /** A record the agents write to the audit. */
 export type AuditRecord =
   | AccessDeniedEntry
   | ToolCallRefusedEntry
   | McpTokenChangedEntry
+  | ConversationGrantEntry
   | McpAppToolCallEntry
   | AppStoreCallEntry
   | AppToolDeniedEntry
@@ -232,7 +266,7 @@ export type AuditRecord =
 
 /**
  * Writes an audit record; supplied by the upper part together with the gate. A refusal is written on its own,
- * a token change joins the transaction open around it.
+ * a token change and a change of a conversation's permission join the transaction open around them.
  */
 export type AccessAudit = (entry: AuditRecord) => Promise<void>;
 

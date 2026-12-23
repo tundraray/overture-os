@@ -219,7 +219,6 @@ async function agentOver(access: AccessGate, session: Session) {
     callRecords: new CallRecords(
       history,
       new CodeCallsRepository(db),
-      sessionRows,
       toolResultRows,
     ),
     promptBlocks: new PromptBlocks(

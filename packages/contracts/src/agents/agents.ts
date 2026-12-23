@@ -193,6 +193,15 @@ export const ToolPairSchema = z.object({
 export type ToolPair = z.infer<typeof ToolPairSchema>;
 
 /**
+ * A pair allowed to a conversation as its owner sees it: `title` — the tool's title from the server, `null` when it
+ * has none or the tool or its server is no longer in the registry.
+ */
+export const GrantedToolSchema = ToolPairSchema.extend({
+  title: z.string().nullable(),
+});
+export type GrantedTool = z.infer<typeof GrantedToolSchema>;
+
+/**
  * Why an agent failed by itself (`failureReason` of its view): its turn limit, the provider, or a refusal
  * of the access gate. `provider_*` name a provider state or rejection; `context_overflow` — the history does
  * not fit the model's context window even after compaction; `compaction_failed` — the history could not be

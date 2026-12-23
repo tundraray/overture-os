@@ -453,6 +453,7 @@ export function conversationView(
     unavailableMentions: [],
     starredSeqs: [],
     delayed: [],
+    grantedTools: [],
     ...overrides,
   });
 }
