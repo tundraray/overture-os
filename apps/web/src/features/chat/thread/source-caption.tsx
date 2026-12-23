@@ -2,11 +2,10 @@
 
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useTranslations } from 'next-intl';
-import { schedulePath } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
 import type { ChatTranslator } from '@/i18n/catalog';
 import { cn } from '@/lib/utils';
-import { type ScheduleMark } from '@overture-os/contracts';
+import { schedulePath, type ScheduleMark } from '@overture-os/contracts';
 import { useAuiState } from '@assistant-ui/react';
 import { ClockIcon } from 'lucide-react';
 import { type FC } from 'react';

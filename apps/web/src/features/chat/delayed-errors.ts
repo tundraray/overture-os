@@ -2,7 +2,7 @@ import {
   LibraryErrorCode,
   ThreadsErrorCodeSchema,
   chosenRecords,
-  type DelayedRefusal,
+  type SendRefusal,
   type MessageTool,
 } from '@overture-os/contracts';
 import type { ChatTranslator } from '@/i18n/catalog';
@@ -14,7 +14,7 @@ import { isApiRequestError } from '@/lib/api/api-request';
  */
 
 /** The reason a refused delay names (DC-14): a chosen record is gone, the conversation is gone, or anything else. */
-function delayRefusalOf(error: unknown): DelayedRefusal {
+function delayRefusalOf(error: unknown): SendRefusal {
   if (!isApiRequestError(error)) return 'not_accepted';
   if (error.code === LibraryErrorCode.RECORD_NOT_FOUND)
     return 'agent_unavailable';
@@ -34,7 +34,7 @@ export const isSendAtPassed = (error: unknown): boolean =>
  */
 export function delayedReasonText(
   t: ChatTranslator,
-  refusal: DelayedRefusal,
+  refusal: SendRefusal,
   tools: readonly MessageTool[],
 ): string {
   const [record, ...others] = chosenRecords(tools);

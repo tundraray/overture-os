@@ -6,9 +6,9 @@ import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
 const REREAD_INTERVAL_MS = 1000;
 
 /**
- * While a screen is open it re-reads on any conversation's state, row or deletion (live-feed design-web.md, KD-1)
- * and on every reconnect. The schedules and the tracker's list have no event of their own: what changes them —
- * a trigger, an agent's report — writes into a conversation, so this shows it without a reload.
+ * While a screen is open it re-reads on any conversation's state, row or deletion, on every notice and on every
+ * reconnect. What changes the schedules and the tracker's list — a trigger, an agent's report — writes into a
+ * conversation, and a refused trigger, which has none, comes as a notice, so this shows it without a reload.
  */
 export function useReloadOnAnyChange(reload: () => void): void {
   const { live } = useShellServices();
@@ -29,6 +29,7 @@ export function useReloadOnAnyChange(reload: () => void): void {
     };
     const unsubscribers = [
       live.onChange({ kinds: ['state', 'summary', 'deleted'] }, request),
+      live.onNotice(request),
       live.onReady(request),
     ];
     return () => {

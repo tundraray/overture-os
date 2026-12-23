@@ -74,6 +74,7 @@ export type LibraryTranslator = ReturnType<typeof useTranslations<'library'>>;
 export type SchedulesTranslator = ReturnType<
   typeof useTranslations<'schedules'>
 >;
+export type ShellTranslator = ReturnType<typeof useTranslations<'shell'>>;
 export type ModelsTranslator = ReturnType<
   typeof useTranslations<'admin.models'>
 >;

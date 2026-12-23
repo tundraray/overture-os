@@ -16,6 +16,12 @@ export const SCHEDULE_RUNS_PAGE_SIZE = 20;
 /** Max period of an `every_hours` rule: a year; a larger one would overflow the date of the next term. */
 export const SCHEDULE_EVERY_HOURS_MAX = 8760;
 
+/** The address of the user's schedules in the web. */
+export const SCHEDULES_PATH = '/schedules';
+/** The only way the address of a schedule's page is built, by the API and the web. */
+export const schedulePath = (id: string): string =>
+  `${SCHEDULES_PATH}/${encodeURIComponent(id)}`;
+
 /** Where a run answers: a new conversation each time, or the conversation the schedule was created in. */
 export const ScheduleTargetSchema = z.enum([
   'new_conversation',

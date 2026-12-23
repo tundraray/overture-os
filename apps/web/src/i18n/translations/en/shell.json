@@ -151,6 +151,9 @@
       "decision": "Waiting for your decision",
       "answer": "Reply ready",
       "failure": "Failed: the agent stopped with an error"
+    },
+    "notice": {
+      "schedule_refused": "The schedule didn't run: {reason}"
     }
   },
   "spend": {

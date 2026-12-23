@@ -38,6 +38,14 @@ export const ru: ApiTexts = {
       answer: 'Ответ готов',
       failure: 'Сбой: агент остановился с ошибкой',
     },
+    scheduleRefused: {
+      lead: 'Расписание не сработало:',
+      reasons: {
+        agent_unavailable: 'выбранный агент вам недоступен',
+        conversation_closed: 'беседа удалена или не принимает сообщения',
+        not_accepted: 'платформа не приняла сообщение',
+      },
+    },
   },
   recordCopy: { suffix: ' — копия' },
 };

@@ -1,0 +1,30 @@
+import { z } from 'zod';
+
+/**
+ * Why the chat did not accept a message sent without the user at the screen, a delayed one or a schedule's: a chosen
+ * record is not available to the user, the conversation is missing or does not accept messages, or any other refusal
+ * of the send.
+ */
+export const SendRefusalSchema = z.enum([
+  'agent_unavailable',
+  'conversation_closed',
+  'not_accepted',
+]);
+export type SendRefusal = z.infer<typeof SendRefusalSchema>;
+
+/**
+ * A fact the user is told about that has a page but no conversation. `path` is the address of that page from the
+ * site's root, with its query and anchor when it has them: a click opens it, and a newer notification with the same
+ * `path` replaces the previous one. The other fields are the data its texts are built from.
+ */
+export const NoticeSchema = z.discriminatedUnion('kind', [
+  /** A schedule's message was not accepted at its term. */
+  z.object({
+    kind: z.literal('schedule_refused'),
+    path: z.string(),
+    /** The schedule's name. */
+    name: z.string(),
+    refusal: SendRefusalSchema,
+  }),
+]);
+export type Notice = z.infer<typeof NoticeSchema>;

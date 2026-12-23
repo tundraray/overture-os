@@ -37,14 +37,13 @@ import { displayName, initialsOf } from '@/features/auth/current-user';
 import { logger } from '@/lib/logger';
 import { ACCOUNT_PATH, ACCOUNT_THEME_PATH } from '@/lib/shell-route';
 import { useCurrentTheme } from '@/features/shell/use-current-theme';
+import type { ShellTranslator } from '@/i18n/catalog';
 import { formatMonth, type Formatter } from '@/i18n/formats';
 import { useSpend, type SpendState } from '@/features/shell/spend';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ShellLink } from '@/components/shell-link';
-
-type ShellTranslator = ReturnType<typeof useTranslations<'shell'>>;
 
 /** Marks the user block's trigger (SB-11); focus lands on it once the offer LF-03 is gone (live-feed UXRD). */
 export const USER_MENU_ATTRIBUTE = 'data-shell-user-menu';
