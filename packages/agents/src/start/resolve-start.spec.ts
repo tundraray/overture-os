@@ -393,6 +393,14 @@ describe('resolveStart', () => {
       agent: (ids) => ids.generalPurpose,
     },
     {
+      case: 'a name copied as the data envelope shows it is read back, once',
+      source: () => ({ name: 'R&amp;D &amp;lt;draft&gt;', kind: 'agent' }),
+      callerModel: SONNET,
+      expected: `agent R&D &lt;draft> ${SONNET}`,
+      resolved: () => [],
+      agent: (ids) => ids.generalPurpose,
+    },
+    {
       case: 'the chat is never started by name',
       source: () => ({ name: 'Main chat', kind: 'agent' }),
       callerModel: SONNET,

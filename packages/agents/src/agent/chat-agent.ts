@@ -59,9 +59,9 @@ export class ChatAgent extends BaseAgent {
   }
 
   /**
-   * `ask_user` and `read_skill`; `propose_steps`, offered only in plan mode; `start_trainer`,
-   * offered only for a message that asks for the trainer; the notepad over
-   * the whole conversation, without past documents (document-coediting KD-6); in a conversation a tracker delegation
+   * `ask_user` and `read_skill`; `propose_steps`, which runs only in plan mode; `start_trainer`, which runs only for a
+   * message that asks for the trainer; the notepad over
+   * the whole conversation, without past documents; in a conversation a tracker delegation
    * opened, `tracker_report` too, and outside one `manage_task`;
    * the app build tools `create_app` and `edit_app`, which `apps/api` registers as deferred tools.
    */

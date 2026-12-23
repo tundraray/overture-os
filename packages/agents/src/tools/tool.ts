@@ -42,9 +42,9 @@ export interface ToolDeclaration {
 }
 
 /**
- * Who answers a card of the caller's run (chat-scheduling KD-3, KD-4; personal-token KD-3): the user in his own
- * turn; a schedule's run at the schedule's access level; nobody in a training tree or a nightly review. The tool
- * offer and the tools step read only this.
+ * Who answers a card of the caller's run: the user in his own turn; a schedule's run at the schedule's access level;
+ * nobody in a training tree or a nightly review. The candidates, the section of the schedule's mode and the tools step
+ * read only this.
  */
 export type Attendance =
   | { readonly kind: 'user' }
@@ -215,10 +215,10 @@ export interface ToolConfirmation<Args> {
   /** Whether this call needs the decision; without it every call does (code-execution KD-4). */
   required?(args: Args): boolean;
   /**
-   * How a tool with `required` reads for the model where no call that needs the card can be made — a schedule's run
-   * that refuses the card, plan mode (`toolOffer`): the description and the schema of the calls that still run.
-   * Declared only by a tool whose calls without the card only read; a tool without it waits for its card, or for the
-   * approved order of steps, on every call (tracker-chat design-extras.md KD-2).
+   * How a tool with `required` reads for an agent that can never make a call that needs the card, a read-only
+   * procedure operation: the description and the schema of the calls that still run. Declared only by a tool whose
+   * calls without the card only read, so they run in plan mode too; a tool without it waits there for the approved
+   * order of steps on every call.
    */
   readonly withoutCard?: ToolDescription<Args>;
   /** What the user is shown; JSON. `tools` are the step's tools (code-execution KD-10). */
@@ -265,13 +265,12 @@ interface AgentToolBase<Args> {
    */
   readonly deferred?: boolean;
   /**
-   * Only the user's own turn calls the tool (chat-scheduling KD-4): a schedule's run is not offered it
-   * (`toolOffer`), and a call it makes anyway is refused `unattended` by the tools step before the tool runs.
+   * Only the user's own turn calls the tool: a call of a schedule's run is refused `unattended` by the tools step
+   * before the tool runs.
    */
   readonly attendedOnly?: boolean;
   /**
-   * The tool only reads (turn-context KD-4), as an MCP tool's `readOnly`: a root in plan mode is offered and runs
-   * it. Without the mark the tool changes something and waits for the approved order of steps.
+   * The tool only reads, as an MCP tool's `readOnly`: a root in plan mode runs it. Without the mark the tool changes something and waits for the approved order of steps.
    */
   readonly readOnly?: boolean;
   /**

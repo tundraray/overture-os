@@ -10,6 +10,7 @@ import {
 import { skillScriptToolName } from './script-tool-name';
 import { z } from 'zod';
 
+import { unescapeData } from '../model/provider-messages';
 import { descriptionLine } from '../start/chat-listing';
 import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import type { History } from '../session/history';
@@ -154,7 +155,8 @@ export function createReadSkillTool(
         part: args.part ?? null,
       };
       const chosen = await deps.history.answeredRecords(caller.agentId, callId);
-      const found = skillOf(caller, args.name, chosen);
+      // The model copies the name out of a data envelope, where it stands escaped.
+      const found = skillOf(caller, unescapeData(args.name), chosen);
       const version = await versionOf(deps.library, found);
       if (found === null || version === undefined) {
         logger.info('skill read refused', {

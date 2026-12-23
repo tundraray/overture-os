@@ -3,26 +3,16 @@ import {
   choosesTrainer,
   inPlanMode,
   PROPOSE_STEPS_TOOL,
-  START_TRAINER_TOOL,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
 import { awaitsTrainer } from '../../training/start-trainer';
 import type { NewHistoryEntry } from '../../session/history';
-import type { AgentToolDefinition } from '../../model/mastra-turn';
 import type { Attendance, ToolCaller } from '../../tools/tool';
 import { procedureReadTool } from '../../tools/procedure-read-only';
-import {
-  isMcp,
-  type SessionTool,
-  toolDefinitionOf,
-} from '../../tools/tool-registry';
+import { isMcp, type SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
-import {
-  answeredByTheUser,
-  type OfferFacts,
-  toolOffer,
-} from '../rules/call-rule';
+import { answeredByTheUser, type ToolFacts } from '../rules/call-rule';
 
 /** The marks of the root's last message as a step reads them (message-mark.md). */
 export interface MessageMarks {
@@ -95,40 +85,25 @@ export async function attendanceOf(
 }
 
 /**
- * What `toolOffer` reads of a tool — the same facts its calls are ruled by (`ToolRunner.needsConfirmation` and
- * `confirmationRequest`, `planRefusal`): a changing MCP tool asks `agents.tool_confirmation` on every call, a
+ * What the rules of a call read of its tool: a changing MCP tool asks `agents.tool_confirmation` on every call, a
  * registered tool the card of its `confirmation`. Only a tool that says how it reads without its card (`withoutCard`)
- * has its card by arguments: its calls without the card only read (tracker-chat design-extras.md KD-2).
+ * has its card by arguments: its calls without the card only read.
  */
-export function toolFactsOf(
-  tool: SessionTool,
-): Pick<
-  OfferFacts,
-  | 'cardKind'
-  | 'cardByArgs'
-  | 'attendedOnly'
-  | 'readOnly'
-  | 'proposesSteps'
-  | 'startsTrainer'
-> {
+export function toolFactsOf(tool: SessionTool): ToolFacts {
   if (isMcp(tool)) {
     return {
       cardKind: tool.mcp.readOnly ? null : AGENTS_TOOL_CONFIRMATION,
       cardByArgs: false,
-      attendedOnly: false,
       readOnly: tool.mcp.readOnly,
       proposesSteps: false,
-      startsTrainer: false,
     };
   }
-  const { confirmation, attendedOnly, readOnly, name } = tool.tool;
+  const { confirmation, readOnly, name } = tool.tool;
   return {
     cardKind: confirmation?.kind ?? null,
     cardByArgs: confirmation?.withoutCard !== undefined,
-    attendedOnly: attendedOnly === true,
     readOnly: readOnly === true,
     proposesSteps: name === PROPOSE_STEPS_TOOL,
-    startsTrainer: name === START_TRAINER_TOOL,
   };
 }
 
@@ -150,63 +125,4 @@ export function candidateTools(
       ? []
       : [tool];
   });
-}
-
-/** The tool as it reads without its card (`ToolConfirmation.withoutCard`); a tool that says nothing of it stays whole. */
-function withoutCard(tool: SessionTool): SessionTool {
-  if (isMcp(tool)) return tool;
-  const reading = tool.tool.confirmation?.withoutCard;
-  if (reading === undefined) return tool;
-  return {
-    ...tool,
-    description: reading.description,
-    inputSchema: reading.argsSchema ?? tool.inputSchema,
-  };
-}
-
-/**
- * What a model call or a compaction call is offered: what the step shows (`StepTools.offered`) without what could not be
- * called now anyway (`toolOffer`) — by the marks of the root's last message the step read once (`messageMarksOf`) and
- * who answers the step's cards (`attendanceOf`). A hidden tool stays in the step's tools,
- * so a call of it is still refused by its own rule.
- */
-export async function offeredTools(
-  agent: Pick<BaseAgent, 'promptBlocks' | 'caller'>,
-  ctx: StepContext,
-  { tools, marks }: { tools: readonly SessionTool[]; marks: MessageMarks },
-): Promise<AgentToolDefinition[]> {
-  const { planMode, awaitsTrainer } = marks;
-  const attendance = await attendanceOf(agent, marks.scheduleId);
-
-  const hidden: { tool: string; reason: string }[] = [];
-  const narrowed: string[] = [];
-  const shown = tools.flatMap((tool): SessionTool[] => {
-    const offer = toolOffer({
-      ...toolFactsOf(tool),
-      planMode,
-      awaitsTrainer,
-      attendance,
-    });
-    if (offer.kind === 'hidden') {
-      hidden.push({ tool: tool.name, reason: offer.reason });
-      return [];
-    }
-    if (offer.kind === 'offered') return [tool];
-    const reading = withoutCard(tool);
-    if (reading !== tool) narrowed.push(tool.name);
-    return [reading];
-  });
-  if (hidden.length > 0 || narrowed.length > 0) {
-    ctx.logger.debug('tools not offered to the model', {
-      agentId: ctx.taskId,
-      rootId: ctx.rootId,
-      ownerId: ctx.ownerId,
-      stepNo: ctx.stepNo,
-      attendance,
-      planMode,
-      hidden,
-      withoutCard: narrowed,
-    });
-  }
-  return shown.map(toolDefinitionOf);
 }

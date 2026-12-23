@@ -204,7 +204,7 @@ const DESCRIPTION = [
   'in the script.',
 ].join('\n');
 
-/** How `run_code` reads where a `write` run cannot be decided by anyone (`ToolConfirmation.withoutCard`). */
+/** How `run_code` reads for an agent that may only read (`ToolConfirmation.withoutCard`). */
 const READ_ONLY_DESCRIPTION = [
   ...SCRIPT_API,
   'Only class `read` is available in this run: it runs at once and may call only tools marked read-only.',

@@ -10,8 +10,8 @@ import { modelErrorMessage } from '../../model/model-client';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
+import { toolDefinitionOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
-import { messageMarksOf, offeredTools } from './offered-tools';
 import type { StepRequest } from './step-request';
 import {
   auditRefusal,
@@ -194,12 +194,8 @@ export async function runCompactionStep(
     threshold,
     outputRoom,
   });
-  // History holds tool calls, and the provider takes them only with the tools defined: the tools of the last request,
-  // so by the marks of the last message written, not of one this step delivers; the summary calls no tool.
-  const sessionTools = await offeredTools(agent, ctx, {
-    tools: request.tools.offered,
-    marks: await messageMarksOf(agent, ctx, []),
-  });
+  // History holds tool calls, and the provider takes them only with the tools defined; the summary calls no tool.
+  const sessionTools = request.tools.offered.map(toolDefinitionOf);
   const summaryRequest = summaryRequestOf({
     estimate,
     askTokens: REQUEST_TOKENS,

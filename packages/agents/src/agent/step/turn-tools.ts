@@ -102,7 +102,7 @@ export interface StepTools {
   /** The deferred candidates: the lists of tools to load name them, and `load_tools` finds a name among them. */
   readonly loadable: readonly SessionTool[];
   /**
-   * What the model is shown, before the offer rules (`offeredTools`): the candidates that are not deferred, then the
+   * What the model is shown, whatever the mode of the turn: the candidates that are not deferred, then the
    * loaded deferred ones in the order of first loading.
    */
   readonly offered: readonly SessionTool[];

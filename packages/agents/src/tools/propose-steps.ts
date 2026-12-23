@@ -9,9 +9,9 @@ import {
 import type { OutsideAgentTool } from './tool';
 
 const DESCRIPTION = [
-  'Propose to the user the order of steps you will take, when their message is in plan mode and answering it needs changes.',
+  'Propose to the user the order of steps you will take, when plan mode is on and the request needs changes. When it is not on, the call is refused.',
   'List the steps in order, one short sentence each. The user approves or rejects them on a card.',
-  'On approval you may act: every tool is available again, and changing calls still ask their own confirmation. On rejection keep only reading and answer in text.',
+  'On approval plan mode ends and you may act; changing calls still ask their own confirmation. On rejection keep only reading and answer in text.',
 ].join('\n');
 
 /** What the model reads when the user approved the steps (turn-context KD-4, AC-03.3). */

@@ -779,30 +779,28 @@ export async function runToolStep(
         marks.set(call.callId, repeatMarkText(repeat.callIds));
       }
 
-      // Plan mode (turn-context KD-4, Invariant 1): a changing call waits for the approved order of steps, also one
-      // of a tool the model step did not offer.
+      // Plan mode: a changing call waits for the approved order of steps, and the order is proposed only in it. An
+      // approved `propose_steps` passes: plan mode lasts until its result is written.
       const planRefused = planRefusal({
         ...toolFactsOf(resolved.tool),
         planMode,
         needsCard: runner.needsConfirmation(resolved),
       });
       if (planRefused !== null) {
-        ctx.logger.info(
-          'tool call refused: the order of steps is not approved',
-          {
-            callId: call.callId,
-            agentId: ctx.taskId,
-            rootId: caller.rootId,
-            tool: call.tool,
-            server: call.server,
-          },
-        );
+        ctx.logger.info('tool call refused by the plan mode rule', {
+          callId: call.callId,
+          agentId: ctx.taskId,
+          rootId: caller.rootId,
+          tool: call.tool,
+          server: call.server,
+          planMode,
+          reason: planRefused.reason,
+        });
         refuse(planRefused.reason, planRefused.text);
         continue;
       }
 
-      // A tool of the user's own turn in a schedule's run (chat-scheduling KD-4): it builds no card, so the
-      // call rule never sees it. The model step does not offer it there; this is the call that came anyway.
+      // A tool of the user's own turn in a schedule's run: it builds no card, so the call rule never sees it.
       if (
         caller.attendance.kind === 'schedule' &&
         !isMcp(resolved.tool) &&

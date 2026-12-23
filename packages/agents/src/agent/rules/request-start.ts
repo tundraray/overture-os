@@ -54,6 +54,7 @@ const SECTION_ORDER = [
   'skills',
   'tools',
   'connect',
+  'mode',
 ] as const;
 
 type SectionKind = (typeof SECTION_ORDER)[number];

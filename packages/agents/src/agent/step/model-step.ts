@@ -14,9 +14,8 @@ import type {
 } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
-import { callTargetOf } from '../../tools/tool-registry';
+import { callTargetOf, toolDefinitionOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
-import { offeredTools } from './offered-tools';
 import { stepEntries, type StepRequest } from './step-request';
 import {
   callUnlessAborted,
@@ -211,12 +210,8 @@ export async function runModelStep(
     );
     return { outcome: 'continue' };
   }
-  // The model gets what the step shows (deferred-tools KD-3) without what this turn could not call anyway
-  // (`offeredTools`); a call is still matched against every tool of the step below.
-  const shownTools = await offeredTools(agent, ctx, {
-    tools: request.tools.offered,
-    marks: request.marks,
-  });
+  // A call is matched against every tool of the step below, shown or not.
+  const shownTools = request.tools.offered.map(toolDefinitionOf);
   const result = await callUnlessAborted(ctx, () =>
     agent.callModel({
       ownerId: agentOwner(ctx),

@@ -8,7 +8,8 @@ import { constantPrompt } from '../platform-rules';
 import { type RequestState, requestStateOf } from '../rules/request-start';
 import { catalogueSections } from './catalogue-sections';
 import { entriesOf } from './deliver';
-import { type MessageMarks, messageMarksOf } from './offered-tools';
+import { modeSections } from './mode-sections';
+import { attendanceOf, messageMarksOf } from './offered-tools';
 import { skillSections } from './skill-block';
 import { listSections, readLists } from './state-message';
 import { type StepTools, stepToolsOf, type TurnTools } from './turn-tools';
@@ -21,8 +22,6 @@ export interface StepRequest {
   /** The entries of the messages the step delivers, not written yet. */
   readonly delivered: readonly NewHistoryEntry[];
   readonly tools: StepTools;
-  /** The marks of the root's last message, one the step delivers included. */
-  readonly marks: MessageMarks;
   /** The start of the request and what changed since it. */
   readonly state: RequestState;
 }
@@ -64,10 +63,15 @@ export async function readStepRequest(
   // The turn's tools with the scripts of the skills the step loaded and the owner's records: read once for the
   // sections and the calls, never kept.
   const tools = await stepToolsOf(agent, ctx, turn, state);
-  const marks = await messageMarksOf(agent, ctx, delivered);
+  const { scheduleId, planMode, awaitsTrainer } = await messageMarksOf(
+    agent,
+    ctx,
+    delivered,
+  );
+  const attendance = await attendanceOf(agent, scheduleId);
   const instructions = await agent.instructionBlocks(ctx);
   const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
-  const context = await agent.promptBlocks.turnContext(ctx, marks.scheduleId);
+  const context = await agent.promptBlocks.turnContext(ctx, scheduleId);
   const lists = await readLists(agent, ctx, delivered);
   const lines = await agent.catalogueLines(ctx, tools.listed);
 
@@ -89,6 +93,7 @@ export async function readStepRequest(
           tools,
           connectable: turn.connectable,
         }),
+        ...modeSections({ planMode, awaitsTrainer, attendance }),
       ],
       timeZone: context.timeZone,
     },
@@ -111,5 +116,5 @@ export async function readStepRequest(
     ),
     durationMs: Date.now() - startedAt,
   });
-  return { delivered, tools, marks, state: request };
+  return { delivered, tools, state: request };
 }

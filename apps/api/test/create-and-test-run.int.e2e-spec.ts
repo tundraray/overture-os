@@ -22,6 +22,8 @@ import {
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedReply,
+  MODE_HEADINGS,
+  modeIsOn,
   type ScriptedToolCall,
   userText,
 } from '@overture-os/agents/testing';
@@ -309,12 +311,11 @@ function threadOf(testRunId: string): string {
 const trainerAsks = new Map<string, string>();
 
 /**
- * The chat, scripted by its name: its message carries the platform's trainer line after the user's text, so no task script
- * matches it. While `start_trainer` is offered it starts the trainer on the description of the message it answers;
- * afterwards it acknowledges the trainer's report.
+ * The chat, scripted by its name. While the platform tells it the user chose the trainer, it starts the trainer on the
+ * description of the message it answers; afterwards it acknowledges the trainer's report.
  */
 const chatReply: ScriptedReply = (_messages, recorded) => {
-  if (!recorded.toolNames.includes(START_TRAINER_TOOL))
+  if (!modeIsOn(recorded, MODE_HEADINGS.trainer))
     return { text: 'Understood.' };
   const text = recorded.messages
     .flatMap((message) =>

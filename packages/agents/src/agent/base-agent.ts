@@ -494,7 +494,7 @@ export abstract class BaseAgent {
    *    with one the step goes on to its work.
    * 3. The tools of the step, assembled anew (`assembleTurnTools`).
    * 4. The work: open calls → the tool step; otherwise the step's request is read once (`readStepRequest`): the start,
-   *    what changed since it, the tools and the marks; then one rule (`stepWork`, context-compaction KD-1) chooses by
+   *    what changed since it and the tools; then one rule (`stepWork`) chooses by
    *    the request estimate with the answer room against the threshold of the session's model (its limits, read
    *    here), the overflow mark and the history: the compaction step, the model step (its turn limit check is d3)
    *    or the `context_overflow` failure. A `compact` closes the open calls like a stop and goes to the compaction

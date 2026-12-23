@@ -10,7 +10,7 @@ import type { ToolCaller } from './tool';
 export const PROCEDURE_READ_ONLY_TEXT =
   'This procedure operation may only read external data.';
 
-/** One decision for the model's offer and the check of its actual call. */
+/** One decision for the candidates (`candidateTools`) and the check of an actual call. */
 export function procedureReadTool(
   tool: SessionTool,
   caller: Pick<ToolCaller, 'procedureReadOnly'>,

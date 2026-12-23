@@ -40,6 +40,7 @@ import {
   serverToolsHeading,
 } from './agent/step/catalogue-sections';
 import { COMPACTION_REQUEST } from './agent/step/compaction-step';
+import { MODE_HEADINGS } from './agent/step/mode-sections';
 import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
@@ -741,7 +742,7 @@ export function scriptedSummary(done: string): string {
   ].join('\n\n');
 }
 
-export { CATALOGUE_HEADINGS };
+export { CATALOGUE_HEADINGS, MODE_HEADINGS };
 
 /** The line a section that is no more goes as; it quotes the section's first line. */
 const GONE_LINE = /^No longer in effect: "(.+)"\. /;
@@ -777,6 +778,18 @@ export function listUnder(
   heading: string,
 ): string[] {
   return toldLists(call).get(heading) ?? [];
+}
+
+/** Whether a mode, by its line of `MODE_HEADINGS`, is on for a call: the model was told of it and not of its end since. */
+export function modeIsOn(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+  heading: string,
+): boolean {
+  const lines = toldState(call).split('\n');
+  return (
+    lines.lastIndexOf(heading) >
+    lines.findLastIndex((line) => GONE_LINE.exec(line)?.[1] === heading)
+  );
 }
 
 const SERVER_HEADING = new RegExp(`^${serverToolsHeading('[a-z0-9-]+')}$`);

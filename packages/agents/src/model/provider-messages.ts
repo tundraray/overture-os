@@ -46,6 +46,15 @@ export function escapeData(text: string): string {
     .replaceAll('"', '&quot;');
 }
 
+/** The inverse of `escapeData`, for a name a call copies out of an envelope. */
+export function unescapeData(text: string): string {
+  return text
+    .replaceAll('&quot;', '"')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&amp;', '&');
+}
+
 /** The data envelope: source and author outside, the escaped data inside. */
 export function envelope(source: string, author: string, data: string): string {
   return `<data source="${escapeData(source)}" author="${escapeData(author)}">\n${escapeData(data)}\n</data>`;
