@@ -876,7 +876,7 @@ describe('a result refers only to the tools the request holds as loaded', () => 
     const [only] = sentResults(messages);
     expect(only).not.toHaveProperty('references');
     expect(only?.output).toContain('Does find');
-    expect(only?.output).toContain('{"type":"object"}');
+    expect(only?.output).toContain('{&quot;type&quot;:&quot;object&quot;}');
   });
 
   // The text stands outside the result, where a forged tag would read as the platform's or the user's own words.
