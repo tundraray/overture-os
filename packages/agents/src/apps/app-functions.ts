@@ -10,6 +10,9 @@ import {
   type AppFunction,
   type AppStoreOperation,
   AppStoreOperationSchema,
+  type McpAppFailureReason,
+  type McpAppRefusalReason,
+  type McpAppToolResult,
   StoreCreateArgsSchema,
   StoreDeleteArgsSchema,
   StoreListArgsSchema,
@@ -27,8 +30,8 @@ import {
   APP_CODE_RUNNER,
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
-import { McpApps } from '../mcp/mcp-apps';
-import { scriptValueOf } from '../mcp/mcp-outcome';
+import { McpApps, type McpAppToolAnswer } from '../mcp/mcp-apps';
+import { answerText, scriptValueOf } from '../mcp/mcp-outcome';
 import { mcpToolNameParts } from '../mcp/mcp-tool';
 import {
   type AppFunctionAnswer,
@@ -54,26 +57,45 @@ export type AppFunctionRunAnswer =
       readonly timeoutSeconds: number;
     });
 
-/** An MCP call that failed or was refused during a trial: the tool's answer, not the function's code. */
-export interface TrialToolFailure {
+/** An MCP call of an app that gave no data: why, and the server's own text when it answered `tool_error`. */
+export interface AppToolFailure {
   readonly tool: string;
-  readonly reason: string | null;
+  readonly reason: 'tool_error' | McpAppRefusalReason | McpAppFailureReason;
+  readonly text: string | null;
 }
 
-/** A trial's answer and the MCP calls that failed in it, whether or not the function's code caught them. */
+/** The answer to a call of `tool` read as its data or as the failure that left it without data. */
+export function appToolData(
+  tool: string,
+  answer: McpAppToolAnswer,
+):
+  | { readonly failure: null; readonly result: McpAppToolResult }
+  | { readonly failure: AppToolFailure } {
+  if (answer.kind !== 'result')
+    return { failure: { tool, reason: answer.reason, text: null } };
+  const { result } = answer;
+  if (result.isError !== true) return { failure: null, result };
+  const text = answerText(result as CallToolResult);
+  return { failure: { tool, reason: 'tool_error', text } };
+}
+
+/** A trial's answer and what stood in the function's way, whether or not its code caught it. */
 export interface AppFunctionTrialAnswer {
   readonly answer: AppFunctionRunAnswer;
-  readonly toolFailures: readonly TrialToolFailure[];
+  readonly toolFailures: readonly AppToolFailure[];
+  /** The MCP call still without an answer when the run ended. */
+  readonly unansweredTool: string | null;
+  readonly writeRejected: boolean;
 }
 
-/** A call's answer and, for an MCP call the rights refused, the refusal. */
+/** A call's answer and, for an MCP call that gave no data, the failure. */
 interface CallAnswer {
   readonly answer: RequestAnswer;
-  readonly refusal: AppToolRefusal | null;
+  readonly failure: AppToolFailure | null;
 }
 
 function value(result: unknown): CallAnswer {
-  return { answer: { kind: 'value', value: result }, refusal: null };
+  return { answer: { kind: 'value', value: result }, failure: null };
 }
 
 function scriptError(
@@ -83,7 +105,7 @@ function scriptError(
 ): CallAnswer {
   return {
     answer: { kind: 'error', error: { outcome, reason, text } },
-    refusal: null,
+    failure: null,
   };
 }
 
@@ -144,36 +166,42 @@ export class AppFunctions {
 
   /**
    * A trial of a function before its version is saved: the same run, but the store is only read — a write is
-   * rejected to the script and nothing is written. MCP calls go out as in `run`: an app reads only read tools. Every MCP
-   * call that failed or was refused is named, so a tool's failure is told apart from an error of the code.
+   * rejected to the script and nothing is written. MCP calls go out as in `run`: an app reads only read tools. The
+   * answer names every MCP call that gave no data, the one the run did not wait for, and a rejected write, so the
+   * cause of a failure is known beyond the script's own error.
    */
   async trial(run: AppFunctionRun): Promise<AppFunctionTrialAnswer> {
-    const toolFailures: TrialToolFailure[] = [];
-    const answer = await this.execute(run, async (request) => {
+    const toolFailures: AppToolFailure[] = [];
+    let unansweredTool: string | null = null;
+    let writeRejected = false;
+    const answer = await this.execute(run, async (request, signal) => {
       if (request.op === 'read') return this.answerRequest(run.scope, request);
       const operation = AppStoreOperationSchema.safeParse(request.name);
-      if (operation.success && operation.data !== 'store_list')
+      if (operation.success && operation.data !== 'store_list') {
+        writeRejected = true;
         return scriptError(
           'dry_run',
           null,
           `${request.name} is not run in a trial: a trial writes nothing`,
         );
+      }
+      if (!operation.success)
+        signal.addEventListener('abort', () => {
+          unansweredTool = request.name;
+        });
       const call = await this.answerRequest(run.scope, request);
-      const { answer: sent } = call;
-      if (
-        !operation.success &&
-        sent.kind === 'error' &&
-        (sent.error.outcome === 'failed' || sent.error.outcome === 'refused')
-      )
-        toolFailures.push({ tool: request.name, reason: sent.error.reason });
+      if (call.failure !== null) toolFailures.push(call.failure);
       return call;
     });
-    return { answer, toolFailures };
+    return { answer, toolFailures, unansweredTool, writeRejected };
   }
 
   private async execute(
     run: AppFunctionRun,
-    answerRequest: (request: BridgeRequest) => Promise<CallAnswer>,
+    answerRequest: (
+      request: BridgeRequest,
+      signal: AbortSignal,
+    ) => Promise<CallAnswer>,
   ): Promise<AppFunctionRunAnswer> {
     const { scope, fn } = run;
     const logger = this.logger.child({ ...scope, function: fn.name });
@@ -186,10 +214,14 @@ export class AppFunctions {
       script: fn.code,
       input: run.input,
       limits: appRunLimits(this.config.codeRun),
-      onRequest: async (request) => {
-        const call = await answerRequest(request);
-        refusal ??= call.refusal;
-        return call.answer;
+      onRequest: async (request, signal) => {
+        const { answer, failure } = await answerRequest(request, signal);
+        if (
+          failure?.reason === 'no_access' ||
+          failure?.reason === 'not_read_only'
+        )
+          refusal ??= { tool: failure.tool, reason: failure.reason };
+        return answer;
       },
       signal: run.signal,
       logger,
@@ -255,7 +287,7 @@ export class AppFunctions {
     }
   }
 
-  /** A read tool of an MCP server with the viewer's rights; a refusal is rejected to the script and remembered. */
+  /** A read tool of an MCP server with the viewer's rights; a call without data is remembered as a failure. */
   private async mcpCall(
     scope: AppStoreScope,
     name: string,
@@ -282,27 +314,17 @@ export class AppFunctions {
       },
       { tool: parts.tool, args },
     );
-    switch (answer.kind) {
-      case 'result':
-        // The value a script gets, as in `run_code`: the structured content, else the text parsed as JSON. The
-        // result is the server's own with its secrets masked, so its content blocks are those of a tool result.
-        return value(scriptValueOf(answer.result as CallToolResult));
-      case 'refused':
-        return {
-          ...scriptError(
-            'refused',
+    // The value a script gets, as in `run_code`: the structured content, else the text parsed as JSON. The result is
+    // the server's own with its secrets masked, so its content blocks are those of a tool result.
+    const sent =
+      answer.kind === 'result'
+        ? value(scriptValueOf(answer.result as CallToolResult))
+        : scriptError(
+            answer.kind,
             answer.reason,
-            `${name} refused: ${answer.reason}`,
-          ),
-          refusal: { reason: answer.reason, tool: name },
-        };
-      case 'failed':
-        return scriptError(
-          'failed',
-          answer.reason,
-          `${name} failed: ${answer.reason}`,
-        );
-    }
+            `${name} ${answer.kind}: ${answer.reason}`,
+          );
+    return { ...sent, failure: appToolData(name, answer).failure };
   }
 }
 
