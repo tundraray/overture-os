@@ -31,6 +31,7 @@ import { AppFunctions } from './apps/app-functions';
 import { McpClient } from './mcp/mcp-client';
 import { McpElicitations } from './mcp/mcp-elicitations';
 import { McpRegistry } from './mcp/mcp-registry';
+import { ServerSchedules } from './mcp/server-schedules';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
 import { ControlOperations } from './operations/control-operations';
@@ -165,6 +166,7 @@ export class AgentsModule {
         McpClient,
         McpElicitations,
         ConnectRequests,
+        ServerSchedules,
         ToolRunner,
         TrainingBudget,
         RunCodeTool,

@@ -1,5 +1,6 @@
 import {
   ALL_SERVERS,
+  contentParts,
   isStartable,
   type ConnectedSkill,
   type MissingRight,
@@ -17,7 +18,6 @@ import {
   pluginMissingRights,
 } from './plugin-composition';
 import { inPlugin, isMine, isPersonalOf, leadsPlugin } from './plugin-rules';
-import { contentParts } from './record-content';
 
 /**
  * How a stored record is shown (design-library.md, `RecordSummary`, `RecordDetail`,
