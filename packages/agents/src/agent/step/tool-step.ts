@@ -80,7 +80,12 @@ const STEP_KIND = 'tools';
 
 const { sending, awaiting_confirmation: awaitingConfirmation } =
   ToolCallStateSchema.enum;
-const { refused, rejected, unknown } = ToolOutcomeSchema.enum;
+const {
+  auth_required: authRequired,
+  refused,
+  rejected,
+  unknown,
+} = ToolOutcomeSchema.enum;
 const { repeated_call: repeatedCall } = ToolRefusalReasonSchema.enum;
 
 /** A call as the repeat rule counts it. */
@@ -413,8 +418,11 @@ function commitOf(
  * - The delegated calls the check lets through wait until every other call of the answer is closed, then are
  *   checked together (KD-4): a refusal is closed with its text; the accepted ones start their subagents as
  *   awaited children in the commit and the step ends with `wait`, which the runtime turns into waiting for them.
- * - The signal aborted around a call, or the intent fenced: `continue` without writes — the runtime
- *   rejects the result of a step that is no longer current.
+ * - A direct MCP call that needs the user's sign-in waits for it inside the call; a server such a call ended
+ *   `auth_required` on is remembered to the end of the step, and later calls to it do not ask him again.
+ * - The signal aborted around a call: the step throws the abort's reason, and the runtime takes it as a step given
+ *   up. A `continue` would be committed on a shutdown, where the attempt is still current, and the step's messages
+ *   would be lost. The intent fenced without an abort: `continue` without writes, rejected as no longer current.
  * - The gate refused the owner inside a call (a script's call from code, KD-4): that call and the rest do not
  *   start; the calls that ran are closed and the agent fails with `owner_disabled`.
  */
@@ -437,6 +445,7 @@ export async function runToolStep(
       signalReason: ctx.signal.aborted ? String(ctx.signal.reason) : null,
       durationMs: Date.now() - stepStartedAt,
     });
+    ctx.signal.throwIfAborted();
     return { outcome: 'continue' };
   };
 
@@ -457,6 +466,8 @@ export async function runToolStep(
     listed,
     preloadedSkills: skills.preloaded,
   };
+  /** The servers a direct call of this step ended `auth_required` on. */
+  const authRequiredServers = new Set<string>();
   // The step as the runner's outside calls see it: an MCP server's request card carries the session's description.
   const callContext: ConfirmContext = {
     taskId: ctx.taskId,
@@ -466,6 +477,7 @@ export async function runToolStep(
     description: session.description,
     guard: (work) => ctx.guard(work),
     yieldSlot: () => ctx.yieldSlot(),
+    authRequiredServers,
   };
   const argsOf = (call: CallState): unknown =>
     loggedArgsOf(sessionTools, { name: requestedName(call), args: call.args });
@@ -1023,6 +1035,13 @@ export async function runToolStep(
       const execution = await runner.runOutside(resolved, callContext);
       if (execution.kind === 'aborted')
         return abandon('signal aborted during the call');
+      // A call sent by a decision or a permission ends the step, so only the calls run here have calls after them.
+      if (
+        isMcp(resolved.tool) &&
+        execution.kind === 'done' &&
+        execution.outcome === authRequired
+      )
+        authRequiredServers.add(resolved.tool.mcp.server);
       const finishedAt = new Date();
       const sources = numbered(execution);
       closings.push(() =>

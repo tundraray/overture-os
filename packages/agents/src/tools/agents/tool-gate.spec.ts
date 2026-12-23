@@ -165,6 +165,7 @@ const OUTSIDE = {
   deadline: Number.MAX_SAFE_INTEGER,
   yieldSlot: () => {},
   description: 'Agent',
+  authRequiredServers: new Set<string>(),
 };
 
 /** The gate double: the owner is on and has `pairs`, or is disabled. */
@@ -219,6 +220,7 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
     },
     (text) => text,
     { answer: NO_SERVER_CALLS },
+    { request: NO_SERVER_CALLS },
   );
   return runner;
 }

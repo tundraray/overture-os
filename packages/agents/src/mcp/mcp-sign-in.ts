@@ -15,7 +15,7 @@ import {
 /**
  * How a request to sign in ended: `signed_in` — the owner has an account and the call may be sent again;
  * `declined` — he refused; `no_answer` — the time passed, or none was left for a card; `no_access` — he may not
- * connect the server; `aborted` — the call was cut off.
+ * connect the server, or may no longer use the call's tool; `aborted` — the call was cut off.
  */
 export type SignInOutcome =
   'signed_in' | 'declined' | 'no_answer' | 'no_access' | 'aborted';
@@ -43,7 +43,7 @@ export class McpSignIn {
     @Inject(McpAccounts)
     private readonly accounts: Pick<
       McpAccounts,
-      'credentialsFor' | 'connectCard'
+      'credentialsFor' | 'connectCard' | 'usableTools'
     >,
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: Pick<
@@ -54,12 +54,17 @@ export class McpSignIn {
 
   /**
    * Waits for the owner's sign-in to the call's server. A joined card withdrawn by the call that asked it is no
-   * answer of the user: the request starts again, and the call's own limit ends the repeats.
+   * answer of the user: the request starts again, and the call's own limit ends the repeats. The rights are read
+   * again after a sign-in: they were checked before the wait, and the tool, the server or the user may be off by now.
    */
   async request(scope: McpCallScope): Promise<SignInOutcome> {
     for (;;) {
       const startedAt = Date.now();
-      const { outcome, question } = await this.attempt(scope);
+      const { outcome: tried, question } = await this.attempt(scope);
+      const outcome =
+        tried === 'signed_in' && !(await this.mayCall(scope))
+          ? 'no_access'
+          : tried;
       scope.logger.info('mcp sign-in request ended', {
         agentId: scope.agentId,
         callId: scope.callId,
@@ -72,6 +77,18 @@ export class McpSignIn {
       });
       if (outcome !== 'withdrawn') return outcome;
     }
+  }
+
+  /** The gate allows the owner the call's tool now, on a server that is still on. */
+  private async mayCall({
+    ownerId,
+    server,
+    tool,
+  }: McpCallScope): Promise<boolean> {
+    const usable = await this.accounts.usableTools(ownerId);
+    return usable.some(
+      (each) => each.server === server && each.tools.includes(tool),
+    );
   }
 
   /** One card at most; the tree's signal is heard from before the look-up, so the card's end cannot be missed. */

@@ -22,6 +22,7 @@ import type { AgentsConfig } from '../config';
 import { McpAccounts } from '../mcp/mcp-accounts';
 import { McpClient } from '../mcp/mcp-client';
 import { McpElicitations } from '../mcp/mcp-elicitations';
+import { McpSignIn } from '../mcp/mcp-sign-in';
 import { CallRecords, type SendGrant } from '../session/call-records';
 import type { Session } from '../session/sessions';
 import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
@@ -88,13 +89,17 @@ export type ConfirmationCard =
 
 /**
  * The step context the runner needs for an outside call; the tool gets the signal, logger and guard in its input. An
- * MCP call waits for a server's request no later than `deadline`, and its card carries the caller's session
- * `description` (chat-forms KD-4).
+ * MCP call waits for the user no later than `deadline`, and its card carries the caller's session `description`.
+ * `authRequiredServers` — the servers an earlier direct call of the step ended `auth_required` on:
+ * the user is not asked to sign in to them again in this step.
  */
 export type OutsideContext = Pick<
   StepContext,
   'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
-> & { readonly description: string };
+> & {
+  readonly description: string;
+  readonly authRequiredServers: ReadonlySet<string>;
+};
 
 /** The user's decision a confirmed call is sent with (`sendConfirmed`). */
 export interface ConfirmedDecision {
@@ -141,6 +146,8 @@ export class ToolRunner {
     @Inject(MASK_SECRETS) mask: (text: string) => string,
     /** Answers a server's request for data during a direct MCP call of a user's turn (chat-forms KD-4). */
     @Inject(McpElicitations) elicitations: Pick<McpElicitations, 'answer'>,
+    /** Asks the user to sign in to a server that refused a direct MCP call of his turn for want of an account. */
+    @Inject(McpSignIn) signIn: Pick<McpSignIn, 'request'>,
   ) {
     this.mcpCalls = createMcpCalls({
       client,
@@ -149,6 +156,7 @@ export class ToolRunner {
       resultSettings: () => readToolResultSettings(settingsRows),
       maskSecrets: mask,
       elicitations,
+      signIn,
     });
     this.codeCall = createCodeCall({
       access,

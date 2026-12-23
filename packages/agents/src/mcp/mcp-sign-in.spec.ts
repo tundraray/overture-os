@@ -26,11 +26,14 @@ function conversation(options: {
   readonly connected: boolean;
   /** Anna signs in on the open card once this many waits have begun; `null` — never. */
   readonly signsInAfterWaits: number | null;
+  /** The right to the tool is taken away once a wait has begun. */
+  readonly losesRight: boolean;
 }) {
   const cards: { taskId: string; status: string; row: RuntimeTaskRow }[] = [];
   const results = new Map<string, unknown>();
   const listeners = new Set<(payload: string) => void>();
   let connected = options.connected;
+  let allowed = true;
   let waits = 0;
 
   function close(taskId: string, status: 'completed' | 'stopped') {
@@ -84,6 +87,9 @@ function conversation(options: {
         url: 'https://tracker.test/mcp',
         mode: 'token',
       }),
+      usableTools: async () => [
+        { server: SERVER, tools: allowed ? ['create_issue'] : [] },
+      ],
     },
     {
       listWaitingOfType: async () =>
@@ -93,6 +99,7 @@ function conversation(options: {
 
   function yieldSlot() {
     waits += 1;
+    if (options.losesRight) allowed = false;
     if (waits !== options.signsInAfterWaits) return;
     connected = true;
     for (const { taskId, status } of cards) {
@@ -149,6 +156,15 @@ describe('McpSignIn', () => {
       cards: [],
     },
     {
+      name: 'a user who lost the right to the tool while the card waited has no access though he signed in',
+      connected: false,
+      signsInAfterWaits: 1,
+      losesRight: true,
+      limits: [LONG_MS],
+      outcomes: ['no_access'],
+      cards: ['completed'],
+    },
+    {
       name: 'at the limit the card is withdrawn and there is no answer',
       connected: false,
       signsInAfterWaits: null,
@@ -166,10 +182,18 @@ describe('McpSignIn', () => {
     },
   ])(
     '$name',
-    async ({ connected, signsInAfterWaits, limits, outcomes, cards }) => {
+    async ({
+      connected,
+      signsInAfterWaits,
+      losesRight = false,
+      limits,
+      outcomes,
+      cards,
+    }) => {
       const { request, cardStatuses } = conversation({
         connected,
         signsInAfterWaits,
+        losesRight,
       });
 
       const requests = Promise.all(

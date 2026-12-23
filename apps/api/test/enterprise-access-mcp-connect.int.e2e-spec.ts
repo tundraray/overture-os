@@ -32,12 +32,14 @@
 
 import { randomUUID } from 'node:crypto';
 import {
+  AGENTS_CONNECT_CONFIRMATION,
   ApiErrorSchema,
   McpConnectionSchema,
   McpServerViewSchema,
   RefreshMcpToolsResponseSchema,
   RoleSummarySchema,
   SignInSettingsSchema,
+  type ConversationView,
   type HistoryEntry,
   type McpConnection,
   type SignInSettings,
@@ -344,7 +346,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
   //      server is still `awaiting_admin_account`, and the audit holds `access_denied` for this user.
   //   9. `DELETE /api/mcp/connections/backoffice` by Anna -> 204, her list is `needs_auth`; the same call again with no account -> 204.
   //   11a (the run before the deletion, so its history names the server): Anna connects again, the authorization server then revokes her
-  //       tokens; one scripted run of her chat calls `logs` (success) and `backoffice` (the account is lost on the call: `auth_required`).
+  //       tokens; one scripted run of her chat calls `logs` (success) and `backoffice` (the account is lost on the call: a connection card, "Not now", `auth_required`).
   //   deletion
   //   10. AC-13.6: Anna, Boris and the administrator have accounts on `backoffice`; `DELETE /api/admin/mcp-servers/backoffice` -> 204; no row of
   //       `mcp_accounts` names `backoffice` any more; tool calls in `messages` history rows of the server stay with the name as text.
@@ -992,13 +994,29 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       const anyaApi = chatApi(app, anya);
       const thread = await anyaApi.createThread();
       await anyaApi.send(thread.id, RUN_TASK);
+      // The back-office call finds the account lost and asks Anna to connect; she answers «Not now»
+      const openCard = (history: ConversationView) =>
+        history.decisions.find(
+          (decision) =>
+            decision.kind === AGENTS_CONNECT_CONFIRMATION &&
+            decision.status === 'open',
+        );
+      const card = openCard(
+        await waitFor(
+          () => anyaApi.history(thread.id),
+          (history) => openCard(history) !== undefined,
+          'the connection card of row 11',
+        ),
+      );
+      if (card === undefined) throw new Error('no connection card');
+      await anyaApi.decide(card.decisionId, { approve: false });
       const run = await waitFor(
         () => anyaApi.history(thread.id),
         (history) =>
           history.chat.status === 'idle' && history.entries.length === 5,
         'the scripted run of row 11',
       );
-      // Then: the logs call succeeds, the back-office call finds the account lost and the account is gone
+      // Then: the logs call succeeds, the back-office call ends without a sign-in and the account is gone
       expect(run.entries.map(entryLine)).toEqual([
         `task: ${RUN_TASK}`,
         `model_answer:  [${LOGS_SERVER}/get_trace, ${BACKOFFICE_SERVER}/get_order]`,

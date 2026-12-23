@@ -30,6 +30,7 @@ import { AppStore } from './apps/app-store';
 import { AppFunctions } from './apps/app-functions';
 import { McpClient } from './mcp/mcp-client';
 import { McpElicitations } from './mcp/mcp-elicitations';
+import { McpSignIn } from './mcp/mcp-sign-in';
 import { McpRegistry } from './mcp/mcp-registry';
 import { MidStepQuestions } from './mcp/mid-step-questions';
 import { createMastraTurnClient } from './model/mastra-turn';
@@ -166,6 +167,7 @@ export class AgentsModule {
         McpClient,
         MidStepQuestions,
         McpElicitations,
+        McpSignIn,
         ConnectRequests,
         ToolRunner,
         TrainingBudget,

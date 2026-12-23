@@ -47,7 +47,10 @@ import {
   removeServer,
   typedText,
 } from '@overture-os/agents/testing';
-import { CONNECT_SERVER_TOOL } from '@overture-os/contracts';
+import {
+  AGENTS_CONNECT_CONFIRMATION,
+  CONNECT_SERVER_TOOL,
+} from '@overture-os/contracts';
 import { mcpAccounts, conversations } from '@overture-os/db';
 import {
   FIXTURE_SHARED_TOKEN,
@@ -258,6 +261,37 @@ async function turn(
   if (first === undefined)
     throw new Error(`The turn "${text}" made no model call`);
   return first;
+}
+
+/**
+ * A turn whose call loses the owner's account: the call puts one connection card, the user answers it «Not now», and
+ * the turn goes on to its end without the server.
+ */
+async function turnWithoutSignIn(
+  harness: AgentsHarness,
+  user: User,
+  text: string,
+): Promise<void> {
+  const openCards = async () =>
+    (await harness.sessions.confirmations(user.agentId, user.ownerId)).filter(
+      (card) =>
+        card.kind === AGENTS_CONNECT_CONFIRMATION && card.status === 'open',
+    );
+  const decline = async () => {
+    const [card] = await waitFor(
+      openCards,
+      (cards) => cards.length > 0,
+      `the connection card of the turn "${text}"`,
+    );
+    expect(
+      await harness.sessions.resolveConfirmation({
+        decisionId: card?.decisionId ?? '',
+        ownerId: user.ownerId,
+        approve: false,
+      }),
+    ).toEqual({ outcome: 'resolved' });
+  };
+  await Promise.all([turn(harness, user, text), decline()]);
 }
 
 /** An agent's audit rows with the owner of their session: `<owner> <server>/<tool> <outcome>[ <reason>]`. */
@@ -738,11 +772,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
   //      call and released together -> both tool calls end `success`, the refresh counter reads exactly 1, the journal shows both calls with
   //      the same new access token, the stored account holds the new tokens. Nothing asks Anna anything.
   //   2. DC-3 / AC-14.5: the fixture revokes Anna's refresh tokens and her `expires_at` is moved into the past again -> her agent calls the
-  //      tool -> outcome `auth_required` (not `refused`, not `transport_failure`), the text the model gets names "My access", the journal
+  //      tool, and she answers its connection card "Not now" -> outcome `auth_required` (not `refused`, not `transport_failure`), the text
+  //      the model gets says she refused to sign in, the journal
   //      got no request for this call, the `mcp_accounts` row is deleted, `connections(anya)` is `needs_auth`, her next model call has
   //      no `backoffice` tool and the agent stays running. Boris's account and call are untouched.
   //   3. the same loss through the other door: a still-valid access token which the server answers 401 to, and a refresh that then fails
-  //      -> `auth_required`, row deleted.
+  //      -> a connection card, "Not now", `auth_required`, row deleted.
   //   4. DC-10: the fixture revokes the shared token of `tracker` -> Anna's call to `tracker` ends `transport_failure` with reason
   //      `unauthorized` in the log, and her `backoffice` account is still there (a shared-token fault is the administrator's, not the user's).
   //   5. UC-E4: a `drop_connection` rule on one `logs` call -> `transport_failure`, the step does not fail and the agent goes on to its next
@@ -932,13 +967,13 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         expect(afterRefresh?.expiresAt?.getTime()).toBeGreaterThan(Date.now());
 
         // 2. DC-3 / AC-14.5: Anna's refresh tokens are revoked and her access is past its time again -> the call
-        //    ends `auth_required` before any request to the server, the model is told to go to My access, the
-        //    account row is gone and her status is `needs_auth`; her next set has no `backoffice` tool and the agent
+        //    waits on a connection card; after «Not now» it ends `auth_required` with no request to the server, the
+        //    model is told she refused, the account row is gone and her status is `needs_auth`; her next set has no `backoffice` tool and the agent
         //    keeps working. Boris's account is untouched
         await control.revoke({ account: 'anya', which: 'refresh' });
         await expireAccount(harness, anya);
         const lostAt = anyaFirst.script.calls.length;
-        await turn(harness, anyaFirst, READ_AFTER_REVOKE);
+        await turnWithoutSignIn(harness, anyaFirst, READ_AFTER_REVOKE);
         expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
           `${anya} ${BACKOFFICE_SERVER}/search_orders auth_required`,
         );
@@ -948,7 +983,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             anyaFirst.script.calls[lostAt + 1]?.messages ?? [],
             lostCallId,
           ),
-        ).toContain('on the page My access');
+        ).toContain('The user refused to sign in.');
         expect(
           fixtureCallsOf(fixture.callLog, {
             tool: 'search_orders',
@@ -973,7 +1008,8 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         expect((await control.stats('boris')).refreshes).toBe(1);
 
         // 3. the same loss through the other door: Anna connects again, then her live access token and her
-        //    refresh tokens are revoked -> the server answers 401, the one refresh fails -> `auth_required`, row gone
+        //    refresh tokens are revoked -> the server answers 401, the one refresh fails -> a card, «Not now»,
+        //    `auth_required`, row gone
         expect(
           (
             await connectAccount(harness, anya, BACKOFFICE_SERVER, {
@@ -984,7 +1020,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         await control.revoke({ account: 'anya', which: 'access' });
         await control.revoke({ account: 'anya', which: 'refresh' });
         const refreshesBefore401 = (await control.stats('anya')).refreshes;
-        await turn(harness, anyaFirst, READ_AFTER_401);
+        await turnWithoutSignIn(harness, anyaFirst, READ_AFTER_401);
         expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
           `${anya} ${BACKOFFICE_SERVER}/search_orders auth_required`,
         );

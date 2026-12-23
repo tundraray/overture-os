@@ -274,6 +274,11 @@ async function agentOver(access: AccessGate, session: Session) {
         throw new Error('no server asks for data here');
       },
     },
+    {
+      request: async () => {
+        throw new Error('no call asks for a sign-in here');
+      },
+    },
   );
   const modelClient = new ModelClient(
     model.turnClient,
