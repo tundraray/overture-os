@@ -1,6 +1,9 @@
 import type { Logger } from '@overture-os/common';
 import type { ToolRefusalReason } from '@overture-os/contracts';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv';
+import {
+  Ajv,
+  AjvJsonSchemaValidator,
+} from '@modelcontextprotocol/client/validators/ajv';
 import { z } from 'zod';
 
 import type { AccessAudit, ToolCallRefusedEntry } from '../access-gate';
@@ -53,6 +56,8 @@ export type CallCheck =
       readonly reason: ToolRefusalReason;
       /** With `invalid_arguments`: each wrong argument by its path and what was expected (AC-02.2). */
       readonly text?: string;
+      /** Why the text names no allowed values: the second check could not build the tool's schema. */
+      readonly valuesUnread?: string;
       readonly scopeDenied?: true;
     };
 
@@ -83,8 +88,8 @@ export interface CheckReportScope {
 /**
  * What a decided check of an MCP call owes besides the call's ending, for a direct call and a call from code
  * alike (KD-6, AC-02.3): one `tool_call_refused` record of a refusal for its arguments; the warning of a call
- * whose arguments went unchecked — server, tool and why the schema could not be built, never the arguments
- * (NFR-01). A built-in tool owes neither.
+ * whose arguments went unchecked, or whose refusal could not name the allowed values — server, tool and why the
+ * schema could not be built, never the arguments (NFR-01). A built-in tool owes neither.
  */
 export async function reportCheck(
   checked: CallCheck,
@@ -103,6 +108,14 @@ export async function reportCheck(
       server,
       tool,
       reason: checked.unchecked,
+    });
+  }
+  if (checked.kind === 'refused' && checked.valuesUnread !== undefined) {
+    scope.logger.warn('allowed values of tool arguments not read', {
+      callId,
+      server,
+      tool,
+      reason: checked.valuesUnread,
     });
   }
   if (checked.kind === 'refused' && checked.scopeDenied === true) {
@@ -128,6 +141,9 @@ export const MCP_ARGS_SCHEMA = z.record(z.string(), z.unknown());
 /** The longest argument error a refusal's text carries (design-core.md). */
 const ARGUMENT_ERROR_MAX_CHARS = 1_000;
 
+/** The most enumeration errors given their values: each takes over 50 characters, so later ones are cut off anyway. */
+const ENUM_ERRORS_MAX = 20;
+
 /** The refusal of a call whose arguments are not JSON. */
 const NOT_JSON_TEXT =
   'arguments: not valid JSON, so the call did not run. Send all arguments again as one JSON object with every quote and line break inside strings escaped; if the object is large, make it smaller.';
@@ -135,7 +151,11 @@ const NOT_JSON_TEXT =
 /** What the tool's JSON Schema says of an MCP call's arguments (KD-2). */
 type SchemaCheck =
   | { readonly kind: 'valid' }
-  | { readonly kind: 'invalid'; readonly text: string }
+  | {
+      readonly kind: 'invalid';
+      readonly text: string;
+      readonly valuesUnread?: string;
+    }
   | { readonly kind: 'unchecked'; readonly reason: string };
 
 /** Keywords left to the server: a server-supplied regex or format runs synchronously and could block the event loop (ReDoS). */
@@ -180,6 +200,48 @@ function withoutServerOnlyKeywords(schema: unknown): unknown {
 }
 
 /**
+ * The errors of arguments the first check refused, as the model reads them: each starts with `arguments`, and a value
+ * outside an enumeration names the allowed values. The validator does not give them, so a second engine with its
+ * settings checks the same arguments; it only rewords the errors the first check found, never decides the call.
+ */
+function invalidMcpArgs(
+  errors: string,
+  schema: McpTool['inputSchema'],
+  args: unknown,
+): SchemaCheck {
+  // The leading separator makes every error start the same way, the first one too.
+  let text = `, ${errors}`.replaceAll(/, data(?=\/| must )/g, ', arguments');
+  try {
+    const validate = new Ajv({
+      strict: false,
+      validateSchema: false,
+      allErrors: true,
+    }).compile(schema);
+    validate(args);
+    const enumErrors = (validate.errors ?? [])
+      .filter(({ keyword }) => keyword === 'enum')
+      .slice(0, ENUM_ERRORS_MAX);
+    for (const { instancePath, params } of enumErrors) {
+      const values = (params.allowedValues as readonly unknown[])
+        .map((value) => JSON.stringify(value))
+        .join(', ');
+      const rule = `, arguments${instancePath} must be`;
+      text = text.replace(
+        `${rule} equal to one of the allowed values`,
+        () => `${rule} one of: ${values}`,
+      );
+    }
+    return { kind: 'invalid', text: text.slice(2) };
+  } catch (error) {
+    return {
+      kind: 'invalid',
+      text: text.slice(2),
+      valuesUnread: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+/**
  * Holds MCP arguments against the schema the server listed, without its regex and format keywords. A schema
  * of an unknown dialect, one that does not compile, or a throw while validating: the call goes unchecked.
  */
@@ -191,12 +253,13 @@ function checkMcpArgs(
     // A fresh engine per call, never a shared one: ajv resolves a schema with an `$id` by that `$id`, so two
     // tools declaring the same `$id` would have one server's calls checked against another server's schema.
     const validator = new AjvJsonSchemaValidator();
-    const result = validator.getValidator(
-      withoutServerOnlyKeywords(schema) as McpTool['inputSchema'],
-    )(args);
+    const checkedSchema = withoutServerOnlyKeywords(
+      schema,
+    ) as McpTool['inputSchema'];
+    const result = validator.getValidator(checkedSchema)(args);
     return result.valid
       ? { kind: 'valid' }
-      : { kind: 'invalid', text: result.errorMessage ?? '' };
+      : invalidMcpArgs(result.errorMessage ?? '', checkedSchema, args);
   } catch (error) {
     return {
       kind: 'unchecked',
@@ -216,11 +279,12 @@ function zodErrorText(error: z.ZodError): string {
 }
 
 /** The refusal of a call whose arguments do not fit, its text cut to the bound. */
-function invalidArguments(text: string): CallCheck {
+function invalidArguments(text: string, valuesUnread?: string): CallCheck {
   return {
     kind: 'refused',
     reason: 'invalid_arguments',
     text: cutText(text, ARGUMENT_ERROR_MAX_CHARS),
+    ...(valuesUnread === undefined ? {} : { valuesUnread }),
   };
 }
 
@@ -271,7 +335,7 @@ export function checkCall(
     case 'valid':
       return { kind: 'allowed', call };
     case 'invalid':
-      return invalidArguments(schemaCheck.text);
+      return invalidArguments(schemaCheck.text, schemaCheck.valuesUnread);
     case 'unchecked':
       return { kind: 'allowed', call, unchecked: schemaCheck.reason };
   }

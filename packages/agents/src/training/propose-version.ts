@@ -589,10 +589,16 @@ export function createProposeVersionTool(deps: {
             attachable,
             listed: caller.listed,
           });
-          if (proposed.kind === 'unknown')
+          if (proposed.kind === 'unknown') {
+            const names = [
+              ...new Set(
+                [...baseSkills, ...attachable].map((skill) => skill.name),
+              ),
+            ].sort((a, b) => a.localeCompare(b));
             return refused(
-              `skills: skill ${proposed.name} is not found or cannot be attached to this agent.`,
+              `skills: skill ${proposed.name} is not found or cannot be attached to this agent; skills you may name: ${names.join(', ') || 'none'}.`,
             );
+          }
           skills = proposed.pins;
         }
         const added = drafts.filter(

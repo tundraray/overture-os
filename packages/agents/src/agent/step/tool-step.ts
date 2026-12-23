@@ -40,6 +40,7 @@ import {
   type ResolvedCall,
   toolRefusedEntry,
 } from '../../tools/call-check';
+import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import type { ToolCaller } from '../../tools/tool';
 import type { NotSent, ToolExecution } from '../../tools/tool-execution';
 import type { ConfirmContext, ConfirmedSend } from '../../tools/tool-runner';
@@ -48,6 +49,7 @@ import {
   callTargetOf,
   isMcp,
   loggedArgsOf,
+  type SessionTool,
 } from '../../tools/tool-registry';
 import {
   ConfirmationResolutionSchema,
@@ -101,6 +103,14 @@ const ConfirmationQuestionSchema = z.object({
   kind: z.string(),
   payload: z.object({ callId: z.string(), content: z.unknown() }).loose(),
 });
+
+/** What the model reads of a call outside the step's tools: the same for an unknown name and a tool without a right. */
+function unavailableToolText(sessionTools: readonly SessionTool[]): string {
+  const callable = sessionTools.some((tool) => tool.name === LOAD_TOOLS_TOOL)
+    ? 'in your tool list or in the load_tools catalogue'
+    : 'in your tool list';
+  return `This tool is not available to you now; call only the tools ${callable}.`;
+}
 
 /** The user's decision on one call, read from the answered question. */
 interface CallDecision {
@@ -745,7 +755,7 @@ export async function runToolStep(
       };
       // Before any confirmation: a tool outside the turn's tools is never offered to the user (Flow 2).
       if (check.kind === 'refused') {
-        refuse(check.reason, check.text);
+        refuse(check.reason, check.text ?? unavailableToolText(sessionTools));
         continue;
       }
       const resolved = check.call;

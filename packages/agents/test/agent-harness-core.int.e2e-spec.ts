@@ -243,10 +243,10 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
         // Then (A): the model reads which argument is wrong and what was expected
         const afterInvalid = looper.calls[1]?.messages ?? [];
         expect(toolOutputOf(afterInvalid, missingId)).toContain(
-          "[refused: invalid_arguments]\ndata must have required property 'traceId'",
+          "[refused: invalid_arguments]\narguments must have required property 'traceId'",
         );
         expect(toolOutputOf(afterInvalid, wrongTypeId)).toContain(
-          '[refused: invalid_arguments]\ndata/traceId must be string',
+          '[refused: invalid_arguments]\narguments/traceId must be string',
         );
 
         // Then (B): the first valid call has no mark (refused calls are not counted), the second carries the mark

@@ -297,7 +297,7 @@ export function refusalOf(refusal: ChatRefusal): {
     case 'model_not_allowed':
       return {
         reason: 'model_not_allowed',
-        text: `${path}: ${values.join(', ')} — models you may not choose`,
+        text: `${path}: ${values.join(', ')} — models you may not choose; use null to let the platform choose the model`,
       };
     case 'tools_not_supported':
       return {
