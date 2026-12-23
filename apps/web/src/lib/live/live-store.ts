@@ -2,6 +2,7 @@ import {
   LiveEventSchema,
   type LiveChangeKind,
   type LiveEvent,
+  type Notice,
 } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
@@ -64,6 +65,7 @@ export type LiveStore = StoreApi<LiveState> & {
     listener: (change: LiveChange) => void,
   ) => () => void;
   onAttention: (listener: (attention: LiveAttention) => void) => () => void;
+  onNotice: (listener: (notice: Notice) => void) => () => void;
   onDelta: (listener: (delta: LiveDelta) => void) => () => void;
 };
 
@@ -80,6 +82,7 @@ const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'ready',
   'change',
   'attention',
+  'notice',
   'delta',
   'ping',
 ];
@@ -157,6 +160,7 @@ export function createLiveStore({
     listener: (change: LiveChange) => void;
   }>();
   const attentionListeners = new Set<(attention: LiveAttention) => void>();
+  const noticeListeners = new Set<(notice: Notice) => void>();
   const deltaListeners = new Set<(delta: LiveDelta) => void>();
 
   let source: LiveEventSource | null = null;
@@ -250,6 +254,9 @@ export function createLiveStore({
       case 'attention':
         for (const listener of attentionListeners) listener(frame.data);
         break;
+      case 'notice':
+        for (const listener of noticeListeners) listener(frame.data);
+        break;
       case 'delta':
         for (const listener of deltaListeners) listener(frame.data);
         break;
@@ -329,6 +336,8 @@ export function createLiveStore({
     ) => subscribe(changeListeners, { filter, listener }),
     onAttention: (listener: (attention: LiveAttention) => void) =>
       subscribe(attentionListeners, listener),
+    onNotice: (listener: (notice: Notice) => void) =>
+      subscribe(noticeListeners, listener),
     onDelta: (listener: (delta: LiveDelta) => void) =>
       subscribe(deltaListeners, listener),
   });

@@ -7,7 +7,7 @@ import {
   type LiveDelta,
   type AgentPageView,
   type DecisionRequest,
-  type DelayedRefusal,
+  type SendRefusal,
   type FileSummary,
   type HistoryEntry,
   type HistoryQuery,
@@ -196,7 +196,7 @@ export type FeedStore = StoreApi<FeedState> & {
    * Sends the delayed message now and re-reads the conversation after the answer. Resolves with the refusal the row
    * keeps, or null — the message went; rejects when the request failed, 404 `DELAYED_NOT_FOUND` included.
    */
-  sendDelayedNow: (delayedId: string) => Promise<DelayedRefusal | null>;
+  sendDelayedNow: (delayedId: string) => Promise<SendRefusal | null>;
   /** Deletes the delayed message and re-reads the conversation after the answer; rejects as `sendDelayedNow` does. */
   deleteDelayed: (delayedId: string) => Promise<void>;
   /**

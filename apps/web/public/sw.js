@@ -1,6 +1,7 @@
-// Overture OS service worker (docs/code-system/patterns/service-worker.md; attention-push design-web.md, KD-1, KD-3).
+// Overture OS service worker (docs/code-system/patterns/service-worker.md).
 // It shows a push and hands its click to a window of Overture OS; the tab does the rest. It imports nothing from the
-// app: texts arrive ready in the push, addresses follow `threadPath` and `ACCOUNT_PATH` of `lib/shell-route.ts`.
+// app: texts and the `path` of a notice arrive ready in the push, the other addresses follow `threadPath` and
+// `ACCOUNT_PATH` of `lib/shell-route.ts`.
 // There is no `fetch` handler, so pages, the API and the event stream pass by it.
 
 /** One tag for the test notification: a new one replaces the previous (uxrd.md AP-04). */
@@ -18,15 +19,15 @@ self.addEventListener('activate', (event) =>
 self.addEventListener('push', (event) => {
   if (!event.data) return;
   const payload = event.data.json();
-  const attention = payload.kind === 'attention';
+  const { kind, threadId, path } = payload;
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      // A conversation's new notification replaces its previous one (AC-01.5).
-      tag: attention ? payload.threadId : TEST_TAG,
+      // A new notification of the same conversation or page replaces the previous one.
+      tag: threadId ?? path ?? TEST_TAG,
       icon: ICON,
       badge: BADGE,
-      data: { kind: payload.kind, threadId: payload.threadId },
+      data: { kind, threadId, path },
     }),
   );
 });
@@ -40,7 +41,7 @@ self.addEventListener('notificationclick', (event) => {
  * Brings a window of Overture OS forward and passes it the click, or opens a new one on the click's address. The
  * sign-in page cannot take the click: a new window opens on the address, and sign-in returns to it through `next`.
  */
-async function openWindow({ kind, threadId }) {
+async function openWindow(click) {
   const windows = await self.clients.matchAll({
     type: 'window',
     includeUncontrolled: true,
@@ -50,12 +51,15 @@ async function openWindow({ kind, threadId }) {
   );
   if (existing) {
     await existing.focus();
-    existing.postMessage({ kind, threadId });
+    existing.postMessage(click);
     return;
   }
-  await self.clients.openWindow(
-    kind === 'attention'
-      ? `/chat/${encodeURIComponent(threadId)}`
-      : '/account#notifications',
-  );
+  await self.clients.openWindow(addressOf(click));
+}
+
+/** The address a click leads to: the conversation, the page of a notice, or the section of the test notification. */
+function addressOf({ kind, threadId, path }) {
+  if (kind === 'attention') return `/chat/${encodeURIComponent(threadId)}`;
+  if (kind === 'notice') return path;
+  return '/account#notifications';
 }

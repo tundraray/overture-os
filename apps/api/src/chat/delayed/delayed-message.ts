@@ -3,8 +3,8 @@ import { AgentsError } from '@overture-os/agents';
 import {
   type DelayedMessage,
   DelayedMessageContentSchema,
-  type DelayedRefusal,
-  DelayedRefusalSchema,
+  type SendRefusal,
+  SendRefusalSchema,
 } from '@overture-os/contracts';
 import type { DelayedMessageRow } from '@overture-os/db';
 import { RuntimeError } from '@overture-os/runtime';
@@ -49,7 +49,7 @@ function codeOf(error: unknown): string | undefined {
  * The refusal a send's error leaves on the row (KD-7): a chosen record out of reach — `agent_unavailable`; a conversation
  * missing, deleted or taking no messages — `conversation_closed`; anything else — `not_accepted`.
  */
-export function refusalOf(error: unknown): DelayedRefusal {
+export function refusalOf(error: unknown): SendRefusal {
   const code = codeOf(error);
   if (code === 'RECORD_NOT_FOUND') return 'agent_unavailable';
   if (code !== undefined && CLOSED_CODES.has(code))
@@ -64,6 +64,6 @@ export function toDelayedMessage(row: DelayedMessageRow): DelayedMessage {
     ...DelayedMessageContentSchema.parse(row.message),
     sendAt: row.sendAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
-    refusal: DelayedRefusalSchema.nullable().parse(row.refusal),
+    refusal: SendRefusalSchema.nullable().parse(row.refusal),
   };
 }

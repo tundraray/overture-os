@@ -6,7 +6,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type DelayedMessage,
-  type DelayedRefusal,
+  type SendRefusal,
   type DelayMessageRequest,
   type SendDelayedResponse,
   toToolChoice,
@@ -211,7 +211,7 @@ export class DelayedMessagesService implements OnModuleInit {
     delayedId: string,
     source: ClaimSource,
     owner?: ClaimOwner,
-  ): Promise<DelayedRefusal | null | undefined> {
+  ): Promise<SendRefusal | null | undefined> {
     const startedAt = Date.now();
     return this.db.transaction(async () => {
       const row = await this.rows.hold(delayedId);

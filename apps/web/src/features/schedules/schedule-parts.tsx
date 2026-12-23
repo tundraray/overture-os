@@ -7,6 +7,7 @@ import type {
   ScheduleRule,
   ScheduleState,
   ScheduleView,
+  SendRefusal,
 } from '@overture-os/contracts';
 import { StateBadge, type StateBadgeState } from '@/components/state-badge';
 import { useResource, type Resource } from '@/hooks/use-resource';
@@ -150,3 +151,9 @@ export function ScheduleStateBadge({ state }: { state: ScheduleState }) {
     <StateBadge state={STATE_LOOK[state]}>{t(`state.${state}`)}</StateBadge>
   );
 }
+
+/** Why a schedule's message was not sent, to end a line like «Not sent: …». */
+export const scheduleRefusalText = (
+  t: SchedulesTranslator,
+  refusal: SendRefusal,
+): string => t(`refusals.${refusal}`);

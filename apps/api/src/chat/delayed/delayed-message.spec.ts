@@ -1,5 +1,5 @@
 import { AgentsError } from '@overture-os/agents';
-import type { DelayedRefusal } from '@overture-os/contracts';
+import type { SendRefusal } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
 import { claimSends, type ClaimSource, refusalOf } from './delayed-message';
 import { httpError } from '../../common/api-error';
@@ -10,7 +10,7 @@ describe('claimSends', () => {
   it.each<{
     name: string;
     source: ClaimSource;
-    held: { refusal: DelayedRefusal | null } | undefined;
+    held: { refusal: SendRefusal | null } | undefined;
     expected: boolean;
   }>([
     {
@@ -56,7 +56,7 @@ describe('claimSends', () => {
 
 // composer-context KD-7, DC-8: the refusal a send's error leaves on the row.
 describe('refusalOf', () => {
-  it.each<{ name: string; error: unknown; expected: DelayedRefusal }>([
+  it.each<{ name: string; error: unknown; expected: SendRefusal }>([
     {
       name: 'the chip is out of reach',
       error: httpError('RECORD_NOT_FOUND'),

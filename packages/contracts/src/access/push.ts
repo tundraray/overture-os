@@ -74,12 +74,19 @@ export type SignOutBody = z.infer<typeof SignOutBodySchema>;
 
 /**
  * The decrypted content of a push the service worker receives: an attention event of a conversation (its id
- * replaces the previous notification of the same conversation) or the test notification.
+ * replaces the previous notification of the same conversation), a notice about something with a page of its own (its
+ * `path` replaces the previous notification of the same page, and a click opens it) or the test notification.
  */
 export const PushPayloadSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('attention'),
     threadId: z.uuid(),
+    title: z.string(),
+    body: z.string(),
+  }),
+  z.object({
+    kind: z.literal('notice'),
+    path: z.string(),
     title: z.string(),
     body: z.string(),
   }),

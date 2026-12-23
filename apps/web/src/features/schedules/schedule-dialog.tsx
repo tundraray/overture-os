@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   SCHEDULE_NAME_MAX_LENGTH,
+  schedulePath,
   type ChipRecord,
   type ScheduleAccess,
   type ScheduleBody,
@@ -54,7 +55,6 @@ import { cn } from '@/lib/utils';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { startTimer } from '@/lib/timer';
-import { schedulePath } from '@/lib/shell-route';
 import { schedulesApi } from '@/lib/api/schedules-api';
 import { describeSchedulesError } from '@/features/schedules/schedules-errors';
 

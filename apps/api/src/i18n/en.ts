@@ -40,6 +40,16 @@ export const en = {
       answer: 'Reply ready',
       failure: 'Failed: the agent stopped with an error',
     },
+    /** The body of a schedule's notice: the lead and the reason. */
+    scheduleRefused: {
+      lead: "The schedule didn't run:",
+      reasons: {
+        agent_unavailable: 'the chosen agent is not available to you',
+        conversation_closed:
+          "the conversation was deleted or doesn't accept messages",
+        not_accepted: "the platform didn't accept the message",
+      },
+    },
   },
   /** The mark added to a copied record's name. */
   recordCopy: { suffix: ' — copy' },

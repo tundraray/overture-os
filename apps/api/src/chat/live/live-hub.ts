@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  type ConversationChangeSignal,
   ConversationChangeSignalSchema,
   LiveDeltaSchema,
   type LiveEvent,
@@ -56,6 +57,22 @@ interface HubStream extends LiveStream {
 /** A contract event as Nest's `MessageEvent`: `type` is the SSE event name, `data` its JSON body. */
 function messageEvent(event: LiveEvent): MessageEvent {
   return { type: event.type, data: event.data };
+}
+
+/** What the record of a sent event names: ids, kinds and the page's address, never a name. */
+function eventFields(event: ConversationChangeSignal['event']) {
+  switch (event.type) {
+    case 'change':
+      return {
+        kind: event.data.kind,
+        threadId: event.data.threadId,
+        agentId: event.data.agentId ?? null,
+      };
+    case 'attention':
+      return { kind: event.data.event, threadId: event.data.threadId };
+    case 'notice':
+      return { kind: event.data.kind, path: event.data.path };
+  }
 }
 
 const READY = messageEvent({ type: 'ready', data: {} });
@@ -190,8 +207,8 @@ export class LiveHub
   }
 
   private async handle(channel: string, payload: string): Promise<void> {
-    // An attention event of an owner without streams goes push (attention-push KD-1), so this signal is parsed even
-    // when nobody listens.
+    // An attention event or a notice of an owner without streams goes push, so this signal is parsed even when nobody
+    // listens.
     if (channel === CONVERSATION_CHANGE_CHANNEL) {
       this.conversationSignal(payload);
       return;
@@ -213,38 +230,34 @@ export class LiveHub
   }
 
   /**
-   * A ready event of a conversation's writer: to its owner's streams, without the rule or a read. An attention event
+   * A ready event of its writer: to its owner's streams, without the rule or a read. An attention event or a notice
    * of an owner with no stream in this process goes to `PushService`, not awaited: a slow push service must not hold
-   * the signals behind it (attention-push KD-1, DC-6).
+   * the signals behind it.
    */
   private conversationSignal(payload: string): void {
     const { ownerId, event } = ConversationChangeSignalSchema.parse(
       JSON.parse(payload),
     );
-    if (
-      event.type === 'attention' &&
-      noteTargets(ownerId, this.streams).length === 0
-    ) {
-      this.push.sendAttention(ownerId, event.data);
+    if (noteTargets(ownerId, this.streams).length === 0) {
+      if (event.type === 'attention')
+        this.push.sendAttention(ownerId, event.data);
+      if (event.type === 'notice') this.push.sendNotice(ownerId, event.data);
       return;
     }
-    if (this.streams.size === 0) return;
     this.send(CONVERSATION_CHANGE_CHANNEL, ownerId, event);
   }
 
-  /** One `change` or `attention` event to every stream of the owner, logged by ids and kinds only. */
+  /** One event of a conversation or a notice to every stream of the owner. */
   private send(
     channel: string,
     ownerId: string,
-    event: Extract<LiveEvent, { type: 'change' | 'attention' }>,
+    event: ConversationChangeSignal['event'],
   ): void {
     const targets = noteTargets(ownerId, this.streams);
     this.logger.info('live event sent', {
       channel,
       type: event.type,
-      kind: event.type === 'change' ? event.data.kind : event.data.event,
-      threadId: event.data.threadId,
-      agentId: event.type === 'change' ? (event.data.agentId ?? null) : null,
+      ...eventFields(event),
       ownerId,
       streams: targets.length,
     });

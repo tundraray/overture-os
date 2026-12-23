@@ -1,3 +1,4 @@
+import { schedulePath } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   adminMemoryPath,
@@ -9,7 +10,6 @@ import {
   memoryPath,
   parseShellRoute,
   recordPath,
-  schedulePath,
   schedulesPath,
   threadPath,
 } from './shell-route';

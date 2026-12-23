@@ -31,6 +31,7 @@ import {
   ThreadSummarySchema,
 } from './threads';
 import { FileSummarySchema } from './files';
+import { NoticeSchema, SendRefusalSchema } from './notices';
 import {
   ConversationTrackerTaskSchema,
   TrackerTaskStatusSchema,
@@ -363,17 +364,6 @@ export type SendThreadMessageRequest = z.infer<
 >;
 
 /**
- * Why a delayed message was not sent (composer-context KD-7): a chosen record is no longer available to the user, the
- * conversation does not accept messages, or any other refusal of the send. A model or quota refusal is the turn's.
- */
-export const DelayedRefusalSchema = z.enum([
-  'agent_unavailable',
-  'conversation_closed',
-  'not_accepted',
-]);
-export type DelayedRefusal = z.infer<typeof DelayedRefusalSchema>;
-
-/**
  * Body of POST /threads/:threadId/delayed (composer-context Contract Definitions): the message as a send composes it
  * and `sendAt` — its term, ISO 8601 with an offset.
  */
@@ -407,7 +397,7 @@ export const DelayedMessageSchema = DelayedMessageContentSchema.extend({
   id: IdSchema,
   sendAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
-  refusal: DelayedRefusalSchema.nullable(),
+  refusal: SendRefusalSchema.nullable(),
 });
 export type DelayedMessage = z.infer<typeof DelayedMessageSchema>;
 
@@ -416,7 +406,7 @@ export type DelayedMessage = z.infer<typeof DelayedMessageSchema>;
  * a reason — refused, and the row keeps it.
  */
 export const SendDelayedResponseSchema = z.object({
-  refusal: DelayedRefusalSchema.nullable(),
+  refusal: SendRefusalSchema.nullable(),
 });
 export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
 
@@ -1308,6 +1298,11 @@ const LiveAttentionEventSchema = z.object({
   }),
 });
 
+const LiveNoticeEventSchema = z.object({
+  type: z.literal('notice'),
+  data: NoticeSchema,
+});
+
 /**
  * What a part of a running model call is: the answer's text, the model's reasoning, or the raw JSON text of a tool
  * call's arguments.
@@ -1347,6 +1342,7 @@ export const LiveEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), data: z.object({}) }),
   LiveChangeEventSchema,
   LiveAttentionEventSchema,
+  LiveNoticeEventSchema,
   z.object({ type: z.literal('delta'), data: LiveDeltaSchema }),
   z.object({ type: z.literal('ping'), data: z.object({}) }),
 ]);
@@ -1364,14 +1360,15 @@ export const RuntimeTreeSignalSchema = z.object({
 export type RuntimeTreeSignal = z.infer<typeof RuntimeTreeSignalSchema>;
 
 /**
- * The data of a `conversation_change` NOTIFY (KD-2): a ready event for the streams of `ownerId`, whom the writer
- * takes from the conversation's row or the step's context, never from a client.
+ * The data of a `conversation_change` NOTIFY: a ready event for the streams of `ownerId`, whom the writer takes from
+ * the row it writes or the step's context, never from a client.
  */
 export const ConversationChangeSignalSchema = z.object({
   ownerId: z.string().min(1),
   event: z.discriminatedUnion('type', [
     LiveChangeEventSchema,
     LiveAttentionEventSchema,
+    LiveNoticeEventSchema,
   ]),
 });
 export type ConversationChangeSignal = z.infer<

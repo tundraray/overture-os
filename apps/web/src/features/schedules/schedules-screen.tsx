@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ClockIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { ScheduleView } from '@overture-os/contracts';
+import { schedulePath, type ScheduleView } from '@overture-os/contracts';
 import {
   DataTable,
   resourceTableState,
@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import type { SchedulesTranslator } from '@/i18n/catalog';
 import type { Formatter } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
-import { schedulePath, threadPath } from '@/lib/shell-route';
+import { threadPath } from '@/lib/shell-route';
 import { nextRunLine, ruleLine, useScheduleList } from './schedule-parts';
 import { ScheduleDialog } from './schedule-dialog';
 import { PageContainer } from '@/components/page-container';
