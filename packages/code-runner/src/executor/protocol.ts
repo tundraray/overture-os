@@ -65,7 +65,7 @@ export const EXECUTOR_FAIL_REASONS = [
 ] as const satisfies readonly FailReason[];
 export type ExecutorFailReason = (typeof EXECUTOR_FAIL_REASONS)[number];
 
-/** What a rejected `callTool` / `readResult` promise carries into the script. */
+/** What a rejected `callTool` / `searchTools` / `readResult` promise carries into the script. */
 export interface ScriptError {
   outcome: string;
   reason: string | null;
@@ -102,6 +102,12 @@ export interface ReadMessage {
   resultId: string;
 }
 
+export interface SearchMessage {
+  op: 'search';
+  id: number;
+  query: string;
+}
+
 export interface OutputMessage {
   op: 'output';
   line: string;
@@ -122,7 +128,12 @@ export interface ErrorMessage {
 }
 
 export type ExecutorMessage =
-  CallMessage | ReadMessage | OutputMessage | DoneMessage | ErrorMessage;
+  | CallMessage
+  | ReadMessage
+  | SearchMessage
+  | OutputMessage
+  | DoneMessage
+  | ErrorMessage;
 
 export type ProtocolViolation =
   | 'frame_too_large'
@@ -272,6 +283,10 @@ function shapeOf(
     case 'read':
       return isRequestId(value.id) && typeof value.resultId === 'string'
         ? { op: 'read', id: value.id, resultId: value.resultId }
+        : null;
+    case 'search':
+      return isRequestId(value.id) && typeof value.query === 'string'
+        ? { op: 'search', id: value.id, query: value.query }
         : null;
     case 'output':
       return typeof value.line === 'string'

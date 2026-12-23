@@ -109,7 +109,7 @@ function setUp() {
     codeCallRows,
     {} as ToolResultsRepository,
     settingsRows,
-    { declaredMcpTools: async () => [] } as unknown as ToolRegistry,
+    {} as ToolRegistry,
     runner,
     {
       codeRun: {

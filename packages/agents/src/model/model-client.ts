@@ -82,7 +82,10 @@ export const CODE_RULE = [
   'Use run_code to count, aggregate or match data, also over a stored result (readResult), or when the work is',
   'a chain of more than three or four tool calls. Otherwise call tools directly.',
   'In a script, call tools with callTool under their names (mcp__<server>__<tool>) with the arguments their schemas',
-  'describe; a tool listed only in the load_tools catalogue is loaded with load_tools before you write its call.',
+  'describe; the script finds a tool and its schema itself with searchTools, so loading it with load_tools first is',
+  'not required. A changing tool is called only from a write script whose code names it literally.',
+  'A long script goes on in the background and its outcome comes to you as a message: do not start it again and do',
+  'not poll for it.',
   "When a tool called from a script fails with a tool error, the script gets only the outcome, without the server's",
   'message; to see the message, call that tool directly.',
 ].join('\n');

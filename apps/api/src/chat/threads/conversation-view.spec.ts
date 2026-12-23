@@ -171,6 +171,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
   it('pending: messages in queue order with their sources, an interrupt, a child_waiting and a question end left out', () => {
     const child = '00000000-0000-4000-8000-00000000000a';
     const question = '00000000-0000-4000-8000-00000000000b';
+    const script = '00000000-0000-4000-8000-00000000000c';
     const messages = [
       message(5, 'child_finished', {
         taskId: question,
@@ -188,10 +189,21 @@ describe('conversation view maps confirmations, the agent tree and the pending q
       message(3, 'interrupt', {}),
       message(6, 'child_waiting', { agentId: child, waitsFor: 'answer' }),
       message(2, 'agent_message', { text: 'from parent', fromAgentId: 'p' }),
+      message(7, 'child_finished', {
+        taskId: script,
+        status: 'completed',
+        result: { outcome: 'success', text: '42', output: null },
+        durationMs: 40_000,
+      }),
     ];
 
     expect(
-      toPending(messages, [agent(child, 'root')], [{ decisionId: question }]),
+      toPending(
+        messages,
+        [agent(child, 'root')],
+        [{ id: script, title: 'Count errors' }],
+        [{ decisionId: question }],
+      ),
     ).toEqual([
       {
         messageId: 'm1',
@@ -212,6 +224,13 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         source: 'report',
         agentDescription: `agent ${child}`,
         status: 'failed',
+        createdAt: '2026-11-14T10:00:00.000Z',
+      },
+      {
+        messageId: 'm7',
+        source: 'report',
+        agentDescription: 'Count errors',
+        status: 'completed',
         createdAt: '2026-11-14T10:00:00.000Z',
       },
     ]);

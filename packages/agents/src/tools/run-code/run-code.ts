@@ -50,7 +50,8 @@ import type {
   ToolCaller,
   ToolRunResult,
 } from '../tool';
-import { callTargetOf, type SessionTool, ToolRegistry } from '../tool-registry';
+import { searchTools } from '../search-tools';
+import { isMcp, targetOfName, ToolRegistry } from '../tool-registry';
 import { failureTextOf, ToolRunner } from '../tool-runner';
 import {
   BackgroundRuns,
@@ -173,8 +174,8 @@ export interface RunCodeDeps {
   readonly backgroundRuns: Pick<BackgroundRuns, 'put'>;
   /** The settings of large results, read at the end of each successful run. */
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
-  /** The MCP tools a run checks its calls against. */
-  readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
+  /** The tools the owner has now: what a script's search looks through. */
+  readonly registry: Pick<ToolRegistry, 'toolsFor'>;
   readonly runner: Pick<ToolRunner, 'callFromCode'>;
   readonly codeRun: CodeRunConfig;
   /**
@@ -189,9 +190,13 @@ const SCRIPT_API = [
   'through tool results instead of reading them yourself. The script is the body of an async function:',
   'top-level `await` and `return` work; the returned value is your result. The script has no network, files,',
   'timers, modules or `Intl`. It has exactly these functions:',
-  '- `callTool(name, args)` calls an MCP tool by its name in the catalogue of `load_tools`',
-  '  (`mcp__<server>__<tool>`) with the arguments its schema describes. Before you write calls of a tool in a',
-  '  script, load its schema with `load_tools`.',
+  '- `searchTools(query)` finds the MCP tools you may call now by the words of the query in their names and',
+  '  descriptions; a full name is a query too. It resolves with an array of at most 20 tools, those with the most',
+  '  matching words first: `{ name, description, changes, args }`, where `changes` is true for a tool that changes',
+  '  data and `args` is the JSON Schema of its arguments. The script can find a tool and the shape of its arguments',
+  '  itself: loading the tool with `load_tools` first is not required.',
+  '- `callTool(name, args)` calls an MCP tool by its name (`mcp__<server>__<tool>`) with the arguments its schema',
+  '  describes.',
   '  `callTool` resolves with the full answer of the tool; a refusal or a tool error rejects with',
   "  an error that has `outcome`, `reason` and `text`; the text of a tool error is empty, not the server's.",
   '  When the server sent `structuredContent`, `callTool` resolves with it, and the description of the tool',
@@ -206,13 +211,15 @@ const SCRIPT_API = [
   'text of each such file under its id.',
   `A large returned value, up to ${CODE_RUN_RESULT_MAX_BYTES} bytes of JSON, is stored whole and shown to you by its`,
   'start and end: read the rest as of any stored result, do not run the script again.',
+  `A script that works longer than ${BACKGROUND_AFTER_MS / 1000} seconds goes on in the background: the call then says so, and`,
+  'the outcome comes to you later as a message. Do not start the script again and do not poll for its end.',
 ];
 
 const DESCRIPTION = [
   ...SCRIPT_API,
   'Class `read` runs at once and may call only tools marked read-only; class `write` waits for one decision',
   'of the user, who sees the script and the tools it names, and may call only the tools named literally',
-  'in the script.',
+  'in the script: write there the name of every changing tool, a tool `searchTools` finds included.',
 ].join('\n');
 
 /** How `run_code` reads where a `write` run cannot be decided by anyone (`ToolConfirmation.withoutCard`). */
@@ -334,7 +341,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       });
       return { kind: 'finish', reason: 'call_limit' };
     }
-    const target = callTargetOf(run.codeScope.snapshot, request.name);
+    const target = targetOfName(request.name);
     const key = {
       taskId: run.caller.agentId,
       runCallId: run.callId,
@@ -441,6 +448,34 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       : { kind: 'value', value: found.value };
   }
 
+  /**
+   * A script's `searchTools`: the MCP tools of the caller's servers its owner may use at this moment. It writes
+   * nothing, so it is not counted as a call and does not wait for the holder of the run.
+   */
+  async function answerSearch(
+    run: RunScope,
+    { query }: Extract<BridgeRequest, { op: 'search' }>,
+  ): Promise<RequestAnswer> {
+    const startedAt = Date.now();
+    const { tools } = await deps.registry.toolsFor(run.caller.ownerId, {
+      servers: run.caller.servers,
+      tools: [],
+      root: false,
+      startable: null,
+      deepAgents: null,
+      skills: [],
+      listDelegation: false,
+      scripts: [],
+    });
+    const found = searchTools(tools.filter(isMcp), query);
+    run.logger.info('code run searched tools', {
+      query,
+      found: found.length,
+      durationMs: Date.now() - startedAt,
+    });
+    return { kind: 'value', value: found };
+  }
+
   /** Runs the script to its end, whoever holds the run by then. */
   async function runScript(
     run: RunScope,
@@ -470,6 +505,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       },
       onRequest: async (request, runSignal) => {
         if (request.op === 'read') return answerRead(run, request);
+        if (request.op === 'search') return answerSearch(run, request);
         calls += 1;
         lastCall = answerCall(run, request, calls, runSignal);
         const answer = await lastCall;
@@ -579,21 +615,18 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
   }
 
   /**
-   * What must be there before the process starts: the intent of a `read` run — a `write` run's is written with its
-   * decision — and the tools its calls are checked against; `null` — the intent was not written.
+   * Whether the intent of the run is written, which must be so before the process starts; a `write` run's is written
+   * with its decision.
    */
-  async function toolsOfRun(
+  async function hasIntent(
     runClass: RunCodeArgs['class'],
     { caller, callId, guard }: OutsideToolInput<unknown>,
-  ): Promise<readonly SessionTool[] | null> {
-    if (runClass === 'read') {
-      const intent = await guard(() =>
-        deps.callRecords.markIntent({ taskId: caller.agentId, callId }),
-      );
-      if (intent.outcome === 'fenced' || !intent.value) return null;
-    }
-    // The servers the caller declares from its snapshot, not the library's record now (ADR-0011, ADR-0017).
-    return deps.registry.declaredMcpTools(caller.servers);
+  ): Promise<boolean> {
+    if (runClass === 'write') return true;
+    const intent = await guard(() =>
+      deps.callRecords.markIntent({ taskId: caller.agentId, callId }),
+    );
+    return intent.outcome === 'committed' && intent.value;
   }
 
   return async (request, call) => {
@@ -634,14 +667,14 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       });
       return noPlace(texts.perUserLimit);
     }
-    let snapshot: readonly SessionTool[] | null;
+    let intended: boolean;
     try {
-      snapshot = await toolsOfRun(request.runClass, call);
+      intended = await hasIntent(request.runClass, call);
     } catch (error) {
       release();
       throw error;
     }
-    if (snapshot === null) {
+    if (!intended) {
       release();
       logger.warn('code run not started: its intent was not written');
       return interrupted(texts);
@@ -661,7 +694,6 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
         logger,
         codeScope: {
           caller,
-          snapshot,
           runClass: request.runClass,
           ...(confirmedNames === undefined ? {} : { confirmedNames }),
           callId,

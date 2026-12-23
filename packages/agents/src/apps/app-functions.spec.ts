@@ -94,6 +94,47 @@ describe('AppFunctions', () => {
     },
   );
 
+  // Catches: a function of an open app that gets the catalogue of its viewer's tools.
+  it.each(['run', 'trial'] as const)(
+    'a search of tools is refused in a %s',
+    async (mode) => {
+      const runner: CodeRunner = {
+        run: async (request) => {
+          const answer = await request.onRequest(
+            { op: 'search', id: 1, query: 'issues' },
+            new AbortController().signal,
+          );
+          return {
+            status: 'returned',
+            value: JSON.stringify(answer.kind),
+            output: '',
+          };
+        },
+      };
+      const functions = new AppFunctions(
+        runner,
+        { codeRun: { memoryMb: 64 } } as AgentsConfig,
+        {} as AppStore,
+        {} as McpApps,
+        () => Promise.resolve(),
+        silentLogger(),
+      );
+      const run = {
+        scope: { appId: 'app-1', viewerId: 'user-1' },
+        fn: { name: 'find', description: 'Finds tools', code: '' },
+        input: {},
+        signal: new AbortController().signal,
+      };
+
+      const answer =
+        mode === 'run'
+          ? await functions.run(run)
+          : (await functions.trial(run)).answer;
+
+      expect(answer).toEqual({ kind: 'value', value: 'error' });
+    },
+  );
+
   // A function reads an MCP answer as a script does, and a trial names a tool that failed under the function even when
   // the function caught it. Catches the raw MCP envelope reaching a function, and a tool's failure read as an error of
   // the function's code, which sends an agent to edit code that is right.

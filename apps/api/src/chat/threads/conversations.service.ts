@@ -946,8 +946,8 @@ export class ConversationsService {
   /**
    * The conversation as the web reads it (design-chat.md, ConversationView): the chat status, a window of
    * the root's history (live-feed KD-5), its queue, the decisions of the whole tree in every status, the
-   * agents under the root and the record in focus (deep-agents KD-6), read from a selection of the root's
-   * history (live-feed KD-6), the tracker task linked to it, read after the owner check (task-tracker KD-1), and its
+   * agents under the root, the root's background scripts and the record in focus (deep-agents KD-6), read
+   * from a selection of the root's history (live-feed KD-6), the tracker task linked to it, read after the owner check (task-tracker KD-1), and its
    * delayed messages by term (composer-context KD-6): a deleted conversation is missing, so its rows show nowhere.
    */
   async view(
@@ -963,6 +963,7 @@ export class ConversationsService {
       window,
       messages,
       confirmations,
+      scripts,
       training,
       tracked,
       conversation,
@@ -979,6 +980,7 @@ export class ConversationsService {
       }),
       this.inbox.listPending(threadId, ownerId),
       this.views.confirmations(threadId, ownerId),
+      this.views.scripts(threadId, threadId, ownerId),
       this.training.ofConversation(threadId),
       this.trackerTasks.findByConversation(threadId),
       this.conversations.find(threadId),
@@ -1030,9 +1032,10 @@ export class ConversationsService {
         costUsd: Number(costUsd),
       },
       ...toWindowFields(window, query),
-      pending: toPending(messages, views, confirmations),
+      pending: toPending(messages, views, scripts, confirmations),
       decisions,
       agents: toAgentTree(views, threadId),
+      scripts,
       focus: focusOf(
         focusEntries,
         rootDecisions,

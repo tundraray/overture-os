@@ -499,7 +499,7 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
           Array.from(
             { length: 200 },
             (_, index) =>
-              `${index + 1} mcp__${LOGS_SERVER}__no_such_tool refused tool_not_in_definition`,
+              `${index + 1} no_such_tool refused tool_not_in_definition`,
           ),
         );
 
@@ -1032,8 +1032,8 @@ describe('INT-3: rights and isolation of calls from code - user A, user B, a for
         ).toEqual([
           '1 start_agent refused not_callable_from_code',
           '2 run_code refused not_callable_from_code',
-          `3 mcp__${LOGS_SERVER}__no_such_tool refused tool_not_in_definition`,
-          `4 mcp__${TRACKER_SERVER}__search_tickets refused tool_not_in_definition`,
+          `3 ${LOGS_SERVER}/no_such_tool refused tool_not_in_definition`,
+          `4 ${TRACKER_SERVER}/search_tickets refused tool_not_in_definition`,
           `5 ${BACKOFFICE_SERVER}/search_orders refused no_access`,
         ]);
         expect(

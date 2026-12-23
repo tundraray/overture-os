@@ -151,7 +151,7 @@ export class AppFunctions {
   async trial(run: AppFunctionRun): Promise<AppFunctionTrialAnswer> {
     const toolFailures: TrialToolFailure[] = [];
     const answer = await this.execute(run, async (request) => {
-      if (request.op === 'read') return this.answerRequest(run.scope, request);
+      if (request.op !== 'call') return this.answerRequest(run.scope, request);
       const operation = AppStoreOperationSchema.safeParse(request.name);
       if (operation.success && operation.data !== 'store_list')
         return scriptError(
@@ -216,7 +216,7 @@ export class AppFunctions {
       : answer;
   }
 
-  /** A request of the script: a `callTool` by name; `readResult` has nothing to read in a function. */
+  /** A request of the script: a `callTool` by name; a function has no results to read and no search. */
   private answerRequest(
     scope: AppStoreScope,
     request: BridgeRequest,
@@ -224,6 +224,10 @@ export class AppFunctions {
     if (request.op === 'read')
       return Promise.resolve(
         scriptError('not_found', null, 'a function has no results to read'),
+      );
+    if (request.op === 'search')
+      return Promise.resolve(
+        scriptError('not_found', null, 'a function has no search of tools'),
       );
     const operation = AppStoreOperationSchema.safeParse(request.name);
     if (operation.success)

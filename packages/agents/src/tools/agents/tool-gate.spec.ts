@@ -194,10 +194,13 @@ interface RunnerDoubles {
   readonly pairs?: readonly string[] | 'owner_disabled';
   readonly credentialsFor?: McpAccounts['credentialsFor'];
   readonly audits?: AuditRecord[];
+  /** The tools of the caller's servers, one list per read; the last one stays. */
+  readonly listings?: readonly (readonly McpSessionTool[])[];
 }
 
 /** A runner over the gate double whose client sends nothing: a call that reaches a server throws. */
 function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
+  const listings = [...(doubles.listings ?? [])];
   const runner = new ToolRunner(
     new CallRecords(
       new History(new MessagesRepository(DB)),
@@ -227,6 +230,11 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
     },
     (text) => text,
     { answer: NO_SERVER_CALLS },
+    {
+      declaredMcpTools: async () => [
+        ...((listings.length > 1 ? listings.shift() : listings[0]) ?? []),
+      ],
+    },
   );
   return runner;
 }
@@ -472,6 +480,7 @@ async function admission(
   const runner = runnerOf({
     pairs,
     audits,
+    listings: [[MCP_TOOL]],
     credentialsFor: async () => {
       credentialsRead += 1;
       return { kind: 'server_gone' };
@@ -511,7 +520,6 @@ describe("a call from code is admitted only when the gate allows its server–to
             { name: MCP_TOOL.name, args: { query: 'error' } },
             {
               caller: CALLER,
-              snapshot: [MCP_TOOL],
               runClass: 'read',
               callId: 'run-1',
               signal: new AbortController().signal,
@@ -632,7 +640,7 @@ const WIDE_SCHEMA: JsonSchemaObject = {
 };
 
 /** `MCP_TOOL` listed with the given schema. */
-function searchWith(inputSchema: JsonSchemaObject): SessionTool {
+function searchWith(inputSchema: JsonSchemaObject): McpSessionTool {
   return { ...MCP_TOOL, inputSchema, mcp: { ...MCP_TOOL.mcp, inputSchema } };
 }
 
@@ -756,13 +764,16 @@ describe('the arguments of a call are held against the tool schema: a refusal na
   it('a call from code refused for its arguments carries the same error and one tool_call_refused record, and reaches no server', async () => {
     const audits: AuditRecord[] = [];
     const tool = searchWith(SEARCH_SCHEMA);
-    const runner = runnerOf({ pairs: ['logs/search'], audits });
+    const runner = runnerOf({
+      pairs: ['logs/search'],
+      audits,
+      listings: [[tool]],
+    });
 
     const execution = await runner.callFromCode(
       { name: tool.name, args: { limit: 5 } },
       {
         caller: CALLER,
-        snapshot: [tool],
         runClass: 'read',
         callId: 'run-1',
         signal: new AbortController().signal,
@@ -786,6 +797,72 @@ describe('the arguments of a call are held against the tool schema: a refusal na
       },
     ]);
   });
+});
+
+// Catches: a tool the administrator switched off during a long run that keeps working, and a changing tool a script found
+// by search that is called without the user's decision.
+describe('every call of a script is checked against the tools as they are at that call', () => {
+  const PURGE: McpSessionTool = {
+    ...MCP_TOOL,
+    name: 'mcp__logs__purge',
+    mcp: {
+      ...MCP_TOOL.mcp,
+      name: 'mcp__logs__purge',
+      tool: 'purge',
+      readOnly: false,
+    },
+  };
+  const scopeOf = (runClass: 'read' | 'write') => ({
+    caller: CALLER,
+    runClass,
+    ...(runClass === 'write' ? { confirmedNames: [MCP_TOOL.name] } : {}),
+    callId: 'run-1',
+    signal: new AbortController().signal,
+    logger: SILENT,
+  });
+
+  it('a tool switched off between two calls of one run', async () => {
+    let credentialsRead = 0;
+    const runner = runnerOf({
+      pairs: ['logs/search'],
+      listings: [
+        [MCP_TOOL],
+        [{ ...MCP_TOOL, mcp: { ...MCP_TOOL.mcp, enabled: false } }],
+      ],
+      credentialsFor: async () => {
+        credentialsRead += 1;
+        return { kind: 'server_gone' };
+      },
+    });
+    const call = () =>
+      runner.callFromCode({ name: MCP_TOOL.name, args: {} }, scopeOf('read'));
+
+    await call();
+    expect(credentialsRead).toBe(1);
+
+    expect(await call()).toMatchObject({
+      kind: 'refused',
+      reason: 'tool_disabled',
+    });
+    expect(credentialsRead).toBe(1);
+  });
+
+  it.each([
+    ['read', 'changing_in_read_run'],
+    ['write', 'not_in_confirmed_script'],
+  ] as const)(
+    'a changing tool the confirmed code does not name, in a %s run',
+    async (runClass, reason) => {
+      const runner = runnerOf({ pairs: ['logs/purge'], listings: [[PURGE]] });
+
+      expect(
+        await runner.callFromCode(
+          { name: PURGE.name, args: {} },
+          scopeOf(runClass),
+        ),
+      ).toMatchObject({ kind: 'refused', reason });
+    },
+  );
 });
 
 // Catches: a script its agent cannot stop, a script of another agent of the tree it can, and a message sent to a

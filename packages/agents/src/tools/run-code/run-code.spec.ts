@@ -2,6 +2,7 @@ import type {
   CodeRunner,
   FailReason,
   RunOutcome,
+  RunRequest,
 } from '@overture-os/code-runner';
 import { createLogger } from '@overture-os/common';
 import type { SkillScript } from '@overture-os/contracts';
@@ -15,7 +16,7 @@ import type { AgentsConfig } from '../../config';
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { CallRecords } from '../../session/call-records';
 import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
-import type { ToolRegistry } from '../tool-registry';
+import type { McpSessionTool, ToolRegistry } from '../tool-registry';
 import type { ToolRunner } from '../tool-runner';
 import { BackgroundRuns } from './background-runs';
 import { confirmedNamesOf, outcomeOfRun, RunCodeTool } from './run-code';
@@ -148,28 +149,44 @@ describe('a confirmed write run takes its tool names only from the decided reque
   });
 });
 
+/** The only tool the owner may use now. */
+const ALLOWED_TOOL = {
+  kind: 'external',
+  name: 'mcp__logs__search',
+  description: 'Search log lines',
+  inputSchema: { type: 'object' },
+  mcp: { server: 'logs', tool: 'search', readOnly: true },
+  serverNote: '',
+} as McpSessionTool;
+
 /** A script tool over a code runner whose every run ends as `end` says; it counts the runs. */
 function scriptRun(
   script: SkillScript,
-  end: string | null | (() => RunOutcome | Promise<RunOutcome>),
+  end:
+    string | null | ((request: RunRequest) => RunOutcome | Promise<RunOutcome>),
   guard: OutsideToolInput<unknown>['guard'] = async (work) => ({
     outcome: 'committed',
     value: await work(),
   }),
 ) {
   const runs: unknown[] = [];
+  /** The numbers of the calls that got an audit row. */
+  const calls: number[] = [];
   const codeRunner: CodeRunner = {
     run: async (request) => {
       runs.push(request.input);
       return typeof end === 'function'
-        ? end()
+        ? end(request)
         : { status: 'returned', value: end, output: '' };
     },
   };
   const tool = new RunCodeTool(
     codeRunner,
     { markIntent: async () => true } as unknown as CallRecords,
-    {} as CodeCallsRepository,
+    {
+      open: async ({ seq }: { seq: number }) => calls.push(seq),
+      close: async () => {},
+    } as unknown as CodeCallsRepository,
     {} as ToolResultsRepository,
     {
       read: async () => ({
@@ -180,8 +197,12 @@ function scriptRun(
         },
       }),
     } as unknown as SettingsRepository,
-    { declaredMcpTools: async () => [] } as unknown as ToolRegistry,
-    {} as ToolRunner,
+    {
+      toolsFor: async () => ({ tools: [ALLOWED_TOOL], connectable: [] }),
+    } as unknown as ToolRegistry,
+    {
+      callFromCode: async () => ({ kind: 'done', outcome: 'empty', text: '' }),
+    } as unknown as ToolRunner,
     {
       codeRun: {
         timeoutMs: 30000,
@@ -203,6 +224,7 @@ function scriptRun(
   ) as OutsideAgentTool<{ input?: unknown }>;
   return {
     runs,
+    calls,
     confirmation: scriptTool.confirmation,
     call: (input: unknown) =>
       scriptTool.execute({
@@ -463,6 +485,45 @@ describe('a run without a free place is refused and the script does not run', ()
       text: 'the code executor is busy',
     });
   });
+});
+
+// Catches: a tool the owner has no right to found by its exact name, and a search that spends one of the run's calls or
+// leaves an audit row.
+it('a script finds only the tools its owner has now, and a search is not a call', async () => {
+  const answers: unknown[] = [];
+  const run = scriptRun({ ...SCRIPT, outputFields: null }, async (request) => {
+    const { signal } = new AbortController();
+    const search = (query: string) =>
+      request.onRequest({ op: 'search', id: 1, query }, signal);
+    answers.push(
+      await search('mcp__backoffice__search_orders_secret'),
+      await search(ALLOWED_TOOL.name),
+    );
+    expect(run.calls).toEqual([]);
+    await request.onRequest(
+      { op: 'call', id: 2, name: ALLOWED_TOOL.name, args: {} },
+      signal,
+    );
+    return returned('1');
+  });
+
+  await run.call(INPUT);
+
+  expect(answers).toEqual([
+    { kind: 'value', value: [] },
+    {
+      kind: 'value',
+      value: [
+        {
+          name: 'mcp__logs__search',
+          description: 'Search log lines',
+          changes: false,
+          args: { type: 'object' },
+        },
+      ],
+    },
+  ]);
+  expect(run.calls).toEqual([1]);
 });
 
 // Catches: a script started without a stored intent, which the next step would start a second time.

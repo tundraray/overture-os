@@ -5,6 +5,7 @@ import {
   encodeFrame,
   frameLimitOf,
   type OutputMessage,
+  parseExecutorMessage,
 } from './protocol';
 
 // Frames read alike however the stream is cut.
@@ -63,4 +64,20 @@ describe('the frame decoder', () => {
       frames: [{ op: 'done', value }],
     });
   });
+});
+
+// Catches: a search that ends the run as an unknown operation, and a malformed one that reaches the API process's handler.
+it.each([
+  [
+    'a query',
+    { op: 'search', id: 1, query: 'find order' },
+    { message: { op: 'search', id: 1, query: 'find order' } },
+  ],
+  [
+    'no string',
+    { op: 'search', id: 1, query: 5 },
+    { violation: 'invalid_message' },
+  ],
+])('a search frame with %s', (_, frame, expected) => {
+  expect(parseExecutorMessage(frame)).toEqual(expected);
 });

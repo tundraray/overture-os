@@ -1,8 +1,13 @@
-import type { RunInterruption, ToolOutcome } from '@overture-os/contracts';
+import type {
+  BackgroundScript,
+  RunInterruption,
+  ToolOutcome,
+} from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
 import { z } from 'zod';
 
 import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
+import { ScriptTaskInputSchema, scriptTasksOf } from './task-tree';
 
 /** Why the task of a background script fails: the script itself failed, or its run was lost with the server. */
 export const SCRIPT_FAILURE = {
@@ -57,4 +62,27 @@ export function scriptEndingOf(
     default:
       throw new Error(`A script's task in ${task.status} has no ending`);
   }
+}
+
+/** The background scripts `agentId` itself started as the user reads them, running and finished, by start time. */
+export function backgroundScriptsOf(
+  tree: readonly Task[],
+  agentId: string,
+): BackgroundScript[] {
+  return scriptTasksOf(tree, agentId)
+    .map((task): BackgroundScript => {
+      const script = {
+        id: task.taskId,
+        ...ScriptTaskInputSchema.parse(task.input),
+      };
+      return task.finishedAt === null
+        ? { ...script, state: 'running' }
+        : {
+            ...script,
+            state: 'finished',
+            finishedAt: task.finishedAt.toISOString(),
+            ...scriptEndingOf(task),
+          };
+    })
+    .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
 }

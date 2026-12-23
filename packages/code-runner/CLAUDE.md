@@ -6,7 +6,7 @@ The code executor behind the `run_code` tool and agent scripts: a separate Node 
 
 - No NestJS and no workspace import except `@overture-os/common` (lint bans the rest). The package exposes `createCodeRunner` and `CodeRunner.run`, plain code.
 - The package knows nothing about agents and has no tables.
-- The executor process decides nothing: it only asks the API process over the bridge to call a tool or read a result. Rights and call rules are checked by the caller, never here.
+- The executor process decides nothing: it only asks the API process over the bridge to call a tool, find tools or read a result. Rights and call rules are checked by the caller, never here.
 - The executor process starts only with the Node permission-model flags and reads only its own entry directory and QuickJS. Do not widen the flags or the readable paths.
 - Code under `src/executor/` is run by Node directly in the child process; its imports go through `#executor/*`.
 

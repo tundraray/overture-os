@@ -276,6 +276,7 @@ async function agentOver(access: AccessGate, session: Session) {
         throw new Error('no server asks for data here');
       },
     },
+    registry,
   );
   const modelClient = new ModelClient(
     model.turnClient,

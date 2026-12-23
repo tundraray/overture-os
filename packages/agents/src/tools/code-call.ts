@@ -21,7 +21,7 @@ import {
   type McpCalls,
   type ToolExecution,
 } from './tool-execution';
-import { callTargetOf, isMcp, type SessionTool } from './tool-registry';
+import { isMcp, targetOfName, type ToolRegistry } from './tool-registry';
 
 /** A script's request to call a tool: the name from the model's tool list and the arguments. */
 export interface CodeCallRequest {
@@ -33,8 +33,6 @@ export interface CodeCallRequest {
 export interface CodeCallScope {
   /** The calling agent of the run; the call goes out on behalf of its owner. */
   readonly caller: ToolCaller;
-  /** `declaredMcpTools` of the servers the agent declares, taken when the run started. */
-  readonly snapshot: readonly SessionTool[];
   readonly runClass: RunCodeArgs['class'];
   /** The names of the confirmed "Can call" list; a `write` run always has it. */
   readonly confirmedNames?: readonly string[];
@@ -176,11 +174,12 @@ export function createCodeCall(options: {
   readonly access: Pick<AccessGate, 'tools'>;
   readonly audit: AccessAudit;
   readonly callMcp: McpCalls['fromCode'];
+  readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
 }): (
   request: CodeCallRequest,
   scope: CodeCallScope,
 ) => Promise<CodeCallExecution> {
-  const { access, audit, callMcp } = options;
+  const { access, audit, callMcp, registry } = options;
 
   /** The filters of the call-from-code check (design-code-execution.md) in their order, then the MCP call itself. */
   async function checkAndCallFromCode(
@@ -215,9 +214,11 @@ export function createCodeCall(options: {
       scope.caller,
       scope.logger,
     );
+    // Read for every call: a tool switched off or taken away during a long run is refused from the next call on.
+    const tools = await registry.declaredMcpTools(scope.caller.servers);
     // Before the rights: a switched-off tool is refused alike for everyone, the super-administrator included (KD-2).
-    const listed = scope.snapshot.find((tool) => tool.name === name);
-    if (listed !== undefined && isMcp(listed)) {
+    const listed = tools.find((tool) => tool.name === name);
+    if (listed !== undefined) {
       const denied: AccessRefusal | null = !listed.mcp.enabled
         ? 'tool_disabled'
         : allows(listed.mcp)
@@ -236,18 +237,18 @@ export function createCodeCall(options: {
     }
     const checked = checkCall(
       { callId: scope.callId, toolName: name, args: request.args },
-      { sessionTools: scope.snapshot, caller: scope.caller },
+      { sessionTools: tools, caller: scope.caller },
     );
     await reportCheck(
       checked,
-      { callId: scope.callId, ...callTargetOf(scope.snapshot, name) },
+      { callId: scope.callId, ...targetOfName(name) },
       { ownerId: scope.caller.ownerId, logger: scope.logger, audit },
     );
     if (checked.kind === 'refused') return refuse(checked.reason, checked.text);
     const { call } = checked;
     if (!isMcp(call.tool)) {
-      // The snapshot holds MCP tools only; a registered tool here is a wrong snapshot, not a script's error.
-      throw new Error(`Tool ${name} of a run's snapshot is not an MCP tool`);
+      // The list read above holds MCP tools only; another tool here is a defect of the platform, not a script's error.
+      throw new Error(`Tool ${name} of a server's list is not an MCP tool`);
     }
     if (scope.runClass === 'read' && !call.tool.mcp.readOnly) {
       return refuse('changing_in_read_run');
@@ -261,7 +262,7 @@ export function createCodeCall(options: {
     const startedAt = Date.now();
     const logged: LoggedCall = {
       callId: scope.callId,
-      ...callTargetOf(scope.snapshot, request.name),
+      ...targetOfName(request.name),
       args: request.args,
     };
     const execution = await checkAndCallFromCode(request, scope);
