@@ -68,6 +68,7 @@ import {
   TrainerComposer,
 } from '@/features/chat/thread/seeded-composer.aui';
 import { FeedTray } from '@/features/chat/thread/feed-tray.aui';
+import { ThoughtAnnouncer } from '@/features/chat/thread/thought-announcer';
 
 export type ThreadProps = {
   components?: ThreadComponents | undefined;
@@ -335,6 +336,7 @@ const ThreadRoot: FC<{
                 </div>
               </ThreadPrimitive.Viewport>
               {takesQuote && <FeedSelectionActions />}
+              <ThoughtAnnouncer />
             </ThreadPrimitive.Root>
           </FileDropZone>
         </NewDividerContext.Provider>

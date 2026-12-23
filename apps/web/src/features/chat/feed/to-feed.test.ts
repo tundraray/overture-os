@@ -2695,3 +2695,94 @@ describe('app build groups', () => {
     expect(drawn).toEqual(calls);
   });
 });
+
+// Catches: the chain's line and the open reasoning row following a reasoning the turn no longer stands on: the message
+//   puts the chain first, so the place of a part does not tell whether a text or a call came after it.
+describe('the reasoning a going turn stands on is marked running', () => {
+  const reasoningDraft: Draft = {
+    ...answerDraft(''),
+    textAt: null,
+    reasoning: 'Check',
+    reasoningAt: 4,
+  };
+  /** A stored answer with reasoning, without calls; the report after it keeps its turn open. */
+  const thought = (text: string): HistoryEntry[] => [
+    historyEntry({
+      kind: 'model_answer',
+      seq: 2,
+      content: { text, reasoning: 'Look' },
+    }),
+    report(3, false),
+  ];
+
+  it.each<{
+    name: string;
+    entries?: HistoryEntry[];
+    draft: Draft;
+    waits?: boolean;
+    idle?: boolean;
+    marked: string[];
+  }>([
+    {
+      name: 'reasoning is the last step',
+      draft: reasoningDraft,
+      marked: ['draft'],
+    },
+    {
+      name: 'reasoning, then text',
+      draft: { ...reasoningDraft, text: 'Answer', textAt: 5 },
+      marked: [],
+    },
+    {
+      name: 'reasoning, then a call',
+      draft: {
+        ...callDraft(['c8', 'find_runbooks', '']),
+        reasoning: 'Check',
+        reasoningAt: 4,
+      },
+      marked: [],
+    },
+    {
+      name: 'reasoning and text, then reasoning: the later one alone',
+      entries: thought('Reply'),
+      draft: reasoningDraft,
+      marked: ['draft'],
+    },
+    {
+      name: 'two reasonings in a row: both',
+      entries: thought(''),
+      draft: reasoningDraft,
+      marked: ['seq-2', 'draft'],
+    },
+    {
+      name: 'a call waits for the user',
+      entries: [answer(2, [['c1', 'create_ticket']])],
+      draft: reasoningDraft,
+      waits: true,
+      marked: [],
+    },
+    {
+      name: 'the agent does not work',
+      draft: reasoningDraft,
+      idle: true,
+      marked: [],
+    },
+  ])('$name', ({ entries = [], draft, waits, idle, marked }) => {
+    const view = feedViewOf(
+      conversationView({
+        ...(idle ? {} : { chat: workingChat() }),
+        entries: [task, ...entries],
+        decisions: waits ? [ticketDecision(true)] : [],
+      }),
+    );
+    const running = feedMessages(view, draft)
+      .flatMap(partsOf)
+      .flatMap((part) =>
+        part.type === 'reasoning' && part.status?.type === 'running'
+          ? [part.id]
+          : [],
+      );
+
+    expect(running).toEqual(marked);
+  });
+});

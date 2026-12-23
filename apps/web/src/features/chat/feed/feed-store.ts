@@ -147,6 +147,8 @@ type SendOptions = {
 };
 
 export type FeedStore = StoreApi<FeedState> & {
+  /** Speaks for this feed: the beside conversation is heard only while focus is in the panel. */
+  announcer: AnnouncerStore;
   /**
    * The first read takes the last window of the history, and its failure is the screen's load error; a later one
    * reads on from `lastSeq`, and its failure keeps the view (design-web.md, Error handling).
@@ -850,6 +852,7 @@ export function createFeedStore({
   }
 
   return Object.assign(store, {
+    announcer,
     load: () => reads.request(),
     loadEarlier: () => inQueue(readEarlier),
     openAt: (seq: number) => inQueue(() => readAround(seq)),

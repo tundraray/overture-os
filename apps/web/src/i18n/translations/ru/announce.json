@@ -37,5 +37,6 @@
   "modelsNotFound": "Ничего не нашлось",
   "modelsLoaded": "Загружено моделей: {count}",
   "agentEnded": "Агент «{name}»: {status}",
-  "delegationEnded": "Поручение по списку закончено: {done} готово, {failed} с ошибкой"
+  "delegationEnded": "Поручение по списку закончено: {done} готово, {failed} с ошибкой",
+  "thought": "Думает: {thought}"
 }

@@ -350,16 +350,17 @@ const useGroupParts = (group: ThreadGroupPart): readonly PartState[] =>
  * The turn's chain (run-activity.md; TL-01, TL-02): the summary, then along the guide line the step segments, which only
  * the open chain shows, and the results, which stay in view. A chain of one step is that step's own row:
  * the summary hides and the step shows, in the same tree, so open rows survive a second step. A search target among its
- * steps opens it.
+ * steps opens it. `thought` — what the agent thinks about now: the going turn's summary while no call runs.
  */
-export const TurnChain: FC<{ group: ThreadGroupPart; children: ReactNode }> = ({
-  group,
-  children,
-}) => {
+export const TurnChain: FC<{
+  group: ThreadGroupPart;
+  thought: string | null;
+  children: ReactNode;
+}> = ({ group, thought, children }) => {
   const parts = useGroupParts(group);
   const counts = useMemo(() => chainCountsOf(parts), [parts]);
   return (
-    <ChainSummary parts={parts} counts={counts}>
+    <ChainSummary parts={parts} counts={counts} thought={thought}>
       {children}
     </ChainSummary>
   );
@@ -368,10 +369,12 @@ export const TurnChain: FC<{ group: ThreadGroupPart; children: ReactNode }> = ({
 function ChainSummary({
   parts,
   counts,
+  thought,
   children,
 }: {
   parts: readonly PartState[];
   counts: ChainCounts;
+  thought: string | null;
   children: ReactNode;
 }) {
   const t = useTranslations('chat.activity');
@@ -399,8 +402,10 @@ function ChainSummary({
   const running = end === 'running';
   // The turn is not over yet: it works or waits for the user.
   const unfinished = running || end === 'waiting';
-  const lead =
-    end === 'waiting'
+  const thinking = running && going === null && thought !== null;
+  const lead = thinking
+    ? thought
+    : end === 'waiting'
       ? t('waiting')
       : running
         ? // MC-1: «Working» or «Working · {step}», the call the turn is on.
@@ -455,10 +460,11 @@ function ChainSummary({
               <StatusGlyph Icon={look.Icon} spinning={running} />
             </span>
           )}
-          {/* The start gives way first when the row truncates (UXRD, Responsive Behavior: 900 px). */}
+          {/* When the row truncates, a thought loses its end and any other label its start. */}
           <span
             className={cn(
-              'min-w-0 truncate [direction:rtl] [text-align:left]',
+              'min-w-0 truncate',
+              !thinking && '[direction:rtl] [text-align:left]',
               running && 'shimmer',
             )}
           >

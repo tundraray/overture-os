@@ -1813,7 +1813,8 @@ function withAppBuilds(parts: LikePart[], running: boolean): LikePart[] {
 
 /**
  * The turn's message (KD-1, KD-2): the chain, the waiting calls, the final answer, the training's result line after
- * it, the event that ended the turn.
+ * it, the event that ended the turn. The reasoning a going turn stands on — after its last call and text, while no call
+ * waits for the user — is marked `running`: the chain stands first, so its place in the message no longer tells it.
  * `running` while the feed's agent works on the open turn, so a call without a result reads «running»; a chat's
  * failure is `incomplete` with the error block's data.
  */
@@ -1836,8 +1837,16 @@ function turnMessage(
     index > lastFinal &&
     part.type === `data-${FEED_PART.trainingRound}`;
   const closing = parts.filter(isClosingLine);
+  const thinkingFrom =
+    running && turn.awaiting.length === 0
+      ? parts.findLastIndex(
+          (part) => part.type === 'tool-call' || part.type === 'text',
+        ) + 1
+      : parts.length;
   const chain = parts.flatMap((part, index): LikePart[] => {
     if (isFinal(part, index) || isClosingLine(part, index)) return [];
+    if (part.type === 'reasoning' && index >= thinkingFrom)
+      return [{ ...part, status: { type: 'running' } }];
     if (part.type !== 'text') return [part];
     const step = { ...part, intermediate: true as const };
     return [step];

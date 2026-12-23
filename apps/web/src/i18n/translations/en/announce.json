@@ -37,5 +37,6 @@
   "modelsNotFound": "Nothing found",
   "modelsLoaded": "Models loaded: {count}",
   "agentEnded": "Agent “{name}”: {status}",
-  "delegationEnded": "List delegation finished: {done} done, {failed} failed"
+  "delegationEnded": "List delegation finished: {done} done, {failed} failed",
+  "thought": "Thinking: {thought}"
 }
