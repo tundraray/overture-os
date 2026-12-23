@@ -256,7 +256,7 @@ export class Dispatcher {
 
   /**
    * Claims the oldest ready task in one transaction: `running`, `attempt + 1`,
-   * and the pending messages. A task whose owner already runs as many tasks as the limit, read in this
+   * and the pending messages. An agent whose owner already runs as many agents as the limit, read in this
    * transaction, is skipped (turn-context KD-7); one process claims one step at a time (ADR-0023), so the count
    * holds until the commit. The step is entered among the running ones
    * before the claim commits, so the recovery sweeper never takes a step of this process for a

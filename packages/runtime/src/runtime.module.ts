@@ -88,7 +88,7 @@ export class RuntimeModule {
         RecoverySweeper,
         ...PUBLIC_SERVICES,
       ],
-      exports: [CLOCK, ...PUBLIC_SERVICES],
+      exports: [CLOCK, RUNTIME_CONFIG, ...PUBLIC_SERVICES],
     };
   }
 }

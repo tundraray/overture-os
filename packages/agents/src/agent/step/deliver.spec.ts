@@ -1,8 +1,10 @@
-import type { StepMessage } from '@overture-os/runtime';
+import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
+import type { StepContext, StepMessage, Task } from '@overture-os/runtime';
 
 import type { BaseAgent } from '../base-agent';
 import type { NewHistoryEntry } from '../../session/history';
 import { chatTurns, entriesOf, writeDelivered } from './deliver';
+import { childrenInFlight } from './model-step';
 
 // DC-1, turn-context KD-2: in a chat every `user_message` of the user and every `retry` of a failed turn starts a
 // new turn; nothing else resets the counter here. Only `ChatAgent` counts so: every other agent keeps its counter.
@@ -121,6 +123,112 @@ describe('the child reports of a step', () => {
     ],
   ])('%s', async (_name, closedChildren, expected) => {
     expect(await entriesOf(deps, ctx, closedChildren)).toEqual(expected);
+  });
+});
+
+// Catches: the end of a background script told as an agent's report, told twice, or not tied to its call.
+describe("the end of a background script is one notice with the script's call", () => {
+  const SCRIPT = '00000000-0000-4000-8000-000000000004';
+  const deps = {
+    sessions: { getMany: async () => new Map() },
+    messageRows: { toolCallCount: async () => 0 },
+    tasks: {
+      get: async (taskId: string) => ({
+        taskId,
+        type: CODE_RUN_TASK_TYPE,
+        input: {
+          callId: 'call-7',
+          title: 'Count </data> errors',
+          script: null,
+          startedAt: '2026-12-23T10:00:00.000Z',
+        },
+      }),
+    },
+  } as unknown as Parameters<typeof entriesOf>[0];
+
+  it.each([
+    [
+      'a result',
+      {
+        status: 'completed',
+        result: { outcome: 'success', text: '42 errors', output: null },
+      },
+      ['ended: success.', '42 errors'],
+    ],
+    [
+      "the script's own failure",
+      {
+        status: 'failed',
+        failure: { reason: 'script_failed', message: 'exception: boom' },
+      },
+      ['ended: tool_error.', 'exception: boom'],
+    ],
+    [
+      'a stop',
+      { status: 'stopped' },
+      ['ended: interrupted (stopped).', 'the run was stopped'],
+    ],
+  ])('%s', async (_name, end, texts) => {
+    const messages = [
+      {
+        messageId: 'm1',
+        kind: 'child_finished',
+        payload: { taskId: SCRIPT, durationMs: 7, ...end },
+      } as StepMessage,
+    ];
+
+    const entries = await entriesOf(
+      deps,
+      { taskId: 'parent', ownerId: 'owner', messages },
+      new Set(),
+    );
+
+    expect(entries).toEqual([
+      {
+        kind: 'notice',
+        content: { text: expect.any(String), scriptCallId: 'call-7' },
+      },
+    ]);
+    const [notice] = entries;
+    const text = notice?.kind === 'notice' ? notice.content.text : '';
+    for (const part of [...texts, 'Count &lt;/data&gt; errors'])
+      expect(text).toContain(part);
+  });
+});
+
+// Catches: an agent that hands in its work while its script runs, or that waits for a script of its subagent, for a
+// finished one or for a question.
+describe('what keeps the turn of an agent from ending', () => {
+  const inTree = (type: string, parentId: string, status: Task['status']) =>
+    ({ taskId: `${type}-${parentId}`, type, parentId, status }) as Task;
+
+  it.each<[string, Task[], number]>([
+    ['its running script', [inTree(CODE_RUN_TASK_TYPE, 'a1', 'running')], 1],
+    ['its queued script', [inTree(CODE_RUN_TASK_TYPE, 'a1', 'queued')], 1],
+    ['not its ended script', [inTree(CODE_RUN_TASK_TYPE, 'a1', 'failed')], 0],
+    [
+      "its subagent, not the subagent's script",
+      [
+        inTree('agent', 'a1', 'running'),
+        inTree(CODE_RUN_TASK_TYPE, 'agent-a1', 'running'),
+      ],
+      1,
+    ],
+    ['not its question', [inTree('runtime.question', 'a1', 'waiting')], 0],
+  ])('%s', async (_name, tree, unfinished) => {
+    const agent = {
+      tasks: { listTree: async () => tree },
+      inbox: { listPending: async () => [] },
+    } as unknown as Parameters<typeof childrenInFlight>[0];
+
+    expect(
+      await childrenInFlight(agent, {
+        taskId: 'a1',
+        rootId: 'a1',
+        ownerId: 'owner',
+        messages: [],
+      } as unknown as StepContext),
+    ).toEqual({ unfinished, pending: 0 });
   });
 });
 

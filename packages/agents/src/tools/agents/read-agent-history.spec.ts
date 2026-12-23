@@ -172,7 +172,7 @@ const [readResultTool] = createToolResultTools({
 function run(
   tool: OutsideAgentTool<unknown>,
   args: unknown,
-): Promise<ToolRunResult> {
+): ReturnType<OutsideAgentTool<unknown>['execute']> {
   return tool.execute({
     args,
     caller: CALLER,
@@ -182,6 +182,7 @@ function run(
     guard: async () => {
       throw new Error('a read writes nothing');
     },
+    toEnd: false,
   });
 }
 

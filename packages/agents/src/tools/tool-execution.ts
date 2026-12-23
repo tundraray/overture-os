@@ -25,6 +25,7 @@ import {
 } from '../mcp/mcp-outcome';
 import type { StoredToolResult } from '@overture-os/db';
 import type { SkillRead } from '../session/history-entries';
+import type { BackgroundExecution } from './tool';
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
 import { cutText, maskValue, resultForModel } from './results/large-result';
 import { callTarget, loggedArgs } from './tool-registry';
@@ -52,6 +53,8 @@ export type ToolExecution =
       readonly stored?: StoredToolResult;
       /** The child a `start_agent`-like call started. */
       readonly childAgentId?: string;
+      /** The call's script goes on in its own task: closing the call leaves the run and its audit rows alone. */
+      readonly background?: true;
       /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
       readonly skill?: SkillRead;
       /** The file a `save_file` call saved (conversation-files DC-10). */
@@ -114,7 +117,7 @@ export interface CallLog {
 /** The record of one tool call the runner ran (rule 9 of the plan): ids, tool, server, arguments, outcome, reason, duration. */
 export function callLog(
   call: LoggedCall,
-  execution: ToolExecution | AbortedExecution | NotSent,
+  execution: ToolExecution | BackgroundExecution | AbortedExecution | NotSent,
   startedAt: number,
 ): CallLog {
   const fields = { ...call, durationMs: Date.now() - startedAt };
@@ -137,6 +140,12 @@ export function callLog(
         level: 'info',
         message: 'tool call finished',
         fields: { ...fields, outcome: 'refused', reason: execution.reason },
+      };
+    case 'background':
+      return {
+        level: 'info',
+        message: 'code run went to the background',
+        fields: { ...fields, title: execution.task.title },
       };
     case 'aborted':
       return {

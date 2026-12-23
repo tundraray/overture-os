@@ -352,9 +352,11 @@ export class ControlOperations {
     }
   }
 
+  /** Stops an agent with its tree, or a background script by the id of its task; `[]` — it had finished. */
   async stop({ agentId, ownerId }: AgentRef): Promise<string[]> {
     const startedAt = Date.now();
-    await agentTask(this.tasks, agentId, ownerId);
+    const task = await asAgent(this.tasks.get(agentId, ownerId));
+    if (isQuestion(task)) throw agentNotFound(agentId);
     // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records.
     const stoppedIds = await asAgent(this.tasks.stop(agentId, ownerId));
     this.logger.info('agents.stop answered', {

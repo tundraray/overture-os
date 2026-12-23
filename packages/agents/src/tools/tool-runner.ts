@@ -31,7 +31,7 @@ import {
   type CodeCallScope,
   createCodeCall,
 } from './code-call';
-import type { ToolReview } from './tool';
+import type { BackgroundExecution, OutsideToolInput, ToolReview } from './tool';
 import {
   type AbortedExecution,
   createMcpCalls,
@@ -56,7 +56,8 @@ interface Prepared {
 export type ConfirmedSend =
   | {
       readonly kind: 'sent';
-      readonly execution: ToolExecution | AbortedExecution;
+      readonly execution:
+        ToolExecution | BackgroundExecution | AbortedExecution;
     }
   | NotSent
   /** An in-commit tool: the intent and the call happen in the step's commit transaction. */
@@ -94,7 +95,8 @@ export type ConfirmationCard =
 export type OutsideContext = Pick<
   StepContext,
   'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
-> & { readonly description: string };
+> &
+  Pick<OutsideToolInput<unknown>, 'toEnd'> & { readonly description: string };
 
 /** The user's decision a confirmed call is sent with (`sendConfirmed`). */
 export interface ConfirmedDecision {
@@ -217,7 +219,7 @@ export class ToolRunner {
   async runOutside(
     call: ResolvedCall,
     ctx: OutsideContext,
-  ): Promise<ToolExecution | AbortedExecution> {
+  ): Promise<ToolExecution | BackgroundExecution | AbortedExecution> {
     const startedAt = Date.now();
     const execution = await this.execute(call, ctx);
     const { level, message, fields } = callLog(
@@ -403,7 +405,7 @@ export class ToolRunner {
     ctx: OutsideContext,
     confirmed?: unknown,
     answers?: FormAnswers | null,
-  ): Promise<ToolExecution | AbortedExecution> {
+  ): Promise<ToolExecution | BackgroundExecution | AbortedExecution> {
     const { tool } = call;
     if (isMcp(tool)) {
       return this.caught(call, ctx.logger, () =>
@@ -425,6 +427,7 @@ export class ToolRunner {
         signal: ctx.signal,
         logger: ctx.logger,
         guard: (work) => ctx.guard(work),
+        toEnd: ctx.toEnd,
         ...(confirmed === undefined ? {} : { confirmed }),
         ...(answers === undefined ? {} : { answers }),
       }),

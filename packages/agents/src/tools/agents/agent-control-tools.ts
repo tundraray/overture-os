@@ -13,6 +13,9 @@ import {
   descendantOf,
   descendantsOf,
   hasOpenQuestion,
+  type RunningScript,
+  runningScriptsOf,
+  scriptTasksOf,
 } from '../../session/task-tree';
 import { trainingIdOf } from '../../training/training-tree';
 import type { InCommitAgentTool, OutsideAgentTool, ToolCaller } from '../tool';
@@ -37,20 +40,26 @@ export interface AgentSnapshot {
   readonly status: AgentStatus;
 }
 
+/** What an agent has started: its descendants, and its own scripts that still run in the background. */
+export interface StartedWork {
+  readonly agents: readonly AgentSnapshot[];
+  readonly scripts: readonly RunningScript[];
+}
+
 /**
- * The agent's descendants — the agents it started and the agents they started — with their status, read now; the one
- * snapshot of `list_agents` and of the state message of every model call (context-compaction KD-6).
+ * The agent's descendants — the agents it started and the agents they started — with their status, and its own running
+ * scripts, read now; the one snapshot of `list_agents` and of the state message of every model call (context-compaction KD-6).
  */
-export async function agentsSnapshot(
+export async function startedWork(
   deps: ListAgentsDeps,
   caller: Pick<ToolCaller, 'rootId' | 'ownerId' | 'agentId'>,
-): Promise<AgentSnapshot[]> {
+): Promise<StartedWork> {
   const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
   const descendants = descendantsOf(tree, caller.agentId);
   const sessionsById = await deps.sessions.getMany(
     descendants.map((task) => task.taskId),
   );
-  return descendants.flatMap((task) => {
+  const agents = descendants.flatMap((task) => {
     const session = sessionsById.get(task.taskId);
     if (session === undefined) return [];
     return [
@@ -69,9 +78,13 @@ export async function agentsSnapshot(
       },
     ];
   });
+  return { agents, scripts: runningScriptsOf(tree, caller.agentId) };
 }
 
-/** `list_agents` (design-agents.md): the caller's descendants — id, description, name, model, status. */
+/**
+ * `list_agents` (design-agents.md): the caller's descendants — id, description, name, model, status — and after them
+ * its running scripts — id, title.
+ */
 export function createListAgentsTool(
   deps: ListAgentsDeps,
 ): OutsideAgentTool<ListAgentsArgs> {
@@ -79,19 +92,21 @@ export function createListAgentsTool(
     name: 'list_agents',
     readOnly: true,
     description:
-      'A snapshot of the agents you started and the agents they started: id, description, name, model and status. ' +
-      'Use it to answer a question about the agents, never to wait for them: their reports arrive on their own as messages.',
+      'A snapshot of the agents you started and the agents they started: id, description, name, model and status; ' +
+      'and of your scripts that still run in the background: id and title. ' +
+      'Use it to answer a question about them, never to wait for them: their reports and outcomes arrive on their own as messages.',
     argsSchema: ListAgentsArgsSchema,
     mode: 'outside',
     async execute({ caller }) {
-      const agents = await agentsSnapshot(deps, caller);
-      return agents.length === 0
+      const { agents, scripts } = await startedWork(deps, caller);
+      const started = [...agents, ...scripts];
+      return started.length === 0
         ? {
             kind: 'done',
             outcome: 'empty',
-            text: 'You have started no agents.',
+            text: 'You have started no agents, and no script of yours runs in the background.',
           }
-        : { kind: 'done', outcome: 'success', text: JSON.stringify(agents) };
+        : { kind: 'done', outcome: 'success', text: JSON.stringify(started) };
     },
   };
 }
@@ -157,13 +172,16 @@ const StopAgentArgsSchema = z.object({
   agentId: z
     .string()
     .min(1)
-    .describe('Id of an agent you started, or of one it started'),
+    .describe(
+      'Id of an agent you started, or of one it started, or of your script that runs in the background',
+    ),
 });
 type StopAgentArgs = z.infer<typeof StopAgentArgsSchema>;
 
 /**
  * `stop_agent` (design-agents.md): stops a descendant of the caller and its own
- * descendants through `tasks.stop`; any other target is refused with `unknown_agent`.
+ * descendants, or a background script of the caller itself, through `tasks.stop`; any other target is refused with
+ * `unknown_agent`.
  */
 export function createStopAgentTool(deps: {
   readonly tasks: BuiltinTasks;
@@ -171,12 +189,18 @@ export function createStopAgentTool(deps: {
   return {
     name: 'stop_agent',
     description:
-      'Stop an agent you started (or one it started) together with the agents it started.',
+      'Stop an agent you started (or one it started) together with the agents it started, or a script of yours that runs in the background.',
     argsSchema: StopAgentArgsSchema,
     mode: 'outside',
     async execute({ args, caller }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
-      if (descendantOf(tree, caller.agentId, args.agentId) === undefined)
+      const script = scriptTasksOf(tree, caller.agentId).some(
+        (task) => task.taskId === args.agentId,
+      );
+      if (
+        !script &&
+        descendantOf(tree, caller.agentId, args.agentId) === undefined
+      )
         return { kind: 'refused', reason: 'unknown_agent' };
       const stopped = await deps.tasks.stop(args.agentId, caller.ownerId);
       return {
@@ -184,7 +208,7 @@ export function createStopAgentTool(deps: {
         outcome: 'success',
         text:
           stopped.length === 0
-            ? `Agent ${args.agentId} had already finished.`
+            ? `${script ? 'Script' : 'Agent'} ${args.agentId} had already finished.`
             : JSON.stringify({ stopped }),
       };
     },

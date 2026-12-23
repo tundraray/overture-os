@@ -1,5 +1,9 @@
-import { FormAnswersSchema } from '@overture-os/contracts';
-import { QUESTION_TASK_TYPE, type Task } from '@overture-os/runtime';
+import { CODE_RUN_TASK_TYPE, FormAnswersSchema } from '@overture-os/contracts';
+import {
+  isFinished,
+  QUESTION_TASK_TYPE,
+  type Task,
+} from '@overture-os/runtime';
 import { z } from 'zod';
 
 /** A question to a human (data-model/design-runtime.md, KD-3): a task of the tree that is not an agent. */
@@ -7,12 +11,53 @@ export function isQuestion(task: Pick<Task, 'type'>): boolean {
   return task.type === QUESTION_TASK_TYPE;
 }
 
+/** The input of a background script's task: the call it came from and what names it. */
+export const ScriptTaskInputSchema = z.object({
+  /** The call that started the script; with the parent agent it names the run. */
+  callId: z.string().min(1),
+  /** The run's description, or the saved script's name. */
+  title: z.string(),
+  /** The saved script's name; `null` for `run_code`. */
+  script: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+});
+export type ScriptTaskInput = z.infer<typeof ScriptTaskInputSchema>;
+
+/** A script that went to the background: a task of the tree that is not an agent. */
+export function isScript(task: Pick<Task, 'type'>): boolean {
+  return task.type === CODE_RUN_TASK_TYPE;
+}
+
 /**
  * The agent tasks of a tree: every reader of a tree that shows or counts agents skips the questions
- * (data-model/design-runtime.md).
+ * (data-model/design-runtime.md) and the background scripts.
  */
 export function agentTasksOf(tree: readonly Task[]): Task[] {
-  return tree.filter((task) => !isQuestion(task));
+  return tree.filter((task) => !isQuestion(task) && !isScript(task));
+}
+
+/** The background scripts `agentId` itself started, in creation order. */
+export function scriptTasksOf(tree: readonly Task[], agentId: string): Task[] {
+  return tree.filter((task) => isScript(task) && task.parentId === agentId);
+}
+
+/** A running background script as its agent sees it. */
+export interface RunningScript {
+  readonly scriptId: string;
+  readonly title: string;
+}
+
+/** The scripts of `agentId` that have not ended yet. */
+export function runningScriptsOf(
+  tree: readonly Task[],
+  agentId: string,
+): RunningScript[] {
+  return scriptTasksOf(tree, agentId)
+    .filter((task) => !isFinished(task.status))
+    .map((task) => ({
+      scriptId: task.taskId,
+      title: ScriptTaskInputSchema.parse(task.input).title,
+    }));
 }
 
 /** A question of `agentId` waits for the user (data-model/design-runtime.md). */
@@ -30,8 +75,8 @@ export function hasOpenQuestion(
 
 /**
  * The agent descendants of `agentId` in a tree listed in creation order: a parent is always created
- * before its child, so one pass collects the whole subtree. A question is a leaf, so skipping it
- * loses no agent.
+ * before its child, so one pass collects the whole subtree. A question and a script are leaves, so
+ * skipping them loses no agent.
  */
 export function descendantsOf(tree: readonly Task[], agentId: string): Task[] {
   const subtree = new Set([agentId]);

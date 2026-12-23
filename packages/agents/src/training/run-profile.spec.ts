@@ -1,3 +1,4 @@
+import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
 import type { ModelCallRow, RunEntryCount } from '@overture-os/db';
 import type { Task } from '@overture-os/runtime';
 
@@ -66,7 +67,7 @@ const result = (
 });
 
 /** The run's profile over stub reads that return a row once per id asked, so an id asked twice counts twice. */
-function profile(entries: readonly RunEntryCount[]) {
+function profile(entries: readonly RunEntryCount[], tree = TREE) {
   return readRunProfile(
     {
       modelCalls: {
@@ -75,7 +76,7 @@ function profile(entries: readonly RunEntryCount[]) {
       },
       messages: { runEntryCounts: async () => [...entries] },
     },
-    TREE,
+    tree,
     'run',
   );
 }
@@ -144,5 +145,27 @@ describe('the profile of a run', () => {
       limits: kind === 'limits' ? 1 : 0,
       procedures: kind === 'procedures' ? 1 : 0,
     });
+  });
+
+  // The answer «in the background» counts as a success, so only the script's task tells the failure.
+  it("a background script's own failure -> procedures, a stopped one -> nothing", async () => {
+    const script = (taskId: string, end: Partial<Task>) => ({
+      ...task(taskId, 'first', 3, 1),
+      type: CODE_RUN_TASK_TYPE,
+      ...end,
+    });
+    const { errors, subagents } = await profile(
+      [],
+      [
+        ...TREE,
+        script('broken', {
+          status: 'failed',
+          failure: { reason: 'script_failed', message: 'exception: boom' },
+        }),
+        script('stopped', { status: 'stopped' }),
+      ],
+    );
+    expect(errors.procedures).toBe(1);
+    expect(subagents).toBe(3);
   });
 });
