@@ -6,6 +6,8 @@ import {
   succeededCall,
   type BlockQuery,
   type BlockState,
+  type CallOutcome,
+  type CallPlace,
 } from './call-outcome';
 
 const routeError = (
@@ -16,10 +18,21 @@ const routeError = (
 ) =>
   new ApiRequestError({ method: 'GET', path: '/api/apps/app-1/x', ...fields });
 
-const settled = (
-  outcome: BlockQuery['outcome'],
-  interval = false,
-): BlockQuery => ({ loading: false, outcome, interval });
+const PLACE: CallPlace = {
+  statement: 'logs',
+  call: 'mcp__logs__search_logs',
+};
+
+const placed = (outcome: CallOutcome, place = PLACE) => ({
+  ...outcome,
+  ...place,
+});
+
+const settled = (outcome: CallOutcome, place = PLACE): BlockQuery => ({
+  loading: false,
+  outcome: placed(outcome, place),
+  interval: false,
+});
 
 const refusal = (reason: string) =>
   failedCall(
@@ -44,10 +57,10 @@ const functionFailure = (reason: string, text: string | null) =>
     }),
   );
 
-const toolResult = (isError: boolean) =>
+const toolResult = (isError: boolean, text = 'index is closed') =>
   succeededCall(
     {
-      content: [{ type: 'text', text: 'index is closed' }],
+      content: [{ type: 'text', text }],
       isError,
     },
     true,
@@ -67,6 +80,7 @@ describe('blockState', () => {
       name: 'a refusal of rights names the tool without its server prefix',
       queries: [settled(refusal('no_access'))],
       expected: {
+        ...PLACE,
         kind: 'refused',
         reason: 'no_access',
         tool: 'search_logs',
@@ -105,23 +119,51 @@ describe('blockState', () => {
     {
       name: 'a function stopped by its time limit',
       queries: [settled(functionFailure('timeout', null))],
-      expected: { kind: 'limit', reason: 'timeout', timeoutSeconds: 10 },
+      expected: {
+        ...PLACE,
+        kind: 'limit',
+        reason: 'timeout',
+        timeoutSeconds: 10,
+      },
     },
     {
       name: 'a function stopped by its memory limit',
       queries: [settled(functionFailure('memory', null))],
-      expected: { kind: 'limit', reason: 'memory', timeoutSeconds: 10 },
+      expected: {
+        ...PLACE,
+        kind: 'limit',
+        reason: 'memory',
+        timeoutSeconds: 10,
+      },
     },
     {
       name: "a function's own error gives its message",
       queries: [settled(functionFailure('exception', 'x is undefined'))],
-      expected: { kind: 'error', reason: { text: 'x is undefined' } },
+      expected: { ...PLACE, kind: 'error', reason: { text: 'x is undefined' } },
     },
     {
       name: 'a tool result with isError gives its text',
       queries: [settled(toolResult(true))],
       values: [{}],
-      expected: { kind: 'error', reason: { text: 'index is closed' } },
+      expected: {
+        ...PLACE,
+        kind: 'error',
+        reason: { text: 'index is closed' },
+      },
+    },
+    {
+      name: 'a tool result with isError and no text has a reason of its own',
+      queries: [settled(toolResult(true, ''))],
+      expected: {
+        ...PLACE,
+        kind: 'error',
+        reason: { cause: 'tool_failed' },
+      },
+    },
+    {
+      name: 'a broken sandbox is told from a function that failed',
+      queries: [settled(functionFailure('crashed', null))],
+      expected: { ...PLACE, kind: 'error', reason: { cause: 'crashed' } },
     },
     {
       name: 'a missing function',
@@ -136,7 +178,11 @@ describe('blockState', () => {
           ),
         ),
       ],
-      expected: { kind: 'error', reason: { cause: 'function_not_found' } },
+      expected: {
+        ...PLACE,
+        kind: 'error',
+        reason: { cause: 'function_not_found' },
+      },
     },
     {
       name: 'a server that did not answer',
@@ -152,12 +198,12 @@ describe('blockState', () => {
           ),
         ),
       ],
-      expected: { kind: 'error', reason: { cause: 'server_down' } },
+      expected: { ...PLACE, kind: 'error', reason: { cause: 'server_down' } },
     },
     {
       name: 'no network',
       queries: [settled(failedCall(routeError({ kind: 'network' })))],
-      expected: { kind: 'error', reason: { cause: 'network' } },
+      expected: { ...PLACE, kind: 'error', reason: { cause: 'network' } },
     },
     {
       name: 'a query reading a refused source shows the refusal',
@@ -166,18 +212,23 @@ describe('blockState', () => {
         { loading: false, outcome: undefined, interval: false },
       ],
       expected: {
+        ...PLACE,
         kind: 'refused',
         reason: 'no_access',
         tool: 'search_logs',
       },
     },
     {
-      name: 'a refusal outweighs an error of another query',
+      name: 'a refusal outweighs an error of another query and keeps its own place',
       queries: [
-        settled(failedCall(routeError({ kind: 'network' }))),
+        settled(failedCall(routeError({ kind: 'network' })), {
+          statement: 'errors',
+          call: 'errorsByService',
+        }),
         settled(refusal('no_access')),
       ],
       expected: {
+        ...PLACE,
         kind: 'refused',
         reason: 'no_access',
         tool: 'search_logs',
@@ -204,7 +255,11 @@ describe('blockState', () => {
     {
       name: 'a retry after a failure loads again',
       queries: [
-        { loading: true, outcome: refusal('no_access'), interval: false },
+        {
+          loading: true,
+          outcome: placed(refusal('no_access')),
+          interval: false,
+        },
       ],
       expected: { kind: 'loading' },
     },
@@ -218,7 +273,11 @@ describe('blockState', () => {
     {
       name: 'a re-read of a query without an interval shows the indicator',
       queries: [
-        { loading: true, outcome: succeededCall([], false), interval: false },
+        {
+          loading: true,
+          outcome: placed(succeededCall([], false)),
+          interval: false,
+        },
       ],
       values: [[{ id: '1' }]],
       shown: true,
@@ -227,7 +286,11 @@ describe('blockState', () => {
     {
       name: 'an interval tick with the same arguments is quiet',
       queries: [
-        { loading: true, outcome: succeededCall([], false), interval: true },
+        {
+          loading: true,
+          outcome: placed(succeededCall([], false)),
+          interval: true,
+        },
       ],
       values: [[{ id: '1' }]],
       shown: true,

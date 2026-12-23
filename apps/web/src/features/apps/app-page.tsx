@@ -14,6 +14,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { MenuTrigger } from '@/features/library/library-row';
 import { RecordLabelRest } from '@/features/library/record-label';
+import { useAppendInNewChat } from '@/features/library/use-in-chat';
 import {
   AudienceTrigger,
   audienceButtonText,
@@ -67,6 +68,7 @@ function AppPageView({
   const t = useTranslations('apps');
   const recordId = record.id;
   const { newChatWith } = useShellActions();
+  const toField = useAppendInNewChat();
   // The page has no conversation: a button opens a new one with its message and the app's tab selected.
   const toChat = useMemo(
     () => (text: string) =>
@@ -94,6 +96,7 @@ function AppPageView({
           record={record}
           onUnavailable={onUnavailable}
           toChat={toChat}
+          toField={toField}
         />
       </section>
     </PageContainer>

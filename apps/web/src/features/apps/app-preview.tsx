@@ -58,6 +58,7 @@ function PreviewScreen({ program }: { program: string }) {
       log,
       program: parsed,
       send: null,
+      fix: null,
       cardWaiting: false,
     }),
     [log, parsed],

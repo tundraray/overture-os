@@ -338,3 +338,34 @@ describe('composerSeed saves the field', () => {
     expect(window.localStorage.length).toBe(keys);
   });
 });
+
+// A message put after the draft must not lose what is typed or attached, nor a message already waiting.
+describe('composerSeed appends to the field', () => {
+  it('two texts wait in order apart from the draft, which stays whole', () => {
+    const seed = seedAs('u-a');
+    seed.open('t1');
+    seed.type('t1', 'Add a filter');
+    seed.put('t1', { record: LOGS });
+    seed.addPills('t1', [OUTAGE]);
+    seed.quote('t1', { text: 'upstream stopped', messageId: 'm1' });
+    const draft = openField(seed);
+
+    seed.append('t1', 'Fix the first');
+    seed.append('t1', 'Fix the second');
+
+    expect(openField(seed)).toEqual(draft);
+    expect(seed.takeAppended('t1')).toBe('Fix the first\n\nFix the second');
+    expect(seed.takeAppended('t1')).toBeNull();
+  });
+
+  it('the waiting text moves to the created conversation, after what waits there', () => {
+    const seed = seedAs('u-a');
+    seed.append(NEW_THREAD_TARGET, 'Fix the second');
+    seed.append('t1', 'Fix the first');
+
+    seed.move(NEW_THREAD_TARGET, 't1');
+
+    expect(seed.takeAppended(NEW_THREAD_TARGET)).toBeNull();
+    expect(seed.takeAppended('t1')).toBe('Fix the first\n\nFix the second');
+  });
+});

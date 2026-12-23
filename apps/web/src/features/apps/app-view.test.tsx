@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@/test/render';
+import { http, HttpResponse } from 'msw';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@/test/render';
 import { server } from '@/test/msw-server';
 import { ShellServicesProvider } from '@/test/shell-services';
 import type { AppRecord } from './app-read';
@@ -53,6 +55,7 @@ describe('AppView', () => {
           record={COLLEAGUES_APP}
           onUnavailable={() => {}}
           toChat={null}
+          toField={() => {}}
         />
       </ShellServicesProvider>,
     );
@@ -66,5 +69,86 @@ describe('AppView', () => {
     expect(requested.filter((path) => path.startsWith('/api/apps'))).toEqual(
       [],
     );
+  });
+});
+
+const RECOUNT_PROGRAM = [
+  'root = App("Errors", [count, recountButton, refreshButton])',
+  'errors = Query("errorsByService", {hours: 24}, {total: "0"})',
+  'count = Metrics([{label: "Total", value: errors.total}])',
+  'recount = Mutation("errorsByService", {hours: 24})',
+  'recountButton = Button("Recount", Action([@Run(recount), @ToAssistant("Explain the errors")]))',
+  'refreshButton = Button("Refresh", Action([@Run(errors)]))',
+].join('\n');
+
+const RECOUNT_FIX =
+  'Fix the app “Task board”.\n\nPlace: program statement recount, call errorsByService.\nError:\n> x is undefined';
+
+// The renderer does not tell a button that its function failed. Catches the button taking the outcome of a block's
+// query to the same function that runs beside it, or sending its message after the failure; and a colleague offered
+// a fix of an app that is not theirs.
+describe("AppView: a button's function fails while a block's query to it succeeds", () => {
+  it.each([
+    { viewer: 'the owner', mine: true, messages: [[RECOUNT_FIX]] },
+    { viewer: 'a colleague', mine: false, messages: [] },
+  ])('$viewer sees the failure', async ({ mine, messages }) => {
+    const user = userEvent.setup();
+    const toChat = vi.fn(() => Promise.resolve());
+    const toField = vi.fn();
+    const recounted = Promise.withResolvers<void>();
+    // In the order the calls arrive: the block's first read, the button's function, the block's second read.
+    let calls = 0;
+    server.use(
+      http.post('/api/apps/app-1/code/errorsByService', async () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.json({ value: { total: '5' } });
+        if (calls === 3) return HttpResponse.json({ value: { total: '7' } });
+        await recounted.promise;
+        return HttpResponse.json(
+          {
+            statusCode: 422,
+            message: 'Function failed',
+            errorCode: 'APP_FUNCTION_FAILED',
+            reason: 'exception',
+            text: 'x is undefined',
+            timeoutSeconds: 10,
+          },
+          { status: 422 },
+        );
+      }),
+    );
+    render(
+      <ShellServicesProvider>
+        <AppView
+          record={{
+            ...COLLEAGUES_APP,
+            mine,
+            consented: true,
+            content: { program: RECOUNT_PROGRAM, functions: [] },
+          }}
+          onUnavailable={() => {}}
+          toChat={toChat}
+          toField={toField}
+        />
+      </ShellServicesProvider>,
+    );
+    expect(await screen.findByText('5')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Recount' }));
+    await waitFor(() => expect(calls).toBe(2));
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('7')).toBeInTheDocument();
+    recounted.resolve();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not done: x is undefined',
+    );
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(toChat).not.toHaveBeenCalled();
+    expect(screen.queryByRole('group', { name: /Decision needed/ })).toBeNull();
+    const buttons = screen.queryAllByRole('button', { name: 'Fix in chat' });
+    expect(buttons).toHaveLength(messages.length);
+    for (const button of buttons) await user.click(button);
+    expect(toField.mock.calls).toEqual(messages);
   });
 });

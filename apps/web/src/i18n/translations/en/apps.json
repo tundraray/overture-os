@@ -12,6 +12,11 @@
   "refineTemplate": "Change the app “{name}”: ",
   "pageLoading": "Loading app…",
   "notDrawn": "{count, plural, one {# block not shown: the program has an error. Ask the chat to fix the app.} other {# blocks not shown: the program has an error. Ask the chat to fix the app.}}",
+  "fix": {
+    "button": "Fix in chat",
+    "failure": "Fix the app “{name}”.\n\nPlace: program statement {statement}, call {call}.\nError:\n{error}",
+    "notDrawn": "Fix the app “{name}”.\n\nBlocks not shown: {names}."
+  },
   "block": {
     "noData": "No data",
     "noAccess": "No access to tool “{tool}”",
@@ -43,6 +48,7 @@
     "deleteTitle": "Delete the record?",
     "deleteBody": "It disappears for everyone who opens the app.",
     "notSaved": "Not saved: {reason}",
+    "notDone": "Not done: {reason}",
     "saved": "Saved",
     "deleted": "Deleted",
     "toChatDescription": "Sends a message to the conversation",

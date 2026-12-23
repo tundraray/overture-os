@@ -5,7 +5,11 @@ import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { isOwnTextMessage } from '@/features/chat/feed/to-feed';
 import { useTranslations } from 'next-intl';
 import { describeLibraryError } from '@/features/library/library-errors';
-import { type ComposerFile, type SeedTarget } from '@/lib/shell/composer-seed';
+import {
+  afterText,
+  type ComposerFile,
+  type SeedTarget,
+} from '@/lib/shell/composer-seed';
 import type { SendFailure } from '@/lib/shell/shell-status-store';
 import { followUpload } from '@/features/chat/composer-files';
 import { useStore } from 'zustand';
@@ -103,6 +107,26 @@ export function useSavedField(target: SeedTarget | undefined): void {
     composerSeed.type(target, field.text);
     composerSeed.quote(target, field.quote);
   }, [aui, composerSeed, target, text, quote]);
+}
+
+/**
+ * The field of `target` puts the text waiting for it after its own. It runs after the hooks that open the field with
+ * its saved text and its template text, so both are already there.
+ */
+export function useAppendedText(target: SeedTarget | undefined): void {
+  const aui = useAui();
+  const { composerSeed, currentUser } = useShellServices();
+  const known = useStore(currentUser, (state) => state.user !== null);
+  const waiting = useStore(
+    composerSeed,
+    (state) => target !== undefined && state.appended.has(target),
+  );
+  useEffect(() => {
+    if (!known || !waiting || target === undefined) return;
+    const text = composerSeed.takeAppended(target);
+    if (text !== null)
+      aui.composer.setText(afterText(aui.composer.getState().text, text));
+  }, [aui, composerSeed, known, target, waiting]);
 }
 
 type FieldMessage = {

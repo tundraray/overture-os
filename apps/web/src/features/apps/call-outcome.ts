@@ -12,6 +12,8 @@ import { isApiRequestError } from '@/lib/api/api-request';
 export type FailureCause =
   | 'function_not_found'
   | 'function_failed'
+  | 'crashed'
+  | 'tool_failed'
   | 'server_down'
   | 'server_account'
   | 'invalid_call'
@@ -24,6 +26,12 @@ export type CallFailure =
   | { kind: 'refused'; reason: McpAppRefusalReason; tool: string }
   | { kind: 'limit'; reason: 'timeout' | 'memory'; timeoutSeconds: number }
   | { kind: 'error'; reason: { text: string } | { cause: FailureCause } };
+
+/** Where a call stands in the program: the statement that made it and the call's full name. */
+export type CallPlace = { statement: string; call: string };
+
+/** A failed call with its place in the program. */
+export type PlacedFailure = CallFailure & CallPlace;
 
 /**
  * How a call of the program ended. `unavailable` — the app is gone for the viewer, and the whole screen says so;
@@ -80,6 +88,7 @@ export function failedCall(error: unknown): CallOutcome {
           reason: reason.data,
           timeoutSeconds: error.timeoutSeconds,
         };
+      if (reason.data === 'crashed') return errorOf('crashed');
       return typeof error.text === 'string' && error.text !== ''
         ? { kind: 'error', reason: { text: error.text } }
         : errorOf('function_failed');
@@ -114,14 +123,16 @@ export function succeededCall(value: unknown, tool: boolean): CallOutcome {
         : [],
     )
     .join('\n');
-  return text === '' ? errorOf('other') : { kind: 'error', reason: { text } };
+  return text === ''
+    ? errorOf('tool_failed')
+    : { kind: 'error', reason: { text } };
 }
 
 /** One query a block reads: whether it runs, how its current call ended, and whether it repeats on an interval. */
 export type BlockQuery = {
   loading: boolean;
   /** The outcome of the call with the query's current arguments; none before it ended once. */
-  outcome: CallOutcome | undefined;
+  outcome: (CallOutcome & CallPlace) | undefined;
   interval: boolean;
 };
 
@@ -129,7 +140,7 @@ export type BlockState =
   | { kind: 'loading' }
   | { kind: 'data'; reloading: boolean }
   | { kind: 'empty'; reloading: boolean }
-  | CallFailure;
+  | PlacedFailure;
 
 const SEVERITY: Record<CallFailure['kind'], number> = {
   refused: 3,
@@ -138,9 +149,10 @@ const SEVERITY: Record<CallFailure['kind'], number> = {
 };
 
 /** Whether a call failed in a way a block or a control shows. */
-export const isFailure = (
-  outcome: CallOutcome | undefined,
-): outcome is CallFailure => outcome !== undefined && outcome.kind in SEVERITY;
+export const isFailure = <Outcome extends CallOutcome>(
+  outcome: Outcome | undefined,
+): outcome is Outcome & CallFailure =>
+  outcome !== undefined && outcome.kind in SEVERITY;
 
 const isEmptyValue = (value: unknown): boolean =>
   value == null || (Array.isArray(value) && value.length === 0);

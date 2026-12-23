@@ -18,8 +18,8 @@ import {
 import type { Pill } from '@/lib/shell/composer-seed';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { createShellServices } from '@/features/shell/create-shell-services';
-import { conversationView } from '@/test/fixtures';
-import { render, screen, waitFor } from '@/test/render';
+import { conversationView, currentUser } from '@/test/fixtures';
+import { act, render, screen, waitFor } from '@/test/render';
 import { createFeedStore, type FeedStore } from '../feed/feed-store';
 import { FeedProvider } from '../feed/feed-context';
 import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
@@ -77,18 +77,25 @@ function Place({
   );
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <Composer sendBlocked={false} placeholder="Ask" chip={null} />
+      <Composer
+        sendBlocked={false}
+        placeholder="Ask"
+        chip={null}
+        savedTarget={target}
+      />
     </AssistantRuntimeProvider>
   );
 }
 
-async function renderPlace(status: 'working' | 'idle') {
+async function renderPlace(
+  status: 'working' | 'idle',
+  services = createShellServices(),
+) {
   const view = conversationView({
     chat: { ...conversationView().chat, status },
   });
   const api = stubApi(view);
   const feed = await loadedFeed(view, api);
-  const services = createShellServices();
   const target = view.thread.id;
   const submitted = vi.fn();
   render(
@@ -171,4 +178,57 @@ describe('Composer - Ctrl/⌘+Shift+Enter goes through the form (FR-09, agent-pl
       expect(submitted).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+/** The services of a page signed in as the fixture user. */
+function signedInServices(): ShellServices {
+  const services = createShellServices();
+  services.currentUser.setState({ user: currentUser() });
+  return services;
+}
+
+// Catches: a text appended before the field opened replacing the draft saved in the browser, or an open field losing
+// what is typed in it or the order of two texts.
+describe('Composer - a waiting text goes after the draft', () => {
+  it('a field not opened on this page keeps its saved draft, and a second text goes after the first', async () => {
+    const target = conversationView().thread.id;
+    const before = signedInServices().composerSeed;
+    before.open(target);
+    before.type(target, 'Add a filter');
+    before.put(target, { record: LOGS });
+    before.addPills(target, [OUTAGE]);
+    before.quote(target, { text: 'upstream stopped', messageId: 'm1' });
+
+    const services = signedInServices();
+    services.composerSeed.append(target, 'Fix the first');
+    await renderPlace('idle', services);
+
+    const field = screen.getByRole('textbox', { name: 'Message' });
+    await waitFor(() =>
+      expect(field).toHaveValue('Add a filter\n\nFix the first'),
+    );
+    act(() => services.composerSeed.append(target, 'Fix the second'));
+    await waitFor(() =>
+      expect(field).toHaveValue(
+        'Add a filter\n\nFix the first\n\nFix the second',
+      ),
+    );
+    const { chips, pills, quotes } = services.composerSeed.getState();
+    expect(chips.get(target)).toEqual([LOGS]);
+    expect(pills.get(target)).toEqual([OUTAGE]);
+    expect(quotes.get(target)?.text).toBe('upstream stopped');
+  });
+
+  it('an empty field takes the text alone', async () => {
+    const services = signedInServices();
+    const { target } = await renderPlace('idle', services);
+
+    act(() => services.composerSeed.append(target, 'Fix the first'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
+        'Fix the first',
+      ),
+    );
+  });
 });

@@ -12,10 +12,10 @@ describe('quotedText', () => {
       '> first\n> \n> second\n\nWhy?',
     ],
     [
-      'Windows line ends',
-      'first\r\nsecond',
+      'Windows line ends and a lone carriage return',
+      'first\r\nsecond\rthird',
       'Why?',
-      '> first\n> second\n\nWhy?',
+      '> first\n> second\n> third\n\nWhy?',
     ],
     ['text without a quote stays as typed', undefined, 'Why?\n', 'Why?\n'],
     ['a quote without text is not sent', 'first', '  \n', null],
