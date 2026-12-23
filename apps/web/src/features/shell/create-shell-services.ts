@@ -395,7 +395,7 @@ export function createShellServices({
     composerSeed: createComposerSeed({ currentUser, logger }),
     createdHandoff: createHandoff(),
     agentFocus: createHandoff(),
-    mcpConnections: createMcpConnectionsStore(),
+    mcpConnections: createMcpConnectionsStore({ live, logger }),
     spend: createSpendStore({ api: apiClient, logger }),
     feedModels: createFeedModelsRead(),
     leaveGuard,

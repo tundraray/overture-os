@@ -131,7 +131,7 @@
     "confirm": "Delete"
   },
   "userMenu": {
-    "label": "{named, select, yes {User menu {name}} other {User menu}}{needsAuth, plural, =0 {} other {, sign-in needed: #}}",
+    "label": "{named, select, yes {User menu {name}} other {User menu}}{toConnect, plural, =0 {} other {, to connect: #}}",
     "myAccess": "My access",
     "mode": "Mode",
     "modeLight": "Light",

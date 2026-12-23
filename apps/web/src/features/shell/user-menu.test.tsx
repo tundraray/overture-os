@@ -9,6 +9,7 @@ import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { currentUser } from '@/test/fixtures';
+import { createTestLiveSource } from '@/test/live-source';
 import { server } from '@/test/msw-server';
 import {
   ShellActionsContext,
@@ -50,7 +51,11 @@ function Harness({ services }: { services: ShellServices }) {
 
 /** The `RootLayout` theme configuration (DD «Theme, font, tokens»); `assign` stands in for the page navigation. */
 function renderUserMenu(assign: (url: string) => void = vi.fn()) {
-  const services = createShellServices({ location: { assign } });
+  const liveSource = createTestLiveSource();
+  const services = createShellServices({
+    location: { assign },
+    openEventSource: liveSource.open,
+  });
   render(
     <ThemeProvider
       attribute="class"
@@ -66,6 +71,9 @@ function renderUserMenu(assign: (url: string) => void = vi.fn()) {
       </TooltipProvider>
     </ThemeProvider>,
   );
+  // The shell opens the live stream; the connections are read once it is open.
+  void services.live.watch(null);
+  liveSource.emit('ready', {});
   return { services };
 }
 
@@ -83,6 +91,14 @@ const JIRA: McpConnection = {
   mode: 'oauth',
   status: 'connected',
   expiresAt: null,
+  schedules: [],
+};
+const LINEAR: McpConnection = {
+  server: 'linear',
+  url: 'https://mcp.linear.app/mcp',
+  mode: 'oauth',
+  status: 'ended',
+  endedAt: '2026-12-22T14:32:00.000Z',
   schedules: [],
 };
 
@@ -126,7 +142,8 @@ describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
     );
   });
 
-  // AC-14.1, UM-01, MC-6: only `needs_auth` rows count; the count goes to the trigger's name and next to «My access».
+  // Rows to connect, for the first time or again, count and a connected one does not; the count goes to the trigger's
+  // name and next to «My access».
   it.each([
     {
       name: 'nothing waits → no count',
@@ -137,8 +154,14 @@ describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
     {
       name: 'one needs_auth → dot and «1»',
       list: [SENTRY, JIRA],
-      label: `${MENU_BUTTON}, sign-in needed: 1`,
+      label: `${MENU_BUTTON}, to connect: 1`,
       count: '1',
+    },
+    {
+      name: 'an ended connection counts too → «2»',
+      list: [SENTRY, JIRA, LINEAR],
+      label: `${MENU_BUTTON}, to connect: 2`,
+      count: '2',
     },
   ] as const)('$name', async ({ list, label, count }) => {
     let served = false;
@@ -176,6 +199,8 @@ describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
             mode: JIRA.mode,
             status: 'needs_auth',
           },
+          // Known only to the server: the count of two proves that the list was read again.
+          SENTRY,
         ];
         return new HttpResponse(null, { status: 204 });
       }),
@@ -187,7 +212,7 @@ describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: `${MENU_BUTTON}, sign-in needed: 1`,
+        name: `${MENU_BUTTON}, to connect: 2`,
       }),
     ).toBeInTheDocument();
   });

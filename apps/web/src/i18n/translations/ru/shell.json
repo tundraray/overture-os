@@ -131,7 +131,7 @@
     "confirm": "Удалить"
   },
   "userMenu": {
-    "label": "{named, select, yes {Меню пользователя {name}} other {Меню пользователя}}{needsAuth, plural, =0 {} other {, нужна аутентификация: #}}",
+    "label": "{named, select, yes {Меню пользователя {name}} other {Меню пользователя}}{toConnect, plural, =0 {} other {, нужно подключить: #}}",
     "myAccess": "Мой доступ",
     "mode": "Режим",
     "modeLight": "Светлый",
