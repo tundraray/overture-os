@@ -1,5 +1,5 @@
 {
-  "id": "fd941524-c5eb-4bae-87d3-20a9fbbeb399",
+  "id": "fa0271ea-dff6-4c10-8e42-dc0d90ac53d1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -701,6 +701,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "request_start": {
+          "name": "request_start",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "overflowed": {
           "name": "overflowed",
           "type": "boolean",
@@ -1152,7 +1158,7 @@
       "checkConstraints": {
         "messages_kind_check": {
           "name": "messages_kind_check",
-          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')"
+          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction', 'platform_message')"
         },
         "messages_call_id_check": {
           "name": "messages_call_id_check",
