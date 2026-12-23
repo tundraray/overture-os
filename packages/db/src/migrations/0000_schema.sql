@@ -527,7 +527,9 @@ CREATE TABLE "app"."schedule_runs" (
 	"due_at" timestamp with time zone NOT NULL,
 	"manual" boolean DEFAULT false NOT NULL,
 	"conversation_id" uuid,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"refusal" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "schedule_runs_refusal_check" CHECK ("app"."schedule_runs"."refusal" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."tracker_tasks" (
@@ -590,7 +592,7 @@ CREATE TABLE "app"."delayed_messages" (
 	"message" jsonb NOT NULL,
 	"refusal" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "delayed_messages_refusal_check" CHECK ("app"."delayed_messages"."refusal" in ('agent_unavailable', 'conversation_closed', 'not_accepted'))
+	CONSTRAINT "delayed_messages_refusal_check" CHECK ("app"."delayed_messages"."refusal" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."push_subscriptions" (

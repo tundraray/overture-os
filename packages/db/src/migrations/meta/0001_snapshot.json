@@ -1,6 +1,6 @@
 {
-  "id": "8725bc5c-6a70-4a47-93a0-67a7e56c5a06",
-  "prevId": "fd941524-c5eb-4bae-87d3-20a9fbbeb399",
+  "id": "6b8c3d75-3c2f-4ad3-b1d6-e3e7432e35f1",
+  "prevId": "764ed02d-ecbf-4a23-988a-59732ff401b2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4806,6 +4806,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "refusal": {
+          "name": "refusal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4913,7 +4919,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "schedule_runs_refusal_check": {
+          "name": "schedule_runs_refusal_check",
+          "value": "\"app\".\"schedule_runs\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted')"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.tracker_tasks": {
@@ -5596,7 +5607,7 @@
       "checkConstraints": {
         "delayed_messages_refusal_check": {
           "name": "delayed_messages_refusal_check",
-          "value": "\"app\".\"delayed_messages\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'not_accepted')"
+          "value": "\"app\".\"delayed_messages\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted')"
         }
       },
       "isRLSEnabled": false
