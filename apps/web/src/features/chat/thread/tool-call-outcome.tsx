@@ -246,11 +246,8 @@ export function outcomeOf({
   approval,
 }: OutcomeSource): CallOutcome {
   if (approval?.resolution !== undefined) {
-    if (
-      field(artifact, 'state') !== 'done' ||
-      field(artifact, 'outcome') === 'interrupted'
-    )
-      return 'no_answer';
+    const ownOutcome = field(artifact, 'outcome');
+    if (ownOutcome === null || ownOutcome === 'interrupted') return 'no_answer';
   } else if (approval !== undefined && approval.approved === undefined) {
     return 'awaiting_confirmation';
   }

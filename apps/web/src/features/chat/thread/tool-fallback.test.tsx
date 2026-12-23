@@ -120,7 +120,7 @@ describe('ToolFallback', () => {
   );
 
   // Only a successful `propose_steps` reads «approved», other tools stay «done»; a card taken away unanswered does
-  // not hide the outcome its call ended with.
+  // not hide the outcome its call ended with, and without one reads «no answer».
   it.each<
     Pick<ToolCallArtifact, 'outcome' | 'server'> &
       Pick<ComponentProps<typeof ToolFallback>, 'toolName' | 'approval'> & {
@@ -152,6 +152,13 @@ describe('ToolFallback', () => {
       server: 'backoffice',
       approval: { id: 'd1', resolution: 'cancelled' },
       trigger: /^create_issue: outcome unknown/,
+    },
+    {
+      toolName: 'create_issue',
+      outcome: null,
+      server: 'backoffice',
+      approval: { id: 'd1', resolution: 'cancelled' },
+      trigger: /^create_issue: no answer/,
     },
   ])(
     'a $toolName call that ended $outcome reads its outcome word',
