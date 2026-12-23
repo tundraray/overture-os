@@ -16,7 +16,7 @@ import type {
 
 import type { AccessAudit } from '../../access-gate';
 import { signalConversation } from '../../session/conversation-signal';
-import type { HistoryEntry } from '../../session/history-entries';
+import type { HistoryEntry, RequestTool } from '../../session/history-entries';
 import {
   modelDeniedEntry,
   type ModelRefusal,
@@ -132,7 +132,8 @@ function asModelReads(
 /**
  * The provider messages of a step: the history read, then the entries not written yet (`shown`); `timeZone` — the
  * zone the send times are shown in from the start (turn-context KD-1); `startSeq` — the last own entry older than the
- * start the request goes with; `toolResultPreviewChars` — a separate summary request shows long tool results by their start (KD-5).
+ * start the request goes with, `startTools` — the tools of that start; `toolResultPreviewChars` — a separate summary
+ * request shows long tool results by their start.
  */
 export function providerMessagesOf(
   view: SessionHistory,
@@ -140,13 +141,15 @@ export function providerMessagesOf(
   options: {
     readonly timeZone: string;
     readonly startSeq: number;
+    readonly startTools: readonly RequestTool[];
     readonly toolResultPreviewChars?: number;
   },
 ): AgentTurnMessage[] {
   const { forkPrefix } = view;
-  const { timeZone, startSeq, toolResultPreviewChars } = options;
+  const { timeZone, startSeq, startTools, toolResultPreviewChars } = options;
   return buildProviderMessages({
     startSeq,
+    startTools,
     ...(toolResultPreviewChars === undefined ? {} : { toolResultPreviewChars }),
     ...(forkPrefix === undefined
       ? {}

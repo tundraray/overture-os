@@ -223,6 +223,7 @@ export async function runCompactionStep(
       ? providerMessagesOf(view, shown, {
           timeZone: start.timeZone,
           startSeq: start.seq,
+          startTools: start.tools,
         })
       : providerMessagesOf(
           { ...view, entries: coveredEntries(view.entries, tail.throughSeq) },
@@ -232,6 +233,7 @@ export async function runCompactionStep(
             // The request leaves entries out and shortens results, so no answer stands after what it was written after:
             // all of them count as older than the start.
             startSeq: view.lastSeq,
+            startTools: start.tools,
             toolResultPreviewChars: previewChars,
           },
         );

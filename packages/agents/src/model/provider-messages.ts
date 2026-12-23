@@ -14,6 +14,7 @@ import {
   callIdOf,
   type HistoryContent,
   type HistoryEntry,
+  type RequestTool,
 } from '../session/history-entries';
 import type { NewHistoryEntry } from '../session/history';
 import { cutText, STORED_RESULT_MARK } from '../tools/results/large-result';
@@ -100,6 +101,8 @@ export interface ProviderMessagesInput {
   readonly entries: readonly HistoryEntry[];
   /** `seq` of the last own entry written before the start the request goes with; 0 when all are after it. */
   readonly startSeq: number;
+  /** The tools of that start: they decide which opened tools the results before it may refer to. */
+  readonly startTools: readonly RequestTool[];
   /**
    * Set by a compaction that asks for its summary by a separate request (runtime-fixes design-steps.md, KD-5): every tool
    * result longer than this many characters is shown by its start with the cut count; a stored result's
@@ -195,18 +198,35 @@ function toolReading({
   ].join('\n');
 }
 
-/** A call's result in the data envelope; the tools it opened are read after its text, whole even in a preview. */
+/** The platform's line before the text of a result that itself went as references to tools. */
+export const OPENED_RESULT_HEADING =
+  'From the platform, not from the user: the text of the result of your tool call named below. The tools the call opened are in your tool list.';
+
+/** The author of a call's result. */
+function resultAuthor({ tool, server }: HistoryContent<'tool_result'>): string {
+  const byModel = [
+    ...MEMORY_TOOLS,
+    ...NOTEPAD_TOOLS,
+    ...TRAINING_TOOLS,
+    READ_RUN_TOOL,
+  ].some((name) => name === tool);
+  return server ?? (byModel ? MODEL_AUTHOR : PACKAGE_AUTHOR);
+}
+
+/**
+ * A call's result in the data envelope. The tools it opened are read after its text, whole even in a preview, and
+ * `opened` holds the other form of the result, by references: `withToolReferences` chooses between them.
+ */
 function toolResultOf(
   result: HistoryContent<'tool_result'>,
   previewChars: number | undefined,
+  /** Whether a reference to the tool finds its description in the request. */
+  isHeld: (name: string) => boolean,
 ): AgentToolResult {
-  const text = [
-    withSourceLines(
-      resultText(result.text ?? '', previewChars),
-      result.sources,
-    ),
-    ...(result.tools ?? []).map(toolReading),
-  ].join('\n\n');
+  const text = withSourceLines(
+    resultText(result.text ?? '', previewChars),
+    result.sources,
+  );
   const data =
     result.outcome === 'success'
       ? text
@@ -216,22 +236,26 @@ function toolResultOf(
         ]
           .filter((part) => part !== '')
           .join('\n');
-  return {
+  const { tools = [] } = result;
+  const source = `tool ${result.tool}`;
+  const author = resultAuthor(result);
+  const call = {
     toolCallId: result.callId,
     toolName: requestedName(result),
     output: envelope(
-      `tool ${result.tool}`,
-      result.server ??
-        ([
-          ...MEMORY_TOOLS,
-          ...NOTEPAD_TOOLS,
-          ...TRAINING_TOOLS,
-          READ_RUN_TOOL,
-        ].some((tool) => tool === result.tool)
-          ? MODEL_AUTHOR
-          : PACKAGE_AUTHOR),
-      data,
+      source,
+      author,
+      [data, ...tools.map(toolReading)].join('\n\n'),
     ),
+  };
+  if (tools.length === 0) return call;
+  return {
+    ...call,
+    opened: {
+      references: tools.map(({ name }) => name).filter(isHeld),
+      output: envelope(source, author, data),
+      text: `${OPENED_RESULT_HEADING}\n${envelope(`${source}, call ${result.callId}`, author, data)}`,
+    },
   };
 }
 
@@ -429,6 +453,9 @@ export function buildProviderMessages(
   let results: AgentToolResult[] = [];
   let deferred: AgentTurnMessage[] = [];
   const previewChars = previewCharsOf(input);
+  const startTools = new Map(
+    input.startTools.map(({ name, loaded }) => [name, loaded]),
+  );
 
   const closeAnswer = (): void => {
     if (results.length > 0) messages.push({ role: 'tool', results });
@@ -467,7 +494,15 @@ export function buildProviderMessages(
           break;
         }
         case 'tool_result':
-          results.push(toolResultOf(entry.content, previewChars(entry)));
+          results.push(
+            toolResultOf(entry.content, previewChars(entry), (name) =>
+              // The request holds as loaded whatever was opened after its start, but what the start gives without
+              // loading; of the older openings only those the start took: a tool loaded again later revives none.
+              entry.seq > startSeq
+                ? startTools.get(name) !== false
+                : startTools.get(name) === true,
+            ),
+          );
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;
@@ -485,6 +520,32 @@ export function buildProviderMessages(
   }
   closeAnswer();
   return messages;
+}
+
+/**
+ * The messages as one call sends them to a provider that understands references to tools, or does not. Where it does,
+ * a result that opened tools the request holds is references only, and its text is a user message after all results of
+ * the answer, in the order of the calls: a result never mixes the two. Descriptions are in no text then. Where it does
+ * not, the result reads the descriptions to the model.
+ */
+export function withToolReferences(
+  messages: readonly AgentTurnMessage[],
+  toolReferences: boolean,
+): AgentTurnMessage[] {
+  return messages.flatMap((message): AgentTurnMessage[] => {
+    if (message.role !== 'tool') return [message];
+    const texts: AgentTurnMessage[] = [];
+    const results = message.results.map(
+      ({ opened, ...result }): AgentToolResult => {
+        if (opened === undefined || !toolReferences) return result;
+        const { references, output, text } = opened;
+        if (references.length === 0) return { ...result, output };
+        texts.push({ role: 'user', content: text });
+        return { ...result, output, references };
+      },
+    );
+    return [{ role: 'tool', results }, ...texts];
+  });
 }
 
 /** What decides which reasoning parts a call sends back. */

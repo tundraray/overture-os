@@ -694,7 +694,7 @@ it('a built-in tool and an MCP tool of the same schema add the same to the size 
       model: 'anthropic/claude-turn',
       instructions: 'You are a chat.',
       messages: [{ role: 'user', content: 'Hi' }],
-      tools,
+      tools: tools.map((tool) => ({ ...tool, loaded: false })),
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',

@@ -46,7 +46,10 @@ import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
-import { SUMMARY_HEADING } from './model/provider-messages';
+import {
+  OPENED_RESULT_HEADING,
+  SUMMARY_HEADING,
+} from './model/provider-messages';
 import { foldCalls } from './session/call-state';
 import { LOAD_TOOLS_TOOL } from './tools/load-tools';
 import type { McpRegistry } from './mcp/mcp-registry';
@@ -691,11 +694,21 @@ function isPlatformMessage(message: AgentTurnMessage): boolean {
   );
 }
 
-/** The messages of a call without the platform's: what the user, the agents and the tools said. */
+/** Whether the message is the text of a result that went as references to tools. */
+function isResultText(message: AgentTurnMessage): boolean {
+  return (
+    message.role === 'user' &&
+    userText(message.content).startsWith(OPENED_RESULT_HEADING)
+  );
+}
+
+/** The messages of a call without those the platform wrote as a user: what the user, the agents and the tools said. */
 export function conversationMessages(
   messages: readonly AgentTurnMessage[],
 ): AgentTurnMessage[] {
-  return messages.filter((message) => !isPlatformMessage(message));
+  return messages.filter(
+    (message) => !isPlatformMessage(message) && !isResultText(message),
+  );
 }
 
 /** The texts of the platform messages of a call, in order. */
@@ -810,7 +823,7 @@ export function catalogueOf(call: RecordedModelCall): string[] {
 }
 
 /** The names of the tools a call tells the model it cannot call now, by the newest text about them. */
-export function unavailableOf(
+function unavailableOf(
   call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
 ): string[] {
   if (!sectionInForce(call, UNAVAILABLE_HEADING)) return [];

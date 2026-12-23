@@ -8,6 +8,7 @@ import {
   buildProviderMessages,
   envelope,
   SUMMARY_HEADING,
+  withToolReferences,
 } from './provider-messages';
 
 const AT = new Date('2026-11-28T10:00:00.000Z');
@@ -236,13 +237,17 @@ describe('with the overflow mark set, the compaction step shows tool results by 
   ])('$row', ({ previewChars, entries, expected }) => {
     const before = structuredClone(entries);
 
-    const messages = buildProviderMessages({
-      entries,
-      startSeq: 0,
-      ...(previewChars === undefined
-        ? {}
-        : { toolResultPreviewChars: previewChars }),
-    });
+    const messages = withToolReferences(
+      buildProviderMessages({
+        entries,
+        startSeq: 0,
+        startTools: [],
+        ...(previewChars === undefined
+          ? {}
+          : { toolResultPreviewChars: previewChars }),
+      }),
+      false,
+    );
 
     expect(messages).toEqual(expected);
     // The history the user reads is not changed by the cut.
@@ -272,7 +277,11 @@ describe('the tail of a compaction with tailPreviewChars shows long tool results
       result(8, page, long),
     ];
 
-    const messages = buildProviderMessages({ entries, startSeq: 0 });
+    const messages = buildProviderMessages({
+      entries,
+      startSeq: 0,
+      startTools: [],
+    });
 
     expect(messages).toEqual([
       {

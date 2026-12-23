@@ -220,6 +220,7 @@ export async function runModelStep(
       messages: providerMessagesOf(view, shown, {
         timeZone: state.start.timeZone,
         startSeq: state.start.seq,
+        startTools: state.start.tools,
       }),
       tools: request.list,
       streamsText: true,

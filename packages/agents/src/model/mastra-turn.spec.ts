@@ -7,17 +7,18 @@ import { CreateRecordBodySchema } from '@overture-os/contracts';
 import { z } from 'zod';
 
 import { toolDefinitionOf } from '../tools/tool-registry';
-import type { AgentToolDefinition } from '../session/history-entries';
+import type { RequestTool } from '../session/history-entries';
 import {
   type AgentTurnCall,
   type AgentTurnGeneration,
   createMastraTurnClient,
 } from './mastra-turn';
 
-const SEARCH_LOGS: AgentToolDefinition = {
+const SEARCH_LOGS: RequestTool = {
   name: 'mcp__logs__search_logs',
   description: 'Search log lines',
   schema: '{"type":"object","properties":{"query":{"type":"string"}}}',
+  loaded: false,
 };
 
 /**
@@ -201,7 +202,7 @@ interface ProbeRun {
   /** Request bodies the provider double received, parsed. */
   readonly bodies: {
     stream?: boolean;
-    tools: { name: string; input_schema: unknown }[];
+    tools: { name: string; input_schema: unknown; defer_loading?: boolean }[];
     messages: { role: string; content: Record<string, unknown>[] }[];
   }[];
   /** Raw request bodies, for the wire flag. */
@@ -278,7 +279,7 @@ afterEach(() => {
 
 /** Runs one streamed turn with the given tools against a provider double answering with `answer`. */
 function runTurn(
-  tools: readonly AgentToolDefinition[],
+  tools: readonly RequestTool[],
   answer: () => Response = () => streamedAnswer(),
   conversation: Pick<AgentTurnCall, 'messages' | 'temporaryMessage'> = {
     messages: [{ role: 'user', content: 'Find the errors.' }],
@@ -377,6 +378,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
         name: 'load_tools',
         description: 'Load tool schemas',
         schema: '{"type":"object","properties":{"names":{"type":"array"}}}',
+        loaded: false,
       },
     ]);
     const generation = await run.result;
@@ -432,23 +434,26 @@ describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
     });
     const run = runTurn(
       [
-        toolDefinitionOf({
-          kind: 'runtime',
-          name: 'stop_agent',
-          description: 'Stop a child agent',
-          inputSchema: argsSchema,
-          tool: {
+        {
+          ...toolDefinitionOf({
+            kind: 'runtime',
             name: 'stop_agent',
             description: 'Stop a child agent',
-            argsSchema,
-            mode: 'outside',
-            execute: async () => ({
-              kind: 'done',
-              outcome: 'success',
-              text: '',
-            }),
-          },
-        }),
+            inputSchema: argsSchema,
+            tool: {
+              name: 'stop_agent',
+              description: 'Stop a child agent',
+              argsSchema,
+              mode: 'outside',
+              execute: async () => ({
+                kind: 'done',
+                outcome: 'success',
+                text: '',
+              }),
+            },
+          }),
+          loaded: false,
+        },
       ],
       () => streamedAnswer(null),
     );
@@ -586,4 +591,74 @@ describe('createMastraTurnClient keeps the order of the parts of an answer', () 
     expect(answered.toolCalls).toHaveLength(2);
     expect(answered.parts).toBeUndefined();
   });
+});
+
+// The library turns an unknown part of a result into text and drops a tool option it does not know: either way the
+// provider would never open the tool, and nothing else would fail.
+it('sends a loaded tool deferred and its result as references alone, the text after all results', async () => {
+  const call = (toolCallId: string) => ({
+    toolCallId,
+    toolName: 'load_tools',
+    args: {},
+  });
+  const loadTools: RequestTool = {
+    name: 'load_tools',
+    description: 'Load tools',
+    schema: '{"type":"object"}',
+    loaded: false,
+  };
+  const run = runTurn(
+    [loadTools, { ...SEARCH_LOGS, loaded: true }],
+    () => streamedAnswer(null),
+    {
+      messages: [
+        { role: 'user', content: 'Find the errors.' },
+        {
+          role: 'assistant',
+          content: '',
+          toolCalls: [call('toolu_1'), call('toolu_2')],
+        },
+        {
+          role: 'tool',
+          results: [
+            {
+              toolCallId: 'toolu_1',
+              toolName: 'load_tools',
+              output: 'Loaded.',
+              references: [SEARCH_LOGS.name],
+            },
+            {
+              toolCallId: 'toolu_2',
+              toolName: 'load_tools',
+              output: 'Nothing found.',
+            },
+          ],
+        },
+        { role: 'user', content: 'The text of the first result' },
+      ],
+    },
+  );
+  await run.result;
+
+  const [body] = run.bodies;
+  expect(body?.tools).toEqual([
+    expect.not.objectContaining({ defer_loading: true }),
+    expect.objectContaining({ name: SEARCH_LOGS.name, defer_loading: true }),
+  ]);
+  expect(body?.tools[1]).not.toHaveProperty('cache_control');
+  const last = body?.messages.at(-1);
+  expect(last?.role).toBe('user');
+  expect(last?.content).toEqual([
+    {
+      type: 'tool_result',
+      tool_use_id: 'toolu_1',
+      content: [{ type: 'tool_reference', tool_name: SEARCH_LOGS.name }],
+    },
+    expect.objectContaining({ type: 'tool_result', tool_use_id: 'toolu_2' }),
+    {
+      type: 'text',
+      text: 'The text of the first result',
+      cache_control: { type: 'ephemeral' },
+    },
+  ]);
 });

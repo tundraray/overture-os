@@ -35,7 +35,7 @@ import {
   ON_TEXT_DELTA,
 } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
-import type { AgentToolDefinition } from '../session/history-entries';
+import type { RequestTool } from '../session/history-entries';
 import {
   base64Size,
   type FileDelivery,
@@ -60,7 +60,7 @@ import {
   type StreamTurnOptions,
   type UserContentPart,
 } from './mastra-turn';
-import { withReasoningOf } from './provider-messages';
+import { withReasoningOf, withToolReferences } from './provider-messages';
 import {
   classifyRejection,
   type ProviderError,
@@ -134,7 +134,8 @@ export interface ModelCallRequest {
   readonly messages: readonly AgentTurnMessage[];
   /** A user message of this call only, sent after the history (`AgentTurnCall.temporaryMessage`). */
   readonly temporaryMessage?: string;
-  readonly tools: readonly AgentToolDefinition[];
+  /** The list the request goes with; how a loaded tool is sent is the provider's matter (`toolReferences`). */
+  readonly tools: readonly RequestTool[];
   /** Whether the text parts go to `onTextDelta`: an answer of the agent does, a compaction summary does not. */
   readonly streamsText: boolean;
   /** The step's signal: a cancel ends the call with an exception. */
@@ -336,6 +337,13 @@ export interface PartialText {
   readonly text: string;
   /** ISO 8601 in UTC. */
   readonly firstTokenAt: string;
+}
+
+/** How many references to tools the results of the messages carry. */
+function referenceCount(messages: readonly SentTurnMessage[]): number {
+  return messages
+    .flatMap((message) => (message.role === 'tool' ? message.results : []))
+    .reduce((sum, { references }) => sum + (references?.length ?? 0), 0);
 }
 
 /** The answer of the provider with the id of its ledger row, or the provider's error. */
@@ -618,13 +626,18 @@ export class ModelClient {
       verdict.reasoningLevels,
     );
     const maxOutputTokens = outputLimitOf(verdict);
+    const { reasoningBoundToStart, toolReferences } = providerAdapter(
+      connected.connection.kind,
+    );
     const messages = await this.withFiles(
-      withReasoningOf(request.messages, {
-        model: request.model,
-        reasoning,
-        boundToStart: providerAdapter(connected.connection.kind)
-          .reasoningBoundToStart,
-      }),
+      withToolReferences(
+        withReasoningOf(request.messages, {
+          model: request.model,
+          reasoning,
+          boundToStart: reasoningBoundToStart,
+        }),
+        toolReferences,
+      ),
       {
         request,
         vision: verdict.vision,
@@ -679,6 +692,10 @@ export class ModelClient {
       requestedReasoning: request.reasoning,
       maxOutputTokens,
       reasoningParts: generation.reasoning.length,
+      deferredTools: toolReferences
+        ? request.tools.filter(({ loaded }) => loaded).length
+        : 0,
+      toolReferences: referenceCount(messages),
       callId,
       ...usage,
       toolCalls: generation.toolCalls.length,

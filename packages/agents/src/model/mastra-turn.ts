@@ -6,10 +6,7 @@ import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
 
-import type {
-  AgentToolDefinition,
-  AnswerPart,
-} from '../session/history-entries';
+import type { AnswerPart, RequestTool } from '../session/history-entries';
 import { type ProviderOptions, providerAdapter } from './providers/adapters';
 import type { ProviderConnection } from './providers/provider-registry';
 
@@ -44,6 +41,20 @@ export interface AgentToolResult {
   readonly toolCallId: string;
   readonly toolName: string;
   readonly output: JsonValue;
+  /** The tools the call opened; `withToolReferences` takes it off a message before it is sent. */
+  readonly opened?: OpenedTools;
+  /** The names of the tools the result opens: it is sent as references to them alone, and its text stands after it. */
+  readonly references?: readonly string[];
+}
+
+/** How a result that opened tools goes to a provider that understands references to them. */
+export interface OpenedTools {
+  /** The opened tools the request holds as loaded, so a reference finds its description. */
+  readonly references: readonly string[];
+  /** The result without the descriptions of the tools: what it is sent as when it has no reference. */
+  readonly output: string;
+  /** The user message with the result's text, sent after the references. */
+  readonly text: string;
 }
 
 /** Provider metadata as the AI SDK hands it: per provider, its JSON values (Anthropic's thinking signature). */
@@ -140,7 +151,7 @@ export interface AgentTurnCall {
   readonly messages: readonly SentTurnMessage[];
   /** A user message of this request only, sent after the history and outside the cache; absent — the call has none. */
   readonly temporaryMessage?: string;
-  readonly tools: readonly AgentToolDefinition[];
+  readonly tools: readonly RequestTool[];
   readonly maxOutputTokens: number;
   /**
    * How much the model reasons before it answers. `off` sends no reasoning setting, so the request is the
@@ -309,6 +320,24 @@ function answerContent({
   });
 }
 
+/**
+ * A result of references only. The library would turn a reference in the result itself into text, so the result is
+ * given as the ready output for the model, which it passes on as it is.
+ */
+function referencesOutput(names: readonly string[]): ProviderOptions {
+  return {
+    mastra: {
+      modelOutput: {
+        type: 'content',
+        value: names.map((toolName) => ({
+          type: 'custom',
+          providerOptions: { anthropic: { type: 'tool-reference', toolName } },
+        })),
+      },
+    },
+  };
+}
+
 /** One session message in the form `stream` sends it. */
 function turnMessage(message: SentTurnMessage) {
   switch (message.role) {
@@ -319,12 +348,17 @@ function turnMessage(message: SentTurnMessage) {
     case 'tool':
       return {
         role: 'tool' as const,
-        content: message.results.map(({ toolCallId, toolName, output }) => ({
-          type: 'tool-result' as const,
-          toolCallId,
-          toolName,
-          output: { type: 'json' as const, value: output },
-        })),
+        content: message.results.map(
+          ({ toolCallId, toolName, output, references }) => ({
+            type: 'tool-result' as const,
+            toolCallId,
+            toolName,
+            output: { type: 'json' as const, value: output },
+            ...(references === undefined
+              ? {}
+              : { providerOptions: referencesOutput(references) }),
+          }),
+        ),
       };
   }
 }
@@ -333,7 +367,8 @@ function turnMessage(message: SentTurnMessage) {
  * The cache mark on a sent message. Mastra drops the message-level provider options of a `tool`
  * message, so there the mark goes on its last result part, where the provider reads it the same way
  * (KD-6). Mastra copies a result part's options onto the tool call it answers, so the answer just
- * before carries a mark too: three breakpoints with the system block, within the provider's four.
+ * before carries a mark too: three breakpoints with the system block, within the provider's four. A result of
+ * references is never the last message: its text follows it.
  */
 function withCacheMark(
   sent: ReturnType<typeof turnMessage>,
@@ -377,17 +412,25 @@ function modelName(modelId: string): string {
   return modelId.slice(modelId.indexOf('/') + 1);
 }
 
-/** The tools as Mastra tools without `execute`: the model may call them, Mastra cannot run them. */
+/**
+ * The tools as Mastra tools without `execute`: the model may call them, Mastra cannot run them. Where the provider
+ * understands references, a loaded tool is deferred: the model reads its description at the reference, and the start
+ * of the request stays as it was.
+ */
 function turnTools(
-  tools: readonly AgentToolDefinition[],
+  tools: readonly RequestTool[],
+  toolReferences: boolean,
 ): Record<string, ReturnType<typeof createTool>> {
   return Object.fromEntries(
-    tools.map(({ name, description, schema }) => [
+    tools.map(({ name, description, schema, loaded }) => [
       name,
       createTool({
         id: name,
         description,
         inputSchema: JSON.parse(schema) as JsonSchemaObject,
+        ...(toolReferences && loaded
+          ? { providerOptions: { anthropic: { deferLoading: true } } }
+          : {}),
       }),
     ]),
   );
@@ -568,7 +611,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
             : { providerOptions: adapter.cacheMark }),
         },
         model: adapter.languageModel(call.connection, modelName(call.model)),
-        tools: turnTools(call.tools),
+        tools: turnTools(call.tools, adapter.toolReferences),
         errorProcessorDefaults: false,
       });
       agent.__setLogger(noopLogger);
