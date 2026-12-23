@@ -167,7 +167,7 @@ config:
 flowchart TB
     entry(["▶ «Открыть» в карточке"])
     subgraph webbox["web"]
-        tofeed["toFeed<br/>вызов manage_schedule"]
+        tofeed["settledFeed<br/>вызов manage_schedule"]
         widgets["FEED_WIDGETS<br/>запись manage_schedule, card"]
         card["ScheduleCard<br/>имя, строка, «Открыть»"]
         tab["ScheduleTab<br/>вкладка панели"]
@@ -396,3 +396,4 @@ jsdom не показывает раскладку, фокус и переход
 | 2.2 | 2026-12-12 | Фича chat-library: список `/` — `TriggerPopover` библиотеки рядом со списком `@` (KD-6); карточка расписания — запись реестра `manage_schedule` по имени инструмента (KD-1) |
 | 2.3 | 2026-12-22 | Открытая вкладка перечитывает расписание после успешного `manage_schedule` о нём; если перечитать не удалось, «Сохранить» недоступна (KD-2) |
 | 2.4 | 2026-12-23 | Строка причины в списке, когда последнее срабатывание отказано (KD-7) |
+| 2.5 | 2026-12-23 | По коду: вызов `manage_schedule` в ленту ставит `settledFeed` (C3) |

@@ -191,7 +191,7 @@ config:
 flowchart TB
     entry(["▶ в истории беседы<br/>вызов manage_task"])
     subgraph web["web"]
-        tofeed["1 · toFeed<br/>вызов manage_task"]
+        tofeed["1 · settledFeed<br/>вызов manage_task"]
         widgets["2 · FEED_WIDGETS<br/>первая и вторая строки"]
         card["3 · карточка задачи<br/>действие · статус"]
         client["4 · trackerApi"]
@@ -464,3 +464,4 @@ sequenceDiagram
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.3 | 2026-12-06 | Проверка `agentId` в `review` — по `inRootLaunchSet`, как отправка сообщения в главном чате |
 | 1.4 | 2026-12-12 | Фича chat-library: карточку задачи строит запись реестра `manage_task` по имени инструмента (KD-5) |
+| 1.5 | 2026-12-23 | По коду: вызов `manage_task` в ленту ставит `settledFeed` (C3) |

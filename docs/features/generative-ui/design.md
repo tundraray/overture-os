@@ -95,7 +95,7 @@ flowchart TD
  A --> P["present"]
  CAT --> P
  P --> H[("Existing model_answer + tool_result")]
- H --> F["FeedStore / toFeed"]
+ H --> F["FeedStore / settledFeed"]
  F --> V["Validate saved args + adapter"]
  CAT --> V
  V --> R["Existing assistant-ui chat renderer"]
@@ -127,4 +127,5 @@ Check two critical defects at the lowest existing test level: a call outside Cha
 | 2026-12-10 | The ordinary agent's prompt carries the `report` block rule (KD-6). |
 | 2026-12-12 | chat-library: installed `@assistant-ui/react` is 0.15.40; `GenerativeUIRender` is still exported. The present view is the `FEED_WIDGETS` entry `present` of class `answer` (KD-5). |
 | 2026-12-12 | KD-3: the policy sends input collection to `ask_user` with a form; input forms live in [chat-forms design.md](../chat-forms/design.md) (KD-3). |
+| 2026-12-23 | Диаграмма: сообщения ленты из истории строит `settledFeed`. |
 

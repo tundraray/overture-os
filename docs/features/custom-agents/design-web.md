@@ -281,7 +281,7 @@ flowchart TB
         composer["3 · Composer<br/>чип над полем"]
         runtime["4 · useFeedRuntime<br/>текст и recordId"]
         client["5 · threadsApiClient<br/>sendThreadMessage"]
-        feed["toFeed<br/>чип и подписи из истории"]
+        feed["settledFeed<br/>чип и подписи из истории"]
         labels["AgentTree, AgentMeta, DecisionCard<br/>подписи запусков"]
         index["libraryIndex<br/>живые данные"]
     end
@@ -712,3 +712,4 @@ stateDiagram-v2
 | 1.5 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.6 | 2026-12-06 | Название вкладки панели — «Системные» |
 | 1.7 | 2026-12-13 | По chat-aui-model: запуск записи в ленте — пункт блока сабагентов, подпись записи и «изменён после запуска» — на странице агента и в дереве агентов (Snapshot, KD-2, KD-5, KD-7, C3, Дерево компонентов, Flow 3, Правила веба, FR-28, UC-1, UC-6, UC-8, L1) |
+| 1.8 | 2026-12-23 | По коду: чип и подписи из истории ставит `settledFeed` (C3) |

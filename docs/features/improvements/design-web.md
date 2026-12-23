@@ -85,7 +85,7 @@ Follows the [code system](../../code-system/README.md) и [web.md](../../code-sy
 | поле правки, `MessageEditProvider` (`message-edit.tsx`) | — | new | искали правку в `thread.aui.tsx` и `use-feed-runtime.ts`: правка assistant-ui не подключена (KD-2); контекст держит одно правящееся сообщение |
 | `useForkThread`, `useOpenBranch` (`features/chat/thread/use-open-branch.ts`) | — | new | вынесено из `ThreadHistoryList`: один путь ответвления для меню списка, правки и бокового чата |
 | `useSeenMark` (`features/chat/feed/use-seen-mark.ts`) | — | new | отметка «прочитано» показанной ленты (KD-4) |
-| `toFeed` и правила ленты | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | `canFork`, `newDividerSeq`, `stripAgents`, `isComposerMessage`, `selectThreadId`, признак ответа без вызовов |
+| Правила ленты в `to-feed.ts` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | `canFork`, `newDividerSeq`, `stripAgents`, `isComposerMessage`, `selectThreadId`, признак ответа без вызовов |
 | разделитель ленты в `event-line.tsx` | — | extended | вариант «Новое» |
 | выравнивание цели поиска `search-target.tsx` | — | extended | вторая цель — разделитель; цель поиска важнее |
 | полоса агентов | — | new | рядом с `QueueTray`, статус — `AgentStatus` вариант «Метка» |
@@ -635,3 +635,4 @@ jsdom не показывает раскладку, прокрутку и пот
 | 1.2 | 2026-11-27 | По построенному коду: заголовок и фокус панели на вкладке «В стороне», поведение бокового чата, правило меток ветки, два контекста и опции `Thread`, недостающие блоки Inventory, `onReady` после переподключения, роль поля при `@`, как прошла проверка в браузере |
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.4 | 2026-12-12 | Фича chat-library: цитата ветки стоит над полем (composer-context KD-3) |
+| 1.5 | 2026-12-23 | По коду: строка Building-block Inventory называет правила ленты в `to-feed.ts` |
