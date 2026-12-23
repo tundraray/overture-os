@@ -6,7 +6,10 @@ import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
 
-import type { AnswerPart } from '../session/history-entries';
+import type {
+  AgentToolDefinition,
+  AnswerPart,
+} from '../session/history-entries';
 import { type ProviderOptions, providerAdapter } from './providers/adapters';
 import type { ProviderConnection } from './providers/provider-registry';
 
@@ -20,17 +23,6 @@ export type TurnModel = Extract<MastraModelConfig, { doGenerate: unknown }>;
 export interface JsonSchemaObject {
   readonly type: 'object';
   readonly [keyword: string]: unknown;
-}
-
-/**
- * One tool as the model sees it, the same form for a built-in tool and an MCP one. It has no `execute`: the package
- * checks and runs the call itself.
- */
-export interface AgentToolDefinition {
-  readonly name: string;
-  readonly description: string;
-  /** The JSON Schema of the arguments as JSON text: a text keeps the order of its keys wherever it is stored. */
-  readonly schema: string;
 }
 
 /** One tool call of a model answer, as the model wrote it; its arguments are not checked yet. */

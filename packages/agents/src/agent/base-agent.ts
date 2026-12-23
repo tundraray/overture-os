@@ -76,7 +76,6 @@ import {
   type SessionHistory,
   agentOwner,
 } from './agent-state';
-import { startText } from './rules/request-start';
 import {
   overflowAfterCompaction,
   runCompactionStep,
@@ -379,7 +378,9 @@ export abstract class BaseAgent {
         attendance: this.attendanceOf(trainingId !== null),
         listed: [],
         preloadedSkills: [],
-        loadable: [],
+        loadedSkills: [],
+        candidates: [],
+        ordinaryTools: new Set(),
       },
       declaration: {
         servers: definition.servers,
@@ -555,7 +556,7 @@ export abstract class BaseAgent {
         ...state.entries,
         ...stepEntries(prelude?.entries ?? [], request),
       ],
-      startText: startText(request.state.start),
+      start: request.state.start,
       outputRoom,
     });
     const compaction: CompactionInput = {

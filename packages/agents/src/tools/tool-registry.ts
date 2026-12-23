@@ -18,10 +18,8 @@ import {
   usableServer,
 } from '../mcp/mcp-tool';
 import { mcpToolDescription } from '../mcp/tool-shape';
-import type {
-  AgentToolDefinition,
-  JsonSchemaObject,
-} from '../model/mastra-turn';
+import type { JsonSchemaObject } from '../model/mastra-turn';
+import type { AgentToolDefinition } from '../session/history-entries';
 import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
 
 /** What every tool of an agent's list has for the model; `toolDefinitionOf` gives the form it is sent in. */
@@ -61,6 +59,11 @@ export type SessionTool =
 
 export function isMcp(tool: SessionTool): tool is McpSessionTool {
   return 'mcp' in tool;
+}
+
+/** A tool the model is told of only by its line in a list of tools to load, until a `load_tools` call opens it. */
+export function isDeferred(tool: SessionTool): boolean {
+  return isMcp(tool) || tool.tool.deferred === true;
 }
 
 /** The tool and the server of a call as the history and the confirmation request hold them. */
@@ -127,8 +130,8 @@ export function sessionToolOf(
 }
 
 /**
- * The tool as a request carries it and as `load_tools` reads it to the model. The schema only tells the model the
- * arguments: a call is checked by the tool's own `inputSchema`.
+ * The tool as the model is told of it: in the start of a request and in the result that opened it. The schema only
+ * tells the model the arguments: a call is checked by the tool's own `inputSchema`.
  */
 export function toolDefinitionOf(tool: SessionTool): AgentToolDefinition {
   const schema = isMcp(tool)

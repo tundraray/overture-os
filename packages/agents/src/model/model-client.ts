@@ -35,6 +35,7 @@ import {
   ON_TEXT_DELTA,
 } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
+import type { AgentToolDefinition } from '../session/history-entries';
 import {
   base64Size,
   type FileDelivery,
@@ -49,7 +50,6 @@ import {
 } from './providers/provider-registry';
 import {
   type AgentToolCall,
-  type AgentToolDefinition,
   type AgentTurnCall,
   type AgentTurnGeneration,
   type AgentTurnMessage,

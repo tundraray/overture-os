@@ -1,12 +1,18 @@
 import type { StepContext } from '@overture-os/runtime';
 
 import type { NewHistoryEntry } from '../../session/history';
-import type { StateSection } from '../../session/history-entries';
+import type { RequestTool, StateSection } from '../../session/history-entries';
 import type { AgentState } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { constantPrompt } from '../platform-rules';
 import { type RequestState, requestStateOf } from '../rules/request-start';
-import { catalogueSections } from './catalogue-sections';
+import {
+  requestTools,
+  startTools,
+  toolsToLoad,
+  unavailableTools,
+} from '../rules/request-tools';
+import { catalogueSections, unavailableSections } from './catalogue-sections';
 import { entriesOf } from './deliver';
 import { modeSections } from './mode-sections';
 import { attendanceOf, messageMarksOf } from './offered-tools';
@@ -21,7 +27,10 @@ import { type StepTools, stepToolsOf, type TurnTools } from './turn-tools';
 export interface StepRequest {
   /** The entries of the messages the step delivers, not written yet. */
   readonly delivered: readonly NewHistoryEntry[];
+  /** The tools a call runs from now; the request does not carry them. */
   readonly tools: StepTools;
+  /** The tool list of the step's request and of the summary asked by it: the start and the openings after it. */
+  readonly list: readonly RequestTool[];
   /** The start of the request and what changed since it. */
   readonly state: RequestState;
 }
@@ -75,11 +84,22 @@ export async function readStepRequest(
   const lists = await readLists(agent, ctx, delivered);
   const lines = await agent.catalogueLines(ctx, tools.listed);
 
+  // The list comes before the sections: they name the tools it lacks and those of it that cannot be called now.
+  const { candidates } = tools;
+  const history = [...(state.forkPrefix?.entries ?? []), ...state.entries];
+  const start = state.requestStart ?? {
+    tools: startTools({ ordinary: tools.ordinary, candidates, history }),
+    seq: state.lastSeq,
+  };
+  const list = requestTools(start, state.entries);
+  const unavailable = unavailableTools({ candidates, start, history });
+
   const request = requestStateOf({
     stored: state.requestStart,
     entries: state.entries,
     lastSeq: state.lastSeq,
     now: {
+      tools: start.tools,
       prompt: constantPrompt(agent),
       sections: [
         ...sectionOf('organisation', instructions.organisation),
@@ -90,21 +110,31 @@ export async function readStepRequest(
         ...listSections(lists),
         ...catalogueSections({
           lines,
-          tools,
+          candidates,
+          toLoad: toolsToLoad({ candidates, start, entries: state.entries }),
           connectable: turn.connectable,
         }),
+        ...unavailableSections(unavailable),
         ...modeSections({ planMode, awaitsTrainer, attendance }),
       ],
       timeZone: context.timeZone,
     },
   });
-  // Keys and lengths only: the texts hold the user's instructions, memory and files.
+  // Names, keys and lengths only: the texts hold the user's instructions, memory and files.
   ctx.logger.info('request state read', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
     ownerId: ctx.ownerId,
     stepNo: ctx.stepNo,
     start: request.kind,
+    ...(request.kind === 'built'
+      ? {
+          startTools: start.tools.map(({ name }) => name),
+          loadedBefore: start.tools.filter(({ loaded }) => loaded).length,
+        }
+      : {}),
+    tools: list.length,
+    unavailable,
     startSeq: request.start.seq,
     promptChars: request.start.prompt.length,
     startSections: request.start.sections.map(({ key, text }) => ({
@@ -116,5 +146,5 @@ export async function readStepRequest(
     ),
     durationMs: Date.now() - startedAt,
   });
-  return { delivered, tools, state: request };
+  return { delivered, tools, list, state: request };
 }

@@ -88,10 +88,13 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** Context window of `TEST_MODEL_DEFAULT` in INT-4: a step compacts once its request estimate reaches 90% of it. */
-const CONTEXT_WINDOW = 5_000;
-/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): far above the default usage of a scripted answer. */
-const COMPACT_AT_TOKENS = 4_500;
+/**
+ * Context window of `TEST_MODEL_DEFAULT` in INT-4: a step compacts once its request estimate, the
+ * tool descriptions of a first call among it, reaches 90% of it.
+ */
+const CONTEXT_WINDOW = 50_000;
+/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 50 000): far above the default usage of a scripted answer. */
+const COMPACT_AT_TOKENS = 45_000;
 /** The answer limit of `TEST_MODEL_DEFAULT` in INT-4: the answer room of the request estimate, small beside the window. */
 const MAX_OUTPUT_TOKENS = 100;
 

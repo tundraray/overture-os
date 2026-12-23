@@ -10,6 +10,7 @@ import {
 
 import { foldCalls, requestedName } from '../session/call-state';
 import {
+  type AgentToolDefinition,
   callIdOf,
   type HistoryContent,
   type HistoryEntry,
@@ -181,14 +182,31 @@ function withSourceLines(
     .join('\n');
 }
 
+/** A tool a call opened as the model reads it in the result: its name, its description and its argument schema. */
+function toolReading({
+  name,
+  description,
+  schema,
+}: AgentToolDefinition): string {
+  return [
+    `Tool ${name}`,
+    description,
+    `Arguments (JSON Schema): ${schema}`,
+  ].join('\n');
+}
+
+/** A call's result in the data envelope; the tools it opened are read after its text, whole even in a preview. */
 function toolResultOf(
   result: HistoryContent<'tool_result'>,
   previewChars: number | undefined,
 ): AgentToolResult {
-  const text = withSourceLines(
-    resultText(result.text ?? '', previewChars),
-    result.sources,
-  );
+  const text = [
+    withSourceLines(
+      resultText(result.text ?? '', previewChars),
+      result.sources,
+    ),
+    ...(result.tools ?? []).map(toolReading),
+  ].join('\n\n');
   const data =
     result.outcome === 'success'
       ? text

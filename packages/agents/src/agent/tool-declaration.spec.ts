@@ -17,20 +17,15 @@ import { z } from 'zod';
 
 import { DeepAgent } from '../deep/deep-agent';
 import { type DeepAgentVersion, subagentStart } from '../deep/deep-definition';
-import type { McpTool } from '../mcp/mcp-tool';
-import type { HistoryEntry } from '../session/history-entries';
 import type { Session } from '../session/sessions';
 import type { RunStart } from '../start/run-definition';
 import { createConnectServerTool } from '../tools/connect-server';
 import type { AgentTool } from '../tools/tool';
-import {
-  type McpSessionTool,
-  sessionToolOf,
-  ToolRegistry,
-} from '../tools/tool-registry';
+import { ToolRegistry } from '../tools/tool-registry';
 import { Agent } from './agent';
 import type { AgentTask, BaseAgent } from './base-agent';
 import { ChatAgent } from './chat-agent';
+import { startTools, toolsToLoad } from './rules/request-tools';
 import { catalogueSections } from './step/catalogue-sections';
 import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 
@@ -469,7 +464,7 @@ it('an agent with declared servers has load_tools, connect_server and read_skill
   const turn = await assembleTurnTools(agent, CTX);
   const step = await stepToolsOf(agent, CTX, turn, NO_HISTORY);
 
-  expect(step.offered.map((tool) => tool.name)).toEqual([
+  expect(step.ordinary.map((tool) => tool.name)).toEqual([
     'start_agent',
     'ask_user',
     'read_skill',
@@ -480,122 +475,13 @@ it('an agent with declared servers has load_tools, connect_server and read_skill
   expect(
     catalogueSections({
       lines: await agent.catalogueLines(CTX, step.listed),
-      tools: step,
+      candidates: step.candidates,
+      toLoad: toolsToLoad({
+        candidates: step.candidates,
+        start: { tools: startTools({ ...step, history: [] }), seq: 0 },
+        entries: [],
+      }),
       connectable: turn.connectable,
     }),
   ).toEqual([]);
-});
-
-// A step shows the model a deferred tool only after a successful `load_tools` of the history it sees — the fork's prefix
-// included — named it: at the end, in the order of first loading, each once and only while the step still has the tool.
-// Red if the set a call runs from is narrowed to the show, the fork's prefix is lost, the loaded are out of order or
-// twice, or a tool without a right is shown or may be loaded.
-describe('a step shows the loaded deferred tools, may load all it has, and runs a call of any', () => {
-  function mcpTool(tool: string): McpSessionTool {
-    return {
-      kind: 'external',
-      name: `mcp__logs__${tool}`,
-      description: `${tool} the logs\nDetails.`,
-      inputSchema: { type: 'object', properties: {} },
-      mcp: { server: 'logs', tool, readOnly: true } as McpTool,
-      serverNote: '',
-    };
-  }
-  const SEARCH = mcpTool('search');
-  const TAIL = mcpTool('tail');
-  let seq = 0;
-  function loadToolsResult(
-    names: string[],
-    outcome: 'success' | 'refused' = 'success',
-  ): HistoryEntry {
-    seq += 1;
-    return {
-      seq,
-      kind: 'tool_result',
-      createdAt: new Date(0),
-      content: {
-        callId: `call-${seq}`,
-        tool: 'load_tools',
-        server: null,
-        args: { names },
-        outcome,
-        refusalReason: null,
-        refusalDetail: null,
-        text: '',
-        startedAt: null,
-        finishedAt: null,
-        sources: [],
-        file: null,
-      },
-    };
-  }
-
-  it.each<
-    [
-      string,
-      McpSessionTool[],
-      { prefix?: HistoryEntry[]; entries: HistoryEntry[] },
-      { shown: string[]; loadable: string[] },
-    ]
-  >([
-    [
-      'nothing loaded: no deferred tool is shown, all may be loaded',
-      [SEARCH, TAIL],
-      { entries: [] },
-      { shown: [], loadable: [SEARCH.name, TAIL.name] },
-    ],
-    [
-      'loaded in the fork prefix and the own history, one name twice, a refused load ignored',
-      [SEARCH, TAIL],
-      {
-        prefix: [loadToolsResult([TAIL.name])],
-        entries: [
-          loadToolsResult([SEARCH.name], 'refused'),
-          loadToolsResult([SEARCH.name, TAIL.name]),
-        ],
-      },
-      {
-        shown: [TAIL.name, SEARCH.name],
-        loadable: [SEARCH.name, TAIL.name],
-      },
-    ],
-    [
-      'a loaded name the step no longer has is neither shown nor loadable',
-      [SEARCH],
-      { entries: [loadToolsResult([TAIL.name])] },
-      { shown: [], loadable: [SEARCH.name] },
-    ],
-  ])('%s', async (_, mcpTools, history, { shown, loadable }) => {
-    const agent = withTools(await CHAT(agentRun()), {
-      registry: registryOfStubs(),
-    });
-    const askUser = sessionToolOf(
-      stubTool('ask_user'),
-      'own',
-      agent.declaration,
-    );
-
-    const step = await stepToolsOf(
-      agent,
-      CTX,
-      { tools: [askUser, ...mcpTools] },
-      {
-        ...(history.prefix === undefined
-          ? {}
-          : { forkPrefix: { throughSeq: seq, entries: history.prefix } }),
-        entries: history.entries,
-        lastSeq: seq,
-      },
-    );
-
-    expect({
-      offered: step.offered.map((tool) => tool.name),
-      loadable: step.loadable.map((tool) => tool.name),
-      tools: step.tools.map((tool) => tool.name),
-    }).toEqual({
-      offered: ['ask_user', ...shown],
-      loadable,
-      tools: ['ask_user', ...mcpTools.map((tool) => tool.name)],
-    });
-  });
 });

@@ -1,7 +1,6 @@
 import {
   READ_SKILL_TOOL,
   type RecordPin,
-  type SkillScript,
   type SkillVersion,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
@@ -81,38 +80,6 @@ export async function stepSkills(
     loaded: kept,
     skipped,
   };
-}
-
-/**
- * The scripts of the step's loaded skills (KD-5): each is an own tool of the agent for this step (`skillScriptToolsOf`),
- * so the model step and the tool step offer and run the same set. The log names the skills and their tools' count.
- */
-export function skillScriptsOf(
-  ctx: StepContext,
-  loaded: readonly SkillVersion[],
-): { readonly skillId: string; readonly script: SkillScript }[] {
-  const withScripts = loaded.filter(
-    (skill) => skill.content.scripts.length > 0,
-  );
-  if (withScripts.length > 0) {
-    ctx.logger.info('skill scripts in the tool set', {
-      agentId: ctx.taskId,
-      rootId: ctx.rootId,
-      ownerId: ctx.ownerId,
-      stepNo: ctx.stepNo,
-      skills: withScripts.map((skill) => ({
-        skillId: skill.recordId,
-        versionId: skill.id,
-        tools: skill.content.scripts.length,
-      })),
-    });
-  }
-  return withScripts.flatMap((skill) =>
-    skill.content.scripts.map((script) => ({
-      skillId: skill.recordId,
-      script,
-    })),
-  );
 }
 
 /**

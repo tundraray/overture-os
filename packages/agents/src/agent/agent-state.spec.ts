@@ -47,6 +47,7 @@ const seqsOf = (entries: readonly HistoryEntry[]): number[] =>
 // Red if a branch or a subagent reads another's state, or the next entry gets the number of one left out.
 describe('an agent reads its history without the platform messages its start is newer than', () => {
   const START: RequestStart = {
+    tools: [],
     prompt: 'You help.',
     sections: [],
     timeZone: 'UTC',

@@ -1,6 +1,7 @@
 import type {
   HistoryEntry,
   RequestStart,
+  RequestTool,
   StateSection,
 } from '../../session/history-entries';
 import {
@@ -22,6 +23,13 @@ const TASKS_DONE = section('tasks', 'Your task list:\n1. [completed] Read');
 const MEMORY = section('memory', 'Your memory index:\nuser: likes tables');
 const SKILL = section('skill:a', '## Skill "Digest"\nWrite a digest.');
 const PERSONAL = section('personal', 'Instructions from the user:\nBe brief.');
+
+const ASK_USER: RequestTool = {
+  name: 'ask_user',
+  description: 'Ask the user.',
+  schema: '{}',
+  loaded: false,
+};
 
 type ToldSection = NewPlatformMessage['content']['sections'][number];
 
@@ -46,7 +54,13 @@ const MEMORY_GONE: ToldSection = {
 };
 
 function start(sections: readonly StateSection[], seq = 1): RequestStart {
-  return { prompt: PROMPT, sections: [...sections], timeZone: 'UTC', seq };
+  return {
+    tools: [],
+    prompt: PROMPT,
+    sections: [...sections],
+    timeZone: 'UTC',
+    seq,
+  };
 }
 
 function change(
@@ -78,6 +92,7 @@ describe('a step tells the model only what differs from what it read last', () =
       {
         kind: 'built',
         start: {
+          tools: [ASK_USER],
           prompt: 'You help with more.',
           sections: [SKILL, MEMORY, TURN],
           timeZone: 'Asia/Tokyo',
@@ -186,6 +201,7 @@ describe('a step tells the model only what differs from what it read last', () =
         entries,
         lastSeq: 7,
         now: {
+          tools: [ASK_USER],
           prompt: 'You help with more.',
           sections,
           timeZone: 'Asia/Tokyo',

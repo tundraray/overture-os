@@ -8,7 +8,7 @@ import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import type { HistoryEntry } from '../../session/history-entries';
-import { skillScriptsOf, skillSections, stepSkills } from './skill-block';
+import { skillSections, stepSkills } from './skill-block';
 
 // A step loads the version's pinned skills and the skills a successful `read_skill` in its history read, each at the
 // version its pair names and only while the task owner's list holds its record — or while it is the task owner's draft;
@@ -16,7 +16,7 @@ import { skillScriptsOf, skillSections, stepSkills } from './skill-block';
 // instructions outside the data envelope. A pair outside the
 // list — a colleague's private skill a shared agent names, one its plugin dropped, another user's draft — is left out
 // and named in the log, the run goes on.
-// Catches: a script tool offered before its skill was read, after a refused read, or after the skill left the list;
+// Catches: a script tool given before its skill was read, after a refused read, or after the skill left the list;
 // a preloaded skill read past the owner's list into the prompt (its text to someone who may not see it); a skipped
 // preload that leaves no trace in the log; a step that reads the list's newer version instead of the pinned one, or
 // that runs a read skill's scripts at another version than the one the model read.
@@ -142,7 +142,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
     preloaded: readonly RecordPin[];
     history: readonly HistoryEntry[];
     listed: readonly RecordHeader[];
-    /** The script descriptions offered as tools: they name the version they come from. */
+    /** The descriptions of the scripts the step has as tools: they name the version they come from. */
     scripts: readonly string[];
     /** The skills that are sections of the state. */
     sections: readonly { version: SkillVersion }[];
@@ -252,12 +252,13 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
         listed,
         OWNER,
       );
-      const skillScripts = skillScriptsOf(ctx, loaded.loaded);
       const texts = skillSections(ctx, preloaded, loaded);
 
-      expect(skillScripts.map((entry) => entry.script.description)).toEqual(
-        scripts,
-      );
+      expect(
+        loaded.loaded.flatMap(({ content }) =>
+          content.scripts.map(({ description }) => description),
+        ),
+      ).toEqual(scripts);
       expect(
         texts.map(({ key, text }) => ({
           key,

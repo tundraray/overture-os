@@ -38,6 +38,7 @@ import type { CallUsage } from '@overture-os/runtime';
 import {
   CATALOGUE_HEADINGS,
   serverToolsHeading,
+  UNAVAILABLE_HEADING,
 } from './agent/step/catalogue-sections';
 import { COMPACTION_REQUEST } from './agent/step/compaction-step';
 import { MODE_HEADINGS } from './agent/step/mode-sections';
@@ -780,8 +781,8 @@ export function listUnder(
   return toldLists(call).get(heading) ?? [];
 }
 
-/** Whether a mode, by its line of `MODE_HEADINGS`, is on for a call: the model was told of it and not of its end since. */
-export function modeIsOn(
+/** Whether a section, by its first line, is in force for a call: the model was told of it and not of its end since. */
+export function sectionInForce(
   call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
   heading: string,
 ): boolean {
@@ -808,15 +809,33 @@ export function catalogueOf(call: RecordedModelCall): string[] {
   );
 }
 
+/** The names of the tools a call tells the model it cannot call now, by the newest text about them. */
+export function unavailableOf(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+): string[] {
+  if (!sectionInForce(call, UNAVAILABLE_HEADING)) return [];
+  const lines = toldState(call).split('\n');
+  const told = lines.slice(lines.lastIndexOf(UNAVAILABLE_HEADING) + 1);
+  return told
+    .slice(
+      0,
+      told.findIndex((line) => !line.startsWith('- ')),
+    )
+    .map((line) => line.slice(2));
+}
+
 /**
- * The tools the model of a call can reach: the names it is shown, with `load_tools` in place of the deferred tools it
- * may load — what an access test compares, whether an MCP tool is loaded or only listed.
+ * The tools the model of a call can reach: the names its list holds and those it may load instead of `load_tools`, each
+ * once, without the ones it is told it cannot call now — what an access test compares, whether an MCP tool is loaded or
+ * only listed.
  */
 export function availableTools(call: RecordedModelCall | undefined): string[] {
   if (call === undefined) return [];
-  return call.toolNames.flatMap((name) =>
+  const unavailable = unavailableOf(call);
+  const names = call.toolNames.flatMap((name) =>
     name === LOAD_TOOLS_TOOL ? catalogueOf(call) : [name],
   );
+  return [...new Set(names)].filter((name) => !unavailable.includes(name));
 }
 
 /**

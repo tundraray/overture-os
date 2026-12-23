@@ -14,7 +14,10 @@ import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 import type { z } from 'zod';
 
-import type { SkillRead } from '../session/history-entries';
+import type {
+  AgentToolDefinition,
+  SkillRead,
+} from '../session/history-entries';
 import type { RunStart } from '../start/run-definition';
 import type { SessionTool } from './tool-registry';
 
@@ -127,8 +130,15 @@ export interface ToolCaller {
    * skill reads its pinned version. Empty in the agent's own caller.
    */
   readonly preloadedSkills: readonly SkillVersion[];
-  /** The step's tools `load_tools` finds names among (`StepTools.loadable`). Empty in the agent's own caller. */
-  readonly loadable: readonly SessionTool[];
+  /** The skills whose scripts the step has: the preloaded ones and those already read. Empty in the agent's own caller. */
+  readonly loadedSkills: readonly SkillVersion[];
+  /** The step's tools the caller may ever call: `load_tools` finds names among them. Empty in the agent's own caller. */
+  readonly candidates: readonly SessionTool[];
+  /**
+   * The names of the tools the start of the request holds for the agent itself: no call opens them. Empty in the
+   * agent's own caller.
+   */
+  readonly ordinaryTools: ReadonlySet<string>;
 }
 
 /** What a tool's execution ends with; a refusal does not reach any external system. */
@@ -150,8 +160,10 @@ export type ToolRunResult =
       readonly fullResult?: { readonly value: unknown };
       /** The child a `start_agent`-like call started. */
       readonly childAgentId?: string;
-      /** The skill and the version a successful `read_skill` call read, kept in its result (KD-5). */
+      /** The skill and the version a successful `read_skill` call read, kept in its result. */
       readonly skill?: SkillRead;
+      /** The tools a `load_tools` or `read_skill` call opened, kept in its result; absent when it opened none. */
+      readonly tools?: readonly AgentToolDefinition[];
       /** The file a `save_file` call saved, kept in its result (conversation-files DC-10). */
       readonly file?: FileSummary;
       /** The app a `create_app` or `edit_app` call saved, kept in its result. */

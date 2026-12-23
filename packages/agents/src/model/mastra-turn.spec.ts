@@ -7,8 +7,8 @@ import { CreateRecordBodySchema } from '@overture-os/contracts';
 import { z } from 'zod';
 
 import { toolDefinitionOf } from '../tools/tool-registry';
+import type { AgentToolDefinition } from '../session/history-entries';
 import {
-  type AgentToolDefinition,
   type AgentTurnCall,
   type AgentTurnGeneration,
   createMastraTurnClient,

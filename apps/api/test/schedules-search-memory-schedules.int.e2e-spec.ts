@@ -22,7 +22,7 @@ import {
   createLatch,
   LOAD_TOOLS_TOOL,
   MODE_HEADINGS,
-  modeIsOn,
+  sectionInForce,
   toldState,
 } from '@overture-os/agents/testing';
 import {
@@ -1286,7 +1286,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       ];
       for (const run of [atRead, atFull]) {
         expect(run.toolNames).toEqual(expect.arrayContaining(everyTool));
-        expect(modeIsOn(run, MODE_HEADINGS.schedule)).toBe(true);
+        expect(sectionInForce(run, MODE_HEADINGS.schedule)).toBe(true);
       }
       expect(toldState(atRead)).toContain('The schedule may only read');
       expect(toldState(atFull)).toContain('The schedule has full access');

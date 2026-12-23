@@ -76,11 +76,15 @@ const { queued, running, waiting, stopped, completed, failed } =
 const { children } = WaitReasonSchema.enum;
 const { interrupt } = AgentMessageKindSchema.enum;
 
-/** `childTaskId` stays out of the shown result: the same ids come in the call's `agentIds` and the `agents` tree. */
+/**
+ * `childTaskId` stays out of the shown result: the same ids come in the call's `agentIds` and the `agents` tree. The
+ * descriptions of the opened tools stay out too: they are for the model.
+ */
 function shownResult(entry: StoredResult): ShownResult {
   const {
     childTaskId: _childTaskId,
     skill: _skill,
+    tools: _tools,
     procedureValue: _procedureValue,
     ...content
   } = entry.content;

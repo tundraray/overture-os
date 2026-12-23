@@ -7,7 +7,8 @@ import {
 } from '../../model/provider-messages';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
-import type { HistoryEntry } from '../../session/history-entries';
+import type { HistoryEntry, RequestStart } from '../../session/history-entries';
+import { startText } from './request-start';
 
 /** The compaction threshold, in tenths of the model's context window (context-window KD-3): 90%. */
 const THRESHOLD_TENTHS_OF_WINDOW = 9;
@@ -106,23 +107,34 @@ function shownEntry(
   };
 }
 
+/** The UTF-8 bytes of the start: its text and the tools no result of the history describes. */
+function startBytes(start: RequestStart): number {
+  return start.tools
+    .filter(({ loaded }) => !loaded)
+    .reduce(
+      (sum, { name, description, schema }) =>
+        sum + utf8Bytes(name + description + schema),
+      utf8Bytes(startText(start)),
+    );
+}
+
 /**
  * The tokens of the request the step is about to send, with the room for its answer (context-compaction KD-2):
  * the provider's count of the last call plus the UTF-8 bytes of every entry from that call's answer on — the
  * step's own entries included — or, with no count (a new session, after a compaction), the bytes of every entry
  * the model reads, the tail's tool results by the preview the call shows them by (KD-5), and of the start of the
- * request. The tool descriptions of an uncounted request are covered by the 10% between the threshold and the window.
+ * request: its text and its ordinary tools. A loaded tool is counted once, in the result that opened it.
  */
 export function requestEstimate(input: {
   readonly lastInputTokens: number | null;
   /** The entries the model reads, in order: the fork prefix, the own history, the step's own entries. */
   readonly entries: readonly NewHistoryEntry[];
-  /** The system text the call goes with; the provider's count holds it already. */
-  readonly startText: string;
+  /** The start the call goes with; the provider's count holds it already. */
+  readonly start: RequestStart;
   /** The answer limit the call goes with (KD-3). */
   readonly outputRoom: number;
 }): number {
-  const { lastInputTokens, startText, outputRoom } = input;
+  const { lastInputTokens, start, outputRoom } = input;
   const entries = withoutProcedureOperations(input.entries);
   const since =
     lastInputTokens === null
@@ -136,7 +148,7 @@ export function requestEstimate(input: {
     .slice(since)
     .reduce(
       (sum, entry) => sum + entryBytes(shownEntry(entry, previewChars)),
-      lastInputTokens === null ? utf8Bytes(startText) : 0,
+      lastInputTokens === null ? startBytes(start) : 0,
     );
   return (lastInputTokens ?? 0) + tokensOfBytes(bytes) + outputRoom;
 }

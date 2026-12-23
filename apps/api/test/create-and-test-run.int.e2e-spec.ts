@@ -23,7 +23,7 @@ import {
   type ScriptedAnswer,
   type ScriptedReply,
   MODE_HEADINGS,
-  modeIsOn,
+  sectionInForce,
   type ScriptedToolCall,
   userText,
 } from '@overture-os/agents/testing';
@@ -315,7 +315,7 @@ const trainerAsks = new Map<string, string>();
  * description of the message it answers; afterwards it acknowledges the trainer's report.
  */
 const chatReply: ScriptedReply = (_messages, recorded) => {
-  if (!modeIsOn(recorded, MODE_HEADINGS.trainer))
+  if (!sectionInForce(recorded, MODE_HEADINGS.trainer))
     return { text: 'Understood.' };
   const text = recorded.messages
     .flatMap((message) =>

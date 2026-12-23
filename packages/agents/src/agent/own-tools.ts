@@ -3,9 +3,8 @@ import {
   READ_FILE_TOOL,
   RUN_CODE_TOOL,
   SAVE_FILE_TOOL,
-  type SkillScript,
 } from '@overture-os/contracts';
-import { scriptToolName, skillScriptToolName } from '../tools/script-tool-name';
+import { scriptToolName } from '../tools/script-tool-name';
 import {
   DocumentsRepository,
   SettingsRepository,
@@ -89,7 +88,7 @@ export class OwnTools {
     this.named = [
       // `read_skill` of a version with skills and of the chat (agent-guidance KD-6), `ask_user` of every kind but the
       // trainer (KD-1).
-      createReadSkillTool({ library, history, logger }),
+      createReadSkillTool({ library, history, codeRun: runCode, logger }),
       createAskUserTool({ logger }),
       // The chat's order of steps in plan mode (turn-context KD-4).
       createProposeStepsTool({ logger }),
@@ -136,22 +135,4 @@ export function ownToolsOf(
       sessionToolOf(tool, 'own', declaration),
     ),
   ];
-}
-
-/** The tool of each script of the loaded skills (plugins design-skills.md, KD-5). */
-export function skillScriptToolsOf(
-  own: Pick<OwnTools, 'codeRun'>,
-  scripts: readonly {
-    readonly skillId: string;
-    readonly script: SkillScript;
-  }[],
-  declaration: ToolDeclaration,
-): SessionTool[] {
-  return scripts.map(({ skillId, script }) =>
-    sessionToolOf(
-      own.codeRun.scriptTool(script, skillScriptToolName(skillId, script.name)),
-      'own',
-      declaration,
-    ),
-  );
 }

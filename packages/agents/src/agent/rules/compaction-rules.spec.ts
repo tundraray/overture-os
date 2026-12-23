@@ -1,4 +1,8 @@
-import type { HistoryEntry } from '../../session/history-entries';
+import type {
+  HistoryEntry,
+  RequestStart,
+  RequestTool,
+} from '../../session/history-entries';
 import {
   compactionFailureOutcome,
   compactionThreshold,
@@ -11,6 +15,10 @@ import {
 } from './compaction-rules';
 
 const createdAt = new Date('2026-12-05T10:00:00Z');
+
+function startOf(prompt: string, tools: RequestTool[] = []): RequestStart {
+  return { tools, prompt, sections: [], timeZone: 'UTC', seq: 0 };
+}
 
 function answer(seq: number): HistoryEntry {
   return {
@@ -183,7 +191,7 @@ describe('the request estimate counts the last call, the new entries and the ans
       requestEstimate({
         lastInputTokens,
         entries,
-        startText: '',
+        start: startOf(''),
         outputRoom,
       }),
     ).toBe(estimate);
@@ -207,7 +215,7 @@ describe('the request estimate counts the last call, the new entries and the ans
     };
     const input = {
       lastInputTokens: null,
-      startText: '',
+      start: startOf(''),
       outputRoom: 1000,
     };
     expect(
@@ -218,17 +226,29 @@ describe('the request estimate counts the last call, the new entries and the ans
     ).toBe(requestEstimate({ ...input, entries: [answer(1)] }));
   });
 
-  // Red if a conversation with long instructions or skills calls the model past the threshold after a compaction, or
-  // pays for the start twice once the provider has counted it.
+  // Red if a conversation with long instructions, skills or tools calls the model past the threshold after a compaction,
+  // pays for the start twice once the provider has counted it, or counts a loaded tool besides the result that opened it.
   it.each<[string, number | null, number]>([
-    ['without a count the text of the start is counted', null, 200],
+    [
+      'without a count the text of the start and its ordinary tools are counted',
+      null,
+      200,
+    ],
     ['a count holds the start already', 5_000, 5_000],
   ])('%s', (_, lastInputTokens, expected) => {
     expect(
       requestEstimate({
         lastInputTokens,
         entries: [answer(1)],
-        startText: 'a'.repeat(800),
+        start: startOf('a'.repeat(790), [
+          { name: 'look', description: 'Look', schema: '{}', loaded: false },
+          {
+            name: 'search',
+            description: 'x'.repeat(400),
+            schema: '{}',
+            loaded: true,
+          },
+        ]),
         outputRoom: 1_000,
       }),
     ).toBe(expected + answerTokens + 1_000);

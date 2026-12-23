@@ -33,7 +33,13 @@ it('a step adds the continuation, then the platform message, then the words of t
     stepEntries([CONTINUED], {
       state: {
         kind: 'stored',
-        start: { prompt: 'You help.', sections: [], timeZone: 'UTC', seq: 1 },
+        start: {
+          tools: [],
+          prompt: 'You help.',
+          sections: [],
+          timeZone: 'UTC',
+          seq: 1,
+        },
         change: CHANGE,
       },
       delivered: [WORDS],

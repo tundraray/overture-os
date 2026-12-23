@@ -1,8 +1,8 @@
 // deferred-tools / agents - agents-package integration test (in-process `RuntimeModule` + `createAgents` over real Postgres, MCP fixture process, scripted model)
 // Design Doc: docs/features/deferred-tools/design-agents.md, Test Strategy, third item (the main path); PRD: docs/features/deferred-tools/prd.md
 //   AC-01.1, AC-02.1, AC-02.2 (the wiring half), AC-03.1.
-// Budget: 1 integration test for the part; 0 E2E. The step's two sets (catalogue, loaded order, fork prefix, a name without a right) and
-//   `load_tools` execution are unit tables next to the code (packages/agents/src/agent/tool-declaration.spec.ts); this test proves only what
+// Budget: 1 integration test for the part; 0 E2E. The list of a request (order, first description, a start after a load, a name without a right) and
+//   `load_tools` execution are unit tables next to the code (packages/agents/src/agent/rules/request-tools.spec.ts, tools/load-tools.spec.ts); this test proves only what
 //   they cannot see: the real registry rights, the real step loop reading its own history, the provider request and the call reaching the server.
 //
 // Harness (follows agent-platform-agents.int.e2e-spec.ts and support/agentsHarness.ts): real Postgres, real `RuntimeModule` and `createAgents`,

@@ -14,6 +14,7 @@ import {
   type ConnectableServer,
   isMcp,
   type McpSessionTool,
+  type SessionTool,
 } from '../../tools/tool-registry';
 import { listSection } from './state-message';
 import type { StepTools } from './turn-tools';
@@ -26,6 +27,9 @@ export const CATALOGUE_HEADINGS = {
   platformTools: `Tools of the platform you may load with ${LOAD_TOOLS_TOOL}, by name:`,
   servers: `Servers you may ask the user to connect with ${CONNECT_SERVER_TOOL}, by name:`,
 } as const;
+
+/** The first line of the section that names what the model may no longer call. */
+export const UNAVAILABLE_HEADING = 'Tools you cannot call now, by name:';
 
 /** The first line of a server's list; the name is safe outside the envelope: latin letters, digits and dashes. */
 export function serverToolsHeading(server: string): string {
@@ -58,11 +62,14 @@ function serverSections(tools: readonly McpSessionTool[]): StateSection[] {
  */
 export function catalogueSections({
   lines,
-  tools: { candidates, loadable },
+  candidates,
+  toLoad,
   connectable,
 }: {
   readonly lines: CatalogueLines;
-  readonly tools: Pick<StepTools, 'candidates' | 'loadable'>;
+  readonly candidates: StepTools['candidates'];
+  /** The tools `toolsToLoad` names. */
+  readonly toLoad: readonly SessionTool[];
   readonly connectable: readonly ConnectableServer[];
 }): StateSection[] {
   const has = (name: string): boolean =>
@@ -112,9 +119,9 @@ export function catalogueSections({
             source: 'tools of the platform',
             author: 'platform',
             heading: CATALOGUE_HEADINGS.platformTools,
-            lines: loadable.filter((tool) => !isMcp(tool)).map(catalogueLine),
+            lines: toLoad.filter((tool) => !isMcp(tool)).map(catalogueLine),
           }),
-          ...serverSections(loadable.filter(isMcp)),
+          ...serverSections(toLoad.filter(isMcp)),
         ]
       : []),
     ...(has(CONNECT_SERVER_TOOL)
@@ -127,4 +134,23 @@ export function catalogueSections({
         })
       : []),
   ];
+}
+
+/**
+ * The tools the model was described and cannot call now (`unavailableTools`), in the platform's own words: the list of
+ * tools of the request still holds them. The cause is not told.
+ */
+export function unavailableSections(names: readonly string[]): StateSection[] {
+  return names.length === 0
+    ? []
+    : [
+        {
+          key: 'unavailable',
+          text: [
+            UNAVAILABLE_HEADING,
+            ...names.map((name) => `- ${descriptionLine(name)}`),
+            'A call of any of them is refused, though your tool list may still hold it. Go on without them; the other tools of the list work.',
+          ].join('\n'),
+        },
+      ];
 }

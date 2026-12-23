@@ -7,14 +7,19 @@ import {
   type SkillContent,
   type SkillVersion,
 } from '@overture-os/contracts';
-import { skillScriptToolName } from './script-tool-name';
 import { z } from 'zod';
 
 import { unescapeData } from '../model/provider-messages';
 import { descriptionLine } from '../start/chat-listing';
 import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import type { History } from '../session/history';
+import type { AgentToolDefinition } from '../session/history-entries';
+import { procedureReadTool } from './procedure-read-only';
+import type { RunCodeTool } from './run-code/run-code';
+import { skillScriptToolName } from './script-tool-name';
+import { skillScriptTools } from './skill-script-tools';
 import type { OutsideAgentTool, ToolCaller } from './tool';
+import { toolDefinitionOf } from './tool-registry';
 
 /** Arguments of `read_skill`. */
 export const ReadSkillArgsSchema = z.object({
@@ -74,6 +79,8 @@ export interface ReadSkillDeps {
   readonly library: Pick<RecordLibrary, 'skills'>;
   /** The records chosen for the message a call answers are read from the caller's history (KD-6). */
   readonly history: Pick<History, 'answeredRecords'>;
+  /** Builds the tools of the scripts a reading opens. */
+  readonly codeRun: Pick<RunCodeTool, 'scriptTool'>;
   readonly logger: Logger;
 }
 
@@ -128,9 +135,31 @@ async function versionOf(
 }
 
 /**
+ * The tools of the skill's scripts a reading opens, the reading of a part too: those the agent may ever call and the
+ * start of the request does not hold for the agent itself. A skill the step has already keeps the version it runs by.
+ */
+function openedBy(
+  codeRun: ReadSkillDeps['codeRun'],
+  caller: ToolCaller,
+  version: SkillVersion,
+): AgentToolDefinition[] {
+  const loaded = caller.loadedSkills.find(
+    (skill) => skill.recordId === version.recordId,
+  );
+  return skillScriptTools(codeRun, [loaded ?? version])
+    .filter(
+      (tool) =>
+        procedureReadTool(tool, caller) !== null &&
+        !caller.ordinaryTools.has(tool.name),
+    )
+    .map(toolDefinitionOf);
+}
+
+/**
  * `read_skill` (plugins design-skills.md, «`read_skill`», Flow 1, Flow 2): the skill of the step's list a call
  * names (`skillOf`), its version read by the id the list gives. Without `part` the reading of the skill (`skillReading`), with it the
- * part's text; the result keeps the skill's and the version's ids, by which the step offers its scripts (KD-5).
+ * part's text; the result keeps the skill's and the version's ids, by which a call runs its scripts, and the
+ * descriptions of the tools it opened (`openedBy`).
  * A name the list does not hold is refused `record_unavailable`, a part the skill has not `invalid_arguments`
  * with its parts' names. The log names ids and lengths, never the texts.
  */
@@ -193,12 +222,14 @@ export function createReadSkillTool(
         };
       }
       const text = part === undefined ? skillReading(version) : part.text;
+      const tools = openedBy(deps.codeRun, caller, version);
       logger.info('skill read', {
         ...ids,
         skillId: version.recordId,
         versionId: version.id,
         foundBy: found.foundBy,
         textChars: text.length,
+        opened: tools.map((tool) => tool.name),
         durationMs: Date.now() - startedAt,
       });
       return {
@@ -206,6 +237,7 @@ export function createReadSkillTool(
         outcome: 'success',
         text,
         skill: { skillId: version.recordId, versionId: version.id },
+        ...(tools.length === 0 ? {} : { tools }),
       };
     },
   };

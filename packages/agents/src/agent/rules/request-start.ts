@@ -3,6 +3,7 @@ import type { NewHistoryEntry } from '../../session/history';
 import type {
   HistoryEntry,
   RequestStart,
+  RequestTool,
   StateSection,
 } from '../../session/history-entries';
 
@@ -12,8 +13,10 @@ export type NewPlatformMessage = Extract<
   { kind: 'platform_message' }
 >;
 
-/** What the state's texts say now. */
+/** What the state's texts say now, and the tools of the start. */
 export interface CurrentRequest {
+  /** The tools of the stored start, or those chosen now for a new one (`startTools`). */
+  readonly tools: readonly RequestTool[];
   /** The constant prompt a new start is built with. */
   readonly prompt: string;
   /** The sections in the order of `SECTION_ORDER`; an empty one is absent. */
@@ -54,6 +57,7 @@ const SECTION_ORDER = [
   'skills',
   'tools',
   'connect',
+  'unavailable',
   'mode',
 ] as const;
 
@@ -127,6 +131,7 @@ export function requestStateOf(input: {
     return {
       kind: 'built',
       start: {
+        tools: [...now.tools],
         prompt: now.prompt,
         sections: [...now.sections],
         timeZone: now.timeZone,

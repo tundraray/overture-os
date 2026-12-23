@@ -2,19 +2,20 @@ import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
-import { loadedTools, loadToolsTool } from '../../tools/load-tools';
+import { loadToolsTool } from '../../tools/load-tools';
+import { skillScriptTools } from '../../tools/skill-script-tools';
 import type { AgentTool } from '../../tools/tool';
 import {
   type ConnectableServer,
-  isMcp,
+  isDeferred,
   type SessionTool,
   sessionToolOf,
 } from '../../tools/tool-registry';
 import { agentOwner, type SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
-import { ownToolsOf, skillScriptToolsOf } from '../own-tools';
+import { ownToolsOf } from '../own-tools';
 import { candidateTools } from './offered-tools';
-import { skillScriptsOf, type StepSkills, stepSkills } from './skill-block';
+import { type StepSkills, stepSkills } from './skill-block';
 
 /**
  * The tools of an agent's step (tool-declaration.md, the turn's list): assembled at the step's start, never stored.
@@ -97,29 +98,27 @@ export interface StepTools {
    * deferred tool, loaded or not.
    */
   readonly tools: readonly SessionTool[];
-  /** Those of `tools` this agent may ever call (`candidateTools`): the model is told of these only. */
-  readonly candidates: readonly SessionTool[];
-  /** The deferred candidates: the lists of tools to load name them, and `load_tools` finds a name among them. */
-  readonly loadable: readonly SessionTool[];
   /**
-   * What the model is shown, whatever the mode of the turn: the candidates that are not deferred, then the
-   * loaded deferred ones in the order of first loading.
+   * Those of `tools` this agent may ever call (`candidateTools`): the start of a request is built from them, the lists
+   * of tools to load name them, and `load_tools` finds a name among them.
    */
-  readonly offered: readonly SessionTool[];
+  readonly candidates: readonly SessionTool[];
+  /**
+   * The candidates the agent has for itself: neither deferred nor a script of a skill it read. A new start holds them
+   * without loading.
+   */
+  readonly ordinary: readonly SessionTool[];
   readonly skills: StepSkills;
 }
 
 /**
  * The tools of one step: the owner's list read now, the turn's tools and the scripts of the skills the step has
  * loaded: the preloaded ones and those a `read_skill` of the history read, so a skill read in this turn gives its
- * scripts from the next step on. The candidates are chosen here, once; of the deferred ones the model is shown only
- * those a `load_tools` of the history loaded, while a call still runs from every tool of the step.
+ * scripts from the next step on. The candidates are chosen here, once. A call runs from every tool of the step, whatever
+ * list the request carries: that one is `requestTools`, and rights never change it.
  */
 export async function stepToolsOf(
-  agent: Pick<
-    BaseAgent,
-    'library' | 'ownTools' | 'definition' | 'declaration' | 'caller'
-  >,
+  agent: Pick<BaseAgent, 'library' | 'ownTools' | 'definition' | 'caller'>,
   ctx: StepContext,
   turn: Pick<TurnTools, 'tools'>,
   view: SessionHistory,
@@ -133,20 +132,15 @@ export async function stepToolsOf(
     listed,
     agentOwner(ctx),
   );
-  const tools = [
-    ...turn.tools,
-    ...skillScriptToolsOf(
-      agent.ownTools,
-      skillScriptsOf(ctx, skills.loaded),
-      agent.declaration,
-    ),
-  ];
+  const { codeRun } = agent.ownTools;
+  const tools = [...turn.tools, ...skillScriptTools(codeRun, skills.loaded)];
   const candidates = candidateTools(tools, agent.caller);
-  const loadable = candidates.filter(isDeferred);
-  // The history the model sees, the fork's prefix included.
-  const loaded = loadedTools(
-    [...(view.forkPrefix?.entries ?? []), ...view.entries],
-    loadable,
+  const preloaded = new Set(skills.preloaded.map(({ id }) => id));
+  const readScripts = new Set(
+    skillScriptTools(
+      codeRun,
+      skills.loaded.filter(({ id }) => !preloaded.has(id)),
+    ).map((tool) => tool.name),
   );
   const candidateNames = new Set(candidates.map((tool) => tool.name));
   ctx.logger.info('step list read', {
@@ -155,13 +149,15 @@ export async function stepToolsOf(
     ownerId: ctx.ownerId,
     stepNo: ctx.stepNo,
     listed: listed.length,
-    loadedSkills: skills.loaded.length,
+    loadedSkills: skills.loaded.map((skill) => ({
+      skillId: skill.recordId,
+      versionId: skill.id,
+      scripts: skill.content.scripts.length,
+    })),
     candidates: candidates.length,
     neverCalled: tools
       .map((tool) => tool.name)
       .filter((name) => !candidateNames.has(name)),
-    loadable: loadable.length,
-    loadedTools: loaded.map((tool) => tool.name),
     durationMs: Date.now() - startedAt,
   });
   return {
@@ -169,12 +165,8 @@ export async function stepToolsOf(
     skills,
     tools,
     candidates,
-    loadable,
-    offered: [...candidates.filter((tool) => !isDeferred(tool)), ...loaded],
+    ordinary: candidates.filter(
+      (tool) => !isDeferred(tool) && !readScripts.has(tool.name),
+    ),
   };
-}
-
-/** A tool the model is told of only by its line in a list until a `load_tools` call loads it. */
-function isDeferred(tool: SessionTool): boolean {
-  return isMcp(tool) || tool.tool.deferred === true;
 }

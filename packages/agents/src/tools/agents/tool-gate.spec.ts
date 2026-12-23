@@ -97,7 +97,9 @@ const CALLER: ToolCaller = {
   attendance: { kind: 'user' },
   listed: [],
   preloadedSkills: [],
-  loadable: [],
+  loadedSkills: [],
+  candidates: [],
+  ordinaryTools: new Set(),
 };
 
 const MCP_TOOL: McpSessionTool = {

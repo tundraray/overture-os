@@ -83,6 +83,10 @@ const { sending, awaiting_confirmation: awaitingConfirmation } =
 const { refused, rejected, unknown } = ToolOutcomeSchema.enum;
 const { repeated_call: repeatedCall } = ToolRefusalReasonSchema.enum;
 
+/** What the model reads for a call of a tool outside the step's tools: its list may still hold one it lost. */
+const UNAVAILABLE_TOOL_TEXT =
+  'This tool is not available to you now. Go on without it.';
+
 /** A call as the repeat rule counts it. */
 function pastCallOf(call: CallState): PastCall {
   return {
@@ -244,6 +248,7 @@ function endingOf(
       ? {}
       : { childTaskId: execution.childAgentId }),
     ...(execution.skill === undefined ? {} : { skill: execution.skill }),
+    ...(execution.tools === undefined ? {} : { tools: execution.tools }),
     ...(execution.file === undefined ? {} : { file: execution.file }),
     ...(execution.resourceUri === undefined
       ? {}
@@ -445,19 +450,26 @@ export async function runToolStep(
   const {
     tools: sessionTools,
     listed,
-    loadable,
+    candidates,
     skills,
   } = await stepToolsOf(agent, ctx, turn, state);
   // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
   // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
-  // `read_skill` and a start by name read the step's list, `load_tools` the tools the step may load.
+  // `read_skill` and a start by name read the step's list, `load_tools` the candidates. Of the start of the request the
+  // step takes only the names no call opens; a script step of a procedure may run before the first request has one.
   const { scheduleId, planMode } = await messageMarksOf(agent, ctx, []);
   const caller: ToolCaller = {
     ...agent.caller,
     attendance: await attendanceOf(agent, scheduleId),
     listed,
     preloadedSkills: skills.preloaded,
-    loadable,
+    loadedSkills: skills.loaded,
+    candidates,
+    ordinaryTools: new Set(
+      (state.requestStart?.tools ?? []).flatMap(({ name, loaded }) =>
+        loaded ? [] : [name],
+      ),
+    ),
   };
   // The step as the runner's outside calls see it: an MCP server's request card carries the session's description.
   const callContext: ConfirmContext = {
@@ -716,7 +728,7 @@ export async function runToolStep(
         { callId: call.callId, toolName: requestedName(call), args: call.args },
         { sessionTools, caller },
       );
-      // The row keeps the name as asked when the offered set lacked the tool, so the pair comes from the step's tools.
+      // The row keeps the name as asked when the model step lacked the tool, so the pair comes from the step's tools.
       const target = callTargetOf(sessionTools, requestedName(call));
       await reportCheck(
         check,
@@ -747,7 +759,8 @@ export async function runToolStep(
       };
       // Before any confirmation: a tool outside the turn's tools is never offered to the user (Flow 2).
       if (check.kind === 'refused') {
-        refuse(check.reason, check.text);
+        // Only a name outside the step's tools is refused without a text of its own.
+        refuse(check.reason, check.text ?? UNAVAILABLE_TOOL_TEXT);
         continue;
       }
       const resolved = check.call;

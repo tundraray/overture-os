@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { HistoryEntry } from '../session/history-entries';
 import { descriptionLine } from '../start/chat-listing';
 import type { OutsideAgentTool } from './tool';
 import { type SessionTool, toolDefinitionOf } from './tool-registry';
@@ -36,20 +35,35 @@ export function catalogueLine(tool: SessionTool): string {
   return firstLine === '' ? `- ${name}` : `- ${name} — ${firstLine}`;
 }
 
-/** A loaded tool as the result reads it: its name, its description and its argument schema, as the model is shown them. */
-function toolReading(tool: SessionTool): string {
-  const { name, description, schema } = toolDefinitionOf(tool);
+/** One line per outcome a name may have; an absent name reads the same whether it is unknown or without a right. */
+function resultLines(names: {
+  readonly loaded: readonly string[];
+  readonly listed: readonly string[];
+  readonly notFound: readonly string[];
+}): string[] {
   return [
-    `Tool ${name}`,
-    description,
-    `Arguments (JSON Schema): ${schema}`,
-  ].join('\n');
+    ...(names.loaded.length === 0
+      ? []
+      : [
+          `Loaded, call them from your next step on: ${names.loaded.join(', ')}.`,
+        ]),
+    ...(names.listed.length === 0
+      ? []
+      : [
+          `In your tool list already, without loading: ${names.listed.join(', ')}.`,
+        ]),
+    ...names.notFound.map(
+      (name) => `There is no tool "${name}" among the tools available to you.`,
+    ),
+  ];
 }
 
 /**
- * `load_tools`: a call finds the names it gives among the tools the step may load (`caller.loadable`) only, so a tool
- * the user has no right to is never found. Always a success: each found tool's reading, one line for each other name.
- * Read-only, without a card. The log carries ids and names, never schemas or descriptions.
+ * `load_tools`: a call finds the names it gives among the tools the agent may ever call on this step
+ * (`caller.candidates`) only, so a tool the user has no right to is never found. Always a success: the text says what
+ * became of each name, and the result keeps the descriptions of the opened tools; a tool the start of the request
+ * holds for the agent itself is not opened. Read-only, without a card. The log carries ids and names, never schemas or
+ * descriptions.
  */
 export const loadToolsTool: OutsideAgentTool<LoadToolsArgs> = {
   name: LOAD_TOOLS_TOOL,
@@ -59,22 +73,18 @@ export const loadToolsTool: OutsideAgentTool<LoadToolsArgs> = {
   mode: 'outside',
   async execute({ args, caller, callId, logger }) {
     const startedAt = Date.now();
-    const loaded: string[] = [];
+    const opened: SessionTool[] = [];
+    const listed: string[] = [];
     const notFound: string[] = [];
-    // An unknown name and a tool without a right read the same.
-    const text = [...new Set(args.names)]
-      .map((name) => {
-        const tool = caller.loadable.find(
-          (candidate) => candidate.name === name,
-        );
-        if (tool === undefined) {
-          notFound.push(name);
-          return `There is no tool "${name}" among the tools available to you.`;
-        }
-        loaded.push(name);
-        return toolReading(tool);
-      })
-      .join('\n\n');
+    for (const name of new Set(args.names)) {
+      const tool = caller.candidates.find(
+        (candidate) => candidate.name === name,
+      );
+      if (tool === undefined) notFound.push(name);
+      else if (caller.ordinaryTools.has(name)) listed.push(name);
+      else opened.push(tool);
+    }
+    const loaded = opened.map((tool) => tool.name);
     logger.info('tools loaded', {
       agentId: caller.agentId,
       rootId: caller.rootId,
@@ -82,33 +92,15 @@ export const loadToolsTool: OutsideAgentTool<LoadToolsArgs> = {
       callId,
       names: args.names,
       loaded,
+      listed,
       notFound,
       durationMs: Date.now() - startedAt,
     });
-    return { kind: 'done', outcome: 'success', text };
+    return {
+      kind: 'done',
+      outcome: 'success',
+      text: resultLines({ loaded, listed, notFound }).join('\n'),
+      ...(opened.length === 0 ? {} : { tools: opened.map(toolDefinitionOf) }),
+    };
   },
 };
-
-/**
- * The step's deferred tools a successful `load_tools` among the entries named, in the order of first
- * loading, each once; a name the step's deferred tools lack is dropped.
- */
-export function loadedTools(
-  entries: readonly HistoryEntry[],
-  deferredTools: readonly SessionTool[],
-): SessionTool[] {
-  const names = entries.flatMap((entry) => {
-    if (
-      entry.kind !== 'tool_result' ||
-      entry.content.tool !== LOAD_TOOLS_TOOL ||
-      entry.content.server !== null ||
-      entry.content.outcome !== 'success'
-    )
-      return [];
-    const args = LoadToolsArgsSchema.safeParse(entry.content.args);
-    return args.success ? args.data.names : [];
-  });
-  return [...new Set(names)].flatMap(
-    (name) => deferredTools.find((tool) => tool.name === name) ?? [],
-  );
-}

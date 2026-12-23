@@ -40,10 +40,8 @@ function mcp(server: string, description: string, note = ''): McpSessionTool {
 function sectionsOf(tools: McpSessionTool[], agents: string[] = []) {
   return catalogueSections({
     lines: { ...NO_LINES, agents },
-    tools: {
-      candidates: [own(START_AGENT_TOOL), own(LOAD_TOOLS_TOOL), ...tools],
-      loadable: tools,
-    },
+    candidates: [own(START_AGENT_TOOL), own(LOAD_TOOLS_TOOL), ...tools],
+    toLoad: tools,
     connectable: [],
   });
 }

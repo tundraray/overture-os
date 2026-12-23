@@ -10,7 +10,6 @@ import { modelErrorMessage } from '../../model/model-client';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
-import { toolDefinitionOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import type { StepRequest } from './step-request';
 import {
@@ -194,8 +193,6 @@ export async function runCompactionStep(
     threshold,
     outputRoom,
   });
-  // History holds tool calls, and the provider takes them only with the tools defined; the summary calls no tool.
-  const sessionTools = request.tools.offered.map(toolDefinitionOf);
   const summaryRequest = summaryRequestOf({
     estimate,
     askTokens: REQUEST_TOKENS,
@@ -250,7 +247,8 @@ export async function runCompactionStep(
       instructions: startText(start),
       messages,
       temporaryMessage: COMPACTION_REQUEST,
-      tools: sessionTools,
+      // History holds tool calls, and the provider takes them only with the tools defined; the summary calls no tool.
+      tools: request.list,
       // The summary is not an answer the user reads: its parts do not go to the hook.
       streamsText: false,
       signal: ctx.signal,

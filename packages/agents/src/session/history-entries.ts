@@ -94,10 +94,32 @@ const StateSectionSchema = z.object({
 export type StateSection = z.infer<typeof StateSectionSchema>;
 
 /**
- * The start every request of a conversation repeats word for word (`conversations.request_start`): the constant
- * prompt, then the sections in order.
+ * One tool as the model sees it, the same form in the start of a request, in the result that opened the tool and in
+ * the request itself. The schema of the arguments is JSON Schema as JSON text: a text keeps the order of its keys
+ * wherever it is stored.
+ */
+const AgentToolDefinitionSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  schema: z.string().min(1),
+});
+export type AgentToolDefinition = Readonly<
+  z.infer<typeof AgentToolDefinitionSchema>
+>;
+
+/** A tool of the list a request goes with. */
+const RequestToolSchema = AgentToolDefinitionSchema.extend({
+  /** A tool result of the history opened it; `false` — the list holds it for the agent itself. */
+  loaded: z.boolean(),
+});
+export type RequestTool = Readonly<z.infer<typeof RequestToolSchema>>;
+
+/**
+ * The start every request of a conversation repeats word for word (`conversations.request_start`): the tools in the
+ * order they are sent, the constant prompt, then the sections in order.
  */
 export const RequestStartSchema = z.object({
+  tools: z.array(RequestToolSchema),
   prompt: z.string(),
   sections: z.array(StateSectionSchema),
   /** The zone the send times of messages are shown in from the start of the request. */
@@ -241,10 +263,15 @@ export const HistoryContentSchemas = {
      */
     childTaskId: z.string().optional(),
     /**
-     * The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5): the scripts
-     * of the skill are offered by it, never by its name again; absent for other calls. Not shown to the web.
+     * The skill and the version a successful `read_skill` call read: a call runs the scripts of the skill by it,
+     * never by its name again; absent for other calls. Not shown to the web.
      */
     skill: SkillReadSchema.optional(),
+    /**
+     * The tools a successful `load_tools` or `read_skill` call opened, as they were described then; absent when it
+     * opened none. The tools the start of the request holds for the agent itself are not among them. Not shown to the web.
+     */
+    tools: z.array(AgentToolDefinitionSchema).min(1).optional(),
     /** The file a `save_file` call saved (conversation-files KD-2, DC-10); `null` for every other call. */
     file: FileSummarySchema.nullable(),
     /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */

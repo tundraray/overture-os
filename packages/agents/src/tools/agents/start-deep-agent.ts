@@ -16,6 +16,7 @@ import type {
 import type { History } from '../../session/history';
 import type { Sessions } from '../../session/sessions';
 import { FILE_NOT_FOUND } from '../../files/agent-files';
+import { unescapeData } from '../../model/provider-messages';
 import type { ConversationFiles } from '../../files/conversation-files';
 import { briefJson, DeepAgentBriefSchema } from '../../start/brief';
 import type { InCommitAgentTool } from '../tool';
@@ -102,7 +103,8 @@ export function createStartDeepAgentTool(
       editableArgs: true,
       content(args): StartDeepAgentArgs {
         return {
-          deepAgent: args.deepAgent,
+          // The model copies the name out of a data envelope, where it stands escaped.
+          deepAgent: unescapeData(args.deepAgent),
           question: args.question,
           boundaries: args.boundaries,
           result: args.result,

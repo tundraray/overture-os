@@ -8,13 +8,11 @@ import {
 
 import { agentTasksOf } from '../../session/task-tree';
 import { modelErrorMessage } from '../../model/model-client';
-import type {
-  AgentToolCall,
-  AgentToolDefinition,
-} from '../../model/mastra-turn';
+import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
+import type { RequestTool } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
-import { callTargetOf, toolDefinitionOf } from '../../tools/tool-registry';
+import { callTargetOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { stepEntries, type StepRequest } from './step-request';
 import {
@@ -48,7 +46,7 @@ const writtenBeforeCall = async (): Promise<readonly NewHistoryEntry[]> => [];
  * flag. Names only — never argument values (NFR-01). Calls made from inside a script are not counted here.
  */
 function answerFields(
-  tools: readonly AgentToolDefinition[],
+  tools: readonly RequestTool[],
   answer: {
     readonly toolCalls: readonly AgentToolCall[];
     readonly cutOff: boolean;
@@ -210,8 +208,6 @@ export async function runModelStep(
     );
     return { outcome: 'continue' };
   }
-  // A call is matched against every tool of the step below, shown or not.
-  const shownTools = request.tools.offered.map(toolDefinitionOf);
   const result = await callUnlessAborted(ctx, () =>
     agent.callModel({
       ownerId: agentOwner(ctx),
@@ -225,7 +221,7 @@ export async function runModelStep(
         timeZone: state.start.timeZone,
         startSeq: state.start.seq,
       }),
-      tools: shownTools,
+      tools: request.list,
       streamsText: true,
       signal: ctx.signal,
       logger: ctx.logger,
@@ -286,7 +282,7 @@ export async function runModelStep(
   const counted = turns + 1;
   // A model answer ends an overflow (KD-5): the mark is cleared, and the log shows the recovery.
   const answered = {
-    ...answerFields(shownTools, result),
+    ...answerFields(request.list, result),
     overflowCleared: session.overflowed,
   };
   const answerEntry: NewHistoryEntry = {
@@ -296,8 +292,8 @@ export async function runModelStep(
       text: result.text,
       toolCalls: result.toolCalls.map((call) => ({
         callId: call.toolCallId,
-        // A name the step's tools lack stays as the model wrote it: the tool step refuses it. A tool the step hid
-        // is still among them, so a call of it keeps its server and meets its own rule.
+        // A name the step's tools lack stays as the model wrote it: the tool step refuses it. A tool not loaded yet
+        // is among them, so a call of it keeps its server and meets its own rule.
         ...callTargetOf(request.tools.tools, call.toolName),
         args: call.args,
       })),
