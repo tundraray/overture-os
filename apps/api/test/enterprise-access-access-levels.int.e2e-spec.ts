@@ -148,7 +148,7 @@ async function chatter(session: Session): Promise<Session> {
   return session;
 }
 
-/** The tools of `server` a model call was offered or lists in the `load_tools` catalogue, sorted. */
+/** The tools of `server` a model call was offered or lists as tools to load, sorted. */
 function offeredOf(
   call: RecordedModelCall | undefined,
   server: string,

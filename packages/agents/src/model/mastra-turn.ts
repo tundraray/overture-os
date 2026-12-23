@@ -5,8 +5,8 @@ import type { MastraModelConfig } from '@mastra/core/llm';
 import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
-import type { z } from 'zod';
 
+import type { AnswerPart, RequestTool } from '../session/history-entries';
 import { type ProviderOptions, providerAdapter } from './providers/adapters';
 import type { ProviderConnection } from './providers/provider-registry';
 
@@ -20,17 +20,6 @@ export type TurnModel = Extract<MastraModelConfig, { doGenerate: unknown }>;
 export interface JsonSchemaObject {
   readonly type: 'object';
   readonly [keyword: string]: unknown;
-}
-
-/**
- * One tool as the model sees it: its name, description and argument schema — a zod schema of a
- * built-in tool or the JSON Schema an MCP server listed, sent unchanged (KD-6). It has no
- * `execute`: the package checks and runs the call itself.
- */
-export interface AgentToolDefinition {
-  readonly name: string;
-  readonly description: string;
-  readonly inputSchema: z.ZodType<unknown> | JsonSchemaObject;
 }
 
 /** One tool call of a model answer, as the model wrote it; its arguments are not checked yet. */
@@ -52,6 +41,20 @@ export interface AgentToolResult {
   readonly toolCallId: string;
   readonly toolName: string;
   readonly output: JsonValue;
+  /** The tools the call opened; `withToolReferences` takes it off a message before it is sent. */
+  readonly opened?: OpenedTools;
+  /** The names of the tools the result opens: it is sent as references to them alone, and its text stands after it. */
+  readonly references?: readonly string[];
+}
+
+/** How a result that opened tools goes to a provider that understands references to them. */
+export interface OpenedTools {
+  /** The opened tools the request holds as loaded, so a reference finds its description. */
+  readonly references: readonly string[];
+  /** The result without the descriptions of the tools: what it is sent as when it has no reference. */
+  readonly output: string;
+  /** The user message with the result's text, sent after the references. */
+  readonly text: string;
 }
 
 /** Provider metadata as the AI SDK hands it: per provider, its JSON values (Anthropic's thinking signature). */
@@ -99,6 +102,10 @@ type AnswerOrResults =
       readonly content: string;
       readonly toolCalls: readonly AgentToolCall[];
       readonly reasoning?: readonly ReasoningPart[];
+      /** The order the model wrote the parts in; absent for the usual one: reasoning, text, calls. */
+      readonly parts?: readonly AnswerPart[];
+      /** Its reasoning was written after another start of the request than the call sends. */
+      readonly beforeStart?: true;
     }
   | { readonly role: 'tool'; readonly results: readonly AgentToolResult[] };
 
@@ -140,8 +147,11 @@ export interface AgentTurnCall {
    */
   readonly connection: ProviderConnection;
   readonly instructions: string;
+  /** The history of the session: the next request starts with the same messages, so the provider caches up to its end. */
   readonly messages: readonly SentTurnMessage[];
-  readonly tools: readonly AgentToolDefinition[];
+  /** A user message of this request only, sent after the history and outside the cache; absent — the call has none. */
+  readonly temporaryMessage?: string;
+  readonly tools: readonly RequestTool[];
   readonly maxOutputTokens: number;
   /**
    * How much the model reasons before it answers. `off` sends no reasoning setting, so the request is the
@@ -160,6 +170,8 @@ export interface AgentTurnGeneration {
   readonly text: string;
   readonly reasoning: readonly ReasoningPart[];
   readonly toolCalls: readonly AgentToolCall[];
+  /** The order the model wrote the parts in; absent for the usual one: reasoning, text, calls. */
+  readonly parts?: readonly AnswerPart[];
   readonly usage: CallUsage;
   /** The provider's error that cut the answer while the model wrote a tool call; absent for a whole answer. */
   readonly streamError?: string;
@@ -243,42 +255,110 @@ function userContent(content: string | readonly UserContentPart[]) {
   );
 }
 
+/** One part of a model answer in the form `stream` sends it. */
+type AnswerContentPart =
+  | { readonly type: 'text'; readonly text: string }
+  | {
+      readonly type: 'reasoning';
+      readonly text: string;
+      readonly providerOptions?: ProviderMetadata;
+    }
+  | {
+      readonly type: 'tool-call';
+      readonly toolCallId: string;
+      readonly toolName: string;
+      readonly input: unknown;
+    };
+
+/** The parts of a model answer in the form `stream` sends them, in the order the model wrote them. */
+function answerContent({
+  content,
+  toolCalls,
+  reasoning = [],
+  parts,
+}: Extract<SentTurnMessage, { role: 'assistant' }>): AnswerContentPart[] {
+  const reasoningParts = reasoning.map(
+    ({ text, providerMetadata }): AnswerContentPart => ({
+      type: 'reasoning',
+      text,
+      ...(providerMetadata === null
+        ? {}
+        : { providerOptions: providerMetadata }),
+    }),
+  );
+  const callParts = toolCalls.map(
+    ({ toolCallId, toolName, args }): AnswerContentPart => ({
+      type: 'tool-call',
+      toolCallId,
+      toolName,
+      input: args,
+    }),
+  );
+  const textPart = (text: string): AnswerContentPart => ({
+    type: 'text',
+    text,
+  });
+  if (parts === undefined)
+    return [
+      ...reasoningParts,
+      ...(content === '' ? [] : [textPart(content)]),
+      ...callParts,
+    ];
+  let textFrom = 0;
+  return parts.flatMap((part): AnswerContentPart[] => {
+    switch (part.kind) {
+      case 'reasoning':
+        return reasoningParts.splice(0, 1);
+      case 'text': {
+        const from = textFrom;
+        textFrom += part.length;
+        return [textPart(content.slice(from, textFrom))];
+      }
+      case 'tool_call':
+        return callParts.splice(0, 1);
+    }
+  });
+}
+
+/**
+ * A result of references only. The library would turn a reference in the result itself into text, so the result is
+ * given as the ready output for the model, which it passes on as it is.
+ */
+function referencesOutput(names: readonly string[]): ProviderOptions {
+  return {
+    mastra: {
+      modelOutput: {
+        type: 'content',
+        value: names.map((toolName) => ({
+          type: 'custom',
+          providerOptions: { anthropic: { type: 'tool-reference', toolName } },
+        })),
+      },
+    },
+  };
+}
+
 /** One session message in the form `stream` sends it. */
 function turnMessage(message: SentTurnMessage) {
   switch (message.role) {
     case 'user':
       return { role: 'user' as const, content: userContent(message.content) };
     case 'assistant':
-      return {
-        role: 'assistant' as const,
-        content: [
-          ...(message.reasoning ?? []).map(({ text, providerMetadata }) => ({
-            type: 'reasoning' as const,
-            text,
-            ...(providerMetadata === null
-              ? {}
-              : { providerOptions: providerMetadata }),
-          })),
-          ...(message.content === ''
-            ? []
-            : [{ type: 'text' as const, text: message.content }]),
-          ...message.toolCalls.map(({ toolCallId, toolName, args }) => ({
-            type: 'tool-call' as const,
-            toolCallId,
-            toolName,
-            input: args,
-          })),
-        ],
-      };
+      return { role: 'assistant' as const, content: answerContent(message) };
     case 'tool':
       return {
         role: 'tool' as const,
-        content: message.results.map(({ toolCallId, toolName, output }) => ({
-          type: 'tool-result' as const,
-          toolCallId,
-          toolName,
-          output: { type: 'json' as const, value: output },
-        })),
+        content: message.results.map(
+          ({ toolCallId, toolName, output, references }) => ({
+            type: 'tool-result' as const,
+            toolCallId,
+            toolName,
+            output: { type: 'json' as const, value: output },
+            ...(references === undefined
+              ? {}
+              : { providerOptions: referencesOutput(references) }),
+          }),
+        ),
       };
   }
 }
@@ -287,7 +367,8 @@ function turnMessage(message: SentTurnMessage) {
  * The cache mark on a sent message. Mastra drops the message-level provider options of a `tool`
  * message, so there the mark goes on its last result part, where the provider reads it the same way
  * (KD-6). Mastra copies a result part's options onto the tool call it answers, so the answer just
- * before carries a mark too: three breakpoints with the system block, within the provider's four.
+ * before carries a mark too: three breakpoints with the system block, within the provider's four. A result of
+ * references is never the last message: its text follows it.
  */
 function withCacheMark(
   sent: ReturnType<typeof turnMessage>,
@@ -304,19 +385,26 @@ function withCacheMark(
 }
 
 /**
- * The session messages of a turn. With the adapter's cache mark it ends at the last one, so the provider
- * caches the session so far; without one (the provider caches the request's start itself) none is marked.
+ * The messages of a turn: the history, then the temporary message. The adapter's cache mark stands on the last
+ * message of the history, so the next request finds the cached history whatever its temporary message says; without
+ * a mark (the provider caches the request's start itself) none is marked.
  */
 function turnMessages(
-  messages: readonly SentTurnMessage[],
+  {
+    messages,
+    temporaryMessage,
+  }: Pick<AgentTurnCall, 'messages' | 'temporaryMessage'>,
   cacheMark: ProviderOptions | null,
 ) {
-  return messages.map((message, index) => {
+  const history = messages.map((message, index) => {
     const sent = turnMessage(message);
     return cacheMark !== null && index === messages.length - 1
       ? withCacheMark(sent, cacheMark)
       : sent;
   });
+  return temporaryMessage === undefined
+    ? history
+    : [...history, turnMessage({ role: 'user', content: temporaryMessage })];
 }
 
 /** The model name of a catalog id: the part after the first slash (the provider is the part before). */
@@ -324,21 +412,51 @@ function modelName(modelId: string): string {
   return modelId.slice(modelId.indexOf('/') + 1);
 }
 
-/** The tools as Mastra tools without `execute`: the model may call them, Mastra cannot run them. */
+/**
+ * The tools as Mastra tools without `execute`: the model may call them, Mastra cannot run them. Where the provider
+ * understands references, a loaded tool is deferred: the model reads its description at the reference, and the start
+ * of the request stays as it was.
+ */
 function turnTools(
-  tools: readonly AgentToolDefinition[],
+  tools: readonly RequestTool[],
+  toolReferences: boolean,
 ): Record<string, ReturnType<typeof createTool>> {
   return Object.fromEntries(
-    tools.map(({ name, description, inputSchema }) => [
+    tools.map(({ name, description, schema, loaded }) => [
       name,
-      createTool({ id: name, description, inputSchema }),
+      createTool({
+        id: name,
+        description,
+        inputSchema: JSON.parse(schema) as JsonSchemaObject,
+        ...(toolReferences && loaded
+          ? { providerOptions: { anthropic: { deferLoading: true } } }
+          : {}),
+      }),
     ]),
   );
 }
 
-/** What the full stream carried: the answer's text, and each streamed tool call's name and arguments text by call id. */
+/** The order an answer usually has. */
+const USUAL_ORDER: readonly AnswerPart['kind'][] = [
+  'reasoning',
+  'text',
+  'tool_call',
+];
+
+function inUsualOrder(parts: readonly AnswerPart[]): boolean {
+  const places = parts.map(({ kind }) => USUAL_ORDER.indexOf(kind));
+  return places.every(
+    (place, index) => index === 0 || place >= places[index - 1]!,
+  );
+}
+
+/**
+ * What the full stream carried: the answer's text, the order of its parts, and each streamed tool call's name and
+ * arguments text by call id.
+ */
 interface StreamedParts {
   readonly text: string;
+  readonly parts: readonly AnswerPart[];
   readonly argsTexts: Map<string, string>;
   readonly toolNames: Map<string, string>;
 }
@@ -359,9 +477,29 @@ async function readParts(
 ): Promise<StreamedParts> {
   const toolNames = new Map<string, string>();
   const argsTexts = new Map<string, string>();
+  const parts: AnswerPart[] = [];
+  // The output keeps one reasoning part and one call per id, so an id has one place too.
+  const placed = new Set<string>();
+  const place = (kind: 'reasoning' | 'tool_call', id: string): void => {
+    const key = `${kind}:${id}`;
+    if (placed.has(key)) return;
+    placed.add(key);
+    parts.push({ kind });
+  };
   let text = '';
   for await (const part of fullStream) {
+    if (part.type === 'reasoning-start') place('reasoning', part.payload.id);
+    else if (part.type === 'tool-call')
+      place('tool_call', part.payload.toolCallId);
     if (part.type === 'text-delta' && part.payload.text !== '') {
+      const { length } = part.payload.text;
+      const last = parts.at(-1);
+      if (last?.kind === 'text')
+        parts[parts.length - 1] = {
+          kind: 'text',
+          length: last.length + length,
+        };
+      else parts.push({ kind: 'text', length });
       text += part.payload.text;
       onText(part.payload.text);
     } else if (part.type === 'reasoning-delta' && part.payload.text !== '')
@@ -389,7 +527,7 @@ async function readParts(
         text: JSON.stringify(part.payload.args),
       });
   }
-  return { text, argsTexts, toolNames };
+  return { text, parts, argsTexts, toolNames };
 }
 
 /**
@@ -473,25 +611,22 @@ export function createMastraTurnClient(): AgentTurnModelClient {
             : { providerOptions: adapter.cacheMark }),
         },
         model: adapter.languageModel(call.connection, modelName(call.model)),
-        tools: turnTools(call.tools),
+        tools: turnTools(call.tools, adapter.toolReferences),
         errorProcessorDefaults: false,
       });
       agent.__setLogger(noopLogger);
-      const output = await agent.stream(
-        turnMessages(call.messages, adapter.cacheMark),
-        {
-          maxSteps: 1,
-          modelSettings: {
-            maxOutputTokens: call.maxOutputTokens,
-            ...(call.reasoning === 'off' ? {} : { reasoning: call.reasoning }),
-          },
-          // The kind's options of a call with a level (model-catalogue KD-2); a call without one sends none.
-          ...(call.reasoning === 'off' || adapter.reasoningOptions === null
-            ? {}
-            : { providerOptions: adapter.reasoningOptions }),
-          abortSignal: signal,
+      const output = await agent.stream(turnMessages(call, adapter.cacheMark), {
+        maxSteps: 1,
+        modelSettings: {
+          maxOutputTokens: call.maxOutputTokens,
+          ...(call.reasoning === 'off' ? {} : { reasoning: call.reasoning }),
         },
-      );
+        // The kind's options of a call with a level (model-catalogue KD-2); a call without one sends none.
+        ...(call.reasoning === 'off' || adapter.reasoningOptions === null
+          ? {}
+          : { providerOptions: adapter.reasoningOptions }),
+        abortSignal: signal,
+      });
       const streamed = await readParts(output.fullStream, {
         onText,
         onReasoning,
@@ -554,6 +689,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
                 args: payload.args,
               },
         ),
+        ...(inUsualOrder(streamed.parts) ? {} : { parts: streamed.parts }),
         usage: callUsage(usage),
       };
     },

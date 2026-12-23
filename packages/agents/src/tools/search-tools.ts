@@ -1,4 +1,3 @@
-import { argumentsSchema } from './load-tools';
 import type { McpSessionTool } from './tool-registry';
 
 /** The most tools one search returns. */
@@ -39,6 +38,6 @@ export function searchTools(
       name: tool.name,
       description: tool.description,
       changes: !tool.mcp.readOnly,
-      args: argumentsSchema(tool),
+      args: tool.inputSchema,
     }));
 }

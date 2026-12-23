@@ -1,9 +1,9 @@
 import { type RecordHeader } from '../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
+import type { CatalogueLines } from '../start/chat-listing';
 import { agentLines } from '../start/run-definition';
 import { REPORT_BLOCK_RULE } from '../tools/presentation/report-block';
-import type { ToolDeclaration } from '../tools/tool';
 import { BaseAgent } from './base-agent';
 import { withCoreAgentPolicy } from './core-policy';
 
@@ -25,18 +25,14 @@ export class Agent extends BaseAgent {
         );
   }
 
-  /**
-   * The declaration lists whom the agent may start as its owner sees the catalogue now (data-model
-   * design-agents.md, KD-6): the agents of its version's `agents` the owner's list holds, beside the skill
-   * catalogue of `BaseAgent` — from the same list, with no read of its own (plugins design-skills.md, KD-2).
-   */
-  override async offeredDeclaration(
+  /** Beside the skills of `BaseAgent`, the agents of its version's `agents` its owner's list holds now. */
+  override async catalogueLines(
     ctx: StepContext,
     listed: readonly RecordHeader[],
-  ): Promise<ToolDeclaration> {
-    const declaration = await super.offeredDeclaration(ctx, listed);
-    const { agents } = this.definition;
-    if (agents.length === 0) return declaration;
-    return { ...declaration, startable: agentLines(agents, listed) };
+  ): Promise<CatalogueLines> {
+    return {
+      ...(await super.catalogueLines(ctx, listed)),
+      agents: agentLines(this.definition.agents, listed),
+    };
   }
 }

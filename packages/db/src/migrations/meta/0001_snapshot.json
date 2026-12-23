@@ -1,6 +1,6 @@
 {
-  "id": "a1911e35-c537-4e30-8a70-fc324bafa5d3",
-  "prevId": "464fd10f-5324-451d-95dc-d19f6d32a520",
+  "id": "62ed72d3-409e-46a5-a3b8-b68b8392b4e4",
+  "prevId": "f1454da1-7745-4575-b87f-3e077bb1915c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -701,6 +701,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "request_start": {
+          "name": "request_start",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "overflowed": {
           "name": "overflowed",
           "type": "boolean",
@@ -1152,7 +1158,7 @@
       "checkConstraints": {
         "messages_kind_check": {
           "name": "messages_kind_check",
-          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction')"
+          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction', 'platform_message')"
         },
         "messages_call_id_check": {
           "name": "messages_call_id_check",

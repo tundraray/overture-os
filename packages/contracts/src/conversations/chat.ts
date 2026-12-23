@@ -860,7 +860,8 @@ export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
 /**
  * The fields `endsTurn` reads: the storage form of `agents` and the screen form `HistoryEntry` both pass without
- * mapping (chat-elements, «Правило конца хода `endsTurn`»).
+ * mapping (chat-elements, «Правило конца хода `endsTurn`»). A platform message is not among them: it is in no feed
+ * and ends no turn.
  */
 export type TurnEndInput =
   | {
@@ -871,7 +872,12 @@ export type TurnEndInput =
       readonly kind: 'event';
       readonly content: { readonly event: HistoryEvent };
     }
-  | { readonly kind: Exclude<HistoryEntryKind, 'model_answer' | 'event'> };
+  | {
+      readonly kind: Exclude<
+        HistoryEntryKind,
+        'model_answer' | 'event' | 'platform_message'
+      >;
+    };
 
 /** The events that end a turn: an interrupt, a stop and a failure write no answer of their own. */
 const TURN_END_EVENTS: readonly HistoryEvent[] = [

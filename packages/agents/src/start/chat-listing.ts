@@ -37,19 +37,23 @@ export interface ChatListingInput {
   readonly budget: number;
 }
 
-export interface ChatListing {
-  /** Lines of the agents, for the description of `start_agent`. */
+/** The lines of the records an agent is told it may start or read; the model gets each list as a section of the state. */
+export interface CatalogueLines {
+  /** Lines of the agents, for `start_agent`. */
   readonly agents: readonly string[];
-  /** Lines of the deep agents, for the description of the tool that starts one by a brief. */
+  /** Lines of the deep agents, for `start_deep_agent`. */
   readonly deepAgents: readonly string[];
-  /** Lines of the skills, for the description of `read_skill` (agent-guidance KD-7). */
+  /** Lines of the skills, for `read_skill`. */
   readonly skills: readonly string[];
+}
+
+export interface ChatListing extends CatalogueLines {
   /** Records whose line kept its description. */
   readonly described: number;
 }
 
 /**
- * A line of a tool description built from what users typed (names, descriptions, roles): every run
+ * A line of a list the model reads, built from what users typed (names, descriptions, roles): every run
  * of whitespace, line breaks included, becomes one space, so typed text never adds a line of its own —
  * a forged line with another record or the `yours` mark (design-runtime.md, Security Considerations).
  */

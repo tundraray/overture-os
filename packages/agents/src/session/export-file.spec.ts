@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filesExceedExportLimit } from './export-file';
+import { exportedEntries, filesExceedExportLimit } from './export-file';
 
 // DC-10, AC-03.5: the files of the tree are measured in base64 against 25 MiB before any byte is read — exactly the
 // limit passes, one character more does not, and every file is padded to its own group of three bytes. The text of
@@ -20,4 +20,25 @@ describe('filesExceedExportLimit measures the files in base64 against the export
   ])('$row', ({ sizes, exceeds }) => {
     expect(filesExceedExportLimit(sizes)).toBe(exceeds);
   });
+});
+
+// The owner's instruction and memory in a platform message must not leave with the file.
+it('exportedEntries leaves platform messages out and keeps the numbers of the others', () => {
+  const createdAt = new Date('2026-12-01T10:00:00.000Z');
+  const row = (seq: number, kind: string) => ({
+    seq,
+    kind,
+    content: {},
+    createdAt,
+  });
+  expect(
+    exportedEntries([
+      row(1, 'task'),
+      row(2, 'platform_message'),
+      row(3, 'model_answer'),
+    ]).map(({ seq, kind }) => [seq, kind]),
+  ).toEqual([
+    [1, 'task'],
+    [3, 'model_answer'],
+  ]);
 });

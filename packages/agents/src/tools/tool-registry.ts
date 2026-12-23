@@ -5,7 +5,7 @@ import {
   type McpServerRow,
 } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import type { AccessGate, ToolAccess } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
@@ -21,9 +21,10 @@ import {
 } from '../mcp/mcp-tool';
 import { mcpToolDescription } from '../mcp/tool-shape';
 import type { JsonSchemaObject } from '../model/mastra-turn';
+import type { AgentToolDefinition } from '../session/history-entries';
 import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
 
-/** What every tool of an agent's list has: an `AgentToolDefinition` of the model call. */
+/** What every tool of an agent's list has for the model; `toolDefinitionOf` gives the form it is sent in. */
 interface OfferedTool {
   /** The name the model sees. */
   readonly name: string;
@@ -37,7 +38,7 @@ export type McpSessionTool = OfferedTool & {
   readonly mcp: McpTool;
   /**
    * The administrator's note on the tool's server, read from the same row as the tool (mcp-source-notes KD-2): the
-   * `load_tools` catalogue puts it above the server's tools; empty when there is none.
+   * section of the server's tools puts it above them; empty when there is none.
    */
   readonly serverNote: string;
 };
@@ -60,6 +61,11 @@ export type SessionTool =
 
 export function isMcp(tool: SessionTool): tool is McpSessionTool {
   return 'mcp' in tool;
+}
+
+/** A tool the model is told of only by its line in a list of tools to load, until a `load_tools` call opens it. */
+export function isDeferred(tool: SessionTool): boolean {
+  return isMcp(tool) || tool.tool.deferred === true;
 }
 
 /** The tool and the server of a call as the history and the confirmation request hold them. */
@@ -131,6 +137,24 @@ export function sessionToolOf(
 }
 
 /**
+ * The tool as the model is told of it: in the start of a request and in the result that opened it. The schema only
+ * tells the model the arguments: a call is checked by the tool's own `inputSchema`.
+ */
+export function toolDefinitionOf(tool: SessionTool): AgentToolDefinition {
+  const schema = isMcp(tool)
+    ? tool.inputSchema
+    : z.toJSONSchema(tool.inputSchema, {
+        io: 'input',
+        unrepresentable: 'any',
+      });
+  return {
+    name: tool.name,
+    description: tool.description,
+    schema: JSON.stringify(schema),
+  };
+}
+
+/**
  * The tools of a group the declaration selects: those it names, in its order, then for a root the `rootOnly`
  * ones it does not name. A name the group does not hold is another group's.
  */
@@ -153,7 +177,7 @@ export function declaredTools(
   );
 }
 
-/** A server the owner may connect from the turn (personal-token KD-2, DC-1): what `connect_server` describes. */
+/** A server the owner may connect from the turn: a line of the list the model is told of. */
 export interface ConnectableServer {
   readonly server: string;
   readonly url: string;

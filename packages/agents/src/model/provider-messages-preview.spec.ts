@@ -8,6 +8,7 @@ import {
   buildProviderMessages,
   envelope,
   SUMMARY_HEADING,
+  withToolReferences,
 } from './provider-messages';
 
 const AT = new Date('2026-11-28T10:00:00.000Z');
@@ -64,6 +65,24 @@ const sourced = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
       sources: [
         { number: 1, title: 'Runbook', url: 'https://runbooks.example/1' },
         { number: 2, title: 'dashboard', url: 'https://dash.example/2' },
+      ],
+    },
+  };
+};
+/** The result of a call that opened a tool. */
+const opening = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
+  const entry = result(seq, made, text);
+  if (entry.kind !== 'tool_result') throw new Error('not a tool result');
+  return {
+    ...entry,
+    content: {
+      ...entry.content,
+      tools: [
+        {
+          name: 'search',
+          description: 'Searches the pages',
+          schema: '{"type":"object"}',
+        },
       ],
     },
   };
@@ -172,6 +191,19 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       ),
     },
     {
+      row: 'mark set: a cut result still ends with every tool it opened, whole',
+      previewChars: PREVIEW_CHARS,
+      entries: [
+        answer(1, [mcp, page]),
+        opening(2, mcp, long),
+        result(3, page, 'short'),
+      ],
+      expected: toolMessages(
+        'abcdefghij\nresult cut by 5 characters\n\nTool search\nSearches the pages\nArguments (JSON Schema): {"type":"object"}',
+        'short',
+      ),
+    },
+    {
       row: 'mark set: a stored result wrapper is not cut again',
       previewChars: PREVIEW_CHARS,
       entries: twoResults(wrapped, 'short'),
@@ -206,12 +238,17 @@ describe('with the overflow mark set, the compaction step shows tool results by 
   ])('$row', ({ previewChars, entries, expected }) => {
     const before = structuredClone(entries);
 
-    const messages = buildProviderMessages({
-      entries,
-      ...(previewChars === undefined
-        ? {}
-        : { toolResultPreviewChars: previewChars }),
-    });
+    const messages = withToolReferences(
+      buildProviderMessages({
+        entries,
+        startSeq: 0,
+        startTools: [],
+        ...(previewChars === undefined
+          ? {}
+          : { toolResultPreviewChars: previewChars }),
+      }),
+      false,
+    );
 
     expect(messages).toEqual(expected);
     // The history the user reads is not changed by the cut.
@@ -241,7 +278,11 @@ describe('the tail of a compaction with tailPreviewChars shows long tool results
       result(8, page, long),
     ];
 
-    const messages = buildProviderMessages({ entries });
+    const messages = buildProviderMessages({
+      entries,
+      startSeq: 0,
+      startTools: [],
+    });
 
     expect(messages).toEqual([
       {

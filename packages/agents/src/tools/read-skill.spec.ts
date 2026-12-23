@@ -5,6 +5,8 @@ import {
   type SkillContent,
   type SkillVersion,
 } from '@overture-os/contracts';
+import { z } from 'zod';
+
 import { type RecordHeader } from '../start/record-library';
 import { skillScriptToolName } from './script-tool-name';
 
@@ -141,7 +143,10 @@ function versionOf(preloaded: readonly SkillVersion[]): AgentVersion {
   };
 }
 
-function callerOf(preloaded: readonly SkillVersion[]): ToolCaller {
+function callerOf(
+  preloaded: readonly SkillVersion[],
+  own: Partial<ToolCaller> = {},
+): ToolCaller {
   return {
     agentId: id(800),
     ownerId: OWNER,
@@ -163,12 +168,21 @@ function callerOf(preloaded: readonly SkillVersion[]): ToolCaller {
     attendance: { kind: 'user' },
     listed: LISTED,
     preloadedSkills: preloaded,
+    loadedSkills: preloaded,
+    candidates: [],
+    connectable: [],
+    ordinaryTools: new Set(),
+    ...own,
   };
 }
 
 async function read(
   args: { name: string; part?: string },
-  options: { chip?: ChipRecord; preloaded?: readonly SkillVersion[] } = {},
+  options: {
+    chip?: ChipRecord;
+    preloaded?: readonly SkillVersion[];
+    caller?: Partial<ToolCaller>;
+  } = {},
 ): Promise<{ result: ToolRunResult; log: LogRecord[] }> {
   const log: LogRecord[] = [];
   const logger = createLogger({
@@ -187,11 +201,20 @@ async function read(
       answeredRecords: async () =>
         options.chip === undefined ? [] : [options.chip],
     },
+    codeRun: {
+      scriptTool: ({ description }, name) => ({
+        name,
+        description,
+        argsSchema: z.object({}),
+        mode: 'outside',
+        execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
+      }),
+    },
     logger,
   });
   const result = await tool.execute({
     args: ReadSkillArgsSchema.parse(args),
-    caller: callerOf(options.preloaded ?? []),
+    caller: callerOf(options.preloaded ?? [], options.caller),
     callId: 'call-1',
     signal: new AbortController().signal,
     logger,
@@ -298,5 +321,51 @@ describe('read_skill reads only a skill of the step list', () => {
     ).toEqual(found === undefined ? [] : [found]);
     // The texts of the skills never reach the log (Security Considerations).
     expect(JSON.stringify(log)).not.toMatch(/OWN|FOREIGN|OFF text|PLUGIN text/);
+  });
+});
+
+// Red if a script is in the list under another version than the one a call runs, a reading of a part leaves it out, or
+// one the request holds from its start is opened again.
+describe('read_skill opens the tools of the scripts of the skill', () => {
+  const SUM = skillScriptToolName(OWN.header.id, 'sum');
+  /** The version of the own skill the history read first: the step runs its scripts. */
+  const READ_BEFORE: SkillVersion = {
+    ...OWN.version,
+    id: id(301),
+    content: {
+      ...OWN.version.content,
+      scripts: OWN.version.content.scripts.map((script) => ({
+        ...script,
+        description: 'Adds the totals the old way',
+      })),
+    },
+  };
+
+  it.each<[string, string | undefined, Partial<ToolCaller>, string[]]>([
+    ['read whole', undefined, {}, [`${SUM}: Adds the totals`]],
+    ['read by a part', 'Totals', {}, [`${SUM}: Adds the totals`]],
+    [
+      'read again after an edit: the version the step runs',
+      undefined,
+      { loadedSkills: [READ_BEFORE] },
+      [`${SUM}: Adds the totals the old way`],
+    ],
+    [
+      'held by the start of the request',
+      undefined,
+      { ordinaryTools: new Set([SUM]) },
+      [],
+    ],
+  ])('%s', async (_, part, caller, expected) => {
+    const { result } = await read(
+      { name: 'Reconcile', ...(part === undefined ? {} : { part }) },
+      { caller },
+    );
+
+    expect(
+      (result.kind === 'done' ? (result.tools ?? []) : []).map(
+        ({ name, description }) => `${name}: ${description}`,
+      ),
+    ).toEqual(expected);
   });
 });

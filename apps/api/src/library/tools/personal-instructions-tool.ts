@@ -12,8 +12,8 @@ import { UsersService } from '../../identity/users/users.service';
 
 /** What the model reads of the tool (agent-guidance AC-04.7). */
 const DESCRIPTION = [
-  'Replace the personal instruction of the user you talk to: the text every agent working for them gets in its system prompt.',
-  'Its current text is in your system prompt after the line "Instructions from the user you work for:"; without that line it is empty.',
+  'Replace the personal instruction of the user you talk to: the text every agent working for them gets.',
+  'Its current text stands after the line "Instructions from the user you work for:", in the newest platform message that has it, or else in your system prompt; without that line, or when a newer platform message says it is no longer in effect, it is empty.',
   `Pass the whole new text (at most ${INSTRUCTIONS_MAX_LENGTH} characters), the lines to keep included: it replaces the old one. An empty text removes it.`,
   'The user sees the text on a card, may edit it, and it is saved only when they confirm.',
 ].join('\n');

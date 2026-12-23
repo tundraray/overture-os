@@ -2,59 +2,71 @@ import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
-import { createLoadToolsTool, loadedTools } from '../../tools/load-tools';
-import type { ToolDeclaration } from '../../tools/tool';
-import { procedureReadTool } from '../../tools/procedure-read-only';
+import { loadToolsTool } from '../../tools/load-tools';
+import { skillScriptTools } from '../../tools/skill-script-tools';
+import type { AgentTool } from '../../tools/tool';
 import {
   type ConnectableServer,
-  isMcp,
+  isDeferred,
   type SessionTool,
   sessionToolOf,
 } from '../../tools/tool-registry';
 import { agentOwner, type SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
-import { ownToolsOf, skillScriptToolsOf } from '../own-tools';
-import { skillScriptsOf, type StepSkills, stepSkills } from './skill-block';
+import { ownToolsOf } from '../own-tools';
+import { candidateTools } from './offered-tools';
+import { type StepSkills, stepSkills } from './skill-block';
 
 /**
  * The tools of an agent's step (tool-declaration.md, the turn's list): assembled at the step's start, never stored.
  */
 export interface TurnTools {
-  /** The agent's declaration with the catalogue lines read at the turn's start (`offeredDeclaration`): it selects the tools. */
-  readonly declaration: ToolDeclaration;
   /** The runtime tools, the agent's own tools and the external tools; a call runs only from these. */
   readonly tools: readonly SessionTool[];
-  /** The declared servers the owner may still connect: `connect_server` lists them (personal-token KD-2). */
+  /** The declared servers the owner may still connect. */
   readonly connectable: readonly ConnectableServer[];
 }
 
 /**
- * Assembles the tools of a step at its start: the owner's list (`listVisible`) and the declaration from it,
- * then the three groups the declaration selects — the runtime tools bound to the agent's launch context
- * (`runtimeToolsOf`), its own tools (`ownToolsOf`) and the external tools the registry gives by the owner's rights
- * (`toolsFor`). The log names every tool and counts each group; never an argument or a secret.
+ * Assembles the tools of a step at its start: the three groups the agent's declaration selects — the runtime tools
+ * bound to its launch context (`runtimeToolsOf`), its own tools (`ownToolsOf`) and the external tools the registry
+ * gives by the owner's rights (`toolsFor`) — then `load_tools` for an agent that declares something to load (servers,
+ * deferred tools or skills) and `connect_server` for one that declares servers, whatever the owner may use of them now.
+ * The log names every tool and counts each group; never an argument or a secret.
  */
 export async function assembleTurnTools(
   agent: Pick<
     BaseAgent,
-    | 'library'
     | 'registry'
     | 'runtimeTools'
     | 'ownTools'
     | 'kindOwnTools'
     | 'caller'
-    | 'offeredDeclaration'
+    | 'declaration'
+    | 'definition'
   >,
   ctx: StepContext,
 ): Promise<TurnTools> {
   const startedAt = Date.now();
-  const listed = await agent.library.listVisible(agentOwner(ctx));
-  const declaration = await agent.offeredDeclaration(ctx, listed);
-  const { caller } = agent;
+  const { caller, declaration } = agent;
   const runtime = runtimeToolsOf(agent.runtimeTools, declaration, caller);
   const own = ownToolsOf(agent.ownTools, agent.kindOwnTools, declaration);
   const external = await agent.registry.toolsFor(agentOwner(ctx), declaration);
-  const tools = [...runtime, ...own, ...external.tools];
+  const declaresServers = declaration.servers.length > 0;
+  const loads =
+    declaresServers ||
+    agent.definition.skills.length > 0 ||
+    external.tools.some(isDeferred);
+  const reaching: AgentTool[] = [
+    ...(loads ? [loadToolsTool] : []),
+    ...(declaresServers ? [agent.ownTools.connectServer] : []),
+  ];
+  const tools = [
+    ...runtime,
+    ...own,
+    ...external.tools,
+    ...reaching.map((tool) => sessionToolOf(tool, 'own', declaration)),
+  ];
   ctx.logger.info('turn tools assembled', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -64,59 +76,55 @@ export async function assembleTurnTools(
     depth: caller.depth,
     versionId: caller.run.version.id,
     runName: caller.run.name,
-    listed: listed.length,
     runtime: runtime.length,
-    own: own.length,
+    own: own.length + reaching.length,
     external: external.tools.length,
     tools: tools.map((tool) => tool.name),
     connectable: external.connectable.map(({ server }) => server),
     durationMs: Date.now() - startedAt,
   });
-  return { declaration, tools, connectable: external.connectable };
+  return { tools, connectable: external.connectable };
 }
 
-/** The tools of one step, the owner's list they were described from and the skills the step loaded. */
+/** The tools of one step, the owner's list and the skills the step loaded. */
 export interface StepTools {
   /**
-   * What the task's owner may use, read for this step (`listVisible`): records are data, so one created or edited
-   * earlier in the turn is here. `read_skill` and a start by name pick their record from it (plugins
-   * design-skills.md, KD-2).
+   * What the task's owner may use, read once for this step (`listVisible`): records are data, so one created or edited
+   * earlier in the turn is here. `read_skill` and a start by name pick their record from it.
    */
   readonly listed: readonly RecordHeader[];
   /**
-   * The step's tools a call runs from (deferred-tools KD-3): the turn's list, described from `listed`, the tools of
-   * the loaded skills' scripts and `load_tools` — every allowed deferred tool, loaded or not.
+   * The step's tools a call runs from: the turn's list and the tools of the loaded skills' scripts — every allowed
+   * deferred tool, loaded or not.
    */
   readonly tools: readonly SessionTool[];
   /**
-   * What the model is shown, before the offer rules (`offeredTools`): `tools` without the deferred tools, then the
-   * loaded deferred tools in the order of first loading.
+   * Those of `tools` this agent may ever call (`candidateTools`): the start of a request is built from them, the lists
+   * of tools to load name them, and `load_tools` finds a name among them.
    */
-  readonly offered: readonly SessionTool[];
+  readonly candidates: readonly SessionTool[];
+  /**
+   * The candidates the agent has for itself: neither deferred nor a script of a skill it read. A new start holds them
+   * without loading.
+   */
+  readonly ordinary: readonly SessionTool[];
   readonly skills: StepSkills;
 }
 
 /**
- * The tools of one step: the owner's list read now, the turn's tools described from it — whom the agent may start,
- * the skill catalogue (`offeredDeclaration`) — and the scripts of the skills the step has loaded: the preloaded ones
- * and those a `read_skill` of the history read, so a skill read in this turn gives its scripts from the next step on
- * (plugins design-skills.md, KD-5). Which tools there are stays the turn's: a description changes, the set does not.
- * With a deferred tool on the step — an MCP tool or a tool registered `deferred` — `load_tools` carries their
- * catalogue, and the model is shown only the deferred tools a `load_tools` of the history loaded; a call still runs from every tool of the step. With a
- * server the owner may connect, `connect_server` lists them next to `load_tools` (personal-token KD-2).
+ * The tools of one step: the owner's list read now, the turn's tools and the scripts of the skills the step has
+ * loaded: the preloaded ones and those a `read_skill` of the history read, so a skill read in this turn gives its
+ * scripts from the next step on. The candidates are chosen here, once. A call runs from every tool of the step, whatever
+ * list the request carries: that one is `requestTools`, and rights never change it.
  */
 export async function stepToolsOf(
-  agent: Pick<
-    BaseAgent,
-    'library' | 'ownTools' | 'definition' | 'offeredDeclaration' | 'caller'
-  >,
+  agent: Pick<BaseAgent, 'library' | 'ownTools' | 'definition' | 'caller'>,
   ctx: StepContext,
-  turn: TurnTools,
+  turn: Pick<TurnTools, 'tools'>,
   view: SessionHistory,
 ): Promise<StepTools> {
   const startedAt = Date.now();
   const listed = await agent.library.listVisible(agentOwner(ctx));
-  const declaration = await agent.offeredDeclaration(ctx, listed);
   const skills = await stepSkills(
     agent,
     agent.definition.skills,
@@ -124,66 +132,41 @@ export async function stepToolsOf(
     listed,
     agentOwner(ctx),
   );
-  const turnTools = turn.tools.map((tool) =>
-    isMcp(tool) ? tool : sessionToolOf(tool.tool, tool.kind, declaration),
+  const { codeRun } = agent.ownTools;
+  const tools = [...turn.tools, ...skillScriptTools(codeRun, skills.loaded)];
+  const candidates = candidateTools(tools, agent.caller);
+  const preloaded = new Set(skills.preloaded.map(({ id }) => id));
+  const readScripts = new Set(
+    skillScriptTools(
+      codeRun,
+      skills.loaded.filter(({ id }) => !preloaded.has(id)),
+    ).map((tool) => tool.name),
   );
-  const deferredTools = turnTools
-    .filter(isDeferred)
-    .filter((tool) => procedureReadTool(tool, agent.caller) !== null);
-  const loadTools =
-    deferredTools.length === 0
-      ? []
-      : [sessionToolOf(createLoadToolsTool(deferredTools), 'own', declaration)];
-  const [firstConnectable, ...otherConnectable] = turn.connectable;
-  const connectTools =
-    firstConnectable === undefined
-      ? []
-      : [
-          sessionToolOf(
-            agent.ownTools.connectServer([
-              firstConnectable,
-              ...otherConnectable,
-            ]),
-            'own',
-            declaration,
-          ),
-        ];
-  const scriptTools = skillScriptToolsOf(
-    agent.ownTools,
-    skillScriptsOf(ctx, skills.loaded),
-    declaration,
-  );
-  // The history the model sees, the fork's prefix included (KD-4).
-  const loaded = loadedTools(
-    [...(view.forkPrefix?.entries ?? []), ...view.entries],
-    deferredTools,
-  );
+  const candidateNames = new Set(candidates.map((tool) => tool.name));
   ctx.logger.info('step list read', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
     ownerId: ctx.ownerId,
     stepNo: ctx.stepNo,
     listed: listed.length,
-    loadedSkills: skills.loaded.length,
-    catalogueLines: deferredTools.length,
-    loadedTools: loaded.map((tool) => tool.name),
+    loadedSkills: skills.loaded.map((skill) => ({
+      skillId: skill.recordId,
+      versionId: skill.id,
+      scripts: skill.content.scripts.length,
+    })),
+    candidates: candidates.length,
+    neverCalled: tools
+      .map((tool) => tool.name)
+      .filter((name) => !candidateNames.has(name)),
     durationMs: Date.now() - startedAt,
   });
   return {
     listed,
     skills,
-    tools: [...turnTools, ...loadTools, ...connectTools, ...scriptTools],
-    offered: [
-      ...turnTools.filter((tool) => !isDeferred(tool)),
-      ...loadTools,
-      ...connectTools,
-      ...scriptTools,
-      ...loaded,
-    ],
+    tools,
+    candidates,
+    ordinary: candidates.filter(
+      (tool) => !isDeferred(tool) && !readScripts.has(tool.name),
+    ),
   };
-}
-
-/** A tool the model is shown only by its catalogue line until a `load_tools` call loads it. */
-function isDeferred(tool: SessionTool): boolean {
-  return isMcp(tool) || tool.tool.deferred === true;
 }

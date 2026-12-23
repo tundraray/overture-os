@@ -7,7 +7,8 @@ import {
 } from '../../model/provider-messages';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
-import type { HistoryEntry } from '../../session/history-entries';
+import type { HistoryEntry, RequestStart } from '../../session/history-entries';
+import { startText } from './request-start';
 
 /** The compaction threshold, in tenths of the model's context window (context-window KD-3): 90%. */
 const THRESHOLD_TENTHS_OF_WINDOW = 9;
@@ -32,8 +33,8 @@ export function compactionThreshold(window: number | null): number {
 /** What the step's choice reads of the history the model sees (context-compaction KD-1, KD-7). */
 export interface HistoryFacts {
   /**
-   * A compaction entry with only events after it: nothing the model reads came after the summary (no answer, no
-   * delivered message, no child report, no notice), so a second compaction would free no room.
+   * A compaction entry with only events and platform messages after it: no work came after the summary (no answer,
+   * no delivered message, no child report, no notice), so a second compaction would free no room.
    */
   readonly nothingNewSinceCompaction: boolean;
   /** A `compaction_failed` event after the last model answer; a manual one does not count (KD-9). */
@@ -64,7 +65,10 @@ export function historyFacts(entries: readonly HistoryEntry[]): HistoryFacts {
       lastCompaction >= 0 &&
       entries
         .slice(lastCompaction + 1)
-        .every((entry) => entry.kind === 'event'),
+        .every(
+          (entry) =>
+            entry.kind === 'event' || entry.kind === 'platform_message',
+        ),
     failedSinceAnswer: entries.slice(lastAnswer + 1).some(isCompactionFailure),
     failuresSinceCompaction: entries
       .slice(lastCompaction + 1)
@@ -103,24 +107,34 @@ function shownEntry(
   };
 }
 
+/** The UTF-8 bytes of the start: its text and the tools no result of the history describes. */
+function startBytes(start: RequestStart): number {
+  return start.tools
+    .filter(({ loaded }) => !loaded)
+    .reduce(
+      (sum, { name, description, schema }) =>
+        sum + utf8Bytes(name + description + schema),
+      utf8Bytes(startText(start)),
+    );
+}
+
 /**
  * The tokens of the request the step is about to send, with the room for its answer (context-compaction KD-2):
  * the provider's count of the last call plus the UTF-8 bytes of every entry from that call's answer on — the
  * step's own entries included — or, with no count (a new session, after a compaction), the bytes of every entry
- * the model reads, the tail's tool results by the preview the call shows them by (KD-5); the state message the call
- * ends with is counted always (KD-6). The system text and the tool descriptions of an uncounted request are covered
- * by the 10% between the threshold and the window.
+ * the model reads, the tail's tool results by the preview the call shows them by (KD-5), and of the start of the
+ * request: its text and its ordinary tools. A loaded tool is counted once, in the result that opened it.
  */
 export function requestEstimate(input: {
   readonly lastInputTokens: number | null;
   /** The entries the model reads, in order: the fork prefix, the own history, the step's own entries. */
   readonly entries: readonly NewHistoryEntry[];
-  /** The state message the call ends with (KD-6), `null` without one: new on every call, so always counted. */
-  readonly stateMessage: string | null;
+  /** The start the call goes with; the provider's count holds it already. */
+  readonly start: RequestStart;
   /** The answer limit the call goes with (KD-3). */
   readonly outputRoom: number;
 }): number {
-  const { lastInputTokens, stateMessage, outputRoom } = input;
+  const { lastInputTokens, start, outputRoom } = input;
   const entries = withoutProcedureOperations(input.entries);
   const since =
     lastInputTokens === null
@@ -134,7 +148,7 @@ export function requestEstimate(input: {
     .slice(since)
     .reduce(
       (sum, entry) => sum + entryBytes(shownEntry(entry, previewChars)),
-      utf8Bytes(stateMessage ?? ''),
+      lastInputTokens === null ? startBytes(start) : 0,
     );
   return (lastInputTokens ?? 0) + tokensOfBytes(bytes) + outputRoom;
 }
@@ -144,7 +158,7 @@ export type StepWork = 'model' | 'compaction' | 'overflow';
 
 /**
  * The work of a step with no open call (context-compaction KD-1, «Как шаг выбирает работу»), by four questions in
- * order: a compaction with nothing new after it but events and still no room (the request at the threshold, or an
+ * order: a compaction with nothing new after it but events and platform messages and still no room (the request at the threshold, or an
  * overflow after it) fails — entries added since (an answer, a delivered message, a child report, a notice) compact
  * again; an overflow mark compacts (a compaction clears the mark, so a set one is an overflow after the last
  * compaction); a request below the threshold calls the model; a failed compaction since the last answer leaves
@@ -164,6 +178,27 @@ export function stepWork(
   if (!atThreshold) return 'model';
   if (input.failedSinceAnswer) return 'model';
   return 'compaction';
+}
+
+/** The request a compaction asks its summary by. */
+export type SummaryRequest = 'ordinary' | 'separate';
+
+/**
+ * The request the summary is asked by. `ordinary` — the model step's own, with the request for a summary at its end,
+ * so the provider reads the history from its cache. `separate` — a shorter one, for a request that overflowed or that
+ * the window has no room for; a model without a window has no such limit.
+ */
+export function summaryRequestOf(input: {
+  /** The estimate of the step's request, the answer room included. */
+  readonly estimate: number;
+  /** The tokens of the request for a summary. */
+  readonly askTokens: number;
+  readonly window: number | null;
+  readonly overflowed: boolean;
+}): SummaryRequest {
+  const { estimate, askTokens, window, overflowed } = input;
+  const fits = window === null || estimate + askTokens <= window;
+  return !overflowed && fits ? 'ordinary' : 'separate';
 }
 
 /**

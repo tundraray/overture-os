@@ -25,7 +25,10 @@ import {
   toOutcome,
 } from '../mcp/mcp-outcome';
 import type { StoredToolResult } from '@overture-os/db';
-import type { SkillRead } from '../session/history-entries';
+import type {
+  AgentToolDefinition,
+  SkillRead,
+} from '../session/history-entries';
 import type { BackgroundExecution } from './tool';
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
 import { cutText, maskValue, resultForModel } from './results/large-result';
@@ -56,8 +59,10 @@ export type ToolExecution =
       readonly childAgentId?: string;
       /** The call's script goes on in its own task: closing the call leaves the run and its audit rows alone. */
       readonly background?: true;
-      /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
+      /** The skill and the version a successful `read_skill` call read. */
       readonly skill?: SkillRead;
+      /** The tools a `load_tools` or `read_skill` call opened. */
+      readonly tools?: readonly AgentToolDefinition[];
       /** The file a `save_file` call saved (conversation-files DC-10). */
       readonly file?: FileSummary;
       /** The app a `create_app` or `edit_app` call saved. */

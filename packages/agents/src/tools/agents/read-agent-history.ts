@@ -18,7 +18,7 @@ function header(entry: HistoryEntry, details: readonly string[] = []): string {
 
 /**
  * The lines of one entry (descendant-history KD-4, the page table); `null` for a call record the feed does not show
- * either: a confirmation, a decision and a send mark.
+ * either: a confirmation, a decision and a send mark — and for a platform message, which only its own agent reads.
  */
 function entryLines(entry: HistoryEntry): string[] | null {
   switch (entry.kind) {
@@ -116,6 +116,7 @@ function entryLines(entry: HistoryEntry): string[] | null {
     case 'tool_confirmation':
     case 'tool_decision':
     case 'tool_sent':
+    case 'platform_message':
       return null;
   }
 }

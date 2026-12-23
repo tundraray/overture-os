@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { RUN_CODE_TOOL } from '@overture-os/contracts';
 
 import { checkCall } from './call-check';
-import { procedureReadTool } from './procedure-read-only';
+import {
+  PROCEDURE_READ_ONLY_TEXT,
+  procedureReadTool,
+} from './procedure-read-only';
 import type { ToolCaller } from './tool';
 import type { SessionTool } from './tool-registry';
 
@@ -41,7 +44,7 @@ function own(
   };
 }
 
-// AC-04: the same check rules direct calls and MCP calls from code.
+// The same check rules direct calls and MCP calls from code.
 describe('procedure read-only scope', () => {
   it.each([
     ['read MCP', mcp(true), true],
@@ -57,7 +60,12 @@ describe('procedure read-only scope', () => {
       { callId: 'call', toolName: tool.name, args: {} },
       { sessionTools: [tool], caller },
     );
-    expect(check.kind).toBe(allowed ? 'allowed' : 'refused');
+    // The refusal is the operation's own, not that of an unknown tool.
+    expect(check).toMatchObject(
+      allowed
+        ? { kind: 'allowed' }
+        : { kind: 'refused', text: PROCEDURE_READ_ONLY_TEXT },
+    );
     expect(procedureReadTool(tool, normal)).toBe(tool);
   });
 

@@ -16,6 +16,7 @@ import {
   OwnerDisabledError,
 } from '../access-gate';
 import { modelDeniedEntry } from '../model/model-client';
+import { unescapeData } from '../model/provider-messages';
 import type { AgentsProviders } from '../model/providers/provider-registry';
 import {
   type RecordLibrary,
@@ -170,8 +171,11 @@ export async function resolveNamedStart(
   request: NamedStartRequest,
   deps: StartDeps,
 ): Promise<NamedStartResolution> {
-  const { ownerId, name, kind, callerModel, listed } = request;
-  const header = chosenHeader(request) ?? nameWinner(listed, kind, name);
+  const { ownerId, kind, callerModel, listed } = request;
+  // The model copies the name out of a data envelope, where it stands escaped.
+  const name = unescapeData(request.name);
+  const header =
+    chosenHeader({ ...request, name }) ?? nameWinner(listed, kind, name);
   if (header === null && nameWinner(listed, otherKind(kind), name) !== null)
     return { kind: 'other_kind', found: otherKind(kind) };
   const record =

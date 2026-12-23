@@ -71,7 +71,12 @@ const GENERATED_TITLE = 'Conversation title';
 /** The window of a history read (`HISTORY_PAGE_SIZE`, KD-5), as a literal: the contract of the route. */
 const WINDOW = 100;
 /** The kinds a feed never shows (design Terms: shown entry). */
-const SERVICE_KINDS = ['tool_confirmation', 'tool_decision', 'tool_sent'];
+const SERVICE_KINDS = [
+  'tool_confirmation',
+  'tool_decision',
+  'tool_sent',
+  'platform_message',
+];
 
 /** A `start_agent` call of a scripted answer for the built-in general agent. */
 function startHelper(description: string, prompt: string) {

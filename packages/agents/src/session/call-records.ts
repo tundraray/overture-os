@@ -21,6 +21,7 @@ import { BackgroundRuns } from '../tools/run-code/background-runs';
 import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
 import { type CallState, isDelegated, openCalls } from './call-state';
 import type {
+  AgentToolDefinition,
   AnswerCall,
   HistoryContent,
   HistoryEntry,
@@ -52,6 +53,8 @@ export interface CallEnding {
   readonly childTaskId?: string;
   /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
   readonly skill?: SkillRead;
+  /** The tools a `load_tools` or `read_skill` call opened. */
+  readonly tools?: readonly AgentToolDefinition[];
   /** The file a `save_file` call saved (conversation-files DC-10). */
   readonly file?: FileSummary;
   /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5). */
@@ -141,6 +144,7 @@ function resultEntry(
         ? {}
         : { childTaskId: ending.childTaskId }),
       ...(ending.skill === undefined ? {} : { skill: ending.skill }),
+      ...(ending.tools === undefined ? {} : { tools: [...ending.tools] }),
       file: ending.file ?? null,
       ...(ending.resourceUri === undefined
         ? {}

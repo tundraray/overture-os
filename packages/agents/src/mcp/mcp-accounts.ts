@@ -449,9 +449,10 @@ export class McpAccounts {
   }
 
   /**
-   * The content of a connection card for the server (AC-42.6, DC-1): an enabled `oauth` or `token` server with at
-   * least one tool the gate allows the user; `undefined` otherwise. The account is not read: a server connected
-   * after the step's list was built gets its card, and the answer replaces the token.
+   * The content of a connection card for the server: an enabled `oauth` or `token` server with at least one tool the
+   * gate allows the user; `undefined` otherwise. Whether the user is connected already is not read here: the caller asks
+   * only for a server of the step's list of those to connect, or for the server that has just refused a call for want of
+   * an account.
    */
   async connectCard(
     ownerId: string,

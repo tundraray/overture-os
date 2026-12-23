@@ -72,6 +72,7 @@ CREATE TABLE "app"."conversations" (
 	"interrupted" boolean DEFAULT false NOT NULL,
 	"closed" boolean DEFAULT false NOT NULL,
 	"last_input_tokens" integer,
+	"request_start" jsonb,
 	"overflowed" boolean DEFAULT false NOT NULL,
 	"last_task_number" integer DEFAULT 0 NOT NULL,
 	"granted_tools" jsonb DEFAULT '[]'::jsonb NOT NULL,
@@ -99,7 +100,7 @@ CREATE TABLE "app"."messages" (
 	"call_id" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "messages_conversation_id_seq_pk" PRIMARY KEY("conversation_id","seq"),
-	CONSTRAINT "messages_kind_check" CHECK ("app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction')),
+	CONSTRAINT "messages_kind_check" CHECK ("app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction', 'platform_message')),
 	CONSTRAINT "messages_call_id_check" CHECK (("app"."messages"."call_id" is not null) = ("app"."messages"."kind" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result')))
 );
 --> statement-breakpoint

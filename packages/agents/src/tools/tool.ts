@@ -14,10 +14,13 @@ import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 import type { z } from 'zod';
 
-import type { SkillRead } from '../session/history-entries';
+import type {
+  AgentToolDefinition,
+  SkillRead,
+} from '../session/history-entries';
 import type { RunStart } from '../start/run-definition';
 import type { ScriptTaskInput } from '../session/task-tree';
-import type { SessionTool } from './tool-registry';
+import type { ConnectableServer, SessionTool } from './tool-registry';
 
 /**
  * What an agent declares of its tools — plain data its class makes from its definition. It selects the agent's
@@ -31,18 +34,8 @@ export interface ToolDeclaration {
   readonly tools: readonly string[];
   /** The agent is a conversation's root: it also gets the tools marked `rootOnly`. */
   readonly root: boolean;
-  /**
-   * Lines of whom the agent may start or call — the agents of `start_agent`, the subagents of `task` — for the
-   * description of the tool that does it; `null` — not listed, the tool keeps its own description.
-   */
-  readonly startable: readonly string[] | null;
-  /** Lines of the deep agents the agent may start, for the description of the tool that does it; `null` — not listed. */
-  readonly deepAgents: readonly string[] | null;
-  /**
-   * The skill catalogue (plugins design-skills.md, KD-3): lines of the skills of the owner's list the model may
-   * pick itself, for the description of `read_skill`; filled by `offeredDeclaration`, empty otherwise.
-   */
-  readonly skills: readonly string[];
+  /** Lines of the subagents the agent's version lets it call, for the description of `task`; empty without a team. */
+  readonly startable: readonly string[];
   /** The agent may give the same work for a list of items. */
   readonly listDelegation: boolean;
   /**
@@ -53,9 +46,9 @@ export interface ToolDeclaration {
 }
 
 /**
- * Who answers a card of the caller's run (chat-scheduling KD-3, KD-4; personal-token KD-3): the user in his own
- * turn; a schedule's run at the schedule's access level; nobody in a training tree or a nightly review. The tool
- * offer and the tools step read only this.
+ * Who answers a card of the caller's run: the user in his own turn; a schedule's run at the schedule's access level;
+ * nobody in a training tree or a nightly review. The candidates, the section of the schedule's mode and the tools step
+ * read only this.
  */
 export type Attendance =
   | { readonly kind: 'user' }
@@ -129,9 +122,8 @@ export interface ToolCaller {
    */
   readonly attendance: Attendance;
   /**
-   * The step's list (the owner's `listVisible`, read on every step by `stepToolsOf`; the turn's tool list from
-   * `assembleTurnTools` does not hold it): `read_skill` and a start by name pick their record from it (plugins
-   * design-skills.md, KD-2). Empty in the agent's own caller, which no step has read.
+   * The step's list (the owner's `listVisible`, read once on every step by `stepToolsOf`): `read_skill` and a start by
+   * name pick their record from it. Empty in the agent's own caller, which no step has read.
    */
   readonly listed: readonly RecordHeader[];
   /**
@@ -139,6 +131,20 @@ export interface ToolCaller {
    * skill reads its pinned version. Empty in the agent's own caller.
    */
   readonly preloadedSkills: readonly SkillVersion[];
+  /** The skills whose scripts the step has: the preloaded ones and those already read. Empty in the agent's own caller. */
+  readonly loadedSkills: readonly SkillVersion[];
+  /** The step's tools the caller may ever call: `load_tools` finds names among them. Empty in the agent's own caller. */
+  readonly candidates: readonly SessionTool[];
+  /**
+   * The servers the state lists as those the owner may connect: `connect_server` asks for no other. Empty in the
+   * agent's own caller.
+   */
+  readonly connectable: readonly ConnectableServer[];
+  /**
+   * The names of the tools the start of the request holds for the agent itself: no call opens them. Empty in the
+   * agent's own caller.
+   */
+  readonly ordinaryTools: ReadonlySet<string>;
 }
 
 /** What a tool's execution ends with; a refusal does not reach any external system. */
@@ -160,8 +166,10 @@ export type ToolRunResult =
       readonly fullResult?: { readonly value: unknown };
       /** The child a `start_agent`-like call started. */
       readonly childAgentId?: string;
-      /** The skill and the version a successful `read_skill` call read, kept in its result (KD-5). */
+      /** The skill and the version a successful `read_skill` call read, kept in its result. */
       readonly skill?: SkillRead;
+      /** The tools a `load_tools` or `read_skill` call opened, kept in its result; absent when it opened none. */
+      readonly tools?: readonly AgentToolDefinition[];
       /** The file a `save_file` call saved, kept in its result (conversation-files DC-10). */
       readonly file?: FileSummary;
       /** The app a `create_app` or `edit_app` call saved, kept in its result. */
@@ -236,10 +244,10 @@ export interface ToolConfirmation<Args> {
   /** Whether this call needs the decision; without it every call does (code-execution KD-4). */
   required?(args: Args): boolean;
   /**
-   * How a tool with `required` reads for the model where no call that needs the card can be made — a schedule's run
-   * that refuses the card, plan mode (`toolOffer`): the description and the schema of the calls that still run.
-   * Declared only by a tool whose calls without the card only read; a tool without it waits for its card, or for the
-   * approved order of steps, on every call (tracker-chat design-extras.md KD-2).
+   * How a tool with `required` reads for an agent that can never make a call that needs the card, a read-only
+   * procedure operation: the description and the schema of the calls that still run. Declared only by a tool whose
+   * calls without the card only read, so they run in plan mode too; a tool without it waits there for the approved
+   * order of steps on every call.
    */
   readonly withoutCard?: ToolDescription<Args>;
   /** What the user is shown; JSON. `tools` are the step's tools (code-execution KD-10). */
@@ -273,25 +281,25 @@ interface AgentToolBase<Args> {
   readonly argsSchema: z.ZodType<Args>;
   readonly confirmation?: ToolConfirmation<Args>;
   /**
-   * The description and the schema of a tool that depend on the agent — whom it may start, which fields its
-   * flags allow — built from its declaration; without it the tool reads the same for every agent.
+   * The description and the schema of a tool that depend on the agent's version — its subagents, which fields its
+   * flags allow — built from its declaration; without it the tool reads the same for every agent. What changes with the
+   * owner's rights or library is never here: the model is told of it by a section of the state.
    */
   describe?(declaration: ToolDeclaration): ToolDescription<Args>;
   /** A conversation's root gets the tool without naming it, and nobody else does (KD-6, Invariant 4). */
   readonly rootOnly?: boolean;
   /**
-   * The model sees the tool only as a line of the `load_tools` catalogue, as an MCP tool, until a `load_tools` call
+   * The model sees the tool only as a line of the list of tools it may load, as an MCP tool, until a `load_tools` call
    * loads it: its description and schema stay out of the requests that do not need it.
    */
   readonly deferred?: boolean;
   /**
-   * Only the user's own turn calls the tool (chat-scheduling KD-4): a schedule's run is not offered it
-   * (`toolOffer`), and a call it makes anyway is refused `unattended` by the tools step before the tool runs.
+   * Only the user's own turn calls the tool: a call of a schedule's run is refused `unattended` by the tools step
+   * before the tool runs.
    */
   readonly attendedOnly?: boolean;
   /**
-   * The tool only reads (turn-context KD-4), as an MCP tool's `readOnly`: a root in plan mode is offered and runs
-   * it. Without the mark the tool changes something and waits for the approved order of steps.
+   * The tool only reads, as an MCP tool's `readOnly`: a root in plan mode runs it. Without the mark the tool changes something and waits for the approved order of steps.
    */
   readonly readOnly?: boolean;
   /**

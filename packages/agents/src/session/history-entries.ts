@@ -37,6 +37,20 @@ const ReasoningPartSchema = z.object({
 });
 
 /**
+ * The place of one part in a model answer, without its content: that is the next one of `reasoning`, the next `length`
+ * characters of `text`, or the next one of `toolCalls`.
+ */
+const AnswerPartSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('reasoning') }),
+  z.object({
+    kind: z.literal('text'),
+    length: z.number().int().positive(),
+  }),
+  z.object({ kind: z.literal('tool_call') }),
+]);
+export type AnswerPart = z.infer<typeof AnswerPartSchema>;
+
+/**
  * The permission a call went by without a card, or with the third answer of one (improvements design-server.md,
  * Data Model): a schedule's, with its id, or the conversation's.
  */
@@ -72,6 +86,49 @@ const ProcedureValueSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('invalid'), reason: z.string().min(1) }),
 ]);
 export type ProcedureValue = z.infer<typeof ProcedureValueSchema>;
+
+/** One part of the state the model is told, under its constant key: a task list, an instruction, a skill. */
+const StateSectionSchema = z.object({
+  key: z.string().min(1),
+  text: z.string().min(1),
+});
+export type StateSection = z.infer<typeof StateSectionSchema>;
+
+/**
+ * One tool as the model sees it, the same form in the start of a request, in the result that opened the tool and in
+ * the request itself. The schema of the arguments is JSON Schema as JSON text: a text keeps the order of its keys
+ * wherever it is stored.
+ */
+const AgentToolDefinitionSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  schema: z.string().min(1),
+});
+export type AgentToolDefinition = Readonly<
+  z.infer<typeof AgentToolDefinitionSchema>
+>;
+
+/** A tool of the list a request goes with. */
+const RequestToolSchema = AgentToolDefinitionSchema.extend({
+  /** A tool result of the history opened it; `false` — the list holds it for the agent itself. */
+  loaded: z.boolean(),
+});
+export type RequestTool = Readonly<z.infer<typeof RequestToolSchema>>;
+
+/**
+ * The start every request of a conversation repeats word for word (`conversations.request_start`): the tools in the
+ * order they are sent, the constant prompt, then the sections in order.
+ */
+export const RequestStartSchema = z.object({
+  tools: z.array(RequestToolSchema),
+  prompt: z.string(),
+  sections: z.array(StateSectionSchema),
+  /** The zone the send times of messages are shown in from the start of the request. */
+  timeZone: z.string().min(1),
+  /** `seq` of the last history entry when the start was built; 0 without one. */
+  seq: z.number().int().nonnegative(),
+});
+export type RequestStart = z.infer<typeof RequestStartSchema>;
 
 /**
  * The content of a history entry by its kind (design-agents.md, Contract «HistoryEntry»): the `content`
@@ -131,7 +188,8 @@ export const HistoryContentSchemas = {
   }),
   /**
    * A model answer: its text, the calls it requested, in order, and its reasoning parts — absent when the answer
-   * had none (turn-context KD-3).
+   * had none (turn-context KD-3). `parts` is there only when the model did not write them in the usual order:
+   * reasoning, text, calls.
    */
   model_answer: z.object({
     /** The model call that wrote the answer: the id its streamed parts carried. */
@@ -139,6 +197,7 @@ export const HistoryContentSchemas = {
     text: z.string(),
     toolCalls: z.array(AnswerCallSchema),
     reasoning: z.array(ReasoningPartSchema).optional(),
+    parts: z.array(AnswerPartSchema).optional(),
     /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
     firstTokenAt: z.iso.datetime().nullable(),
   }),
@@ -202,10 +261,15 @@ export const HistoryContentSchemas = {
      */
     childTaskId: z.string().optional(),
     /**
-     * The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5): the scripts
-     * of the skill are offered by it, never by its name again; absent for other calls. Not shown to the web.
+     * The skill and the version a successful `read_skill` call read: a call runs the scripts of the skill by it,
+     * never by its name again; absent for other calls. Not shown to the web.
      */
     skill: SkillReadSchema.optional(),
+    /**
+     * The tools a successful `load_tools` or `read_skill` call opened, as they were described then; absent when it
+     * opened none. The tools the start of the request holds for the agent itself are not among them. Not shown to the web.
+     */
+    tools: z.array(AgentToolDefinitionSchema).min(1).optional(),
     /** The file a `save_file` call saved (conversation-files KD-2, DC-10); `null` for every other call. */
     file: FileSummarySchema.nullable(),
     /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
@@ -237,6 +301,22 @@ export const HistoryContentSchemas = {
     throughSeq: z.number().int().nonnegative(),
     /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim (context-compaction KD-5). */
     tailPreviewChars: z.number().int().min(1).nullable(),
+  }),
+  /**
+   * What changed in the state after the request start, for the model only: it holds the owner's instruction and
+   * memory, so no person and no other agent reads it.
+   */
+  platform_message: z.object({
+    sections: z
+      .array(
+        StateSectionSchema.extend({
+          /** The section exists no more; `text` says so. */
+          gone: z.boolean(),
+        }),
+      )
+      .min(1),
+    /** The zone the send times are shown in from here on; `null` when the message does not tell about the zone. */
+    timeZone: z.string().min(1).nullable(),
   }),
 } as const satisfies Record<HistoryEntryKind, z.ZodType>;
 

@@ -110,6 +110,12 @@ export const conversations = app.table(
     /** Input tokens of the last model call; drives compaction. */
     lastInputTokens: integer('last_input_tokens'),
     /**
+     * The start every request of the conversation repeats word for word: the constant prompt, the texts of the state
+     * sections, the time zone and the last history entry it was built on; null until it is built and after a
+     * compaction. It holds the owner's instruction and memory, so ordinary reads of a conversation do not select it.
+     */
+    requestStart: externalJsonb('request_start'),
+    /**
      * The last provider overflow has not ended in a model answer yet (runtime-fixes design-steps.md, KD-5):
      * the compaction shows tool results by their start, and another overflow fails the agent.
      */

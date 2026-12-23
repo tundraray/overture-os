@@ -16,6 +16,7 @@
 
 import { toolResults } from '@overture-os/db';
 import {
+  conversationMessages,
   createLatch,
   createLibraryDouble,
   createScriptedModel,
@@ -211,7 +212,9 @@ describe('deep-agents / task - a deep agent gives work to its subagents with tas
         await waitForTaskStatus(harness, deepAgentId, ownerId, 'completed');
 
         // Then: one wake for both calls - the second model call holds both results; the failed one is an error with its reason
-        const woken = deepAgent.calls[1]?.messages.at(-1);
+        const woken = conversationMessages(
+          deepAgent.calls[1]?.messages ?? [],
+        ).at(-1);
         expect(
           woken?.role === 'tool'
             ? woken.results.map((result) => result.toolName)

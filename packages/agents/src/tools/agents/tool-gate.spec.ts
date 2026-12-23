@@ -102,6 +102,10 @@ const CALLER: ToolCaller = {
   attendance: { kind: 'user' },
   listed: [],
   preloadedSkills: [],
+  loadedSkills: [],
+  candidates: [],
+  connectable: [],
+  ordinaryTools: new Set(),
 };
 
 const MCP_TOOL: McpSessionTool = {
@@ -262,8 +266,6 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
     tools: [],
     root: false,
     startable: [],
-    deepAgents: null,
-    skills: [],
     listDelegation: false,
     scripts: [],
   });
@@ -561,6 +563,7 @@ describe("a call from code is admitted only when the gate allows its server–to
             } as unknown as BaseAgent['sessions'],
             conversationRows: {
               recordCounts: async () => [],
+              requestStart: async () => null,
             } as unknown as BaseAgent['conversationRows'],
             history: {
               lastMessage: async () => undefined,
@@ -580,10 +583,15 @@ describe("a call from code is admitted only when the gate allows its server–to
           // The turn's tools hold the server's read tool only.
           const result = await agent.toolStep(
             ctx,
-            { entries: [], lastSeq: 0, session: SESSION, calls: [OPEN_PURGE] },
+            {
+              entries: [],
+              lastSeq: 0,
+              session: SESSION,
+              requestStart: null,
+              calls: [OPEN_PURGE],
+            },
             [OPEN_PURGE],
             {
-              declaration: agent.declaration,
               tools: [MCP_TOOL],
               connectable: [],
             },

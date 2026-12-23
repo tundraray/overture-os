@@ -36,7 +36,7 @@
 
 #### KD-4: Недоступный инструмент объясняет шаг инструментов, а не проверка вызова
 
-Проверку вызова делят прямые вызовы модели и вызовы из скрипта, а у скрипта нет ни списка инструментов, ни `load_tools`. Шаг инструментов знает набор своего шага и дописывает текст к отказу `tool_not_in_definition`, если у отказа нет своего. Текст зависит только от того, есть ли на шаге `load_tools`, поэтому не выдаёт, существует ли инструмент.
+Проверку вызова делят прямые вызовы модели и вызовы из скрипта, а у скрипта нет ни списка инструментов, ни `load_tools`. Шаг инструментов знает набор своего шага и дописывает текст к отказу `tool_not_in_definition`, если у отказа нет своего. Текст один и тот же (`UNAVAILABLE_TOOL_TEXT` в `packages/agents/src/agent/step/tool-step.ts`), поэтому не выдаёт, существует ли инструмент.
 
 ## Part
 
@@ -44,7 +44,7 @@
 
 **Constraints**
 
-- Параллельные ветки правят `task-delegation.ts`, `tool-step.ts` и `tool-execution.ts`, поэтому правки в первых двух малы, а `tool-execution.ts` часть не трогает. Сообщение состояния не меняется.
+- Параллельные ветки правят `task-delegation.ts`, `tool-step.ts` и `tool-execution.ts`, поэтому правки в первых двух малы, а `tool-execution.ts` часть не трогает.
 - Новые и обновлённые тесты пишутся во время сборки, а запускает их один раз, в конце, ведущий.
 
 ## Building-block Inventory
@@ -171,8 +171,8 @@ The user declined this call, so it did not run.
 
 - Фрагмента нет в документе (AC-16.1): `The fragment is not in the document; read the document again with notepad_read and copy the fragment exactly.`
 - Фрагмент встречается несколько раз (AC-16.2): `The fragment occurs <n> times in the document; give a fragment that occurs exactly once.`
-- Инструмент недоступен (AC-16.3): `This tool is not available to you now; call only the tools in your tool list.` С `load_tools` на шаге: `This tool is not available to you now; call only the tools in your tool list or in the load_tools catalogue.`
-- `load_tools` не нашёл имя (AC-16.4): `There is no tool "<name>" among the tools available to you. If it is already in your tool list, call it directly, without load_tools.`
+- Инструмент недоступен (AC-16.3): `This tool is not available to you now, though your tool list may still hold it. Go on without it: call another tool of your list, or load one the platform lists as a tool you may load.`
+- `load_tools` не нашёл имя (AC-16.4): `There is no tool "<name>" among the tools available to you.` Об инструментах, которые уже в списке, он говорит отдельно: `In your tool list already, without loading: <names>.`
 - Модель агента выбрать нельзя (AC-16.5): `<field>: <models> — models you may not choose; use null to let the platform choose the model`
 - Скилл подключить нельзя (AC-16.6): `skills: skill <name> is not found or cannot be attached to this agent; skills you may name: <names>.` Имена — скиллы версии, на которой тренер строит новую, и те, что начавший может подключить к этому агенту; без повторов, по алфавиту. Если таких нет, стоит `none`.
 - MCP-аргумент не из перечня (AC-16.7): `arguments/service must be one of: "checkout", "billing"`. Остальные ошибки MCP-аргументов тоже начинаются с `arguments`: `arguments must have required property 'query'`. Скрипт `run_code` получает тот же текст. Длина ограничена пределом текста ошибки из `core`, поэтому длинный перечень обрезается с пометкой.
@@ -217,3 +217,4 @@ The user declined this call, so it did not run.
 | Версия | Дата | Изменение |
 |---|---|---|
 | 1.0 | 2026-12-23 | Первая версия |
+| 1.1 | 2026-12-24 | По `append-only-tools`: один текст о недоступном инструменте; `load_tools` о названном из списка говорит, что грузить не нужно (KD-4) |

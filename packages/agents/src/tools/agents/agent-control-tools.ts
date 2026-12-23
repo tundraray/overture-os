@@ -31,7 +31,7 @@ export interface ListAgentsDeps {
   readonly sessions: Pick<Sessions, 'getMany'>;
 }
 
-/** A descendant of an agent as `list_agents` and the state message show it (context-compaction KD-6). */
+/** A descendant of an agent as `list_agents` and the agent's state show it (context-compaction KD-6). */
 export interface AgentSnapshot {
   readonly agentId: string;
   readonly description: string;
@@ -48,7 +48,7 @@ export interface StartedWork {
 
 /**
  * The agent's descendants — the agents it started and the agents they started — with their status, and its own running
- * scripts, read now; the one snapshot of `list_agents` and of the state message of every model call (context-compaction KD-6).
+ * scripts, read now; the one snapshot of `list_agents` and of the agent's state every step reads.
  */
 export async function startedWork(
   deps: ListAgentsDeps,

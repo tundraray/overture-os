@@ -26,7 +26,7 @@ import {
 } from './training-reads';
 
 /** The trainer's tool that starts a new round of a training (trainer-continue design-server.md, KD-4). */
-export const RETRAIN_TOOL = TRAINER_TOOLS[6];
+const RETRAIN_TOOL = TRAINER_TOOLS[6];
 
 const NoArgsSchema = z.object({});
 type NoArgs = z.infer<typeof NoArgsSchema>;
@@ -44,7 +44,7 @@ interface NewRound {
  * round's base, the goal, the tasks with no replay yet, an empty end of the new round, the round's number one up and
  * its start now, and the trainer's pool anew with the first task done; the attempts of earlier rounds stay. It refuses
  * in a test run, while the latest round has no end, once the agent is deleted and with fewer past tasks than a check
- * needs; then nothing changes. The model is shown it only once the latest round has its end (`Trainer.offeredDeclaration`).
+ * needs; then nothing changes.
  */
 export function createRetrainTool(deps: {
   readonly trainingRows: Pick<TrainingsRepository, 'find' | 'startRound'>;

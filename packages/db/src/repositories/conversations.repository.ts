@@ -43,9 +43,13 @@ import { seenByOwner } from './seen-by-owner';
 
 /**
  * A conversation with its origin read through its version (data-model design-agents.md): the agent of the version, its kind and current name, the version's number, the agent's owner with
- * the owner's current name (`null` — a system agent) and the key of a default agent.
+ * the owner's current name (`null` — a system agent) and the key of a default agent. Without the request start:
+ * only `requestStart` reads it.
  */
-export type ConversationRow = typeof conversations.$inferSelect & {
+export type ConversationRow = Omit<
+  typeof conversations.$inferSelect,
+  'requestStart'
+> & {
   readonly agentId: string;
   readonly agentKind: string;
   readonly versionNumber: number;
@@ -163,6 +167,8 @@ export interface SessionPatch {
   readonly closed?: boolean;
   readonly lastInputTokens?: number | null;
   readonly overflowed?: boolean;
+  /** The start the conversation's requests repeat; `null` clears it. */
+  readonly requestStart?: unknown;
   readonly forkedFromId?: string;
   readonly forkedThroughSeq?: number;
   readonly seenThroughSeq?: number;
@@ -253,8 +259,11 @@ function adoptedColumns(choice: ModelChoice) {
   };
 }
 
+const { requestStart: _requestStart, ...PLAIN_COLUMNS } =
+  getTableColumns(conversations);
+
 const CONVERSATION_COLUMNS = {
-  ...getTableColumns(conversations),
+  ...PLAIN_COLUMNS,
   agentId: agents.id,
   agentKind: agents.kind,
   versionNumber: agentVersions.number,
@@ -395,6 +404,15 @@ export class ConversationsRepository {
   async find(taskId: string): Promise<ConversationRow | undefined> {
     const [row] = await this.withOrigin(eq(conversations.id, taskId));
     return row;
+  }
+
+  /** The start the conversation's requests repeat, as stored; `null` while there is none. */
+  async requestStart(taskId: string): Promise<unknown> {
+    const [row] = await this.db.client
+      .select({ requestStart: conversations.requestStart })
+      .from(conversations)
+      .where(eq(conversations.id, taskId));
+    return row?.requestStart ?? null;
   }
 
   /** The session rows of the given agents with their origins; an agent without a session is absent. */

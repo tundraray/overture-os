@@ -41,7 +41,6 @@ import {
   type ResolvedCall,
   toolRefusedEntry,
 } from '../../tools/call-check';
-import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import { startScriptTask } from '../../tools/run-code/code-run-task';
 import type { BackgroundExecution, ToolCaller } from '../../tools/tool';
 import type { NotSent, ToolExecution } from '../../tools/tool-execution';
@@ -51,7 +50,6 @@ import {
   callTargetOf,
   isMcp,
   loggedArgsOf,
-  type SessionTool,
 } from '../../tools/tool-registry';
 import {
   ConfirmationResolutionSchema,
@@ -91,6 +89,11 @@ const {
 } = ToolOutcomeSchema.enum;
 const { repeated_call: repeatedCall } = ToolRefusalReasonSchema.enum;
 
+/** What the model reads for a call of a tool outside the step's tools: the same for an unknown name and a tool without a right. */
+const UNAVAILABLE_TOOL_TEXT =
+  'This tool is not available to you now, though your tool list may still hold it. ' +
+  'Go on without it: call another tool of your list, or load one the platform lists as a tool you may load.';
+
 /** A call as the repeat rule counts it. */
 function pastCallOf(call: CallState): PastCall {
   return {
@@ -109,14 +112,6 @@ const ConfirmationQuestionSchema = z.object({
   kind: z.string(),
   payload: z.object({ callId: z.string(), content: z.unknown() }).loose(),
 });
-
-/** What the model reads of a call outside the step's tools: the same for an unknown name and a tool without a right. */
-function unavailableToolText(sessionTools: readonly SessionTool[]): string {
-  const callable = sessionTools.some((tool) => tool.name === LOAD_TOOLS_TOOL)
-    ? 'in your tool list or in the load_tools catalogue'
-    : 'in your tool list';
-  return `This tool is not available to you now; call only the tools ${callable}.`;
-}
 
 /** The user's decision on one call, read from the answered question. */
 interface CallDecision {
@@ -260,6 +255,7 @@ function endingOf(
       : { childTaskId: execution.childAgentId }),
     ...(execution.background === undefined ? {} : { background: true }),
     ...(execution.skill === undefined ? {} : { skill: execution.skill }),
+    ...(execution.tools === undefined ? {} : { tools: execution.tools }),
     ...(execution.file === undefined ? {} : { file: execution.file }),
     ...(execution.resourceUri === undefined
       ? {}
@@ -462,22 +458,33 @@ export async function runToolStep(
     return { outcome: 'continue' };
   };
 
-  // The turn's tools and the scripts of the step's loaded skills, as the model step offered them (plugins
-  // design-skills.md, KD-5): a script of a skill no longer loaded is `tool_not_in_definition`.
+  // The turn's tools and the scripts of the step's loaded skills: a script of a skill no longer loaded is
+  // `tool_not_in_definition`.
   const {
     tools: sessionTools,
     listed,
+    candidates,
     skills,
   } = await stepToolsOf(agent, ctx, turn, state);
   // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
   // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
-  // `read_skill` and a start by name read the step's list.
-  const { scheduleId, planMode } = await messageMarksOf(agent, ctx);
+  // `read_skill` and a start by name read the step's list, `load_tools` the candidates, `connect_server` the servers the
+  // state lists. Of the start of the request the step takes only the names no call opens; a script step of a procedure
+  // may run before the first request has one.
+  const { scheduleId, planMode } = await messageMarksOf(agent, ctx, []);
   const caller: ToolCaller = {
     ...agent.caller,
     attendance: await attendanceOf(agent, scheduleId),
     listed,
     preloadedSkills: skills.preloaded,
+    loadedSkills: skills.loaded,
+    candidates,
+    connectable: turn.connectable,
+    ordinaryTools: new Set(
+      (state.requestStart?.tools ?? []).flatMap(({ name, loaded }) =>
+        loaded ? [] : [name],
+      ),
+    ),
   };
   /** The servers a direct call of this step ended `auth_required` on. */
   const authRequiredServers = new Set<string>();
@@ -759,7 +766,7 @@ export async function runToolStep(
         { callId: call.callId, toolName: requestedName(call), args: call.args },
         { sessionTools, caller },
       );
-      // The row keeps the name as asked when the offered set lacked the tool, so the pair comes from the step's tools.
+      // The row keeps the name as asked when the model step lacked the tool, so the pair comes from the step's tools.
       const target = callTargetOf(sessionTools, requestedName(call));
       await reportCheck(
         check,
@@ -790,7 +797,8 @@ export async function runToolStep(
       };
       // Before any confirmation: a tool outside the turn's tools is never offered to the user (Flow 2).
       if (check.kind === 'refused') {
-        refuse(check.reason, check.text ?? unavailableToolText(sessionTools));
+        // Only a name outside the step's tools is refused without a text of its own.
+        refuse(check.reason, check.text ?? UNAVAILABLE_TOOL_TEXT);
         continue;
       }
       const resolved = check.call;
@@ -822,30 +830,28 @@ export async function runToolStep(
         marks.set(call.callId, repeatMarkText(repeat.callIds));
       }
 
-      // Plan mode (turn-context KD-4, Invariant 1): a changing call waits for the approved order of steps, also one
-      // of a tool the model step did not offer.
+      // Plan mode: a changing call waits for the approved order of steps, and the order is proposed only in it. An
+      // approved `propose_steps` passes: plan mode lasts until its result is written.
       const planRefused = planRefusal({
         ...toolFactsOf(resolved.tool),
         planMode,
         needsCard: runner.needsConfirmation(resolved),
       });
       if (planRefused !== null) {
-        ctx.logger.info(
-          'tool call refused: the order of steps is not approved',
-          {
-            callId: call.callId,
-            agentId: ctx.taskId,
-            rootId: caller.rootId,
-            tool: call.tool,
-            server: call.server,
-          },
-        );
+        ctx.logger.info('tool call refused by the plan mode rule', {
+          callId: call.callId,
+          agentId: ctx.taskId,
+          rootId: caller.rootId,
+          tool: call.tool,
+          server: call.server,
+          planMode,
+          reason: planRefused.reason,
+        });
         refuse(planRefused.reason, planRefused.text);
         continue;
       }
 
-      // A tool of the user's own turn in a schedule's run (chat-scheduling KD-4): it builds no card, so the
-      // call rule never sees it. The model step does not offer it there; this is the call that came anyway.
+      // A tool of the user's own turn in a schedule's run: it builds no card, so the call rule never sees it.
       if (
         caller.attendance.kind === 'schedule' &&
         !isMcp(resolved.tool) &&

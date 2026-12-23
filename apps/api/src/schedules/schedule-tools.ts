@@ -370,8 +370,7 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
     argsSchema: ScheduleToolArgsSchema,
     mode: 'in_commit',
     rootOnly: true,
-    // KD-4: a schedule's run changes no schedule, at any access level — it is not offered the tool, and the tools
-    // step refuses a call it makes anyway before `execute`.
+    // A schedule's run changes no schedule, at any access level: the tools step refuses its call before `execute`.
     attendedOnly: true,
     // The instruction is the user's text: only what names the call goes to the log.
     loggedArgs: ({ action, scheduleId, rule, target }) => ({
