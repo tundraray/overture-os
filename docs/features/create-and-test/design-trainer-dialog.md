@@ -417,9 +417,10 @@ config:
     .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_tdf4 9.6s linear 1.2s infinite}
     .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_tdf4 9.6s linear 2.4s infinite}
     .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:litr_tdf4 9.6s linear 3.6s infinite}
-    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:lit_tdf4 9.6s linear 4.8s infinite}
-    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_tdf4 9.6s linear 6s infinite}
-    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:litr_tdf4 9.6s linear 7.2s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:litr_tdf4 9.6s linear 4.8s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:lit_tdf4 9.6s linear 6s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:lit_tdf4 9.6s linear 7.2s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:litr_tdf4 9.6s linear 8.4s infinite}
 ---
 sequenceDiagram
     actor Emp as сотрудник

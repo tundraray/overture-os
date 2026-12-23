@@ -182,7 +182,7 @@ config:
     curve: step
 ---
 flowchart TB
-    call(["▶ отказ сервера или обновления"])
+    refused(["▶ отказ сервера или обновления"])
     due(["▶ проход, раз в 5 секунд"])
     subgraph api["api"]
         acc["1 · McpAccounts<br/>конец, предупреждение"]
@@ -192,7 +192,7 @@ flowchart TB
         hub["4 · LiveHub<br/>вкладки или push"]
     end
     db[("Postgres")]
-    call --> acc
+    refused --> acc
     due --> acc
     acc -->|"право"| gate
     acc -->|"имена"| sched
@@ -205,7 +205,7 @@ flowchart TB
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
     classDef frame fill:none,stroke:#4b5563,stroke-width:1px,stroke-dasharray:4 3
-    class call,due entry
+    class refused,due entry
     class acc,db changed
     class sched new
     class gate,lib,hub unchanged

@@ -401,15 +401,16 @@ config:
     primaryTextColor: "#1a1a1a"
     lineColor: "#6b7280"
   themeCSS: |
-    @keyframes lit_cwf2{0%,10%{stroke:#991b1b;stroke-width:6px}11.11%,100%{stroke:#37474f;stroke-width:2px}}
-    @keyframes litr_cwf2{0%,10%{stroke:#1d4ed8;stroke-width:6px}11.11%,100%{stroke:#37474f;stroke-width:2px}}
-    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_cwf2 10.8s linear 0s infinite}
-    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_cwf2 10.8s linear 1.2s infinite}
-    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_cwf2 10.8s linear 2.4s infinite}
-    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:litr_cwf2 10.8s linear 3.6s infinite}
-    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:litr_cwf2 10.8s linear 4.8s infinite}
-    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:litr_cwf2 10.8s linear 6s infinite}
-    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:litr_cwf2 10.8s linear 7.2s infinite}
+    @keyframes lit_cwf2{0%,11.2%{stroke:#991b1b;stroke-width:6px}12.5%,100%{stroke:#37474f;stroke-width:2px}}
+    @keyframes litr_cwf2{0%,11.2%{stroke:#1d4ed8;stroke-width:6px}12.5%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_cwf2 9.6s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_cwf2 9.6s linear 1.2s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_cwf2 9.6s linear 2.4s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:litr_cwf2 9.6s linear 3.6s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:litr_cwf2 9.6s linear 4.8s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:litr_cwf2 9.6s linear 6s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:litr_cwf2 9.6s linear 7.2s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:litr_cwf2 9.6s linear 8.4s infinite}
 ---
 sequenceDiagram
     actor Emp as сотрудник

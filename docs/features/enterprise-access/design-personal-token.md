@@ -596,17 +596,20 @@ config:
     primaryTextColor: "#1a1a1a"
     lineColor: "#6b7280"
   themeCSS: |
-    @keyframes lit_pf5{0%,10%{stroke:#991b1b;stroke-width:6px}11.11%,100%{stroke:#37474f;stroke-width:2px}}
-    @keyframes litr_pf5{0%,10%{stroke:#1d4ed8;stroke-width:6px}11.11%,100%{stroke:#37474f;stroke-width:2px}}
-    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:litr_pf5 10.8s linear 0s infinite}
-    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:litr_pf5 10.8s linear 1.2s infinite}
-    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:litr_pf5 10.8s linear 2.4s infinite}
-    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:litr_pf5 10.8s linear 3.6s infinite}
-    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:litr_pf5 10.8s linear 4.8s infinite}
-    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:lit_pf5 10.8s linear 6s infinite}
-    .messageLine0[data-id='i10'],.messageLine1[data-id='i10']{animation:lit_pf5 10.8s linear 7.2s infinite}
-    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:litr_pf5 10.8s linear 8.4s infinite}
-    .messageLine0[data-id='i12'],.messageLine1[data-id='i12']{animation:litr_pf5 10.8s linear 9.6s infinite}
+    @keyframes lit_pf5{0%,7.5%{stroke:#991b1b;stroke-width:6px}8.33%,100%{stroke:#37474f;stroke-width:2px}}
+    @keyframes litr_pf5{0%,7.5%{stroke:#1d4ed8;stroke-width:6px}8.33%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:litr_pf5 14.4s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:litr_pf5 14.4s linear 1.2s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:litr_pf5 14.4s linear 2.4s infinite}
+    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:litr_pf5 14.4s linear 3.6s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:litr_pf5 14.4s linear 4.8s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:lit_pf5 14.4s linear 6s infinite}
+    .messageLine0[data-id='i10'],.messageLine1[data-id='i10']{animation:lit_pf5 14.4s linear 7.2s infinite}
+    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:litr_pf5 14.4s linear 8.4s infinite}
+    .messageLine0[data-id='i12'],.messageLine1[data-id='i12']{animation:litr_pf5 14.4s linear 9.6s infinite}
+    .messageLine0[data-id='i14'],.messageLine1[data-id='i14']{animation:lit_pf5 14.4s linear 10.8s infinite}
+    .messageLine0[data-id='i15'],.messageLine1[data-id='i15']{animation:litr_pf5 14.4s linear 12s infinite}
+    .messageLine0[data-id='i18'],.messageLine1[data-id='i18']{animation:litr_pf5 14.4s linear 13.2s infinite}
 ---
 sequenceDiagram
     actor U as Аня в браузере
