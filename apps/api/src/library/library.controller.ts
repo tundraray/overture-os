@@ -128,7 +128,10 @@ export class LibraryController {
     );
   }
 
-  /** A plugin's previous release made active (plugins KD-4); 404, 403 RECORD_READ_ONLY, 409 RECORD_VERSION_CONFLICT. */
+  /**
+   * The previous version of a plugin or of the viewer's own app made active; 404, 403 RECORD_READ_ONLY,
+   * 409 RECORD_VERSION_CONFLICT.
+   */
   @Post(':id/rollback')
   @HttpCode(200)
   async rollback(

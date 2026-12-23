@@ -46,8 +46,8 @@ export type VisibleAgentRow = AgentRecordRow & {
   readonly enabled: boolean | null;
 };
 
-/** A version of a plugin — a release (plugins KD-4): its number, when and by whom it was made. */
-export interface PluginVersionRow {
+/** A version of a record in its history: its number, when and by whom it was made. */
+export interface RecordVersionRow {
   readonly id: string;
   readonly number: number;
   readonly createdAt: Date;
@@ -408,8 +408,8 @@ export class AgentsRepository {
     return this.where(eq(agents.pluginId, pluginId));
   }
 
-  /** The versions of the plugin — its releases — newest first (plugins KD-4). */
-  pluginVersions(pluginId: string): Promise<PluginVersionRow[]> {
+  /** The versions of the record, newest first; a plugin's are its releases. */
+  recordVersions(recordId: string): Promise<RecordVersionRow[]> {
     return this.db.client
       .select({
         id: agentVersions.id,
@@ -418,7 +418,7 @@ export class AgentsRepository {
         authorId: agentVersions.authorId,
       })
       .from(agentVersions)
-      .where(eq(agentVersions.agentId, pluginId))
+      .where(eq(agentVersions.agentId, recordId))
       .orderBy(desc(agentVersions.number));
   }
 

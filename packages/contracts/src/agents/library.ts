@@ -978,7 +978,7 @@ export const CopyRecordBodySchema = z.object({
 });
 export type CopyRecordBody = z.infer<typeof CopyRecordBodySchema>;
 
-/** Body of POST /api/library/:id/rollback: the number of the active version the lead saw. */
+/** Body of POST /api/library/:id/rollback: the active version the plugin's lead or the app's owner saw. */
 export const RollbackRecordBodySchema = z.object({ version: VersionSchema });
 export type RollbackRecordBody = z.infer<typeof RollbackRecordBodySchema>;
 
