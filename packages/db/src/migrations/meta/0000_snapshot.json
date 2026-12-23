@@ -1,5 +1,5 @@
 {
-  "id": "fd941524-c5eb-4bae-87d3-20a9fbbeb399",
+  "id": "00456ef3-40c9-4bfd-a515-3f06bcc9879d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1671,7 +1671,7 @@
           "name": "access_token",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "refresh_token": {
           "name": "refresh_token",
@@ -1684,9 +1684,32 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "expiry_warning": {
+          "name": "expiry_warning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "mcp_accounts_due_idx": {
+          "name": "mcp_accounts_due_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"app\".\"mcp_accounts\".\"access_token\" is not null and \"app\".\"mcp_accounts\".\"refresh_token\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "mcp_accounts_owner_id_identity_users_id_fk": {
           "name": "mcp_accounts_owner_id_identity_users_id_fk",
@@ -1728,7 +1751,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "mcp_accounts_expiry_warning_check": {
+          "name": "mcp_accounts_expiry_warning_check",
+          "value": "\"app\".\"mcp_accounts\".\"expiry_warning\" in ('planned', 'passed')"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.model_providers": {

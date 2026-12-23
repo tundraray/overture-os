@@ -173,10 +173,12 @@ CREATE TABLE "app"."mcp_servers" (
 CREATE TABLE "app"."mcp_accounts" (
 	"owner_id" uuid NOT NULL,
 	"server" text NOT NULL,
-	"access_token" text NOT NULL,
+	"access_token" text,
 	"refresh_token" text,
 	"expires_at" timestamp with time zone,
-	CONSTRAINT "mcp_accounts_owner_id_server_pk" PRIMARY KEY("owner_id","server")
+	"expiry_warning" text,
+	CONSTRAINT "mcp_accounts_owner_id_server_pk" PRIMARY KEY("owner_id","server"),
+	CONSTRAINT "mcp_accounts_expiry_warning_check" CHECK ("app"."mcp_accounts"."expiry_warning" in ('planned', 'passed'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."model_providers" (
@@ -722,6 +724,7 @@ CREATE UNIQUE INDEX "messages_call_once_idx" ON "app"."messages" USING btree ("c
 CREATE INDEX "messages_text_search_idx" ON "app"."messages" USING gin (to_tsvector('russian'::regconfig, left(("content" ->> 'text'), 100000))) WHERE "app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'model_answer', 'tool_result');--> statement-breakpoint
 CREATE INDEX "tool_results_text_search_idx" ON "app"."tool_results" USING gin (to_tsvector('russian'::regconfig, left("text", 100000)));--> statement-breakpoint
 CREATE INDEX "conversation_sections_owner_idx" ON "app"."conversation_sections" USING btree ("owner_id","position","created_at");--> statement-breakpoint
+CREATE INDEX "mcp_accounts_due_idx" ON "app"."mcp_accounts" USING btree ("expires_at") WHERE "app"."mcp_accounts"."access_token" is not null and "app"."mcp_accounts"."refresh_token" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_users_email_idx" ON "app"."identity_users" USING btree ("email");--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_users_login_idx" ON "app"."identity_users" USING btree ("login");--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_roles_name_idx" ON "app"."identity_roles" USING btree (lower("name"));--> statement-breakpoint
