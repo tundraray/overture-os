@@ -48,4 +48,5 @@ export {
   type BackgroundPass,
   BackgroundPasses,
 } from './workers/background-passes';
+export { passDueRows } from './workers/due-rows';
 export { RuntimeWorkers } from './workers/runtime-workers';

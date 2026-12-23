@@ -34,7 +34,11 @@ import {
   type OAuthClientInformationMixed,
   type OAuthTokens,
 } from '@modelcontextprotocol/client';
-import { QUESTION_TASK_TYPE, TaskControl } from '@overture-os/runtime';
+import {
+  passDueRows,
+  QUESTION_TASK_TYPE,
+  TaskControl,
+} from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -796,38 +800,29 @@ export class McpAccounts {
    * logged and leaves the rest. `true` — the batch was full and some connection went through.
    */
   async passDue(limit: number): Promise<boolean> {
-    const startedAt = performance.now();
     const now = new Date();
-    const due = (
-      await this.mcpAccountRows.listDue(
-        { endedBy: now, warnedBy: warnedBy(now) },
-        limit,
-      )
-    ).filter(isConnected);
-    let failed = 0;
-    for (const account of due) {
-      rememberTokens(account);
-      try {
-        await this.settleDue(account, now);
-      } catch (error) {
-        failed += 1;
-        // The transaction rolled back: the connection stays due and the next pass takes it again.
-        this.logger.error('mcp connection pass failed', {
-          server: account.server,
-          ownerId: account.ownerId,
-          expiresAt: account.expiresAt,
-          error,
-        });
-      }
-    }
-    const more = due.length === limit && failed < due.length;
-    this.logger.info('mcp connection pass', {
-      due: due.length,
-      failed,
-      more,
-      durationMs: Math.round(performance.now() - startedAt),
+    const due = await this.mcpAccountRows.listDue(
+      { endedBy: now, warnedBy: warnedBy(now) },
+      limit,
+    );
+    return passDueRows({
+      due: due.filter(isConnected),
+      limit,
+      claim: (account) => {
+        rememberTokens(account);
+        return this.settleDue(account, now);
+      },
+      fieldsOf: (account) => ({
+        server: account.server,
+        ownerId: account.ownerId,
+        expiresAt: account.expiresAt,
+      }),
+      logger: this.logger,
+      messages: {
+        pass: 'mcp connection pass',
+        failed: 'mcp connection pass failed',
+      },
     });
-    return more;
   }
 
   /** Names of enabled servers of any mode with at least one tool the gate allows the user, by name (KD-4). */

@@ -22,6 +22,7 @@ import {
   CLOCK,
   type Clock,
   inSavepoint,
+  passDueRows,
 } from '@overture-os/runtime';
 import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
@@ -174,30 +175,17 @@ export class DelayedMessagesService implements OnModuleInit {
    * failure of one is logged and leaves the rest due. `true` — the batch was full and some claim went through.
    */
   async pass(): Promise<boolean> {
-    const startedAt = Date.now();
-    const due = await this.rows.listDue(this.clock.now(), SCHEDULE_PASS_BATCH);
-    let failed = 0;
-    for (const row of due) {
-      try {
-        await this.claim(row.id, 'pass');
-      } catch (error) {
-        failed += 1;
-        // The whole claim rolled back: the row stays due and the next pass claims it again.
-        this.logger.error('delayed message claim failed', {
-          ...this.fieldsOf(row),
-          error,
-        });
-      }
-    }
-    // A batch whose every claim failed made no progress: the next pass waits the period instead of spinning.
-    const more = due.length === SCHEDULE_PASS_BATCH && failed < due.length;
-    this.logger.info('delayed message pass', {
-      due: due.length,
-      failed,
-      more,
-      durationMs: Date.now() - startedAt,
+    return passDueRows({
+      due: await this.rows.listDue(this.clock.now(), SCHEDULE_PASS_BATCH),
+      limit: SCHEDULE_PASS_BATCH,
+      claim: (row) => this.claim(row.id, 'pass'),
+      fieldsOf: (row) => this.fieldsOf(row),
+      logger: this.logger,
+      messages: {
+        pass: 'delayed message pass',
+        failed: 'delayed message claim failed',
+      },
     });
-    return more;
   }
 
   /**

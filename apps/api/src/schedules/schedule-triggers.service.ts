@@ -17,7 +17,12 @@ import {
   type ScheduleRunRow,
   SchedulesRepository,
 } from '@overture-os/db';
-import { CLOCK, type Clock, inSavepoint } from '@overture-os/runtime';
+import {
+  CLOCK,
+  type Clock,
+  inSavepoint,
+  passDueRows,
+} from '@overture-os/runtime';
 import { isUuid } from '../common/is-uuid';
 import { SCHEDULE_PASS_BATCH } from '../chat/due-pass';
 import { refusalOf } from '../chat/send-refusal';
@@ -105,37 +110,18 @@ export class ScheduleTriggersService {
    * so a failure of one is logged and leaves the rest. `true` — the batch was full and some claim went through.
    */
   async pass(): Promise<boolean> {
-    const startedAt = Date.now();
-    const due = await this.schedules.listDue(
-      this.clock.now(),
-      SCHEDULE_PASS_BATCH,
-    );
-    let failed = 0;
-    for (const schedule of due) {
-      const claimStartedAt = Date.now();
-      try {
-        await this.claimDue(schedule);
-      } catch (error) {
-        failed += 1;
-        // The whole claim rolled back: the term stays due and the next pass claims it again.
-        this.logger.error('schedule claim failed', {
-          scheduleId: schedule.id,
-          ownerId: schedule.ownerId,
-          dueAt: schedule.nextRunAt?.toISOString() ?? null,
-          durationMs: Date.now() - claimStartedAt,
-          error,
-        });
-      }
-    }
-    // A batch whose every claim failed made no progress: the next pass waits the period instead of spinning.
-    const more = due.length === SCHEDULE_PASS_BATCH && failed < due.length;
-    this.logger.info('schedule pass', {
-      due: due.length,
-      failed,
-      more,
-      durationMs: Date.now() - startedAt,
+    return passDueRows({
+      due: await this.schedules.listDue(this.clock.now(), SCHEDULE_PASS_BATCH),
+      limit: SCHEDULE_PASS_BATCH,
+      claim: (schedule) => this.claimDue(schedule),
+      fieldsOf: (schedule) => ({
+        scheduleId: schedule.id,
+        ownerId: schedule.ownerId,
+        dueAt: schedule.nextRunAt?.toISOString() ?? null,
+      }),
+      logger: this.logger,
+      messages: { pass: 'schedule pass', failed: 'schedule claim failed' },
     });
-    return more;
   }
 
   /**
