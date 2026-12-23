@@ -21,8 +21,7 @@
 // - unit, `packages/agents`: `read-skill.spec.ts` (a part by name, an unknown part, a chip, `<plugin>:<name>`, the preload's name),
 //   `skill-block.spec.ts` (script tools only after a read, a preload outside the list), `chat-listing.spec.ts` (the flag of the
 //   catalogue), `tool-declaration.spec.ts` (the catalogue of every session kind, the subagent's included).
-// - not automated: the compaction call gets no instruction block - two literal `null`s in `compaction-step.ts`, and the owner parked the
-//   question whether it should (design Open Questions); the training tree's `ask_user` (the existing `sendUnasked` path).
+// - not automated: the training tree's `ask_user` (the existing `sendUnasked` path).
 
 import { randomUUID } from 'node:crypto';
 import {

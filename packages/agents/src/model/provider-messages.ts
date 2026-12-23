@@ -91,7 +91,7 @@ export interface ProviderMessagesInput {
   /** `seq` of the last own entry written before the start the request goes with; 0 when all are after it. */
   readonly startSeq: number;
   /**
-   * Set by the compaction step while the overflow mark stands (runtime-fixes design-steps.md, KD-5): every tool
+   * Set by a compaction that asks for its summary by a separate request (runtime-fixes design-steps.md, KD-5): every tool
    * result longer than this many characters is shown by its start with the cut count; a stored result's
    * wrapper is already short and stays whole. The history itself is not changed. Without it the tail of the last
    * compaction is cut so by its `tailPreviewChars` (context-compaction KD-5, AC-03.3).

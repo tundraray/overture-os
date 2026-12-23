@@ -168,6 +168,27 @@ export function stepWork(
   return 'compaction';
 }
 
+/** The request a compaction asks its summary by. */
+export type SummaryRequest = 'ordinary' | 'separate';
+
+/**
+ * The request the summary is asked by. `ordinary` — the model step's own, with the request for a summary at its end,
+ * so the provider reads the history from its cache. `separate` — a shorter one, for a request that overflowed or that
+ * the window has no room for; a model without a window has no such limit.
+ */
+export function summaryRequestOf(input: {
+  /** The estimate of the step's request, the answer room included. */
+  readonly estimate: number;
+  /** The tokens of the request for a summary. */
+  readonly askTokens: number;
+  readonly window: number | null;
+  readonly overflowed: boolean;
+}): SummaryRequest {
+  const { estimate, askTokens, window, overflowed } = input;
+  const fits = window === null || estimate + askTokens <= window;
+  return !overflowed && fits ? 'ordinary' : 'separate';
+}
+
 /**
  * What a failed compaction ends in (context-compaction KD-7, Flow 2): its event only, or its event and the agent's
  * `compaction_failed` failure — on the third failure in a row and on any failure of a forced compaction.

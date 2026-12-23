@@ -4,6 +4,8 @@ import {
   compactionThreshold,
   historyFacts,
   requestEstimate,
+  summaryRequestOf,
+  type SummaryRequest,
   type StepWork,
   stepWork,
 } from './compaction-rules';
@@ -319,6 +321,28 @@ describe('the step chooses a model call, a compaction or a failure', () => {
         ...historyFacts(entries),
       }),
     ).toBe(work);
+  });
+});
+
+// A summary asked by the whole request must not overflow the window itself; a shorter request without need pays again
+// for a history the provider has in its cache.
+describe('the summary is asked by the ordinary request while it fits the window', () => {
+  it.each<[string, number, number | null, boolean, SummaryRequest]>([
+    ['exactly the window with the ask', 940, 1_000, false, 'ordinary'],
+    ['one token over the window', 941, 1_000, false, 'separate'],
+    ['the overflow mark, far below the window', 100, 1_000, true, 'separate'],
+    ['a model without a window', 1_000_000, null, false, 'ordinary'],
+    [
+      'a model without a window, the overflow mark',
+      100,
+      null,
+      true,
+      'separate',
+    ],
+  ])('%s', (_, estimate, window, overflowed, expected) => {
+    expect(
+      summaryRequestOf({ estimate, askTokens: 60, window, overflowed }),
+    ).toBe(expected);
   });
 });
 
