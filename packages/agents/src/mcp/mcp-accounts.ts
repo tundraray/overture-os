@@ -816,7 +816,7 @@ export class McpAccounts {
       fieldsOf: (account) => ({
         server: account.server,
         ownerId: account.ownerId,
-        expiresAt: account.expiresAt,
+        expiresAt: account.expiresAt?.toISOString() ?? null,
       }),
       logger: this.logger,
       messages: {
@@ -1036,7 +1036,7 @@ export class McpAccounts {
     this.logger.info('mcp connection warning', {
       server: server.name,
       ownerId: account.ownerId,
-      expiresAt: account.expiresAt,
+      expiresAt: account.expiresAt?.toISOString() ?? null,
       outcome: told === undefined ? 'changed_meanwhile' : 'passed',
       ...told,
     });
