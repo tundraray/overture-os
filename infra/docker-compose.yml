@@ -19,7 +19,7 @@ services:
 
   # The API only checks migrations at start and refuses pending ones, so they run first, once.
   migrate:
-    image: ghcr.io/tundraray/overture-os-api:latest
+    image: ghcr.io/tundraray/overture-os/api:latest
     command: ['node', 'dist/migrate-cli.js']
     environment:
       DATABASE_URL: postgres://agent:agent@postgres:5432/overture_os
@@ -28,7 +28,7 @@ services:
         condition: service_healthy
 
   api:
-    image: ghcr.io/tundraray/overture-os-api:latest
+    image: ghcr.io/tundraray/overture-os/api:latest
     environment:
       DATABASE_URL: postgres://agent:agent@postgres:5432/overture_os
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ghcr.io/tundraray/overture-os-web:latest
+    image: ghcr.io/tundraray/overture-os/web:latest
     environment:
       SENTRY_DSN: ${SENTRY_DSN:-}
     ports:
