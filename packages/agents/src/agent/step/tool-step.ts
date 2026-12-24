@@ -41,6 +41,7 @@ import {
   type ResolvedCall,
   toolRefusedEntry,
 } from '../../tools/call-check';
+import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import { startScriptTask } from '../../tools/run-code/code-run-task';
 import type { BackgroundExecution, ToolCaller } from '../../tools/tool';
 import type { NotSent, ToolExecution } from '../../tools/tool-execution';
@@ -69,6 +70,7 @@ import {
   repeatOf,
   repeatRefusalText,
 } from '../rules/call-rule';
+import { awaitsLoading } from '../rules/request-tools';
 import { closedCallsOfTurn } from '../rules/turn-rules';
 import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
@@ -87,12 +89,16 @@ const {
   refused,
   rejected,
 } = ToolOutcomeSchema.enum;
-const { repeated_call: repeatedCall } = ToolRefusalReasonSchema.enum;
+const { invalid_arguments: invalidArguments, repeated_call: repeatedCall } =
+  ToolRefusalReasonSchema.enum;
 
 /** What the model reads for a call of a tool outside the step's tools: the same for an unknown name and a tool without a right. */
 const UNAVAILABLE_TOOL_TEXT =
   'This tool is not available to you now, though your tool list may still hold it. ' +
   'Go on without it: call another tool of your list, or load one the platform lists as a tool you may load.';
+
+/** What a refusal for wrong arguments adds when the model called the tool without its schema. */
+const LOAD_FIRST_TEXT = `The schema of this tool is not in your tool list now. Load the tool with ${LOAD_TOOLS_TOOL} first, then call it again with the arguments its schema asks for.`;
 
 /** A call as the repeat rule counts it. */
 function pastCallOf(call: CallState): PastCall {
@@ -798,7 +804,17 @@ export async function runToolStep(
       // Before any confirmation: a tool outside the turn's tools is never offered to the user (Flow 2).
       if (check.kind === 'refused') {
         // Only a name outside the step's tools is refused without a text of its own.
-        refuse(check.reason, check.text ?? UNAVAILABLE_TOOL_TEXT);
+        const text = check.text ?? UNAVAILABLE_TOOL_TEXT;
+        // The arguments of a procedure's operation come from the skill, not from the model.
+        const loadFirst =
+          check.reason === invalidArguments &&
+          call.origin.kind === 'model' &&
+          awaitsLoading(requestedName(call), {
+            candidates,
+            start: state.requestStart,
+            entries: state.entries,
+          });
+        refuse(check.reason, loadFirst ? `${text}\n${LOAD_FIRST_TEXT}` : text);
         continue;
       }
       const resolved = check.call;

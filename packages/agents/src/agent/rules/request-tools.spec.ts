@@ -10,6 +10,7 @@ import type {
 import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import type { SessionTool } from '../../tools/tool-registry';
 import {
+  awaitsLoading,
   requestTools,
   startTools,
   toolsToLoad,
@@ -238,3 +239,19 @@ it.each<[string, SessionTool[], HistoryEntry[], string[]]>([
     expect(unavailableTools({ candidates, start, history })).toEqual(expected);
   },
 );
+
+// Red if a model that repeats a call after a compaction is not told to load the tool, or is sent to load one it cannot.
+it.each<[string, string, boolean]>([
+  ['opened before the start and not taken into it', 'search', true],
+  ['held by the start', 'ask_user', false],
+  ['opened after the start', 'create_app', false],
+  ['without a right', 'tail', false],
+])('a tool %s: awaits loading or not', (_, name, expected) => {
+  expect(
+    awaitsLoading(name, {
+      candidates: [ASK, SEARCH, APP],
+      start: { tools: [held('ask_user')], seq: 5 },
+      entries: [opening(3, ['search', 'tail']), opening(6, ['create_app'])],
+    }),
+  ).toBe(expected);
+});

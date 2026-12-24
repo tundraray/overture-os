@@ -101,6 +101,28 @@ export function toolsToLoad(input: {
 }
 
 /**
+ * Whether the agent may load a tool its request does not hold: the model wrote a call of it without its schema, as it
+ * does after a compaction from the calls the history still holds.
+ */
+export function awaitsLoading(
+  name: string,
+  request: {
+    readonly candidates: readonly SessionTool[];
+    /** `null` when no request has a start now. */
+    readonly start: ToolStart | null;
+    /** The agent's own entries. */
+    readonly entries: readonly HistoryEntry[];
+  },
+): boolean {
+  const { candidates, start, entries } = request;
+  return (
+    start !== null &&
+    candidates.some((tool) => tool.name === name) &&
+    !requestTools(start, entries).some((tool) => tool.name === name)
+  );
+}
+
+/**
  * The names of the tools the model read a description of, in the start or in any result it still reads, that the agent
  * cannot call now, whatever the cause.
  */
