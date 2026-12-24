@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
     // 30 s default, so the live event stream needs the largest delay a Node socket timer accepts.
     proxyTimeout: 2147483647,
     // Next cuts a body forwarded by the `/api` rewrite at this size (10 MB by default), so a conversation file
-    // upload needs it above the largest file limit plus the multipart overhead: an admin limit above 20 MB
+    // upload needs it above the largest file limit plus the multipart overhead: an admin limit above 25 MB
     // needs this raised too.
     proxyClientMaxBodySize: '30mb',
   },
