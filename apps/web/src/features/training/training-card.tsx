@@ -12,6 +12,7 @@ import type {
 } from '@/features/chat/feed/to-feed';
 import { libraryApi } from '@/features/library/library-api';
 import { useResource } from '@/hooks/use-resource';
+import { useTaskSubject } from '@/lib/shell/chat-tasks';
 import { roundLine, roundSummary, type RoundLine } from './round-summary';
 
 /** A round's line at its end: the recommended attempts, or why there is none. */
@@ -95,6 +96,7 @@ function LatestTrainingCompact({
   const t = useTranslations('chat.training.card');
   const tStatus = useTranslations('agents.trainingStatus');
   const lineText = useLineText();
+  const taskSubject = useTaskSubject();
   const view = useResource(
     () => libraryApi.training(agentId, trainingId),
     `training:${agentId}:${trainingId}`,
@@ -111,7 +113,7 @@ function LatestTrainingCompact({
       : working
         ? current === undefined
           ? tStatus('running')
-          : t('now', { task: current.subject })
+          : t('now', { task: taskSubject(current.subject) })
         : data.status === 'done'
           ? lineText(roundSummary(data).line)
           : tStatus(

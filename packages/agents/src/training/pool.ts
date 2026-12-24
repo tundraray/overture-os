@@ -1,34 +1,31 @@
 import {
+  attemptTaskOf,
+  attemptTaskSubject,
   requestedRoundSubject,
   type SessionTaskStatus,
   TEST_RUN_TASK_SUBJECTS,
+  TRAINING_TASK_SUBJECTS,
 } from '@overture-os/contracts';
 import type { SessionTask, SessionTasksWrite } from '@overture-os/db';
 
 /** The review of past runs: the model's, and part of the first attempt's proposal. */
 export const REVIEW_TASK = 3;
 
-/** The subject of the round's summary task, the last of the pool. */
-const SUMMARY_SUBJECT = 'Sum up the round';
-
-/** The end of an attempt's proposal subject: it marks the model's task. */
-const PROPOSAL_SUBJECT = ' propose a version';
-
 const POOL: readonly (readonly [subject: string, description: string])[] = [
   [
-    'Choose past tasks',
+    TRAINING_TASK_SUBJECTS.choose,
     'The platform chose past tasks of the agent for this round: the newest failed one, the newest one the user asked again after, the most expensive one and the newest of the rest.',
   ],
   [
-    'Replay the base',
+    TRAINING_TASK_SUBJECTS.replayBase,
     'The platform replays the chosen tasks on the base version and counts the numbers of each replay.',
   ],
   [
-    'Review past runs',
+    TRAINING_TASK_SUBJECTS.review,
     'Read the past tasks of the agent, the base replays, its memory and its definition; work out with code where the runs went wrong or spent too much. Write the findings in the conversation.',
   ],
   [
-    SUMMARY_SUBJECT,
+    TRAINING_TASK_SUBJECTS.summary,
     "The platform sums the round up: the attempts' outcomes and the recommendations.",
   ],
 ];
@@ -47,11 +44,6 @@ export const POOL_TASKS: readonly SessionTask[] = POOL.map(
   }),
 );
 
-/** The prefix of the subjects of attempt `number`'s two tasks: they are found by it. */
-function attemptPrefix(number: number): string {
-  return `Attempt ${number}:`;
-}
-
 /**
  * The two tasks an attempt adds to a training's pool after its last task: its proposal, the model's, in progress, and
  * its replay and assessment, the code's.
@@ -60,7 +52,7 @@ export function attemptTasks(attempt: number, after: number): SessionTask[] {
   return [
     {
       number: after + 1,
-      subject: `${attemptPrefix(attempt)}${PROPOSAL_SUBJECT}`,
+      subject: attemptTaskSubject(attempt, 'propose'),
       description:
         'Propose a version of the agent with your hypothesis by propose_version, or mark this task completed without a version when nothing is worth trying.',
       progressLabel: null,
@@ -68,7 +60,7 @@ export function attemptTasks(attempt: number, after: number): SessionTask[] {
     },
     {
       number: after + 2,
-      subject: `${attemptPrefix(attempt)} replay and assess`,
+      subject: attemptTaskSubject(attempt, 'replay'),
       description:
         "The platform replays the round's tasks on the attempt's version, the judge assesses each pair and the platform checks the attempt.",
       progressLabel: null,
@@ -83,7 +75,7 @@ export function attemptTaskNumbers(
   attempt: number,
 ): number[] {
   return pool
-    .filter((task) => task.subject.startsWith(`${attemptPrefix(attempt)} `))
+    .filter((task) => attemptTaskOf(task.subject)?.attempt === attempt)
     .map((task) => task.number);
 }
 
@@ -91,7 +83,7 @@ export function attemptTaskNumbers(
 export function lastPhase(pool: readonly SessionTask[]): number {
   return Math.max(
     ...pool
-      .filter((task) => task.subject !== SUMMARY_SUBJECT)
+      .filter((task) => task.subject !== TRAINING_TASK_SUBJECTS.summary)
       .map((task) => task.number),
   );
 }
@@ -100,7 +92,10 @@ export function lastPhase(pool: readonly SessionTask[]): number {
 export function isModelTask(
   task: Pick<SessionTask, 'number' | 'subject'>,
 ): boolean {
-  return task.number === REVIEW_TASK || task.subject.endsWith(PROPOSAL_SUBJECT);
+  return (
+    task.number === REVIEW_TASK ||
+    attemptTaskOf(task.subject)?.kind === 'propose'
+  );
 }
 
 /** A pool task's number with its new status. */
@@ -122,7 +117,9 @@ export function poolWrite(
   // A later status of the same task wins.
   const statuses = new Map(change.statuses ?? []);
   const kept = pool.filter((task) => !change.deleted?.includes(task.number));
-  const summary = kept.find((task) => task.subject === SUMMARY_SUBJECT);
+  const summary = kept.find(
+    (task) => task.subject === TRAINING_TASK_SUBJECTS.summary,
+  );
   const others = [...kept.filter((task) => task !== summary), ...added];
   const summaryAt = Math.max(...others.map((task) => task.number)) + 1;
   const moved = summary !== undefined && summary.number !== summaryAt;

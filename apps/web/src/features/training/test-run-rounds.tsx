@@ -39,13 +39,11 @@ export function TestRunRounds({
   const tTraining = useTranslations('library.training');
   const tChat = useTranslations('chat.testRun.plan');
   const usd = useUsdAmount();
-  // A round shows once any test has started in it; round k is position k − 1 of each test's results.
-  const rounds = view.rounds
-    .map((round, index) => ({ ...round, index }))
-    .filter(({ index }) =>
-      view.tests.some((test) => test.rounds[index] !== undefined),
-    );
-  const roundName = (version: number) => t('round', { fix: version - 1 });
+  // A round shows once any test has started in it; fix n is position n of each test's results.
+  const rounds = view.rounds.filter(({ fix }) =>
+    view.tests.some((test) => test.rounds[fix] !== undefined),
+  );
+  const roundName = ({ fix }: { fix: number }) => t('round', { fix });
   const row = (
     key: string,
     name: string,
@@ -53,9 +51,7 @@ export function TestRunRounds({
   ) => ({
     key,
     name,
-    cells: rounds.map(
-      (round) => `${roundName(round.version)}: ${value(round)}`,
-    ),
+    cells: rounds.map((round) => `${roundName(round)}: ${value(round)}`),
   });
 
   return (
@@ -97,7 +93,7 @@ export function TestRunRounds({
                     {tChat('expected', { result: test.expected })}
                   </p>
                   {rounds.map((round) => {
-                    const result = test.rounds[round.index];
+                    const result = test.rounds[round.fix];
                     // A round not started yet is not shown while the run goes on.
                     if (result === undefined && view.phase !== 'ended')
                       return null;
@@ -108,7 +104,7 @@ export function TestRunRounds({
                     const runId = agent.deleted
                       ? null
                       : (result?.conversationId ?? null);
-                    const name = roundName(round.version);
+                    const name = roundName(round);
                     return (
                       <OneAnswerScores
                         key={round.versionId}
@@ -160,7 +156,7 @@ export function TestRunRounds({
           key={round.versionId}
           base={view.rounds[index]?.texts ?? null}
           proposed={round.texts}
-          heading={t('changes', { fix: round.version - 1 })}
+          heading={t('changes', { fix: round.fix })}
           level={2}
         />
       ))}

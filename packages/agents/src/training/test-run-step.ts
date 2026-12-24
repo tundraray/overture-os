@@ -185,13 +185,25 @@ function withRound(
   return { ...test, rounds: test.rounds.toSpliced(round - 1, 1, slot) };
 }
 
+/** How the user sees a round of the run: by the number of its fix, whatever the number of its version. */
+const roundName = (round: number): string =>
+  round === 1 ? 'the first version' : `fix ${round - 1}`;
+
+/** The agent's active version against the run's versions, given by number in their order. */
+function activeVersionNote(active: number, versions: readonly number[]) {
+  const index = versions.indexOf(active);
+  return `The agent's active version now is ${active}: ${index === -1 ? 'it was made outside this run' : roundName(index + 1)}.`;
+}
+
 /**
- * The judged round as data for the trainer's model: its totals, its cost and each test's verdict, cost and reason.
+ * The judged round as data for the trainer's model: its totals, its cost and each test's verdict, cost and reason, then
+ * the active version. `versions` — the numbers of the run's versions in order, `active` — of the agent's active one.
  * `costs` — the model spend of each test's run with the runs under it, in dollars, by test, and of its judges.
  */
 function roundNote(
   round: number,
-  version: number,
+  versions: readonly number[],
+  active: number,
   tests: readonly TestRunTest[],
   costs: { readonly tests: readonly number[]; readonly judges: number },
 ): string {
@@ -199,12 +211,13 @@ function roundNote(
   const passed = slots.filter((slot) => slot?.verdict === 'passed').length;
   const total = costs.tests.reduce((sum, cost) => sum + cost, 0);
   return [
-    `Round ${round} on version ${version} is judged: passed ${passed} of ${tests.length}.`,
+    `Round ${round}, ${roundName(round)}, on version ${versions[round - 1]} is judged: passed ${passed} of ${tests.length}.`,
     `Cost of the round: ${usd(total)}; of its judges: ${usd(costs.judges)}.`,
     ...slots.map(
       (slot, index) =>
         `Test ${index + 1}: ${slot?.verdict}, ${usd(costs.tests[index] ?? 0)} — ${slot?.reason ?? ''}`,
     ),
+    activeVersionNote(active, versions),
   ].join('\n');
 }
 
@@ -499,7 +512,8 @@ export async function runTestRunStep(
     });
     const note = roundNote(
       round,
-      first ? 1 : proposed[round - 2]!.number,
+      [1, ...proposed.map((version) => version.number)],
+      agent.version,
       tests,
       await roundCosts(trainer, ctx, tests, round),
     );

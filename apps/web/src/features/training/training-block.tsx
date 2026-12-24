@@ -3,7 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { TRAINING_GOAL_MAX } from '@overture-os/contracts';
 import { AdminTextField, CAPTION, FormError } from '@/components/admin-form';
 import { TrainingStatusLabel } from '@/components/agent-status';
@@ -52,6 +52,7 @@ function StartTrainingDialog({
   const t = useTranslations('library');
   const tErrors = useTranslations('errors');
   const tCommon = useTranslations('common');
+  const locale = useLocale();
   const router = useRouter();
   const goalId = useId();
   const [open, setOpen] = useState(false);
@@ -74,10 +75,10 @@ function StartTrainingDialog({
     setError(null);
     const trimmed = goal.trim();
     try {
-      const started = await libraryApi.startTraining(
-        id,
-        trimmed === '' ? {} : { goal: trimmed },
-      );
+      const started = await libraryApi.startTraining(id, {
+        language: locale,
+        ...(trimmed !== '' && { goal: trimmed }),
+      });
       setOpen(false);
       router.push(threadPath(started.trainingId));
     } catch (cause) {

@@ -393,7 +393,7 @@ function startTraining(session: Session, recordId: string) {
     session,
     'post',
     `/library/${recordId}/training`,
-    {},
+    { language: 'en' },
   );
 }
 

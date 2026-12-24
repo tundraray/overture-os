@@ -485,7 +485,7 @@ function startTraining(session: Session, agentId: string) {
     session,
     'post',
     `/library/${agentId}/training`,
-    {},
+    { language: 'en' },
   );
 }
 
@@ -791,6 +791,12 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       expect(
         (await expectError(activate(anya, testRunId, 2), 409)).errorCode,
       ).toBe('TRAINING_BASE_CHANGED');
+      // The fix keeps its number and its button: the refusal above tells why it cannot replace the saved version
+      expect((await testRunView(anya, testRunId)).rounds[1]).toMatchObject({
+        version: 2,
+        fix: 1,
+        canActivate: true,
+      });
 
       // The right taken: the activation is 403 and the saved version stays active
       await setRights(ownRights, { trainOwn: false });

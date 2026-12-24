@@ -549,7 +549,7 @@ function createTestRunTools(deps: {
     name: LIST_VERSIONS_TOOL,
     readOnly: true,
     description:
-      "List every version of this test run in order: the number of the agent's active version, and for each version whether it is active or may be made active now, the models and servers of the agent and its subagents (model null — the default chat model for the agent, the agent's model for a subagent), its round's tests passed of all, cost in dollars, errors and tool calls, and the hypothesis it was proposed with. Read it before you compare versions or name one.",
+      "List every version of this test run in order: the number of the agent's active version and whether it is of this run (activeIsOfRun; false — it was made outside, by a training or an edit; activeVersion null: the agent is not created yet or was deleted), and for each version the number of its fix the user sees (fix; 0 — the first version), its version number for the calls, whether it is active or may be made active now, the models and servers of the agent and its subagents (model null — the default chat model for the agent, the agent's model for a subagent), its round's tests passed of all, cost in dollars, errors and tool calls, and the hypothesis it was proposed with. Read it before you compare versions or name one.",
     argsSchema: NoArgsSchema,
     mode: 'outside',
     async execute({ caller }) {

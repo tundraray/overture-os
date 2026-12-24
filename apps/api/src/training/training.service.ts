@@ -61,6 +61,7 @@ import {
   trainingOf,
 } from './training-rules';
 import { testRunRunning } from './training.errors';
+import { TEXTS } from '../i18n/texts';
 import { errorCodeOf, httpError, httpErrorWith } from '../common/api-error';
 
 /** Who acts on a training: the user of a request, or a trainer's starter read by his id. */
@@ -139,12 +140,19 @@ export class TrainingService {
     const { target } = await this.startableTarget(actor, recordId);
     const { trainingCapUsd, trainingPastTasks } =
       await this.selfLearningSettings();
+    const goal = body.goal ?? null;
+    const texts = TEXTS[body.language].training;
     const result = await this.operations.start({
       ownerId: actor.id,
       agentId: target.agentId,
-      agentName: target.name,
+      title: texts.title(target.name),
+      firstMessage: texts.firstMessage(
+        target.name,
+        target.activeVersion.number,
+        goal,
+      ),
       baseVersion: target.activeVersion,
-      goal: body.goal ?? null,
+      goal,
       capUsd: trainingCapUsd,
       pastTasks: trainingPastTasks,
     });
