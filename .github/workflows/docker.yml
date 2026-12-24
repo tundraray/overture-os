@@ -27,7 +27,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/overture-os-api
+          images: ghcr.io/${{ github.repository_owner }}/overture-os/api
           tags: |
             type=raw,value=latest
             type=sha
@@ -58,7 +58,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/overture-os-web
+          images: ghcr.io/${{ github.repository_owner }}/overture-os/web
           tags: |
             type=raw,value=latest
             type=sha

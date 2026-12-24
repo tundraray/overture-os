@@ -95,7 +95,7 @@ docker run -p 4000:4000 \
 - `DATABASE_URL` is required. Model providers and their keys live in the database (set by `seed:access` or in the admin panel), never in the image; without a provider the server starts, but every model call is refused. The other variables of `.env.example` (`FRONTEND_ORIGIN`, `PORT`, `SENTRY_DSN`, `LOG_LEVEL`, `RUNTIME_*`, `AGENT_*`, `CODE_RUN_*`) are optional and passed the same way. Model prices live in the model catalogue in the database, not in the image. It does not carry the MCP fixture: the administrator registers real MCP servers in the registry, and under `NODE_ENV=production` (set in the image) a server or authorization address must be `https`.
 - Every request needs a session, as in local runs. Make the super-administrator once against the same database: `docker run --rm -i -e DATABASE_URL=... overture-os-api:local node dist/super-admin-cli.js --login admin --name Admin --email admin@example.com`, with the password on standard input.
 - The server runs as the user `node` under `tini` (the image's entrypoint), which passes signals to Node and reaps the child processes of code runs. No `--init` is needed.
-- CI (`.github/workflows/docker.yml`) builds the image on every push to `main` and pushes it to `ghcr.io/<owner>/<repo>-api` with the tags `latest` and `sha-<short sha>`.
+- CI (`.github/workflows/docker.yml`) builds the image on every push to `main` and pushes it to `ghcr.io/<owner>/<repo>/api` with the tags `latest` and `sha-<short sha>`.
 
 ## Observability
 

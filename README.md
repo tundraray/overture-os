@@ -139,7 +139,7 @@ cd ../..
 
 Инструкции: [образ postgres](https://hub.docker.com/_/postgres), [Docker Compose](https://docs.docker.com/compose/).
 
-`infra/docker-compose.yml` поднимает платформу из образов `ghcr.io/tundraray/overture-os-api:latest` и `ghcr.io/tundraray/overture-os-web:latest`. Сервисы: `postgres`, `migrate` (разовый запуск миграций образом API), `api` (стартует после успешного `migrate`) и `web`. Наружу открыт только порт `3000` веба; браузер достаёт API через пересылку `/api` веба, nginx не нужен.
+`infra/docker-compose.yml` поднимает платформу из образов `ghcr.io/tundraray/overture-os/api:latest` и `ghcr.io/tundraray/overture-os/web:latest`. Сервисы: `postgres`, `migrate` (разовый запуск миграций образом API), `api` (стартует после успешного `migrate`) и `web`. Наружу открыт только порт `3000` веба; браузер достаёт API через пересылку `/api` веба, nginx не нужен.
 
 ```bash
 cat > infra/.env <<'EOF'        # не коммитится
