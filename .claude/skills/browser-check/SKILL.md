@@ -40,7 +40,7 @@ printf '%s' "$PW" | pnpm --filter api seed:mcp --login ui-check
 
 ## Browser
 
-- Use chrome-devtools MCP (`mcp__chrome-devtools__*`) in an isolated context: `new_page` with an isolated context, so no personal session or cookies mix in.
+- Use chrome-devtools MCP (`mcp__chrome-devtools__*`) in the window it opens with: `navigate_page` on its first page. The browser has its own profile, so no personal session mixes in. `new_page` with an isolated context opens a second window: only for a second user at the same time or for a check that runs in parallel with another one; close that page at the end.
 - Never trigger a JS `alert`/`confirm`/`prompt`: it blocks the page and the tool. Do not click anything that opens a native dialog.
 - Widths, by `resize_page` or `emulate`: ≥1280 (frame with the rail, the sidebar card and the right panel beside the feed), ~900 (rail and sidebar in the frame, the right panel is a shelf: only the content card slides left), 360 with touch (no frame; «Меню» opens the sidebar with the rail as a shelf under the page, the right panel is a shelf too; no horizontal page scroll).
 - The user menu opens from the avatar at the bottom of the rail (in the left shelf at 360).
