@@ -3,8 +3,16 @@ import {
   EVERYONE_ROLE_KEY,
   seededBuiltinKey,
 } from '@overture-os/contracts';
-import { catalogOf, hasMessage, type Messages } from './catalog';
+import type { Messages } from './catalog';
+import { hasMessage } from './has-message';
 import type { Locale } from './pick-locale';
+import enCommon from './translations/en/common.json';
+import ruCommon from './translations/ru/common.json';
+
+const BUILTIN_NAMES: Record<Locale, Messages['common']['builtinNames']> = {
+  en: enCommon.builtinNames,
+  ru: ruCommon.builtinNames,
+};
 
 /**
  * A built-in name in the page's language (design-web.md, KD-6; UXRD MC-7): a built-in record or role still
@@ -15,7 +23,7 @@ function seededNameIn(
   locale: Locale,
 ): string {
   const key = seededBuiltinKey(named);
-  return key === null ? named.name : catalogOf(locale).common.builtinNames[key];
+  return key === null ? named.name : BUILTIN_NAMES[locale][key];
 }
 
 /**
@@ -58,7 +66,7 @@ export function builtinRoleName(name: string, locale: Locale): string {
   const key = [BUILTIN_ROLE_KEY, EVERYONE_ROLE_KEY]
     .map((builtinKey) => seededBuiltinKey({ builtinKey, name }))
     .find((seeded) => seeded !== null);
-  return key == null ? name : catalogOf(locale).common.builtinNames[key];
+  return key == null ? name : BUILTIN_NAMES[locale][key];
 }
 
 /** How a tool call reads for the user: the tool's title and its arguments' labels by key. */

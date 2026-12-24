@@ -14,7 +14,9 @@ import { failedText } from '@/i18n/server-text';
 import { formatModel } from '@/lib/agent-format';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { fieldErrorText } from './form-rules';
-import { CATALOGUE, hasMessage, type ErrorsTranslator } from '@/i18n/catalog';
+import type { ErrorsTranslator } from '@/i18n/catalog';
+import { hasMessage } from '@/i18n/has-message';
+import errorMessages from '@/i18n/translations/en/errors.json';
 
 /** A field of a panel form that a refusal can name. */
 export type AdminFieldTarget =
@@ -145,11 +147,11 @@ export function describeAdminError(
         : form(t('admin.grantInvalid'));
     }
     case IdentityErrorCode.PROVIDER_CHECK_FAILED:
-      if (hasMessage(CATALOGUE.errors.admin.providerCheck, reason))
+      if (hasMessage(errorMessages.admin.providerCheck, reason))
         return form(t(`admin.providerCheck.${reason}`));
       break;
     case McpErrorCode.MCP_SERVER_CHECK_FAILED:
-      if (hasMessage(CATALOGUE.errors.admin.mcpCheck, reason)) {
+      if (hasMessage(errorMessages.admin.mcpCheck, reason)) {
         const text = t(`admin.mcpCheck.${reason}`);
         return form(
           context.checkFailed === undefined
@@ -161,7 +163,7 @@ export function describeAdminError(
       }
       break;
     default:
-      if (hasMessage(CATALOGUE.errors.admin.code, code)) {
+      if (hasMessage(errorMessages.admin.code, code)) {
         const text = t(`admin.code.${code}`);
         const field = FIELD_OF_CODE[code];
         return field === undefined ? form(text) : { target: field, text };

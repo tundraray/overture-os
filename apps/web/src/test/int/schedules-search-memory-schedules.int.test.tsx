@@ -57,6 +57,8 @@ describe('schedules: the open page after its term', () => {
   // Risk: a trigger refused for the same reason as the one before it sends no live event, even when it pauses the schedule; the
   //   open page must still re-read after the term instead of showing «Active» until a reload.
   it('re-reads the schedule a few seconds after its next term and shows the pause the pass made', async () => {
+    // The page is loaded on the first visit: loaded here, its import does not run while the fake clock moves.
+    await import('@/features/schedules/schedule-screen');
     vi.useFakeTimers({
       toFake: ['Date', 'setTimeout', 'clearTimeout'],
       shouldAdvanceTime: true,

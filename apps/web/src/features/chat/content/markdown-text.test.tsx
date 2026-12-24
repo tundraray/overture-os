@@ -1,5 +1,5 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import { render, screen } from '@/test/render';
+import { render, screen, waitFor } from '@/test/render';
 import { describe, expect, it } from 'vitest';
 import { MarkdownText } from './markdown-text';
 
@@ -52,5 +52,20 @@ describe('MarkdownText link and image policy', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('MarkdownText formulas', () => {
+  // Fails when the formula library, loaded by the first formula, never reaches the text already on screen.
+  it.each([
+    ['inline math', 'The area is $x^2$ here.', '.katex'],
+    ['a formula on its own line', '\\[x^2\\]', '.katex-display'],
+    ['a math fence', '```math\nx^2\n```', '.katex-display'],
+  ])('draws %s with KaTeX', async (_name, text, selector) => {
+    const { container } = renderMarkdown(text);
+
+    await waitFor(() =>
+      expect(container.querySelector(selector)).not.toBeNull(),
+    );
   });
 });

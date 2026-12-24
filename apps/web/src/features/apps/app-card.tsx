@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import type { RecordSummary } from '@overture-os/contracts';
 import {
@@ -20,8 +21,24 @@ import {
   RECORD_KIND_ICON,
   useLiveRecord,
 } from '@/features/library/record-label';
+import { logger } from '@/lib/logger';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { AppPreview } from './app-preview';
+
+/**
+ * The app renderer is its own chunk, loaded with the first app a page shows; the card reads the same without its preview.
+ * `loading` keeps the wait inside the card: without it the whole shell would be hidden until the chunk arrives.
+ */
+const AppPreview = dynamic(
+  () =>
+    import('./app-preview').then(
+      (m) => m.AppPreview,
+      (error: unknown) => {
+        logger.warn('apps: preview not loaded', { error });
+        return () => null;
+      },
+    ),
+  { loading: () => null },
+);
 
 type AppCardLine =
   | 'building'

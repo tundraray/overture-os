@@ -18,7 +18,9 @@ import {
   utcMonthOf,
   type Formatter,
 } from '@/i18n/formats';
-import { CATALOGUE, hasMessage, type ErrorsTranslator } from '@/i18n/catalog';
+import type { ErrorsTranslator } from '@/i18n/catalog';
+import { hasMessage } from '@/i18n/has-message';
+import errorMessages from '@/i18n/translations/en/errors.json';
 import { isApiRequestError } from '@/lib/api/api-request';
 
 /**
@@ -36,10 +38,10 @@ export function refusalText(
   reason: ToolRefusalReason,
   model: string | null,
 ): string | null {
-  if (model !== null && hasMessage(CATALOGUE.errors.refusalWithModel, reason)) {
+  if (model !== null && hasMessage(errorMessages.refusalWithModel, reason)) {
     return t(`refusalWithModel.${reason}`, { model: formatModel(model) });
   }
-  return hasMessage(CATALOGUE.errors.refusal, reason)
+  return hasMessage(errorMessages.refusal, reason)
     ? t(`refusal.${reason}`)
     : null;
 }
@@ -172,7 +174,7 @@ export function quotaFailureAnnouncement(
 /** The key of a `MODEL_REFUSED` reason's phrase (turn-context design-web.md, Error handling). */
 function modelRefusedKey(
   reason: ModelRefusedReason,
-): keyof typeof CATALOGUE.errors.modelChoice.reason {
+): keyof typeof errorMessages.modelChoice.reason {
   switch (reason) {
     case 'model_not_allowed':
     case 'no_models_allowed':

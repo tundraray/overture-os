@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { ShellLink } from '@/components/shell-link';
-import { TabState } from '@/components/tab-state';
+import { TabError, TabLoading, TabState } from '@/components/tab-state';
 import { buttonVariants } from '@/components/ui/button';
 import {
   Tooltip,
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/tooltip';
 import { isMobileViewport } from '@/hooks/use-mobile';
 import { focusShellTarget } from '@/lib/focus';
+import { logger } from '@/lib/logger';
 import { appPath } from '@/lib/shell-route';
 import { NEW_THREAD_TARGET } from '@/lib/shell/composer-seed';
 import {
@@ -23,7 +25,27 @@ import {
 import { cn } from '@/lib/utils';
 import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';
-import { AppView } from './app-view';
+
+/** The renderer's code did not arrive; only a page reload asks for it again. */
+function AppViewNotLoaded() {
+  const t = useTranslations('shell.panel');
+  return (
+    <TabError text={t('loadError')} onRetry={() => window.location.reload()} />
+  );
+}
+
+/** The app renderer is its own chunk, loaded with the first app a page shows. */
+const AppView = dynamic(
+  () =>
+    import('./app-view').then(
+      (m) => m.AppView,
+      (error: unknown) => {
+        logger.warn('apps: app screen not loaded', { error });
+        return AppViewNotLoaded;
+      },
+    ),
+  { loading: () => <TabLoading /> },
+);
 
 /**
  * The app's tab of the conversation's panel: the app in its current version under the tab row, with the

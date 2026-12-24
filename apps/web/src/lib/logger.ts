@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/nextjs';
+import { captureException, logger as sentryLogger } from '@sentry/nextjs';
 import { consoleSink, createLogger, sentrySink } from '@overture-os/common';
 
 /**
@@ -7,6 +7,10 @@ import { consoleSink, createLogger, sentrySink } from '@overture-os/common';
  * the logger's field-name rule only.
  */
 export const logger = createLogger({
-  sinks: [consoleSink(), sentrySink(Sentry)],
+  // Only what the sink uses: the whole SDK as one value would keep all of it in the browser bundle.
+  sinks: [
+    consoleSink(),
+    sentrySink({ logger: sentryLogger, captureException }),
+  ],
   minLevel: 'debug',
 });
