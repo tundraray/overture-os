@@ -3,6 +3,7 @@ import {
   FIX_TASK,
   pinnedVersionIds,
   reportOf,
+  roundName,
   testRunPoolWrite,
   runTasks,
   trainingStatus,
@@ -63,7 +64,7 @@ export class TestRunService {
   }
 
   /**
-   * `list_versions`: every version of the run in order with the number of its fix, its models and servers, its round's
+   * `list_versions`: every version of the run in order with the name the user knows it by, its models and servers, its round's
    * results and cost, and whether it is active or may be made active — the panel's rounds read with the starter's
    * rights now. An active version made outside the run is told as such: no version of the run may replace it.
    */
@@ -81,7 +82,7 @@ export class TestRunService {
       versions: view.rounds.map((round, index) => {
         const content = contentOf(versions[index]!);
         return {
-          fix: round.fix,
+          name: roundName(index + 1),
           version: round.version,
           active: round.version === view.activeVersion,
           canActivate: round.canActivate && activeIsOfRun,

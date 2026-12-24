@@ -119,6 +119,7 @@ export { FIX_TASK, testRunPoolWrite } from './training/pool';
 export {
   roundFailed,
   roundJudged,
+  roundName,
   testRunPhase,
 } from './training/test-run-phase';
 export { openSpendWindow } from './training/trainer-revival';

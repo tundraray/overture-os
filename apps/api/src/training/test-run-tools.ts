@@ -146,7 +146,7 @@ const ACTIVATION_REFUSALS: Readonly<Record<string, string>> = {
   TRAINING_NOT_ACTIVATABLE:
     'This version cannot be made active now: tests are running, it is not a version of this run, or it is active already.',
   TRAINING_BASE_CHANGED:
-    "The agent's active version was changed outside this run: tell the user.",
+    "The agent's active version was made outside this run, so no version of this run can be made active any more: tell the user. The active version is improved on the agent's page: by editing it or by a training.",
   TRAINING_FORBIDDEN: 'The user has no right to activate versions.',
   RECORD_NOT_FOUND: 'The agent is not created yet or was deleted.',
 };
@@ -549,7 +549,7 @@ function createTestRunTools(deps: {
     name: LIST_VERSIONS_TOOL,
     readOnly: true,
     description:
-      "List every version of this test run in order: the number of the agent's active version and whether it is of this run (activeIsOfRun; false — it was made outside, by a training or an edit; activeVersion null: the agent is not created yet or was deleted), and for each version the number of its fix the user sees (fix; 0 — the first version), its version number for the calls, whether it is active or may be made active now, the models and servers of the agent and its subagents (model null — the default chat model for the agent, the agent's model for a subagent), its round's tests passed of all, cost in dollars, errors and tool calls, and the hypothesis it was proposed with. Read it before you compare versions or name one.",
+      'List every version of this test run in order: the number of the agent\'s active version and whether it is of this run (activeIsOfRun; false — it was made outside, by a training or an edit, and no version of this run can be made active any more; activeVersion null: the agent is not created yet or was deleted), and for each version the name the user knows it by (name; "first version" is the one before any fix, "fix 1" the first fix), its version number for the calls, whether it is active or may be made active now, the models and servers of the agent and its subagents (model null — the default chat model for the agent, the agent\'s model for a subagent), its round\'s tests passed of all, cost in dollars, errors and tool calls, and the hypothesis it was proposed with. Read it before you compare versions or name one.',
     argsSchema: NoArgsSchema,
     mode: 'outside',
     async execute({ caller }) {

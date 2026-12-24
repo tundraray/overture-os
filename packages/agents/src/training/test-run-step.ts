@@ -7,7 +7,7 @@ import {
   type TestRunTest,
   type TestVerdict,
 } from '@overture-os/contracts';
-import { roundFailed, roundJudged } from './test-run-phase';
+import { roundFailed, roundJudged, roundName } from './test-run-phase';
 import type {
   AgentVersionRow,
   SessionTask,
@@ -184,10 +184,6 @@ function withRound(
 ): TestRunTest {
   return { ...test, rounds: test.rounds.toSpliced(round - 1, 1, slot) };
 }
-
-/** How the user sees a round of the run: by the number of its fix, whatever the number of its version. */
-const roundName = (round: number): string =>
-  round === 1 ? 'the first version' : `fix ${round - 1}`;
 
 /** The agent's active version against the run's versions, given by number in their order. */
 function activeVersionNote(active: number, versions: readonly number[]) {
