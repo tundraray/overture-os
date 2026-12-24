@@ -1,5 +1,12 @@
 import type { AssistantState } from '@assistant-ui/react';
-import { createContext, type ComponentType, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
+import type { ConversationTraining } from '@overture-os/contracts';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
 
 /**
  * Optional component overrides for the thread. `Welcome` replaces the empty thread's section.
@@ -38,6 +45,30 @@ export const EMPTY_COMPONENTS: ThreadComponents = {};
 
 export const ThreadComponentsContext =
   createContext<ThreadComponents>(EMPTY_COMPONENTS);
+
+/** The training the page's agent belongs to; null for a chat that carries the test run it started: it stays an ordinary one. */
+export const useThreadTraining = (): ConversationTraining =>
+  useFeedSelector((state) => {
+    const own = state.view?.training ?? null;
+    return own !== null && !own.isRoot && own.run !== null ? null : own;
+  }, null);
+
+/** A training's own conversation: its trainer talks with the user. A test run's trainer does not: the user answers its cards. */
+export const isTrainerConversation = (
+  training: NonNullable<ConversationTraining>,
+): boolean => training.isRoot && !training.testRun;
+
+/** The page takes the user's messages: not a deleted conversation and, in a training, only its open trainer's. */
+export function useTakesMessages(): boolean {
+  const { DeletedNotice } = useContext(ThreadComponentsContext);
+  const training = useThreadTraining();
+  return (
+    !DeletedNotice &&
+    (training === null ||
+      (isTrainerConversation(training) && training.closedReason === null))
+  );
+}
+
 /** `FeedMessageMeta.kind` of a feed message (features/chat/feed/to-feed.ts); undefined for any other runtime. */
 export const feedKindOf = (s: AssistantState): unknown =>
   s.message.metadata.custom['kind'];

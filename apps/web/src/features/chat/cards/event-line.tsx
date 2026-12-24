@@ -43,6 +43,7 @@ import {
   type EventPartData,
   type AnswerRefusedPartData,
 } from '@/features/chat/feed/to-feed';
+import { useTakesMessages } from '@/features/chat/thread/thread-context';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
@@ -132,7 +133,7 @@ export function EventLine({ data }: { data: EventPartData }) {
 
 /**
  * EL-06, Flow 4: «Continue» under the user's own interruption or stop while that line ends the feed and the agent is
- * idle. The press sends MC-4 the way a typed message goes, so a refusal stands under the
+ * idle, on a page that takes messages. The press sends MC-4 the way a typed message goes, so a refusal stands under the
  * field as any send's does, and the button comes back.
  */
 function ContinueButton() {
@@ -140,8 +141,10 @@ function ContinueButton() {
   const feed = useFeed();
   const isLast = useAuiState((s) => s.message.isLast);
   const running = useAuiState((s) => s.thread.isRunning);
+  const takesMessages = useTakesMessages();
   const [sending, setSending] = useState(false);
-  if (feed === null || !isLast || running || sending) return null;
+  if (feed === null || !takesMessages || !isLast || running || sending)
+    return null;
   const send = async () => {
     setSending(true);
     try {
