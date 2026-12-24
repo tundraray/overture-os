@@ -19,17 +19,25 @@ import { useEffect, useRef, type ReactNode } from 'react';
 /** Failures whose text went back to the field: a remounted composer does not paste it again. */
 const returnedFailures = new WeakSet<object>();
 
+/** Whether the field already has the refused text: alone, or put before what was typed after it. */
+const holdsText = (field: string, text: string): boolean =>
+  field === text || field.startsWith(`${text}\n`);
+
 /**
  * KD-4: the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
  * as their uploads left them, still following them (conversation-files KD-1, KD-3); the failure line stands under it
  * until the next send: MC-16 for a library refusal (custom-agents Flow 2), MC-27 otherwise. A failed upload has no
- * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it.
+ * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it; a field
+ * that already holds the text, opened from its saved draft, is left as it is.
+ * A field with a target takes the failure only once it is that target's own (`savedTarget`), after its saved draft:
+ * put in earlier, the text would keep the draft out.
  * `newThreadFailure` — the failure of a new conversation's first message: that conversation was removed,
  * so the composer without a feed shows it.
  */
 export const useSendFailure = (
   newThreadFailure: SendFailure | null,
   target: SeedTarget | undefined,
+  savedTarget: SeedTarget | undefined,
 ): ReactNode => {
   const aui = useAui();
   const { composerSeed } = useShellServices();
@@ -40,19 +48,22 @@ export const useSendFailure = (
     newThreadFailure,
   );
 
+  const opening = target !== undefined && savedTarget === undefined;
+
   useEffect(() => {
-    if (failure === null || returnedFailures.has(failure)) return;
+    if (opening || failure === null || returnedFailures.has(failure)) return;
     returnedFailures.add(failure);
     const typed = aui.composer.getState().text;
     // A message of files alone had no text: the field gets no empty line before what was typed.
-    aui.composer.setText(
-      [failure.text, typed].filter((part) => part !== '').join('\n'),
-    );
+    if (!holdsText(typed, failure.text))
+      aui.composer.setText(
+        [failure.text, typed].filter((part) => part !== '').join('\n'),
+      );
     if (target === undefined || failure.files.length === 0) return;
     composerSeed.addFiles(target, failure.files);
     for (const tile of failure.files)
       if (tile.status === 'uploading') followUpload(composerSeed, target, tile);
-  }, [aui, composerSeed, failure, target]);
+  }, [aui, composerSeed, failure, opening, target]);
 
   if (failure === null || failure.uploadFailed) return null;
   // UXRD MC-27 when the library has no text for the cause.

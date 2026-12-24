@@ -113,7 +113,7 @@ export const Composer: FC<{
       ? null
       : lastOwnText(s.thread.messages, trackerTask),
   );
-  const failure = useSendFailure(newThreadFailure, textTarget);
+  const failure = useSendFailure(newThreadFailure, textTarget, savedTarget);
   const sendFailed = failure !== null;
   const failureId = useId();
   const noteId = useId();

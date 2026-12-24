@@ -92,7 +92,7 @@ export const UserMessage: FC = () => {
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
       className={cn(
-        'group/message flex flex-col items-end gap-1 [contain-intrinsic-size:auto_120px] [content-visibility:auto]',
+        'group/message flex flex-col items-end gap-1',
         UPPER_THIRD_CLASS,
       )}
       data-role="user"

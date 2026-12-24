@@ -34,9 +34,7 @@ jobs:
           path: .turbo/cache
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
-      # The web tests run in their own parallel jobs below; everything else runs here.
       - run: pnpm turbo lint typecheck build
-      - run: pnpm turbo test --filter=!web
       - name: Migrations match the schema model
         run: |
           pnpm db:generate
@@ -61,6 +59,25 @@ jobs:
             console.log(`journal order ok: ${entries.length} entries`);
           '
 
+  # The unit tests of the API and the packages; they run the source, so they need no build.
+  server-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # A key of its own: two jobs cannot save one cache, and the results of `static` hold no tests.
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-test-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-test-${{ runner.os }}-
+      - run: pnpm turbo test --filter=!web
+
   # The web tests (jsdom, the slowest unit run) split into shards that run side by side.
   web-test:
     name: web-test (${{ matrix.shard }})
@@ -81,11 +98,14 @@ jobs:
 
   # The one status the main ruleset requires for the checks: green only when every part is green.
   check:
-    needs: [static, web-test]
+    needs: [static, server-test, web-test]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.static.result }}" = success && test "${{ needs.web-test.result }}" = success
+      - run: |
+          test "${{ needs.static.result }}" = success
+          test "${{ needs.server-test.result }}" = success
+          test "${{ needs.web-test.result }}" = success
 
   # The Postgres suites against a real Postgres 16 (design-runtime.md, Part constraints). Files of one
   # suite run one at a time because they share the database, so the suites are split into shards and
@@ -99,16 +119,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: runtime 1/2
-            suites: pnpm --filter @overture-os/runtime test:e2e --shard=1/2
-          - name: runtime 2/2
-            suites: pnpm --filter @overture-os/runtime test:e2e --shard=2/2
+          - name: runtime
+            suites: pnpm --filter @overture-os/runtime test:e2e
           # E2E-2, the executor process under the permission model on Linux, needs no database.
-          - name: agents, db, code-runner
+          - name: agents 1/2, db, code-runner
             suites: |
               pnpm --filter @overture-os/code-runner test:e2e
               pnpm --filter @overture-os/db test:e2e
-              pnpm --filter @overture-os/agents test:e2e
+              pnpm --filter @overture-os/agents test:e2e --shard=1/2
+          - name: agents 2/2
+            suites: pnpm --filter @overture-os/agents test:e2e --shard=2/2
           - name: api 1/3
             suites: pnpm --filter api test:e2e --shard=1/3
           - name: api 2/3
@@ -122,6 +142,8 @@ jobs:
           POSTGRES_USER: agent
           POSTGRES_PASSWORD: agent
           POSTGRES_DB: overture_os
+          # Postgres looks for a deadlock after this wait (1 s by default); the runtime suite makes about a hundred.
+          POSTGRES_INITDB_ARGS: -c deadlock_timeout=100ms
         ports:
           - 5432:5432
         options: >-

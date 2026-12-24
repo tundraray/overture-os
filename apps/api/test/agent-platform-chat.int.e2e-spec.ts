@@ -1709,12 +1709,9 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
       harness.model.script(
         { task: workerTask },
         [
-          {
-            calls: [
-              startAgent('C sub', subTask),
-              { tool: GET_TRACE, args: TRACE_INT2_C },
-            ],
-          },
+          // The sub-agent starts with the commit of its step, so the held read goes in the next one.
+          { calls: [startAgent('C sub', subTask)] },
+          { calls: [{ tool: GET_TRACE, args: TRACE_INT2_C }] },
           { text: 'Switched focus.', latch: workerHeld },
         ],
         { thereafter: { text: 'Worker done.' } },

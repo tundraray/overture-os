@@ -6,6 +6,7 @@
 // adapter (use-feed-runtime.test.tsx).
 
 import { describe, expect, it, vi } from 'vitest';
+import type { ComponentProps } from 'react';
 import userEvent from '@testing-library/user-event';
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
 import type { ChipRecord, ConversationView } from '@overture-os/contracts';
@@ -15,7 +16,8 @@ import {
   ShellServicesContext,
   type ShellServices,
 } from '@/lib/shell/shell-services';
-import type { Pill } from '@/lib/shell/composer-seed';
+import { NEW_THREAD_TARGET, type Pill } from '@/lib/shell/composer-seed';
+import type { SendFailure } from '@/lib/shell/shell-status-store';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { conversationView, currentUser } from '@/test/fixtures';
@@ -64,11 +66,12 @@ function Place({
   feed,
   services,
   target,
+  ...field
 }: {
   feed: FeedStore;
   services: ShellServices;
   target: string;
-}) {
+} & Partial<ComponentProps<typeof Composer>>) {
   const runtime = useFeedRuntime(
     feed,
     services.slots.feedWidgets.tools,
@@ -82,6 +85,7 @@ function Place({
         placeholder="Ask"
         chip={null}
         savedTarget={target}
+        {...field}
       />
     </AssistantRuntimeProvider>
   );
@@ -97,6 +101,12 @@ async function renderPlace(
   const api = stubApi(view);
   const feed = await loadedFeed(view, api);
   const target = view.thread.id;
+  const submitted = renderFeed(feed, services, target);
+  return { api, services, target, submitted, threadId: view.thread.id };
+}
+
+/** The composer over a loaded feed; returns the spy of its form's submits. */
+function renderFeed(feed: FeedStore, services: ShellServices, target: string) {
   const submitted = vi.fn();
   render(
     <ShellServicesContext.Provider value={services}>
@@ -110,7 +120,7 @@ async function renderPlace(
       </FeedProvider>
     </ShellServicesContext.Provider>,
   );
-  return { api, services, target, submitted, threadId: view.thread.id };
+  return submitted;
 }
 
 describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, AC-08.2)', () => {
@@ -229,6 +239,91 @@ describe('Composer - a waiting text goes after the draft', () => {
       expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
         'Fix the first',
       ),
+    );
+  });
+});
+
+// Catches: a refused message doubled in a field that already opened with it as its saved draft.
+describe('Composer - the text of a refused message comes back once', () => {
+  it.each([
+    {
+      row: 'a field opened with the same draft',
+      draft: 'Make a plan',
+      shown: 'Make a plan',
+    },
+    {
+      row: 'a field opened with the text already put before what was typed',
+      draft: 'Make a plan\nAnd a budget',
+      shown: 'Make a plan\nAnd a budget',
+    },
+    {
+      row: 'a field with another text, which stays after it',
+      draft: 'And a budget',
+      shown: 'Make a plan\nAnd a budget',
+    },
+  ])('$row', async ({ draft, shown }) => {
+    const view = conversationView();
+    const target = view.thread.id;
+    const before = signedInServices().composerSeed;
+    before.open(target);
+    before.type(target, draft);
+    const feed = await loadedFeed(view, {
+      ...stubApi(view),
+      sendThreadMessage: vi.fn(() => Promise.reject(new Error('refused'))),
+    });
+    await expect(feed.send('Make a plan')).rejects.toThrow('refused');
+
+    renderFeed(feed, signedInServices(), target);
+
+    expect(
+      await screen.findByText("Couldn't send the message. Try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(shown);
+  });
+
+  // Catches: the refused text put in the new chat's field before it opens, so that its saved draft — the text with
+  // what was typed after it — is not taken and is then saved over.
+  it('a new chat opened after its refusal shows the draft with what was typed after the refused text', async () => {
+    const services = signedInServices();
+    services.composerSeed.type(NEW_THREAD_TARGET, 'Make a plan\nAnd a budget');
+    const view = conversationView();
+    const feed = await loadedFeed(view, stubApi(view));
+    const failure: SendFailure = {
+      text: 'Make a plan',
+      files: [],
+      uploadFailed: false,
+      sendKey: 'k-1',
+      cause: new Error('refused'),
+      context: { where: 'first_message' },
+    };
+    const page = (own: boolean) => (
+      <ShellServicesContext.Provider value={services}>
+        <FeedProvider feed={null}>
+          <TooltipProvider>
+            <Place
+              feed={feed}
+              services={services}
+              target={NEW_THREAD_TARGET}
+              textTarget={own ? NEW_THREAD_TARGET : view.thread.id}
+              savedTarget={own ? NEW_THREAD_TARGET : undefined}
+              newThreadFailure={failure}
+            />
+          </TooltipProvider>
+        </FeedProvider>
+      </ShellServicesContext.Provider>
+    );
+
+    // The runtime shows the new chat's field while the page still stands on the removed conversation.
+    const { rerender } = render(page(false));
+    rerender(page(true));
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
+        'Make a plan\nAnd a budget',
+      ),
+    );
+    expect(services.composerSeed.getState().typed.get(NEW_THREAD_TARGET)).toBe(
+      'Make a plan\nAnd a budget',
     );
   });
 });
