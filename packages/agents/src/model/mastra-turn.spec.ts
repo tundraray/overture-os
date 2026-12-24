@@ -384,6 +384,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
     const generation = await run.result;
 
     expect(run.bodies[0]?.tools.map((tool) => tool.name)).toEqual([
+      'deferred_placeholder',
       'load_tools',
     ]);
     expect(generation.toolCalls).toEqual([
@@ -460,8 +461,8 @@ describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
     await run.result;
 
     const request = run.bodies[0];
-    expect(request?.tools[0]?.name).toBe('stop_agent');
-    expect(request?.tools[0]?.input_schema).toMatchObject({
+    expect(request?.tools[1]?.name).toBe('stop_agent');
+    expect(request?.tools[1]?.input_schema).toMatchObject({
       type: 'object',
       properties: { agentId: { type: 'string' }, name: { type: 'string' } },
       required: ['agentId', 'name'],
@@ -641,11 +642,18 @@ it('sends a loaded tool deferred and its result as references alone, the text af
   await run.result;
 
   const [body] = run.bodies;
+  // The first entry is deferred before anything is loaded: without it the first load would rewrite the cached history.
   expect(body?.tools).toEqual([
+    expect.objectContaining({
+      name: 'deferred_placeholder',
+      defer_loading: true,
+    }),
     expect.not.objectContaining({ defer_loading: true }),
     expect.objectContaining({ name: SEARCH_LOGS.name, defer_loading: true }),
   ]);
-  expect(body?.tools[1]).not.toHaveProperty('cache_control');
+  // The provider refuses a deferred tool with a cache mark.
+  expect(body?.tools[0]).not.toHaveProperty('cache_control');
+  expect(body?.tools[2]).not.toHaveProperty('cache_control');
   const last = body?.messages.at(-1);
   expect(last?.role).toBe('user');
   expect(last?.content).toEqual([

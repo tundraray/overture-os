@@ -412,28 +412,45 @@ function modelName(modelId: string): string {
   return modelId.slice(modelId.indexOf('/') + 1);
 }
 
+/** What makes the provider hold a tool apart from the start of the request until a result refers to it. */
+const DEFERRED = { providerOptions: { anthropic: { deferLoading: true } } };
+
+/**
+ * A deferred entry no result ever refers to, so the model never reads it. The provider writes the start of a request
+ * differently once its list holds any deferred tool; with this entry always there, the first loaded tool leaves the
+ * start, and the cache of the history after it, as they were.
+ */
+const DEFERRED_PLACEHOLDER = createTool({
+  id: 'deferred_placeholder',
+  description: 'Not a tool.',
+  inputSchema: { type: 'object', properties: {} } as JsonSchemaObject,
+  ...DEFERRED,
+});
+
 /**
  * The tools as Mastra tools without `execute`: the model may call them, Mastra cannot run them. Where the provider
  * understands references, a loaded tool is deferred: the model reads its description at the reference, and the start
- * of the request stays as it was.
+ * of the request stays as it was. A request without tools gets no placeholder: the provider refuses a list of deferred
+ * tools alone.
  */
 function turnTools(
   tools: readonly RequestTool[],
   toolReferences: boolean,
 ): Record<string, ReturnType<typeof createTool>> {
-  return Object.fromEntries(
+  const sent = Object.fromEntries(
     tools.map(({ name, description, schema, loaded }) => [
       name,
       createTool({
         id: name,
         description,
         inputSchema: JSON.parse(schema) as JsonSchemaObject,
-        ...(toolReferences && loaded
-          ? { providerOptions: { anthropic: { deferLoading: true } } }
-          : {}),
+        ...(toolReferences && loaded ? DEFERRED : {}),
       }),
     ]),
   );
+  return toolReferences && tools.length > 0
+    ? { [DEFERRED_PLACEHOLDER.id]: DEFERRED_PLACEHOLDER, ...sent }
+    : sent;
 }
 
 /** The order an answer usually has. */
