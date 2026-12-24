@@ -44,6 +44,7 @@ import {
   type SeedTarget,
 } from '@/lib/shell/composer-seed';
 import type { ShellServices } from '@/lib/shell/shell-services';
+import type { SendFailure } from '@/lib/shell/shell-status-store';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 
 import { isQuoteInfo, quotedText } from '@/features/chat/quote';
@@ -317,6 +318,19 @@ export function useFeedRuntime(
 }
 
 /**
+ * Whether the first message that failed so surely left no conversation on the server: its files did not upload, so it
+ * was not sent, or the server refused it. After a lost answer or a server error the message may have been saved.
+ */
+export function neverSaved({
+  uploadFailed,
+  cause,
+}: Pick<SendFailure, 'uploadFailed' | 'cause'>): boolean {
+  if (uploadFailed) return true;
+  const status = isApiRequestError(cause) ? cause.status : undefined;
+  return status !== undefined && status >= 400 && status < 500;
+}
+
+/**
  * The conversation's runtime, called by the thread list's `runtimeHook` once per hosted thread.
  * An item without `remoteId` creates the conversation on its first message: `initialize()` of the
  * list item, then the stream watches it (≤ 1 s, so the first parts of the answer are not lost), then
@@ -412,8 +426,9 @@ export function useThreadFeedRuntime(
       // composer. A copy of the failure: the composer returns each failure object once; a tile returned twice stands once.
       setNewThreadSendFailure({ ...failure });
       composerSeed.move(created, NEW_THREAD_TARGET);
-      services.listAdapter.markEmpty(created);
-      // The list adapter logs the outcome; the library opens a new conversation, which moves the URL to `/`.
+      if (neverSaved(failure)) services.listAdapter.markUnsaved(created);
+      else services.listAdapter.markEmpty(created);
+      // The library opens a new conversation, which moves the URL to `/`.
       aui.threadListItem.delete();
     },
     [aui, feed, itemId, remoteId, services],

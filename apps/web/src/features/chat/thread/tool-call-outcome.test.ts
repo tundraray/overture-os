@@ -24,7 +24,8 @@ function rowOf({
   scripts = [],
 }: {
   tool?: string;
-  result?: Partial<ToolResult>;
+  /** `null` — the result came after the read that already marks the call done. */
+  result?: Partial<ToolResult> | null;
   scripts?: readonly BackgroundScript[];
 }) {
   const view = conversationView({
@@ -40,22 +41,26 @@ function rowOf({
           ],
         },
       }),
-      historyEntry({
-        kind: 'tool_result',
-        seq: 2,
-        content: {
-          callId: 'c1',
-          tool,
-          server: null,
-          args: {},
-          outcome: 'success',
-          text: FOR_MODEL,
-          output: null,
-          startedAt: fixtureTime(1),
-          finishedAt: fixtureTime(31),
-          ...result,
-        },
-      }),
+      ...(result === null
+        ? []
+        : [
+            historyEntry({
+              kind: 'tool_result',
+              seq: 2,
+              content: {
+                callId: 'c1',
+                tool,
+                server: null,
+                args: {},
+                outcome: 'success',
+                text: FOR_MODEL,
+                output: null,
+                startedAt: fixtureTime(1),
+                finishedAt: fixtureTime(31),
+                ...result,
+              },
+            }),
+          ]),
     ],
   });
   const part = feedMessages(feedViewOf(view))
@@ -164,4 +169,9 @@ describe('the row of a call whose script went to the background', () => {
       ...expected,
     });
   });
+});
+
+// Catches: a call that has just ended shown as unknown, with a warning in the console, until its result is read.
+it('a call marked done before its result is read still runs', () => {
+  expect(rowOf({ result: null }).outcome).toBe('running');
 });

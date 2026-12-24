@@ -65,6 +65,8 @@ export type PlacesStore = StoreApi<PlacesState> & {
     threadId: string,
     options: { cleanup: boolean; silent: boolean },
   ) => Promise<void>;
+  /** Drops what this tab keeps of a conversation the server never had. */
+  forget: (threadId: string) => void;
   /** The archive mark (history-organisation KD-2); `silent` as for `remove`. */
   setArchived: (
     threadId: string,
@@ -190,6 +192,11 @@ export function createPlacesStore({
       notify(failure);
       return false;
     }
+  };
+
+  const forget = (threadId: string): void => {
+    feeds.forget(threadId);
+    status.getState().forgetThread(threadId);
   };
 
   const place = (
@@ -333,8 +340,7 @@ export function createPlacesStore({
           throw error;
         }
       }
-      feeds.forget(threadId);
-      status.getState().forgetThread(threadId);
+      forget(threadId);
       if (cleanup)
         logger.info('[web-shell] empty thread cleanup done', {
           remoteId: threadId,
@@ -342,6 +348,7 @@ export function createPlacesStore({
         });
       else if (!silent) notify('deleted');
     },
+    forget,
     setArchived: async (
       threadId: string,
       { archived, silent }: { archived: boolean; silent: boolean },

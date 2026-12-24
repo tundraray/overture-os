@@ -13,11 +13,12 @@ import {
 } from '@assistant-ui/react';
 import type { ConversationView } from '@overture-os/contracts';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
+import { ApiRequestError } from '@/lib/api/api-request';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
 import { agentNode, conversationView, historyEntry } from '@/test/fixtures';
 import { act, render, renderHook, screen, waitFor } from '@/test/render';
 import { createFeedStore, type FeedStore } from './feed-store';
-import { useFeedRuntime } from './use-feed-runtime';
+import { neverSaved, useFeedRuntime } from './use-feed-runtime';
 
 async function loadedFeed(view: ConversationView): Promise<FeedStore> {
   const api = {
@@ -165,5 +166,41 @@ describe('useFeedRuntime - a piece of the answer rebuilds only the turn being wr
             : part.type,
         ),
     ).toEqual(['tool-call', 'reasoning:Look', 'text:Hello']);
+  });
+});
+
+describe('neverSaved - the first message of a new conversation did not go', () => {
+  const failure = (status?: number) =>
+    new ApiRequestError({
+      kind: status === undefined ? 'network' : 'http',
+      method: 'POST',
+      path: '/api/threads/t-1/messages',
+      status,
+    });
+
+  // Catches: a delete of a conversation the server never had; a conversation the server did save left in the list with
+  //   its message back in the field, to be sent and paid for twice.
+  it.each([
+    { row: 'refused', uploadFailed: false, cause: failure(409), saved: false },
+    {
+      row: 'a file did not upload',
+      uploadFailed: true,
+      cause: failure(),
+      saved: false,
+    },
+    {
+      row: 'no answer came',
+      uploadFailed: false,
+      cause: failure(),
+      saved: true,
+    },
+    {
+      row: 'server error',
+      uploadFailed: false,
+      cause: failure(502),
+      saved: true,
+    },
+  ])('$row: may be saved - $saved', ({ uploadFailed, cause, saved }) => {
+    expect(neverSaved({ uploadFailed, cause })).toBe(!saved);
   });
 });

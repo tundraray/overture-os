@@ -295,7 +295,7 @@ const ComposerAction: FC<{
 
   return (
     <div className="relative order-4 flex items-center justify-between gap-3 pt-1.5 pr-[13px] pb-2 pl-3.5">
-      <div className="flex min-w-8 items-center gap-1">{actions}</div>
+      <div className="flex min-w-8 shrink-0 items-center gap-1">{actions}</div>
       <div className="flex min-w-0 items-center gap-1">
         {picker}
         <ComposerInterrupt />

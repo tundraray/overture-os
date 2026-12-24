@@ -19,7 +19,7 @@ export function AgentFeedProvider({
   agentId: string;
   children: ReactNode;
 }) {
-  const { apiClient, live, announcer } = useShellServices();
+  const { apiClient, live, feeds, announcer } = useShellServices();
   const feed = useMemo(
     () =>
       createFeedStore({
@@ -40,6 +40,7 @@ export function AgentFeedProvider({
         : null;
     };
     const unsubscribers = [
+      feeds.showAgent(agentId, feed),
       live.onChange({ kinds: ['entries'], agentId }, () => {
         if (shownThread() !== null) void feed.load();
       }),
@@ -60,7 +61,7 @@ export function AgentFeedProvider({
       for (const unsubscribe of unsubscribers) unsubscribe();
       feed.dispose();
     };
-  }, [feed, live, agentId]);
+  }, [feed, live, feeds, agentId]);
 
   return <FeedProvider feed={feed}>{children}</FeedProvider>;
 }

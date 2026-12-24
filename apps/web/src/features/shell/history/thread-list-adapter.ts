@@ -26,7 +26,12 @@ export type ThreadListAdapterDeps = {
    */
   places: Pick<
     PlacesStore,
-    'readFirstPage' | 'markNextPage' | 'rename' | 'remove' | 'setArchived'
+    | 'readFirstPage'
+    | 'markNextPage'
+    | 'rename'
+    | 'remove'
+    | 'forget'
+    | 'setArchived'
   >;
 };
 
@@ -65,10 +70,12 @@ const toRemoteMetadata = (thread: ReadThread): RemoteThreadMetadata => ({
 
 export type ThreadListAdapter = RemoteThreadListAdapter & {
   /**
-   * The conversation was created for a first message the server did not accept: its coming delete is a
+   * The conversation was created for a first message that may not have reached the server: its coming delete is a
    * cleanup the user did not ask for — no toast, a failure is only logged.
    */
   markEmpty: (remoteId: string) => void;
+  /** The first message was refused or never sent, so the server has no such conversation: its coming delete sends no request. */
+  markUnsaved: (remoteId: string) => void;
   /** The `custom` of a thread created in this tab: the library keeps only the remoteId of `initialize()`. */
   createdCustom: (remoteId: string) => ReturnType<typeof customOf> | undefined;
   /**
@@ -85,11 +92,13 @@ export function createThreadListAdapter({
   places,
 }: ThreadListAdapterDeps): ThreadListAdapter {
   const empty = new Set<string>();
+  const unsaved = new Set<string>();
   const created = new Map<string, ReturnType<typeof customOf>>();
   const quiet = new Set<string>();
 
   return {
     markEmpty: (remoteId) => void empty.add(remoteId),
+    markUnsaved: (remoteId) => void unsaved.add(remoteId),
     createdCustom: (remoteId) => created.get(remoteId),
     quiet: (remoteId) => void quiet.add(remoteId),
     async list(params) {
@@ -136,11 +145,16 @@ export function createThreadListAdapter({
       return toRemoteMetadata(await api.getThread(threadId));
     },
     rename: (remoteId, newTitle) => places.rename(remoteId, newTitle),
-    delete: (remoteId) =>
-      places.remove(remoteId, {
+    async delete(remoteId) {
+      if (unsaved.delete(remoteId)) {
+        places.forget(remoteId);
+        return;
+      }
+      await places.remove(remoteId, {
         cleanup: empty.delete(remoteId),
         silent: quiet.delete(remoteId),
-      }),
+      });
+    },
     // KD-2: the library's own archive leaves the open conversation (AC-06.2), so "Archive" updates the row's `custom`
     // with `archivedAt` and only that mark goes to the server; a refusal rejects and the library shows the row again.
     archive: () => Promise.reject(new Error('Archive is not supported')),
