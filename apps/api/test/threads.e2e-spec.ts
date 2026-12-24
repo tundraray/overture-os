@@ -475,4 +475,19 @@ describe('agent-platform / chat - the former conversation routes over the root s
     expect(refused.message).toEqual([expect.stringContaining('title')]);
     expect((await api.getThread(id)).title).toBe(longest);
   });
+
+  // Catches: U+0000 of a body or a path reaching Postgres, which refuses it with an error (500).
+  it('refuses U+0000 in a body and in a path with 400 VALIDATION_FAILED', async () => {
+    const api = await asNewUser();
+    const { id } = await startConversation(api);
+
+    for (const refused of [
+      await expectError(
+        api.raw('patch', `/threads/${id}`, { title: 'Q3\u0000' }),
+        400,
+      ),
+      await expectError(api.raw('get', '/threads/a%00'), 400),
+    ])
+      expect(refused.errorCode).toBe('VALIDATION_FAILED');
+  });
 });

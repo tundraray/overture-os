@@ -1,3 +1,5 @@
+import { holdsNul } from './helpers';
+import { mcpServers } from './mcp-servers';
 import { messages } from './messages';
 import { toolResults } from './tool-results';
 
@@ -32,5 +34,27 @@ describe('columns of text from outside', () => {
     expect(toolResults.text.mapToDriverValue(`a${NUL}b ${SPELLED}`)).toBe(
       `ab ${SPELLED}`,
     );
+  });
+
+  it('leaves only U+0000 out of the names of the tools not reviewed', () => {
+    expect(mcpServers.newTools.mapToDriverValue([`a${NUL}b`, 'c'])).toBe(
+      '{"ab","c"}',
+    );
+  });
+});
+
+describe('holdsNul finds U+0000 wherever a value from outside holds it', () => {
+  it.each<[string, unknown, boolean]>([
+    ['a text', `a${NUL}`, true],
+    ['a nested text', { items: [1, null, { text: NUL }] }, true],
+    ['a key', { [`k${NUL}`]: 1 }, true],
+    ['the escape spelled out', { text: SPELLED, count: 0, none: null }, false],
+    [
+      'a value nested past the call stack',
+      JSON.parse(`${'['.repeat(100_000)}"\\u0000"${']'.repeat(100_000)}`),
+      true,
+    ],
+  ])('%s', (_name, value, expected) => {
+    expect(holdsNul(value)).toBe(expected);
   });
 });

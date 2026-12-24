@@ -120,6 +120,13 @@
     }
   },
   "testRun": {
+    "tasks": {
+      "create": "Create the agent",
+      "firstTest": "Test the first version",
+      "fix": "Fix and test again",
+      "summary": "Sum up",
+      "requestedFix": "Fix {fix}: fix and test"
+    },
     "openAgent": "Open agent",
     "card": {
       "title": "{named, select, yes {Test of “{name}”} other {Test of a new agent}}",
@@ -170,7 +177,7 @@
       "name": "Create and test an agent",
       "hint": "The trainer will build the agent and tests · up to {cap}",
       "placeholderNew": "Describe what the agent should do. Example tasks will become tests…",
-      "placeholderThread": "Say what agent you need — the task goes to the trainer with this conversation’s context…",
+      "placeholderThread": "Say what agent you need — your description goes to the trainer…",
       "note": "No more than {cap} · tests only read your systems"
     },
     "commands": {

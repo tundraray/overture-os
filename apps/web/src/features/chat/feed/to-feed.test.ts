@@ -44,6 +44,7 @@ import {
   type EventPartData,
   type TrainingCardPartData,
   type TrainingRoundPartData,
+  type TestRunCardPartData,
 } from './to-feed';
 
 type Part = Exclude<ThreadMessageLike['content'], string>[number];
@@ -53,7 +54,8 @@ const partsOf = (message: ThreadMessageLike): readonly Part[] =>
 
 /**
  * A part as the summary names it: `text~` an intermediate text, `tool:<name>#<callId>` (`[file:<name>]` after it when
- * the call's details carry a file), `source:<callId>:<number>`, `file:<name>`, `data-document@<stepSeq>` a document in a step's subagent block, else the part's type.
+ * the call's details carry a file), `source:<callId>:<number>`, `file:<name>`, `data-document@<stepSeq>` a document in a step's subagent block,
+ * `data-test-run-card:rounds-<numbers>` a test run card with its rounds, else the part's type.
  */
 function mark(part: Part): string {
   switch (part.type) {
@@ -73,6 +75,10 @@ function mark(part: Part): string {
     }
     case 'data-answer-refused':
       return `${part.type}:${(part.data as AnswerRefusedPartData).missingReport}`;
+    case 'data-test-run-card': {
+      const { rounds } = part.data as TestRunCardPartData;
+      return `${part.type}:rounds-${rounds.map((round) => round.number).join()}`;
+    }
     default:
       return part.type;
   }
@@ -554,7 +560,39 @@ describe('the feed build', () => {
       }),
       feed: [
         'seq-1',
-        'turn-1 text~ tool:create_agent#c1 data-test-run-card tool:create_ticket#c2 text',
+        'turn-1 text~ tool:create_agent#c1 data-test-run-card:rounds-1 tool:create_ticket#c2 text',
+      ],
+    },
+    {
+      name: "the chat that started a test run holds one card with all its rounds, after the trainer's launch",
+      view: conversationView({
+        training: {
+          ...testRunTraining,
+          isRoot: false,
+          run: {
+            ...testRunTraining.run,
+            rounds: [
+              { startCallId: 't1', passed: 1, total: 2, requested: false },
+              { startCallId: 't2', passed: null, total: null, requested: true },
+            ],
+          },
+        },
+        entries: [
+          task,
+          answer(2, [['c1', 'start_trainer', [testRunTraining.trainingId]]]),
+          result(3, 'c1', 'start_trainer', 'success'),
+          answer(4),
+          message('user_message', 5, 4.5),
+          answer(6, [['c2', 'message_agent']]),
+          result(7, 'c2', 'message_agent', 'success'),
+          answer(8),
+        ],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:start_trainer#c1 data-test-run-card:rounds-1,2 text',
+        'seq-5',
+        'turn-5 text~ tool:message_agent#c2 text',
       ],
     },
     {

@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useAuiState } from '@assistant-ui/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   APP_NAME,
   pageTitle,
@@ -10,6 +10,7 @@ import {
 } from '@/hooks/use-document-title';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { selectAgent } from '@/features/chat/feed/to-feed';
+import { agentDescription } from '@/i18n/builtin-name';
 import { isPageRoute, parseShellRoute } from '@/lib/shell-route';
 import { selectMainItem } from '@/lib/shell/main-thread';
 import { useMainViewState } from '@/lib/shell/main-view-state';
@@ -31,10 +32,8 @@ export function DocumentTitle() {
   const route = parseShellRoute(usePathname());
   const { view, routeThreadId, mainRemoteId } = useMainViewState();
   const mainTitle = useAuiState((s) => selectMainItem(s)?.title);
-  const agentName = useFeedSelector(
-    (state) => selectAgent(state.view)?.description,
-    undefined,
-  );
+  const locale = useLocale();
+  const agent = useFeedSelector((state) => selectAgent(state.view), null);
   const agentLoadError = useFeedSelector((state) => state.loadError, null);
 
   const title = ((): string | undefined => {
@@ -47,7 +46,9 @@ export function DocumentTitle() {
       if (agentLoadError === 'not_found')
         return pageTitle(t('notice.agentNotFound.title'));
       if (agentLoadError !== null) return APP_NAME;
-      return agentName === undefined ? undefined : pageTitle(agentName);
+      return agent === null
+        ? undefined
+        : pageTitle(agentDescription(agent, locale));
     }
     if (routeThreadId === undefined) return pageTitle(t('sidebar.newChat'));
     if (view.kind === 'not-found') return pageTitle(t('notice.notFound.title'));

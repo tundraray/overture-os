@@ -601,6 +601,19 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const sentBefore = sentTools();
 
       const testRunId = await started(anya, description);
+      // The start is audited: who started it and which run
+      const { rows: startAudit } = await harness.pool.query(
+        `SELECT actor, object_id AS "objectId", after FROM app.audit_events
+          WHERE kind = 'training_start' AND actor = $1`,
+        [anya.id],
+      );
+      expect(startAudit).toEqual([
+        {
+          actor: anya.id,
+          objectId: threadOf(testRunId),
+          after: { trainingId: testRunId },
+        },
+      ]);
       await confirmPlan(anya, testRunId);
       await held.reached();
       const working = await untilTestRun(

@@ -8,6 +8,9 @@ import {
   type SkillContent,
   type TrainingView,
   type VersionSkill,
+  requestedFixOf,
+  TEST_RUN_TASK_SUBJECTS,
+  type TestRunTaskKey,
 } from '@overture-os/contracts';
 import { TaskStatusGlyph } from '@/components/agent-status';
 import { DisclosureButton } from '@/components/script-toggle';
@@ -35,6 +38,22 @@ export function useQuality(): (value: number | null) => string {
   const t = useTranslations('library.attempt');
   return (value) =>
     value === null ? t('undefined') : format.number(value, 'quality');
+}
+
+const isTestRunTask = (key: string): key is TestRunTaskKey =>
+  Object.hasOwn(TEST_RUN_TASK_SUBJECTS, key);
+
+/** The subject of a trainer's task in the page's language: a test run's by the catalogue, any other as it is stored. */
+export function useTaskSubject(): (subject: string) => string {
+  const t = useTranslations('chat.testRun.tasks');
+  return (subject) => {
+    const fix = requestedFixOf(subject);
+    if (fix !== null) return t('requestedFix', { fix });
+    const key = Object.keys(TEST_RUN_TASK_SUBJECTS)
+      .filter(isTestRunTask)
+      .find((one) => TEST_RUN_TASK_SUBJECTS[one] === subject);
+    return key === undefined ? subject : t(key);
+  };
 }
 
 /**
@@ -74,6 +93,7 @@ export function PoolProgress({
   label: string;
 }) {
   const tTaskStatus = useTranslations('agents.taskStatus');
+  const taskSubject = useTaskSubject();
   return (
     <ul aria-label={label} className="divide-border flex flex-col divide-y">
       {pool.map((task) => {
@@ -90,7 +110,7 @@ export function PoolProgress({
             </span>
             <span className="flex min-w-0 flex-col">
               <span className="text-foreground text-ui break-words">
-                {task.subject}
+                {taskSubject(task.subject)}
               </span>
               <span className="text-muted-foreground text-caption leading-5">
                 {tTaskStatus(

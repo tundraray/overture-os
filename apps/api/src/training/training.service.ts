@@ -1,6 +1,7 @@
 import { LOGGER, type Logger } from '@overture-os/common';
 import { HttpException, Inject, Injectable } from '@nestjs/common';
 import {
+  openSpendWindow,
   pairSolved,
   pinnedVersionIds,
   readRunProfile,
@@ -589,10 +590,11 @@ export class TrainingService {
     // would be refused at its model call and get no answer.
     if (unfinished && !(rootStatus === 'waiting' && spentUsd >= row.capUsd))
       return;
-    const capUsd =
-      spentUsd + (await this.selfLearningSettings()).trainingCapUsd;
-    await this.trainings.openWindow(row.id, capUsd);
-    this.logger.info('trainer spend window opened', { ...fields, capUsd });
+    const { trainingCapUsd } = await this.selfLearningSettings();
+    await openSpendWindow(
+      { trainingRows: this.trainings, logger: this.logger },
+      { trainingId: row.id, ownerId, spentUsd, trainingCapUsd },
+    );
   }
 
   /** The user as a training actor, with the rights read now: a revival's or a trainer tool's starter. */

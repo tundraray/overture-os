@@ -18,7 +18,7 @@ import type { createThreadListAdapter } from '@/features/shell/history/thread-li
 import type { PlacesStore } from '@/features/shell/history/places-store';
 import type { SpendStore } from '@/features/shell/spend';
 import type { AnnouncerStore } from '@/lib/live/announcer-store';
-import type { LiveStore } from '@/lib/live/live-store';
+import type { LiveStore, LiveTarget } from '@/lib/live/live-store';
 import type { ComposerSeed } from './composer-seed';
 import type { EditDrafts } from './edit-drafts';
 import type { LeaveGuard } from './leave-guard';
@@ -46,6 +46,8 @@ export type ThreadFeeds = {
    * every item loaded from the list.
    */
   forThread: (remoteId: string, itemId?: string) => FeedStore;
+  /** Whether the stream's target is a conversation whose root agent works now. */
+  isAnswering: (target: LiveTarget | null) => boolean;
   /** The conversation was deleted: its store stops reading and is dropped. */
   forget: (remoteId: string) => void;
 };

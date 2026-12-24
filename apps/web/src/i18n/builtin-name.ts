@@ -36,6 +36,20 @@ export function builtinName(
   return seededNameIn(named, locale);
 }
 
+/** An agent's description in the page's language: a run described by its built-in record's seeded name reads by it. */
+export function agentDescription(
+  agent: {
+    description: string;
+    origin: { builtinKey: string | null } | null;
+  },
+  locale: Locale,
+): string {
+  return seededNameIn(
+    { builtinKey: agent.origin?.builtinKey ?? null, name: agent.description },
+    locale,
+  );
+}
+
 /**
  * The name of a role in the page's language. A role has no `builtinKey` and many callers know only its name, so
  * the name is tried as either built-in role: the built-in names cannot be renamed or taken by another role.

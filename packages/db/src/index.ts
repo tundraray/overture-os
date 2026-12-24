@@ -1,4 +1,5 @@
 export * from './schema';
+export { holdsNul } from './schema/helpers';
 export {
   createDatabase,
   type Database,

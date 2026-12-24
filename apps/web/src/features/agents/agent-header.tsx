@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ThreadsErrorCodeSchema,
   type AgentStatus as AgentStatusValue,
+  type ConversationTraining,
   type RecordSummary,
   type RunOrigin,
 } from '@overture-os/contracts';
@@ -36,6 +37,7 @@ import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { agentPath, recordPath } from '@/lib/shell-route';
+import { agentDescription } from '@/i18n/builtin-name';
 import type { AgentsTranslator } from '@/i18n/catalog';
 
 /**
@@ -59,6 +61,20 @@ const CONTROL_BY_STATUS: Record<AgentStatusValue, Control> = {
   failed: RESTART,
   stopped: RESTART,
 };
+
+/**
+ * The control an agent's page offers. Of a training tree only the trainer of a test run has one, and only "Stop": the
+ * run is stopped whole, and the server refuses a restart inside a training.
+ */
+function controlOf(
+  status: AgentStatusValue,
+  training: ConversationTraining,
+): Control | null {
+  const control = CONTROL_BY_STATUS[status];
+  if (training === null) return control;
+  const runsTest = training.testRun && training.isRoot;
+  return runsTest && control === STOP ? STOP : null;
+}
 
 /**
  * Runs the header's command: success needs nothing more (the store re-reads); a failure — 409
@@ -114,12 +130,13 @@ export function AgentHeader() {
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
   const { feedTargets, agentFocus } = useShellServices();
+  const locale = useLocale();
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
+  const title = agent === null ? null : agentDescription(agent, locale);
   const loadError = useFeedSelector((state) => state.loadError, null);
-  // A training tree's agent has no control: a replay has no "Stop", and the server refuses its restart (KD-3).
-  const inTraining = useFeedSelector(
-    (state) => (state.view?.training ?? null) !== null,
-    false,
+  const training = useFeedSelector(
+    (state) => state.view?.training ?? null,
+    null,
   );
   // One command at a time: a second press while the first is in flight does nothing.
   const busy = useRef(false);
@@ -138,8 +155,15 @@ export function AgentHeader() {
     focusAfterNewChat();
   }, [agentId, agentFocus, feedTargets]);
 
-  const control =
-    agent === null || inTraining ? null : CONTROL_BY_STATUS[agent.status];
+  const control = agent === null ? null : controlOf(agent.status, training);
+  const hadControl = useRef(false);
+  useLayoutEffect(() => {
+    const had = hadControl.current;
+    hadControl.current = control !== null;
+    // A stopped test run has no control left: focus that was on "Stop" goes to the title.
+    if (had && control === null && document.activeElement === document.body)
+      focusShellTarget('page-title');
+  }, [control]);
   const record = agent === null ? null : runRecord(agent);
   const live = useLiveRecord(record?.recordId ?? null);
   const hint = control === RESTART ? restartHint(tAgents, record, live) : null;
@@ -196,9 +220,7 @@ export function AgentHeader() {
         aria-busy={agent === null && loadError === null ? true : undefined}
         className="min-w-0 shrink truncate px-1 text-ui font-medium outline-none"
       >
-        {agent !== null && (
-          <span title={agent.description}>{agent.description}</span>
-        )}
+        {title !== null && <span title={title}>{title}</span>}
         {agent === null && loadError === null && (
           <Skeleton aria-hidden className="h-4 w-40" />
         )}

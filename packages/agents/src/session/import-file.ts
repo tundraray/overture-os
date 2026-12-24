@@ -1,11 +1,13 @@
 import { chosenRecords, THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
+import { holdsNul } from '@overture-os/db';
 import { FileNameSchema } from '../files/file-rules';
-import { type ExportFile, ExportFileSchema } from './export-file';
+import { type ExportFile, ExportFileSchema, hasRepeats } from './export-file';
 
 type ExportEntry = ExportFile['entries'][number];
 
 /** Why a text is not an export file, for the log; the user gets one answer, IMPORT_INVALID. */
-export type ImportInvalidReason = 'not_json' | 'not_export_file' | 'file_name';
+export type ImportInvalidReason =
+  'not_json' | 'not_export_file' | 'repeated_call' | 'file_name';
 
 /**
  * The export file a text holds, parsed strictly (history-organisation DD «Input Validation»): JSON, the schema of the
@@ -23,9 +25,13 @@ export function parseImportFile(
   } catch {
     return { kind: 'invalid', reason: 'not_json' };
   }
+  // An export never holds U+0000: the database takes none.
+  if (holdsNul(json)) return { kind: 'invalid', reason: 'not_export_file' };
   const parsed = exportFileOf(json);
   if (parsed === null || !parsed.success)
     return { kind: 'invalid', reason: 'not_export_file' };
+  if (hasRepeats(callIdsOf(parsed.data.entries)))
+    return { kind: 'invalid', reason: 'repeated_call' };
   const files = [];
   for (const file of parsed.data.files) {
     const name = FileNameSchema.safeParse(file.name);
@@ -33,6 +39,18 @@ export function parseImportFile(
     files.push({ ...file, name: name.data });
   }
   return { kind: 'file', file: { ...parsed.data, files } };
+}
+
+/**
+ * The ids of the calls the entries make. An import takes each id once, for the second call of an id would never close;
+ * an export still gives out an old conversation that has repeats.
+ */
+function callIdsOf(entries: readonly ExportEntry[]): string[] {
+  return entries.flatMap(({ kind, content }) => {
+    if (kind === 'model_answer')
+      return content.toolCalls.map(({ callId }) => callId);
+    return kind === 'procedure_operation' ? [content.call.callId] : [];
+  });
 }
 
 /**

@@ -102,7 +102,7 @@ export class TrainingOperations {
   /**
    * Before the transaction: the round's past tasks, then the trainer's start on behalf of the starter. Then
    * one transaction in the engine's write order: the `trainer` task keyed by the agent first, its object and
-   * conversation, the title, the pool and the `trainings` row. A taken key writes nothing.
+   * conversation, the title, the pool, the `trainings` row and the audit record. A taken key writes nothing.
    */
   async start(request: TrainingStartRequest): Promise<TrainingStart> {
     const { ownerId, agentId, baseVersion, capUsd } = request;
@@ -186,6 +186,14 @@ export class TrainingOperations {
           goal,
           baseReplays: tasks.baseReplays,
           roundEnds: [null],
+        });
+        await this.audit({
+          kind: 'training_start',
+          actor: ownerId,
+          objectType: 'library_record',
+          objectId: agentId,
+          after: { trainingId },
+          outcome: 'ok',
         });
       },
     });

@@ -19,7 +19,7 @@ import { RecordLabel } from '@/features/library/record-label';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatModel } from '@/lib/agent-format';
-import { builtinName } from '@/i18n/builtin-name';
+import { agentDescription, builtinName } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
 import { isDeepAgentRun } from '@/features/chat/feed/to-feed';
 import { focusShellTarget } from '@/lib/focus';
@@ -67,7 +67,7 @@ type AnyAgentNode = AgentNode | AgentListNode;
 
 /** The row text: the task; for a deep agent's run — the record's name in `locale` and the deep agent's task. */
 function rowDescription(node: AnyAgentNode, locale: Locale): string {
-  if (!isDeepAgentRun(node)) return node.description;
+  if (!isDeepAgentRun(node)) return agentDescription(node, locale);
   const name = builtinName(
     { builtinKey: node.origin?.builtinKey ?? null, name: node.name },
     locale,

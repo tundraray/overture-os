@@ -31,6 +31,7 @@ import {
   createFeedStore,
   type FeedStore,
 } from '@/features/chat/feed/feed-store';
+import { statusOf } from '@/features/chat/feed/to-feed';
 import { createLeaveGuard } from '@/lib/shell/leave-guard';
 import { createEditDrafts } from '@/lib/shell/edit-drafts';
 import { libraryApi } from '@/features/library/library-api';
@@ -49,6 +50,7 @@ import {
   type LiveStore,
   type OpenEventSource,
 } from '@/lib/live/live-store';
+import { createTabRelay } from '@/lib/live/tab-relay';
 import { logger } from '@/lib/logger';
 import { noteThreadMessageAccepted } from '@/lib/shell/message-accepted';
 import {
@@ -246,6 +248,13 @@ function createThreadFeeds({
       if (status.getState().history[remoteId] !== 'ready') void store.load();
       return store;
     },
+    isAnswering: (target) => {
+      if (!target?.startsWith('thread:')) return false;
+      const feed = feeds.get(target.slice('thread:'.length));
+      return (
+        feed !== undefined && statusOf(feed.store.getState().view) === 'working'
+      );
+    },
     forget: (remoteId) => {
       feeds.get(remoteId)?.release();
       feeds.delete(remoteId);
@@ -287,7 +296,13 @@ export function createShellServices({
   });
   const status = createShellStatusStore();
   const announcer = createAnnouncerStore();
-  const live = createLiveStore({ openEventSource, announcer, logger });
+  const live = createLiveStore({
+    openEventSource,
+    announcer,
+    logger,
+    relay: createTabRelay({ currentUser, logger }),
+    isAnswering: (target) => feeds.isAnswering(target),
+  });
   const besideLive = createLiveStore({
     openEventSource,
     announcer: createAnnouncerStore(),

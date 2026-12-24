@@ -51,6 +51,9 @@ import {
   EMPTY_COMPONENTS,
   ThreadComponentsContext,
   feedKindOf,
+  isTrainerConversation,
+  useTakesMessages,
+  useThreadTraining,
 } from '@/features/chat/thread/thread-context';
 import {
   FeedPartMessage,
@@ -159,11 +162,7 @@ const ThreadRoot: FC<{
     FeedHeader,
     Feed,
   } = useContext(ThreadComponentsContext);
-  // A chat's `training` carries the test run it started (create-and-test KD-9): the chat stays an ordinary one.
-  const training = useFeedSelector((state) => {
-    const own = state.view?.training ?? null;
-    return own !== null && !own.isRoot && own.run !== null ? null : own;
-  }, null);
+  const training = useThreadTraining();
   const t = useTranslations('chat');
   const feedRef = useRef<HTMLDivElement>(null);
   const { scrolled, onScroll } = useScrolled();
@@ -174,12 +173,9 @@ const ThreadRoot: FC<{
   // conversation-files CF-03: the column takes files where a composer with tiles stands — the seeded one, or a
   // trainer's while it takes a message (trainer-continue TN-01).
   const attach = useAttachFiles(seedTarget);
-  // A test run's trainer never takes a message: the user answers its cards (`closedReason` `test_run`).
   const trainer =
-    training?.isRoot === true && !training.testRun ? training : null;
-  const takesFiles =
-    !DeletedNotice &&
-    (training === null || (trainer !== null && trainer.closedReason === null));
+    training !== null && isTrainerConversation(training) ? training : null;
+  const takesFiles = useTakesMessages();
   // trainer-continue KD-2: MC-1 in a training.
   const trainerPlaceholder = t('training.placeholder');
   const windowStart = useFeedSelector(

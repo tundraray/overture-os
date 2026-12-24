@@ -49,6 +49,15 @@ const FETCH_FAILURE_MESSAGES: ReadonlySet<string> = new Set([
   'terminated',
 ]);
 
+/** The message of V8's `RangeError` when the SDK's recursive check meets an answer nested too deep, such as a tool's schema. */
+const STACK_OVERFLOW_MESSAGE = 'Maximum call stack size exceeded';
+
+function isStackOverflow(error: unknown): boolean {
+  return (
+    error instanceof RangeError && error.message === STACK_OVERFLOW_MESSAGE
+  );
+}
+
 /** A 401 that the token could not get past: no refresh hook, or the retry after the refresh got 401 again. */
 function isUnauthorized(error: unknown): boolean {
   return (
@@ -110,6 +119,7 @@ export function transportFailureReason(
     error instanceof ProtocolError ||
     error instanceof OAuthError ||
     error instanceof SyntaxError ||
+    isStackOverflow(error) ||
     error instanceof z.core.$ZodError
   ) {
     return 'protocol_error';

@@ -554,24 +554,50 @@ describe('draft skill proposals', () => {
   });
 });
 
-// Catches: a version, and its paid tests, made beside a training of the same agent when the test run's own row comes first.
+// Catches: a version, and its paid tests, made beside a training of the same agent when the test run's own row comes
+// first, or a refusal that does not say which training runs; a test run that writes a skill into the user's library.
 describe('test run proposals', () => {
-  it('refuses while a training of the agent runs beside the test run', async () => {
-    const createVersion = vi.fn();
-    const testRun = {
-      id: 'test-run',
-      agentId: 'agent',
-      baseVersionId: 'base',
-      description: 'Sorts orders out',
-      tests: [{ rounds: [{ verdict: 'passed' }] }],
-    };
+  const testRun = {
+    id: 'test-run',
+    agentId: 'agent',
+    baseVersionId: 'base',
+    description: 'Sorts orders out',
+    tests: [{ rounds: [{ verdict: 'passed' }] }],
+  };
+  const training = {
+    id: 'training',
+    agentId: 'agent',
+    description: null,
+    roundStartedAt: new Date('2026-03-04T05:06:07.000Z'),
+  };
+
+  it.each([
+    [
+      'a change while a training of the agent runs, naming its start',
+      [testRun, training],
+      { prompt: 'Review errors' },
+      /training of this agent is running, started at 2026-03-04T05:06:07\.000Z/,
+    ],
+    [
+      'a draft skill',
+      [testRun],
+      { draftSkills: [draft('Checklist')] },
+      /draftSkills: a test run cannot write skills/,
+    ],
+  ] as const)('refuses %s', async (_, unfinished, change, refusal) => {
+    const createVersion = vi.fn(async () => ({
+      outcome: 'created',
+      id: 'proposal',
+      number: 2,
+    }));
+    const insertDraft = vi.fn(async () => ({
+      id: DRAFT.recordId,
+      versionId: DRAFT.firstVersion,
+    }));
     const tool = createProposeVersionTool({
       trainingRows: {
         find: async () => testRun,
-        unfinishedOf: async () => [
-          testRun,
-          { id: 'training', agentId: 'agent', description: null },
-        ],
+        unfinishedOf: async () => unfinished,
       },
       agentRows: {
         findVersion: async () => ({
@@ -582,23 +608,30 @@ describe('test run proposals', () => {
         trainingVersions: async () => [],
         findAny: async () => ({ deletedAt: null }),
         createVersion,
+        insertDraft,
       },
       sessionTaskRows: {
         list: async () => [{ number: 4, status: 'completed' }],
       },
+      library: { skills: async () => [], attachableSkills: async () => [] },
       logger: createLogger({ sinks: [], minLevel: 'error' }),
     } as unknown as Parameters<typeof createProposeVersionTool>[0]);
     expect(
       await tool.execute({
-        args: tool.argsSchema.parse({ hypothesis, prompt: 'Review errors' }),
+        args: tool.argsSchema.parse({ hypothesis, ...change }),
         callId: 'call',
-        caller: { agentId: 'test-run', ownerId: 'owner' } as ToolCaller,
+        caller: {
+          agentId: 'test-run',
+          ownerId: 'owner',
+          listed: [trainedAgent(true)],
+        } as unknown as ToolCaller,
         effects: {} as StepEffects,
       }),
     ).toMatchObject({
       kind: 'refused',
-      text: expect.stringMatching(/training of this agent is running/),
+      text: expect.stringMatching(refusal),
     });
     expect(createVersion).not.toHaveBeenCalled();
+    expect(insertDraft).not.toHaveBeenCalled();
   });
 });

@@ -55,7 +55,7 @@ function isChatModel(model: CatalogModel): model is ChatCatalogModel {
 
 /**
  * The access gate (design-access.md, C3 api, KD-1..KD-3; model-providers design-core.md KD-4..KD-6, ADR-0015):
- * answers the agents' checks (`tools`, `model`, `defaultChatModel`, `embedding`) and the user's reads ("My
+ * answers the agents' checks (`tools`, `model`, `defaultChatModel`, `embedding`, `mayTrainOwnAgents`) and the user's reads ("My
  * access", the model choice). Every answer reads the user (`isActive`), his roles with his rights in one query
  * and — only for a model with a quota — the month's spend, without a cache; the rules are `effectiveAccess` and
  * `modelVerdict` alone. The admin operations are `AccessAdminService`.
@@ -194,6 +194,11 @@ export class AccessService implements AccessGate {
   async chatModels(ownerId: string): Promise<readonly ChatCatalogModel[]> {
     const { catalogue } = await this.allowedOf(ownerId);
     return catalogue.filter((model) => model.enabled);
+  }
+
+  /** Whether the user may train the agents they own now. */
+  async mayTrainOwnAgents(ownerId: string): Promise<boolean> {
+    return (await this.identity.rightsOf(ownerId)).trainOwn;
   }
 
   /**

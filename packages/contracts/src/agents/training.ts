@@ -614,6 +614,31 @@ export const TrainerOfferCardSchema = z.object({
 });
 export type TrainerOfferCard = z.infer<typeof TrainerOfferCardSchema>;
 
+/**
+ * The subjects of a test run's four tasks, in their order. They are stored as they are here; the web shows them in the
+ * page's language.
+ */
+export const TEST_RUN_TASK_SUBJECTS = {
+  create: 'Create the agent',
+  firstTest: 'Test the first version',
+  fix: 'Fix and test again',
+  summary: 'Sum up',
+} as const;
+export type TestRunTaskKey = keyof typeof TEST_RUN_TASK_SUBJECTS;
+
+/** The subject of the task requested round `round` adds to the pool; its presence marks the round requested. */
+export function requestedRoundSubject(round: number): string {
+  return `Fix ${round - 1}: fix and test`;
+}
+
+const REQUESTED_ROUND_SUBJECT = /^Fix (\d+): fix and test$/;
+
+/** The number of the fix a requested round's task names in its subject; `null` for any other subject. */
+export function requestedFixOf(subject: string): number | null {
+  const fix = REQUESTED_ROUND_SUBJECT.exec(subject)?.[1];
+  return fix === undefined ? null : Number(fix);
+}
+
 /** Where a test run is (design-trainer-dialog.md): `ended` — it finished without a result or an agent taken. */
 export const TestRunPhaseSchema = z.enum([
   'dialog',
@@ -659,7 +684,7 @@ export const TestRunViewSchema = z.object({
   /** `null` until the user confirms a plan. */
   plan: TestRunPlanSchema.nullable(),
   taken: z.object({ id: IdSchema, name: z.string() }).nullable(),
-  /** `null` until the trainer creates the agent; `content` is version 1. */
+  /** `null` until the trainer creates the agent; `content` is the active version when the run made it, else version 1. */
   agent: z
     .object({
       id: z.uuid(),

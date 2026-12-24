@@ -2,7 +2,7 @@
 
 import { ClockArrowUp, GitBranchIcon, Share2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type {
   AgentNode,
   Confirmation,
@@ -50,6 +50,7 @@ import { TRACKER_ICON, useTrackerTask } from '@/features/tracker/task-card';
 import { TrackerStatusIcon } from '@/features/tracker/tracker-status';
 import { useThreadForks } from '@/features/shell/chat-header';
 import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
+import { agentDescription } from '@/i18n/builtin-name';
 import {
   formatComingTime,
   formatFileSize,
@@ -136,6 +137,7 @@ function ThreadOverview({
   data: PanelData;
   views: readonly PanelTab[];
 }) {
+  const locale = useLocale();
   const view = useFeedSelector(selectThreadView, null);
   const failed = useFeedSelector(selectReadFailed, false);
   const read = { view, failed, ...useFeedRetry() };
@@ -145,7 +147,7 @@ function ThreadOverview({
   const waiting = fromView((thread) =>
     waitingDecisions(thread).map((decision): Waiting => ({
       decision,
-      source: waitingSourceOf(thread, decision),
+      source: waitingSourceOf(thread, decision, locale),
     })),
   );
   const agents = fromView((thread) => overviewAgents(thread.children));
@@ -380,6 +382,7 @@ function LiveAgentRow({ node }: { node: AgentNode }) {
  * model's place, and why a queued agent waits under it.
  */
 function AgentRow({ node, seconds }: { node: AgentNode; seconds: number }) {
+  const locale = useLocale();
   const tFormats = useTranslations('formats');
   const tAgents = useTranslations('agents');
   const status = subtreeWaits(node)
@@ -392,7 +395,7 @@ function AgentRow({ node, seconds }: { node: AgentNode; seconds: number }) {
         kind: 'agent',
         key: node.agentId,
         status,
-        name: node.description,
+        name: agentDescription(node, locale),
         href: agentPath(node.agentId),
         aside: {
           kind: 'time',

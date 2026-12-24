@@ -115,16 +115,13 @@ export {
   type TrainingStartRequest,
   TrainingOperations,
 } from './training/training-operations';
-export {
-  FIX_TASK,
-  requestedRoundSubject,
-  testRunPoolWrite,
-} from './training/pool';
+export { FIX_TASK, testRunPoolWrite } from './training/pool';
 export {
   roundFailed,
   roundJudged,
   testRunPhase,
 } from './training/test-run-phase';
+export { openSpendWindow } from './training/trainer-revival';
 export { runTasks, trainingIdOf } from './training/training-tree';
 export { readRunProfile } from './training/run-profile';
 export { pairSolved } from './training/attempt-outcome';

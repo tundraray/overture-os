@@ -7,7 +7,9 @@ import {
 import {
   ConversationTasksRepository,
   MessagesRepository,
+  RuntimeModelCallsRepository,
   SettingsRepository,
+  TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
@@ -83,6 +85,9 @@ export class RuntimeTools {
     @Inject(AGENTS_CONFIG) config: Pick<AgentsConfig, 'maxDepth'>,
     @Inject(ConversationFiles) files: ConversationFiles,
     @Inject(SettingsRepository) settingsRows: SettingsRepository,
+    @Inject(TrainingsRepository) trainingRows: TrainingsRepository,
+    @Inject(RuntimeModelCallsRepository)
+    modelCalls: RuntimeModelCallsRepository,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     const { maxDepth } = config;
@@ -108,7 +113,17 @@ export class RuntimeTools {
         maxDepth,
         logger,
       }),
-      createMessageAgentTool({ tasks }),
+      createMessageAgentTool({
+        tasks,
+        revival: {
+          access,
+          history,
+          trainingRows,
+          modelCalls,
+          settingsRows,
+          logger,
+        },
+      }),
       createListAgentsTool({ tasks, sessions }),
       createReadAgentHistoryTool({ tasks, history, settingsRows }),
       createStopAgentTool({ tasks }),
