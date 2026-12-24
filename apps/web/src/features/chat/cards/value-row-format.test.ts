@@ -32,4 +32,8 @@ describe('valueRows value formatting', () => {
   ])('$name', ({ value, shown }) => {
     expect(valueRows({ key: value })?.[0]?.value).toEqual(shown);
   });
+
+  it('an argument named as a member of every object is labelled by its name', () => {
+    expect(valueRows({ constructor: 'x' })?.[0]?.label).toBe('constructor');
+  });
 });

@@ -47,7 +47,7 @@ export function valueRows(
     return null;
   return Object.entries(value).map(([key, item]) => ({
     key,
-    label: labels[key] ?? key,
+    label: (Object.hasOwn(labels, key) ? labels[key] : undefined) ?? key,
     value: formatValue(item),
   }));
 }

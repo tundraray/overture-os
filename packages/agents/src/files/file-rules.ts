@@ -119,17 +119,17 @@ export function signedFileName(base: string, bytes: Uint8Array): string {
   return signed === undefined ? base : `${base}.${signed.extension}`;
 }
 
-const SAVED_MEDIA_TYPES: Readonly<Record<string, string>> = {
-  csv: 'text/csv',
-  md: 'text/markdown',
-  json: 'application/json',
-};
+const SAVED_MEDIA_TYPES: ReadonlyMap<string, string> = new Map([
+  ['csv', 'text/csv'],
+  ['md', 'text/markdown'],
+  ['json', 'application/json'],
+]);
 
 /** The media type of a text file an agent saves, by the extension of its name (KD-4). */
 export function savedFileMediaType(name: string): string {
   const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
   return (
-    (extension === undefined ? undefined : SAVED_MEDIA_TYPES[extension]) ??
+    (extension === undefined ? undefined : SAVED_MEDIA_TYPES.get(extension)) ??
     'text/plain'
   );
 }

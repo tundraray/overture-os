@@ -101,7 +101,12 @@ export function fileExtension(name: string): string {
 }
 
 function fileKind(name: string): FileKind {
-  return KIND_OF_EXTENSION[fileExtension(name).toLowerCase()] ?? 'other';
+  const extension = fileExtension(name).toLowerCase();
+  return (
+    (Object.hasOwn(KIND_OF_EXTENSION, extension)
+      ? KIND_OF_EXTENSION[extension]
+      : undefined) ?? 'other'
+  );
 }
 
 /** The icon of the file's kind (Anatomy 2), the same on a tile, a card and a list row. */

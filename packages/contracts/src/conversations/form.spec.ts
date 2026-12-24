@@ -190,6 +190,11 @@ describe('FormSchema', () => {
       'ids of steps and fields repeat',
     ],
     [
+      'an id every object already has',
+      [choice('constructor')],
+      'reserved name, take another id',
+    ],
+    [
       'thirteen fields',
       [fields(...Array.from({ length: 13 }, (_, index) => text(`f${index}`)))],
       'at most 12 fields in the whole form',
