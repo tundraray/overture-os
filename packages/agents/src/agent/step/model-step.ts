@@ -229,6 +229,7 @@ export async function runModelStep(
     );
     return { outcome: 'continue' };
   }
+  const takenCallIds = await agent.messageRows.callIds(ctx.taskId);
   const result = await callUnlessAborted(ctx, () =>
     agent.callModel({
       ownerId: agentOwner(ctx),
@@ -243,6 +244,7 @@ export async function runModelStep(
         startSeq: state.start.seq,
         startTools: state.start.tools,
       }),
+      takenCallIds,
       tools: request.list,
       streamsText: true,
       signal: ctx.signal,

@@ -311,6 +311,7 @@ async function agentOver(access: AccessGate, session: Session) {
       get: async () => session,
     }),
     conversationRows: sessionRows,
+    messageRows,
     // The specs hand the steps an empty turn: no group is read.
     runtimeTools: { tools: [], maxDepth: 3 },
     startTrainer: { tools: [] },

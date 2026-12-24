@@ -12,6 +12,7 @@ import {
   type AgentTurnCall,
   type AgentTurnGeneration,
   createMastraTurnClient,
+  type ToolArgsPart,
 } from './mastra-turn';
 
 const SEARCH_LOGS: RequestTool = {
@@ -281,9 +282,13 @@ afterEach(() => {
 function runTurn(
   tools: readonly RequestTool[],
   answer: () => Response = () => streamedAnswer(),
-  conversation: Pick<AgentTurnCall, 'messages' | 'temporaryMessage'> = {
+  conversation: Pick<
+    AgentTurnCall,
+    'messages' | 'temporaryMessage' | 'takenCallIds'
+  > = {
     messages: [{ role: 'user', content: 'Find the errors.' }],
   },
+  onToolArgs?: (part: ToolArgsPart) => void,
 ): ProbeRun {
   const rawBodies: string[] = [];
   const urls: string[] = [];
@@ -315,6 +320,7 @@ function runTurn(
     {
       signal: new AbortController().signal,
       onText: (text) => parts.push(text),
+      onToolArgs,
     },
   );
   return {
@@ -423,6 +429,80 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
       ],
       streamError: expect.stringContaining('mismatched closing tag'),
     });
+  });
+});
+
+// Two calls under one id leave the second without a result of its own: the agent repeats its step without end.
+describe('createMastraTurnClient gives every call an id of its own', () => {
+  const call = (id: string, query: string): StreamedBlock => ({
+    start: { type: 'tool_use', id, name: SEARCH_LOGS.name, input: {} },
+    deltas: [
+      { type: 'input_json_delta', partial_json: '{"query":' },
+      { type: 'input_json_delta', partial_json: `"${query}"}` },
+    ],
+  });
+
+  it.each<{
+    row: string;
+    takenCallIds: string[];
+    messages: AgentTurnCall['messages'];
+    kept: boolean;
+  }>([
+    {
+      row: 'an id used twice in one answer',
+      takenCallIds: [],
+      messages: [{ role: 'user', content: 'Find.' }],
+      kept: true,
+    },
+    {
+      row: 'an id the conversation holds and no longer sends',
+      takenCallIds: ['same'],
+      messages: [{ role: 'user', content: 'Find.' }],
+      kept: false,
+    },
+    {
+      row: 'an id of a call the request sends, as a fork sends its parent’s',
+      takenCallIds: [],
+      messages: [
+        {
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            { toolCallId: 'same', toolName: SEARCH_LOGS.name, args: {} },
+          ],
+        },
+        {
+          role: 'tool',
+          results: [
+            { toolCallId: 'same', toolName: SEARCH_LOGS.name, output: 'none' },
+          ],
+        },
+      ],
+      kept: false,
+    },
+  ])('$row', async ({ takenCallIds, messages, kept }) => {
+    const streamed = new Map<string, string>();
+    const { toolCalls } = await runTurn(
+      [SEARCH_LOGS],
+      () => streamedBlocks([call('same', 'errors'), call('same', 'orders')]),
+      { messages, takenCallIds },
+      ({ callId, text }) =>
+        streamed.set(callId, (streamed.get(callId) ?? '') + text),
+    ).result;
+
+    const ids = toolCalls.map(({ toolCallId }) => toolCallId);
+    expect(new Set(ids).size).toBe(2);
+    expect(ids[0] === 'same').toBe(kept);
+    expect(ids[1]).not.toBe('same');
+    expect(toolCalls.map(({ args }) => args)).toEqual([
+      { query: 'errors' },
+      { query: 'orders' },
+    ]);
+    // The feed shows the arguments under the ids the history keeps.
+    expect([...streamed]).toEqual([
+      [ids[0], '{"query":"errors"}'],
+      [ids[1], '{"query":"orders"}'],
+    ]);
   });
 });
 

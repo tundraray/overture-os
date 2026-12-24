@@ -131,6 +131,8 @@ export interface ModelCallRequest {
   readonly messages: readonly AgentTurnMessage[];
   /** A user message of this call only, sent after the history (`AgentTurnCall.temporaryMessage`). */
   readonly temporaryMessage?: string;
+  /** The ids of the calls the conversation holds (`AgentTurnCall.takenCallIds`). */
+  readonly takenCallIds?: readonly string[];
   /** The list the request goes with; how a loaded tool is sent is the provider's matter (`toolReferences`). */
   readonly tools: readonly RequestTool[];
   /** Whether the text parts go to `onTextDelta`: an answer of the agent does, a compaction summary does not. */
@@ -650,6 +652,7 @@ export class ModelClient {
           instructions: request.instructions,
           messages,
           temporaryMessage: request.temporaryMessage,
+          takenCallIds: request.takenCallIds,
           tools: request.tools,
           maxOutputTokens,
           reasoning,

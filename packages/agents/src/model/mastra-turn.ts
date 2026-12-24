@@ -1,20 +1,19 @@
+import { randomUUID } from 'node:crypto';
+
 import type { FileSummary, ReasoningLevel } from '@overture-os/contracts';
 import type { CallUsage } from '@overture-os/runtime';
 import { Agent } from '@mastra/core/agent';
-import type { MastraModelConfig } from '@mastra/core/llm';
 import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
 
 import type { AnswerPart, RequestTool } from '../session/history-entries';
-import { type ProviderOptions, providerAdapter } from './providers/adapters';
+import {
+  type LanguageModel,
+  type ProviderOptions,
+  providerAdapter,
+} from './providers/adapters';
 import type { ProviderConnection } from './providers/provider-registry';
-
-/**
- * The model instance a request agent runs on: an AI SDK model object, never a string id or a
- * `{ id, url }` config (a config with `url` sends Mastra to the OpenAI-compatible client).
- */
-export type TurnModel = Extract<MastraModelConfig, { doGenerate: unknown }>;
 
 /** The JSON Schema of an object, as an MCP server lists the arguments of its tool. */
 export interface JsonSchemaObject {
@@ -151,6 +150,11 @@ export interface AgentTurnCall {
   readonly messages: readonly SentTurnMessage[];
   /** A user message of this request only, sent after the history and outside the cache; absent — the call has none. */
   readonly temporaryMessage?: string;
+  /**
+   * The ids of the calls the conversation already holds, those the messages no longer show included: a new call never
+   * keeps one of them. Absent — the calls of the answer are not kept.
+   */
+  readonly takenCallIds?: readonly string[];
   readonly tools: readonly RequestTool[];
   readonly maxOutputTokens: number;
   /**
@@ -453,6 +457,86 @@ function turnTools(
     : sent;
 }
 
+/** A new id of a call: nine letters and digits, the strictest form a provider takes an id back in. */
+const newCallId = (): string => randomUUID().replaceAll('-', '').slice(0, 9);
+
+type ModelStream = Awaited<ReturnType<LanguageModel['doStream']>>['stream'];
+type ModelStreamPart =
+  ModelStream extends ReadableStream<infer Part> ? Part : never;
+
+/**
+ * The provider's stream with an id of its own for every tool call: a call whose id is taken — by an earlier call of the
+ * conversation or of this answer — gets a new one in all its parts. The provider's parts of two calls with one id come
+ * start by start and end by end, so the open calls of an id are kept oldest first.
+ */
+function uniqueCallIds(
+  takenIds: Iterable<string>,
+): TransformStream<ModelStreamPart, ModelStreamPart> {
+  const taken = new Set(takenIds);
+  const open = new Map<string, string[]>();
+  const claim = (providerId: string): string => {
+    const id = taken.has(providerId) ? newCallId() : providerId;
+    taken.add(id);
+    return id;
+  };
+  const withOwnId = (part: ModelStreamPart): ModelStreamPart => {
+    switch (part.type) {
+      case 'tool-input-start': {
+        const id = claim(part.id);
+        open.set(part.id, [...(open.get(part.id) ?? []), id]);
+        return { ...part, id };
+      }
+      case 'tool-input-delta':
+        return { ...part, id: open.get(part.id)?.at(-1) ?? part.id };
+      case 'tool-input-end':
+        return { ...part, id: open.get(part.id)?.[0] ?? part.id };
+      case 'tool-call':
+        return {
+          ...part,
+          toolCallId:
+            open.get(part.toolCallId)?.shift() ?? claim(part.toolCallId),
+        };
+      default:
+        return part;
+    }
+  };
+  return new TransformStream({
+    transform: (part, controller) => controller.enqueue(withOwnId(part)),
+  });
+}
+
+/**
+ * The model whose streamed calls have ids no other call of the conversation has. It stands under Mastra, which keeps
+ * one call per id and would lose the second of two.
+ */
+function withUniqueCallIds(
+  model: LanguageModel,
+  { messages, takenCallIds = [] }: AgentTurnCall,
+): LanguageModel {
+  // A fork's request also carries its parent's calls, which its own history does not hold.
+  const sentIds = messages.flatMap((message) =>
+    message.role === 'assistant'
+      ? message.toolCalls.map(({ toolCallId }) => toolCallId)
+      : [],
+  );
+  return {
+    specificationVersion: model.specificationVersion,
+    provider: model.provider,
+    modelId: model.modelId,
+    supportedUrls: model.supportedUrls,
+    doGenerate: (options) => model.doGenerate(options),
+    async doStream(options) {
+      const result = await model.doStream(options);
+      return {
+        ...result,
+        stream: result.stream.pipeThrough(
+          uniqueCallIds([...takenCallIds, ...sentIds]),
+        ),
+      };
+    },
+  };
+}
+
 /** The order an answer usually has. */
 const USUAL_ORDER: readonly AnswerPart['kind'][] = [
   'reasoning',
@@ -627,7 +711,10 @@ export function createMastraTurnClient(): AgentTurnModelClient {
             ? {}
             : { providerOptions: adapter.cacheMark }),
         },
-        model: adapter.languageModel(call.connection, modelName(call.model)),
+        model: withUniqueCallIds(
+          adapter.languageModel(call.connection, modelName(call.model)),
+          call,
+        ),
         tools: turnTools(call.tools, adapter.toolReferences),
         errorProcessorDefaults: false,
       });

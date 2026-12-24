@@ -1,6 +1,6 @@
 import { MEGABYTE, type ModelProviderKind } from '@overture-os/contracts';
 import type { FileThresholds } from '../file-parts';
-import type { JsonValue, TurnModel } from '../mastra-turn';
+import type { JsonValue } from '../mastra-turn';
 import type { ProviderConnection } from './provider-registry';
 import {
   field,
@@ -29,6 +29,11 @@ export type EmbeddingModel = ReturnType<
   OpenAICompatibleProvider['embeddingModel']
 >;
 
+/** An AI SDK language model; the three provider packages share one `@ai-sdk/provider`. */
+export type LanguageModel = ReturnType<
+  OpenAICompatibleProvider['languageModel']
+>;
+
 /** The one request of the connection check: a `GET` of the provider's model list, no model is called (FR-15). */
 export interface CheckRequest {
   readonly url: string;
@@ -53,7 +58,10 @@ export interface ProviderEmbeddings {
  * request and the reading of the model list. Building a model touches no network; the key is read from the connection on every call (KD-1).
  */
 export interface ProviderAdapter {
-  languageModel(connection: ProviderConnection, modelName: string): TurnModel;
+  languageModel(
+    connection: ProviderConnection,
+    modelName: string,
+  ): LanguageModel;
   /** The «cache up to here» mark of a message, or `null` when the provider caches the request's start itself. */
   readonly cacheMark: ProviderOptions | null;
   /**
