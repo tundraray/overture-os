@@ -10,6 +10,7 @@ describe('isRetryable', () => {
     ['failed without a reason', 'failed', null, true],
     ['failed by the quota', 'failed', 'quota_exhausted', false],
     ['failed by a disabled account', 'failed', 'owner_disabled', false],
+    ['failed by a refusal of the model', 'failed', 'model_refused', false],
     ['working again after a retry', 'working', null, false],
   ])('%s → %s', (_, status, failureReason, expected) => {
     expect(isRetryable({ status, failureReason })).toBe(expected);

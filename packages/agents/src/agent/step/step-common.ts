@@ -30,6 +30,7 @@ import {
   escapeData,
   MODEL_AUTHOR,
 } from '../../model/provider-messages';
+import { withoutRefusedMessages } from '../rules/refused-turn';
 import { sentLine } from './turn-context';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
@@ -133,7 +134,8 @@ function asModelReads(
  * The provider messages of a step: the history read, then the entries not written yet (`shown`); `timeZone` — the
  * zone the send times are shown in from the start (turn-context KD-1); `startSeq` — the last own entry older than the
  * start the request goes with, `startTools` — the tools of that start; `toolResultPreviewChars` — a separate summary
- * request shows long tool results by their start.
+ * request shows long tool results by their start; `throughSeq` — a separate summary request takes the own entries through
+ * it and the previous summary. What the model declined to answer is left out before anything is cut.
  */
 export function providerMessagesOf(
   view: SessionHistory,
@@ -143,10 +145,23 @@ export function providerMessagesOf(
     readonly startSeq: number;
     readonly startTools: readonly RequestTool[];
     readonly toolResultPreviewChars?: number;
+    readonly throughSeq?: number;
   },
 ): AgentTurnMessage[] {
   const { forkPrefix } = view;
-  const { timeZone, startSeq, startTools, toolResultPreviewChars } = options;
+  const {
+    timeZone,
+    startSeq,
+    startTools,
+    toolResultPreviewChars,
+    throughSeq = Number.POSITIVE_INFINITY,
+  } = options;
+  const inherited = forkPrefix?.entries ?? [];
+  const read = withoutRefusedMessages([
+    ...inherited,
+    ...view.entries,
+    ...shown,
+  ]);
   return buildProviderMessages({
     startSeq,
     startTools,
@@ -156,10 +171,17 @@ export function providerMessagesOf(
       : {
           forkPrefix: {
             ...forkPrefix,
-            entries: asModelReads(forkPrefix.entries, timeZone),
+            entries: asModelReads(read.slice(0, inherited.length), timeZone),
           },
         }),
-    entries: asModelReads([...view.entries, ...shown], timeZone),
+    entries: asModelReads(
+      read
+        .slice(inherited.length)
+        .filter(
+          (entry) => entry.seq <= throughSeq || entry.kind === 'compaction',
+        ),
+      timeZone,
+    ),
   });
 }
 
@@ -348,25 +370,4 @@ export function stepLogFields(
     ...extra,
     durationMs: Date.now() - startedAt,
   };
-}
-
-/**
- * Calls the model; a cancel of the step (the signal aborted) gives `undefined` — the runtime rejects
- * the result of a step that is no longer current, so the step ends without writes.
- */
-export async function callUnlessAborted<T>(
-  ctx: StepContext,
-  call: () => Promise<T>,
-): Promise<T | undefined> {
-  try {
-    return await call();
-  } catch (error) {
-    if (!ctx.signal.aborted) throw error;
-    ctx.logger.info('model step abandoned without writes', {
-      agentId: ctx.taskId,
-      stepNo: ctx.stepNo,
-      signalReason: String(ctx.signal.reason),
-    });
-    return undefined;
-  }
 }

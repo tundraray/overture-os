@@ -14,7 +14,6 @@ import type { BaseAgent } from '../base-agent';
 import type { StepRequest } from './step-request';
 import {
   auditRefusal,
-  callUnlessAborted,
   FAILURE_REASONS,
   failResult,
   stepLogFields,
@@ -32,7 +31,6 @@ import {
 import { startText } from '../rules/request-start';
 import { SUMMARY_SECTIONS, summaryCheck } from '../rules/summary-sections';
 import { tailBoundary } from '../rules/tail-boundary';
-import type { HistoryEntry } from '../../session/history-entries';
 
 const { compact } = AgentMessageKindSchema.enum;
 
@@ -124,16 +122,6 @@ export async function overflowAfterCompaction(
   });
 }
 
-/** What the summary covers: the entries through the tail's boundary, and the previous summary they follow (KD-5). */
-function coveredEntries(
-  entries: readonly HistoryEntry[],
-  throughSeq: number,
-): HistoryEntry[] {
-  return entries.filter(
-    (entry) => entry.seq <= throughSeq || entry.kind === 'compaction',
-  );
-}
-
 /** The `compaction_failed` event of a summary not taken (KD-7). */
 function failureEvent(
   reason: CompactionFailureReason,
@@ -158,7 +146,7 @@ function failureEvent(
  * then the delivered messages (KD-1), clears `last_input_tokens`, the overflow mark and the start of the requests, which
  * the next model step builds anew, and returns `continue`. The
  * call is not a turn (DC-1). Earlier entries stay: the model sees the summary, the tail and what follows, the user reads
- * the whole history. An empty summary or one without a heading in its place compacts nothing (context-compaction
+ * the whole history. A call the model declined, an empty summary or one without a heading in its place compacts nothing (context-compaction
  * KD-7, Flow 2): the prelude, the `compaction_failed` event and the delivered messages are written, `last_input_tokens` stays and the mark is cleared; the third failure in a row and any
  * failure of a forced compaction (the mark set) also end the agent with `compaction_failed`.
  * A first overflow of this call sets the mark and the next step compacts by a separate request; with the mark it fails.
@@ -225,41 +213,36 @@ export async function runCompactionStep(
           startSeq: start.seq,
           startTools: start.tools,
         })
-      : providerMessagesOf(
-          { ...view, entries: coveredEntries(view.entries, tail.throughSeq) },
-          coveredEntries(shown, tail.throughSeq),
-          {
-            timeZone: start.timeZone,
-            // The request leaves entries out and shortens results, so no answer stands after what it was written after:
-            // all of them count as older than the start.
-            startSeq: view.lastSeq,
-            startTools: start.tools,
-            toolResultPreviewChars: previewChars,
-          },
-        );
+      : providerMessagesOf(view, shown, {
+          timeZone: start.timeZone,
+          // The request leaves entries out and shortens results, so no answer stands after what it was written after:
+          // all of them count as older than the start.
+          startSeq: view.lastSeq,
+          startTools: start.tools,
+          toolResultPreviewChars: previewChars,
+          throughSeq: tail.throughSeq,
+        });
 
-  const result = await callUnlessAborted(ctx, () =>
-    agent.callModel({
-      ownerId: agentOwner(ctx),
-      rootId: ctx.rootId,
-      taskId: ctx.taskId,
-      agentName: definition.name,
-      model: session.model,
-      reasoning: session.reasoning,
-      instructions: startText(start),
-      messages,
-      temporaryMessage: COMPACTION_REQUEST,
-      // History holds tool calls, and the provider takes them only with the tools defined; the summary calls no tool.
-      tools: request.list,
-      // The summary is not an answer the user reads: its parts do not go to the hook.
-      streamsText: false,
-      signal: ctx.signal,
-      logger: ctx.logger,
-      payerId: agent.caller.payerId,
-      verdict: agent.compaction.verdict,
-    }),
-  );
-  if (result === undefined) return { outcome: 'continue' };
+  // A cancel of the step throws, and the runtime takes the step as given up: it has written none of its messages yet.
+  const result = await agent.callModel({
+    ownerId: agentOwner(ctx),
+    rootId: ctx.rootId,
+    taskId: ctx.taskId,
+    agentName: definition.name,
+    model: session.model,
+    reasoning: session.reasoning,
+    instructions: startText(start),
+    messages,
+    temporaryMessage: COMPACTION_REQUEST,
+    // History holds tool calls, and the provider takes them only with the tools defined; the summary calls no tool.
+    tools: request.list,
+    // The summary is not an answer the user reads: its parts do not go to the hook.
+    streamsText: false,
+    signal: ctx.signal,
+    logger: ctx.logger,
+    payerId: agent.caller.payerId,
+    verdict: agent.compaction.verdict,
+  });
   const { manual } = agent.compaction;
   // A manual compaction ends in a wait unless the step delivers something else (KD-9).
   const outcome =
@@ -327,6 +310,23 @@ export async function runCompactionStep(
       startedAt,
       session,
       writeEntries: writeOwedEntries,
+      patch: { ...prelude?.patch, turns },
+    });
+  }
+  // The model declined to write the summary: no message of the user is at fault, so the conversation goes on whole.
+  if (
+    result.kind === 'model_error' &&
+    result.reason === FAILURE_REASONS.model_refused
+  ) {
+    return failedCompaction({
+      agent,
+      ctx,
+      session,
+      startedAt,
+      reason: 'call_failed',
+      missingSections: [],
+      writePrelude,
+      delivered,
       patch: { ...prelude?.patch, turns },
     });
   }
@@ -441,7 +441,7 @@ function failedCompaction(input: {
   readonly session: Session;
   readonly startedAt: number;
   readonly reason: CompactionFailureReason;
-  /** The headings not found in their place; empty for an empty summary. */
+  /** The headings not found in their place; empty for an empty summary and a declined call. */
   readonly missingSections: readonly string[];
   readonly writePrelude: () => Promise<readonly NewHistoryEntry[]>;
   readonly delivered: readonly NewHistoryEntry[];

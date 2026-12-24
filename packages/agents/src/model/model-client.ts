@@ -191,7 +191,7 @@ export interface ModelAnswer {
   readonly cutOff: boolean;
 }
 
-/** Why a model call failed on the provider's side: its state before the request, or its rejection (KD-2). */
+/** Why a model call failed on the provider's side: its state before the request, its rejection (KD-2), or a refusal of the model. */
 export type ModelFailureReason = Extract<
   AgentFailureReason,
   | 'model_error'
@@ -200,6 +200,7 @@ export type ModelFailureReason = Extract<
   | 'provider_unavailable'
   | 'provider_tools_rejected'
   | 'context_overflow'
+  | 'model_refused'
 >;
 
 /**
@@ -211,7 +212,7 @@ export interface ModelError {
   readonly reason: ModelFailureReason;
   /** The provider's name, the first part of the model id. */
   readonly provider: string;
-  /** The provider's status; `null` — no request, a network failure or a timeout. */
+  /** The provider's status; `null` — no request, a network failure, a timeout or an answer that is a refusal. */
   readonly statusCode: number | null;
 }
 
@@ -286,6 +287,8 @@ export function refusalFields(refusal: ModelRefusal): Record<string, unknown> {
  * request or the provider's body, which only the log carries.
  */
 export function modelErrorMessage(model: string, error: ModelError): string {
+  if (error.reason === 'model_refused')
+    return `Model ${model} declined to answer what it was asked: ask it in other words`;
   const status =
     error.statusCode === null ? '' : `, status ${error.statusCode}`;
   return `Model ${model} of provider ${error.provider} failed: ${error.reason}${status}`;
@@ -960,6 +963,22 @@ export class ModelClient {
       sentBytes,
     );
     const { callId } = await sent.record(answered.usage);
+    // Whatever was streamed before a refusal is no answer.
+    if (answered.finishReason === 'content-filter') {
+      sent.logger.warn('model declined to answer', {
+        model: sent.call.model,
+        provider: connection.name,
+        callId,
+        ...answered.usage,
+        durationMs: this.clock.now().getTime() - startedAt,
+      });
+      return {
+        kind: 'model_error',
+        reason: 'model_refused',
+        provider: connection.name,
+        statusCode: null,
+      };
+    }
     for (const call of answered.toolCalls) {
       if (call.unparsedArgs === undefined) continue;
       // The tool step refuses such a call; the text shows what the model wrote, which no history keeps.
