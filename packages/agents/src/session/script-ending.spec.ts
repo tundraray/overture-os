@@ -1,7 +1,11 @@
 import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
 
-import { backgroundScriptsOf, scriptEndingOf } from './script-ending';
+import {
+  backgroundScriptsOf,
+  scriptEndingOf,
+  STOPPED_BY_USER,
+} from './script-ending';
 
 const failed = (reason: string, message: string) => ({
   status: 'failed' as const,
@@ -29,7 +33,22 @@ describe('the ending of a background script', () => {
     [
       'a stop',
       { status: 'stopped', result: null, failure: null },
-      { outcome: 'interrupted', interruption: 'stopped' },
+      {
+        outcome: 'interrupted',
+        interruption: 'stopped',
+        text: expect.stringMatching(/^the run was stopped\./),
+      },
+    ],
+    [
+      "the user's stop, which the agent must not undo",
+      { status: 'stopped', result: null, failure: STOPPED_BY_USER },
+      {
+        outcome: 'interrupted',
+        interruption: 'stopped',
+        text: expect.stringMatching(
+          /^the user stopped the run\..*Do not start it again/,
+        ),
+      },
     ],
     [
       'a run lost with the server',

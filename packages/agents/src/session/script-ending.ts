@@ -3,10 +3,13 @@ import type {
   RunInterruption,
   ToolOutcome,
 } from '@overture-os/contracts';
-import type { Task } from '@overture-os/runtime';
+import type { Task, TaskFailure } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
+import {
+  INTERRUPTED_RUN_TEXTS,
+  STOPPED_BY_USER_TEXT,
+} from '../tools/run-code/run-texts';
 import { ScriptTaskInputSchema, scriptTasksOf } from './task-tree';
 
 /** Why the task of a background script fails: the script itself failed, or its run was lost with the server. */
@@ -14,6 +17,12 @@ export const SCRIPT_FAILURE = {
   failed: 'script_failed',
   restarted: 'restarted',
 } as const;
+
+/** Why the user's stop ended a script's task: any other stop of it says nothing. */
+export const STOPPED_BY_USER: TaskFailure = {
+  reason: 'stopped_by_user',
+  message: STOPPED_BY_USER_TEXT,
+};
 
 /** The result of a script's task that completed. */
 const ScriptResultSchema = z.object({
@@ -54,7 +63,9 @@ export function scriptEndingOf(
     case 'completed':
       return ScriptResultSchema.parse(task.result);
     case 'stopped':
-      return interrupted('stopped');
+      return task.failure?.reason === STOPPED_BY_USER.reason
+        ? { ...interrupted('stopped'), text: task.failure.message }
+        : interrupted('stopped');
     case 'failed':
       return task.failure?.reason === SCRIPT_FAILURE.failed
         ? { outcome: 'tool_error', text: task.failure.message, output: null }

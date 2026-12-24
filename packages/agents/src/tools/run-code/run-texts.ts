@@ -47,6 +47,9 @@ export const INTERRUPTED_RUN_TEXTS: Readonly<Record<RunInterruption, string>> =
     restarted: partlyDone('the run was interrupted by a server restart'),
   };
 
+/** What the model reads for its background script the user stopped. */
+export const STOPPED_BY_USER_TEXT = `${partlyDone('the user stopped the run')} Do not start it again unless the user asks.`;
+
 /** What the model reads instead of a result when the script goes on in the background as the task `scriptId`. */
 export function inBackgroundText(scriptId: string): string {
   return [

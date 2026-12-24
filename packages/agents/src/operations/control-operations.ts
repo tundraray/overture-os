@@ -61,7 +61,8 @@ import {
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
-import { isQuestion } from '../session/task-tree';
+import { STOPPED_BY_USER } from '../session/script-ending';
+import { isQuestion, isScript } from '../session/task-tree';
 import { trainingMember } from '../training/training-tree';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
@@ -383,8 +384,14 @@ export class ControlOperations {
     const startedAt = Date.now();
     const task = await asAgent(this.tasks.get(agentId, ownerId));
     if (isQuestion(task)) throw agentNotFound(agentId);
-    // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records.
-    const stoppedIds = await asAgent(this.tasks.stop(agentId, ownerId));
+    // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
+    const stoppedIds = await asAgent(
+      this.tasks.stop(
+        agentId,
+        ownerId,
+        isScript(task) ? STOPPED_BY_USER : undefined,
+      ),
+    );
     this.logger.info('agents.stop answered', {
       agentId,
       ownerId,
