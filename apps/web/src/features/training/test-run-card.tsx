@@ -6,6 +6,7 @@ import type { TrainingStatus } from '@overture-os/contracts';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { TestRunCardPartData } from '@/features/chat/feed/to-feed';
+import { useTaskSubject } from '@/features/training/training-parts';
 
 /**
  * The test run in the feed (compact-card.md, «Проверка, обучение»; CT-06, MC-14): the trainer's work on the agent from
@@ -21,6 +22,7 @@ export function TestRunCompact({
 }) {
   const t = useTranslations('chat.testRun.card');
   const tAgents = useTranslations('agents');
+  const taskSubject = useTaskSubject();
   const run = useFeedSelector(
     (state) => state.view?.training?.run ?? null,
     null,
@@ -47,7 +49,7 @@ export function TestRunCompact({
   const line = working
     ? run.step === null
       ? tAgents('trainingStatus.running')
-      : t('now', { task: run.step })
+      : t('now', { task: taskSubject(run.step) })
     : judged === undefined || judged.passed === null || judged.total === null
       ? tAgents(
           status === 'failed'

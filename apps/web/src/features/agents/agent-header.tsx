@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ThreadsErrorCodeSchema,
   type AgentStatus as AgentStatusValue,
@@ -36,6 +36,7 @@ import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { agentPath, recordPath } from '@/lib/shell-route';
+import { agentDescription } from '@/i18n/builtin-name';
 import type { AgentsTranslator } from '@/i18n/catalog';
 
 /**
@@ -114,7 +115,9 @@ export function AgentHeader() {
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
   const { feedTargets, agentFocus } = useShellServices();
+  const locale = useLocale();
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
+  const title = agent === null ? null : agentDescription(agent, locale);
   const loadError = useFeedSelector((state) => state.loadError, null);
   // A training tree's agent has no control: a replay has no "Stop", and the server refuses its restart (KD-3).
   const inTraining = useFeedSelector(
@@ -196,9 +199,7 @@ export function AgentHeader() {
         aria-busy={agent === null && loadError === null ? true : undefined}
         className="min-w-0 shrink truncate px-1 text-ui font-medium outline-none"
       >
-        {agent !== null && (
-          <span title={agent.description}>{agent.description}</span>
-        )}
+        {title !== null && <span title={title}>{title}</span>}
         {agent === null && loadError === null && (
           <Skeleton aria-hidden className="h-4 w-40" />
         )}

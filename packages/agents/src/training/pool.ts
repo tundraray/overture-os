@@ -1,4 +1,8 @@
-import type { SessionTaskStatus } from '@overture-os/contracts';
+import {
+  requestedRoundSubject,
+  type SessionTaskStatus,
+  TEST_RUN_TASK_SUBJECTS,
+} from '@overture-os/contracts';
 import type { SessionTask, SessionTasksWrite } from '@overture-os/db';
 
 /** The review of past runs: the model's, and part of the first attempt's proposal. */
@@ -146,18 +150,18 @@ export function poolWrite(
 export const TEST_RUN_POOL_TASKS: readonly SessionTask[] = (
   [
     [
-      'Create the agent',
+      TEST_RUN_TASK_SUBJECTS.create,
       'Find a similar agent, or agree a plan with the user and create the agent exactly by it.',
     ],
     [
-      'Test the first version',
+      TEST_RUN_TASK_SUBJECTS.firstTest,
       "The platform runs the plan's tests on the first version and grades the answers.",
     ],
     [
-      'Fix and test again',
+      TEST_RUN_TASK_SUBJECTS.fix,
       'Fix the agent by the mistakes of the first round; the platform tests the new version.',
     ],
-    ['Sum up', 'The platform sums up the test.'],
+    [TEST_RUN_TASK_SUBJECTS.summary, 'The platform sums up the test.'],
   ] as const
 ).map(([subject, description], index) => ({
   number: index + 1,
@@ -173,11 +177,6 @@ export const TEST_RUN_MODEL_TASKS: readonly number[] = [3];
 
 /** The pool's fix task: the model's, then code's. */
 export const FIX_TASK = 3;
-
-/** The subject of the task requested round `round` adds to the pool (KD-7); its presence marks the round requested. */
-export function requestedRoundSubject(round: number): string {
-  return `Fix ${round - 1}: fix and test`;
-}
 
 /**
  * The test run's pool tasks with new statuses and, where given, a new description, and the task of a requested

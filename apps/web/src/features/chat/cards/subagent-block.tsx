@@ -7,7 +7,7 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AgentNode } from '@overture-os/contracts';
 import { CircleXIcon } from 'lucide-react';
 import {
@@ -27,6 +27,7 @@ import {
   type LaunchData,
   type LaunchReport,
 } from '@/features/chat/feed/to-feed';
+import { agentDescription } from '@/i18n/builtin-name';
 import { formatDuration, formatListTime } from '@/i18n/formats';
 import type { Announcement } from '@/lib/live/announcer-store';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -114,6 +115,7 @@ export function SubagentBlock({
   const t = useTranslations('agents');
   const tFormats = useTranslations('formats');
   const format = useFormatter();
+  const locale = useLocale();
   const tree = useFeedSelector(
     (state) => state.view?.children ?? NO_CHILDREN,
     NO_CHILDREN,
@@ -121,7 +123,9 @@ export function SubagentBlock({
   // MC-9: a conversation's agents report to «Chat», an agent's subagents to the page's agent.
   const pageAgent = useFeedSelector(
     (state) =>
-      state.view?.kind === 'agent' ? state.view.agent.description : null,
+      state.view?.kind === 'agent'
+        ? agentDescription(state.view.agent, locale)
+        : null,
     null,
   );
   const to = pageAgent ?? t('report.to');
@@ -138,13 +142,14 @@ export function SubagentBlock({
         formatDuration(tFormats, report.durationMs),
         formatListTime(format, report.createdAt),
       ].join(' · ');
+      const name = agentDescription(node, locale);
       return {
         kind: 'handoff',
         key,
         handoff: {
           href: agentPath(node.agentId),
           agentId: node.agentId,
-          from: node.description,
+          from: name,
           to,
           report:
             report.text === null ? (
@@ -153,11 +158,9 @@ export function SubagentBlock({
               <DocumentMarkdown text={report.text} />
             ),
           meta,
-          toggleLabel: t('report.toggle', { name: node.description }),
+          toggleLabel: t('report.toggle', { name }),
           openLabel: t('report.openChat'),
-          openAriaLabel: t('report.openChatLabel', {
-            name: node.description,
-          }),
+          openAriaLabel: t('report.openChatLabel', { name }),
           description: t('report.handoffDescription', {
             status: t('status.completed'),
             to,
@@ -240,7 +243,7 @@ export function SubagentBlock({
         }
         return nodes.map((node): BlockItem => {
           const key = `${callId}:${node.agentId}`;
-          const name = node.description;
+          const name = agentDescription(node, locale);
           const report = reports.find(
             ({ agentId }) => agentId === node.agentId,
           );
@@ -274,7 +277,7 @@ export function SubagentBlock({
         });
       },
     );
-  }, [calls, tree, t, tFormats, format, to]);
+  }, [calls, tree, t, tFormats, format, locale, to]);
 
   const ended = items.every(({ active }) => !active);
   useAnnounceEnd(

@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ChevronDownIcon } from 'lucide-react';
 import type { Confirmation } from '@overture-os/contracts';
 import { agentStatusGlyph, StatusGlyph } from '@/components/agent-status';
@@ -273,7 +273,7 @@ function WaitingHead({
   const t = useTranslations();
   const format = useFormatter();
   const valueText = useValueText();
-  const source = waitingSourceOf(view, decision);
+  const source = waitingSourceOf(view, decision, useLocale());
   const title = valueText(waitingTitleOf(decision));
   const look = agentStatusGlyph('awaiting_confirmation');
   return (

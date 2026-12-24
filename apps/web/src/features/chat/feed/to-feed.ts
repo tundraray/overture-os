@@ -81,6 +81,8 @@ import type {
   ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { parsePartialJsonObject } from 'assistant-stream/utils';
+import { agentDescription } from '@/i18n/builtin-name';
+import type { Locale } from '@/i18n/pick-locale';
 import type { Pill } from '@/lib/shell/composer-seed';
 import {
   isChatFailureReason,
@@ -1284,19 +1286,30 @@ function stringField(value: unknown, key: string): string | undefined {
 type TestRunCard = Omit<TestRunCardPartData, 'createdAt'> & { key: string };
 
 /**
- * The test run's cards by the call they stand right after (KD-4, KD-5, Invariant 3): the first card at the call that
- * started round 1 (`create_agent`) with the rounds not asked for; a card of its own at the call that started each round
- * asked for after the summary.
+ * The test run's cards by the call they stand right after. In the chat that started the run: one card with every round,
+ * at the call that launched the trainer. On the trainer's page: the first card at the call that started round 1
+ * (`create_agent`) with the rounds not asked for; a card of its own at the call that started each round asked for after
+ * the summary.
  */
 function testRunCardsOf(
-  run: TestRunSummary | null,
+  view: FeedView,
+  launchCalls: ReadonlyMap<string, string>,
 ): Map<string, TestRunCard[]> {
   const cards = new Map<string, TestRunCard[]>();
-  if (run === null) return cards;
-  const rounds = run.rounds.map((round, index) => ({
+  const { training } = view;
+  if (training === null || training.run === null) return cards;
+  const rounds = training.run.rounds.map((round, index) => ({
     ...round,
     number: index + 1,
   }));
+  if (view.kind === 'thread' && !training.isRoot) {
+    const launch = launchCalls.get(training.trainingId);
+    if (launch !== undefined && rounds.length > 0)
+      cards.set(launch, [
+        { key: 'test-run-first', first: true, last: true, rounds },
+      ]);
+    return cards;
+  }
   const asked = rounds.filter((round) => round.requested);
   const place = (callId: string, card: TestRunCard) =>
     cards.set(callId, [...(cards.get(callId) ?? []), card]);
@@ -2118,7 +2131,7 @@ function reportDocument(
   {
     inheritedThrough,
     launched,
-  }: { inheritedThrough: number; launched: ReadonlySet<string> },
+  }: { inheritedThrough: number; launched: ReadonlyMap<string, string> },
 ): DataPart | null {
   const named = entry.content.document;
   if (named === null || launched.has(entry.content.agentId)) return null;
@@ -2172,7 +2185,7 @@ function placeEntry(
     view: FeedView;
     messages: ThreadMessageLike[];
     context: CallContext;
-    launched: ReadonlySet<string>;
+    launched: ReadonlyMap<string, string>;
   },
 ): Turn | null {
   const { view, messages, context } = feed;
@@ -2271,7 +2284,8 @@ export function settledFeed(
 ): SettledFeed {
   const entries = [...view.entries].sort((a, b) => a.seq - b.seq);
   const results = new Map<string, ToolResult>();
-  const launched = new Set<string>();
+  /** The call that launched each agent, by the agent's id. */
+  const launched = new Map<string, string>();
   const inheritedThrough =
     view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0;
   for (const entry of entries) {
@@ -2281,7 +2295,7 @@ export function settledFeed(
           call,
           entry.seq <= inheritedThrough,
         ))
-          launched.add(agentId);
+          launched.set(agentId, call.callId);
       }
     }
     if (entry.kind === 'tool_result')
@@ -2301,7 +2315,7 @@ export function settledFeed(
     decisions: decisionsByCallOf(view),
     fileNames: fileNamesOf(entries),
     inheritedThrough,
-    testRunCards: testRunCardsOf(view.training?.run ?? null),
+    testRunCards: testRunCardsOf(view, launched),
     trainingCards,
     agentReports: agentReportsOf(entries, inheritedThrough),
     reasoningTimes,
@@ -2699,12 +2713,17 @@ export function waitingTitleOf(decision: Confirmation): WaitingTitle {
   }
 }
 
-/** Who asks, in the head of a waiting card (message-queue.md, part 4); null for a brief and a personal instruction. */
+/**
+ * Who asks, in the head of a waiting card (message-queue.md, part 4), the agent named in `locale`; null for a brief and a
+ * personal instruction.
+ */
 export function waitingSourceOf(
   view: FeedView,
   decision: Confirmation,
+  locale: Locale,
 ): Announcement | null {
   const byChat = askedByChat(view, decision);
+  const description = agentDescription(decision, locale);
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
     case LIBRARY_RECORD_CONFIRMATION:
@@ -2712,7 +2731,7 @@ export function waitingSourceOf(
         ? { key: 'agents.decision.byChat' }
         : {
             key: 'agents.decision.byAgent',
-            values: { description: decision.description },
+            values: { description },
           };
     // MC-5: "Chat proposes:", "Agent “{name}” proposes:".
     case AGENTS_ACTION_PLAN_CONFIRMATION:
@@ -2720,7 +2739,7 @@ export function waitingSourceOf(
         key: 'agents.actionPlan.source',
         values: {
           who: byChat ? 'chat' : 'agent',
-          description: decision.description,
+          description,
         },
       };
     // MC-44: "The chat asks you to connect:", "Agent “{description}” asks you to connect:".
@@ -2729,7 +2748,7 @@ export function waitingSourceOf(
         key: 'agents.connect.source',
         values: {
           who: byChat ? 'chat' : 'agent',
-          description: decision.description,
+          description,
         },
       };
     // The trainer asks as the chat's sub-agent does (create-and-test KD-3).
@@ -2740,7 +2759,7 @@ export function waitingSourceOf(
         key: 'agents.question.source',
         values: {
           who: byChat ? 'chat' : 'agent',
-          description: decision.description,
+          description,
         },
       };
     // question-card.md, part 3: the server asks, not the agent — "Server {name} asks for data:".

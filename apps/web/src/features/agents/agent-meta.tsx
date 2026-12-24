@@ -2,7 +2,11 @@
 
 import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import type { AgentPageView, RunOrigin } from '@overture-os/contracts';
+import {
+  TRAINER_BUILTIN_KEY,
+  type AgentPageView,
+  type RunOrigin,
+} from '@overture-os/contracts';
 import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import {
   ChangedAfterRun,
@@ -10,8 +14,9 @@ import {
 } from '@/features/chat/cards/launch-context';
 import { RecordLabel, useLiveRecord } from '@/features/library/record-label';
 import { formatModel } from '@/lib/agent-format';
-import { builtinName } from '@/i18n/builtin-name';
+import { agentDescription, builtinName } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { isDeepAgentRun } from '@/features/chat/feed/to-feed';
 import { agentPath, recordPath, threadPath } from '@/lib/shell-route';
 
@@ -69,9 +74,25 @@ function AgentMetaLine({ agent }: { agent: AgentPageView['agent'] }) {
   const t = useTranslations('agents.meta');
   const tShell = useTranslations('shell');
   const model = formatModel(agent.model);
+  const trainerId = useFeedSelector(
+    (state) => state.view?.training?.trainingId ?? null,
+    null,
+  );
   const parent =
     agent.parentDescription !== undefined && agent.parentId !== null
-      ? { agentId: agent.parentId, description: agent.parentDescription }
+      ? {
+          agentId: agent.parentId,
+          description: agentDescription(
+            {
+              description: agent.parentDescription,
+              origin: {
+                builtinKey:
+                  agent.parentId === trainerId ? TRAINER_BUILTIN_KEY : null,
+              },
+            },
+            locale,
+          ),
+        }
       : null;
   const started = (
     <span>

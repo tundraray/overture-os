@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ArrowLeftIcon, CircleXIcon } from 'lucide-react';
 import {
   AGENTS_ELICITATION_CONFIRMATION,
@@ -24,6 +24,7 @@ import {
 } from '@overture-os/contracts';
 import { KeyPlate } from '@/components/key-plate';
 import { useValueText } from '@/components/announcer';
+import { agentDescription } from '@/i18n/builtin-name';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -118,6 +119,7 @@ export function QuestionCard({
   onDecide,
 }: WaitingCardProps) {
   const t = useTranslations('agents.question');
+  const locale = useLocale();
   if (confirmation.kind !== AGENTS_QUESTION_CONFIRMATION) return null;
   return (
     <FormCard
@@ -128,7 +130,7 @@ export function QuestionCard({
         kind: 'question',
         label: t('group', {
           who: byChat ? 'chat' : 'agent',
-          description: confirmation.description,
+          description: agentDescription(confirmation, locale),
         }),
         pinned: null,
         intro: <OriginLabel confirmation={confirmation} byChat={byChat} />,
