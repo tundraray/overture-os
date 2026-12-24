@@ -3,6 +3,8 @@ import {
   CompactionFailureReasonSchema,
 } from '@overture-os/contracts';
 
+import type { ModelAnswer } from '../../model/model-client';
+
 /** The six headings of a compaction summary, in their order (context-compaction KD-4, Contract «Запись `compaction`»). */
 export const SUMMARY_SECTIONS = [
   'Goal',
@@ -40,9 +42,13 @@ function headingKey(line: string): string {
  * The check of a compaction summary (context-compaction KD-4, AC-02.1): the headings are lines of their own, found
  * in their order whatever their case, markdown marks and colon; text before the first one is dropped. An empty text
  * is `empty_summary`; a heading not found in its place is `missing_sections`, naming it and the ones after it.
- * A summary taken is rebuilt with the exact headings and `None.` under an empty section.
+ * A text cut off before its end is `call_failed` even with every heading in place: it would replace the history with a
+ * part of itself. A summary taken is rebuilt with the exact headings and `None.` under an empty section.
  */
-export function summaryCheck(text: string): SummaryCheck {
+export function summaryCheck({
+  text,
+  cutOff,
+}: Pick<ModelAnswer, 'text' | 'cutOff'>): SummaryCheck {
   if (text.trim() === '') {
     return {
       kind: 'failed',
@@ -64,6 +70,13 @@ export function summaryCheck(text: string): SummaryCheck {
       kind: 'failed',
       reason: CompactionFailureReasonSchema.enum.missing_sections,
       missingSections: SUMMARY_SECTIONS.slice(bodies.length),
+    };
+  }
+  if (cutOff) {
+    return {
+      kind: 'failed',
+      reason: CompactionFailureReasonSchema.enum.call_failed,
+      missingSections: [],
     };
   }
   const summary = SUMMARY_SECTIONS.map((heading, index) => {

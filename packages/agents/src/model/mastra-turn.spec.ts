@@ -3,7 +3,10 @@
 // argument schema of a built-in tool reaches the provider
 // request as the model must see it. Only the provider network (the global `fetch` the AI SDK calls) is
 // replaced; the Anthropic adapter, Mastra and the AI SDK are real.
-import { CreateRecordBodySchema } from '@overture-os/contracts';
+import {
+  CreateRecordBodySchema,
+  type ModelProviderKind,
+} from '@overture-os/contracts';
 import { z } from 'zod';
 
 import { toolDefinitionOf } from '../tools/tool-registry';
@@ -130,8 +133,8 @@ function streamedAnswer(
   });
 }
 
-/** The provider starts a tool call, then ends its stream with an error inside it. */
-function cutOnToolCall(): Response {
+/** The provider starts a tool call, then ends its stream inside it: with an error, or just closed. */
+function cutOnToolCall(ending: 'error' | 'closed'): Response {
   const events: [string, unknown][] = [
     [
       'message_start',
@@ -170,14 +173,15 @@ function cutOnToolCall(): Response {
         delta: { type: 'input_json_delta', partial_json: '{"query": "err' },
       },
     ],
-    [
+  ];
+  if (ending === 'error')
+    events.push([
       'error',
       {
         type: 'error',
         error: { type: 'api_error', message: 'mismatched closing tag' },
       },
-    ],
-  ];
+    ]);
   return new Response(
     events
       .map(
@@ -186,6 +190,17 @@ function cutOnToolCall(): Response {
       .join(''),
     { headers: { 'content-type': 'text/event-stream' } },
   );
+}
+
+/** An OpenAI-compatible provider closes its stream inside a text. */
+function closedOnText(): Response {
+  const chunk = {
+    id: 'chat_probe',
+    choices: [{ index: 0, delta: { content: 'Half of' }, finish_reason: null }],
+  };
+  return new Response(`data: ${JSON.stringify(chunk)}\n\n`, {
+    headers: { 'content-type': 'text/event-stream' },
+  });
 }
 
 /** The provider is overloaded: a provider error with a status. */
@@ -289,6 +304,7 @@ function runTurn(
     messages: [{ role: 'user', content: 'Find the errors.' }],
   },
   onToolArgs?: (part: ToolArgsPart) => void,
+  kind: ModelProviderKind = 'anthropic',
 ): ProbeRun {
   const rawBodies: string[] = [];
   const urls: string[] = [];
@@ -305,8 +321,8 @@ function runTurn(
       agentName: 'probe',
       model: 'anthropic/claude-probe',
       connection: {
-        name: 'anthropic',
-        kind: 'anthropic',
+        name: kind,
+        kind,
         baseUrl: 'http://provider.invalid/v1',
         apiKey: 'probe',
         enabled: true,
@@ -415,7 +431,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
   });
 
   it('answers with the cut tool call when the provider ends its stream with an error inside it', async () => {
-    const run = runTurn([SEARCH_LOGS], cutOnToolCall);
+    const run = runTurn([SEARCH_LOGS], () => cutOnToolCall('error'));
 
     await expect(run.result).resolves.toMatchObject({
       finishReason: 'error',
@@ -430,6 +446,48 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
       streamError: expect.stringContaining('mismatched closing tag'),
     });
   });
+
+  // Catches: a stream closed without a finish reason taken for a provider's error, which loses the text the user
+  // already read, or its half-written tool call dropped without a word to the model.
+  it.each<{
+    row: string;
+    kind: ModelProviderKind;
+    answer: () => Response;
+    expected: Partial<AgentTurnGeneration>;
+  }>([
+    {
+      row: 'inside a text',
+      kind: 'openai_compatible',
+      answer: closedOnText,
+      expected: { text: 'Half of', toolCalls: [] },
+    },
+    {
+      row: 'inside a tool call',
+      kind: 'anthropic',
+      answer: () => cutOnToolCall('closed'),
+      expected: {
+        text: '',
+        toolCalls: [
+          {
+            toolCallId: 'toolu_probe',
+            toolName: 'mcp__logs__search_logs',
+            args: null,
+            unparsedArgs: '{"query": "err',
+          },
+        ],
+      },
+    },
+  ])(
+    'answers with what a stream closed $row carried ($kind)',
+    async ({ kind, answer, expected }) => {
+      const run = runTurn([SEARCH_LOGS], answer, undefined, undefined, kind);
+
+      await expect(run.result).resolves.toMatchObject({
+        finishReason: 'interrupted',
+        ...expected,
+      });
+    },
+  );
 });
 
 // Two calls under one id leave the second without a result of its own: the agent repeats its step without end.

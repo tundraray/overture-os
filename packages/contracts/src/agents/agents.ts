@@ -83,7 +83,8 @@ export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
 
 /**
  * Why a compaction compacted nothing (context-compaction KD-7, KD-9): empty text, a section heading missing or out of
- * place, or the summary call gave no text: the model declined it or, for a manual compaction, any error or refusal.
+ * place, or the summary call gave no whole text: the model declined it, its answer was cut off before its end or, for a
+ * manual compaction, any error or refusal.
  */
 export const CompactionFailureReasonSchema = z.enum([
   'empty_summary',

@@ -843,13 +843,15 @@ type MessageTiming = NonNullable<
 
 /**
  * A text part of a turn's message (KD-1, KD-2): `id` is `seq-{seq}` of its answer, `draft` for the draft's;
- * `intermediate` — more steps of the turn follow it, so it is no final answer.
+ * `intermediate` — more steps of the turn follow it, so it is no final answer; `goesOn` — the first part of a cut-off
+ * answer the next answer goes on from.
  */
 export type FeedTextPart = {
   type: 'text';
   id: string;
   text: string;
   intermediate?: true;
+  goesOn?: true;
 };
 
 /** A source of a call's result, right after the call (KD-6): it knows its call and its number. */
@@ -1015,11 +1017,11 @@ function toolCallPart(
   const agentIds = launchedIdsOf(call, inherited);
   const file = result?.file ?? null;
   const artifact: ToolCallArtifact = {
-    // An approved call the answer entry already marks done, whose result the feed has not read yet, still runs.
+    // The answer entry may mark a call done before the feed has read its result: until then the call still runs.
     state:
       result !== undefined
         ? 'done'
-        : approvedAnswer !== null && call.state === 'done'
+        : call.state === 'done'
           ? 'sending'
           : call.state,
     outcome,
@@ -1842,8 +1844,18 @@ function turnMessage(
   // its pieces joins the chain above it. An answer's text a later call follows is a step of the chain.
   const answerFrom =
     parts.findLastIndex((part) => part.type === 'tool-call') + 1;
+  const isAnswerText = (part: LikePart): boolean =>
+    part.type === 'text' && !('intermediate' in part);
+  // A cut-off answer is one with the answer that goes on from it: its first parts stay in the final answer whatever
+  // calls the rest needed.
+  const earlierTexts = parts.slice(0, answerFrom).filter(isAnswerText);
+  const cutParts = new Set(
+    earlierTexts.slice(
+      earlierTexts.findLastIndex((part) => !('goesOn' in part)) + 1,
+    ),
+  );
   const isFinal = (part: LikePart, index: number): boolean =>
-    index >= answerFrom && part.type === 'text' && !('intermediate' in part);
+    cutParts.has(part) || (index >= answerFrom && isAnswerText(part));
   const final = parts.filter(isFinal);
   // A training's result line a notice gave after the final answer stays under it, where the trainer's line reads.
   const lastFinal = parts.findLastIndex(isFinal);
@@ -2000,6 +2012,7 @@ const launchDocumentParts = (
 function addAnswer(
   turn: Turn,
   entry: Extract<HistoryEntry, { kind: 'model_answer' }>,
+  next: HistoryEntry | undefined,
   context: CallContext,
 ): void {
   const { reasoning, text, toolCalls, firstTokenAt } = entry.content;
@@ -2024,6 +2037,9 @@ function addAnswer(
       id: seqPartId(entry.seq),
       text,
       ...(toolCalls.length === 0 ? {} : { intermediate: true as const }),
+      ...(next?.kind === 'notice' && next.content.goesOn === true
+        ? { goesOn: true as const }
+        : {}),
     };
     turn.parts.push(part);
   }
@@ -2211,7 +2227,7 @@ function placeEntry(
     }
     case 'model_answer': {
       const current = turnAt();
-      addAnswer(current, entry, context);
+      addAnswer(current, entry, next, context);
       // An answer without calls ends the agent's work so far, not the turn: a report or a notice may wake it again.
       // EL-08: an answer an interrupt or a stop follows gets no time.
       if (endsTurn(entry))

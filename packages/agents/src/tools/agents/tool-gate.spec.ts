@@ -735,7 +735,7 @@ describe('the arguments of a call are held against the tool schema: a refusal na
       {
         kind: 'refused',
         reason: 'invalid_arguments',
-        text: 'arguments: not valid JSON, so the call did not run. Send all arguments again as one JSON object with every quote and line break inside strings escaped; if the object is large, make it smaller.',
+        text: 'arguments: not valid JSON or cut off before their end, so the call did not run. Send all arguments again as one whole JSON object with every quote and line break inside strings escaped; if the object is large, make it smaller.',
       },
     ],
     [

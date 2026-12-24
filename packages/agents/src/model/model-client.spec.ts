@@ -38,6 +38,8 @@ interface PortAttempt {
   /** The provider's error sent inside the stream, without an HTTP status. */
   readonly streamError?: string;
   readonly cancelled?: true;
+  /** `stop` when absent. */
+  readonly finishReason?: string;
 }
 
 const LEDGER_USAGE = {
@@ -104,7 +106,7 @@ function portDouble(
       if (attempt.streamError !== undefined)
         throw new ProviderStreamError(new Error(attempt.streamError), null);
       return {
-        finishReason: 'stop',
+        finishReason: attempt.finishReason ?? 'stop',
         text: attempt.parts.join(''),
         reasoning: [],
         toolCalls: [],
@@ -463,6 +465,18 @@ describe('the model verdict comes before the request: a refusal makes no call, a
       },
     ],
     [
+      'a title whose stream closed in the middle rejects, its row written',
+      {
+        act: 'completeText',
+        verdict: ALLOWED,
+        attempts: [{ parts: ['Half a ti'], finishReason: 'interrupted' }],
+        outcome: 'rejects',
+        providerCalls: 1,
+        ledgerRows: [{ price: VERDICT_PRICE }],
+        audits: [],
+      },
+    ],
+    [
       'a title of a disabled owner rejects without the audit hook',
       {
         act: 'completeText',
@@ -630,11 +644,12 @@ it('an answer the model declined to give is an error with its own reason', async
 });
 
 // The system text goes as the caller built it, so a stored start stays the same word for word. An answer the provider ended at the output
-// length limit is marked `cutOff`, any other finish reason is not; the flag is the same for every caller of `call`
+// length limit or closed without a finish is marked `cutOff`, any other finish reason is not; the flag is the same for every caller of `call`
 // (model step, compaction).
-describe('ModelClient sends the system text as it is and marks an answer cut off at the length limit', () => {
+describe('ModelClient sends the system text as it is and marks a cut-off answer', () => {
   it.each<[string, boolean]>([
     ['length', true],
+    ['interrupted', true],
     ['stop', false],
   ])('finish reason %s gives cutOff %s', async (finishReason, cutOff) => {
     const sent: string[] = [];

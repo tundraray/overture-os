@@ -684,6 +684,20 @@ describe('the feed build', () => {
       feed: ['seq-1', 'turn-1 text'],
     },
     {
+      name: 'the first part of a cut-off answer stays in the final answer when the rest needed a call',
+      view: conversationView({
+        entries: [
+          task,
+          answer(2),
+          { ...notice, seq: 3, content: { text: 'Go on', goesOn: true } },
+          answer(4, [['c1', 'create_ticket']]),
+          result(5, 'c1', 'create_ticket', 'success'),
+          answer(6),
+        ],
+      }),
+      feed: ['seq-1', 'turn-1 text~ tool:create_ticket#c1 text text'],
+    },
+    {
       // uxrd.md MC-15, deep-agents AC-05.1: the refusal for a lacking final report names the subagent from the entry.
       name: 'a notice over a lacking final report is a step of its turn, also after its answer',
       view: conversationView({

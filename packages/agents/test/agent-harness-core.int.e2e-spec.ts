@@ -32,7 +32,7 @@
 // Proven elsewhere (not in this file; the plan reads this to avoid a second test for an AC already proven). The unit tests are written by the implementation phases,
 // one table-driven test per rule, none of them skeletoned here:
 // - unit, packages/agents/src/agent/rules/turn-rules.spec.ts (extend the existing `endOfTurn` table): cut-off x {no final subagent, unfinished children, deep agent with a final subagent} - UC-1, AC-01.1 (rule), DC-1
-// - unit, packages/agents/src/model/model-client.spec.ts (extend): `finishReason: 'length'` -> `cutOff: true`, any other reason -> false, for the model step and the compaction call alike - KD-3
+// - unit, packages/agents/src/model/model-client.spec.ts (extend): `finishReason: 'length'` or `'interrupted'` (a closed stream) -> `cutOff: true`, any other reason -> false, for the model step and the compaction call alike - KD-3
 // - unit, ToolRunner.check (next to tool-runner/tool-gate specs): MCP schema missing arg / wrong type -> `invalid_arguments` with the argument name and what was expected; built-in tool
 //   with a number for a string -> the same; a schema of unknown dialect -> allowed with the "not checked" reason; `pattern` and `format` are left to the server; the error text is cut at the code constant;
 //   a call from `run_code` gets the same text - UC-3, AC-02.2, AC-02.3 (the log line itself: INT-1 row C asserts it is without values), DC-2
@@ -113,9 +113,9 @@ const INCIDENT_NOTE = { orderId: 'ORD-1001', text: 'Customer charged twice' };
 /** INT-1: a secret-looking value sent as an object where `traceId` must be a string; no journal record may carry it. */
 const SECRET_MARK = 'sk-int1-secret-7f3c9e';
 
-/** The notice after an answer cut off at the length limit (`turn-rules.ts`, KD-3). */
+/** The notice after a cut-off answer (`turn-rules.ts`). */
 const CUT_OFF_NOTICE =
-  'Your answer was cut off at the output length limit and is not accepted as your report. ' +
+  'Your answer was cut off before its end and is not accepted as your report. ' +
   'Write the report again, shorter, so that it fits in one answer.';
 
 describe('agent-harness / core - the loop tells the model what went wrong and stops the loops it cannot stop itself', () => {

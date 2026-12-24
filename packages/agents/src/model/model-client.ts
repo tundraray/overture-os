@@ -56,6 +56,7 @@ import {
   type AgentTurnModelClient,
   type ReasoningPart,
   ProviderStreamError,
+  STREAM_CLOSED,
   type SentTurnMessage,
   type StreamTurnOptions,
   type UserContentPart,
@@ -184,8 +185,8 @@ export interface ModelAnswer {
    */
   readonly firstTokenAt: string | null;
   /**
-   * The provider ended the answer at the output length limit (finish reason `length`, KD-3). Not a model
-   * error: the caller decides what a cut answer means.
+   * The model did not finish the answer: the provider ended it at the output length limit or closed the stream
+   * (`CUT_OFF_REASONS`). Not a model error: the caller decides what a cut answer means.
    */
   readonly cutOff: boolean;
 }
@@ -485,6 +486,12 @@ function estimatedUsage(sentBytes: number, streamedBytes: number): CallUsage {
   };
 }
 
+/** The finish reasons of an answer that ended before its end: at the output length limit, or with its stream closed. */
+const CUT_OFF_REASONS: ReadonlySet<string | undefined> = new Set([
+  'length',
+  STREAM_CLOSED,
+]);
+
 /** The bytes of what the model wrote: its text, its reasoning and its tool calls' arguments. */
 function answerBytes(generation: AgentTurnGeneration): number {
   const reasoning = generation.reasoning.reduce(
@@ -674,7 +681,7 @@ export class ModelClient {
     if (result.kind === 'model_error') return result;
     const { generation, callId, durationMs } = result;
     const { usage } = generation;
-    const cutOff = generation.finishReason === 'length';
+    const cutOff = CUT_OFF_REASONS.has(generation.finishReason);
     // The level and the number of reasoning parts; never their text (turn-context Security).
     request.logger.info('model call answered', {
       model: request.model,
@@ -726,7 +733,7 @@ export class ModelClient {
    * the same verdict, provider readiness, single request and cancel as `call`, a ledger row without
    * `taskId`, no text parts to the hook. No default chat model rejects with `ModelNotConfiguredError`
    * before anything else. A provider that is not ready or rejects the request rejects with an error that
-   * names the reason. A
+   * names the reason, and so does a stream closed before the end of the text. A
    * refused call rejects before the call: a disabled owner with `OwnerDisabledError`, any other refusal
    * with `ModelRefusedError` after its `access_denied` record.
    */
@@ -791,6 +798,8 @@ export class ModelClient {
     });
     if (result.kind === 'model_error')
       throw new Error(modelErrorMessage(model, result));
+    if (result.generation.finishReason === STREAM_CLOSED)
+      throw new Error(`${model} closed its stream before the end of the text`);
     logger.info('model text completed', {
       model,
       provider: connected.connection.name,
@@ -982,7 +991,7 @@ export class ModelClient {
       });
     }
     if (answered.streamError !== undefined) {
-      // The provider's error cut the answer on a tool call: the answer goes on, so this is its one record.
+      // The provider's error cut the answer, and the agent goes on from it, so this is its one record.
       sent.logger.warn('model answer cut by a provider error', {
         model: sent.call.model,
         provider: connection.name,

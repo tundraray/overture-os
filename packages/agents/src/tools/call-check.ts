@@ -144,9 +144,9 @@ const ARGUMENT_ERROR_MAX_CHARS = 1_000;
 /** The most enumeration errors given their values: each takes over 50 characters, so later ones are cut off anyway. */
 const ENUM_ERRORS_MAX = 20;
 
-/** The refusal of a call whose arguments are not JSON. */
+/** The refusal of a call whose arguments are not JSON: the model wrote them wrong, or its answer was cut inside them. */
 const NOT_JSON_TEXT =
-  'arguments: not valid JSON, so the call did not run. Send all arguments again as one JSON object with every quote and line break inside strings escaped; if the object is large, make it smaller.';
+  'arguments: not valid JSON or cut off before their end, so the call did not run. Send all arguments again as one whole JSON object with every quote and line break inside strings escaped; if the object is large, make it smaller.';
 
 /** What the tool's JSON Schema says of an MCP call's arguments (KD-2). */
 type SchemaCheck =

@@ -832,6 +832,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
        * the trainer found nothing to improve; absent for other notices.
        */
       trainingRound: TrainingRoundSchema.nullable().optional(),
+      /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
+      goesOn: z.literal(true).optional(),
     }),
   ),
   entry(

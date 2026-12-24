@@ -27,7 +27,7 @@ import { StartTrainer } from '../training/start-trainer';
 import { BaseAgent } from './base-agent';
 import { withCoreAgentPolicy } from './core-policy';
 import { FILES_AND_CODE } from './own-tools';
-import { isBlank } from './rules/turn-rules';
+import { GO_ON, isBlank } from './rules/turn-rules';
 import { chatTurns, onlyStoppedWork } from './step/deliver';
 import {
   childrenInFlight,
@@ -125,16 +125,24 @@ export class ChatAgent extends BaseAgent {
   }
 
   /**
-   * An answer without tool calls is the chat's reply: it waits for the next message, whatever its children do. An empty
-   * one is a reply only while the user is owed nothing: a child or a background script still works, and its end
-   * resumes the chat, or work was stopped after the chat had already answered.
+   * An answer without tool calls is the chat's reply: it waits for the next message, whatever its children do. A text
+   * cut off before its end is only the first part of the reply: a notice asks for the rest, and `maxTurns` bounds how
+   * often. An empty answer is a reply only while the user is owed nothing: a child or a background script still works,
+   * and its end resumes the chat, work was stopped after the chat had already answered, or the model had nothing to add
+   * to a cut-off answer.
    */
   override async endOfTurn(
     ctx: StepContext,
     answer: TurnAnswer,
   ): Promise<TurnEnd> {
+    if (answer.cutOff && !isBlank(answer.text))
+      return {
+        ending: GO_ON,
+        inFlight: { unfinished: 0, pending: 0 },
+      };
     if (
       !isBlank(answer.text) ||
+      (answer.goesOnFromCut && !answer.cutOff) ||
       (answer.turnEnded && onlyStoppedWork(ctx.messages))
     )
       return {
