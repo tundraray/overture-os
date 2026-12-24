@@ -1127,10 +1127,10 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           (view) => view.status === 'awaiting_confirmation',
           'the request of the write run',
         );
-        const [request] = await harness.sessions.confirmations(
-          anyaFirst.agentId,
-          anya,
-        );
+        // The connection cards she refused above are in the list too, closed
+        const request = (
+          await harness.sessions.confirmations(anyaFirst.agentId, anya)
+        ).find((card) => card.status === 'open');
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: request?.decisionId ?? '',
