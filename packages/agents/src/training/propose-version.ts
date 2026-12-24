@@ -214,7 +214,7 @@ async function testRunRefusal(
   const unfinished = await deps.trainingRows.unfinishedOf(training.agentId);
   const running = unfinished.find((row) => row.description === null);
   if (running !== undefined)
-    return `A training of this agent is running, started at ${running.roundStartedAt.toISOString()}: no version can be proposed until it ends.`;
+    return `Tell the user that a training of this agent is running, started at ${running.roundStartedAt.toISOString()}, and no version can be proposed until it ends. This request is not kept: the user must ask again after the training ends.`;
   if ((await deps.agentRows.findAny(training.agentId))?.deletedAt != null)
     return 'The agent was deleted: no version can be proposed.';
   return null;

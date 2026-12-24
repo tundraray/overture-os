@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   ThreadsErrorCodeSchema,
   type AgentStatus as AgentStatusValue,
+  type ConversationTraining,
   type RecordSummary,
   type RunOrigin,
 } from '@overture-os/contracts';
@@ -60,6 +61,20 @@ const CONTROL_BY_STATUS: Record<AgentStatusValue, Control> = {
   failed: RESTART,
   stopped: RESTART,
 };
+
+/**
+ * The control an agent's page offers. Of a training tree only the trainer of a test run has one, and only "Stop": the
+ * run is stopped whole, and the server refuses a restart inside a training.
+ */
+function controlOf(
+  status: AgentStatusValue,
+  training: ConversationTraining,
+): Control | null {
+  const control = CONTROL_BY_STATUS[status];
+  if (training === null) return control;
+  const runsTest = training.testRun && training.isRoot;
+  return runsTest && control === STOP ? STOP : null;
+}
 
 /**
  * Runs the header's command: success needs nothing more (the store re-reads); a failure — 409
@@ -119,10 +134,9 @@ export function AgentHeader() {
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
   const title = agent === null ? null : agentDescription(agent, locale);
   const loadError = useFeedSelector((state) => state.loadError, null);
-  // A training tree's agent has no control: a replay has no "Stop", and the server refuses its restart (KD-3).
-  const inTraining = useFeedSelector(
-    (state) => (state.view?.training ?? null) !== null,
-    false,
+  const training = useFeedSelector(
+    (state) => state.view?.training ?? null,
+    null,
   );
   // One command at a time: a second press while the first is in flight does nothing.
   const busy = useRef(false);
@@ -141,8 +155,15 @@ export function AgentHeader() {
     focusAfterNewChat();
   }, [agentId, agentFocus, feedTargets]);
 
-  const control =
-    agent === null || inTraining ? null : CONTROL_BY_STATUS[agent.status];
+  const control = agent === null ? null : controlOf(agent.status, training);
+  const hadControl = useRef(false);
+  useLayoutEffect(() => {
+    const had = hadControl.current;
+    hadControl.current = control !== null;
+    // A stopped test run has no control left: focus that was on "Stop" goes to the title.
+    if (had && control === null && document.activeElement === document.body)
+      focusShellTarget('page-title');
+  }, [control]);
   const record = agent === null ? null : runRecord(agent);
   const live = useLiveRecord(record?.recordId ?? null);
   const hint = control === RESTART ? restartHint(tAgents, record, live) : null;
