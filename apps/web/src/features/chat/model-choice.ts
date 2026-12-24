@@ -46,8 +46,8 @@ const byNameWorkingFirst = (a: MenuModel, b: MenuModel): number =>
 /**
  * The menu's models (model-catalogue KD-2, model-picker.md items 6, 7, 9): main models on top, working first, by name;
  * the rest for «More models». Without main models `main` is empty and `others` holds every model — the list on top,
- * with no «More models». A disabled model is gone, except the conversation's own; the conversation's model that does
- * not work stands first on top.
+ * with no «More models»; with only main models `others` is empty, and there is no «More models» either. A disabled
+ * model is gone, except the conversation's own; the conversation's model that does not work stands first on top.
  */
 export function modelMenu(
   models: readonly MyModel[],

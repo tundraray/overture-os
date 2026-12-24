@@ -46,22 +46,14 @@ export const UPPER_THIRD_CLASS = 'scroll-mt-24';
 /**
  * search-result.md, the match target: `--muted` across the element and a 2 px `--ring` bar on the left, static
  * (no transition). The bar stands 6 px out of the element's left edge, the gap in `--muted`, so it covers no text
- * and moves nothing; a message root holding a marked element drops its paint containment for it
- * (`SEARCH_MARK_ROOT_CLASS`).
+ * and moves nothing.
  */
 export const SEARCH_MARK_CLASS = `${UPPER_THIRD_CLASS} data-search-target:bg-muted data-search-target:shadow-[-6px_0_0_0_var(--color-muted),-8px_0_0_0_var(--color-ring)]`;
 
 /**
- * On a message root with `content-visibility: auto`: its paint containment would clip the bar of a marked element
- * inside it. A marked element is on screen, so the root loses nothing by drawing without it then.
- */
-export const SEARCH_MARK_ROOT_CLASS =
-  'has-data-[search-target]:[content-visibility:visible]';
-
-/**
  * A user's message: a band across it would hide its tinted bubble. The bubble takes a 2 px
- * `--ring` outline inside its edge instead (inside: the root's paint containment clips anything outside); the root
- * only keeps the scroll margin, `UPPER_THIRD_CLASS`. Goes on the bubble; the root is `group/message`.
+ * `--ring` outline inside its edge instead; the root only keeps the scroll margin, `UPPER_THIRD_CLASS`. Goes on the
+ * bubble; the root is `group/message`.
  */
 export const SEARCH_MARK_USER_BUBBLE_CLASS =
   'group-data-[search-target]/message:ring-2 group-data-[search-target]/message:ring-ring group-data-[search-target]/message:ring-inset';
@@ -287,11 +279,10 @@ export function useFeedSearchMark(
 
 /**
  * Keeps `element` in the feed's upper third (its scroll margin) until the user scrolls, clicks or types; returns
- * the stop. A freshly drawn history settles under the scroll: messages with `content-visibility: auto` trade their
- * placeholder height for the real one as they come near the view, and the viewport scrolls itself to the bottom on
- * growth. So the element is aligned at once and again on every resize of the feed (the first callback comes with
- * observing, after the viewport's own scroll to the bottom in the same frame). Instant: a smooth scroll aims at a
- * position the settling layout moves. Used by a search target and by the "New messages" divider (improvements Flow 3).
+ * the stop. A freshly drawn history settles under the scroll: images and widgets take their height as they load,
+ * and the viewport scrolls itself to the bottom on growth. So the element is aligned at once and again on every
+ * resize of the feed (the first callback comes with observing, after the viewport's own scroll to the bottom in the
+ * same frame). Instant: a smooth scroll aims at a position the settling layout moves. Used by a search target and by the "New messages" divider (improvements Flow 3).
  */
 export function alignInUpperThird(
   element: HTMLElement,

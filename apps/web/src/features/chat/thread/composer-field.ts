@@ -23,7 +23,8 @@ const returnedFailures = new WeakSet<object>();
  * KD-4: the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
  * as their uploads left them, still following them (conversation-files KD-1, KD-3); the failure line stands under it
  * until the next send: MC-16 for a library refusal (custom-agents Flow 2), MC-27 otherwise. A failed upload has no
- * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it.
+ * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it; a field
+ * that already holds the text, opened from its saved draft, is left as it is.
  * `newThreadFailure` — the failure of a new conversation's first message: that conversation was removed,
  * so the composer without a feed shows it.
  */
@@ -45,9 +46,10 @@ export const useSendFailure = (
     returnedFailures.add(failure);
     const typed = aui.composer.getState().text;
     // A message of files alone had no text: the field gets no empty line before what was typed.
-    aui.composer.setText(
-      [failure.text, typed].filter((part) => part !== '').join('\n'),
-    );
+    if (typed !== failure.text)
+      aui.composer.setText(
+        [failure.text, typed].filter((part) => part !== '').join('\n'),
+      );
     if (target === undefined || failure.files.length === 0) return;
     composerSeed.addFiles(target, failure.files);
     for (const tile of failure.files)

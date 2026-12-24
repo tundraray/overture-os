@@ -21,7 +21,6 @@ import {
 } from '@/features/chat/thread/reasoning.aui';
 import {
   SEARCH_MARK_CLASS,
-  SEARCH_MARK_ROOT_CLASS,
   useMessageMarkProps,
   useSeqMarkProps,
 } from '@/features/chat/feed/search-target';
@@ -237,9 +236,9 @@ export const AssistantMessage: FC = () => {
       {...markProps}
       {...answerSeqProps(selectionTakesAnswer === undefined ? null : answerSeq)}
       className={cn(
-        'group/message relative [contain-intrinsic-size:auto_200px] [content-visibility:auto]',
+        // `isolate`: the sticky headers inside a message stay under the composer docked over the feed.
+        'group/message relative isolate',
         SEARCH_MARK_CLASS,
-        SEARCH_MARK_ROOT_CLASS,
         // The band reaches 4 px past the message on each side, half the feed's 8 px gap; the margin keeps the layout.
         'data-search-target:-my-1 data-search-target:py-1',
       )}

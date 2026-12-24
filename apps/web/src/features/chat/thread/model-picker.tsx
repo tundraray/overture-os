@@ -437,7 +437,7 @@ function ModelMenu({ target, open: heldOpen, onOpenChange }: MenuProps) {
             </DropdownMenuSub>
           </>
         )}
-        {!listOnTop && (
+        {!listOnTop && listRows.length > 0 && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuSub {...submenuProps('others')}>

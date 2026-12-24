@@ -198,9 +198,8 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
   return (
     <div
       data-slot="aui_user-message-edit"
-      // `pt-1`: the message root paints nothing outside its box (`content-visibility`), the focus ring needs the room.
       // In the bubble's place: as wide as a bubble may be, the whole column on a narrow screen.
-      className="flex w-full max-w-[70%] min-w-0 flex-col gap-2 pt-1 max-md:max-w-full"
+      className="flex w-full max-w-[70%] min-w-0 flex-col gap-2 max-md:max-w-full"
     >
       {pills.length > 0 && (
         <div className="flex flex-wrap gap-2">

@@ -97,6 +97,12 @@ async function renderPlace(
   const api = stubApi(view);
   const feed = await loadedFeed(view, api);
   const target = view.thread.id;
+  const submitted = renderFeed(feed, services, target);
+  return { api, services, target, submitted, threadId: view.thread.id };
+}
+
+/** The composer over a loaded feed; returns the spy of its form's submits. */
+function renderFeed(feed: FeedStore, services: ShellServices, target: string) {
   const submitted = vi.fn();
   render(
     <ShellServicesContext.Provider value={services}>
@@ -110,7 +116,7 @@ async function renderPlace(
       </FeedProvider>
     </ShellServicesContext.Provider>,
   );
-  return { api, services, target, submitted, threadId: view.thread.id };
+  return submitted;
 }
 
 describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, AC-08.2)', () => {
@@ -230,5 +236,39 @@ describe('Composer - a waiting text goes after the draft', () => {
         'Fix the first',
       ),
     );
+  });
+});
+
+// Catches: a refused message doubled in a field that already opened with it as its saved draft.
+describe('Composer - the text of a refused message comes back once', () => {
+  it.each([
+    {
+      row: 'a field opened with the same draft',
+      draft: 'Make a plan',
+      shown: 'Make a plan',
+    },
+    {
+      row: 'a field with another text, which stays after it',
+      draft: 'And a budget',
+      shown: 'Make a plan\nAnd a budget',
+    },
+  ])('$row', async ({ draft, shown }) => {
+    const view = conversationView();
+    const target = view.thread.id;
+    const before = signedInServices().composerSeed;
+    before.open(target);
+    before.type(target, draft);
+    const feed = await loadedFeed(view, {
+      ...stubApi(view),
+      sendThreadMessage: vi.fn(() => Promise.reject(new Error('refused'))),
+    });
+    await expect(feed.send('Make a plan')).rejects.toThrow('refused');
+
+    renderFeed(feed, signedInServices(), target);
+
+    expect(
+      await screen.findByText("Couldn't send the message. Try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(shown);
   });
 });
