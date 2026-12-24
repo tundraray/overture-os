@@ -156,9 +156,11 @@ const CUT_OFF_NOTICE =
 export const GO_ON: Extract<EndOfTurn, { kind: 'notice' }> = {
   kind: 'notice',
   text:
-    'Your answer was cut off before its end. The user sees what you wrote so far, and your next answer is shown right after it as a new paragraph. ' +
-    'Begin again from the start of the sentence, list item or code block that was left unfinished, repeat nothing before it and do not mention the cut. ' +
-    'If the answer was already whole, write nothing.',
+    'Your answer was cut off before its end. The user already sees what you wrote. ' +
+    'Go on until everything the user asked for is written, and do not stop after the unfinished piece; if it does not fit in one answer, you will be asked to go on again. ' +
+    'Begin with the unfinished sentence or list item, from its start and with the same number. ' +
+    'Inside a code block, open a code block again and begin with the unfinished line, written again in full, not with the start of the block. ' +
+    'Repeat nothing before that and do not mention the cut. If your answer was already whole, write nothing.',
   goesOn: true,
 };
 

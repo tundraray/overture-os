@@ -843,8 +843,8 @@ type MessageTiming = NonNullable<
 
 /**
  * A text part of a turn's message (KD-1, KD-2): `id` is `seq-{seq}` of its answer, `draft` for the draft's;
- * `intermediate` — more steps of the turn follow it, so it is no final answer; `goesOn` — the first part of a cut-off
- * answer the next answer goes on from.
+ * `intermediate` — more steps of the turn follow it, so it is no final answer; `goesOn` — a part of a cut-off answer
+ * that later text of the turn goes on from, so it belongs to the final answer.
  */
 export type FeedTextPart = {
   type: 'text';
@@ -1672,6 +1672,8 @@ type Turn = {
   endedAt: number | null;
   calls: number;
   taskListCalled: boolean;
+  /** The next answer goes on from a cut-off one. */
+  goesOn: boolean;
 };
 
 const newTurn = (
@@ -1692,6 +1694,7 @@ const newTurn = (
   endedAt: null,
   calls: 0,
   taskListCalled: false,
+  goesOn: false,
 });
 
 /** A turn draws a message once it holds a part or a failure: a turn opened a moment ago has none yet. */
@@ -1846,8 +1849,8 @@ function turnMessage(
     parts.findLastIndex((part) => part.type === 'tool-call') + 1;
   const isAnswerText = (part: LikePart): boolean =>
     part.type === 'text' && !('intermediate' in part);
-  // A cut-off answer is one with the answer that goes on from it: its first parts stay in the final answer whatever
-  // calls the rest needed.
+  // A cut-off answer is one with the answers that go on from it: its parts stay in the final answer whatever calls
+  // came with them.
   const earlierTexts = parts.slice(0, answerFrom).filter(isAnswerText);
   const cutParts = new Set(
     earlierTexts.slice(
@@ -2031,18 +2034,21 @@ function addAnswer(
     });
   }
   if (text !== '') {
+    const hasCalls = toolCalls.length > 0;
+    const goesOn =
+      (next?.kind === 'notice' && next.content.goesOn === true) ||
+      (turn.goesOn && hasCalls);
     // The model writes its text before its calls: an answer with calls has more steps after its text.
     const part: FeedTextPart = {
       type: 'text',
       id: seqPartId(entry.seq),
       text,
-      ...(toolCalls.length === 0 ? {} : { intermediate: true as const }),
-      ...(next?.kind === 'notice' && next.content.goesOn === true
-        ? { goesOn: true as const }
-        : {}),
+      ...(hasCalls && !goesOn ? { intermediate: true as const } : {}),
+      ...(goesOn ? { goesOn: true as const } : {}),
     };
     turn.parts.push(part);
   }
+  turn.goesOn = false;
   const taskListCall = turn.taskListCalled
     ? undefined
     : toolCalls.find(
@@ -2272,6 +2278,7 @@ function placeEntry(
     case 'notice': {
       const line = noticeLineOf(entry.content, entry.createdAt);
       if (line !== null) placeLine(turn, entry, line, messages);
+      if (turn !== null && entry.content.goesOn === true) turn.goesOn = true;
       return turn;
     }
     case 'compaction':
@@ -2372,7 +2379,12 @@ export function liveTail(
   const messages: ThreadMessageLike[] = [];
   const live = draft === null ? [] : draftParts(draft);
   if (openTurn !== null) {
-    const turn = { ...openTurn, parts: [...openTurn.parts, ...live] };
+    const written = openTurn.goesOn
+      ? live.map((part) =>
+          part.type === 'text' ? { ...part, goesOn: true as const } : part,
+        )
+      : live;
+    const turn = { ...openTurn, parts: [...openTurn.parts, ...written] };
     if (drawsMessage(turn))
       messages.push(
         turnMessage(turn, { view, running: statusOf(view) === 'working' }),
