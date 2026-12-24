@@ -305,8 +305,8 @@ interface AgentToolBase<Args> {
   /**
    * What of the call's arguments may go to the log, which reaches Sentry: a tool whose arguments carry
    * a prompt, a record's content or a brief names only the fields that identify the call
-   * (design-runtime.md, Logging). Without it the arguments are logged whole. It may get the
-   * arguments as the model wrote them, before they were checked.
+   * (design-runtime.md, Logging). Without it the arguments are logged whole. It gets only arguments that
+   * fit `argsSchema`; of any other the log holds the keys.
    */
   loggedArgs?(args: Args): Record<string, unknown>;
 }

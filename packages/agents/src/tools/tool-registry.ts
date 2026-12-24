@@ -96,12 +96,18 @@ export function targetOfName(name: string): ToolTarget {
 
 /**
  * The arguments of a call as the log may hold them, which reaches Sentry: all of an MCP call and of a tool without
- * `loggedArgs`, else what its `loggedArgs` keeps; a non-object is not logged then.
+ * `loggedArgs`, else what its `loggedArgs` keeps. Arguments that do not fit the tool's schema are not what
+ * `loggedArgs` reads, so only their keys are logged.
  */
 export function loggedArgs(tool: SessionTool, args: unknown): unknown {
   if (isMcp(tool) || tool.tool.loggedArgs === undefined) return args;
+  const parsed = tool.inputSchema.safeParse(args);
+  return parsed.success ? tool.tool.loggedArgs(parsed.data) : argKeys(args);
+}
+
+function argKeys(args: unknown): { readonly keys: string[] } | null {
   return typeof args === 'object' && args !== null
-    ? tool.tool.loggedArgs(args)
+    ? { keys: Object.keys(args) }
     : null;
 }
 
@@ -114,10 +120,7 @@ export function loggedArgsOf(
   call: { readonly name: string; readonly args: unknown },
 ): unknown {
   const tool = tools.find((candidate) => candidate.name === call.name);
-  if (tool !== undefined) return loggedArgs(tool, call.args);
-  return typeof call.args === 'object' && call.args !== null
-    ? { keys: Object.keys(call.args) }
-    : null;
+  return tool === undefined ? argKeys(call.args) : loggedArgs(tool, call.args);
 }
 
 /** The tool as the declaring agent sees it, in its group: by its `describe`, or its own description and schema. */

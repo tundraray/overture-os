@@ -73,9 +73,6 @@ import { tokensOfBytes, utf8Bytes } from './token-estimate';
  */
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 
-/** How much of the start and of the end of a tool call's non-JSON arguments the log keeps. */
-const UNPARSED_ARGS_LOGGED_CHARS = 500;
-
 /**
  * The output limit of the model by its verdict, or the default for a model without one or a refused one (KD-4);
  * the compaction step's answer room is this limit (context-compaction KD-3).
@@ -470,16 +467,6 @@ function withResolvedFiles(
       ),
     };
   });
-}
-
-/** Why a text is not JSON, as the parser says; `null` when it is. */
-function jsonErrorOf(text: string): string | null {
-  try {
-    JSON.parse(text);
-    return null;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
 }
 
 /**
@@ -981,16 +968,14 @@ export class ModelClient {
     }
     for (const call of answered.toolCalls) {
       if (call.unparsedArgs === undefined) continue;
-      // The tool step refuses such a call; the text shows what the model wrote, which no history keeps.
+      // The tool step refuses such a call. Its text, or a parser error that quotes it, may hold what a tool keeps out of
+      // the log.
       sent.logger.warn('model tool call arguments are not JSON', {
         model: sent.call.model,
         callId,
         toolCallId: call.toolCallId,
         tool: call.toolName,
         chars: call.unparsedArgs.length,
-        parseError: jsonErrorOf(call.unparsedArgs),
-        argsHead: call.unparsedArgs.slice(0, UNPARSED_ARGS_LOGGED_CHARS),
-        argsTail: call.unparsedArgs.slice(-UNPARSED_ARGS_LOGGED_CHARS),
       });
     }
     if (answered.streamError !== undefined) {
