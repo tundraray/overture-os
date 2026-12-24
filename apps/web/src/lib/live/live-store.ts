@@ -14,6 +14,7 @@ import {
 import type { logger as appLogger } from '@/lib/logger';
 
 import type { AnnouncerStore } from './announcer-store';
+import type { TabRelay } from './tab-relay';
 
 /** What the stream watches: the open conversation or the open agent page. */
 export type LiveTarget = `thread:${string}` | `agent:${string}`;
@@ -52,7 +53,8 @@ export type LiveState = {
 export type LiveStore = StoreApi<LiveState> & {
   /**
    * Follows the screen. The same target keeps the stream (resolves at once while `open`); another
-   * target closes the stream and opens a new one. Resolves on the first `ready` or after 1 s.
+   * target closes the stream and opens a new one. Resolves on the first `ready` or after 1 s; in a hidden tab that
+   * keeps no stream, at once.
    */
   watch: (target: LiveTarget | null) => Promise<void>;
   /** Closes the stream and all timers; the next `watch` opens the stream again (StrictMode remount). */
@@ -75,6 +77,8 @@ type LiveLogger = Pick<typeof appLogger, 'warn'>;
 const READY_STATE_CLOSED = 2;
 /** Reopen delay after the source closed itself — the server's `retry` hint. */
 const REOPEN_DELAY_MS = 2000;
+/** How long a hidden tab keeps its stream: an answer to a message just sent starts within it. */
+export const HIDDEN_CLOSE_DELAY_MS = 5000;
 /** The longest `watch` waits for `ready` (design-web.md, KD-2). */
 const READY_WAIT_MS = 1000;
 
@@ -137,17 +141,26 @@ function subscribe<T>(listeners: Set<T>, listener: T): () => void {
 }
 
 /**
- * The tab's only live stream (design-web.md, KD-2, Contract «LiveStore», Flow 4). At most one source
- * is open at any moment (Invariant 1): every open closes the previous source first.
+ * A live stream of the tab. At most one source is open at any moment: every open closes the previous source first.
+ * A tab hidden for a few seconds closes its source, because a browser opens at most six HTTP/1.1 connections to a host, and opens it
+ * again when it becomes visible: the server's `ready` then makes every screen part reread itself. Two hidden tabs
+ * keep it: the one that leads the `relay`, whose frames the other hidden tabs hear, and the one whose watched
+ * conversation is answering, because the parts of an answer are not sent again.
  */
 export function createLiveStore({
   openEventSource = defaultOpenEventSource,
   announcer,
   logger,
+  relay,
+  isAnswering,
 }: {
   openEventSource?: OpenEventSource;
   announcer: AnnouncerStore;
   logger: LiveLogger;
+  /** Shares the main stream with the user's hidden tabs; the stream of a conversation beside has none. */
+  relay?: TabRelay;
+  /** Whether the watched conversation is answering now. */
+  isAnswering?: (target: LiveTarget | null) => boolean;
 }): LiveStore {
   const state = createStore<LiveState>()(() => ({
     connection: 'connecting',
@@ -167,6 +180,10 @@ export function createLiveStore({
   let reopenTimer: ReturnType<typeof setTimeout> | null = null;
   /** The session probe in flight after the source closed; a newer open or `dispose` drops its answer. */
   let probe: object | null = null;
+  /** Runs while the tab is hidden but still keeps its stream (`HIDDEN_CLOSE_DELAY_MS`). */
+  let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The store follows the tab's visibility: from the first `watch` until `dispose`. */
+  let following = false;
   const readyWaiters = new Set<{
     resolve: () => void;
     timer: ReturnType<typeof setTimeout>;
@@ -228,10 +245,9 @@ export function createLiveStore({
     dispatchReady();
   }
 
-  function handleFrame(type: LiveEvent['type'], event: Event): void {
+  function handleFrame(type: LiveEvent['type'], raw: unknown): void {
     let data: unknown;
     try {
-      const raw = frameData(event);
       data = typeof raw === 'string' ? JSON.parse(raw) : raw;
     } catch {
       dropFrame(type, 'not JSON');
@@ -301,7 +317,12 @@ export function createLiveStore({
     // Events of a source closed meanwhile are stale; only the current source speaks.
     for (const type of LIVE_EVENT_TYPES) {
       opened.addEventListener(type, (event) => {
-        if (source === opened) handleFrame(type, event);
+        if (source !== opened) return;
+        const data = frameData(event);
+        if (type !== 'delta' && type !== 'ping') relay?.post({ type, data });
+        handleFrame(type, data);
+        // The answer that kept a hidden tab's stream may have ended.
+        if (following) followScreen();
       });
     }
     opened.addEventListener('error', () => {
@@ -312,8 +333,52 @@ export function createLiveStore({
   const isAlive = (): boolean =>
     source !== null || reopenTimer !== null || probe !== null;
 
+  const needsSource = (): boolean =>
+    document.visibilityState !== 'hidden' ||
+    hiddenTimer !== null ||
+    relay?.leads() === true ||
+    isAnswering?.(state.getState().target) === true;
+
+  /** Opens or closes the source as the tab needs it now. */
+  function followScreen(): void {
+    if (needsSource() === isAlive()) return;
+    if (isAlive()) {
+      closeSource();
+      settleWaiters();
+    } else open();
+  }
+
+  function clearHiddenTimer(): void {
+    if (hiddenTimer !== null) clearTimeout(hiddenTimer);
+    hiddenTimer = null;
+  }
+
+  function handleVisibility(): void {
+    clearHiddenTimer();
+    if (document.visibilityState === 'hidden')
+      hiddenTimer = setTimeout(() => {
+        hiddenTimer = null;
+        followScreen();
+      }, HIDDEN_CLOSE_DELAY_MS);
+    else followScreen();
+  }
+
+  function startFollowing(): void {
+    if (following) return;
+    following = true;
+    document.addEventListener('visibilitychange', handleVisibility);
+    relay?.start({
+      onLead: followScreen,
+      onFrame: ({ type, data }) => {
+        // A tab with its own source has already heard it.
+        if (!isAlive()) handleFrame(type, data);
+      },
+    });
+  }
+
   return Object.assign(state, {
     watch: (target: LiveTarget | null): Promise<void> => {
+      startFollowing();
       const current = state.getState();
       if (isAlive() && current.target === target) {
         return current.connection === 'open'
@@ -321,11 +386,19 @@ export function createLiveStore({
           : waitForReady();
       }
       state.setState({ target });
+      if (!needsSource()) {
+        closeSource();
+        return Promise.resolve();
+      }
       const ready = waitForReady();
       open();
       return ready;
     },
     dispose: (): void => {
+      following = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      clearHiddenTimer();
+      relay?.stop();
       closeSource();
       settleWaiters();
     },

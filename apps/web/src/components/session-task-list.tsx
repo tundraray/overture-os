@@ -44,7 +44,8 @@ const SUBAGENT_COLUMN_MAX = '10rem';
  * Calls `reload` on the records of any agent of the conversation `threadId`, on its state and on the user's change
  * of one of its documents: the change does not say whose agent or which document it is (live-feed design-web.md, KD-1;
  * document-coediting design-web.md, KD-3). A send or a step writes several records at once, each its
- * own change: the first one reads now, the rest of the burst share one more read. A null `threadId` listens to nothing.
+ * own change: the first one reads now, the rest of the burst share one more read. Every `ready` of the
+ * stream reads too, because the changes before it are lost. A null `threadId` listens to nothing.
  */
 export function useReloadOnChange(
   threadId: string | null,
@@ -64,12 +65,15 @@ export function useReloadOnChange(
       },
       { minIntervalMs: REREAD_INTERVAL_MS },
     );
-    const unsubscribe = live.onChange(
-      { kinds: ['entries', 'state', 'documents'], threadId },
-      () => void runner.request(),
-    );
+    const unsubscribers = [
+      live.onChange(
+        { kinds: ['entries', 'state', 'documents'], threadId },
+        () => void runner.request(),
+      ),
+      live.onReady(() => void runner.request()),
+    ];
     return () => {
-      unsubscribe();
+      for (const unsubscribe of unsubscribers) unsubscribe();
       runner.cancel();
     };
   }, [live, threadId]);

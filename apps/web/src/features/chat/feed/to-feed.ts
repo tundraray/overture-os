@@ -2440,7 +2440,9 @@ export const feedAgentIdOf = (view: FeedView): string =>
   view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
 
 /** The status the controls follow: a conversation's `chat.status`, an agent's own; null before the first read. */
-const statusOf = (view: FeedView | null): ChatStatus | AgentStatus | null =>
+export const statusOf = (
+  view: FeedView | null,
+): ChatStatus | AgentStatus | null =>
   view === null
     ? null
     : view.kind === 'thread'
