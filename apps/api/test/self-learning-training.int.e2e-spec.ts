@@ -727,6 +727,18 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       );
       expect(activated.version).toBe(3);
       expect((await getRecord(harness.app, anya, record.id)).version).toBe(3);
+      // The start is audited: who started the training and of which agent
+      expect(
+        (await auditOfRecord(harness.pool, record.id)).filter(
+          (event) => event.kind === 'training_start',
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          actor: anya.id,
+          after: { trainingId },
+          outcome: 'ok',
+        }),
+      ]);
       expect(
         (await auditOfRecord(harness.pool, record.id)).filter(
           (event) => event.kind === 'training_activate',

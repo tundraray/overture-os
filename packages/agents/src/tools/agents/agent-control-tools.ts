@@ -17,6 +17,12 @@ import {
   runningScriptsOf,
   scriptTasksOf,
 } from '../../session/task-tree';
+import {
+  admitTrainerRevival,
+  type RevivalTerms,
+  revivalTerms,
+  type TrainerRevivalDeps,
+} from '../../training/trainer-revival';
 import { trainingIdOf } from '../../training/training-tree';
 import type { InCommitAgentTool, OutsideAgentTool, ToolCaller } from '../tool';
 
@@ -125,18 +131,21 @@ type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
  * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
  * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
  * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
- * a test run its chat started: the chat passes it the user's requests, and the message revives it for the next round.
+ * a test run its chat started: the chat passes it the user's requests. A finished one is revived for the next round
+ * only when `admitTrainerRevival` lets it; one still at work takes the message as any agent.
  */
 export function createMessageAgentTool(deps: {
-  readonly tasks: BuiltinTasks;
-}): InCommitAgentTool<MessageAgentArgs> {
+  readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
+  readonly revival: TrainerRevivalDeps;
+}): InCommitAgentTool<MessageAgentArgs, RevivalTerms> {
   return {
     name: 'message_agent',
     description:
       'Send a message to an agent you started (or one it started). A finished agent continues its work with the message.',
     argsSchema: MessageAgentArgsSchema,
     mode: 'in_commit',
-    async execute({ args, caller, effects }) {
+    prepare: ({ caller }) => revivalTerms(deps.revival, caller.ownerId),
+    async execute({ args, caller, effects, prepared }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
       const target = descendantOf(tree, caller.agentId, args.agentId);
       const ownTrainer =
@@ -148,6 +157,22 @@ export function createMessageAgentTool(deps: {
           (await trainingIdOf(deps.tasks, target)) !== caller.trainingId)
       )
         return { kind: 'refused', reason: 'unknown_agent' };
+      if (ownTrainer && target.finishedAt !== null) {
+        if (prepared === undefined)
+          throw new Error(
+            `message_agent of agent ${caller.agentId} runs without its prepare`,
+          );
+        const refusal = await admitTrainerRevival(deps.revival, {
+          trainer: target,
+          finishedAt: target.finishedAt,
+          chatId: caller.agentId,
+          ownerId: caller.ownerId,
+          tree,
+          terms: prepared,
+        });
+        if (refusal !== null)
+          return { kind: 'refused', reason: 'not_allowed', text: refusal };
+      }
       const targetParent =
         tree.find((task) => task.taskId === target.parentId) ?? null;
       await effects.enqueue({

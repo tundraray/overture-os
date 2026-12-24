@@ -39,6 +39,7 @@ import { CHILD_FILES_ARG, WAITING_RULE } from '../tools/agents/start-agent';
 import { startChild, startLogFields } from '../tools/agents/start-child';
 import type { AgentTool, InCommitAgentTool } from '../tools/tool';
 import { TEST_RUN_POOL_TASKS } from './pool';
+import { testRunRunningText } from './trainer-revival';
 import { selfLearningSettings } from './training-reads';
 
 /** The root's last message asks for the trainer, and none was started since it. */
@@ -174,7 +175,7 @@ export class StartTrainer {
           return {
             kind: 'refused',
             reason: 'not_allowed',
-            text: `The user already creates and tests an agent in the conversation "${running.title ?? ''}": it must finish or be stopped first.`,
+            text: testRunRunningText(running.title),
           };
         }
         if (prepared.files === undefined) {
@@ -197,7 +198,8 @@ export class StartTrainer {
           {
             run: resolution.run,
             prompt: args.description,
-            description: 'Testing a new agent',
+            // The built-in agent's own name, which the web shows in the user's language.
+            description: resolution.run.name,
             files: prepared.files,
             testRun: true,
           },
@@ -211,6 +213,14 @@ export class StartTrainer {
           id: testRunId,
           description: args.description,
           capUsd,
+        });
+        await audit({
+          kind: 'training_start',
+          actor: caller.ownerId,
+          objectType: 'conversation',
+          objectId: caller.rootId,
+          after: { trainingId: testRunId },
+          outcome: 'ok',
         });
         logger.info('agents start done', {
           ...startLogFields({ ...entry, agentId: testRunId, refusal: null }),

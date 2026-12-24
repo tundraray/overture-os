@@ -134,7 +134,7 @@ const ProposeArgsSchema = z.object({
     .array(SkillDraftSchema)
     .default([])
     .describe(
-      "Skills you write for this version, preloaded by it: a name of a preloaded skill the user may edit, or of the user's own skill when the agent is the user's own, gets a new version of that skill in its place; any other name is a new skill after the list, only for the user's own agent. Nobody else sees them until the user switches the version on",
+      "Training only: skills you write for this version, preloaded by it: a name of a preloaded skill the user may edit, or of the user's own skill when the agent is the user's own, gets a new version of that skill in its place; any other name is a new skill after the list, only for the user's own agent. Nobody else sees them until the user switches the version on",
     ),
   hypothesis: HypothesisSchema.describe(
     'Why the version should be better, for the user who decides on it: observation — what you saw, naming the tasks or numbers of their profiles; change — what you changed; expectedEffect — what should get better and by how much; risk — what could get worse',
@@ -212,8 +212,9 @@ async function testRunRefusal(
   if (!fix && status(SUMMARY_TASK) !== completed)
     return 'Propose a version only to fix the failures of the first round or on a request of the user after the summary.';
   const unfinished = await deps.trainingRows.unfinishedOf(training.agentId);
-  if (unfinished.some((row) => row.description === null))
-    return 'A training of this agent is running: no version can be proposed until it ends.';
+  const running = unfinished.find((row) => row.description === null);
+  if (running !== undefined)
+    return `A training of this agent is running, started at ${running.roundStartedAt.toISOString()}: no version can be proposed until it ends.`;
   if ((await deps.agentRows.findAny(training.agentId))?.deletedAt != null)
     return 'The agent was deleted: no version can be proposed.';
   return null;
@@ -439,7 +440,7 @@ export function createProposeVersionTool(deps: {
   return {
     name: PROPOSE_VERSION_TOOL,
     description:
-      "Propose a new version of the trained agent with your hypothesis: new prompts, models and servers of the deep agent and its subagents by name, subagents removed and added, the full new lists of scripts, procedures and preloaded skills, drafts of skills and the deep agent's turn limit; everything else stays as in the version it builds on. The version is created inactive; a person decides whether to switch it on. In a training it is the version of the open attempt, one per attempt, built on the base or on an assessed attempt of this round named by from; in a test run each round builds its version from the latest one.",
+      "Propose a new version of the trained agent with your hypothesis: new prompts, models and servers of the deep agent and its subagents by name, subagents removed and added, the full new lists of scripts, procedures and preloaded skills, in a training drafts of skills, and the deep agent's turn limit; everything else stays as in the version it builds on. The version is created inactive; a person decides whether to switch it on. In a training it is the version of the open attempt, one per attempt, built on the base or on an assessed attempt of this round named by from; in a test run each round builds its version from the latest one.",
     argsSchema: ProposeArgsSchema,
     mode: 'in_commit',
     loggedArgs: (args) => ({
@@ -496,6 +497,10 @@ export function createProposeVersionTool(deps: {
       } else {
         if (args.from !== undefined)
           return refused('from: only a training builds on an attempt.');
+        if (args.draftSkills.length > 0)
+          return refused(
+            'draftSkills: a test run cannot write skills; name skills the user may attach in skills.',
+          );
         const proposed = await deps.agentRows.trainingVersions(training.id);
         const refusal = await testRunRefusal(deps, training, proposed);
         if (refusal !== null) return refused(refusal);

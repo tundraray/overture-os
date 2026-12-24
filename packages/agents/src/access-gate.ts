@@ -104,6 +104,8 @@ export interface AccessGate {
   embedding(ownerId: string | null): Promise<EmbeddingVerdict>;
   /** The enabled chat models the user's rights allow now, in catalogue order: the trainer's `list_models`. */
   chatModels(ownerId: string): Promise<readonly ChatCatalogModel[]>;
+  /** Whether the user may train the agents they own now. */
+  mayTrainOwnAgents(ownerId: string): Promise<boolean>;
 }
 
 /** A refused tool or model call in the shape of the API audit log's `access_denied` record. */
@@ -252,12 +254,23 @@ export function conversationGrantEntry(
   };
 }
 
+/** A start of paid work of the trainer: a test run names its conversation, a training its agent. */
+export interface TrainingStartEntry {
+  readonly kind: 'training_start';
+  readonly actor: string;
+  readonly objectType: 'conversation' | 'library_record';
+  readonly objectId: string;
+  readonly after: { readonly trainingId: string };
+  readonly outcome: 'ok';
+}
+
 /** A record the agents write to the audit. */
 export type AuditRecord =
   | AccessDeniedEntry
   | ToolCallRefusedEntry
   | McpTokenChangedEntry
   | ConversationGrantEntry
+  | TrainingStartEntry
   | McpAppToolCallEntry
   | AppStoreCallEntry
   | AppToolDeniedEntry
@@ -266,7 +279,8 @@ export type AuditRecord =
 
 /**
  * Writes an audit record; supplied by the upper part together with the gate. A refusal is written on its own,
- * a token change and a change of a conversation's permission join the transaction open around them.
+ * a token change, a change of a conversation's permission and a start of the trainer join the transaction open around
+ * them.
  */
 export type AccessAudit = (entry: AuditRecord) => Promise<void>;
 

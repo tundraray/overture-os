@@ -965,6 +965,9 @@ export function createAccessGateDouble(
         }
       );
     },
+    async mayTrainOwnAgents(ownerId) {
+      return !disabled(ownerId);
+    },
     async chatModels(ownerId) {
       if (disabled(ownerId)) return [];
       return Object.entries(options.prices).map(

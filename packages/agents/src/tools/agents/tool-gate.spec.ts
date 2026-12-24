@@ -958,7 +958,10 @@ describe('a background script is stopped by its own agent and takes no messages'
   });
 
   it('message_agent to its own script', async () => {
-    const tool = createMessageAgentTool({ tasks });
+    const tool = createMessageAgentTool({
+      tasks,
+      revival: {} as Parameters<typeof createMessageAgentTool>[0]['revival'],
+    });
     expect(
       await tool.execute({
         ...inputOf({ agentId: 'script-1', message: 'hurry' }),

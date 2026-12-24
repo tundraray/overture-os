@@ -158,9 +158,7 @@ function activationRefusal(error: unknown): string | undefined {
       error.getResponse(),
     );
     if (refused.success)
-      return refused.data.reason === 'name_taken'
-        ? `The skill "${refused.data.skill}" this run drafted cannot become active: the user already has a record with that name. Tell the user.`
-        : `The skill "${refused.data.skill}" is deleted or no longer available to the user for this agent: propose a version without it, or tell the user.`;
+      return `The skill "${refused.data.skill}" is deleted or no longer available to the user for this agent: propose a version without it, or tell the user.`;
   }
   return ACTIVATION_REFUSALS[errorCodeOf(error)];
 }
