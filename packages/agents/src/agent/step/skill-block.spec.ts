@@ -8,14 +8,15 @@ import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import type { HistoryEntry } from '../../session/history-entries';
-import { preloadBlock, skillScriptsOf, stepSkills } from './skill-block';
+import { skillSections, stepSkills } from './skill-block';
 
 // A step loads the version's pinned skills and the skills a successful `read_skill` in its history read, each at the
 // version its pair names and only while the task owner's list holds its record — or while it is the task owner's draft;
-// only the loaded skills' scripts become tools, and only those preloaded go into the prompt block. A pair outside the
+// only the loaded skills' scripts become tools, and only those preloaded are sections of the state, one a skill, as
+// instructions outside the data envelope. A pair outside the
 // list — a colleague's private skill a shared agent names, one its plugin dropped, another user's draft — is left out
 // and named in the log, the run goes on.
-// Catches: a script tool offered before its skill was read, after a refused read, or after the skill left the list;
+// Catches: a script tool given before its skill was read, after a refused read, or after the skill left the list;
 // a preloaded skill read past the owner's list into the prompt (its text to someone who may not see it); a skipped
 // preload that leaves no trace in the log; a step that reads the list's newer version instead of the pinned one, or
 // that runs a read skill's scripts at another version than the one the model read.
@@ -141,10 +142,10 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
     preloaded: readonly RecordPin[];
     history: readonly HistoryEntry[];
     listed: readonly RecordHeader[];
-    /** The script descriptions offered as tools: they name the version they come from. */
+    /** The descriptions of the scripts the step has as tools: they name the version they come from. */
     scripts: readonly string[];
-    /** The skills of the prompt block, by name; `null` — no block. */
-    block: readonly string[] | null;
+    /** The skills that are sections of the state. */
+    sections: readonly { version: SkillVersion }[];
     /** The preloaded records the log names as skipped; `null` — nothing preloaded, no log line. */
     skipped: readonly string[] | null;
   }>([
@@ -154,7 +155,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       history: [],
       listed: [PRELOADED.header, READ.header],
       scripts: [],
-      block: null,
+      sections: [],
       skipped: null,
     },
     {
@@ -163,7 +164,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       history: [readResult(READ, 'success')],
       listed: [READ_V2.header],
       scripts: ['Runs Read v1'],
-      block: null,
+      sections: [],
       skipped: null,
     },
     {
@@ -172,7 +173,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       history: [readResult(READ, 'refused')],
       listed: [READ.header],
       scripts: [],
-      block: null,
+      sections: [],
       skipped: null,
     },
     {
@@ -181,7 +182,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       history: [readResult(READ, 'success')],
       listed: [],
       scripts: [],
-      block: null,
+      sections: [],
       skipped: null,
     },
     {
@@ -190,7 +191,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       history: [],
       listed: [PRELOADED_V2.header],
       scripts: ['Runs Preloaded v1'],
-      block: ['Preloaded'],
+      sections: [PRELOADED],
       skipped: [],
     },
     {
@@ -199,16 +200,16 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       history: [],
       listed: [PRELOADED.header],
       scripts: ['Runs Preloaded v1'],
-      block: ['Preloaded'],
+      sections: [PRELOADED],
       skipped: [FOREIGN.header.id],
     },
     {
-      case: 'only an unlisted preloaded skill: no block at all',
+      case: 'only an unlisted preloaded skill: no section',
       preloaded: [pin(FOREIGN)],
       history: [],
       listed: [READ.header],
       scripts: [],
-      block: null,
+      sections: [],
       skipped: [FOREIGN.header.id],
     },
     {
@@ -217,12 +218,12 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       history: [],
       listed: [],
       scripts: ['Runs Own draft v1'],
-      block: ['Own draft'],
+      sections: [OWN_DRAFT],
       skipped: [OTHER_DRAFT.header.id],
     },
   ])(
     '$case',
-    async ({ preloaded, history, listed, scripts, block, skipped }) => {
+    async ({ preloaded, history, listed, scripts, sections, skipped }) => {
       const log: LogRecord[] = [];
       const ctx = {
         taskId: id(800),
@@ -251,19 +252,24 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
         listed,
         OWNER,
       );
-      const skillScripts = skillScriptsOf(ctx, loaded.loaded);
-      const text = preloadBlock(ctx, preloaded, loaded);
+      const texts = skillSections(ctx, preloaded, loaded);
 
-      expect(skillScripts.map((entry) => entry.script.description)).toEqual(
-        scripts,
-      );
       expect(
-        text === null
-          ? null
-          : [...text.matchAll(/## Skill "([^"]+)"/g)].map((match) => match[1]),
-      ).toEqual(block);
-      expect(text ?? '').not.toContain('Foreign v1 text');
-      expect(text ?? '').not.toContain('v2 text');
+        loaded.loaded.flatMap(({ content }) =>
+          content.scripts.map(({ description }) => description),
+        ),
+      ).toEqual(scripts);
+      expect(
+        texts.map(({ key, text }) => ({
+          key,
+          start: text.split('\n').slice(0, 2),
+        })),
+      ).toEqual(
+        sections.map(({ version }) => ({
+          key: `skill:${version.recordId}`,
+          start: [`## Skill "${version.name}"`, `${version.name} v1 text`],
+        })),
+      );
       const [preloadLog] = log.filter(
         (record) => record.message === 'preloaded skills read',
       );

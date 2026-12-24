@@ -1,14 +1,13 @@
 import { parseSettingsValue, type SettingsValue } from '@overture-os/contracts';
-import type { SettingsRepository } from '@overture-os/db';
+import type { SettingsRepository, StoredToolResult } from '@overture-os/db';
 import { z } from 'zod';
 
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { ToolRunResult } from '../tool';
 
 /**
- * Large tool results (tool-result-reading plan, R-1…R-3): the wrapper the model gets instead of a long
- * MCP answer, and the pages and searches over the stored text. Pure functions; lengths are JavaScript
- * string characters (UTF-16 units), and no cut ever splits a surrogate pair.
+ * Large tool results: the wrapper the model gets instead of a long answer, and the pages and searches over the stored
+ * text. Pure functions; lengths are JavaScript string characters (UTF-16 units), and no cut ever splits a surrogate pair.
  */
 
 /** A line of a stored text ends at its line break or at this many characters, whichever comes first. */
@@ -53,15 +52,22 @@ function safeEnd(text: string, end: number): number {
     : end;
 }
 
-/**
- * The first `previewChars` characters; when their last line break is past half of them, the preview
- * ends before it, so it does not stop in the middle of a line.
- */
-export function previewOf(text: string, previewChars: number): string {
-  if (text.length <= previewChars) return text;
-  const head = text.slice(0, safeEnd(text, previewChars));
+/** The first `maxChars` characters; a line break past half of them ends the text there, not in the middle of a line. */
+function headOf(text: string, maxChars: number): string {
+  const head = text.slice(0, safeEnd(text, maxChars));
   const lastBreak = head.lastIndexOf('\n');
-  return lastBreak > previewChars / 2 ? head.slice(0, lastBreak) : head;
+  return lastBreak > maxChars / 2 ? head.slice(0, lastBreak) : head;
+}
+
+/** The last `maxChars` characters; a line break before half of them starts the text after it, on a whole line. */
+function tailOf(text: string, maxChars: number): string {
+  const cut = text.length - maxChars;
+  const start = safeEnd(text, cut) === cut ? cut : cut + 1;
+  const tail = text.slice(start);
+  const firstBreak = tail.indexOf('\n');
+  return firstBreak !== -1 && firstBreak < maxChars / 2
+    ? tail.slice(firstBreak + 1)
+    : tail;
 }
 
 /** The start of every wrapper: the text that tells a stored result's wrapper from a plain result. */
@@ -77,22 +83,44 @@ export function fullChars(text: string): number {
   return Number.parseInt(text.slice(prefix.length), 10);
 }
 
-/** What the model gets instead of a stored MCP result (R-1, R-3); the wording lives in the plan's Notes. */
-export function wrapperText(input: {
-  readonly callId: string;
-  readonly text: string;
-  readonly previewChars: number;
-}): string {
-  const { callId, text } = input;
-  const preview = previewOf(text, input.previewChars);
+/** What the model gets instead of a stored result: its start and end, `previewChars` in all, and how to read the rest. */
+function wrapperText(
+  callId: string,
+  text: string,
+  previewChars: number,
+): string {
+  const head = headOf(text, Math.ceil(previewChars / 2));
+  const tail = tailOf(text, Math.floor(previewChars / 2));
   return [
     `${STORED_RESULT_MARK}${TOO_LARGE}${text.length} characters. The full output is stored under callId "${callId}".`,
-    `Preview (first ${preview.length} characters):`,
-    preview,
+    `Preview (first ${head.length} and last ${tail.length} characters):`,
+    head,
+    `[${text.length - head.length - tail.length} characters left out]`,
+    tail,
     '[end of preview]',
-    `Read the rest with read_tool_result (callId "${callId}", offset = first line, from 1) or search it with search_tool_result (callId, pattern); in run_code: readResult("${callId}").`,
-    'This is an MCP result: for a summary or an analysis, read the whole content in sequential parts; if you did not, say which part you read.',
+    `Read the rest with read_tool_result (callId "${callId}", offset = first line, from 1) or search it with search_tool_result (callId, pattern); if you have run_code, a script reads it with readResult("${callId}").`,
+    'For a summary or an analysis, read the whole content in sequential parts; if you did not, say which part you read.',
   ].join('\n');
+}
+
+/**
+ * A result as the model gets it: its text, or, longer than `storeFromChars`, the wrapper and, in `stored`, the full
+ * result to store under the call's id. `full` holds no secrets: the caller masks them.
+ */
+export function resultForModel(
+  callId: string,
+  full: StoredToolResult,
+  settings: Pick<
+    SettingsValue<'tool_result_settings'>,
+    'storeFromChars' | 'previewChars'
+  >,
+): { readonly text: string; readonly stored?: StoredToolResult } {
+  return full.text.length <= settings.storeFromChars
+    ? { text: full.text }
+    : {
+        text: wrapperText(callId, full.text, settings.previewChars),
+        stored: full,
+      };
 }
 
 /** A tool error cut to `maxChars` with a note of how many characters were cut. */
@@ -271,7 +299,7 @@ export function maskValue(
 
 /**
  * The key `tool_result_settings` of `settings`, parsed by its schema (data-model KD-3). Read anew on every MCP
- * call and every reading, so a change takes effect on the next one without a restart.
+ * call, code run and reading, so a change takes effect on the next one without a restart.
  */
 export async function readToolResultSettings(
   settingsRows: Pick<SettingsRepository, 'read'>,

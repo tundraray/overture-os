@@ -20,6 +20,9 @@ export type ChatMessage = {
  */
 export type ToChat = (text: string) => Promise<void>;
 
+/** Puts a text after the draft in the field of the host's conversation; nothing is sent. */
+export type ToField = (text: string) => void;
+
 /** What the components of one app screen share beyond the renderer: its call client, call log and parsed program. */
 export type AppScreen = {
   /** null — the preview of a program being written, which makes no call. */
@@ -33,6 +36,8 @@ export type AppScreen = {
    * conversation has an id.
    */
   send: ((message: ChatMessage) => Promise<boolean>) | null;
+  /** «Fix in chat» of one's own app: puts a message about the app into the host's field; null — not offered. */
+  fix: { appName: string; toField: ToField } | null;
   /** A message waits on the send card: the button that pressed it is free, and a new press replaces the card. */
   cardWaiting: boolean;
 };

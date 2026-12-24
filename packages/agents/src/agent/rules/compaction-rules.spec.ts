@@ -1,14 +1,24 @@
-import type { HistoryEntry } from '../../session/history-entries';
+import type {
+  HistoryEntry,
+  RequestStart,
+  RequestTool,
+} from '../../session/history-entries';
 import {
   compactionFailureOutcome,
   compactionThreshold,
   historyFacts,
   requestEstimate,
+  summaryRequestOf,
+  type SummaryRequest,
   type StepWork,
   stepWork,
 } from './compaction-rules';
 
 const createdAt = new Date('2026-12-05T10:00:00Z');
+
+function startOf(prompt: string, tools: RequestTool[] = []): RequestStart {
+  return { tools, prompt, sections: [], timeZone: 'UTC', seq: 0 };
+}
 
 function answer(seq: number): HistoryEntry {
   return {
@@ -79,6 +89,18 @@ function trainerNotice(seq: number): HistoryEntry {
     kind: 'notice',
     createdAt,
     content: { text: 'The training round ended.', trainingRound: null },
+  };
+}
+
+function platformMessage(seq: number): HistoryEntry {
+  return {
+    seq,
+    kind: 'platform_message',
+    createdAt,
+    content: {
+      sections: [{ key: 'tasks', text: 'Your task list: empty', gone: false }],
+      timeZone: null,
+    },
   };
 }
 
@@ -169,7 +191,7 @@ describe('the request estimate counts the last call, the new entries and the ans
       requestEstimate({
         lastInputTokens,
         entries,
-        stateMessage: null,
+        start: startOf(''),
         outputRoom,
       }),
     ).toBe(estimate);
@@ -193,7 +215,7 @@ describe('the request estimate counts the last call, the new entries and the ans
     };
     const input = {
       lastInputTokens: null,
-      stateMessage: null,
+      start: startOf(''),
       outputRoom: 1000,
     };
     expect(
@@ -204,17 +226,32 @@ describe('the request estimate counts the last call, the new entries and the ans
     ).toBe(requestEstimate({ ...input, entries: [answer(1)] }));
   });
 
-  // KD-6, DD §Risks «Много потомков или файлов»: the state message is new on every call, so it is counted even with
-  // the provider's count of the last call, which held the previous one.
-  it('the state message the call ends with is counted', () => {
+  // Red if a conversation with long instructions, skills or tools calls the model past the threshold after a compaction,
+  // pays for the start twice once the provider has counted it, or counts a loaded tool besides the result that opened it.
+  it.each<[string, number | null, number]>([
+    [
+      'without a count the text of the start and its ordinary tools are counted',
+      null,
+      200,
+    ],
+    ['a count holds the start already', 5_000, 5_000],
+  ])('%s', (_, lastInputTokens, expected) => {
     expect(
       requestEstimate({
-        lastInputTokens: 5_000,
+        lastInputTokens,
         entries: [answer(1)],
-        stateMessage: 'a'.repeat(800),
+        start: startOf('a'.repeat(790), [
+          { name: 'look', description: 'Look', schema: '{}', loaded: false },
+          {
+            name: 'search',
+            description: 'x'.repeat(400),
+            schema: '{}',
+            loaded: true,
+          },
+        ]),
         outputRoom: 1_000,
       }),
-    ).toBe(5_000 + answerTokens + 200 + 1_000);
+    ).toBe(expected + answerTokens + 1_000);
   });
 });
 
@@ -259,6 +296,13 @@ describe('the step chooses a model call, a compaction or a failure', () => {
       'compaction',
     ],
     [
+      'only an event and a platform message after the summary at the threshold: no room to free',
+      900,
+      false,
+      [compaction(1), compacted(2), platformMessage(3)],
+      'overflow',
+    ],
+    [
       'one token below the threshold: calls the model',
       899,
       false,
@@ -297,6 +341,28 @@ describe('the step chooses a model call, a compaction or a failure', () => {
         ...historyFacts(entries),
       }),
     ).toBe(work);
+  });
+});
+
+// A summary asked by the whole request must not overflow the window itself; a shorter request without need pays again
+// for a history the provider has in its cache.
+describe('the summary is asked by the ordinary request while it fits the window', () => {
+  it.each<[string, number, number | null, boolean, SummaryRequest]>([
+    ['exactly the window with the ask', 940, 1_000, false, 'ordinary'],
+    ['one token over the window', 941, 1_000, false, 'separate'],
+    ['the overflow mark, far below the window', 100, 1_000, true, 'separate'],
+    ['a model without a window', 1_000_000, null, false, 'ordinary'],
+    [
+      'a model without a window, the overflow mark',
+      100,
+      null,
+      true,
+      'separate',
+    ],
+  ])('%s', (_, estimate, window, overflowed, expected) => {
+    expect(
+      summaryRequestOf({ estimate, askTokens: 60, window, overflowed }),
+    ).toBe(expected);
   });
 });
 

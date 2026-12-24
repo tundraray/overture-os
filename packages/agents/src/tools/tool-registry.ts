@@ -5,23 +5,26 @@ import {
   type McpServerRow,
 } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import type { AccessGate, ToolAccess } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
+import { isConnected } from '../mcp/connection-term';
 import {
   type McpTool,
   allowedServerTools,
   isModelVisible,
   isPersonalServer,
+  mcpToolNameParts,
   storedMcpTools,
   usableServer,
 } from '../mcp/mcp-tool';
 import { mcpToolDescription } from '../mcp/tool-shape';
 import type { JsonSchemaObject } from '../model/mastra-turn';
+import type { AgentToolDefinition } from '../session/history-entries';
 import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
 
-/** What every tool of an agent's list has: an `AgentToolDefinition` of the model call. */
+/** What every tool of an agent's list has for the model; `toolDefinitionOf` gives the form it is sent in. */
 interface OfferedTool {
   /** The name the model sees. */
   readonly name: string;
@@ -35,7 +38,7 @@ export type McpSessionTool = OfferedTool & {
   readonly mcp: McpTool;
   /**
    * The administrator's note on the tool's server, read from the same row as the tool (mcp-source-notes KD-2): the
-   * `load_tools` catalogue puts it above the server's tools; empty when there is none.
+   * section of the server's tools puts it above them; empty when there is none.
    */
   readonly serverNote: string;
 };
@@ -60,6 +63,11 @@ export function isMcp(tool: SessionTool): tool is McpSessionTool {
   return 'mcp' in tool;
 }
 
+/** A tool the model is told of only by its line in a list of tools to load, until a `load_tools` call opens it. */
+export function isDeferred(tool: SessionTool): boolean {
+  return isMcp(tool) || tool.tool.deferred === true;
+}
+
 /** The tool and the server of a call as the history and the confirmation request hold them. */
 export interface ToolTarget {
   readonly tool: string;
@@ -81,14 +89,25 @@ export function callTargetOf(
   return tool === undefined ? { tool: name, server: null } : callTarget(tool);
 }
 
+/** The target a script's requested name spells; a name that is not an MCP tool's stays as written, with no server. */
+export function targetOfName(name: string): ToolTarget {
+  return mcpToolNameParts(name) ?? { tool: name, server: null };
+}
+
 /**
  * The arguments of a call as the log may hold them, which reaches Sentry: all of an MCP call and of a tool without
- * `loggedArgs`, else what its `loggedArgs` keeps; a non-object is not logged then.
+ * `loggedArgs`, else what its `loggedArgs` keeps. Arguments that do not fit the tool's schema are not what
+ * `loggedArgs` reads, so only their keys are logged.
  */
 export function loggedArgs(tool: SessionTool, args: unknown): unknown {
   if (isMcp(tool) || tool.tool.loggedArgs === undefined) return args;
+  const parsed = tool.inputSchema.safeParse(args);
+  return parsed.success ? tool.tool.loggedArgs(parsed.data) : argKeys(args);
+}
+
+function argKeys(args: unknown): { readonly keys: string[] } | null {
   return typeof args === 'object' && args !== null
-    ? tool.tool.loggedArgs(args)
+    ? { keys: Object.keys(args) }
     : null;
 }
 
@@ -101,10 +120,7 @@ export function loggedArgsOf(
   call: { readonly name: string; readonly args: unknown },
 ): unknown {
   const tool = tools.find((candidate) => candidate.name === call.name);
-  if (tool !== undefined) return loggedArgs(tool, call.args);
-  return typeof call.args === 'object' && call.args !== null
-    ? { keys: Object.keys(call.args) }
-    : null;
+  return tool === undefined ? argKeys(call.args) : loggedArgs(tool, call.args);
 }
 
 /** The tool as the declaring agent sees it, in its group: by its `describe`, or its own description and schema. */
@@ -120,6 +136,24 @@ export function sessionToolOf(
     description,
     inputSchema: argsSchema ?? tool.argsSchema,
     tool,
+  };
+}
+
+/**
+ * The tool as the model is told of it: in the start of a request and in the result that opened it. The schema only
+ * tells the model the arguments: a call is checked by the tool's own `inputSchema`.
+ */
+export function toolDefinitionOf(tool: SessionTool): AgentToolDefinition {
+  const schema = isMcp(tool)
+    ? tool.inputSchema
+    : z.toJSONSchema(tool.inputSchema, {
+        io: 'input',
+        unrepresentable: 'any',
+      });
+  return {
+    name: tool.name,
+    description: tool.description,
+    schema: JSON.stringify(schema),
   };
 }
 
@@ -146,7 +180,7 @@ export function declaredTools(
   );
 }
 
-/** A server the owner may connect from the turn (personal-token KD-2, DC-1): what `connect_server` describes. */
+/** A server the owner may connect from the turn: a line of the list the model is told of. */
 export interface ConnectableServer {
   readonly server: string;
   readonly url: string;
@@ -161,8 +195,8 @@ export interface ExternalTools {
 }
 
 /**
- * The servers the owner may connect (DC-1): among the given enabled ones, those in a personal mode without his
- * account where the gate allows him at least one tool the admin left on; none for a disabled owner.
+ * The servers the owner may connect: among the given enabled ones, those in a personal mode he has no
+ * live connection to where the gate allows him at least one tool the admin left on; none for a disabled owner.
  */
 export function connectableServers(
   rows: readonly McpServerRow[],
@@ -247,16 +281,15 @@ export class ToolRegistry {
 
   /**
    * The one entry of the registry: the external tools of an agent's turn, for the owner of its task and what its
-   * agent declares (tool-declaration.md; design-mcp-connect.md DC-1; design-runtime.md KD-4, KD-6).
+   * agent declares (tool-declaration.md).
    *
    * - The registered tools the declaration selects (`declaredTools`): those it names, the `rootOnly` ones for a
    *   root. A tool with `describe` reads as it says for this declaration.
    * - The MCP tools of the declared servers (`*` — all) that are enabled in the registry, not switched off by the
-   *   admin (access-levels KD-2), whose server–tool pair the gate allows the owner (one `AccessGate.tools` per
+   *   admin, whose server–tool pair the gate allows the owner (one `AccessGate.tools` per
    *   set; a disabled owner gets no MCP tool, and his model call fails the step) and, for an `oauth` or `token`
-   *   server, that the owner has an account on; a tool the listing shows only to its widget is never among them
-   *   (chat-forms AC-05.6).
-   * - From the same two reads, the declared servers he may still connect (`connectableServers`, personal-token KD-2).
+   *   server, that the owner is connected to; a tool the listing shows only to its widget is never among them.
+   * - From the same two reads, the declared servers he may still connect (`connectableServers`).
    */
   async toolsFor(
     ownerId: string,
@@ -288,7 +321,7 @@ export class ToolRegistry {
 
   /**
    * The MCP tools of the enabled servers among the declared ones, before the owner's access filter and
-   * without accounts: the set a `run_code` run checks its calls against, so a server the owner may not use
+   * without accounts: the set every call of a script is checked against, so a server the owner may not use
    * is `no_access`, not `tool_not_in_definition` (code-execution DC-6; ADR-0011).
    */
   async declaredMcpTools(
@@ -308,16 +341,16 @@ export class ToolRegistry {
     );
   }
 
-  /** The servers the owner has an account on; read only when a personal server is among the rows. */
+  /** The servers the owner is connected to, an ended connection left out; read only when a personal server is among the rows. */
   private async connectedServers(
     rows: readonly McpServerRow[],
     ownerId: string,
   ): Promise<Set<string>> {
     if (!rows.some(isPersonalServer)) return new Set();
     return new Set(
-      (await this.mcpAccountRows.listOwned(ownerId)).map(
-        (account) => account.server,
-      ),
+      (await this.mcpAccountRows.listOwned(ownerId))
+        .filter(isConnected)
+        .map((account) => account.server),
     );
   }
 }

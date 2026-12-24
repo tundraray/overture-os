@@ -989,7 +989,7 @@ export function ledgerRowsOf(
     .orderBy(asc(runtimeModelCalls.calledAt));
 }
 
-/** The audit rows of the tool calls one `run_code` run's script made, by attempt and number. */
+/** The audit rows of the tool calls one `run_code` run's script made, by number. */
 export function codeCallRowsOf(
   db: Database,
   agentId: string,
@@ -1004,7 +1004,7 @@ export function codeCallRowsOf(
         eq(codeCalls.runCallId, runCallId),
       ),
     )
-    .orderBy(asc(codeCalls.attempt), asc(codeCalls.seq));
+    .orderBy(asc(codeCalls.seq));
 }
 
 /** Every log record of one `run_code` run (its `runId` is the run's `callId`), in order. */

@@ -171,11 +171,14 @@ function viewDataOf(
     : entry.dataOf(call, feedKind);
 }
 
+/** The record of a tool; the model may call any name, so one every object has (`constructor`) finds none. */
 const recordOf = (
   tools: FeedWidgets['tools'],
   toolName: string,
 ): AnyToolEntry | undefined =>
-  (tools as Partial<Record<string, AnyToolEntry>>)[toolName];
+  Object.hasOwn(tools, toolName)
+    ? (tools as Partial<Record<string, AnyToolEntry>>)[toolName]
+    : undefined;
 
 /**
  * Whether a call stands on its own place in the answer and breaks the chain of thought: a card or an answer its record

@@ -43,8 +43,8 @@ const groupOf = (readOnly: boolean): ToolGroup =>
 const titleOf = (tool: McpToolView): string => tool.title ?? tool.name;
 
 /**
- * The class a tool has without the admin's correction: «changes» while it is new, else the server's mark, without
- * a mark «changes» (AC-36.4).
+ * The class a tool has without the admin's correction: «changes» while it is not reviewed, else the server's mark,
+ * without a mark «changes».
  */
 const serverClass = (tool: McpToolView): boolean =>
   !tool.isNew && tool.serverReadOnly === true;
@@ -73,17 +73,17 @@ type ServerToolsTabProps = {
   /** A change of one tool; a server that is gone reads the server again (the page's `rereadOnNotFound`). */
   change: <T>(request: () => Promise<T>) => Promise<T>;
   /**
-   * A tool's class or switch was saved, or the new tools were marked reviewed: the page reads the server again, and
-   * what the levels of "Access" give follows it.
+   * A tool's class or switch was saved, or the tools were marked reviewed: the page reads the server again, and what
+   * the levels of "Access" give follows it.
    */
   onToolSaved: () => void;
 };
 
 /**
- * UXRD ST-01: access-level-editor, variant for tool settings — the tools in the groups "Change" and "Read"
- * by the class they had when the tab opened; "Available" and the class save each at once (UXRD KD-11), a move to
- * "Reads" only after MC-36's confirmation (AC-36.5). New tools count as changing until "Mark as reviewed",
- * after which every tool stands in the group of its class again.
+ * access-level-editor, variant for tool settings — the tools in the groups "Change" and "Read" by the class they
+ * had when the tab opened; "Available" and the class save each at once, a move to "Reads" only after a confirmation.
+ * Tools not reviewed (added by a refresh, or turned to reading by the server) count as changing until "Mark as
+ * reviewed", after which every tool stands in the group of its class again.
  */
 export function ServerToolsTab({
   server,
@@ -266,7 +266,7 @@ export function ServerToolsTab({
                 key={group}
                 server={server.name}
                 group={group}
-                // A closed group with matches opens by itself while the search or "Show new" holds.
+                // A closed group with matches opens by itself while the search or "Show not reviewed" holds.
                 open={openGroups[group] || filtering}
                 onOpenChange={(open) =>
                   setOpenGroups((current) => ({ ...current, [group]: open }))
@@ -371,7 +371,7 @@ type ToolSettingsRowProps = {
 type Pending = { enabled?: boolean; readOnly?: boolean };
 
 /**
- * Part 8, variant for tool settings: the title, the technical name, "new", the description with "More", and
+ * Variant for tool settings: the title, the technical name, "not reviewed", the description with "More", and
  * "Available" and the class, each saved at once. A refusal puts the control back and names the reason under the row.
  */
 function ToolSettingsRow({
@@ -445,10 +445,14 @@ function ToolSettingsRow({
     void saveInPlace(body, { readOnly: next });
   };
 
-  /** `readOnly: null` when the class asked for is the server's own: the correction goes, not a copy of the mark. */
+  /**
+   * `readOnly: null` when the class asked for is the server's own: the correction goes, not a copy of the mark.
+   * A tool not reviewed takes the class as asked, so it holds after the review.
+   */
   const toClass = (next: boolean): void => {
     if (next === readOnly) return;
-    sendClass({ readOnly: next === serverClass(tool) ? null : next }, next);
+    const asServer = !tool.isNew && next === serverClass(tool);
+    sendClass({ readOnly: asServer ? null : next }, next);
   };
 
   const saving = pending !== null;
@@ -538,28 +542,46 @@ function ToolSettingsRow({
               ))}
             </SelectContent>
           </Select>
-          {tool.isNew && !tool.overridden && (
-            <span className={cn(CAPTION, 'text-muted-foreground')}>
-              {t('newClass')}
-            </span>
-          )}
-          {tool.overridden && (
-            <span className="flex items-center gap-2">
-              <StateBadge variant="source">{t('overridden')}</StateBadge>
+          {(tool.isNew || tool.overridden) && (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {tool.overridden ? (
+                <StateBadge variant="source">{t('overridden')}</StateBadge>
+              ) : (
+                <span className={cn(CAPTION, 'text-muted-foreground')}>
+                  {t('newClass')}
+                </span>
+              )}
               <span className={cn(CAPTION, 'text-muted-foreground')}>
                 {t(`serverMark.${serverMark}`)}
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('revertName', { title })}
-                title={t('revert')}
-                disabled={saving}
-                onClick={() => sendClass({ readOnly: null }, serverClass(tool))}
-              >
-                <Undo2 aria-hidden className="size-3.5" />
-              </Button>
+              {tool.overridden ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('revertName', { title })}
+                  title={t('revert')}
+                  disabled={saving}
+                  onClick={() =>
+                    sendClass({ readOnly: null }, serverClass(tool))
+                  }
+                >
+                  <Undo2 aria-hidden className="size-3.5" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('keepChangesName', { title })}
+                  disabled={saving}
+                  onClick={() =>
+                    void saveInPlace({ readOnly: false }, { readOnly: false })
+                  }
+                >
+                  {t('keepChanges')}
+                </Button>
+              )}
             </span>
           )}
         </div>

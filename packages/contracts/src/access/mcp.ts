@@ -75,10 +75,10 @@ export type McpServerStatus = z.infer<typeof McpServerStatusSchema>;
 
 /**
  * A tool of the registry list (access-levels, LevelTool and McpToolView): `readOnly` is the effective class —
- * the admin's correction, else «changes» while the tool is new, else the server's mark, without a mark «changes»;
+ * the admin's correction, else «changes» while `isNew`, else the server's mark, without a mark «changes»;
  * `serverReadOnly` is the server's mark, `null` when it gave none; `overridden` — the admin corrected the class;
- * `isNew` — a refresh added it and the admin has not marked the server's new tools reviewed since. A tool that is
- * new and not overridden is «changes» because it is new.
+ * `isNew` — not reviewed: a refresh added it or found its server mark turned to «reads», and the admin has not
+ * pressed "Mark as reviewed" since. Such a tool, when not overridden, is «changes» whatever the server's mark.
  */
 export const McpToolViewSchema = z.object({
   name: z.string(),
@@ -235,20 +235,46 @@ export type RefreshMcpToolsResponse = z.infer<
 
 // ---------- User: connections ----------
 
-export const McpConnectionStatusSchema = z.enum(['connected', 'needs_auth']);
-
 /** The modes in which each user connects his own account: the web shows a sign-in or a token field. */
 export const McpPersonalModeSchema = McpServerModeSchema.exclude(['shared']);
 export type McpPersonalMode = z.infer<typeof McpPersonalModeSchema>;
 
-/** Row of GET /api/mcp/connections (by server name). */
-export const McpConnectionSchema = z.object({
+const connectionFields = {
   server: McpServerNameSchema,
   url: McpServerUrlSchema,
   mode: McpPersonalModeSchema,
-  status: McpConnectionStatusSchema,
-});
+};
+
+/**
+ * Row of GET /api/mcp/connections (by server name). `expiresAt` — the known end of the connection, `null` when it
+ * renews itself or its end is unknown. `schedules` — names of the user's active schedules that may use the server, the
+ * nearest term first; empty for a connected server until the moment of its warning has passed.
+ */
+export const McpConnectionSchema = z.discriminatedUnion('status', [
+  z.object({ ...connectionFields, status: z.literal('needs_auth') }),
+  z.object({
+    ...connectionFields,
+    status: z.literal('connected'),
+    expiresAt: z.iso.datetime().nullable(),
+    schedules: z.array(z.string()),
+  }),
+  z.object({
+    ...connectionFields,
+    status: z.literal('ended'),
+    endedAt: z.iso.datetime(),
+    schedules: z.array(z.string()),
+  }),
+]);
 export type McpConnection = z.infer<typeof McpConnectionSchema>;
+
+/** The address of "My access" in the web. */
+export const ACCOUNT_PATH = '/account';
+/** The anchor of the section "Connections" on "My access". */
+export const CONNECTIONS_SECTION_ID = 'connections';
+
+/** The only way the address of a server's row in the user's connections is built. */
+export const connectionPath = (server: string): string =>
+  `${ACCOUNT_PATH}?server=${encodeURIComponent(server)}#${CONNECTIONS_SECTION_ID}`;
 
 /** Body of PUT /api/mcp/connections/:server/token: the user's own token, stored unchecked (personal-token KD-1). */
 export const SaveMcpTokenBodySchema = z.strictObject({

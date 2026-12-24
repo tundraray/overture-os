@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ClockIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { ScheduleView } from '@overture-os/contracts';
+import { schedulePath, type ScheduleView } from '@overture-os/contracts';
 import {
   DataTable,
   resourceTableState,
   type DataTableColumn,
+  type DataTableResult,
   type DataTableRow,
 } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
@@ -16,22 +17,40 @@ import { Button } from '@/components/ui/button';
 import type { SchedulesTranslator } from '@/i18n/catalog';
 import type { Formatter } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
-import { schedulePath, threadPath } from '@/lib/shell-route';
-import { nextRunLine, ruleLine, useScheduleList } from './schedule-parts';
+import { useAnnounceRefusals } from '@/lib/shell/use-announce-refusals';
+import { threadPath } from '@/lib/shell-route';
+import {
+  nextRunLine,
+  ruleLine,
+  scheduleRefusalText,
+  useScheduleList,
+} from './schedule-parts';
 import { ScheduleDialog } from './schedule-dialog';
 import { PageContainer } from '@/components/page-container';
 
 /**
- * SH-04 "Schedules" (chat-scheduling SP-01, SP-03): the user's schedules in the server's order — active by the
- * next run, then paused, then completed. A row is the name and one line, the same at every width; it opens the
- * schedule's conversation, and "Details" its page. Read on open, on every live change and shortly after the
- * nearest next term, so a new trigger or a pause the pass made shows while the page is open.
+ * The page "Schedules": the user's schedules in the server's order — active by the next run, then paused, then
+ * completed. A row is the name and one line, the same at every width; it opens the schedule's conversation, and
+ * "Details" its page. While the last trigger was refused, its reason stands under the row; one that appears or
+ * changes on the open page is announced.
  */
 export function SchedulesScreen() {
   const t = useTranslations('schedules');
   const format = useFormatter();
   const router = useRouter();
   const list = useScheduleList();
+  const tAnnounce = useTranslations('announce');
+  useAnnounceRefusals(
+    list.data?.schedules.map(({ id, name, lastRun }) => ({
+      id,
+      name,
+      refusal: lastRun?.refusal ?? null,
+    })),
+    ({ name }, refusal) => ({
+      key: 'announce.scheduleRefused',
+      values: { name, reason: scheduleRefusalText(t, refusal) },
+    }),
+  );
   const [creating, setCreating] = useState(false);
 
   // UXRD, focus order: after the move to the page, and after a schedule was deleted, focus lands on its h1.
@@ -39,12 +58,28 @@ export function SchedulesScreen() {
     focusShellTarget('page-title');
   }, []);
 
+  /** The line under a schedule whose last trigger was refused; a screen reader hears the schedule's name in it. */
+  const refusalLine = ({
+    name,
+    lastRun,
+  }: ScheduleView): DataTableResult | undefined => {
+    const refusal = lastRun?.refusal ?? null;
+    if (refusal === null) return undefined;
+    const reason = scheduleRefusalText(t, refusal);
+    return {
+      state: 'standing_failure',
+      text: t('notSent', { reason }),
+      announcement: tAnnounce('scheduleRefused', { name, reason }),
+    };
+  };
+
   const columns: readonly DataTableColumn[] = [
     { header: t('list.columns.schedule') },
   ];
   const state = resourceTableState(list, t('list.loadFailed'), (data) => ({
     rows: data.schedules.map((schedule) => ({
       ...rowOf(schedule, t, format),
+      result: refusalLine(schedule),
       actions: [
         {
           label: t('list.details'),

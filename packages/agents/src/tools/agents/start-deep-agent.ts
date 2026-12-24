@@ -16,6 +16,7 @@ import type {
 import type { History } from '../../session/history';
 import type { Sessions } from '../../session/sessions';
 import { FILE_NOT_FOUND } from '../../files/agent-files';
+import { unescapeData } from '../../model/provider-messages';
 import type { ConversationFiles } from '../../files/conversation-files';
 import { briefJson, DeepAgentBriefSchema } from '../../start/brief';
 import type { InCommitAgentTool } from '../tool';
@@ -25,7 +26,7 @@ import { startChild, startLogFields } from './start-child';
 /** Arguments of `start_deep_agent`: the name of the deep agent and the brief. */
 const StartDeepAgentArgsSchema = DeepAgentBriefSchema.extend({
   deepAgent: RecordNameSchema.describe(
-    'The name of the deep agent to start, as the list below gives it',
+    'The name of the deep agent to start, as the list of deep agents you may start gives it',
   ),
   files: CHILD_FILES_ARG,
 });
@@ -66,26 +67,13 @@ type DeepAgentRefusalReason = StartRefusal['reason'] | 'not_allowed';
 const AGENT_NAME_TEXT =
   'This name is an agent, not a deep agent: start it with start_agent.';
 
-/** The tool's own text; `describeStartDeepAgent` appends the deep agents the chat offers. */
 const DESCRIPTION = [
   'Start a deep agent on a brief. The call shows the user the brief to confirm, edit or reject;',
   'the deep agent starts only after the user confirms it, and the result names its run id.',
+  'The platform lists the deep agents you may start, by name, when there are any.',
+  "A name not listed there still starts the deep agent of that name the user can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary deep agent under that name, on the brief.",
+  CHOSEN_RULE,
 ].join('\n');
-
-/** The description of `start_deep_agent` with the chat's listing: the tool's own text, then the deep agents the chat offers. */
-function describeStartDeepAgent(deepAgents: readonly string[]): string {
-  const lines =
-    deepAgents.length === 0
-      ? ['(none)']
-      : deepAgents.map((line) => `- ${line}`);
-  return [
-    DESCRIPTION,
-    'Deep agents you may start, by name:',
-    ...lines,
-    "A name not listed here still starts the deep agent of that name the user can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary deep agent under that name, on the brief.",
-    CHOSEN_RULE,
-  ].join('\n');
-}
 
 /**
  * `start_deep_agent` (deep-agents KD-2; data-model design-agents.md, KD-5): a built-in tool of the root.
@@ -108,11 +96,6 @@ export function createStartDeepAgentTool(
     argsSchema: StartDeepAgentArgsSchema,
     mode: 'in_commit',
     rootOnly: true,
-    // A declaration without the deep-agent lines (`deepAgents` null) keeps the tool's own text.
-    describe: ({ deepAgents }) => ({
-      description:
-        deepAgents === null ? DESCRIPTION : describeStartDeepAgent(deepAgents),
-    }),
     // The brief stays out of the log; the files by id only.
     loggedArgs: ({ deepAgent, files }) => ({ deepAgent, files: files ?? [] }),
     confirmation: {
@@ -120,7 +103,8 @@ export function createStartDeepAgentTool(
       editableArgs: true,
       content(args): StartDeepAgentArgs {
         return {
-          deepAgent: args.deepAgent,
+          // The model copies the name out of a data envelope, where it stands escaped.
+          deepAgent: unescapeData(args.deepAgent),
           question: args.question,
           boundaries: args.boundaries,
           result: args.result,

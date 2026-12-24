@@ -268,7 +268,7 @@ export class LibraryRecords {
   ): Promise<PluginParts> {
     // One after another, as `viewerOf`: a lead's action reads inside its transaction.
     const rows = await this.repository.findPluginRecords(pluginId);
-    const versions = await this.repository.pluginVersions(pluginId);
+    const versions = await this.repository.recordVersions(pluginId);
     const releaseVersions = await this.repository.findVersions(
       release.records.map((pair) => pair.versionId),
     );
@@ -411,7 +411,7 @@ export class LibraryRecords {
   /**
    * A plugin or a record of one, found by the panel condition, for an action of the one who leads it (plugins
    * KD-7, KD-8). A holder who does not lead it — 403 RECORD_READ_ONLY, anyone else — 404; `undefined` — the id is
-   * no plugin's, the personal routes decide.
+   * no plugin's.
    */
   async ledOne(
     actor: LibraryActor,
@@ -434,11 +434,18 @@ export class LibraryRecords {
     throw refusal;
   }
 
-  /** The viewer's own personal record; another one he sees — 403 RECORD_READ_ONLY, one he does not — 404. */
-  async personalOr403(
+  /**
+   * A record the actor may change: a plugin or a record of one he leads, or his own personal record. Another one
+   * he sees — 403 RECORD_READ_ONLY, one he does not — 404.
+   */
+  async changeableOr403(
+    actor: LibraryActor,
     viewer: LibraryViewer,
     id: string,
+    operation: string,
   ): Promise<LibraryRecord> {
+    const led = await this.ledOne(actor, viewer, id, operation);
+    if (led !== undefined) return led;
     const record = await this.visibleOr404(viewer, id);
     if (!isPersonalOf(record, viewer.id)) throw readOnly();
     return record;

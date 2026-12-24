@@ -1,5 +1,4 @@
 import {
-  AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -12,28 +11,22 @@ import {
   type CallRuleFacts,
   callRule,
   type CallRuling,
-  type OfferFacts,
   planRefusal,
-  toolOffer,
-  type ToolOffer,
   type PastCall,
   type RepeatCall,
   type RepeatDecision,
   repeatOf,
 } from './call-rule';
-import type { Attendance } from '../../tools/tool';
 
 // chat-scheduling design-server.md KD-3, «How the call rule works» (FR-03). Catches: a `read` run that sends a
 // changing call; a `full` run that sends a card that is not a changing kind; a brief refused in a run; a
 // conversation's grant matched by its server alone or lost in an ordinary turn.
-const ROOT = 'root-1';
 const SCHEDULE = 'schedule-1';
 const CREATE_ISSUE = { server: 'tracker', tool: 'create_issue' };
 const DELETE_ISSUE = { server: 'tracker', tool: 'delete_issue' };
 
 function facts(overrides: Partial<CallRuleFacts>): CallRuleFacts {
   return {
-    rootId: ROOT,
     pair: CREATE_ISSUE,
     cardKind: AGENTS_TOOL_CONFIRMATION,
     scheduleId: null,
@@ -58,10 +51,7 @@ describe('the call rule of a call that needs a card', () => {
     [
       'a human turn sends a pair granted in the conversation under its grant',
       facts({ conversationPairs: [CREATE_ISSUE] }),
-      {
-        kind: 'send',
-        grant: { kind: 'conversation', rootId: ROOT, pair: CREATE_ISSUE },
-      },
+      { kind: 'send', grant: { kind: 'conversation' } },
     ],
     [
       'a human turn shows the card for another tool of a granted server',
@@ -148,243 +138,53 @@ describe('the call rule of a call that needs a card', () => {
   });
 });
 
-// Who answers the step's cards: the user's own turn, a schedule's run at each level, and nobody (a training tree).
-const USER: Attendance = { kind: 'user' };
-const READ_RUN: Attendance = {
-  kind: 'schedule',
-  scheduleId: SCHEDULE,
-  access: 'read',
-};
-const FULL_RUN: Attendance = {
-  kind: 'schedule',
-  scheduleId: SCHEDULE,
-  access: 'full',
-};
-const NOBODY: Attendance = { kind: 'nobody' };
-
-// The owner's rule: a tool that cannot be called now is not shown to the model. Catches: a tool offered in a run
-// that refuses every call of it (the model spends a step on a refusal), `ask_user` offered where nobody answers,
-// and the opposite — a tool hidden though its calls run (a `full` run's changing tools, a brief, a reading tool,
-// anything in the user's own turn, a changing MCP tool of a training tree, which ends `recorded`).
-function offer(overrides: Partial<OfferFacts>): OfferFacts {
-  return {
-    cardKind: null,
-    cardByArgs: false,
-    attendedOnly: false,
+// Red if a changing call runs before the order of steps is approved, a reading call is refused in plan mode, a call is
+// refused once it is over, or `propose_steps` opens a card outside it.
+describe('the call rule of plan mode', () => {
+  type Facts = Parameters<typeof planRefusal>[0];
+  /** The call of a tool that changes something without a card, as `start_agent` does, in plan mode. */
+  const CHANGING: Facts = {
     readOnly: false,
     proposesSteps: false,
-    startsTrainer: false,
-    awaitsTrainer: false,
-    planMode: false,
-    attendance: USER,
-    ...overrides,
+    cardByArgs: false,
+    needsCard: false,
+    planMode: true,
   };
-}
+  const RUN_CODE = { ...CHANGING, cardByArgs: true };
+  const PROPOSE_STEPS = { ...CHANGING, proposesSteps: true, needsCard: true };
 
-const offered: ToolOffer = { kind: 'offered' };
-const hiddenUnattended: ToolOffer = { kind: 'hidden', reason: 'unattended' };
-const nobodyToAnswer: ToolOffer = {
-  kind: 'hidden',
-  reason: 'nobody_to_answer',
-};
-
-// The tools as `offerFactsOf` reads them.
-const CHANGING_MCP = { cardKind: AGENTS_TOOL_CONFIRMATION };
-const WRITE_SCRIPT = CHANGING_MCP;
-const RECORD_WRITE = { cardKind: LIBRARY_RECORD_CONFIRMATION };
-const SET_INSTRUCTIONS = { cardKind: IDENTITY_INSTRUCTIONS_CONFIRMATION };
-const ASK_USER = { cardKind: AGENTS_QUESTION_CONFIRMATION, readOnly: true };
-const CONNECT_SERVER = {
-  cardKind: AGENTS_CONNECT_CONFIRMATION,
-  readOnly: true,
-};
-const START_DEEP_AGENT = { cardKind: AGENTS_BRIEF_CONFIRMATION };
-const RUN_CODE = { cardKind: AGENTS_TOOL_CONFIRMATION, cardByArgs: true };
-const MANAGE_SCHEDULE = { attendedOnly: true };
-const READING = { readOnly: true };
-const START_AGENT = {};
-const PROPOSE_STEPS = {
-  cardKind: AGENTS_ACTION_PLAN_CONFIRMATION,
-  proposesSteps: true,
-};
-const planNotApproved: ToolOffer = {
-  kind: 'hidden',
-  reason: 'plan_not_approved',
-};
-
-describe('the offer of a tool to the model', () => {
-  it.each<[string, OfferFacts, ToolOffer]>([
+  it.each<[string, Facts, string | null]>([
     [
-      'a read run hides a changing MCP tool and a write script',
-      offer({ ...CHANGING_MCP, attendance: READ_RUN }),
-      hiddenUnattended,
+      'refuses a changing call with a card',
+      { ...CHANGING, needsCard: true },
+      'plan_not_approved',
     ],
-    [
-      'a read run hides a library write',
-      offer({ ...RECORD_WRITE, attendance: READ_RUN }),
-      hiddenUnattended,
-    ],
-    [
-      'a read run offers run_code without its write class',
-      offer({ ...RUN_CODE, attendance: READ_RUN }),
-      { kind: 'without_card' },
-    ],
-    [
-      'a full run offers a changing MCP tool and a write script',
-      offer({ ...WRITE_SCRIPT, attendance: FULL_RUN }),
-      offered,
-    ],
-    [
-      'a full run offers a library write',
-      offer({ ...RECORD_WRITE, attendance: FULL_RUN }),
-      offered,
-    ],
-    [
-      'a full run offers run_code whole',
-      offer({ ...RUN_CODE, attendance: FULL_RUN }),
-      offered,
-    ],
-    [
-      'a full run hides a card that is not a changing kind',
-      offer({ ...SET_INSTRUCTIONS, attendance: FULL_RUN }),
-      hiddenUnattended,
-    ],
-    [
-      'a full run hides a tool of the user’s own turn',
-      offer({ ...MANAGE_SCHEDULE, attendance: FULL_RUN }),
-      hiddenUnattended,
-    ],
-    [
-      'a full run hides a question',
-      offer({ ...ASK_USER, attendance: FULL_RUN }),
-      nobodyToAnswer,
-    ],
-    [
-      'a read run offers a brief',
-      offer({ ...START_DEEP_AGENT, attendance: READ_RUN }),
-      offered,
-    ],
-    [
-      'a read run offers a tool without a card',
-      offer({ attendance: READ_RUN }),
-      offered,
-    ],
-    [
-      'a training tree hides a question',
-      offer({ ...ASK_USER, attendance: NOBODY }),
-      nobodyToAnswer,
-    ],
-    // personal-token KD-3: only the user connects a server himself.
-    [
-      'a read run hides a connection card',
-      offer({ ...CONNECT_SERVER, attendance: READ_RUN }),
-      nobodyToAnswer,
-    ],
-    [
-      'a training tree hides a connection card',
-      offer({ ...CONNECT_SERVER, attendance: NOBODY }),
-      nobodyToAnswer,
-    ],
-    ['a human turn offers a connection card', offer(CONNECT_SERVER), offered],
-    [
-      'a training tree offers a changing MCP tool',
-      offer({ ...CHANGING_MCP, attendance: NOBODY }),
-      offered,
-    ],
-    // turn-context KD-4, AC-03.1, Invariant 1: plan mode shows only reading tools, run_code without its card and
-    // propose_steps; propose_steps is hidden outside it, an approved order of steps shows everything again.
-    [
-      'plan mode offers a reading tool',
-      offer({ ...READING, planMode: true }),
-      offered,
-    ],
-    [
-      'plan mode offers ask_user',
-      offer({ ...ASK_USER, planMode: true }),
-      offered,
-    ],
-    [
-      'plan mode hides a changing MCP tool',
-      offer({ ...CHANGING_MCP, planMode: true }),
-      planNotApproved,
-    ],
-    [
-      'plan mode hides a changing tool without a card',
-      offer({ ...START_AGENT, planMode: true }),
-      planNotApproved,
-    ],
-    [
-      'plan mode offers run_code without its write class',
-      offer({ ...RUN_CODE, planMode: true }),
-      { kind: 'without_card' },
-    ],
-    [
-      'plan mode offers propose_steps',
-      offer({ ...PROPOSE_STEPS, planMode: true }),
-      offered,
-    ],
-    [
-      'outside plan mode, approved included, propose_steps is hidden',
-      offer(PROPOSE_STEPS),
-      { kind: 'hidden', reason: 'not_in_plan_mode' },
-    ],
-    ...[CHANGING_MCP, ASK_USER].map((tool): [string, OfferFacts, ToolOffer] => [
-      `the user’s own turn offers ${JSON.stringify(tool)}`,
-      offer(tool),
-      offered,
-    ]),
-  ])('%s', (_, given, expected) => {
-    expect(toolOffer(given)).toEqual(expected);
-  });
-});
-
-// turn-context KD-4, FR-03, AC-03.1, AC-03.3, Invariant 1. Catches: a changing call run before the order of steps
-// is approved — also of a tool the model was not offered but named; a reading call, run_code's read class or
-// propose_steps refused in plan mode; a call refused once plan mode is over.
-describe('the call rule of plan mode', () => {
-  const refusedNotApproved = expect.objectContaining({
-    reason: 'plan_not_approved',
-  }) as ReturnType<typeof planRefusal>;
-  it.each<
-    [string, Parameters<typeof planRefusal>[0], ReturnType<typeof planRefusal>]
-  >([
-    [
-      'refuses a changing MCP call',
-      { ...offer({ ...CHANGING_MCP, planMode: true }), needsCard: true },
-      refusedNotApproved,
-    ],
-    [
-      'refuses a hidden changing tool the model named anyway',
-      { ...offer({ ...START_AGENT, planMode: true }), needsCard: false },
-      refusedNotApproved,
-    ],
+    ['refuses a changing call without a card', CHANGING, 'plan_not_approved'],
     [
       'refuses the write class of run_code',
-      { ...offer({ ...RUN_CODE, planMode: true }), needsCard: true },
-      refusedNotApproved,
+      { ...RUN_CODE, needsCard: true },
+      'plan_not_approved',
     ],
+    ['runs the read class of run_code', RUN_CODE, null],
+    ['runs a reading call', { ...CHANGING, readOnly: true }, null],
     [
-      'runs the read class of run_code',
-      { ...offer({ ...RUN_CODE, planMode: true }), needsCard: false },
+      'runs a question to the user',
+      { ...CHANGING, readOnly: true, needsCard: true },
       null,
     ],
+    ['runs propose_steps on its card', PROPOSE_STEPS, null],
     [
-      'runs a reading call',
-      { ...offer({ ...READING, planMode: true }), needsCard: false },
-      null,
+      'refuses propose_steps outside plan mode',
+      { ...PROPOSE_STEPS, planMode: false },
+      'not_allowed',
     ],
     [
-      'runs propose_steps on its card',
-      { ...offer({ ...PROPOSE_STEPS, planMode: true }), needsCard: true },
+      'runs a changing call outside plan mode',
+      { ...CHANGING, needsCard: true, planMode: false },
       null,
     ],
-    [
-      'runs a changing call after the approval and in a subagent step',
-      { ...offer(CHANGING_MCP), needsCard: true },
-      null,
-    ],
-  ])('%s', (_, given, expected) => {
-    expect(planRefusal(given)).toEqual(expected);
+  ])('%s', (_, given, reason) => {
+    expect(planRefusal(given)?.reason ?? null).toBe(reason);
   });
 });
 

@@ -3,9 +3,11 @@ import { z } from 'zod';
 import {
   AGENTS_TOOL_CONFIRMATION,
   AgentStatusSchema,
+  GrantedToolSchema,
   type HistoryEntryKind,
   type HistoryEvent,
   HistoryEventSchema,
+  RunInterruptionSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
   ToolRefusalReasonSchema,
@@ -31,6 +33,7 @@ import {
   ThreadSummarySchema,
 } from './threads';
 import { FileSummarySchema } from './files';
+import { NoticeSchema, SendRefusalSchema } from './notices';
 import {
   ConversationTrackerTaskSchema,
   TrackerTaskStatusSchema,
@@ -363,17 +366,6 @@ export type SendThreadMessageRequest = z.infer<
 >;
 
 /**
- * Why a delayed message was not sent (composer-context KD-7): a chosen record is no longer available to the user, the
- * conversation does not accept messages, or any other refusal of the send. A model or quota refusal is the turn's.
- */
-export const DelayedRefusalSchema = z.enum([
-  'agent_unavailable',
-  'conversation_closed',
-  'not_accepted',
-]);
-export type DelayedRefusal = z.infer<typeof DelayedRefusalSchema>;
-
-/**
  * Body of POST /threads/:threadId/delayed (composer-context Contract Definitions): the message as a send composes it
  * and `sendAt` — its term, ISO 8601 with an offset.
  */
@@ -407,7 +399,7 @@ export const DelayedMessageSchema = DelayedMessageContentSchema.extend({
   id: IdSchema,
   sendAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
-  refusal: DelayedRefusalSchema.nullable(),
+  refusal: SendRefusalSchema.nullable(),
 });
 export type DelayedMessage = z.infer<typeof DelayedMessageSchema>;
 
@@ -416,7 +408,7 @@ export type DelayedMessage = z.infer<typeof DelayedMessageSchema>;
  * a reason — refused, and the row keeps it.
  */
 export const SendDelayedResponseSchema = z.object({
-  refusal: DelayedRefusalSchema.nullable(),
+  refusal: SendRefusalSchema.nullable(),
 });
 export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
 
@@ -813,6 +805,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string().nullable(),
       /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
       output: z.string().nullable().optional(),
+      /** Why a started code run ended `interrupted`; absent for every other call. */
+      interruption: RunInterruptionSchema.optional(),
       /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
       recorded: z.array(z.string()).optional(),
       startedAt: z.iso.datetime().nullable(),
@@ -866,7 +860,8 @@ export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
 /**
  * The fields `endsTurn` reads: the storage form of `agents` and the screen form `HistoryEntry` both pass without
- * mapping (chat-elements, «Правило конца хода `endsTurn`»).
+ * mapping (chat-elements, «Правило конца хода `endsTurn`»). A platform message is not among them: it is in no feed
+ * and ends no turn.
  */
 export type TurnEndInput =
   | {
@@ -877,7 +872,12 @@ export type TurnEndInput =
       readonly kind: 'event';
       readonly content: { readonly event: HistoryEvent };
     }
-  | { readonly kind: Exclude<HistoryEntryKind, 'model_answer' | 'event'> };
+  | {
+      readonly kind: Exclude<
+        HistoryEntryKind,
+        'model_answer' | 'event' | 'platform_message'
+      >;
+    };
 
 /** The events that end a turn: an interrupt, a stop and a failure write no answer of their own. */
 const TURN_END_EVENTS: readonly HistoryEvent[] = [
@@ -1052,6 +1052,39 @@ export type Confirmation = z.infer<typeof ConfirmationSchema>;
 // ---------------------------------------------------------------------------------------------------
 // Views
 
+/** The fields of a background script in both states. */
+const BackgroundScriptShape = {
+  /** The script's task: `POST /agents/:agentId/stop` takes it. */
+  id: z.string().min(1),
+  /** The call in the feed that started the script. */
+  callId: z.string().min(1),
+  /** The run's description, or the saved script's name. */
+  title: z.string(),
+  /** The saved script's name; `null` for a `run_code` call. */
+  script: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+};
+
+/**
+ * A code run that outlived its call: the call's result says it went to the background, and its real end is here,
+ * with the fields of a call's result.
+ */
+export const BackgroundScriptSchema = z.discriminatedUnion('state', [
+  z.object({ ...BackgroundScriptShape, state: z.literal('running') }),
+  z.object({
+    ...BackgroundScriptShape,
+    state: z.literal('finished'),
+    finishedAt: z.iso.datetime(),
+    outcome: ToolOutcomeSchema,
+    text: z.string().nullable(),
+    /** What the script printed; `null` when the run failed. */
+    output: z.string().nullable(),
+    /** Why the script ended `interrupted`; absent for every other outcome. */
+    interruption: RunInterruptionSchema.optional(),
+  }),
+]);
+export type BackgroundScript = z.infer<typeof BackgroundScriptSchema>;
+
 /** Chat status for the composer (design-chat.md, State Transitions). */
 export const ChatStatusSchema = z.enum([
   'idle',
@@ -1147,6 +1180,8 @@ export const ConversationViewSchema = z.object({
   pending: z.array(PendingMessageSchema),
   decisions: z.array(ConfirmationSchema),
   agents: z.array(AgentNodeSchema),
+  /** The root's own background scripts, running and finished, by start time. */
+  scripts: z.array(BackgroundScriptSchema),
   /** `null` while the chat has not touched a record. */
   focus: RecordFocusSchema.nullable(),
   training: ConversationTrainingSchema,
@@ -1160,6 +1195,8 @@ export const ConversationViewSchema = z.object({
   starredSeqs: z.array(SeqSchema),
   /** The conversation's delayed messages by term, one term by creation (composer-context KD-6). */
   delayed: z.array(DelayedMessageSchema),
+  /** The MCP tools allowed to the conversation, in the order they were allowed. */
+  grantedTools: z.array(GrantedToolSchema),
 });
 export type ConversationView = z.infer<typeof ConversationViewSchema>;
 
@@ -1177,6 +1214,8 @@ export const AgentPageViewSchema = z.object({
   pending: z.array(PendingMessageSchema),
   decisions: z.array(ConfirmationSchema),
   children: z.array(AgentNodeSchema),
+  /** The agent's own background scripts, running and finished, by start time. */
+  scripts: z.array(BackgroundScriptSchema),
   training: ConversationTrainingSchema,
 });
 export type AgentPageView = z.infer<typeof AgentPageViewSchema>;
@@ -1308,6 +1347,11 @@ const LiveAttentionEventSchema = z.object({
   }),
 });
 
+const LiveNoticeEventSchema = z.object({
+  type: z.literal('notice'),
+  data: NoticeSchema,
+});
+
 /**
  * What a part of a running model call is: the answer's text, the model's reasoning, or the raw JSON text of a tool
  * call's arguments.
@@ -1347,6 +1391,7 @@ export const LiveEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), data: z.object({}) }),
   LiveChangeEventSchema,
   LiveAttentionEventSchema,
+  LiveNoticeEventSchema,
   z.object({ type: z.literal('delta'), data: LiveDeltaSchema }),
   z.object({ type: z.literal('ping'), data: z.object({}) }),
 ]);
@@ -1364,14 +1409,15 @@ export const RuntimeTreeSignalSchema = z.object({
 export type RuntimeTreeSignal = z.infer<typeof RuntimeTreeSignalSchema>;
 
 /**
- * The data of a `conversation_change` NOTIFY (KD-2): a ready event for the streams of `ownerId`, whom the writer
- * takes from the conversation's row or the step's context, never from a client.
+ * The data of a `conversation_change` NOTIFY: a ready event for the streams of `ownerId`, whom the writer takes from
+ * the row it writes or the step's context, never from a client.
  */
 export const ConversationChangeSignalSchema = z.object({
   ownerId: z.string().min(1),
   event: z.discriminatedUnion('type', [
     LiveChangeEventSchema,
     LiveAttentionEventSchema,
+    LiveNoticeEventSchema,
   ]),
 });
 export type ConversationChangeSignal = z.infer<

@@ -6,6 +6,7 @@ import {
   AgentMessageKindSchema,
   type AgentVersion,
   type AgentTasksView,
+  type BackgroundScript,
   ConfirmationKindSchema,
   type ConfirmationStatus,
   type DeepAgentContent,
@@ -67,6 +68,7 @@ import {
   isQuestion,
 } from '../session/task-tree';
 import type { HistoryEntry } from '../session/history-entries';
+import { backgroundScriptsOf } from '../session/script-ending';
 import { stopEvent, stoppedTogether } from '../session/resume';
 
 import { interruptedResults } from '../session/call-records';
@@ -76,11 +78,15 @@ const { queued, running, waiting, stopped, completed, failed } =
 const { children } = WaitReasonSchema.enum;
 const { interrupt } = AgentMessageKindSchema.enum;
 
-/** `childTaskId` stays out of the shown result: the same ids come in the call's `agentIds` and the `agents` tree. */
+/**
+ * `childTaskId` stays out of the shown result: the same ids come in the call's `agentIds` and the `agents` tree. The
+ * descriptions of the opened tools stay out too: they are for the model.
+ */
 function shownResult(entry: StoredResult): ShownResult {
   const {
     childTaskId: _childTaskId,
     skill: _skill,
+    tools: _tools,
     procedureValue: _procedureValue,
     ...content
   } = entry.content;
@@ -491,6 +497,28 @@ export class ViewOperations {
       durationMs: Date.now() - startedAt,
     });
     return confirmations;
+  }
+
+  /** The background scripts the agent of the tree itself started, by start time. */
+  async scripts(
+    agentId: string,
+    rootId: string,
+    ownerId: string,
+  ): Promise<BackgroundScript[]> {
+    const startedAt = Date.now();
+    const scripts = backgroundScriptsOf(
+      await this.tree(rootId, ownerId),
+      agentId,
+    );
+    this.logger.info('agents.scripts answered', {
+      agentId,
+      rootId,
+      ownerId,
+      outcome: 'ok',
+      scripts: scripts.length,
+      durationMs: Date.now() - startedAt,
+    });
+    return scripts;
   }
 
   /**

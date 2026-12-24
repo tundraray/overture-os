@@ -29,6 +29,20 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 const API = 'http://api.test';
 const SERVER = 'tracker';
 const TOKEN = 'tracker-token-9f3a';
+const NOT_CONNECTED: McpConnection = {
+  server: SERVER,
+  url: 'https://tracker.example/mcp',
+  mode: 'token',
+  status: 'needs_auth',
+};
+const CONNECTED: McpConnection = {
+  server: SERVER,
+  url: 'https://tracker.example/mcp',
+  mode: 'token',
+  status: 'connected',
+  expiresAt: null,
+  schedules: [],
+};
 const FAILURE = { statusCode: 500, message: 'Internal server error' };
 
 /** Every request the shell sent with its body, to find where the token went. */
@@ -73,14 +87,7 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/mcp/connections`, () =>
-        HttpResponse.json([
-          {
-            server: SERVER,
-            url: 'https://tracker.example/mcp',
-            mode: 'token',
-            status: saved ? 'connected' : 'needs_auth',
-          },
-        ] satisfies McpConnection[]),
+        HttpResponse.json([saved ? CONNECTED : NOT_CONNECTED]),
       ),
       http.put(
         `${API}/api/mcp/connections/${SERVER}/token`,

@@ -4,74 +4,68 @@
 
 ## Snapshot
 
-**Overview.** Проверка агента живёт в чате. Строка «+» ставит в поле сообщения чип действия на место чипа записи, и пока он стоит, отправка поля не пишет сообщение, а запускает проверку: в пустом чате — с описанием, в чате с сообщениями — ещё и с id этой беседы, чтобы сервер ответвил её. Беседа проверки — обычная лента: карточки «Похожий агент» и «План» рисуются из вызовов тренера, карточка проверки — из раундов, а поле сообщения открыто или заменено строкой по причине закрытия `training.closedReason`. Карточки читаются из сводки `training.run` в виде беседы, и всё обновляется тем же перечитыванием, что лента. Ход и итог проверки и обучения показывает одна вкладка правой панели вместо «Задач»; её открывают только кнопки «Ход и итог». Окно старта, страницы результата проверки и обучения и их адреса удаляются. Отдельно сотрудник ответвляет любую свою беседу из меню «⋯» списка бесед, а ветку узнаёт по иконке в списке, разделителю в ленте и кнопке «Ветки» в шапке исходной беседы.
+**Overview.** Проверка агента живёт в чате. Строка «+» ставит в поле сообщения чип действия на место чипов записей, и сообщение с этим чипом уходит обычной отправкой с выбором `trainer`: тренера прогона запускает сам чат сабагентом этой беседы. Беседа проверки — обычная беседа чата: поле сообщения в ней открыто, а тренер сообщений не принимает. Карточки «Похожий агент» и «План» — открытые решения в стопке ожидания над полем, и принять их можно только их кнопками. Карточка проверки читается из сводки `training.run` в виде беседы, и всё обновляется тем же перечитыванием, что лента. Ход и итог проверки и обучения показывает одна вкладка правой панели вместо «Задач»; её открывают только сотрудник кнопками «Ход и итог» или из меню панели. Окна старта и своих страниц у проверки и обучения нет. Отдельно сотрудник ответвляет любую свою беседу из меню «⋯» списка бесед, а ветку узнаёт по иконке в списке, разделителю в ленте и кнопке «Ветки» в шапке исходной беседы.
 
 - **Не меняется**: путь обычного сообщения, лента и её живое обновление, окно удаления записи, окно включения (`ConfirmDialog`), карточка агента с «Обучить».
-- **Главный риск**: перехват Enter и кнопки отправки, пока в поле стоит чип действия: поле должно звать старт, а не отправку assistant-ui (KD-2, [Risks](#risks-and-mitigation)).
-- **Открытые вопросы**: два запроса к контрактам бэкенда — число веток в сводке беседы и объяснение «нечего исправить» в виде прогона — и вопрос к UXRD о ссылках унаследованных карточек ([Open Questions](#open-questions)). Сборку не блокирует ни один.
+- **Главный риск**: сотрудник не заметит, что агент уже в его библиотеке ([Risks](#risks-and-mitigation)).
+- **Открытые вопросы**: вопрос к UXRD о ссылках унаследованных карточек ([Open Questions](#open-questions)); сборку он не блокирует.
 
 ### Key Decisions
 
-#### KD-1: Чип действия живёт в том же месте `composerSeed`, что чип записи
+#### KD-1: Чип действия живёт в том же месте `composerSeed`, что чипы записей
 
-Стор `composerSeed` ([shell-store.md](../../code-system/patterns/shell-store.md)) держит у каждой цели поля один чип. Этот чип — либо запись (`ChipRecord`), либо действие «Создать и проверить агента». Ставит чип только `put`: действие вытесняет запись и наоборот, а «Создать агента в чате» убирает любой чип. `clear`, `move` и сравнение «тот ли это ещё чип» работают для обоих видов одинаково. Второй стор или флажок в поле отвергнут: UXRD KD-2 требует ровно один чип, и одно место это держит само.
+Стор `composerSeed` ([shell-store.md](../../code-system/patterns/shell-store.md)) держит у каждой цели поля список чипов: либо любое число записей (`ChipRecord`), либо один чип действия «Создать и проверить агента». Ставит чип только `put`: действие вытесняет записи и наоборот, а «Создать агента в чате» убирает любой чип. `removeChip` и `move` работают для обоих видов одинаково. Второй стор или флажок в поле не нужен: одно место само держит правило «действие стоит одно».
 
-#### KD-2: Пока стоит чип действия, отправка поля зовёт старт проверки, а не отправку сообщения
+#### KD-2: Сообщение с чипом действия уходит обычной отправкой с выбором `trainer`
 
-Поле с чипом действия отправляет своим обработчиком: Enter и кнопка «Создать и проверить» зовут `POST /api/test-runs` с текстом поля и id приложенных файлов, а в беседе с сообщениями — ещё и с `originThreadId` этой беседы. Файлы поле с чипом принимает как любое поле с «+» ([conversation-files design-web.md, KD-2](../conversation-files/design-web.md#kd-2-файлы-прикладывает-только-поле-ввода-с---новый-чат-беседа-ветка-и-беседа-с-тренером)). Пока плитка файла грузится или упала, кнопка недоступна, а Enter ничего не запускает. Путь сообщения (`useThreadFeedRuntime`, `sendToFeed`) не трогается. Свой обработчик выбран по трём причинам:
+Поле с чипом действия отправляет так же, как любое поле: `seatTools` отдаёт `[{ kind: 'trainer' }]`, и с ним текст и файлы идут в `POST /api/threads/:threadId/messages`; в пустом чате беседу перед этим создаёт `initialize()` списка бесед. Тренера запускает чат на сервере ([design-trainer-dialog.md, KD-6](./design-trainer-dialog.md#kd-6-прогон-начинает-чат-инструментом-start_trainer-тренер--его-сабагент-и-получает-только-описание-и-файлы)); отдельного запроса старта веб не делает. Режим плана к такому сообщению не применяется, и переключателя плана, пока стоит чип, нет. Без текста и файлов сообщение не уходит, как любое пустое (AC-12.2). Отказ приходит сбоем отправки: строка ошибки под полем, а текст, плитки и чип возвращаются в поле; текст берёт `describeLibraryError` в месте `test_run`. Отказанное первое сообщение нового чата удаляет пустую беседу и возвращает всё в поле нового чата.
 
-- в пустом чате беседу создаёт сам старт, поэтому `initialize()` списка бесед звать нельзя;
-- в беседе с сообщениями пустое поле должно отправляться (UXRD CT-02), а кнопка отправки assistant-ui пустое поле не шлёт;
-- текст и плитки не покидают поле до успеха, поэтому при отказе возвращать их не нужно.
+#### KD-3: Поле беседы проверки — обычное поле чата; тренер сообщений не принимает
 
-Отказ стоит в той же строке ошибки под полем, что сбой отправки (`aui_composer-send-failure`); текст берёт `describeLibraryError` в месте `testRun`. После успеха чип и плитки убираются, поле очищается, и вкладка переходит в беседу `threadPath(testRunId)` — в пустом чате это та же новая беседа, в беседе с сообщениями — ветка.
+Сводка `run` приходит в виде беседы ([design-trainer-dialog.md, KD-9](./design-trainer-dialog.md#kd-9-карточки-прогона-читают-сводку-прогона-в-виде-беседы-а-предложение-и-план--решения)). Чат, запустивший прогон, остаётся обычным чатом: его поле не зависит от фазы прогона, а сообщения идут чату. Ответить тренеру можно только карточками стопки. На странице самого тренера, его запусков тестов и повторов вместо поля стоит строка `TrainingLine`; `TrainerFooter` — подвал только беседы обучения.
 
-#### KD-3: Подвал беседы проверки — общий `TrainerFooter` по `training.closedReason`, без своего запроса
+#### KD-4: «Похожий агент» и «План» — карточки стопки ожидания по виду решения
 
-Сводка `run` приходит в каждом виде беседы ([design-trainer-dialog.md, KD-9](./design-trainer-dialog.md#kd-9-карточки-ленты-и-поле-сообщения-читают-сводку-прогона-в-виде-беседы)). Подвал ленты корня проверки — общий подвал беседы тренера `TrainerFooter`, который решает по причине закрытия `training.closedReason` вида беседы ([trainer-continue design-web.md, KD-1](../trainer-continue/design-web.md#kd-1-низ-беседы-тренера--один-компонент-trainerfooter-для-обучения-и-прогона-его-вид-выбирает-trainingclosedreason)): пустая — поле с подсказкой MC-4, `working` — «Тренер работает…» и «Стоп», `taken` — строка о выбранном агенте со ссылкой. Объявление «Проверка закончена: {статус}» звучит, когда `run.phase` впервые за визит становится концом. Построенный `TestRunStep` с отдельным чтением `GET /api/test-runs/:id` и показом шага из списка задач удаляется. Повторы и запуски тестов сохраняют построенный `TrainingLine`.
+Это открытые решения беседы вида `trainer.offer` и `trainer.plan`, поэтому они стоят в стопке ожидания над полем ввода, а в ленте на месте вызова тренера остаётся строка вызова ([feed-widgets design-web.md, KD-5](../feed-widgets/design-web.md)). Компоненты `OfferCard` и `TrainerPlanCard` записаны в `FEED_WIDGETS` под этими видами; содержимое несёт само решение ([design-trainer-dialog.md, Contract Definitions](./design-trainer-dialog.md#contract-definitions)). Ответ идёт только кнопками карточки через стор ленты — `POST /api/decisions/:decisionId`; обычное сообщение уходит чату, и карточка ждёт дальше.
 
-#### KD-4: Карточки «Похожий агент» и «План» — варианты `DecisionCard`, которые лента ставит на место вызова тренера
+- «Взять этого агента» одобряет предложение, «Создать нового» отклоняет его.
+- «Создать и проверить» одобряет план; «Изменить план» открывает поле комментария и отклоняет план с ним или без него.
+- Отказ отправки — строка ошибки на карточке.
 
-Лента (`to-feed.ts`) рисует карточкой только вызов, чей `callId` есть в `run.offer` или `run.plans`; содержимое — аргументы этого вызова, состояние и время — из сводки ([design-trainer-dialog.md, Contract Definitions](./design-trainer-dialog.md#contract-definitions)). Сам блок вызова у таких записей не рисуется, как сейчас не рисуется вызов запуска агента под карточкой хода. Карточки — два новых варианта построенного `DecisionCard` ([decision-card.md](../../design-system/components/decision-card.md)): рамка, строка статуса, итог, ряд кнопок и строка ошибки отправки у них общие с остальными вариантами.
+#### KD-5: Карточка проверки — компактная карточка `TestRunCompact`, её место — вызов, начавший раунд
 
-- «Создать нового» и «Создать и проверить» шлют обычное сообщение с подписью кнопки через `feed.send` — так кнопка и набранный ответ значат одно (UXRD KD-3). Отказ отправки — строка ошибки на карточке.
-- «Взять этого агента» зовёт `POST /api/test-runs/:testRunId/take`, кладёт полученный чип в поле беседы, которую вернул маршрут (`threadId`), или в поле нового чата (`NEW_THREAD_TARGET`, когда `threadId` — `null`), и открывает её. Ссылка «Открыть беседу с ним» в строке вместо поля зовёт тот же маршрут: он повторяем.
-- Имя и вид найденного агента для подписи записи берутся из `libraryIndex`: агент проходит правило чипа, значит он есть в списке библиотеки сотрудника.
-
-#### KD-5: Карточка проверки — вариант построенного `RunCard`, её место — вызов, начавший раунд
-
-Первая карточка стоит под последним планом в состоянии `confirmed` и держит раунды, у которых `requested` — `false`. Каждая следующая стоит под вызовом `startCallId` своего раунда по просьбе и держит только его. Статус и «Сейчас: {задача}» (`run.step`) показывает последняя карточка; прежние показывают свой итог «прошло N из M». Карточка обновляется на месте, потому что лента перечитывает вид беседы по событию живого канала; хранить состояние карточки в вебе не нужно. «Ход и итог» на любой карточке открывает вкладку панели (KD-6). Вариант «Проверка» описан в [agent-run-card.md](../../design-system/components/agent-run-card.md).
+Первая карточка стоит сразу после вызова `create_agent` и держит раунды, у которых `requested` — `false`. Каждая следующая стоит после вызова `startCallId` своего раунда по просьбе и держит только его. Шаг «Сейчас: {задача}» (`run.step`) показывает последняя карточка; прежние показывают свой итог «прошло N из M». Карточка обновляется на месте, потому что лента перечитывает вид по событию живого канала; хранить состояние карточки в вебе не нужно. «Открыть» на любой карточке открывает вкладку хода (KD-6). Карточка — вариант [компактной карточки](../../design-system/components/compact-card.md). `startCallId` — вызовы тренера, поэтому карточка видна на его странице, а в ленте чата, запустившего прогон, её нет: требование AC-10.4 код пока не выполняет. Там вкладку открывает кнопка «Ход и итог» в шапке.
 
 #### KD-6: Одна вкладка хода и итога для проверки и обучения
 
-Стор панели `PanelStore` держит вкладку вида `run`. В беседе, где `training.isRoot`, панель показывает эту вкладку первой («Проверка» или «Обучение») и «Документы», а «Схемы» и «Задач» в ней нет: задачи пула стоят в итоге вкладки (self-learning UXRD, TR-01). Компонент вкладки один ([self-learning UXRD, TR-02](../self-learning/uxrd.md)): строка «когда и с чего», итог, состояния загрузки и ошибки общие, средний блок свой.
+Стор панели `PanelStore` держит вкладку вида `run` («Проверка» или «Обучение»). Она есть у беседы обучения, у страницы тренера прогона и у чата, запустившего прогон (`selectRun`); вкладки «Задачи» у такой беседы нет: задачи пула стоят в итоге вкладки (self-learning UXRD, TR-01). Компонент вкладки один ([self-learning UXRD, TR-02](../self-learning/uxrd.md)): строка «когда и с чего», итог, состояния загрузки и ошибки общие, средний блок свой.
 
 - Данные — по правилу [read-on-open.md](../../code-system/patterns/read-on-open.md): `useResource` с `GET /api/test-runs/:testRunId` у проверки или `GET /api/library/:id/training/:trainingId` у обучения. Пока прогон идёт, `useReloadOnChange` перечитывает вид по событиям этой беседы — тем же способом, что список задач; таймера опроса нет.
 - Блоки вкладки — `PoolProgress`, `VersionChanges`, баллы ответа, блок попытки обучения, подпись записи и `DefinitionView`, `ConfirmDialog`, `DeleteRecordDialog`; тесты по раундам — свой блок вкладки хода.
-- Панель сама не открывается (UXRD KD-4). Открывают вкладку только «Ход и итог» в шапке и на карточке; фокус остаётся на кнопке.
-- В шапке такой беседы кнопку «Схема» заменяет «Ход и итог» (`outline` `sm`), а панель и её «×» называются «Ход и итог» и «Закрыть ход и итог» (self-learning UXRD, TR-01); у проверки слева от неё «Открыть агента», пока `run.agent` есть и не удалён.
+- Панель сама не открывается (UXRD KD-4). Открывают вкладку «Ход и итог» в шапке, «Открыть» на карточке и меню панели; фокус остаётся на кнопке.
+- В шапке кнопка «Ход и итог» стоит на месте кнопки панели: у чата с прогоном — после первого раунда, у беседы обучения — когда у неё есть агент. У проверки слева от неё «Открыть агента», пока агент создан.
 
 #### KD-7: Своих страниц у прогона и обучения нет; ссылки на итог ведут в беседу с открытой вкладкой
 
-Своих адресов и страниц у прогона и обучения нет: адрес под `library/[[...path]]` без известного вида открывает список библиотеки ([shell-route.md](../../code-system/patterns/shell-route.md)). Ссылка «Открыть результат» карточки агента (`TrainingBlock`) открывает беседу обучения и вкладку хода: сначала `panel.open` с вкладкой `run`, затем переход на `threadPath`. Ссылка «Смотреть» для того, кто обучение не начинал, уходит: вид обучения отвечает ему 404 ([design-trainer-dialog.md, FR-15](./design-trainer-dialog.md#fr-15-итог-обучения-только-у-начавшего)).
+Своих адресов и страниц у прогона и обучения нет: адрес под `library/[[...path]]` без известного вида открывает список библиотеки ([shell-route.md](../../code-system/patterns/shell-route.md)). Ссылка «Открыть результат» карточки агента (`TrainingBlock`) открывает беседу обучения и вкладку хода: сначала `panel.open` с вкладкой `run`, затем переход на `threadPath`. Ссылка на идущее обучение есть только у начавшего (`startedByMe`): вид обучения другому отвечает 404 ([design-trainer-dialog.md, FR-15](./design-trainer-dialog.md#fr-15-итог-обучения-только-у-начавшего)).
 
 #### KD-8: «Ответвить чат» — пункт меню строки списка; признаки ветки едут в метаданных assistant-ui
 
-Список бесед строит assistant-ui из `RemoteThreadMetadata`, которые отдаёт `toRemoteMetadata` в `thread-list-adapter.ts`. Его поле `custom` несёт `forkable` и признак ветки (`forkedFrom` задан), поэтому строке не нужен отдельный запрос. Пункт «Ответвить чат» есть, когда `forkable` — `true`. Нажатие зовёт `POST /api/threads/:threadId/fork` и при успехе открывает ветку переходом на `threadPath`, тем же путём, каким открывается беседа проверки после старта: строка ветки встаёт в список при открытии. Отказ — уведомление `toast.error` с причиной (UXRD MC-18), как отказы в `agent-header.tsx`.
+Список бесед строит assistant-ui из `RemoteThreadMetadata`, которые отдаёт `toRemoteMetadata` в `thread-list-adapter.ts`. Его поле `custom` несёт `forkable` и признак ветки (`forkedFrom` задан), поэтому строке не нужен отдельный запрос. Пункт «Ответвить чат» есть, когда `forkable` — `true`. Нажатие зовёт `POST /api/threads/:threadId/fork` и при успехе открывает ветку переходом на `threadPath`: строка ветки встаёт в список при открытии. Отказ — уведомление `toast.error` с причиной (UXRD MC-18), как отказы в `agent-header.tsx`.
 
 #### KD-9: Разделитель ветки — запись события `forked`; унаследованная часть показывается без ссылок
 
-`EventLine` рисует событие `forked` разделителем ленты ([feed-divider.md](../../design-system/components/feed-divider.md)): название и ссылка — из `ConversationView.thread.forkedFrom`, время — `createdAt` сводки ветки. Запись с номером не больше `forkedFrom.throughSeq` лента помечает унаследованной. У унаследованных записей нет перехода во вложенные беседы и ссылок на документы: отчёт агента стоит в состоянии «В ветке» ([agent-report.md](../../design-system/components/agent-report.md)), карточка хода вложенного агента — без ссылки на агента. Так требует контракт части `fork`: беседы вложенных агентов и документы остаются у исходной беседы ([design-fork.md, Contract Definitions](./design-fork.md#contract-definitions)).
+`EventLine` рисует событие `forked` разделителем ленты ([feed-divider.md](../../design-system/components/feed-divider.md)): название и ссылка — из `ConversationView.thread.forkedFrom`, время — `createdAt` сводки ветки. Запись с номером не больше `forkedFrom.throughSeq` лента помечает унаследованной. У унаследованных записей нет перехода во вложенные беседы и ссылок на документы: вызов запуска стоит обычной строкой вызова без блока сабагентов, а карточка документа — в состоянии «В ветке» без «Открыть» ([artifact-card.md](../../design-system/components/artifact-card.md)). Так требует контракт части `fork`: беседы вложенных агентов и документы остаются у исходной беседы ([design-fork.md, Contract Definitions](./design-fork.md#contract-definitions)).
 
 #### KD-10: Кнопка «Ветки · N» берёт число из сводки беседы, а список — при открытии меню
 
-Кнопка в шапке исходной беседы видна, пока число веток больше нуля, поэтому число нужно до открытия меню. В контракте части `fork` числа нет; веб просит его полем сводки (Open Question 1), а не читает весь список при каждом открытии беседы ради редкой кнопки. Список `GET /api/threads/:threadId/forks` читается, когда сотрудник открывает меню, и перечитывается при каждом открытии. Если часть `fork` поле не добавит, шапка читает этот же список при открытии беседы ([read-on-open.md](../../code-system/patterns/read-on-open.md)) и показывает кнопку, пока он не пуст; меню берёт уже прочитанный список.
+Кнопка в шапке исходной беседы видна, пока `thread.forkCount` больше нуля: число нужно до открытия меню, а читать весь список при каждом открытии беседы ради редкой кнопки незачем. Список `GET /api/threads/:threadId/forks` читается, когда сотрудник открывает меню, и перечитывается при каждом открытии ([read-on-open.md](../../code-system/patterns/read-on-open.md)).
 
 ## Terms
 
 Термины прогона — в [design-trainer-dialog.md, Terms](./design-trainer-dialog.md#terms), ответвления — в [design-fork.md, Terms](./design-fork.md#terms).
 
-- **чип действия** — чип «Создать и проверить агента» в поле сообщения; стоит на месте чипа записи.
+- **чип действия** — чип «Создать и проверить агента» в поле сообщения; стоит на месте чипов записей.
 - **подвал ленты** — место под лентой, где стоит поле сообщения или строка вместо него.
 - **вкладка хода** — первая вкладка правой панели беседы проверки или обучения: «Проверка» или «Обучение».
 
@@ -96,20 +90,22 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Искали в `features/chat`, `features/agents`, `features/library`, `features/shell`, `features/training`, `lib/shell`: чипа действия, разделителя ленты и действия ответвления в вебе нет; остальное расширяет построенное.
+Follows the [code system](../../code-system/README.md). Искали в `features/chat`, `features/agents`, `features/library`, `features/shell`, `features/training`, `lib/shell`: чипа действия, разделителя ленты и действия ответвления в построенном чате не было; остальное расширяет построенное.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `composerSeed` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | чип — запись или действие (KD-1) |
-| `ComposerActions` | — | extended | строка ставит чип действия вместо открытия окна |
-| `SeededComposer` и поле | — | extended | чип действия, подсказка, строка под полем, счётчик, старт (KD-2) |
-| `TrainerFooter` (trainer-continue) | — | reused | подвал корня проверки вместо `TestRunStep` (KD-3) |
-| `to-feed.ts` | — | extended | карточки решений и проверки, разделитель, унаследованная часть, чип над описанием |
-| `DecisionCard` | — | extended | варианты «Похожий агент» и «План» (KD-4) |
-| `RunCard` | — | extended | вариант «Проверка» (KD-5) |
+| `composerSeed` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | чипы записей или один чип действия (KD-1) |
+| `ComposerActions` | — | extended | строка ставит чип действия |
+| `SeededComposer` и поле | — | extended | чип действия, подсказка, строка под полем с потолком |
+| Отправка сообщения (`seatTools`) | — | extended | при чипе действия — выбор `trainer` (KD-2) |
+| `TrainingLine` | — | reused | строка вместо поля на странице тренера прогона (KD-3) |
+| `to-feed.ts` | — | extended | карточки проверки, разделитель, унаследованная часть |
+| Сообщение пользователя | — | extended | чип действия без «✕» над сообщением с выбором `trainer` |
+| `OfferCard`, `TrainerPlanCard` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | карточки стопки ожидания (KD-4) |
+| `TestRunCompact` | — | new | карточка проверки на `CompactCard` (KD-5) |
 | `EventLine` | — | extended | событие `forked` — разделитель (KD-9) |
 | Разделитель ветки | — | new | по [feed-divider.md](../../design-system/components/feed-divider.md) |
-| Отчёт агента | — | extended | состояние «В ветке» |
+| Карточка документа | — | extended | «В ветке» у унаследованной (KD-9) |
 | `PanelStore` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | вкладка хода — вид `run` (KD-6) |
 | Вкладка хода | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | блоки `PoolProgress`, `VersionChanges`, баллы ответа и блок попытки — [trainer-optimizer design-training-web.md](../trainer-optimizer/design-training-web.md) |
 | Тесты по раундам | — | new | раунды списком по каждому тесту |
@@ -124,13 +120,13 @@ Follows the [code system](../../code-system/README.md). Искали в `feature
 ### FR-09: команда и ответвление в чате
 
 - From the PRD: AC-09.1, AC-09.2, AC-09.3.
-- На экране этой части видны и критерии других частей: старт — AC-12.1, AC-12.2, AC-12.3, AC-01.4; ответвление — AC-11.3, AC-11.5, AC-11.8.
-- Пока стоит чип действия, отправка поля не пишет сообщения в беседу, а при отказе описание, плитки файлов и чип остаются в поле (DC-1).
+- На экране этой части видны и критерии других частей: команда в чате — AC-12.1, AC-12.2, AC-12.3, AC-01.4; ответвление — AC-11.3, AC-11.5, AC-11.8.
+- Сообщение с чипом действия уходит с выбором `trainer`, а при отказе текст, плитки файлов и чип возвращаются в поле (DC-1).
 
 ### FR-10: панель прогона и обучения
 
 - From the PRD: AC-10.1, AC-10.2, AC-10.3, AC-10.4.
-- На экране видны и критерии частей `trainer-dialog` и `test-run`: разговор до создания — AC-13.1, AC-13.7; поле по `training.closedReason` — AC-01.3, AC-14.1, AC-14.2, AC-14.3; решение — AC-08.1, AC-08.2.
+- На экране видны и критерии частей `trainer-dialog` и `test-run`: разговор до создания — AC-13.1, AC-13.7; открытое поле беседы во время прогона — AC-01.3, AC-14.1, AC-14.2, AC-14.3; решение — AC-08.1, AC-08.2.
 - Панель беседы проверки и обучения не открывается сама ни на какой ширине (DC-2).
 - У каждой исправленной версии своя кнопка «Сделать активной», и запрос включения несёт номер этой версии (DC-3).
 
@@ -138,15 +134,15 @@ Follows the [code system](../../code-system/README.md). Искали в `feature
 
 ### Как часть встраивается в работу системы
 
-Пример на весь документ — из [design-trainer-dialog.md](./design-trainer-dialog.md#как-часть-встраивается-в-работу-системы). Аня в беседе «Разбор Jira» выбирает в «+» «Создать и проверить агента» и отправляет пустое поле. Вкладка открывает «Ветка · Разбор Jira»: сверху унаследованная история и разделитель, под ним карточка «Похожий агент». Аня пишет «Создать нового, тикет не нужен», и карточка получает итог «Создаём нового». Под планом она нажимает «Создать и проверить»; под планом встаёт карточка проверки, а вместо поля — «Тренер работает…» и «Стоп». После итога Аня открывает «Ход и итог», видит два раунда и включает «Исправление 1».
+Пример на весь документ — из [design-trainer-dialog.md](./design-trainer-dialog.md#как-часть-встраивается-в-работу-системы). Аня в беседе «Разбор Jira» выбирает в «+» «Создать и проверить агента», пишет «сделай такого агента» и отправляет. Чат запускает тренера, в ленте встаёт блок сабагентов, а над полем ввода — карточка «Похожий агент». Аня нажимает «Создать нового», а на карточке вопроса отвечает, что тикет не нужен. На карточке плана над полем она нажимает «Создать и проверить»; поле ввода всё это время открыто. После первого раунда в шапке появляется «Ход и итог»: Аня открывает вкладку, видит два раунда и включает «Исправление 1».
 
-C1 и C2 не рисуются: люди, приложения и API те же; меняется только веб.
+C1 и C2 не рисуются: люди, приложения и API те же; часть описывает веб.
 
-#### C3 · web — старт из поля
+#### C3 · web — сообщение с чипом действия
 
 ```mermaid
 ---
-title: "C3 · web — старт из поля"
+title: "C3 · web — сообщение с чипом действия"
 config:
   theme: base
   look: classic
@@ -158,51 +154,44 @@ config:
   flowchart:
     curve: step
   themeCSS: |
-    @keyframes lit_cws{0%,12.85%{stroke:#991b1b;stroke-width:6px}14.28%,100%{stroke:#f4a5a5;stroke-width:2px}}
-    @keyframes litr_cws{0%,12.85%{stroke:#1d4ed8;stroke-width:6px}14.28%,100%{stroke:#9ec1f7;stroke-width:2px}}
+    @keyframes lit_cws{0%,18%{stroke:#991b1b;stroke-width:6px}20%,100%{stroke:#f4a5a5;stroke-width:2px}}
 ---
 flowchart TB
     entry(["▶ сотрудник выбирает команду<br/>и отправляет поле"])
     subgraph web["web"]
         menu["1 · ComposerActions<br/>строка «+»"]
         seed["2 · composerSeed<br/>чип действия"]
-        field["3 · SeededComposer<br/>старт вместо отправки"]
-        client["4 · libraryApi<br/>старт проверки"]
-        route["5 · threadPath<br/>беседа проверки"]
+        field["3 · SeededComposer<br/>поле с чипом"]
+        send["4 · seatTools<br/>выбор trainer"]
+        store["5 · FeedStore<br/>отправка сообщения"]
     end
     api(["apps/api"])
     entry --> menu
     menu e1@-->|"чип действия"| seed
     seed e2@-->|"чип в поле"| field
-    field e3@-->|"описание, файлы, исходная"| client
-    client e4@-->|"POST test-runs"| api
-    api e5@-->|"testRunId"| client
-    client e6@-->|"id беседы"| field
-    field e7@-->|"переход"| route
+    field e3@-->|"текст и файлы"| send
+    send e4@-->|"сообщение с выбором"| store
+    store e5@-->|"POST messages"| api
     classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
-    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 8.4s linear 0s infinite
-    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 8.4s linear 1.2s infinite
-    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 8.4s linear 2.4s infinite
-    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 8.4s linear 3.6s infinite
-    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_cws 8.4s linear 4.8s infinite
-    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_cws 8.4s linear 6s infinite
-    classDef r7 stroke:#9ec1f7,stroke-width:2px,animation:litr_cws 8.4s linear 7.2s infinite
+    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 6s linear 0s infinite
+    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 6s linear 1.2s infinite
+    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 6s linear 2.4s infinite
+    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 6s linear 3.6s infinite
+    classDef w5 stroke:#f4a5a5,stroke-width:2px,animation:lit_cws 6s linear 4.8s infinite
     class entry entry
-    class menu,seed,field,client changed
-    class route,api unchanged
+    class menu,seed,field,send changed
+    class store,api unchanged
     class e1 w1
     class e2 w2
     class e3 w3
     class e4 w4
-    class e5 r5
-    class e6 r6
-    class e7 r7
+    class e5 w5
 ```
 
-Исходная беседа уходит в теле старта, только когда цель поля — беседа, а не `NEW_THREAD_TARGET`: у беседы, которая есть на сервере, всегда есть сообщения. Счётчик, предел 4 000 знаков (`TEST_RUN_DESCRIPTION_MAX`) и потолок в строке под полем (`currentUser.trainingCapUsd`) поле проверяет до запроса.
+В пустом чате путь тот же, только беседу перед отправкой создаёт `initialize()`, и чип переезжает к ней. Строка под полем называет потолок прогона (`currentUser.trainingCapUsd`). Предел описания тренера веб не проверяет: его держит аргумент `start_trainer` на сервере.
 
 #### C3 · web — беседа проверки
 
@@ -227,7 +216,7 @@ flowchart TB
     subgraph web["web"]
         store["1 · FeedStore<br/>вид беседы"]
         tofeed["2 · to-feed<br/>части ленты"]
-        thread["3 · лента<br/>карточки и подвал"]
+        thread["3 · лента<br/>карточка проверки и стопка"]
     end
     api(["apps/api"])
     entry --> store
@@ -256,15 +245,11 @@ flowchart TB
 
 | Запись или поле | Часть ленты |
 |---|---|
-| вызов `offer_agent`, чей `callId` — `run.offer.callId` | карточка «Похожий агент» вместо блока вызова |
-| вызов `propose_plan`, чей `callId` есть в `run.plans` | карточка «План» вместо блока вызова |
-| последний план `confirmed` и вызовы `startCallId` раундов по просьбе | карточка проверки под ними |
+| открытое решение `trainer.offer` или `trainer.plan` | карточка в стопке ожидания над полем; в ленте — строка вызова |
+| вызовы `startCallId` раундов в ленте тренера | карточка проверки после них |
 | событие `forked` | разделитель ветки |
 | записи с номером не больше `forkedFrom.throughSeq` | те же части, помеченные унаследованными |
-| описание корня проверки | чип действия без «✕» над текстом; файлы старта — плитками этого сообщения; без текста и файлов — один чип сразу под разделителем |
-| `training.closedReason` в подвале корня проверки | поле, строка «Стоп» или строка закрытия (KD-3) |
-
-Описание — первая запись `user_message` после события `forked` или запись `task` прогона без ветки ([design-trainer-dialog.md, Contract Definitions](./design-trainer-dialog.md#contract-definitions)). Если сразу за событием `forked` стоит запись тренера, старт ушёл без текста и файлов, и лента ставит туда один чип.
+| сообщение с выбором `trainer` | чип действия без «✕» над сообщением; файлы — плитками этого сообщения |
 
 #### C3 · web — вкладка хода
 
@@ -335,13 +320,13 @@ flowchart TB
 
 ### Runtime Flows
 
-#### Flow 1: старт из чата с сообщениями
+#### Flow 1: сообщение с чипом действия
 
-**Starts when:** сотрудник отправляет поле с чипом действия в беседе, for AC-09.2, AC-12.1, AC-01.4, DC-1
+**Starts when:** сотрудник отправляет поле с чипом действия, for AC-09.2, AC-12.1, AC-12.2, AC-01.4, DC-1
 
 ```mermaid
 ---
-title: "Flow 1 · старт из чата с сообщениями"
+title: "Flow 1 · сообщение с чипом действия"
 config:
   theme: base
   look: classic
@@ -360,36 +345,35 @@ config:
     .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:litr_cwf1 10.8s linear 4.8s infinite}
     .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:litr_cwf1 10.8s linear 6s infinite}
     .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:litr_cwf1 10.8s linear 7.2s infinite}
-    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:litr_cwf1 10.8s linear 8.4s infinite}
-    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:litr_cwf1 10.8s linear 9.6s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:lit_cwf1 10.8s linear 8.4s infinite}
+    .messageLine0[data-id='i10'],.messageLine1[data-id='i10']{animation:litr_cwf1 10.8s linear 9.6s infinite}
 ---
 sequenceDiagram
     actor Emp as сотрудник
     box web
     participant Ui as поле с чипом
-    participant Client as libraryApi
+    participant Feed as стор ленты
     end
     participant Api as apps/api
-    Emp->>Ui: Enter или «Создать и проверить»
-    Ui->>Client: описание, id файлов и id беседы
-    Client->>Api: POST test-runs с originThreadId
+    Emp->>Ui: Enter или кнопка отправки
+    Ui->>Feed: текст, файлы, выбор trainer
+    Feed->>Api: POST messages
     alt отказ
-    Api-->>Client: 409, 403 или 404 с кодом
-    Client-->>Ui: ApiRequestError
+    Api-->>Feed: 403 или 409 с кодом
+    Feed-->>Ui: сбой отправки
     Ui-->>Emp: строка ошибки, чип, текст и плитки в поле
-    else принят
-    Api-->>Client: 201 testRunId
-    Client-->>Ui: id ветки
-    Note over Ui,Client: чип и плитки убраны, поле очищено
-    Ui-->>Emp: открыта ветка — беседа проверки
+    else принято
+    Api-->>Feed: сообщение принято
+    Feed->>Api: GET history по событиям
+    Feed-->>Ui: сообщение с чипом и блок тренера
     end
 ```
 
-В пустом чате тот же путь идёт без `originThreadId`, и открывается новая беседа проверки; поле без текста там не отправляется, даже с файлами: кнопка недоступна (AC-12.2). Пока запрос идёт, поле и кнопка недоступны, а строка под полем — «Запускаем…». Отказ `TEST_RUN_RUNNING` называет идущую проверку по `testRunTitle` ссылкой на `threadPath(testRunId)`; `FORK_REFUSED` называет причину текстами MC-18.
+Чип и плитки уходят из поля при нажатии и возвращаются, если отправка отказана. Без текста и файлов поле не отправляется ни в пустом чате, ни в чате с сообщениями (AC-12.2). В пустом чате беседу перед отправкой создаёт `initialize()`; отказанное первое сообщение удаляет пустую беседу, а отказ, текст, файлы и чип встают в поле нового чата. `TEST_RUN_RUNNING` называет идущую проверку ссылкой на её беседу по `threadId` и `threadTitle`, `TRAINING_FORBIDDEN` говорит, что нет права.
 
 #### Flow 2: «Взять этого агента»
 
-**Starts when:** сотрудник нажимает «Взять этого агента» на карточке или ссылку в строке вместо поля, for AC-13.1
+**Starts when:** сотрудник нажимает «Взять этого агента» на карточке в стопке, for AC-13.1
 
 ```mermaid
 ---
@@ -403,41 +387,38 @@ config:
     primaryTextColor: "#1a1a1a"
     lineColor: "#6b7280"
   themeCSS: |
-    @keyframes lit_cwf2{0%,10%{stroke:#991b1b;stroke-width:6px}11.11%,100%{stroke:#37474f;stroke-width:2px}}
-    @keyframes litr_cwf2{0%,10%{stroke:#1d4ed8;stroke-width:6px}11.11%,100%{stroke:#37474f;stroke-width:2px}}
-    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_cwf2 10.8s linear 0s infinite}
-    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_cwf2 10.8s linear 1.2s infinite}
-    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_cwf2 10.8s linear 2.4s infinite}
-    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:litr_cwf2 10.8s linear 3.6s infinite}
-    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:litr_cwf2 10.8s linear 4.8s infinite}
-    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:litr_cwf2 10.8s linear 6s infinite}
-    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:litr_cwf2 10.8s linear 7.2s infinite}
-    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:litr_cwf2 10.8s linear 8.4s infinite}
-    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:litr_cwf2 10.8s linear 9.6s infinite}
+    @keyframes lit_cwf2{0%,11.2%{stroke:#991b1b;stroke-width:6px}12.5%,100%{stroke:#37474f;stroke-width:2px}}
+    @keyframes litr_cwf2{0%,11.2%{stroke:#1d4ed8;stroke-width:6px}12.5%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_cwf2 9.6s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_cwf2 9.6s linear 1.2s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_cwf2 9.6s linear 2.4s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:litr_cwf2 9.6s linear 3.6s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:litr_cwf2 9.6s linear 4.8s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:litr_cwf2 9.6s linear 6s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:litr_cwf2 9.6s linear 7.2s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:litr_cwf2 9.6s linear 8.4s infinite}
 ---
 sequenceDiagram
     actor Emp as сотрудник
     box web
     participant Ui as карточка «Похожий агент»
-    participant Client as libraryApi
+    participant Feed as стор ленты
     end
     participant Api as apps/api
     Emp->>Ui: «Взять этого агента»
-    Ui->>Client: взять в прогоне
-    Client->>Api: POST test-runs take
+    Ui->>Feed: decide, approve
+    Feed->>Api: POST decisions
     alt отказ
-    Api-->>Client: 409 TEST_RUN_NO_OFFER или 404
-    Client-->>Ui: ApiRequestError
-    Ui-->>Emp: строка ошибки, кнопки доступны
-    else взят
-    Api-->>Client: 200 threadId и чип агента
-    Client-->>Ui: беседа и чип
-    Note over Ui,Client: чип агента в поле той беседы
-    Ui-->>Emp: открыта ветка или новый чат
+    Api-->>Feed: ошибка
+    Feed-->>Ui: строка ошибки, кнопки доступны
+    else принят
+    Api-->>Feed: 200
+    Feed->>Api: GET history
+    Feed-->>Ui: карточка уходит из стопки
     end
 ```
 
-Беседа проверки после этого показывает строку MC-4 «Вы выбрали агента…»: следующее перечитывание даёт `training.closedReason` `taken`. Повтор маршрута безопасен, поэтому та же ссылка в строке после перезагрузки открывает ту же беседу.
+Дальше всё делает сервер: прогон кончается, и чат в той же беседе запускает взятого агента по исходной просьбе ([design-trainer-dialog.md, KD-5](./design-trainer-dialog.md#kd-5-взятого-агента-запускает-чат-в-той-же-беседе)).
 
 #### Flow 3: «Ответвить чат»
 
@@ -495,22 +476,22 @@ sequenceDiagram
 
 **Вызовы бэкенда.** Веб берёт маршруты и формы как есть из частей `fork` и `trainer-dialog`; ниже — что каждая функция веба зовёт и как показывает отказ. Отказ, который веб не узнаёт по коду, показывает текст «Не удалось …: {причина}» своего места.
 
-- **`libraryApi` — старт проверки** → `POST /api/test-runs` с `description` и необязательными `originThreadId` и `files` — id загруженных файлов поля; ответ `TestRunStarted`. Отказы — строка ошибки под полем (UXRD MC-3): `TEST_RUN_RUNNING` — со ссылкой на идущую проверку, `FORK_REFUSED` — с причиной, `TRAINING_FORBIDDEN` — «нет права», `THREAD_NOT_FOUND`, `FILE_NOT_FOUND` и `START_REFUSED` — текстами `describeLibraryError`, сбой связи — «нет связи с сервером».
-- **`libraryApi` — взять** → `POST /api/test-runs/:testRunId/take`; ответ `TestRunTaken`. Отказы — строка ошибки на карточке или под строкой вместо поля.
+- **Отправка с чипом действия** → `POST /api/threads/:threadId/messages` с выбором `{ kind: 'trainer' }` и файлами поля. Отказы — строка ошибки под полем (UXRD MC-3): `TEST_RUN_RUNNING` — со ссылкой на идущую проверку, `TRAINING_FORBIDDEN` — «нет права», остальное — «Не удалось запустить: {причина}».
 - **`libraryApi` — вид прогона** → `GET /api/test-runs/:testRunId`; `TestRunView`: у слота теста — `verdict` и `assessment`, у раунда — `hypothesis` и тексты версии `texts`. 404 — состояние «Не найдено» вкладки, как у построенных страниц (`isHiddenFromViewer`); остальное — ошибка MC-13 с «Повторить».
 - **`libraryApi` — включить версию прогона** → `POST /api/test-runs/:testRunId/activate` с `{ version }`. Отказы `TRAINING_NOT_ACTIVATABLE`, `TRAINING_BASE_CHANGED`, `TRAINING_FORBIDDEN` и `TRAINING_SKILL_UNAVAILABLE` с именем скилла и причиной — ошибка в окне включения (MC-11).
 - **`libraryApi` — вид обучения и включение** — `training` и `activateTraining`; 404 — «Не найдено».
 - **`threadsApiClient` — ответвить** → `POST /api/threads/:threadId/fork`; ответ `ThreadSummary`. `FORK_REFUSED` — уведомление MC-18 с причиной; `THREAD_NOT_FOUND` и `START_REFUSED` — «Не удалось ответвить чат. Попробуйте ещё раз.».
 - **`threadsApiClient` — ветки беседы** → `GET /api/threads/:threadId/forks`; `{ threads }`. Ошибка — строка в меню и пункт «Повторить» по образцу MC-13.
-- **Отправка в беседу проверки** — `feed.send`; отказы и их тексты — [trainer-continue design-web.md, Contract Definitions](../trainer-continue/design-web.md#contract-definitions).
+- **Отправка в беседу проверки** — обычная отправка в чат (`feed.send`): сообщение получает чат, а не тренер.
+- **Ответ на карточку предложения или плана** — `decide` стора ленты → `POST /api/decisions/:decisionId`.
 
-**Что веб читает из сводок.** `ThreadSummary.forkable` и `forkedFrom` — у строк списка через `custom` метаданных (KD-8) и у открытой беседы через `ConversationView.thread`. `ConversationView.training.run` — у карточек, подсказки поля и кнопок шапки, а `ConversationView.training.closedReason` — у подвала. Новых полей сверх контрактов веб не требует, кроме Open Questions 1 и 2.
+**Что веб читает из сводок.** `ThreadSummary.forkable` и `forkedFrom` — у строк списка через `custom` метаданных (KD-8) и у открытой беседы через `ConversationView.thread`. `ConversationView.training.run` — у карточки проверки и кнопок шапки, `thread.forkCount` — у кнопки «Ветки», `TestRunView.fixExplanation` — у строки «Тренер не нашёл, что исправить» во вкладке.
 
-**Стор `composerSeed`** (общий для поля и «+»): цель — id беседы или `NEW_THREAD_TARGET`; значение у цели — один чип, запись или действие. `put` с действием вытесняет запись, `put` без чипа убирает любой; Backspace в пустом поле и «✕» зовут `clear`.
+**Стор `composerSeed`** (общий для поля и «+»): цель — id беседы или `NEW_THREAD_TARGET`; значение у цели — чипы записей или один чип действия. `put` с действием вытесняет записи, `put` без чипа убирает все; Backspace в пустом поле и «✕» зовут `removeChip`.
 
 **Вкладка хода** — компонент панели; вход — беседа (`trainingId`, `agentId`, признак проверки из `ConversationView.training`). Наружу событий нет: включение и удаление перечитывают свой вид сами.
 
-**Тексты.** Ключи по местам, в обоих каталогах: `chat.composer` — чип действия, подсказки, строка под полем, счётчик, «Запускаем…», кнопка (MC-1 – MC-3); `chat.testRun` — строки подвала, карточки «Похожий агент», «План» и проверки, объявление (MC-4, MC-14 – MC-16); `library.testRun` — вкладка «Проверка» (MC-6 – MC-11, MC-13); `shell` — «Ответвить чат», отказы, ветки, «, ветка» (MC-18, MC-20), «Ход и итог»; `agents` — разделитель и «Документ остался в исходной беседе» (MC-19).
+**Тексты.** Ключи по местам, в обоих каталогах: `chat.composer` — чип действия, подсказки, строка под полем (MC-1, MC-2); `errors.library.testRun` — отказы (MC-3); `chat.testRun` — карточки «Похожий агент», «План» и проверки (MC-4, MC-14 – MC-16); `library.testRun` — вкладка «Проверка» (MC-6 – MC-11, MC-13); `shell` — «Ответвить чат», отказы, ветки, «, ветка» (MC-18, MC-20), «Ход и итог»; `agents` — разделитель и «Документ остался в исходной беседе» (MC-19).
 
 ### Data Model
 
@@ -518,39 +499,39 @@ sequenceDiagram
 
 ### State Transitions and Invariants
 
-Подвал корня проверки — `TrainerFooter`, функция от `training.closedReason`; его виды, переходы и фокус — [trainer-continue design-web.md, State Transitions and Invariants](../trainer-continue/design-web.md#state-transitions-and-invariants). Подсказка поля — «Ответьте тренеру…», пока агента нет, и «Попросите исправить…», когда он есть.
+Поле беседы проверки не имеет своих состояний: это обычное поле чата в любой фазе прогона.
 
 **Invariants**
 
-1. У цели поля не больше одного чипа: запись или действие.
-2. Пока стоит чип действия, поле не зовёт отправку сообщения.
-3. Карточкой решения становится только вызов, который есть в `run.offer` или `run.plans`; карточка проверки стоит только под подтверждённым планом или под `startCallId` раунда.
-4. Панель беседы с `training.isRoot` открывает только сотрудник.
+1. Чип действия стоит в поле один: чипов записей рядом с ним нет.
+2. Сообщение с чипом действия несёт один выбор `trainer`: ни записей, ни режима плана в нём нет.
+3. Предложение и план принимаются только кнопками карточки решения; карточка проверки стоит только после `startCallId` раунда.
+4. Панель с вкладкой хода открывает только сотрудник.
 5. У унаследованной записи нет перехода во вложенную беседу и ссылки на документ.
 
 ## Test Strategy
 
-Тесты пишутся один раз, в конце фичи, и расширяют существующие файлы: старт, лента и вкладка — `test/int/self-learning-web.int.test.tsx` (блок `create-and-test / chat-web`), ветки — `test/int/shell.list.int.test.tsx`. Сервер — MSW-обработчики этих файлов и фикстуры `test/fixtures.ts`.
+Тесты расширяют существующие файлы: чип — `lib/shell/composer-seed.test.ts`, лента — `features/chat/feed/to-feed.test.ts`, отказы — `features/library/library-errors.test.ts`, ветки и сценарии чата — MSW-тесты `test/int` с фикстурами `test/fixtures.ts`.
 
 - **UC-1: команда в пустом чате** — covers AC-09.1, AC-12.2, AC-12.3, AC-01.4, DC-1
   - Given: сотрудник с правом и без права обучать своих агентов, пустой чат.
   - When: открывает «+»; выбирает команду; отправляет пустое поле, затем описание; затем получает 409 `TEST_RUN_RUNNING`.
-  - Then: без права строки нет; с правом чип в поле, у пустого поля кнопка недоступна; `POST /api/test-runs` получил описание без `originThreadId`, открылась беседа проверки; при отказе описание и чип остались, а сообщение в ленту не ушло.
-- **UC-2: команда в чате с сообщениями** — covers AC-09.2, AC-12.1
+  - Then: без права строки нет; с правом чип в поле, пустое поле не отправляется; сообщение ушло с выбором `trainer`; при отказе пустой беседы не остаётся, а описание и чип стоят в поле нового чата со ссылкой на идущую проверку.
+- **UC-2: команда в чате с сообщениями** — covers AC-09.2, AC-12.1, AC-12.2
   - Given: беседа с сообщениями.
-  - When: сотрудник ставит чип и отправляет пустое поле.
-  - Then: тело старта несёт пустое описание и `originThreadId` беседы; открыта ветка, в её ленте разделитель со ссылкой на исходную беседу.
+  - When: сотрудник ставит чип, отправляет пустое поле, затем текст.
+  - Then: пустое поле не отправляется; сообщение с выбором `trainer` ушло в эту же беседу, новой беседы нет, а над сообщением стоит чип действия.
 - **UC-3: карточки до создания** — covers AC-13.1, AC-13.7
-  - Given: вид беседы проверки с `run.offer` в `waiting`; затем — с двумя планами, первый `replaced`, второй `waiting`.
+  - Given: вид беседы проверки с открытым решением `trainer.offer`; затем — с открытым решением `trainer.plan`.
   - When: «Взять этого агента»; в другом виде — «Создать и проверить».
-  - Then: маршрут «взять» вызван, открыта беседа из ответа, в её поле чип агента; кнопка плана отправила сообщение с подписью кнопки; у первого плана итог «Заменён планом ниже», кнопок нет.
-- **UC-4: подвал по причине закрытия и раунд по просьбе** — covers AC-01.3, AC-14.1, AC-14.2, AC-14.3
-  - Given: вид беседы проверки с фазами `working`, `result`, `ended` с `capped`; затем вид с третьим раундом `requested`.
-  - When: каждая фаза приходит перечитыванием; в `result` отправка получает 409 `TRAINING_RUNNING`.
-  - Then: строка «Тренер работает…» с «Стоп», а карточка проверки показывает «Сейчас: {run.step}» и после оценки — «Первая версия — n из m»; затем поле с подсказкой после итога, и в `ended` с `capped` поле остаётся открытым; отказ — строка trainer-continue MC-3 под полем, текст остался; третий раунд — новая карточка под своим `startCallId`, прежняя хранит свой итог.
+  - Then: карточки стоят над полем ввода; каждая кнопка отправила решение в `POST /api/decisions/:decisionId`, а не сообщение.
+- **UC-4: открытое поле и раунд по просьбе** — covers AC-01.3, AC-14.1
+  - Given: вид чата с прогоном и вид страницы тренера, фазы `working` и `result`; затем вид с третьим раундом `requested`.
+  - When: каждая фаза приходит перечитыванием; в чате сотрудник отправляет сообщение.
+  - Then: поле чата открыто в обеих фазах и сообщение уходит чату; карточка на странице тренера показывает «Сейчас: {run.step}» и после оценки — «Первая версия — n из m»; третий раунд — новая карточка после своего `startCallId`, прежняя хранит свой итог.
 - **UC-5: вкладка с раундами и включение по версии** — covers AC-10.1, AC-10.2, AC-10.4, AC-08.1, AC-08.2, DC-2, DC-3
   - Given: прогон с одним раундом; прогон с тремя раундами; прогон с удалённым агентом.
-  - When: беседа открыта; сотрудник нажимает «Ход и итог» на карточке; включает «Исправление 2».
+  - When: беседа открыта; сотрудник нажимает «Ход и итог» в шапке; включает «Исправление 2».
   - Then: до нажатия панели нет; у одного раунда «Сделать активной» нет, а «Удалить агента» есть; у трёх — строки трёх раундов у каждого теста, блоки «Что меняет исправление 1» и «Что меняет исправление 2» и две кнопки включения; запрос включения несёт `version` 3, на месте кнопки «Активна с …»; у удалённого агента — «Агент удалён.» без ссылок «Запуск».
 - **UC-6: ответвление из списка** — covers AC-09.3, AC-11.3, AC-11.5, AC-11.8
   - Given: беседа «Разбор Jira»; затем та же беседа, на которую сервер отвечает `FORK_REFUSED` с `answering`.
@@ -569,33 +550,30 @@ sequenceDiagram
 
 | Сценарий | Что проверить |
 |---|---|
-| Enter и кнопка при чипе действия в пустом чате и в беседе | В Network один `POST /api/test-runs` и ни одного `POST …/messages`; в пустом чате нет `POST /api/threads`; переход на беседу проверки |
-| Отказ старта | Строка ошибки под полем, чип, текст и плитки на месте, фокус в поле |
+| Enter и кнопка при чипе действия в пустом чате и в беседе | В Network один `POST …/messages` с выбором `trainer`; в пустом чате перед ним один `POST /api/threads`; в беседе с сообщениями новой беседы нет |
+| Отказ сообщения с чипом | Строка ошибки под полем, чип, текст и плитки на месте, фокус в поле |
 | Ветка из списка | Строка ветки встаёт наверх «Сегодня» с иконкой; разделитель над полем; ссылка разделителя открывает исходную беседу |
-| Карточки и подвал вживую | Без перезагрузки: итог карточки плана после ответа, карточка проверки и «Стоп» после подтверждения, поле после итога |
+| Карточки вживую | Без перезагрузки: карточка плана уходит из стопки после ответа, «Ход и итог» появляется после первого раунда, поле открыто всё время |
 | Вкладка «Проверка» | Не открывается сама на 1280 и 360 px; «Ход и итог» открывает панель или шторку, фокус остаётся на кнопке; вкладка обновляется во время раундов |
 | «Открыть результат» на карточке агента | Беседа обучения открыта с вкладкой «Обучение»; адрес `/library/…/training/…` открывает список библиотеки |
 | 360 px | Чип в одну строку, строка под полем не больше двух строк, кнопки карточек столбцом, разделитель в две строки без линий |
 
 ## Security Considerations
 
-- **Authentication & Authorization**: права решает API. Веб прячет строку «+» без `trainOwn` и пункт «Ответвить чат» при `forkable` `false`, но это не защита: старт отвечает 403, ответвление — 409.
+- **Authentication & Authorization**: права решает API. Веб прячет строку «+» без `trainOwn` и пункт «Ответвить чат» при `forkable` `false`, но это не защита: сообщение с выбором `trainer` без права отвечает 403, ответвление — 409.
 - **Чужие данные**: вкладку видит только начавший; 404 вида показывается «Не найдено», без подробностей.
-- **Ввод**: описание проверяется по длине до запроса и сервером после; текст плана, причин и объяснений тренера рисуется как текст, без разметки.
+- **Ввод**: текст плана, причин и объяснений тренера рисуется как текст, без разметки.
 - **Логи**: отказы пишутся через `logger` и `describeApiError` — метод, путь, код и причина, без описания и текстов.
 
 ## Risks and Mitigation
 
-- **Enter при чипе действия уходит в отправку assistant-ui** — средний. Поле с чипом действия перехватывает отправку формы до assistant-ui; первая задача сборки проверяет это в браузере (таблица выше) прежде остального.
 - **Поле `custom` метаданных не доходит до строки списка** — низкий. Тип `RemoteThreadMetadata` в установленной `@assistant-ui/core` его объявляет; если состояние строки его не отдаёт, строка берёт признаки из сводки, прочитанной при открытии беседы, — это проверка первой фазы веток.
 - **Частые перечитывания вида беседы во время раундов** — низкий. Путь построен и уже работает для ленты; новых запросов на событие нет, кроме вида прогона при открытой вкладке.
-- **Сотрудник не заметит, что агент уже в библиотеке** — UXRD, главный UX-риск: строка о библиотеке на карточке и во вкладке.
+- **Сотрудник не заметит, что агент уже в библиотеке** — UXRD, главный UX-риск: строка о библиотеке во вкладке хода.
 
 ## Open Questions
 
-1. **Число веток в сводке беседы** — к части `fork`. Кнопке «Ветки · N» нужно число до открытия меню. Просьба: `ThreadSummary` в `ConversationView.thread` (`GET /api/threads/:threadId/history`) получает `forkCount` — число живых веток беседы её владельца. Сборку не блокирует: без поля шапка читает список веток при открытии беседы (KD-10).
-3. **Ссылки унаследованных карточек хода** — к ux-designer. UXRD FK-03 говорит, что ссылки карточек хода и решения в унаследованной части ведут туда же, куда в исходной беседе; контракт части `fork` велит показывать вложенные беседы без перехода, и дизайн следует контракту (KD-9). Просьба: привести FK-03 к контракту — без перехода остаются вложенные беседы и документы, итог карточек виден.
-2. **Объяснение «нечего исправить» во вкладке** — к части `trainer-dialog`. UXRD MC-7 показывает во вкладке «Тренер не нашёл, что исправить: {объяснение}», а `TestRunView` после правки несёт только `fixSkipped`. Просьба: `TestRunView.fixExplanation` — текст объяснения или `null`. Пока поля нет, вкладка показывает «Тренер не нашёл, что исправить.» (MC-5), а объяснение остаётся сообщением тренера в ленте.
+1. **Ссылки унаследованных строк запуска** — к ux-designer. UXRD FK-03 говорит, что ссылки строк запуска и карточек решения в унаследованной части ведут туда же, куда в исходной беседе; контракт части `fork` велит показывать вложенные беседы без перехода, и дизайн следует контракту (KD-9). Просьба: привести FK-03 к контракту — без перехода остаются вложенные беседы и документы, итог вызовов виден.
 
 ## Update History
 
@@ -606,3 +584,5 @@ sequenceDiagram
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.3 | 2026-12-06 | Старт проверки несёт файлы поля (KD-2, DC-1, Flow 1, `libraryApi`) |
 | 1.4 | 2026-12-14 | Вкладка хода по trainer-optimizer training-web: баллы ответа у тестов, исправление без «Почему», итог раунда и попытки у обучения, отказ `TRAINING_SKILL_UNAVAILABLE` (KD-6, состав вкладки, Contract Definitions, UC-7) |
+| 1.5 | 2026-12-23 | По коду: предложение и план — карточки стопки ожидания, их принимают только кнопкой; поле беседы проверки открыто всегда, сообщения идут чату, тренер их не принимает (KD-3, KD-4, C3, Flow 2, Contract Definitions, Invariants, Test Strategy) |
+| 1.6 | 2026-12-24 | По коду: сообщение с чипом действия уходит обычной отправкой с выбором `trainer`, отдельного старта и ветки при нём нет; карточка проверки — `TestRunCompact`, и требование AC-10.4 в ленте чата код пока не выполняет; `forkCount` и `fixExplanation` есть в контрактах (Snapshot, KD-1 – KD-3, KD-5 – KD-10, инвентарь, AC, C3, Flow 1, Contract Definitions, Invariants, Test Strategy, Security, Risks, Open Questions) |

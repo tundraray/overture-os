@@ -3,8 +3,10 @@ import { LOGGER, type Logger, rememberSecret } from '@overture-os/common';
 import { ConversationOperations } from '@overture-os/agents';
 import {
   levelAllows,
+  levelAllowsNotice,
   NotificationLevelSchema,
   type AttentionEvent,
+  type Notice,
   type PushKey,
   type PushOutcome,
   type PushPayload,
@@ -16,6 +18,7 @@ import {
   PushSubscriptionsRepository,
   type PushSubscriptionRow,
 } from '@overture-os/db';
+import type { ApiTexts } from '../i18n/en';
 import { TEXTS } from '../i18n/texts';
 import { SettingsService } from '../settings/settings.service';
 import { PushSender } from './push-sender';
@@ -26,6 +29,40 @@ const WEB_PUSH_KEYS = 'web_push_keys';
 interface Attention {
   readonly threadId: string;
   readonly event: AttentionEvent;
+}
+
+/** The record of a push: its message, the user and what the push is about, by ids, kinds and addresses only. */
+interface PushLog {
+  readonly message: string;
+  readonly userId: string;
+  readonly threadId?: string;
+  readonly event?: AttentionEvent;
+  readonly kind?: Notice['kind'];
+  readonly path?: string;
+}
+
+/** The title and body of a notice in the language of `texts`; a kind without its branch fails the type check. */
+function noticeTexts(
+  notice: Notice,
+  texts: ApiTexts['push'],
+): { title: string; body: string } {
+  switch (notice.kind) {
+    case 'schedule_refused': {
+      const { lead, reasons } = texts.scheduleRefused;
+      return { title: notice.name, body: `${lead} ${reasons[notice.refusal]}` };
+    }
+    case 'mcp_connection': {
+      const { server, event, schedules, moreSchedules } = notice;
+      const { title, body } = texts.mcpConnection[event];
+      return {
+        title: title(server),
+        body:
+          schedules.length === 0
+            ? body
+            : `${body}\n${texts.mcpConnection.schedules(schedules, moreSchedules)}`,
+      };
+    }
+  }
 }
 
 /** The push service's address without the path: the path of an endpoint is the subscription's credential. */
@@ -147,22 +184,76 @@ export class PushService {
       })
     )
       return skipped('level');
+    await this.deliverToAll({
+      subscriptions,
+      payloadOf: (texts) => ({
+        kind: 'attention',
+        threadId,
+        title: root.title === '' ? texts.untitled : root.title,
+        body: texts.event[event],
+      }),
+      log: { message: 'push attention sent', userId: ownerId, threadId, event },
+    });
+  }
+
+  /** A notice to an owner without streams: started and not awaited, as an attention event. */
+  sendNotice(ownerId: string, notice: Notice): void {
+    this.deliverNotice(ownerId, notice).catch((error: unknown) => {
+      this.logger.error('push notice failed', {
+        ownerId,
+        kind: notice.kind,
+        path: notice.path,
+        error,
+      });
+    });
+  }
+
+  /**
+   * Stops at the first "no": the owner's subscriptions, the user's row, the user's own level.
+   */
+  private async deliverNotice(ownerId: string, notice: Notice): Promise<void> {
+    const { kind, path } = notice;
+    const skipped = (reason: string): void =>
+      this.logger.info('push notice not sent', { ownerId, kind, path, reason });
+    const subscriptions = await this.subscriptions.listByUser(ownerId);
+    if (subscriptions.length === 0) return skipped('no_subscription');
+    const user = await this.users.findById(ownerId);
+    if (user === undefined) return skipped('no_user');
+    if (
+      !levelAllowsNotice(NotificationLevelSchema.parse(user.notificationLevel))
+    )
+      return skipped('level');
+    await this.deliverToAll({
+      subscriptions,
+      payloadOf: (texts) => ({
+        kind: 'notice',
+        path,
+        ...noticeTexts(notice, texts),
+      }),
+      log: { message: 'push notice sent', userId: ownerId, kind, path },
+    });
+  }
+
+  /** One push to all the user's devices at once, its payload in the language of each subscription. */
+  private async deliverToAll({
+    subscriptions,
+    payloadOf,
+    log,
+  }: {
+    subscriptions: readonly PushSubscriptionRow[];
+    payloadOf: (texts: ApiTexts['push']) => PushPayload;
+    log: PushLog;
+  }): Promise<void> {
     const keys = await this.keys();
     await Promise.all(
-      subscriptions.map((subscription) => {
-        const texts = TEXTS[subscription.language].push;
-        return this.deliver({
+      subscriptions.map((subscription) =>
+        this.deliver({
           subscription,
-          payload: {
-            kind: 'attention',
-            threadId,
-            title: root.title === '' ? texts.untitled : root.title,
-            body: texts.event[event],
-          },
+          payload: payloadOf(TEXTS[subscription.language].push),
           keys,
-          log: { message: 'push attention sent', userId: ownerId, event },
-        });
-      }),
+          log,
+        }),
+      ),
     );
   }
 
@@ -179,7 +270,7 @@ export class PushService {
     subscription: PushSubscriptionRow;
     payload: PushPayload;
     keys: WebPushKeys;
-    log: { message: string; userId: string; event?: AttentionEvent };
+    log: PushLog;
   }): Promise<PushOutcome> {
     const startedAt = Date.now();
     const sent = await this.sender.send({ subscription, payload, keys });
@@ -187,7 +278,6 @@ export class PushService {
       await this.subscriptions.deleteById(subscription.id);
     this.logger.info(message, {
       ...fields,
-      threadId: payload.kind === 'attention' ? payload.threadId : null,
       subscriptionId: subscription.id,
       pushService: pushServiceOf(subscription.endpoint),
       outcome: sent.outcome,

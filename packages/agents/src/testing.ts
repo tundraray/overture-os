@@ -35,13 +35,21 @@ import {
 } from '@overture-os/mcp-fixture';
 import type { CallUsage } from '@overture-os/runtime';
 
+import {
+  CATALOGUE_HEADINGS,
+  serverToolsHeading,
+  UNAVAILABLE_HEADING,
+} from './agent/step/catalogue-sections';
 import { COMPACTION_REQUEST } from './agent/step/compaction-step';
-import { STATE_HEADING } from './agent/step/state-message';
+import { MODE_HEADINGS } from './agent/step/mode-sections';
 import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
-import { SUMMARY_HEADING } from './model/provider-messages';
+import {
+  OPENED_RESULT_HEADING,
+  SUMMARY_HEADING,
+} from './model/provider-messages';
 import { foldCalls } from './session/call-state';
 import { LOAD_TOOLS_TOOL } from './tools/load-tools';
 import type { McpRegistry } from './mcp/mcp-registry';
@@ -64,7 +72,6 @@ import type {
   AgentTurnGeneration,
   AgentTurnMessage,
   AgentTurnModelClient,
-  SentTurnMessage,
   StreamTurnOptions,
 } from './model/mastra-turn';
 
@@ -218,20 +225,17 @@ export interface RecordedModelCall {
   readonly model: string;
   /** The reasoning level the request goes with (turn-context KD-3). */
   readonly reasoning: ReasoningLevel;
-  /** The system text exactly as the provider would get it: the definition's prompt, the memory block, the standing rules. */
+  /** The system text exactly as the provider would get it: the start of the conversation's requests. */
   readonly instructions: string;
-  /**
-   * The session's messages exactly as the provider would get them, without the state message that ends a model
-   * step's call (`state`): the scripts and the expectations read the history.
-   */
+  /** The history of the session exactly as the provider would get it, the platform messages included. */
   readonly messages: readonly AgentTurnMessage[];
-  /** The state message the call ends with (context-compaction KD-6); `null` — the call has none. */
-  readonly state: string | null;
+  /** The message sent after the history for this call only, the request of a compaction; `null` — the call has none. */
+  readonly temporaryMessage: string | null;
   /** Names of the tools offered to the model. */
   readonly toolNames: readonly string[];
   /** The description of each offered tool, by name, exactly as the provider would get it. */
   readonly toolDescriptions: Readonly<Record<string, string>>;
-  /** The argument schema of each offered tool, by name, exactly as the provider would get it. */
+  /** The argument schema of each offered tool, by name, parsed. */
   readonly toolSchemas: Readonly<Record<string, unknown>>;
   /** Ids the double gave the tool calls of its answer, in order; empty until it answered. */
   readonly toolCallIds: string[];
@@ -383,9 +387,9 @@ export function createScriptedModel(): ScriptedModel {
   const calls: RecordedModelCall[] = [];
   let nextCallId = 0;
 
-  /** The latest user message whose user text equals a script's task decides; else the definition name; else a defect of the test. */
+  /** The latest words of a person that equal a script's task decide; else the definition name; else a defect of the test. */
   function scriptOf(call: AgentTurnCall): ScriptState {
-    for (const message of [...call.messages].reverse()) {
+    for (const message of conversationMessages(call.messages).reverse()) {
       if (message.role !== 'user') continue;
       const text = typedText(message.content);
       const byTask = scripts.find(
@@ -408,8 +412,9 @@ export function createScriptedModel(): ScriptedModel {
    * answer the notice interrupted, so a script lists only the answer and not the document.
    */
   function reportReply(call: AgentTurnCall): AgentTurnGeneration | undefined {
-    const last = call.messages.at(-1);
-    const answer = [...call.messages]
+    const messages = conversationMessages(call.messages);
+    const last = messages.at(-1);
+    const answer = [...messages]
       .reverse()
       .find(
         (message) => message.role === 'assistant' && message.content !== '',
@@ -481,27 +486,28 @@ export function createScriptedModel(): ScriptedModel {
   const turnClient: AgentTurnModelClient = {
     async streamTurn(call, options): Promise<AgentTurnGeneration> {
       if (call.purpose === 'complete_text') return answerText(call, options);
-      const { messages, stateMessage } = withoutStateMessage(call.messages);
-      const historyCall = { ...call, messages };
-      const report = reportReply(historyCall);
+      const report = reportReply(call);
       if (report !== undefined) {
         if (report.text !== '') options.onText(report.text);
         return report;
       }
-      const state = scriptOf(historyCall);
+      const state = scriptOf(call);
       const recorded: RecordedModelCall = {
         agentName: call.agentName,
         model: call.model,
         reasoning: call.reasoning,
         instructions: call.instructions,
-        messages,
-        state: stateMessage,
+        messages: call.messages,
+        temporaryMessage: call.temporaryMessage ?? null,
         toolNames: call.tools.map((tool) => tool.name),
         toolDescriptions: Object.fromEntries(
           call.tools.map((tool) => [tool.name, tool.description]),
         ),
         toolSchemas: Object.fromEntries(
-          call.tools.map((tool) => [tool.name, tool.inputSchema]),
+          call.tools.map((tool): [string, unknown] => [
+            tool.name,
+            JSON.parse(tool.schema),
+          ]),
         ),
         toolCallIds: [],
       };
@@ -517,7 +523,7 @@ export function createScriptedModel(): ScriptedModel {
         );
       }
       const answer =
-        typeof reply === 'function' ? reply(messages, recorded) : reply;
+        typeof reply === 'function' ? reply(call.messages, recorded) : reply;
       if (isModelError(answer)) {
         await answer.latch?.pass(options.signal);
         throw providerError(
@@ -680,24 +686,47 @@ export function userText(
     .join('');
 }
 
-/**
- * A call's messages without the state message a model step's call ends with (context-compaction KD-6), and that
- * message's text; `null` — the call has none (a compaction call, or all three lists empty).
- */
-export function withoutStateMessage<
-  M extends AgentTurnMessage | SentTurnMessage,
->(
-  messages: readonly M[],
-): {
-  readonly messages: readonly M[];
-  readonly stateMessage: string | null;
-} {
-  const last: AgentTurnMessage | SentTurnMessage | undefined = messages.at(-1);
-  if (last?.role !== 'user') return { messages, stateMessage: null };
-  const text = userText(last.content);
-  return text.startsWith(STATE_HEADING)
-    ? { messages: messages.slice(0, -1), stateMessage: text }
-    : { messages, stateMessage: null };
+/** Whether the message is the platform's; anyone else's text has the tag escaped, so none reads as one. */
+function isPlatformMessage(message: AgentTurnMessage): boolean {
+  return (
+    message.role === 'user' &&
+    userText(message.content).startsWith('<platform-message>')
+  );
+}
+
+/** Whether the message is the text of a result that went as references to tools. */
+function isResultText(message: AgentTurnMessage): boolean {
+  return (
+    message.role === 'user' &&
+    userText(message.content).startsWith(OPENED_RESULT_HEADING)
+  );
+}
+
+/** The messages of a call without those the platform wrote as a user: what the user, the agents and the tools said. */
+export function conversationMessages(
+  messages: readonly AgentTurnMessage[],
+): AgentTurnMessage[] {
+  return messages.filter(
+    (message) => !isPlatformMessage(message) && !isResultText(message),
+  );
+}
+
+/** The texts of the platform messages of a call, in order. */
+export function platformMessages(
+  messages: readonly AgentTurnMessage[],
+): string[] {
+  return messages.flatMap((message) =>
+    message.role === 'user' && isPlatformMessage(message)
+      ? [userText(message.content)]
+      : [],
+  );
+}
+
+/** Everything a call tells the model of the agent's state: the system text, then the platform messages in order. */
+export function toldState(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+): string {
+  return [call.instructions, ...platformMessages(call.messages)].join('\n\n');
 }
 
 /** The text of a user message as the user wrote it: `userText` without the sent line the model reads before it. */
@@ -727,31 +756,93 @@ export function scriptedSummary(done: string): string {
   ].join('\n\n');
 }
 
-/** The deferred tool names the `load_tools` catalogue of a call lists, in its order; none without `load_tools`. */
-export function catalogueOf(call: RecordedModelCall): string[] {
-  return (call.toolDescriptions[LOAD_TOOLS_TOOL] ?? '')
-    .split('\n')
-    .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2).split(' — ')[0] ?? '');
-}
+export { CATALOGUE_HEADINGS, MODE_HEADINGS };
+
+/** The line a section that is no more goes as; it quotes the section's first line. */
+const GONE_LINE = /^No longer in effect: "(.+)"\. /;
 
 /**
- * The tools the model of a call can reach: the names it is shown, with `load_tools` in place of the deferred tools its
- * catalogue lists — what an access test compares, whether an MCP tool is loaded or only listed.
+ * The lists a call tells the model of by the time it answers, each under its heading: the newest text of a list
+ * replaces the earlier one, and a list that is no longer in effect is gone.
  */
-export function availableTools(call: RecordedModelCall | undefined): string[] {
-  if (call === undefined) return [];
-  return call.toolNames.flatMap((name) =>
-    name === LOAD_TOOLS_TOOL ? catalogueOf(call) : [name],
+function toldLists(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+): Map<string, string[]> {
+  const lines = toldState(call).split('\n');
+  const lists = new Map<string, string[]>();
+  lines.forEach((line, index) => {
+    const gone = GONE_LINE.exec(line)?.[1];
+    if (gone !== undefined) lists.delete(gone);
+    if (lines[index + 1]?.startsWith('<data ') !== true) return;
+    const end = lines.indexOf('</data>', index);
+    lists.set(
+      line,
+      lines
+        .slice(index + 2, end)
+        .filter((item) => item.startsWith('- '))
+        .map((item) => item.slice(2)),
+    );
+  });
+  return lists;
+}
+
+/** The lines of the list under its heading (`CATALOGUE_HEADINGS`, `UNAVAILABLE_HEADING`) as a call tells the model of it now; none without it. */
+export function listUnder(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+  heading: string,
+): string[] {
+  return toldLists(call).get(heading) ?? [];
+}
+
+/** Whether a section, by its first line, is in force for a call: the model was told of it and not of its end since. */
+export function sectionInForce(
+  call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
+  heading: string,
+): boolean {
+  const lines = toldState(call).split('\n');
+  return (
+    lines.lastIndexOf(heading) >
+    lines.findLastIndex((line) => GONE_LINE.exec(line)?.[1] === heading)
+  );
+}
+
+const SERVER_HEADING = new RegExp(`^${serverToolsHeading('[a-z0-9-]+')}$`);
+
+/**
+ * The names of the deferred tools a call tells the model it may load: the platform's, then each server's by its name,
+ * whichever list the model was told of first.
+ */
+export function catalogueOf(call: RecordedModelCall): string[] {
+  const lists = toldLists(call);
+  const servers = [...lists.keys()]
+    .filter((heading) => SERVER_HEADING.test(heading))
+    .sort();
+  return [CATALOGUE_HEADINGS.platformTools, ...servers].flatMap((heading) =>
+    (lists.get(heading) ?? []).map((line) => line.split(' — ')[0] ?? ''),
   );
 }
 
 /**
+ * The tools the model of a call can reach: the names its list holds and those it may load instead of `load_tools`, each
+ * once, without the ones it is told it cannot call now — what an access test compares, whether an MCP tool is loaded or
+ * only listed.
+ */
+export function availableTools(call: RecordedModelCall | undefined): string[] {
+  if (call === undefined) return [];
+  const unavailable = listUnder(call, UNAVAILABLE_HEADING);
+  const names = call.toolNames.flatMap((name) =>
+    name === LOAD_TOOLS_TOOL ? catalogueOf(call) : [name],
+  );
+  return [...new Set(names)].filter((name) => !unavailable.includes(name));
+}
+
+/**
  * A model input as short literal lines: `user: <text>`, `assistant: <text> [<tool>, …]`,
- * `tool: <tool>, …` — what the tests compare with expected literals.
+ * `tool: <tool>, …` — what the tests compare with expected literals. Platform messages are left out
+ * (`platformMessages` gives them).
  */
 export function inputLines(messages: readonly AgentTurnMessage[]): string[] {
-  return messages.map((message) => {
+  return conversationMessages(messages).map((message) => {
     switch (message.role) {
       case 'user':
         return `user: ${typedText(message.content)}`;
@@ -1268,8 +1359,6 @@ export interface ToolCallRow {
   readonly childTaskId: string | null;
   readonly startedAt: Date | null;
   readonly finishedAt: Date | null;
-  /** How many attempts of a `run_code` read run started. */
-  readonly attempts: number;
   readonly output: string | null;
 }
 

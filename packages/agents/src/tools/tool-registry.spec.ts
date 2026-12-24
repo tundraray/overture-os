@@ -1,6 +1,12 @@
 import type { McpServerRow } from '@overture-os/db';
+import { z } from 'zod';
 
-import { connectableServers, loggedArgsOf } from './tool-registry';
+import type { AgentTool } from './tool';
+import {
+  connectableServers,
+  loggedArgsOf,
+  sessionToolOf,
+} from './tool-registry';
 
 // Security review: a call to a tool the agent's list does not hold must not put its raw arguments in the log.
 it('the logged arguments of a tool outside the list are its keys only', () => {
@@ -10,6 +16,38 @@ it('the logged arguments of a tool outside the list are its keys only', () => {
       args: { kind: 'agent', prompt: 'the whole record' },
     }),
   ).toStrictEqual({ keys: ['kind', 'prompt'] });
+});
+
+// The model may leave out or misname an argument: a tool that reads it for the log must not break the step, and what the
+// tool hides must not reach the log.
+describe('the logged arguments of a tool that hides its text', () => {
+  const tool: AgentTool<{ text: string }> = {
+    name: 'note',
+    description: '',
+    argsSchema: z.strictObject({ text: z.string() }),
+    mode: 'in_commit',
+    loggedArgs: ({ text }) => ({ textChars: text.length }),
+    execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
+  };
+  const listed = [
+    sessionToolOf(tool, 'own', {
+      tools: ['note'],
+      servers: [],
+      root: true,
+      startable: [],
+      listDelegation: false,
+      scripts: [],
+    }),
+  ];
+
+  it.each<[string, unknown, unknown]>([
+    ['that fit', { text: 'secret' }, { textChars: 6 }],
+    ['without a required one', {}, { keys: [] }],
+    ['of a wrong shape', { body: 'secret' }, { keys: ['body'] }],
+    ['that are not an object', null, null],
+  ])('arguments %s', (_, args, expected) => {
+    expect(loggedArgsOf(listed, { name: 'note', args })).toEqual(expected);
+  });
 });
 
 // personal-token DC-1, AC-42.6: the servers `connect_server` names are the declared enabled ones (the registry reads

@@ -404,8 +404,8 @@ const MEMORY_RULE =
 /**
  * The memory block of a step (KD-3, step-prompt-block.md): `null` without a read for a run with no memory.
  * Otherwise the size setting and the descriptions visible to the run, read fresh on every step and never kept
- * (ADR-0023), taken newest first while their estimate fits `memoryIndexTokens`. The model step and the
- * compaction step both call it, so the same records give the same text byte for byte. No record — no block.
+ * (ADR-0023), taken newest first while their estimate fits `memoryIndexTokens`. The same records
+ * give the same text byte for byte, so a step tells the model of memory only when a record changed. No record — no block.
  */
 export async function memoryBlock(
   deps: {

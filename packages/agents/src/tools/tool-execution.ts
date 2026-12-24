@@ -5,18 +5,19 @@ import type {
   SettingsValue,
   ToolRefusalReason,
 } from '@overture-os/contracts';
+import type { CallToolResult } from '@modelcontextprotocol/client';
 
 import type { McpAccounts } from '../mcp/mcp-accounts';
-import type {
-  McpCallResponse,
-  McpClient,
-  McpElicitationHandler,
-} from '../mcp/mcp-client';
+import type { McpClient, McpElicitationHandler } from '../mcp/mcp-client';
 import type { McpElicitations } from '../mcp/mcp-elicitations';
 import type { McpFailureReason } from '../mcp/mcp-failure';
 import { sendToMcp } from '../mcp/mcp-send';
+import type { McpSignIn, SignInOutcome } from '../mcp/mcp-sign-in';
+import type { McpCallScope } from '../mcp/mid-step-questions';
 import {
   answerParts,
+  type AuthRequiredReason,
+  type McpCallEnd,
   type McpImage,
   type McpLink,
   type McpOutcome,
@@ -24,9 +25,13 @@ import {
   toOutcome,
 } from '../mcp/mcp-outcome';
 import type { StoredToolResult } from '@overture-os/db';
-import type { SkillRead } from '../session/history-entries';
+import type {
+  AgentToolDefinition,
+  SkillRead,
+} from '../session/history-entries';
+import type { BackgroundExecution } from './tool';
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
-import { cutText, maskValue, wrapperText } from './results/large-result';
+import { cutText, maskValue, resultForModel } from './results/large-result';
 import { callTarget, loggedArgs } from './tool-registry';
 import type { OutsideContext } from './tool-runner';
 import { recordedMcpCall } from '../training/training-tree';
@@ -46,14 +51,18 @@ export type ToolExecution =
       /** The value a script gets for its call from code with `success` or `empty` (code-execution KD-2). */
       readonly fullResult?: { readonly value: unknown };
       /**
-       * The full result of a direct MCP call with `success` or `empty`, or of a trainer's read, secrets masked: the step's commit
-       * stores it with the closing, whatever its length (code-execution KD-5, DC-8; tool-result-reading R-4).
+       * The full result the step's commit stores with the closing, secrets masked: of a direct MCP call with `success` or
+       * `empty` and of a trainer's read whatever its length, of a code run only when the model got the wrapper.
        */
       readonly stored?: StoredToolResult;
       /** The child a `start_agent`-like call started. */
       readonly childAgentId?: string;
-      /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
+      /** The call's script goes on in its own task: closing the call leaves the run and its audit rows alone. */
+      readonly background?: true;
+      /** The skill and the version a successful `read_skill` call read. */
       readonly skill?: SkillRead;
+      /** The tools a `load_tools` or `read_skill` call opened. */
+      readonly tools?: readonly AgentToolDefinition[];
       /** The file a `save_file` call saved (conversation-files DC-10). */
       readonly file?: FileSummary;
       /** The app a `create_app` or `edit_app` call saved. */
@@ -114,7 +123,7 @@ export interface CallLog {
 /** The record of one tool call the runner ran (rule 9 of the plan): ids, tool, server, arguments, outcome, reason, duration. */
 export function callLog(
   call: LoggedCall,
-  execution: ToolExecution | AbortedExecution | NotSent,
+  execution: ToolExecution | BackgroundExecution | AbortedExecution | NotSent,
   startedAt: number,
 ): CallLog {
   const fields = { ...call, durationMs: Date.now() - startedAt };
@@ -137,6 +146,12 @@ export function callLog(
         level: 'info',
         message: 'tool call finished',
         fields: { ...fields, outcome: 'refused', reason: execution.reason },
+      };
+    case 'background':
+      return {
+        level: 'info',
+        message: 'code run went to the background',
+        fields: { ...fields, title: execution.task.title },
       };
     case 'aborted':
       return {
@@ -170,16 +185,59 @@ export interface McpCallOptions {
   readonly maskSecrets: (text: string) => string;
   /** Answers a server's request for data during a direct call of a user's turn (chat-forms KD-4). */
   readonly elicitations: Pick<McpElicitations, 'answer'>;
+  /** Asks the user to sign in when a direct call of his turn ended for want of an account. */
+  readonly signIn: Pick<McpSignIn, 'request'>;
 }
 
-/** The step a direct MCP call runs in: its signal and logger, its limit and the caller's session description. */
-type DirectStep = Pick<
-  OutsideContext,
-  'signal' | 'logger' | 'deadline' | 'description' | 'yieldSlot'
->;
+/**
+ * The step a direct MCP call runs in: its signal and logger, its limit, the caller's session description and the
+ * servers its earlier calls had no sign-in to.
+ */
+type DirectStep = Omit<OutsideContext, 'guard'>;
 
 /** The step a script's MCP call runs in. */
 type CodeStep = Pick<OutsideContext, 'signal' | 'logger'>;
+
+/** The arguments of an MCP call as they go to the server. */
+type McpArgs = Readonly<Record<string, unknown>>;
+
+/** What differs between a direct call and a script's call. */
+interface CallWay {
+  /** Turns the call's end into its execution. */
+  readonly finish: (end: McpCallEnd) => ToolExecution | Promise<ToolExecution>;
+  /**
+   * Asked once, when the server refused the call for want of an account: `signed_in` — the call goes out again;
+   * otherwise why it does not.
+   */
+  readonly signIn: (
+    args: McpArgs,
+  ) => SignInOutcome | AuthRequiredReason | Promise<SignInOutcome>;
+  /** The call answers its server's requests for data; absent — it declares none. */
+  readonly elicitation?: (
+    serverUrl: string,
+    args: McpArgs,
+  ) => McpElicitationHandler;
+}
+
+/**
+ * Sends a call and, only when it ended `auth_required`, so the server did not run it, sends it once more after the
+ * owner's sign-in. No other end is ever sent again: a changing call may have run.
+ */
+async function sendWithSignIn(
+  send: () => ReturnType<typeof sendToMcp<CallToolResult>>,
+  signIn: () => ReturnType<CallWay['signIn']>,
+): Promise<McpCallEnd | { readonly kind: 'server_gone' } | AbortedExecution> {
+  const first = await send();
+  if (first.kind !== 'auth_required') return first;
+  const outcome = await signIn();
+  if (outcome === 'aborted') return { kind: 'aborted' };
+  if (outcome !== 'signed_in')
+    return { kind: 'auth_required', reason: outcome };
+  const second = await send();
+  return second.kind === 'auth_required'
+    ? { kind: 'auth_required', reason: 'rejected_again' }
+    : second;
+}
 
 /** The two ways an MCP call goes out: a direct call of the model, and a script's call. */
 export interface McpCalls {
@@ -203,24 +261,18 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     resultSettings,
     maskSecrets,
     elicitations,
+    signIn,
   } = options;
 
   /**
-   * Sends an MCP call with the owner's credentials (`sendToMcp`) and turns its answer into an execution with
-   * `finish`; the step's signal and a server gone since the check end it before. The one place every MCP call goes
-   * out from: a training tree's call is first offered to `recordedMcpCall`. `elicitation` — the call answers its
-   * server's requests for data; absent — it declares none.
+   * Sends an MCP call with the owner's credentials (`sendToMcp`), once more after a sign-in (`sendWithSignIn`), and
+   * turns its end into an execution with `way.finish`; the step's signal and a server gone since the check end it
+   * before. The one place every MCP call goes out from: a training tree's call is first offered to `recordedMcpCall`.
    */
   async function callMcp(
     call: McpCall,
     step: CodeStep,
-    finish: (
-      response: McpCallResponse,
-    ) => ToolExecution | Promise<ToolExecution>,
-    elicitation?: (
-      serverUrl: string,
-      args: Readonly<Record<string, unknown>>,
-    ) => McpElicitationHandler,
+    way: CallWay,
   ): Promise<ToolExecution | AbortedExecution> {
     const { signal } = step;
     if (signal.aborted) return { kind: 'aborted' };
@@ -229,25 +281,37 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     if (recorded !== null) return recorded;
     const { server, tool } = call.tool.mcp;
     try {
-      const response = await sendToMcp(
-        accounts,
-        { server, ownerId: call.caller.ownerId },
-        ({ url, auth }) =>
-          client.callTool({
-            url,
-            auth,
-            timeoutMs: callTimeoutMs,
-            signal,
-            request: { name: tool, arguments: args },
-            ...(elicitation === undefined
-              ? {}
-              : { elicitation: elicitation(url, args) }),
-          }),
+      const end = await sendWithSignIn(
+        () =>
+          sendToMcp(
+            accounts,
+            { server, ownerId: call.caller.ownerId },
+            ({ url, auth }) =>
+              client.callTool({
+                url,
+                auth,
+                timeoutMs: callTimeoutMs,
+                signal,
+                request: { name: tool, arguments: args },
+                ...(way.elicitation === undefined
+                  ? {}
+                  : { elicitation: way.elicitation(url, args) }),
+              }),
+          ),
+        () => way.signIn(args),
       );
-      if (signal.aborted) return { kind: 'aborted' };
-      if (response.kind === 'server_gone')
+      if (signal.aborted || end.kind === 'aborted') return { kind: 'aborted' };
+      if (end.kind === 'server_gone')
         return { kind: 'refused', reason: 'tool_not_in_definition' };
-      const execution = await finish(response);
+      if (end.kind === 'auth_required')
+        step.logger.info('mcp call ended without a sign-in', {
+          agentId: call.caller.agentId,
+          callId: call.callId,
+          server,
+          tool,
+          reason: end.reason,
+        });
+      const execution = await way.finish(end);
       return signal.aborted ? { kind: 'aborted' } : execution;
     } catch (error) {
       if (signal.aborted) return { kind: 'aborted' };
@@ -263,7 +327,7 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
    */
   async function directExecution(
     call: McpCall,
-    response: McpCallResponse,
+    response: McpCallEnd,
     logger: Logger,
   ): Promise<ToolExecution> {
     const { server, tool, readOnly, resourceUri } = call.tool.mcp;
@@ -281,41 +345,31 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     if (parts === undefined) return { ...done, text: result.text };
     const { shown, links, images } = parts;
     const text = maskSecrets(result.text);
-    const stored = (): StoredToolResult => ({
+    const answered = { ...done, links, images } as const;
+    if (result.outcome === 'tool_error') {
+      const { storeFromChars } = await resultSettings();
+      return { ...answered, text: cutText(text, storeFromChars) };
+    }
+    const stored: StoredToolResult = {
       value: maskValue(scriptValueOf(shown), maskSecrets),
       text,
-    });
-    const answered = { ...done, links, images } as const;
-    if (result.outcome === 'empty')
-      return { ...answered, text, stored: stored() };
-    const settings = await resultSettings();
-    if (result.outcome === 'tool_error')
-      return { ...answered, text: cutText(text, settings.storeFromChars) };
-    if (text.length <= settings.storeFromChars)
-      return { ...answered, text, stored: stored() };
-    logger.info('tool result wrapped', {
-      callId: call.callId,
-      server,
-      tool,
-      chars: text.length,
-      previewChars: settings.previewChars,
-    });
-    return {
-      ...answered,
-      text: wrapperText({
-        callId: call.callId,
-        text,
-        previewChars: settings.previewChars,
-      }),
-      stored: stored(),
     };
+    if (result.outcome === 'empty') return { ...answered, text, stored };
+    const settings = await resultSettings();
+    const forModel = resultForModel(call.callId, stored, settings);
+    if (forModel.stored !== undefined)
+      logger.info('tool result wrapped', {
+        callId: call.callId,
+        server,
+        tool,
+        chars: text.length,
+        previewChars: settings.previewChars,
+      });
+    return { ...answered, text: forModel.text, stored };
   }
 
   /** A script's call's answer, as today: the whole text and, with `success` or `empty`, the value. */
-  function codeExecution(
-    call: McpCall,
-    response: McpCallResponse,
-  ): ToolExecution {
+  function codeExecution(call: McpCall, response: McpCallEnd): ToolExecution {
     const { server, readOnly } = call.tool.mcp;
     const result = toOutcome(response, { server, readOnly });
     const hasValue =
@@ -333,53 +387,70 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
   }
 
   /**
-   * The answer of a direct call to its server's requests (KD-4): the wait ends `MCP_CALL_TIMEOUT_MS` before the
-   * step's limit, which leaves the server the time of a call to finish after the answer.
+   * What a direct call asks the user with in the middle of its step: every wait ends `MCP_CALL_TIMEOUT_MS` before the
+   * step's limit, which leaves the time of a call to finish after the answer, or to go out again after a sign-in.
    */
-  function elicitationOf(
+  function scopeOf(
     call: McpCall,
-    scope: DirectStep & {
-      readonly serverUrl: string;
-      readonly args: Readonly<Record<string, unknown>>;
-    },
-  ): McpElicitationHandler {
-    const waitUntil = scope.deadline - callTimeoutMs;
+    step: DirectStep,
+    args: McpArgs,
+  ): McpCallScope {
+    const { agentId, ownerId, rootId } = call.caller;
     const { server, tool } = call.tool.mcp;
     return {
-      maxWaitMs: Math.max(0, waitUntil - Date.now()),
+      agentId,
+      ownerId,
+      rootId,
+      description: step.description,
+      callId: call.callId,
+      server,
+      tool,
+      args,
+      signal: step.signal,
+      waitUntil: step.deadline - callTimeoutMs,
+      yieldSlot: step.yieldSlot,
+      logger: step.logger,
+    };
+  }
+
+  /** The answer of a direct call to its server's requests for data. */
+  function elicitationOf(
+    scope: McpCallScope,
+    serverUrl: string,
+  ): McpElicitationHandler {
+    return {
+      maxWaitMs: Math.max(0, scope.waitUntil - Date.now()),
       answer: (params, signal) =>
-        elicitations.answer(
-          {
-            agentId: call.caller.agentId,
-            ownerId: call.caller.ownerId,
-            description: scope.description,
-            callId: call.callId,
-            server,
-            serverUrl: scope.serverUrl,
-            tool,
-            args: scope.args,
-            waitUntil,
-            yieldSlot: scope.yieldSlot,
-            logger: scope.logger,
-          },
-          params,
-          signal,
-        ),
+        elicitations.answer({ ...scope, serverUrl }, params, signal),
     };
   }
 
   return {
-    direct: (call, step) =>
-      callMcp(
-        call,
-        step,
-        (response) => directExecution(call, response, step.logger),
-        call.caller.attendance.kind === 'user'
-          ? (serverUrl, args) =>
-              elicitationOf(call, { ...step, serverUrl, args })
-          : undefined,
-      ),
+    direct: (call, step) => {
+      const attended = call.caller.attendance.kind === 'user';
+      return callMcp(call, step, {
+        finish: (end) => directExecution(call, end, step.logger),
+        signIn: (args) => {
+          if (!attended) return 'nobody_attends';
+          if (step.authRequiredServers.has(call.tool.mcp.server))
+            return 'already_asked';
+          return signIn.request(scopeOf(call, step, args));
+        },
+        ...(attended
+          ? {
+              elicitation: (serverUrl, args) =>
+                elicitationOf(scopeOf(call, step, args), serverUrl),
+            }
+          : {}),
+      });
+    },
     fromCode: (call, step) =>
-      callMcp(call, step, (response) => codeExecution(call, response)),
+      callMcp(call, step, {
+        finish: (end) => codeExecution(call, end),
+        signIn: () =>
+          call.caller.attendance.kind === 'user'
+            ? 'from_script'
+            : 'nobody_attends',
+      }),
   };
 }

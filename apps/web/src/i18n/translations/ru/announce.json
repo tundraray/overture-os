@@ -3,7 +3,6 @@
   "retrying": "Повторяем ответ",
   "saved": "Сохранено",
   "copySaved": "Копия «{name}» сохранена",
-  "tookNewVersion": "Взята новая версия «{name}»",
   "messageQueued": "Сообщение ждёт доставки",
   "loadingEarlier": "Загружаем предыдущие сообщения…",
   "chipInComposer": "{kind, select, skill {Скилл «{name}» прикреплён} other {«{name}» в поле сообщения — опишите задачу и отправьте}}",
@@ -23,7 +22,9 @@
   "promptInserted": "Текст вставлен в поле сообщения",
   "delayedScheduled": "Сообщение отправится {when}",
   "delayedDeleted": "Отложенное сообщение удалено",
+  "toolRevoked": "Разрешение отозвано: {tool}",
   "delayedRefused": "Отложенное сообщение не отправлено: {reason}",
+  "scheduleRefused": "Расписание «{name}» не сработало: {reason}",
   "sectionMoved": "Раздел «{name}» перемещён",
   "linkCopied": "Ссылка скопирована",
   "conversationsFound": "Найдено бесед: {count}",
@@ -37,5 +38,6 @@
   "modelsNotFound": "Ничего не нашлось",
   "modelsLoaded": "Загружено моделей: {count}",
   "agentEnded": "Агент «{name}»: {status}",
-  "delegationEnded": "Поручение по списку закончено: {done} готово, {failed} с ошибкой"
+  "delegationEnded": "Поручение по списку закончено: {done} готово, {failed} с ошибкой",
+  "thought": "Думает: {thought}"
 }

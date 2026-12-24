@@ -6,7 +6,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type DelayedMessage,
-  type DelayedRefusal,
+  type SendRefusal,
   type DelayMessageRequest,
   type SendDelayedResponse,
   toToolChoice,
@@ -22,16 +22,17 @@ import {
   CLOCK,
   type Clock,
   inSavepoint,
+  passDueRows,
 } from '@overture-os/runtime';
 import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
+import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';
 import {
   claimSends,
   type ClaimSource,
-  refusalOf,
   toDelayedMessage,
 } from './delayed-message';
 import { httpError } from '../../common/api-error';
@@ -174,36 +175,23 @@ export class DelayedMessagesService implements OnModuleInit {
    * failure of one is logged and leaves the rest due. `true` — the batch was full and some claim went through.
    */
   async pass(): Promise<boolean> {
-    const startedAt = Date.now();
-    const due = await this.rows.listDue(this.clock.now(), SCHEDULE_PASS_BATCH);
-    let failed = 0;
-    for (const row of due) {
-      try {
-        await this.claim(row.id, 'pass');
-      } catch (error) {
-        failed += 1;
-        // The whole claim rolled back: the row stays due and the next pass claims it again.
-        this.logger.error('delayed message claim failed', {
-          ...this.fieldsOf(row),
-          error,
-        });
-      }
-    }
-    // A batch whose every claim failed made no progress: the next pass waits the period instead of spinning.
-    const more = due.length === SCHEDULE_PASS_BATCH && failed < due.length;
-    this.logger.info('delayed message pass', {
-      due: due.length,
-      failed,
-      more,
-      durationMs: Date.now() - startedAt,
+    return passDueRows({
+      due: await this.rows.listDue(this.clock.now(), SCHEDULE_PASS_BATCH),
+      limit: SCHEDULE_PASS_BATCH,
+      claim: (row) => this.claim(row.id, 'pass'),
+      fieldsOf: (row) => this.fieldsOf(row),
+      logger: this.logger,
+      messages: {
+        pass: 'delayed message pass',
+        failed: 'delayed message claim failed',
+      },
     });
-    return more;
   }
 
   /**
    * The claim of one row (due-row-pass.md): `hold` is the transaction's first write, then the rule decides on the row
    * as it is now. The send goes from the user in a savepoint; a disabled user's message is not sent and is
-   * refused `not_accepted`, as the schedules' triggers skip him. The same commit deletes the row or writes the
+   * refused `not_accepted`, as a schedule's is. The same commit deletes the row or writes the
    * refusal. `undefined` — nothing was sent (the row is gone, another's, or refused and claimed by the pass);
    * otherwise the refusal, `null` when the message was accepted.
    */
@@ -211,7 +199,7 @@ export class DelayedMessagesService implements OnModuleInit {
     delayedId: string,
     source: ClaimSource,
     owner?: ClaimOwner,
-  ): Promise<DelayedRefusal | null | undefined> {
+  ): Promise<SendRefusal | null | undefined> {
     const startedAt = Date.now();
     return this.db.transaction(async () => {
       const row = await this.rows.hold(delayedId);

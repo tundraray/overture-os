@@ -18,7 +18,11 @@ import {
   ScriptToolArgsSchema,
   type TypedField,
 } from '@overture-os/contracts';
-import { CodeCallsRepository, ToolResultsRepository } from '@overture-os/db';
+import {
+  CodeCallsRepository,
+  SettingsRepository,
+  ToolResultsRepository,
+} from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -26,60 +30,59 @@ import { OwnerDisabledError } from '../../access-gate';
 import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
 import { ConversationFiles } from '../../files/conversation-files';
 import { AGENTS_CONFIG, CODE_RUNNER, MASK_SECRETS } from '../../agents.tokens';
-import type { AgentsConfig, CodeRunConfig } from '../../config';
+import {
+  type AgentsConfig,
+  CODE_RUN_RESULT_MAX_BYTES,
+  type CodeRunConfig,
+} from '../../config';
 import { CallRecords } from '../../session/call-records';
 import type { CodeCallScope } from '../code-call';
-import { maskValue, RESULT_NOT_FOUND } from '../results/large-result';
+import {
+  maskValue,
+  readToolResultSettings,
+  resultForModel,
+} from '../results/large-result';
 import type {
   AgentTool,
+  BackgroundExecution,
   OutsideAgentTool,
   OutsideToolInput,
   ToolCaller,
   ToolRunResult,
 } from '../tool';
-import { callTargetOf, ToolRegistry } from '../tool-registry';
-import { ToolRunner } from '../tool-runner';
-import { canCallOf } from './can-call';
+import { searchTools } from '../search-tools';
+import { isMcp, targetOfName, ToolRegistry } from '../tool-registry';
+import { failureTextOf, ToolRunner } from '../tool-runner';
+import {
+  BackgroundRuns,
+  createRunHold,
+  type FinishedScript,
+  type LiveRun,
+  type RunHold,
+  type ScriptEnd,
+} from './background-runs';
+import { type CanCallEntry, canCallOf } from './can-call';
+import { partlyDone, runTexts, type RunTexts } from './run-texts';
 import { checkFields } from './typed-fields';
-
-/** What the texts of a run name: the run settings with its result limit. */
-type RunTextSettings = Omit<CodeRunConfig, 'maxConcurrent' | 'budgets'>;
-
-/** Every text a run gives the model (design-code-execution.md, «Error handling»): one table. */
-export interface RunTexts {
-  readonly failures: Readonly<Record<FailReason, string>>;
-  readonly perUserLimit: string;
-  readonly twiceInterrupted: string;
-  readonly resultNotFound: string;
-}
 
 /** The text of a `write` run whose decided request has no readable list (DC-16). */
 const NO_CONFIRMED_LIST =
   'the decided request has no list of tools the script may call';
 
-export function runTexts(settings: RunTextSettings): RunTexts {
-  return {
-    failures: {
-      syntax: 'syntax error',
-      exception: 'exception',
-      timeout: `time limit exceeded (${settings.timeoutMs / 1000} s)`,
-      memory: `memory limit exceeded (${settings.memoryMb} MB)`,
-      result_too_large: `the result is larger than the limit (${settings.resultMaxBytes} bytes)`,
-      result_not_json: 'the result cannot be converted to JSON',
-      call_limit: `tool call limit exceeded (${settings.maxToolCalls})`,
-      protocol: 'the executor broke the protocol',
-      crashed: 'the executor process crashed',
-      handler_failed: 'platform failure while handling a call from the script',
-      busy: 'the code executor is busy',
-      aborted: 'the run was interrupted',
-    },
-    perUserLimit: `concurrent run limit exceeded (${settings.maxConcurrentPerUser})`,
-    twiceInterrupted: 'the run was interrupted by a restart twice',
-    resultNotFound: RESULT_NOT_FOUND,
-  };
-}
+/** How long a call waits for its script; a longer one goes to the background unless the caller needs its end. */
+export const BACKGROUND_AFTER_MS = 30_000;
 
-type DoneResult = Extract<ToolRunResult, { kind: 'done' }>;
+/** The longest query of a script's `searchTools`: the search runs synchronously in the API process. */
+const SEARCH_QUERY_MAX_CHARS = 500;
+
+type DoneResult = Extract<ToolRunResult, { kind: 'done' }> &
+  Pick<FinishedScript, 'outcome'>;
+type RefusedResult = Extract<ToolRunResult, { kind: 'refused' }>;
+
+/** A run that found no free place: `text` names the limit that is reached. */
+function noPlace(text: string): RefusedResult {
+  return { kind: 'refused', reason: 'code_run_limit', text };
+}
 
 function failure(text: string): DoneResult {
   return { kind: 'done', outcome: 'tool_error', text, output: null };
@@ -121,13 +124,19 @@ function isEmptyContainer(value: unknown): boolean {
 }
 
 /**
- * The run's end as the model gets it (DC-2): a string as it is; `undefined`, `null` or an empty
+ * The run's end as the model gets it: a string as it is; `undefined`, `null` or an empty
  * string — `empty` with no text; an empty array or object — `empty` with `[]` or `{}`; any other value
- * — `success` with its JSON. A failed run is `tool_error` `reason; line N` (DC-13, «Error
- * handling»); only a successful run keeps its output (DC-14).
+ * — `success` with its JSON. A run the server had no place for is refused; any other failed run is `tool_error`
+ * `reason; line N`; only a successful run keeps its output.
  */
-export function outcomeOfRun(outcome: RunOutcome, texts: RunTexts): DoneResult {
-  if (outcome.status === 'failed') return failure(failureText(outcome, texts));
+export function outcomeOfRun(
+  outcome: RunOutcome,
+  texts: RunTexts,
+): DoneResult | RefusedResult {
+  if (outcome.status === 'failed')
+    return outcome.reason === 'busy'
+      ? noPlace(texts.failures.busy)
+      : failure(failureText(outcome, texts));
   const { output } = outcome;
   if (outcome.value === null)
     return { kind: 'done', outcome: 'empty', text: '', output };
@@ -143,29 +152,33 @@ export function outcomeOfRun(outcome: RunOutcome, texts: RunTexts): DoneResult {
   return { kind: 'done', outcome: 'success', text: outcome.value, output };
 }
 
-export type ConfirmedNames =
-  | { readonly ok: true; readonly names: readonly string[] }
+export type ConfirmedCalls =
+  | { readonly ok: true; readonly canCall: readonly CanCallEntry[] }
   | { readonly ok: false; readonly text: string };
 
 /**
- * The tool names a confirmed `write` run may call: only the "Can call" list of the decided
- * request (KD-10, DC-16). A request without a readable list gives no names, and the run does not start.
+ * The tools a confirmed `write` run may call, as the card showed them: only the "Can call" list of the decided
+ * request (KD-10, DC-16). A request without a readable list gives none, and the run does not start.
  */
-export function confirmedNamesOf(confirmed: unknown): ConfirmedNames {
+export function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
   const parsed = RunCodeConfirmationContentSchema.safeParse(confirmed);
   return parsed.success
-    ? { ok: true, names: parsed.data.canCall.map((entry) => entry.name) }
+    ? { ok: true, canCall: parsed.data.canCall }
     : { ok: false, text: NO_CONFIRMED_LIST };
 }
 
 export interface RunCodeDeps {
   readonly codeRunner: CodeRunner;
-  /** The attempts of a read run, the audit rows of the calls a script makes and the results it reads. */
+  /** The intent of a read run, the audit rows of the calls a script makes and the results it reads. */
   readonly callRecords: CallRecords;
   readonly codeCallRows: CodeCallsRepository;
   readonly toolResultRows: ToolResultsRepository;
-  /** The MCP tools a run checks its calls against. */
-  readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
+  /** Where a run that outlives its call waits for its task. */
+  readonly backgroundRuns: Pick<BackgroundRuns, 'put'>;
+  /** The settings of large results, read at the end of each successful run. */
+  readonly settingsRows: Pick<SettingsRepository, 'read'>;
+  /** The tools the owner has now: what a script's search looks through. */
+  readonly registry: Pick<ToolRegistry, 'toolsFor'>;
   readonly runner: Pick<ToolRunner, 'callFromCode'>;
   readonly codeRun: CodeRunConfig;
   /**
@@ -180,31 +193,39 @@ const SCRIPT_API = [
   'through tool results instead of reading them yourself. The script is the body of an async function:',
   'top-level `await` and `return` work; the returned value is your result. The script has no network, files,',
   'timers, modules or `Intl`. It has exactly these functions:',
-  '- `callTool(name, args)` calls an MCP tool by its name in the catalogue of `load_tools`',
-  '  (`mcp__<server>__<tool>`) with the arguments its schema describes. Before you write calls of a tool in a',
-  '  script, load its schema with `load_tools`.',
+  '- `searchTools(query)` finds the MCP tools you may call now by the words of the query in their names and',
+  '  descriptions; a full name is a query too. It resolves with an array of at most 20 tools, those with the most',
+  '  matching words first: `{ name, description, changes, args }`, where `changes` is true for a tool that changes',
+  '  data and `args` is the JSON Schema of its arguments. The script can find a tool and the shape of its arguments',
+  '  itself: loading the tool with `load_tools` first is not required.',
+  '- `callTool(name, args)` calls an MCP tool by its name (`mcp__<server>__<tool>`) with the arguments its schema',
+  '  describes.',
   '  `callTool` resolves with the full answer of the tool; a refusal or a tool error rejects with',
   "  an error that has `outcome`, `reason` and `text`; the text of a tool error is empty, not the server's.",
   '  When the server sent `structuredContent`, `callTool` resolves with it, and the description of the tool',
   '  shows its structure.',
   "  Read the fields of a tool's answer directly (`r.data.issues`), never through fallbacks such as",
   "  `(r && r.x) || []`: a wrong guess of the answer's shape must fail, not return empty data.",
-  '- `readResult(callId)` resolves with the full result of an earlier direct tool call of yours that came to you',
-  '  as a stored result, by the `callId` the stored result names.',
+  '- `readResult(callId)` resolves with the full value of any earlier result of yours that came to you as a stored',
+  "  result, an earlier script's included, by the `callId` the stored result names.",
   '- `console.log`, `console.info`, `console.warn`, `console.error` write to the script output, which the',
   '  user sees and you do not.',
   'The global `input` is `null`, or, when you name text files of yours in `files` by id, an object with the whole',
   'text of each such file under its id.',
+  `A large returned value, up to ${CODE_RUN_RESULT_MAX_BYTES} bytes of JSON, is stored whole and shown to you by its`,
+  'start and end: read the rest as of any stored result, do not run the script again.',
+  `A script that works longer than ${BACKGROUND_AFTER_MS / 1000} seconds goes on in the background: the call then says so, and`,
+  'the outcome comes to you later as a message. Do not start the script again and do not poll for its end.',
 ];
 
 const DESCRIPTION = [
   ...SCRIPT_API,
   'Class `read` runs at once and may call only tools marked read-only; class `write` waits for one decision',
   'of the user, who sees the script and the tools it names, and may call only the tools named literally',
-  'in the script.',
+  'in the script: write there the name of every changing tool, a tool `searchTools` finds included.',
 ].join('\n');
 
-/** How `run_code` reads where a `write` run cannot be decided by anyone (`ToolConfirmation.withoutCard`). */
+/** How `run_code` reads for an agent that may only read (`ToolConfirmation.withoutCard`). */
 const READ_ONLY_DESCRIPTION = [
   ...SCRIPT_API,
   'Only class `read` is available in this run: it runs at once and may call only tools marked read-only.',
@@ -279,23 +300,23 @@ export interface CodeRunRequest {
 export type CodeRun = (
   request: CodeRunRequest,
   call: OutsideToolInput<unknown>,
-) => Promise<ToolRunResult>;
+) => Promise<ToolRunResult | BackgroundExecution>;
 
 /** One run: what the requests of its script are checked against and written with. */
 interface RunScope {
   readonly caller: ToolCaller;
   readonly callId: string;
-  readonly attempt: number;
   readonly codeScope: CodeCallScope;
-  readonly guard: OutsideToolInput<unknown>['guard'];
+  /** Who holds the run now: every audit row goes through its `guard`. */
+  readonly hold: RunHold;
   readonly logger: Logger;
 }
 
 /**
  * The code run (design-code-execution.md, the `run_code` tool contract; KD-3, KD-6, KD-7, KD-10,
  * KD-11): runs a script through `CodeRunner` on behalf of the owner, with one set of the users'
- * run places for every entry. Every tool call of the script gets its audit row through the step's
- * `guard` before it reaches its server.
+ * run places for every entry. Every tool call of the script gets its audit row through the `guard` of the run's
+ * holder before it reaches its server. A run that outlives its call goes to `BackgroundRuns`; its end frees the place.
  */
 function createCodeRun(deps: RunCodeDeps): CodeRun {
   const texts = runTexts(deps.codeRun);
@@ -323,14 +344,13 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       });
       return { kind: 'finish', reason: 'call_limit' };
     }
-    const target = callTargetOf(run.codeScope.snapshot, request.name);
+    const target = targetOfName(request.name);
     const key = {
       taskId: run.caller.agentId,
       runCallId: run.callId,
-      attempt: run.attempt,
       seq,
     };
-    const opened = await run.guard(() =>
+    const opened = await run.hold.guard(() =>
       deps.codeCallRows.open({ ...key, ...target, args: request.args }),
     );
     if (opened.outcome === 'fenced') {
@@ -348,7 +368,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
         {
           ...run.codeScope,
           signal,
-          logger: run.logger.child({ attempt: run.attempt, seq }),
+          logger: run.logger.child({ seq }),
         },
       )
       .catch(async (error: unknown) => {
@@ -431,15 +451,62 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       : { kind: 'value', value: found.value };
   }
 
-  /** Starts the run and turns its end into the tool's result. */
+  /**
+   * A script's `searchTools`: the MCP tools of the caller's servers its owner may use at this moment. It writes
+   * nothing, so it does not wait for the holder of the run, and searches are counted apart from calls.
+   */
+  async function answerSearch(
+    run: RunScope,
+    { query }: Extract<BridgeRequest, { op: 'search' }>,
+    seq: number,
+  ): Promise<RequestAnswer> {
+    if (seq > deps.codeRun.maxToolCalls) {
+      run.logger.warn('code run reached its search limit', {
+        seq,
+        maxSearches: deps.codeRun.maxToolCalls,
+      });
+      return { kind: 'finish', reason: 'call_limit' };
+    }
+    if (query.length > SEARCH_QUERY_MAX_CHARS) {
+      run.logger.info('code run search refused: the query is too long', {
+        queryChars: query.length,
+      });
+      return {
+        kind: 'error',
+        error: {
+          outcome: 'refused',
+          reason: 'invalid_arguments',
+          text: `the query is longer than ${SEARCH_QUERY_MAX_CHARS} characters`,
+        },
+      };
+    }
+    const startedAt = Date.now();
+    const { tools } = await deps.registry.toolsFor(run.caller.ownerId, {
+      servers: run.caller.servers,
+      tools: [],
+      root: false,
+      startable: [],
+      listDelegation: false,
+      scripts: [],
+    });
+    const found = searchTools(tools.filter(isMcp), query);
+    run.logger.info('code run searched tools', {
+      query,
+      found: found.length,
+      durationMs: Date.now() - startedAt,
+    });
+    return { kind: 'value', value: found };
+  }
+
+  /** Runs the script to its end, whoever holds the run by then. */
   async function runScript(
     run: RunScope,
     request: CodeRunRequest,
-    signal: AbortSignal,
-  ): Promise<ToolRunResult> {
+  ): Promise<ScriptEnd> {
     const startedAt = Date.now();
     let calls = 0;
-    let fenced = false;
+    let searches = 0;
+    let lastCall: Promise<RequestAnswer | 'fenced'> | undefined;
     // The tools whose calls a training tree recorded and did not send, in call order (design-training.md).
     const recorded: string[] = [];
     run.logger.info('code run started', {
@@ -448,7 +515,6 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       scriptSha256: sha256(request.code),
       scriptName: request.scriptName,
       versionNumber: run.caller.run.version.number,
-      attempt: run.attempt,
       description: request.description,
     });
     const outcome = await deps.codeRunner.run({
@@ -462,21 +528,39 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       },
       onRequest: async (request, runSignal) => {
         if (request.op === 'read') return answerRead(run, request);
-        calls += 1;
-        const answer = await answerCall(run, request, calls, runSignal);
-        if (answer === 'fenced') {
-          fenced = true;
-          return { kind: 'finish', reason: 'aborted' };
+        if (request.op === 'search') {
+          searches += 1;
+          return answerSearch(run, request, searches);
         }
+        calls += 1;
+        lastCall = answerCall(run, request, calls, runSignal);
+        const answer = await lastCall;
+        if (answer === 'fenced') return { kind: 'finish', reason: 'aborted' };
         if (answer.kind === 'error' && answer.error.outcome === 'recorded')
           recorded.push(request.name);
         return answer;
       },
-      signal,
+      signal: run.hold.signal,
       logger: run.logger,
     });
+    run.hold.end();
+    // A call the end of the run cancelled writes its own outcome before the run's closing marks open rows `unknown`.
+    await Promise.allSettled([lastCall]);
 
-    const ran = fenced ? interrupted(texts) : outcomeOfRun(outcome, texts);
+    if (outcome.status === 'failed' && outcome.reason === 'aborted') {
+      run.logger.info('code run cut off', {
+        calls,
+        durationMs: Date.now() - startedAt,
+      });
+      return { kind: 'aborted' };
+    }
+    const ran = outcomeOfRun(outcome, texts);
+    if (ran.kind === 'refused') {
+      run.logger.info('code run refused: the server has no free run place', {
+        reason: ran.reason,
+      });
+      return ran;
+    }
     const outputFields = request.fields?.outputFields ?? null;
     const resultCheck =
       outputFields !== null &&
@@ -487,11 +571,22 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
             outcome.value === null ? null : parseResult(outcome.value),
           )
         : null;
-    const result = maskResult(
+    const checked =
       resultCheck?.ok === false
         ? failure(mismatchText('result', resultCheck.field))
-        : ran,
-    );
+        : ran;
+    const masked = maskResult(checked);
+    const result =
+      masked.outcome === 'tool_error'
+        ? { ...masked, text: failedRunText(request.runClass, masked.text) }
+        : masked;
+    // The returned value of a run that ended well, secrets masked; `undefined` — the script returned nothing or failed.
+    const value =
+      outcome.status !== 'failed' &&
+      outcome.value !== null &&
+      (result.outcome === 'success' || result.outcome === 'empty')
+        ? maskValue(parseResult(outcome.value), deps.maskSecrets)
+        : undefined;
     if (outcome.output !== '')
       run.logger.info('code run output', {
         output: deps.maskSecrets(outcome.output),
@@ -504,53 +599,60 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       ...(resultCheck?.ok === false
         ? { resultField: resultCheck.field?.name ?? null }
         : {}),
+      resultChars: result.text.length,
       calls,
       durationMs: Date.now() - startedAt,
     });
-    const raw =
-      request.scriptName !== null &&
-      outcome.status !== 'failed' &&
-      outcome.value !== null &&
-      (result.outcome === 'success' || result.outcome === 'empty')
-        ? {
-            fullResult: {
-              value: maskValue(parseResult(outcome.value), deps.maskSecrets),
-            },
-          }
-        : {};
     return {
-      ...result,
-      ...raw,
+      kind: 'done',
+      outcome: result.outcome,
+      text: result.text,
+      output: result.output ?? null,
+      value,
+      recorded,
+    };
+  }
+
+  /** The call's result of a run that ended while the call waited for it. */
+  async function resultOf(
+    end: ScriptEnd,
+    callId: string,
+    scriptName: string | null,
+  ): Promise<ToolRunResult> {
+    if (end.kind === 'aborted') return interrupted(texts);
+    if (end.kind === 'refused') return end;
+    const { outcome, text, output, value, recorded } = end;
+    return {
+      kind: 'done',
+      outcome,
+      output,
+      ...(outcome === 'success'
+        ? resultForModel(
+            callId,
+            { value, text },
+            await readToolResultSettings(deps.settingsRows),
+          )
+        : { text }),
+      ...(scriptName === null || value === undefined
+        ? {}
+        : { fullResult: { value } }),
       ...(recorded.length === 0 ? {} : { recorded }),
     };
   }
 
-  /** The attempt of a run: 1 for `write` (it has no `run_attempt` record); for `read`, recorded through `guard` (KD-7). */
-  async function attemptOf(
+  /**
+   * Whether the intent of the run is written, which must be so before the process starts; a `write` run's is written
+   * with its decision.
+   */
+  async function hasIntent(
     runClass: RunCodeArgs['class'],
-    call: OutsideToolInput<unknown>,
-    logger: Logger,
-  ): Promise<number | DoneResult> {
-    if (runClass === 'write') return 1;
-    const bumped = await call.guard(() =>
-      deps.callRecords.startAttempt({
-        taskId: call.caller.agentId,
-        callId: call.callId,
-      }),
+    { caller, callId, guard }: OutsideToolInput<unknown>,
+  ): Promise<boolean> {
+    if (runClass === 'write') return true;
+    const intent = await guard(() =>
+      deps.callRecords.markIntent({ taskId: caller.agentId, callId }),
     );
-    if (bumped.outcome === 'fenced') {
-      logger.warn('code run not started: its attempt was fenced');
-      return interrupted(texts);
-    }
-    if (bumped.value === null) {
-      logger.warn('code run not started: it was lost to a restart twice');
-      return failure(texts.twiceInterrupted);
-    }
-    if (bumped.value > 1)
-      logger.warn('code run re-executed after a lost step', {
-        attempt: bumped.value,
-      });
-    return bumped.value;
+    return intent.outcome === 'committed' && intent.value;
   }
 
   return async (request, call) => {
@@ -572,55 +674,96 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
         text: mismatchText('input', inputCheck.field),
       };
     }
-    // A `write` run starts only with the list of its decided request (DC-16); a `read` run has none.
-    let confirmedNames: readonly string[] | undefined;
+    // A `write` run starts only with the list of its decided request; a `read` run has none.
+    let confirmedCalls: readonly CanCallEntry[] | undefined;
     if (request.runClass === 'write') {
-      const confirmed = confirmedNamesOf(call.confirmed);
+      const confirmed = confirmedCallsOf(call.confirmed);
       if (!confirmed.ok) {
         logger.warn(
           'code run not started: the decided request has no readable list',
         );
         return failure(confirmed.text);
       }
-      confirmedNames = confirmed.names;
+      confirmedCalls = confirmed.canCall;
     }
     const release = seats.take(caller.ownerId);
     if (release === undefined) {
-      logger.warn('code run refused: the user has no free run place', {
+      logger.info('code run refused: the user has no free run place', {
         maxConcurrentPerUser: deps.codeRun.maxConcurrentPerUser,
       });
-      return failure(texts.perUserLimit);
+      return noPlace(texts.perUserLimit);
     }
+    let intended: boolean;
     try {
-      const attempt = await attemptOf(request.runClass, call, logger);
-      if (typeof attempt !== 'number') return attempt;
-      const { registry } = deps;
-      // The servers the caller declares from its snapshot, not the library's record now (ADR-0011, ADR-0017).
-      const snapshot = await registry.declaredMcpTools(caller.servers);
-      return await runScript(
-        {
-          caller,
-          callId,
-          attempt,
-          guard: call.guard,
-          logger,
-          codeScope: {
-            caller,
-            snapshot,
-            runClass: request.runClass,
-            ...(confirmedNames === undefined ? {} : { confirmedNames }),
-            callId,
-            signal: call.signal,
-            logger,
-          },
-        },
-        request,
-        call.signal,
-      );
-    } finally {
+      intended = await hasIntent(request.runClass, call);
+    } catch (error) {
       release();
+      throw error;
     }
+    if (!intended) {
+      release();
+      logger.warn('code run not started: its intent was not written');
+      return interrupted(texts);
+    }
+    const hold = createRunHold({
+      guard: call.guard,
+      signal: call.signal,
+      logger,
+    });
+    const startedAt = new Date().toISOString();
+    // The place is the process's: the end of the run frees it, not the end of the call.
+    const ended = runScript(
+      {
+        caller,
+        callId,
+        hold,
+        logger,
+        codeScope: {
+          caller,
+          runClass: request.runClass,
+          ...(confirmedCalls === undefined ? {} : { confirmedCalls }),
+          callId,
+          signal: hold.signal,
+          logger,
+        },
+      },
+      request,
+    ).finally(release);
+    const { scriptName } = request;
+    if (call.toEnd || (await endsInTime(ended)))
+      return resultOf(await ended, callId, scriptName);
+    deps.backgroundRuns.put(
+      { taskId: caller.agentId, callId },
+      { hold, ended },
+    );
+    return {
+      kind: 'background',
+      task: {
+        callId,
+        title: scriptName ?? request.description,
+        script: scriptName,
+        startedAt,
+      },
+    };
   };
+}
+
+/** The text of a failed run, bounded; a `write` run's keeps the warning about its calls whole. */
+function failedRunText(runClass: RunCodeArgs['class'], text: string): string {
+  const cut = failureTextOf(text);
+  return runClass === 'write' ? partlyDone(cut) : cut;
+}
+
+/** Whether the run ends, well or not, before `BACKGROUND_AFTER_MS` pass. */
+function endsInTime(ended: LiveRun['ended']): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), BACKGROUND_AFTER_MS);
+    const inTime = (): void => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    ended.then(inTime, inTime);
+  });
 }
 
 /** The script's `input` a call gives, apart from a failed call. */
@@ -721,19 +864,23 @@ export class RunCodeTool {
     @Inject(CallRecords) callRecords: CallRecords,
     @Inject(CodeCallsRepository) codeCallRows: CodeCallsRepository,
     @Inject(ToolResultsRepository) toolResultRows: ToolResultsRepository,
+    @Inject(SettingsRepository) settingsRows: SettingsRepository,
     @Inject(ToolRegistry) registry: ToolRegistry,
     @Inject(ToolRunner) runner: ToolRunner,
     @Inject(AGENTS_CONFIG) config: Pick<AgentsConfig, 'codeRun'>,
     @Inject(MASK_SECRETS) maskSecrets: (text: string) => string,
     @Inject(ConversationFiles) files: ConversationFiles,
+    @Inject(BackgroundRuns) backgroundRuns: BackgroundRuns,
   ) {
     this.codeRun = createCodeRun({
       codeRunner,
       callRecords,
       codeCallRows,
       toolResultRows,
+      settingsRows,
       registry,
       runner,
+      backgroundRuns,
       codeRun: config.codeRun,
       maskSecrets,
     });

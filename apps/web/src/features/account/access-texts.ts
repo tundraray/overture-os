@@ -47,6 +47,8 @@ export function refusalText(
 /** Failure reasons of the conversation's root that read as the reply error block TH-08. */
 export const CHAT_FAILURE_REASONS = [
   'model_error',
+  'model_refused',
+  'empty_answer',
   'model_not_allowed',
   'model_not_connected',
   'no_models_allowed',
@@ -86,7 +88,12 @@ export function replyFailureText(
       ? t(`replyFailure.unnamed.${reason}`)
       : t(`replyFailure.${reason}`, { model: formatModel(model) });
   }
-  if (reason === 'turn_limit') return t('replyFailure.turn_limit');
+  if (
+    reason === 'turn_limit' ||
+    reason === 'model_refused' ||
+    reason === 'empty_answer'
+  )
+    return t(`replyFailure.${reason}`);
   if (model === null) return t('replyFailed');
   if (reason === 'model_not_allowed' || reason === 'model_not_connected') {
     return t(`replyFailure.${reason}`, { model: formatModel(model) });

@@ -126,3 +126,4 @@
 - [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — состояние бесед в списке трекера (TT-03) и в беседах задачи (TT-08); статусы шага плана (TT-11).
 - [docs/features/turn-context/uxrd.md](../../features/turn-context/uxrd.md) — вид «В очереди» в ответе главного агента, в полосе агентов и блоке сабагентов (TC-05).
 - [docs/features/attention-push/uxrd.md](../../features/attention-push/uxrd.md) — состояние беседы в строке экрана «Уведомления» (AP-10).
+- [docs/features/history-organisation/uxrd.md](../../features/history-organisation/uxrd.md) — «Ждёт вас» у получателя сообщения, вариант «Метка» (HO-18).

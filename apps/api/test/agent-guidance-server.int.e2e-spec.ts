@@ -21,8 +21,7 @@
 // - unit, `packages/agents`: `read-skill.spec.ts` (a part by name, an unknown part, a chip, `<plugin>:<name>`, the preload's name),
 //   `skill-block.spec.ts` (script tools only after a read, a preload outside the list), `chat-listing.spec.ts` (the flag of the
 //   catalogue), `tool-declaration.spec.ts` (the catalogue of every session kind, the subagent's included).
-// - not automated: the compaction call gets no instruction block - two literal `null`s in `compaction-step.ts`, and the owner parked the
-//   question whether it should (design Open Questions); the training tree's `ask_user` (the existing `sendUnasked` path).
+// - not automated: the training tree's `ask_user` (the existing `sendUnasked` path).
 
 import { randomUUID } from 'node:crypto';
 import {
@@ -42,6 +41,11 @@ import {
   type SkillContent,
 } from '@overture-os/contracts';
 import { skillScriptToolName } from '@overture-os/agents';
+import {
+  CATALOGUE_HEADINGS,
+  listUnder,
+  toldState,
+} from '@overture-os/agents/testing';
 import { waitFor } from '@overture-os/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -373,9 +377,9 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
 
       // The declined proposal never reached a prompt; the saved text is in the chat's next call
       expect(
-        first.calls.filter((call) => call.instructions.includes('AG1-SECRET')),
+        first.calls.filter((call) => toldState(call).includes('AG1-SECRET')),
       ).toEqual([]);
-      expect(second.calls.at(-1)?.instructions).toContain(
+      expect(second.calls.map(toldState).at(-1)).toContain(
         `${PERSONAL_HEADING}\n${edited}`,
       );
     },
@@ -611,7 +615,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
         await untilAnswered(apiB, threadB, 'B answered.');
 
         const promptsOfA = [...rootOfA.calls, ...helperOfA.calls].map(
-          (call) => call.instructions,
+          toldState,
         );
         // The chat's two calls and the helper's one
         expect(promptsOfA.length).toBeGreaterThanOrEqual(3);
@@ -621,7 +625,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
           expect(prompt).toContain(`${PERSONAL_HEADING}\n${personalA}`);
           expect(prompt).not.toContain('AG3-PERSONAL-B');
         }
-        const promptsOfB = rootOfB.calls.map((call) => call.instructions);
+        const promptsOfB = rootOfB.calls.map(toldState);
         expect(promptsOfB.length).toBeGreaterThanOrEqual(1);
         for (const prompt of promptsOfB) {
           expect(prompt).toContain(`${ORGANISATION_HEADING}\n${organisation}`);
@@ -865,7 +869,11 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
         ['success', null, expect.stringContaining(ownText)],
         refusedRead(foreignSkill.name),
       ]);
-      const catalogue = root.calls[0]?.toolDescriptions[READ_SKILL_TOOL] ?? '';
+      const [firstCall] = root.calls;
+      if (firstCall === undefined) throw new Error('the chat made no call');
+      const catalogue = listUnder(firstCall, CATALOGUE_HEADINGS.skills).join(
+        '\n',
+      );
       expect(catalogue).toContain(ownSkill.name);
       expect(catalogue).not.toContain(foreignSkill.name);
       // The script of the read skill is a tool of the next step and runs
@@ -875,7 +883,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       // DC-3: a skill's name starts what a missing name starts, a temporary agent: the skill's text is not its prompt
       expect(named.calls.length).toBeGreaterThanOrEqual(1);
       expect(
-        named.calls.filter((call) => call.instructions.includes(ownText)),
+        named.calls.filter((call) => toldState(call).includes(ownText)),
       ).toEqual([]);
 
       // The own agent: the same answers from the same owner's list

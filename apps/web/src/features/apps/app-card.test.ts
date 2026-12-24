@@ -7,8 +7,8 @@ const app = (version: number) =>
   recordSummary({ id: fixtureId(1), kind: 'app', version });
 
 // The card's line from its group and the library list.
-// Catches an unsaved change shown as ready, a deleted app still shown as saved, and a card showing an older version
-// than the one its call saved.
+// Catches an unsaved change shown as ready, a deleted app still shown as saved, and a saved card naming
+// another version than the one its call made.
 describe('appCardView', () => {
   it.each<{
     name: string;
@@ -16,16 +16,6 @@ describe('appCardView', () => {
     live: ReturnType<typeof app> | null | undefined;
     view: string;
   }>([
-    {
-      name: 'a save the list has not caught up with shows its own version',
-      data: {
-        appId: 'a1',
-        stage: 'saved',
-        saved: { version: 2, edited: true },
-      },
-      live: app(1),
-      view: 'default changed 2',
-    },
     {
       name: 'a save the list is not yet re-read for shows its own success',
       data: {
@@ -37,14 +27,24 @@ describe('appCardView', () => {
       view: 'default saved 1',
     },
     {
-      name: 'a save the list has passed shows the current version',
+      name: 'the card of an edit keeps its own number after a return to the previous version',
+      data: {
+        appId: 'a1',
+        stage: 'saved',
+        saved: { version: 2, edited: true },
+      },
+      live: app(1),
+      view: 'default changed 2',
+    },
+    {
+      name: 'the card of a creation keeps its own number after later edits',
       data: {
         appId: 'a1',
         stage: 'saved',
         saved: { version: 1, edited: false },
       },
       live: app(3),
-      view: 'default saved 3',
+      view: 'default saved 1',
     },
     {
       name: 'a saved app the list no longer holds is unavailable',

@@ -27,7 +27,7 @@ describe('the turn context block', () => {
       block: [
         'Turn context:',
         'Today is Tuesday, 2026-12-01.',
-        'Time zone: Asia/Novosibirsk, UTC+07:00. Message times are in this time zone.',
+        'Time zone: Asia/Novosibirsk, UTC+07:00. Message times from here on are in this time zone.',
         "The user's name is Anna.",
       ].join('\n'),
     },
@@ -41,7 +41,7 @@ describe('the turn context block', () => {
       block: [
         'Turn context:',
         'Today is Monday, 2026-11-30.',
-        "Time zone: Europe/Moscow, UTC+03:00, the server's: the user's time zone is unknown. Message times are in this time zone.",
+        "Time zone: Europe/Moscow, UTC+03:00, the server's: the user's time zone is unknown. Message times from here on are in this time zone.",
         "The user's name is Anna.",
       ].join('\n'),
     },
@@ -55,7 +55,7 @@ describe('the turn context block', () => {
       block: [
         'Turn context:',
         'Today is Tuesday, 2026-12-01.',
-        'Time zone: Asia/Novosibirsk, UTC+07:00. Message times are in this time zone.',
+        'Time zone: Asia/Novosibirsk, UTC+07:00. Message times from here on are in this time zone.',
       ].join('\n'),
     },
     {
@@ -68,7 +68,7 @@ describe('the turn context block', () => {
       block: [
         'Turn context:',
         'Today is Monday, 2026-11-30.',
-        'Time zone: America/New_York, UTC-05:00. Message times are in this time zone.',
+        'Time zone: America/New_York, UTC-05:00. Message times from here on are in this time zone.',
         "The user's name is Anna.",
       ].join('\n'),
     },
@@ -83,7 +83,7 @@ describe('the turn context block', () => {
       block: [
         'Turn context:',
         'Today is Sunday, 2026-03-08.',
-        'Time zone: America/New_York, UTC-05:00. Message times are in this time zone.',
+        'Time zone: America/New_York, UTC-05:00. Message times from here on are in this time zone.',
         "The user's name is Anna.",
       ].join('\n'),
     },

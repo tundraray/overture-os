@@ -13,8 +13,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ALL_SERVERS, type RecordDetail } from '@overture-os/contracts';
-import { Info } from 'lucide-react';
-import { CAPTION, FormError } from '@/components/admin-form';
+import { FormError, FormNote } from '@/components/admin-form';
 import { useAdminTitles } from '@/components/admin-header';
 import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -470,15 +469,7 @@ export function RecordEditor({
         )}
         {newSystem && (
           // deep-agents MC-29: who sees a new system record and who changes it.
-          <p
-            className={cn(
-              CAPTION,
-              'text-muted-foreground flex items-start gap-2',
-            )}
-          >
-            <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            {tLibrary('editor.systemNewHint')}
-          </p>
+          <FormNote>{tLibrary('editor.systemNewHint')}</FormNote>
         )}
         {/* A disabled fieldset disables every native field inside while the save runs. */}
         <fieldset disabled={saving} className="contents">

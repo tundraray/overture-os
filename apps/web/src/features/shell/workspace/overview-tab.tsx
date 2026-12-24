@@ -29,7 +29,11 @@ import {
   fileKindIcon,
 } from '@/features/chat/conversation-file';
 import { useThreadFiles } from '@/features/chat/files-tab';
-import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
+import {
+  useFeedRetry,
+  useFeedSelector,
+  useOpenTab,
+} from '@/features/chat/feed/feed-context';
 import type { FeedState } from '@/features/chat/feed/feed-store';
 import {
   subtreeWaits,
@@ -48,9 +52,9 @@ import { useThreadForks } from '@/features/shell/chat-header';
 import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
 import {
   formatComingTime,
-  formatDuration,
   formatFileSize,
   formatListTime,
+  formatRunMinutes,
 } from '@/i18n/formats';
 import { planTodosOf } from '@/lib/shell/chat-tasks';
 import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
@@ -58,10 +62,14 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { agentPath, threadPath } from '@/lib/shell-route';
 import type { Announcement } from '@/lib/live/announcer-store';
 import { cn } from '@/lib/utils';
+import { GrantedToolsWidget } from './granted-tools-widget';
 import {
+  grantedToolItems,
   itemsOfResource,
+  itemsOfView,
   OverviewList,
   OverviewWidget,
+  PREVIEW_ITEMS,
   ROW_BUTTON,
   RowLine,
   rowName,
@@ -74,9 +82,6 @@ import type { PanelData } from './panel-tabs';
 const DocumentIcon = PANEL_TAB_ICON.document;
 const ScheduleIcon = PANEL_TAB_ICON.schedule;
 
-/** How many plan tasks the widget shows before the plan's own «N more». */
-const PLAN_WIDGET_VISIBLE_TASKS = 3;
-
 const TASKS_VIEW: PanelTab = { kind: 'tasks' };
 const DOCUMENTS_VIEW: PanelTab = { kind: 'documents' };
 const FILES_VIEW: PanelTab = { kind: 'files' };
@@ -85,6 +90,9 @@ type ThreadView = Extract<NonNullable<FeedState['view']>, { kind: 'thread' }>;
 
 const selectThreadView = (state: FeedState): ThreadView | null =>
   state.view?.kind === 'thread' ? state.view : null;
+
+const selectReadFailed = (state: FeedState): boolean =>
+  state.refreshFailed || state.loadError !== null;
 
 /**
  * The body of the pinned Overview tab: the conversation's widgets in one column, the context line last; the empty line
@@ -129,12 +137,11 @@ function ThreadOverview({
   views: readonly PanelTab[];
 }) {
   const view = useFeedSelector(selectThreadView, null);
+  const failed = useFeedSelector(selectReadFailed, false);
+  const read = { view, failed, ...useFeedRetry() };
   const fromView = <T,>(
-    items: (view: ThreadView) => readonly T[],
-  ): WidgetItems<T> =>
-    view === null
-      ? { status: 'loading' }
-      : { status: 'ready', items: items(view) };
+    itemsOf: (view: ThreadView) => readonly T[],
+  ): WidgetItems<T> => itemsOfView(read, itemsOf);
   const waiting = fromView((thread) =>
     waitingDecisions(thread).map((decision): Waiting => ({
       decision,
@@ -153,12 +160,23 @@ function ThreadOverview({
   const task = fromView((thread) =>
     thread.trackerTask === null ? [] : [thread.trackerTask],
   );
-  const forkCount = view === null ? null : view.thread.forkCount;
+  const forkCount = fromView(({ thread }) =>
+    thread.forkCount === 0 ? [] : [thread.forkCount],
+  );
+  const granted = grantedToolItems(read);
   const offered = new Set<PanelTabKind>(views.map((tab) => tab.kind));
-  const empty =
-    [waiting, agents, tasks, documents, files, schedules, delayed, task].every(
-      widgetHidden,
-    ) && forkCount === 0;
+  const empty = [
+    waiting,
+    agents,
+    tasks,
+    documents,
+    files,
+    schedules,
+    delayed,
+    task,
+    forkCount,
+    granted,
+  ].every(widgetHidden);
   return (
     <OverviewColumn>
       <WaitingWidget widget={waiting} threadId={threadId} />
@@ -177,7 +195,8 @@ function ThreadOverview({
       <SchedulesWidget widget={schedules} />
       <DelayedWidget widget={delayed} />
       <TaskWidget widget={task} />
-      <ForksWidget forkCount={forkCount} threadId={threadId} />
+      <ForksWidget widget={forkCount} threadId={threadId} />
+      <GrantedToolsWidget key={threadId} widget={granted} />
       {empty && <OverviewEmpty />}
       <ConversationMeterLine chat={view?.chat ?? null} />
     </OverviewColumn>
@@ -363,12 +382,6 @@ function LiveAgentRow({ node }: { node: AgentNode }) {
 function AgentRow({ node, seconds }: { node: AgentNode; seconds: number }) {
   const tFormats = useTranslations('formats');
   const tAgents = useTranslations('agents');
-  // Whole minutes, so the text changes once a minute.
-  const minutes = Math.floor(seconds / 60);
-  const runTime =
-    minutes === 0
-      ? tFormats('duration.underMinute')
-      : formatDuration(tFormats, minutes * 60_000);
   const status = subtreeWaits(node)
     ? 'awaiting_confirmation'
     : agentStatusView(node);
@@ -383,7 +396,7 @@ function AgentRow({ node, seconds }: { node: AgentNode; seconds: number }) {
         href: agentPath(node.agentId),
         aside: {
           kind: 'time',
-          time: runTime,
+          time: formatRunMinutes(tFormats, seconds),
           note: status === 'queued' ? tAgents('queuedNote') : null,
         },
       }}
@@ -417,7 +430,7 @@ function PlanWidget({
       {(tasks) => (
         <PlanCompact
           todos={planTodosOf(tasks)}
-          maxVisibleTodos={PLAN_WIDGET_VISIBLE_TASKS}
+          maxVisibleTodos={PREVIEW_ITEMS}
           className="-mx-1"
         />
       )}
@@ -687,15 +700,16 @@ function TaskRow({ task }: { task: LinkedTask }) {
 
 /** «Branches»: mounted only while the conversation has forks, so a conversation without them reads nothing. */
 function ForksWidget({
-  forkCount,
+  widget,
   threadId,
 }: {
-  /** null until the conversation's view arrives. */
-  forkCount: number | null;
+  /** The forks' count from the conversation's view; no item — no forks. */
+  widget: WidgetItems<number>;
   threadId: string;
 }) {
-  if (forkCount === null) return <ForksFrame widget={{ status: 'loading' }} />;
-  if (forkCount === 0) return null;
+  if (widget.status !== 'ready') return <ForksFrame widget={widget} />;
+  const [forkCount] = widget.items;
+  if (forkCount === undefined) return null;
   return <ForksRead threadId={threadId} forkCount={forkCount} />;
 }
 

@@ -9,18 +9,16 @@ import {
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
   type ToolPair,
+  type ToolRefusalReason,
   ToolRefusalReasonSchema,
   type ToolOutcome,
   ToolOutcomeSchema,
 } from '@overture-os/contracts';
 
-import type { SendGrant } from '../../session/call-records';
-import type { Attendance } from '../../tools/tool';
+import type { ToolGrant } from '../../session/history-entries';
 
 /** What the rule decides on, read by the step before it (improvements design-server.md KD-1, KD-2). */
 export interface CallRuleFacts {
-  /** The caller's root: a conversation's grant names it. */
-  readonly rootId: string;
   /** The pair of an MCP tool; `null` for `run_code`, a script, a library write and every other built-in tool. */
   readonly pair: ToolPair | null;
   /** The kind of the card the tool built. */
@@ -38,7 +36,7 @@ export interface CallRuleFacts {
 
 /** What becomes of a call that needs a card and has no decision of the user. */
 export type CallRuling =
-  | { readonly kind: 'send'; readonly grant: SendGrant }
+  | { readonly kind: 'send'; readonly grant: ToolGrant }
   | {
       readonly kind: 'refuse';
       readonly reason: typeof ToolRefusalReasonSchema.enum.unattended;
@@ -69,8 +67,8 @@ const UNASKED_IN_SCHEDULE: readonly string[] = [
 ];
 
 /**
- * Cards only the user himself answers: not offered where nobody can answer (`toolOffer`), and the only ones a training
- * shows, by the trainer of a test run.
+ * Cards only the user himself answers: an agent nobody attends never has their tools (`candidateTools`), and they are the
+ * only ones a training shows, by the trainer of a test run.
  */
 const ANSWERED_BY_THE_USER: readonly string[] = [
   AGENTS_QUESTION_CONFIRMATION,
@@ -99,7 +97,7 @@ function unattended(text: string): Extract<CallRuling, { kind: 'refuse' }> {
 
 /**
  * What a schedule's run answers a card of this kind with at this access level: the refusal's text, or `null` — the
- * call is sent without the card. The one table both `callRule` and `toolOffer` read.
+ * call is sent without the card.
  */
 function cardRefusalText(
   cardKind: string,
@@ -130,10 +128,7 @@ export function callRule(facts: CallRuleFacts): CallRuling {
       : unattended(refusal);
   }
   if (facts.pair !== null && hasPair(facts.conversationPairs, facts.pair)) {
-    return {
-      kind: 'send',
-      grant: { kind: 'conversation', rootId: facts.rootId, pair: facts.pair },
-    };
+    return { kind: 'send', grant: { kind: 'conversation' } };
   }
   return { kind: 'card' };
 }
@@ -155,128 +150,54 @@ const NOBODY_ATTENDS_TEXT =
  */
 export const NOBODY_ATTENDS_REFUSAL = unattended(NOBODY_ATTENDS_TEXT);
 
-/** What the offer of a tool to the model is decided on, read once per step before the model is called. */
-export interface OfferFacts {
+/** What the rules of a call read of its tool (`toolFactsOf`). */
+export interface ToolFacts {
   /** The kind of the card the tool's calls ask for (`agents.tool_confirmation` for a changing MCP tool); `null` — none. */
   readonly cardKind: string | null;
-  /**
-   * Only the calls with certain arguments need the card, and the rest only read (`ToolConfirmation.withoutCard`):
-   * those run without it where no card can be asked.
-   */
+  /** Only the calls with certain arguments need the card, and the rest only read (`ToolConfirmation.withoutCard`). */
   readonly cardByArgs: boolean;
-  /** `AgentTool.attendedOnly`. */
-  readonly attendedOnly: boolean;
-  /** The tool only reads: `AgentTool.readOnly`, an MCP tool's `readOnly` (turn-context KD-4). */
+  /** The tool only reads: `AgentTool.readOnly`, an MCP tool's `readOnly`. */
   readonly readOnly: boolean;
-  /** The tool is `propose_steps`, the order of steps of plan mode (turn-context KD-4). */
+  /** The tool is `propose_steps`, the order of steps of plan mode. */
   readonly proposesSteps: boolean;
-  /** The tool is `start_trainer`. */
-  readonly startsTrainer: boolean;
-  /** `MessageMarks.awaitsTrainer`. */
-  readonly awaitsTrainer: boolean;
-  /** The step is the root's own, and its last message is in plan mode with no approved order of steps after it. */
-  readonly planMode: boolean;
-  /** Who answers the step's cards: the user, a schedule at its level, or nobody. */
-  readonly attendance: Attendance;
 }
 
-/** Whether the model is offered a tool: whole, only as it reads without its card (`without_card`), or not at all. */
-export type ToolOffer =
-  | { readonly kind: 'offered' }
-  | { readonly kind: 'without_card' }
-  | {
-      readonly kind: 'hidden';
-      readonly reason:
-        | 'unattended'
-        | 'nobody_to_answer'
-        | 'plan_not_approved'
-        | 'not_in_plan_mode'
-        | 'trainer_not_awaited';
-    };
-
-/** What the model reads for a changing call refused in plan mode (turn-context FR-03). */
+/** What the model reads for a changing call refused in plan mode. */
 const PLAN_NOT_APPROVED_TEXT =
   'The user asked to agree on the steps first and has not approved any yet, so this call was not made. ' +
   'Keep reading, then propose the order of steps with propose_steps, or answer in text if no change is needed.';
 
-/** What of a tool decides it in plan mode: the same facts for its offer and for its calls. */
-type PlanToolFacts = Pick<
-  OfferFacts,
-  'readOnly' | 'proposesSteps' | 'cardByArgs'
->;
+/** What the model reads for `propose_steps` called when plan mode is off or its steps are approved. */
+const NOT_IN_PLAN_MODE_TEXT =
+  'The order of steps is proposed only in plan mode, and it is not on now, so this call was not made. ' +
+  'Act on the request, or answer in text.';
 
 /**
- * Whether a call runs in plan mode (turn-context KD-4, Invariant 1): a reading tool and `propose_steps` do, a tool
- * that needs its card only for some calls (`run_code`) runs the calls without one, every other call is refused
- * `plan_not_approved` — also of a tool the model was not offered. Outside plan mode nothing is refused here.
+ * Whether a call runs in the plan mode of the turn. In it a reading tool and `propose_steps` run, a tool that needs its
+ * card only for some calls (`run_code`) runs the calls without one, every other call is refused `plan_not_approved`.
+ * Outside it only `propose_steps` is refused, `not_allowed`.
  */
 export function planRefusal(
-  facts: PlanToolFacts & {
+  facts: Omit<ToolFacts, 'cardKind'> & {
+    /** `MessageMarks.planMode`. */
     readonly planMode: boolean;
     /** This call needs its card (`ToolRunner.needsConfirmation`). */
     readonly needsCard: boolean;
   },
-): {
-  readonly reason: typeof ToolRefusalReasonSchema.enum.plan_not_approved;
-  readonly text: string;
-} | null {
-  if (!facts.planMode || facts.readOnly || facts.proposesSteps) return null;
+): { readonly reason: ToolRefusalReason; readonly text: string } | null {
+  if (facts.proposesSteps)
+    return facts.planMode
+      ? null
+      : {
+          reason: ToolRefusalReasonSchema.enum.not_allowed,
+          text: NOT_IN_PLAN_MODE_TEXT,
+        };
+  if (!facts.planMode || facts.readOnly) return null;
   if (facts.cardByArgs && !facts.needsCard) return null;
   return {
     reason: ToolRefusalReasonSchema.enum.plan_not_approved,
     text: PLAN_NOT_APPROVED_TEXT,
   };
-}
-
-/**
- * The offer of plan mode, by the table of `planRefusal`: `propose_steps` only in plan mode; in it, a tool none of
- * whose calls would run is hidden and one whose calls without a card run is offered `without_card`; `null` — plan
- * mode leaves the tool to the other rules.
- */
-function planOffer(facts: OfferFacts): ToolOffer | null {
-  if (facts.proposesSteps)
-    return facts.planMode
-      ? null
-      : { kind: 'hidden', reason: 'not_in_plan_mode' };
-  if (!facts.planMode || facts.readOnly) return null;
-  return facts.cardByArgs
-    ? { kind: 'without_card' }
-    : { kind: 'hidden', reason: 'plan_not_approved' };
-}
-
-/**
- * Whether a tool is offered to the model: a tool whose every call would be refused, or answered by nobody, for a
- * reason known before the model is called is not offered at all. Decided from the same tables the calls are ruled
- * by, so the two cannot differ: `cardRefusalText` of `callRule`, and `attendedOnly` of `ATTENDED_ONLY_REFUSAL`.
- *
- * - A card only the user answers himself — a question (`ask_user`), a connection (`connect_server`), the plan and the
- *   offer of a test run — where nobody can answer, a schedule's run, a training or a nightly review: hidden (personal-token KD-3).
- * - Plan mode (`planOffer`): only reading tools, `run_code` without its card and `propose_steps`, which is hidden
- *   outside plan mode.
- * - `start_trainer` is hidden unless the answered message asks for the trainer and none was started for it.
- * - In a schedule's run: an `attendedOnly` tool is hidden; a tool whose card the run refuses is hidden when every
- *   call of it needs the card, and offered `without_card` when only some do (`run_code`: its `write` class).
- * - Everything else is offered: what a call's arguments, the user's rights at the send or the user decide
- *   stays the call's.
- */
-export function toolOffer(facts: OfferFacts): ToolOffer {
-  const { cardKind, attendance } = facts;
-  if (answeredByTheUser(cardKind) && attendance.kind !== 'user')
-    return { kind: 'hidden', reason: 'nobody_to_answer' };
-  if (facts.startsTrainer && !facts.awaitsTrainer)
-    return { kind: 'hidden', reason: 'trainer_not_awaited' };
-  const plan = planOffer(facts);
-  if (plan !== null) return plan;
-  if (attendance.kind !== 'schedule') return { kind: 'offered' };
-  if (facts.attendedOnly) return { kind: 'hidden', reason: 'unattended' };
-  if (
-    cardKind === null ||
-    cardRefusalText(cardKind, attendance.access) === null
-  )
-    return { kind: 'offered' };
-  return facts.cardByArgs
-    ? { kind: 'without_card' }
-    : { kind: 'hidden', reason: 'unattended' };
 }
 
 /** From this many past same calls on, a new one runs with the repeat mark (FR-06). */

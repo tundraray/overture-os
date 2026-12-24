@@ -42,8 +42,8 @@ export type AppCardView = {
 
 /**
  * The card's state from its build group and the app's row in `libraryIndex`: `live`
- * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card shows the
- * newer of its own version and the list's, so it shows its success before the list catches up.
+ * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card names the
+ * version its own call made, whichever version is active; an unsaved change names the open one.
  */
 export function appCardView(
   { appId, stage, saved }: AppBuildData,
@@ -51,7 +51,6 @@ export function appCardView(
 ): AppCardView {
   if (appId !== null && live === null)
     return { state: 'gone', line: { key: 'unavailable' } };
-  const openVersion = live?.version ?? saved?.version;
   switch (stage) {
     case 'building':
     case 'fixing':
@@ -61,7 +60,7 @@ export function appCardView(
         state: 'default',
         line: {
           key: saved?.edited === true ? 'changed' : 'saved',
-          version: Math.max(saved?.version ?? 0, live?.version ?? 0),
+          version: saved?.version,
         },
       };
     case 'not_saved':
@@ -71,6 +70,7 @@ export function appCardView(
           state: 'failed',
           line: { key: stage === 'stopped' ? 'buildStopped' : 'notBuilt' },
         };
+      const openVersion = live?.version ?? saved?.version;
       if (openVersion === undefined) return { state: 'loading', line: null };
       return {
         state: 'failed',
@@ -83,10 +83,21 @@ export function appCardView(
   }
 }
 
+/** Reads the library list once more when it holds a lower version than the call saved, so the open tab follows. */
+function useListCatchUp(
+  saved: number | undefined,
+  listed: number | undefined,
+): void {
+  const { libraryIndex } = useShellServices();
+  const behind = saved !== undefined && listed !== undefined && listed < saved;
+  useEffect(() => {
+    if (behind) void libraryIndex.refresh();
+  }, [behind, saved, libraryIndex]);
+}
+
 /**
  * The app card of a build group: the app's name and the group's line.
- * «Открыть» opens the app's tab in its current version and exists once the app has an id. A success newer than the
- * library list asks the list to be read again.
+ * «Открыть» opens the app's tab in its current version and exists once the app has an id.
  */
 export function AppCard({
   data,
@@ -96,14 +107,8 @@ export function AppCard({
   onOpen: OpenCard;
 }) {
   const t = useTranslations('apps.card');
-  const { libraryIndex } = useShellServices();
   const live = useLiveRecord(data.appId);
-  const behind =
-    live != null && data.saved !== null && live.version < data.saved.version;
-  useEffect(() => {
-    if (behind) void libraryIndex.refresh();
-  }, [behind, libraryIndex]);
-
+  useListCatchUp(data.saved?.version, live?.version);
   const { state, line } = appCardView(data, live);
   const name = data.name ?? live?.name ?? t('unnamed');
   return (

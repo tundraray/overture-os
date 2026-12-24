@@ -72,6 +72,7 @@ import {
   useTurnGroupBy,
 } from './turn-chain';
 import { outcomeOf } from './tool-call-outcome';
+import { thinkingOf, useHeldThought, useThought } from './use-thought';
 import { SourceCaption, useSourceCaption } from './source-caption';
 
 /**
@@ -203,6 +204,8 @@ function useFocusFollowsAnsweredCall() {
   return { rootRef, onFocus };
 }
 
+const messageThinking = (s: AssistantState) => thinkingOf(s.message);
+
 /** A `data-*` part of a turn (an event line, a document or a card): the registry's view of its name. */
 const FeedDataPart: FC<{ name: string; data: unknown }> = ({ name, data }) => {
   const { feedParts } = useShellServices().slots;
@@ -222,6 +225,8 @@ export const AssistantMessage: FC = () => {
   );
   const answerSeq = useAuiState(toolFreeSeqOf);
   const groupBy = useTurnGroupBy();
+  // Held here, not in the chain: the chain mounts again when the draft's reasoning becomes a stored one.
+  const thought = useHeldThought(useThought(messageThinking));
   const { rootRef: contentRef, onFocus: onContentFocus } =
     useFocusFollowsAnsweredCall();
 
@@ -257,7 +262,11 @@ export const AssistantMessage: FC = () => {
                   return <LaunchGroup group={part}>{children}</LaunchGroup>;
                 switch (part.type) {
                   case 'group-chain':
-                    return <TurnChain group={part}>{children}</TurnChain>;
+                    return (
+                      <TurnChain group={part} thought={thought}>
+                        {children}
+                      </TurnChain>
+                    );
                   case 'group-steps':
                     return <ChainSteps>{children}</ChainSteps>;
                   case 'group-reasoning': {
@@ -464,7 +473,7 @@ export const MessageQuote: FC = () => {
 const TurnTimeCaption: FC = () => {
   const t = useTranslations('chat.turnTime');
   const tFormats = useTranslations('formats');
-  // The turn's time `toFeed` put on its message (chat-aui-model KD-6).
+  // The turn's time the feed build put on its message.
   const time = useMessageTiming();
   const running = useAuiState((s) => s.thread.isRunning);
   const visibility = useActionBarVisibility();

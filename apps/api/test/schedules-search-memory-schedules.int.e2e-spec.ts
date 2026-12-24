@@ -18,7 +18,13 @@
 //   - NFR-03 (pass period under a minute) is a constant, not tested; NFR-05 (360 px) is checked in a browser during the screens.
 
 import { randomUUID } from 'node:crypto';
-import { createLatch, LOAD_TOOLS_TOOL } from '@overture-os/agents/testing';
+import {
+  createLatch,
+  LOAD_TOOLS_TOOL,
+  MODE_HEADINGS,
+  sectionInForce,
+  toldState,
+} from '@overture-os/agents/testing';
 import {
   ASK_USER_TOOL,
   type ConversationView,
@@ -231,13 +237,14 @@ function schedulesOf(api: ChatApi) {
 interface RunRow {
   readonly id: string;
   readonly conversationId: string | null;
+  readonly refusal: string | null;
   readonly manual: boolean;
   readonly dueAt: Date;
 }
 
 async function runRows(scheduleId: string): Promise<RunRow[]> {
   const { rows } = await harness.pool.query<RunRow>(
-    `SELECT id, conversation_id AS "conversationId", manual, due_at AS "dueAt"
+    `SELECT id, conversation_id AS "conversationId", refusal, manual, due_at AS "dueAt"
        FROM app.schedule_runs WHERE schedule_id = $1 ORDER BY due_at, id`,
     [scheduleId],
   );
@@ -484,6 +491,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
           dueAt: '2030-03-04T09:00:00.000Z',
           manual: false,
           conversationId: thread.id,
+          refusal: null,
         },
       ]);
       expect((await schedules.get(created.id)).nextRunAt).toBe(
@@ -976,7 +984,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       });
 
       // The conversation is deleted: its rows no longer offer it, «Run now» is refused and writes nothing, and the next term
-      // pauses «this conversation» without a row while «new conversation» goes on
+      // pauses «this conversation» with a refused row while «new conversation» goes on
       await anna.deleteThread(threadId);
       expect((await schedules.runs(here.id)).runs).toMatchObject([
         { manual: true, conversationId: null },
@@ -1001,7 +1009,14 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         nextRunAt: null,
         conversation: { id: threadId, deleted: true },
       });
-      expect(await runRows(here.id)).toHaveLength(2);
+      const hereRuns = await runRows(here.id);
+      expect(hereRuns).toHaveLength(3);
+      expect(hereRuns.at(-1)).toMatchObject({
+        dueAt: at('2030-07-05T09:00:00Z'),
+        manual: false,
+        conversationId: null,
+        refusal: 'conversation_closed',
+      });
       for (const action of ['resume', 'run'])
         expect(
           (
@@ -1155,10 +1170,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
   // Catches: a changing call outside the schedule's permission that is sent, or that opens a card the run then waits on forever; a
   //   `run_code` write that slips through because it has no pair; a run that ends without an answer; a deleted schedule's mark that
   //   still allows its old pairs (the schedule read by id alone, or kept from before the delete).
-  // Also the owner's rule «the model does not see a tool it cannot call now»: catches a `read` run whose model is still offered the
-  //   changing MCP tool, a library write, `run_code`'s write class, or — at any level — `manage_schedule`, `ask_user` and
-  //   `set_personal_instructions`; and a `full` run that lost the changing tools it may call. The calls above are of hidden tools:
-  //   they prove the refusal at the call stays as the defence.
+  // Also: a list of tools that depends on the access level of the schedule, or a run whose model is not told its level.
   it(
     'improvements UC-4: in a schedule run a write outside the permission is refused unattended without a question, and a deleted schedule allows nothing',
     async () => {
@@ -1175,7 +1187,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         orderId: 'ORD-4102',
         text: 'UC-4: not allowed by code',
       };
-      // Each run first loads the changing tool (deferred-tools KD-2), so its next model call shows what the access level offers
+      // Each run first loads the changing tool (deferred-tools KD-2), so its next model call has it in the list
       const loadNote = {
         tool: LOAD_TOOLS_TOOL,
         args: { names: [CREATE_NOTE] },
@@ -1266,32 +1278,27 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       for (const args of [note, codeNote, lateNote])
         expect(notesSent(args)).toEqual([]);
 
-      // What each run's model call after the load was offered: the `read` run, and the other one while its schedule was still `full`
+      // The model call after the load of the `read` run, and of the other one while its schedule was still `full`: one list
+      // of tools, and each is told its own access
       const atRead = unallowedScript.calls[1]!;
       const atFull = deletedScript.calls[1]!;
-      const personOnly = [
+      const everyTool = [
         MANAGE_SCHEDULE_TOOL,
         MANAGE_TASK_TOOL,
         ASK_USER_TOOL,
         SET_PERSONAL_INSTRUCTIONS_TOOL,
-      ];
-      const changing = [CREATE_NOTE, CREATE_RECORD_TOOL];
-      // tracker-chat AC-06.2: a schedule's run reads the user's tasks and changes none.
-      const reading = [LIST_SCHEDULES_TOOL, LIST_TASKS_TOOL];
-      const offeredOf = (names: readonly string[]) =>
-        [...personOnly, ...changing, ...reading, RUN_CODE_TOOL].filter((name) =>
-          names.includes(name),
-        );
-      expect(offeredOf(atRead.toolNames)).toEqual([...reading, RUN_CODE_TOOL]);
-      expect(offeredOf(atFull.toolNames)).toEqual([
-        ...changing,
-        ...reading,
+        CREATE_NOTE,
+        CREATE_RECORD_TOOL,
+        LIST_SCHEDULES_TOOL,
+        LIST_TASKS_TOOL,
         RUN_CODE_TOOL,
-      ]);
-      expect(atRead.toolDescriptions[RUN_CODE_TOOL]).toContain(
-        'Only class `read` is available',
-      );
-      expect(atFull.toolDescriptions[RUN_CODE_TOOL]).toContain('class `write`');
+      ];
+      for (const run of [atRead, atFull]) {
+        expect(run.toolNames).toEqual(expect.arrayContaining(everyTool));
+        expect(sectionInForce(run, MODE_HEADINGS.schedule)).toBe(true);
+      }
+      expect(toldState(atRead)).toContain('The schedule may only read');
+      expect(toldState(atFull)).toContain('The schedule has full access');
     },
     TEST_TIMEOUT_MS,
   );

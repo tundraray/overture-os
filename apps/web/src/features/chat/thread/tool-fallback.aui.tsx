@@ -303,7 +303,11 @@ function ToolBlock({
         aria-label={[
           tChat('tool.trigger', {
             tool: toolLabel,
-            outcome: outcomeText,
+            // A code run's name says what it does, so runs going at once sound different.
+            outcome:
+              runCode?.description == null
+                ? outcomeText
+                : `${runCode.description}, ${outcomeText}`,
             time,
           }),
           ...(sources.length === 0 ? [] : [sourceCount]),
@@ -311,7 +315,10 @@ function ToolBlock({
         className={TIMELINE_ROW_CLASS}
       >
         <FadeSlot swapKey={outcome} className={look.tone}>
-          <StatusGlyph Icon={look.Icon} spinning={outcome === 'running'} />
+          <StatusGlyph
+            Icon={look.Icon}
+            spinning={outcome === 'running' || outcome === 'background'}
+          />
         </FadeSlot>
         <span
           className={cn('min-w-0 truncate', scriptName !== null && 'font-mono')}

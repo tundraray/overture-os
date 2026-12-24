@@ -41,8 +41,8 @@ export interface ListedMcpTool {
  */
 export interface McpTool extends Omit<ListedMcpTool, 'readOnly'> {
   /**
-   * The effective class: the admin's correction, else «changes» while the tool is new, else the server's mark;
-   * a tool without a mark changes something. Confirmation, read runs and schedules read only this.
+   * The effective class: the admin's correction, else «changes» while the tool is not reviewed, else the server's
+   * mark; a tool without a mark changes something. Confirmation, read runs and schedules read only this.
    */
   readonly readOnly: boolean;
   /** The server's mark as listed. */
@@ -51,7 +51,10 @@ export interface McpTool extends Omit<ListedMcpTool, 'readOnly'> {
   readonly overridden: boolean;
   /** `false` — the admin switched the tool off for everyone. */
   readonly enabled: boolean;
-  /** A refresh of the list added it and the admin has not marked the server's new tools reviewed since. */
+  /**
+   * Not reviewed: a refresh of the list added it or found its server mark turned to «reads», and the admin has not
+   * pressed "Mark as reviewed" since.
+   */
   readonly isNew: boolean;
 }
 
@@ -86,10 +89,10 @@ const StoredMcpToolsSchema = z.array(StoredMcpToolSchema).nullable();
 export function storedMcpTools(row: McpServerTools): McpTool[] | null {
   const listed = StoredMcpToolsSchema.parse(row.tools);
   if (listed === null) return null;
-  const added = new Set(row.newTools);
+  const notReviewed = new Set(row.newTools);
   return listed.map((tool) => {
     const setting = row.toolSettings[tool.tool] ?? {};
-    const isNew = added.has(tool.tool);
+    const isNew = notReviewed.has(tool.tool);
     return {
       ...tool,
       readOnly: setting.readOnly ?? (!isNew && tool.readOnly === true),
@@ -170,16 +173,25 @@ export function usableServer(row: McpServerRow, access: ToolAccess): boolean {
 }
 
 /**
- * The new marks after a refresh: the names it added join the earlier marks, and a mark of a tool the server no
- * longer lists is dropped. Only the admin's "Mark as reviewed" clears them.
+ * The new marks after a refresh: the added tools and the known ones whose server mark turned to «reads» join the
+ * earlier marks, whether or not the admin corrected the class; a mark of a tool the server no longer lists is
+ * dropped. Only the admin's "Mark as reviewed" clears them.
  */
 export function newToolsAfterRefresh(
-  marked: readonly string[],
-  added: readonly string[],
-  listed: readonly string[],
+  before: readonly McpTool[],
+  after: readonly ListedMcpTool[],
 ): string[] {
-  const isNew = new Set([...marked, ...added]);
-  return listed.filter((name) => isNew.has(name));
+  const known = new Map(before.map((tool) => [tool.tool, tool]));
+  return after
+    .filter((tool) => {
+      const stored = known.get(tool.tool);
+      return (
+        stored === undefined ||
+        stored.isNew ||
+        (tool.readOnly === true && stored.serverReadOnly !== true)
+      );
+    })
+    .map((tool) => tool.tool);
 }
 
 const MCP_TOOL_PREFIX = 'mcp';

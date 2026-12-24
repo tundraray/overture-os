@@ -58,6 +58,21 @@ export function linkOfRow(
   );
 }
 
+/** The first of these conversations still in the list, else the list's first link, else "New chat". */
+export function focusTargetAmong(
+  root: HTMLElement,
+  entryIds: readonly string[],
+): HTMLElement | null {
+  for (const entryId of entryIds) {
+    const link = linkOfRow(root, entryId);
+    if (link !== null) return link;
+  }
+  return (
+    root.querySelector<HTMLElement>(THREAD_LINK_SELECTOR) ??
+    root.ownerDocument.querySelector<HTMLElement>(SIDEBAR_NEW_CHAT_SELECTOR)
+  );
+}
+
 export function sectionActionsOf(
   root: HTMLElement,
   sectionId: string,

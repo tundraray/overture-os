@@ -25,7 +25,7 @@ import {
   startChild,
   type StartChildRequest,
 } from '../tools/agents/start-child';
-import { wrapperText } from '../tools/results/large-result';
+import { resultForModel } from '../tools/results/large-result';
 import type {
   InCommitAgentTool,
   ToolCaller,
@@ -39,7 +39,6 @@ import {
 } from './deep-definition';
 import {
   type AcceptedDelegation,
-  type AnswerField,
   type DelegationCall,
   type DelegationDecision,
   decideDelegations,
@@ -130,7 +129,7 @@ function describeTask(
       : 'Give description: the whole assignment.',
     'With answerFields the subagent answers with one JSON object of those fields.',
     'Subagents you may call (subagentType):',
-    ...(declaration.startable ?? []).map((line) => `- ${line}`),
+    ...declaration.startable.map((line) => `- ${line}`),
   ].join('\n');
 }
 
@@ -275,25 +274,11 @@ async function briefOf(
   return first?.kind === 'task' ? briefOfTask(first.content.text) : null;
 }
 
-/** The rule of an answer with fields (KD-7). */
-function answerRule(fields: readonly AnswerField[]): string {
-  return [
-    'Answer with one JSON object and nothing else. Its fields, each a non-empty string:',
-    ...fields.map(
-      (field) => `- ${field.name}: ${descriptionLine(field.description)}`,
-    ),
-  ].join('\n');
-}
-
 /**
  * The one `task` entry of a subagent (C3): the brief of the deep agent's start, then the description or the
- * instruction with the item, then the rule of the answer when fields are named.
+ * instruction with the item. `startChild` adds the rule of the answer when fields are named.
  */
-function assignmentOf(
-  brief: DeepAgentBrief | null,
-  body: string,
-  fields: readonly AnswerField[],
-): string {
+function assignmentOf(brief: DeepAgentBrief | null, body: string): string {
   const briefLines =
     brief === null
       ? []
@@ -306,11 +291,7 @@ function assignmentOf(
             ...(brief.result === '' ? [] : [`Result: ${brief.result}`]),
           ].join('\n'),
         ];
-  return [
-    ...briefLines,
-    body,
-    ...(fields.length === 0 ? [] : [answerRule(fields)]),
-  ].join('\n\n');
+  return [...briefLines, body].join('\n\n');
 }
 
 /** The subagents of an accepted call: the session description, the assignment body and the files of each. */
@@ -339,7 +320,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
   const { resultSettings, maxDepth } = deps;
   const { sessions, history, messageRows, callRecords } = deps;
 
-  /** The ending of a single call: the answer, a long one stored as an MCP result is; any other end as an error. */
+  /** The ending of a single call: the answer, a long one stored; any other end as an error. */
   function singleEnding(
     call: CallState,
     childTaskId: string,
@@ -356,29 +337,14 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
         stored: null,
       };
     }
-    const report = end.answer;
-    if (report.length <= settings.storeFromChars) {
-      return {
-        ending: {
-          outcome: 'success',
-          resultText: report,
-          childTaskId,
-        },
-        stored: null,
-      };
-    }
-    const text = wrapperText({
-      callId: call.callId,
-      text: report,
-      previewChars: settings.previewChars,
-    });
+    const { text, stored = null } = resultForModel(
+      call.callId,
+      { value: end.answer, text: end.answer },
+      settings,
+    );
     return {
-      ending: {
-        outcome: 'success',
-        resultText: text,
-        childTaskId,
-      },
-      stored: { value: report, text: report },
+      ending: { outcome: 'success', resultText: text, childTaskId },
+      stored,
     };
   }
 
@@ -441,7 +407,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
             );
           const request: StartChildRequest = {
             run,
-            prompt: assignmentOf(brief, body, delegation.answerFields),
+            prompt: assignmentOf(brief, body),
             description,
             files,
             awaited: true,

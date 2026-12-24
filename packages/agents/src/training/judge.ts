@@ -2,6 +2,7 @@ import { JUDGE_BUILTIN_KEY } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
+import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
 import { resolveStart, type StartResolution } from '../start/resolve-start';
 import type { Trainer } from './trainer';
 
@@ -11,6 +12,8 @@ import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
 const JUDGE_DOCUMENT_MAX_CHARS = 40_000;
 
 const USER_AUTHOR = 'user';
+
+const JUDGE_REPORT_RULE = `${REPORT_PLATFORM_RULE} Never count this document against a run.`;
 
 /** What the judge of one test sees: the user's description, the test, the run's answer and its tool calls. */
 export interface TestAnswer {
@@ -46,6 +49,7 @@ function cut(text: string): string {
 export function testBrief(test: TestAnswer): string {
   return [
     'Assess how well this run of the agent gives the expected result of the test.',
+    JUDGE_REPORT_RULE,
     envelope('description of the agent', USER_AUTHOR, cut(test.description)),
     envelope('test task', MODEL_AUTHOR, cut(test.task)),
     envelope('expected result', MODEL_AUTHOR, cut(test.expected)),
@@ -87,6 +91,7 @@ export function pairBrief(
   const [first, second] = attemptFirst ? [attempt, base] : [base, attempt];
   return [
     `Assess two new runs of the same past task, each by the fields of your answer. ${PAST_INTENT} In the reasons, describe each run itself: never refer to the runs by number or position.`,
+    JUDGE_REPORT_RULE,
     ...pastEnvelopes(past),
     envelope('answer of run 1', MODEL_AUTHOR, cut(first.answer)),
     envelope('tool calls of run 1', MODEL_AUTHOR, cut(first.calls)),
@@ -99,6 +104,7 @@ export function pairBrief(
 export function answerBrief(past: PastTask, run: RunText): string {
   return [
     `Assess a new run of a past task by the fields of your answer. ${PAST_INTENT}`,
+    JUDGE_REPORT_RULE,
     ...pastEnvelopes(past),
     envelope('answer of the run', MODEL_AUTHOR, cut(run.answer)),
     envelope('tool calls of the run', MODEL_AUTHOR, cut(run.calls)),

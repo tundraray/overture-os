@@ -82,6 +82,21 @@ export function hashFocusTarget(hash: string): FocusTarget | null {
   return anchor === undefined ? null : anchorFocusTarget(anchor);
 }
 
+/**
+ * The row that takes the focus of a list's row that left: the nearest surviving one of the previous order, the next one,
+ * else the previous one.
+ */
+export const nearestSurvivingKey = (
+  order: readonly string[],
+  left: string,
+  isThere: (key: string) => boolean,
+): string | undefined => {
+  const at = order.indexOf(left);
+  return (
+    order.slice(at + 1).find(isThere) ?? order.slice(0, at).findLast(isThere)
+  );
+};
+
 /** "New chat" and the cases that follow its pointer rule: the composer with a fine pointer, HD-03 otherwise. */
 export const focusAfterNewChat = (): void =>
   focusShellTarget(isFinePointer() ? 'composer' : 'page-title');

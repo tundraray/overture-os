@@ -1,0 +1,229 @@
+'use client';
+
+import { useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
+import { LockOpen } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import type { GrantedTool, ToolPair } from '@overture-os/contracts';
+import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
+import { MoreRows } from '@/components/assistant-ui/elements/plan';
+import { useFeed } from '@/features/chat/feed/feed-context';
+import { nearestSurvivingKey } from '@/lib/focus';
+import { useShellServices } from '@/lib/shell/shell-services';
+import {
+  OverviewWidget,
+  PREVIEW_ITEMS,
+  rowName,
+  type WidgetItems,
+} from './overview-widget';
+import { selectedPillElement } from './workspace-panel';
+
+/** A row's own state while its revocation is on its way or after it failed. */
+type RowState = 'busy' | 'failed' | undefined;
+
+/** What held the focus when it was on «N more», not on a row's button. */
+const MORE = 'more';
+
+const NO_TOOLS: readonly GrantedTool[] = [];
+
+const keyOf = ({ server, tool }: ToolPair): string =>
+  JSON.stringify([server, tool]);
+
+const nameOf = ({ title, tool }: GrantedTool): string => title ?? tool;
+
+/**
+ * «Allowed in this conversation»: the tools the user allowed to the conversation, each with «Revoke», which acts at
+ * once. The row leaves with the conversation's re-read. Mounted anew for each conversation, so its state is one
+ * conversation's.
+ */
+export function GrantedToolsWidget({
+  widget,
+}: {
+  widget: WidgetItems<GrantedTool>;
+}) {
+  const t = useTranslations('shell.panel.overview');
+  const feed = useFeed();
+  const { announcer } = useShellServices();
+  const [states, setStates] = useState<Record<string, RowState>>({});
+  const tools = widget.status === 'ready' ? widget.items : NO_TOOLS;
+  const list = useFocusOfGoneRow(tools);
+
+  // A row that left takes its state along: the same tool allowed again starts clean.
+  const shown = new Set(tools.map(keyOf));
+  const kept = Object.entries(states).filter(([key]) => shown.has(key));
+  if (kept.length < Object.keys(states).length)
+    setStates(Object.fromEntries(kept));
+
+  const revoke = async (granted: GrantedTool): Promise<void> => {
+    const key = keyOf(granted);
+    if (feed === null || states[key] === 'busy') return;
+    const setRow = (state: RowState): void =>
+      setStates((all) => ({ ...all, [key]: state }));
+    setRow('busy');
+    try {
+      await feed.revokeTool(granted);
+    } catch {
+      // Logged by the store's command wrapper. The store has re-read the list by now: only a tool still in it failed.
+      const { view } = feed.getState();
+      const stays =
+        view?.kind === 'thread' &&
+        view.grantedTools.some((other) => keyOf(other) === key);
+      setRow(stays ? 'failed' : undefined);
+      return;
+    }
+    setRow(undefined);
+    announcer
+      .getState()
+      .announce('announce.toolRevoked', { tool: nameOf(granted) });
+  };
+
+  const rowsOf = (granted: readonly GrantedTool[]) =>
+    granted.map((tool) => {
+      const key = keyOf(tool);
+      return (
+        <GrantedToolRow
+          key={key}
+          rowKey={key}
+          granted={tool}
+          state={states[key]}
+          onRevoke={() => void revoke(tool)}
+        />
+      );
+    });
+
+  return (
+    <OverviewWidget
+      Icon={LockOpen}
+      heading={t('granted')}
+      widget={widget}
+      count={(items) => String(items.length)}
+    >
+      {(items) => (
+        <>
+          <p className="text-muted-foreground ps-7 text-caption">
+            {t('grantedNote')}
+          </p>
+          <ul {...list} className="flex min-w-0 flex-col">
+            {rowsOf(items.slice(0, PREVIEW_ITEMS))}
+            {items.length > PREVIEW_ITEMS && (
+              <MoreRows count={items.length - PREVIEW_ITEMS}>
+                {rowsOf(items.slice(PREVIEW_ITEMS))}
+              </MoreRows>
+            )}
+          </ul>
+        </>
+      )}
+    </OverviewWidget>
+  );
+}
+
+/** The tool's title, or its technical name, over its server's name; «Revoke» on the right, a failure underneath. */
+function GrantedToolRow({
+  rowKey,
+  granted,
+  state,
+  onRevoke,
+}: {
+  rowKey: string;
+  granted: GrantedTool;
+  state: RowState;
+  onRevoke: () => void;
+}) {
+  const t = useTranslations('shell.panel.overview');
+  const { server } = granted;
+  const tool = nameOf(granted);
+  const busy = state === 'busy';
+  return (
+    <li
+      data-granted-tool={rowKey}
+      className="relative flex min-w-0 flex-col ps-7"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="sr-only">{rowName(tool, server)}</span>
+        <span aria-hidden className="flex min-w-0 flex-1 flex-col">
+          <span
+            title={tool}
+            className="text-foreground truncate text-ui leading-7"
+          >
+            {tool}
+          </span>
+          <span
+            title={server}
+            className="text-muted-foreground truncate text-caption"
+          >
+            {server}
+          </span>
+        </span>
+        <ApprovalButton
+          label={
+            <>
+              <span aria-hidden>{t('revoke')}</span>
+              <span className="sr-only">
+                {t('revokeName', { tool, server })}
+              </span>
+            </>
+          }
+          variant="ghost"
+          pressed={busy}
+          busy={false}
+          unavailable={busy}
+          onClick={onRevoke}
+          // The spinner alone says it is on its way: the button is not dimmed.
+          className="focus-inset -me-2 h-7 px-2 aria-disabled:opacity-100"
+        />
+      </div>
+      {state === 'failed' && (
+        <p role="alert" className="text-destructive text-caption">
+          {t('revokeFailed')}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Keeps the focus in the list when the row or «N more» that held it goes, whoever revoked the tool: the same row where it
+ * moved, else the next one, else the previous one; the Overview pill after the last row. A focus that was elsewhere is
+ * not taken. Returns the list's props.
+ */
+function useFocusOfGoneRow(tools: readonly GrantedTool[]) {
+  const ref = useRef<HTMLUListElement>(null);
+  const order = useRef<readonly string[]>([]);
+  /** The row whose button has the focus, or `MORE`; null while the focus is outside the list. */
+  const focused = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    const before = order.current;
+    order.current = tools.map(keyOf);
+    const held = focused.current;
+    if (held === null || document.activeElement !== document.body) return;
+    focused.current = null;
+    const buttons = new Map(
+      Array.from(
+        ref.current?.querySelectorAll<HTMLElement>('[data-granted-tool]') ?? [],
+        (row) => [row.dataset.grantedTool, row.querySelector('button')],
+      ),
+    );
+    const isThere = (key: string): boolean => buttons.has(key);
+    // From «N more» the nearest row is the last one; a row that only moved keeps the focus itself.
+    const key =
+      held === MORE
+        ? before.findLast(isThere)
+        : isThere(held)
+          ? held
+          : nearestSurvivingKey(before, held, isThere);
+    const target = key === undefined ? null : buttons.get(key);
+    (target ?? selectedPillElement())?.focus();
+  }, [tools]);
+
+  return {
+    ref,
+    onFocus: ({ target }: FocusEvent<HTMLElement>) => {
+      const row = target.closest<HTMLElement>('[data-granted-tool]');
+      focused.current = row?.dataset.grantedTool ?? MORE;
+    },
+    onBlur: ({ target }: FocusEvent<HTMLElement>) => {
+      // When the browser tab loses the focus, the button stays the active element and gets it back.
+      if (document.activeElement !== target) focused.current = null;
+    },
+  };
+}

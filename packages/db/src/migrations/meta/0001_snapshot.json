@@ -1,6 +1,6 @@
 {
-  "id": "8725bc5c-6a70-4a47-93a0-67a7e56c5a06",
-  "prevId": "fd941524-c5eb-4bae-87d3-20a9fbbeb399",
+  "id": "62ed72d3-409e-46a5-a3b8-b68b8392b4e4",
+  "prevId": "f1454da1-7745-4575-b87f-3e077bb1915c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -701,6 +701,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "request_start": {
+          "name": "request_start",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "overflowed": {
           "name": "overflowed",
           "type": "boolean",
@@ -1152,11 +1158,11 @@
       "checkConstraints": {
         "messages_kind_check": {
           "name": "messages_kind_check",
-          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')"
+          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction', 'platform_message')"
         },
         "messages_call_id_check": {
           "name": "messages_call_id_check",
-          "value": "(\"app\".\"messages\".\"call_id\" is not null) = (\"app\".\"messages\".\"kind\" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result'))"
+          "value": "(\"app\".\"messages\".\"call_id\" is not null) = (\"app\".\"messages\".\"kind\" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result'))"
         }
       },
       "isRLSEnabled": false
@@ -1260,12 +1266,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "attempt": {
-          "name": "attempt",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "seq": {
           "name": "seq",
           "type": "integer",
@@ -1327,12 +1327,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "code_calls_conversation_id_run_call_id_attempt_seq_pk": {
-          "name": "code_calls_conversation_id_run_call_id_attempt_seq_pk",
+        "code_calls_conversation_id_run_call_id_seq_pk": {
+          "name": "code_calls_conversation_id_run_call_id_seq_pk",
           "columns": [
             "conversation_id",
             "run_call_id",
-            "attempt",
             "seq"
           ]
         }
@@ -1346,7 +1345,7 @@
         },
         "code_calls_refusal_reason_check": {
           "name": "code_calls_refusal_reason_check",
-          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
+          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'code_run_limit', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
         }
       },
       "isRLSEnabled": false
@@ -1671,7 +1670,7 @@
           "name": "access_token",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "refresh_token": {
           "name": "refresh_token",
@@ -1684,9 +1683,32 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "expiry_warning": {
+          "name": "expiry_warning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "mcp_accounts_due_idx": {
+          "name": "mcp_accounts_due_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"mcp_accounts\".\"access_token\" is not null and \"app\".\"mcp_accounts\".\"refresh_token\" is null",
+          "concurrently": false
+        }
+      },
       "foreignKeys": {
         "mcp_accounts_owner_id_identity_users_id_fk": {
           "name": "mcp_accounts_owner_id_identity_users_id_fk",
@@ -1728,7 +1750,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "mcp_accounts_expiry_warning_check": {
+          "name": "mcp_accounts_expiry_warning_check",
+          "value": "\"app\".\"mcp_accounts\".\"expiry_warning\" in ('planned', 'passed')"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.model_providers": {
@@ -4806,6 +4833,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "refusal": {
+          "name": "refusal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4913,7 +4946,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "schedule_runs_refusal_check": {
+          "name": "schedule_runs_refusal_check",
+          "value": "\"app\".\"schedule_runs\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted')"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.tracker_tasks": {
@@ -5596,7 +5634,7 @@
       "checkConstraints": {
         "delayed_messages_refusal_check": {
           "name": "delayed_messages_refusal_check",
-          "value": "\"app\".\"delayed_messages\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'not_accepted')"
+          "value": "\"app\".\"delayed_messages\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted')"
         }
       },
       "isRLSEnabled": false

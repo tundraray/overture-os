@@ -14,7 +14,7 @@
 //   The implementation tasks rewrite the harness: the AI SDK fixtures (sseFromChunks, historyMessages) go away; the fixtures
 //   for ConversationView, AgentPageView, AgentNode, Confirmation and the `/api/events` frames come with the tasks.
 // Mock boundary: network (MSW) and the event source injected into LiveStore (jsdom has no EventSource; the test supplies its own source and
-//   pushes `ready`, `tree` and `delta` frames through it) + next/navigation. LiveStore, FeedStore, toFeed, useFeedRuntime, the shell,
+//   pushes `ready`, `tree` and `delta` frames through it) + next/navigation. LiveStore, FeedStore, to-feed, useFeedRuntime, the shell,
 //   assistant-ui and every component — real. Do NOT mock features/shell/*, features/chat/threads-api-client.ts, @assistant-ui/* or the stores.
 //   Contracts: docs/features/agent-platform/design-chat.md (ConversationView, AgentPageView, AgentNode, Confirmation, history `afterSeq`).
 import {
@@ -371,14 +371,14 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
   //   and adds a report → the draft text is shown until its history entry arrives and is replaced by it; the subagent
   //   block stands after the turn's chain at its call with the run's status, and the completed run's report is a
   //   handoff in its place there (chat-aui-model KD-9); no entry appears twice
-  // Catches: toFeed places a decision or a subagent block by the wrong rule (chat-aui-model KD-3), or a re-read with afterSeq duplicates
+  // Catches: to-feed places a decision or a subagent block by the wrong rule (chat-aui-model KD-3), or a re-read with afterSeq duplicates
   //   or drops entries (invariant 2), or the draft is left next to the entry that replaced it
   // Verification items:
   // - draft visible before its history entry exists, gone (not duplicated) after the re-read that brings the entry
   // - the subagent block stands where its start call was, with the run's status; the approved brief draws no line of its own
   // - `GET history` after the `tree` note carries afterSeq equal to the last seq of the first load
   // @category: core-functionality
-  // @dependency: LiveStore (injected event source), FeedStore, toFeed, useFeedRuntime, threadsApiClient, Thread, AssistantMessage, SubagentBlock, MSW
+  // @dependency: LiveStore (injected event source), FeedStore, to-feed, useFeedRuntime, threadsApiClient, Thread, AssistantMessage, SubagentBlock, MSW
   // @complexity: high
   it('AC-24.1 / AC-22.2 / DC-1: live draft is replaced by its history entry, the subagent block stands at its start call, and the re-read repeats no entry', async () => {
     // Arrange: a chat answer with an MCP call and its result, a confirmed brief, a deep agent run
@@ -591,7 +591,7 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
   // - tray entry removed only when the same messageId shows up in the feed (invariant 3)
   // - after the 500 the field holds the original text and the line «Couldn't send the message. Try again.» is shown
   // @category: core-functionality
-  // @dependency: FeedStore (optimistic entries), toFeed, useFeedRuntime (onCancel), QueueTray, Composer (ComposerPrimitive.Cancel), threadsApiClient, MSW
+  // @dependency: FeedStore (optimistic entries), to-feed, useFeedRuntime (onCancel), QueueTray, Composer (ComposerPrimitive.Cancel), threadsApiClient, MSW
   // @complexity: high
   it('AC-23.1 / AC-16.1 / AC-16.2 / DC-2: an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with MC-27', async () => {
     // Arrange: the chat is `working`; the first message is accepted, the next one fails with 500
@@ -773,7 +773,7 @@ describe('Agent platform web: the decision card (UC-3)', () => {
   // - request body of the brief decision: approve true, deepAgent as in the Confirmation, question = edited value
   // - the error line of the failed decision is announced inside the card; the retry button is the same control
   // @category: core-functionality
-  // @dependency: FeedStore.decide, toFeed (decisions placement), DecisionCard, threadsApiClient, MSW
+  // @dependency: FeedStore.decide, to-feed (decisions placement), DecisionCard, threadsApiClient, MSW
   // @complexity: medium
   it('AC-24.2 / AC-28.2 / AC-28.3: an edited brief is sent with its deep agent; a failed decline shows MC-19 and the same button retries', async () => {
     const briefArgs = {

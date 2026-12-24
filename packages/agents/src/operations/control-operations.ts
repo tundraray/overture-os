@@ -12,6 +12,7 @@ import {
   formViolations,
   McpConnectCardSchema,
   TaskStatusSchema,
+  type ToolPair,
   toToolChoice,
 } from '@overture-os/contracts';
 import {
@@ -19,7 +20,12 @@ import {
   interruptActionOf,
   isRetryable,
 } from './control-rules';
-import { Db, MessagesRepository } from '@overture-os/db';
+import {
+  ConversationsRepository,
+  Db,
+  MessagesRepository,
+  RuntimeTasksRepository,
+} from '@overture-os/db';
 import {
   Inbox,
   TaskControl,
@@ -29,11 +35,13 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 
-import { AGENTS_LOGGER } from '../agents.tokens';
+import { type AccessAudit, conversationGrantEntry } from '../access-gate';
+import { ACCESS_AUDIT, AGENTS_LOGGER } from '../agents.tokens';
 import { AgentsError } from '../errors';
 import { McpAccounts } from '../mcp/mcp-accounts';
 import { connectMismatch } from '../tools/connect-server';
 import { hasOpenDelegation } from '../session/call-state';
+import { signalConversation } from '../session/conversation-signal';
 import { History } from '../session/history';
 import { messagePayload } from '../session/resume';
 
@@ -53,7 +61,8 @@ import {
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
-import { isQuestion } from '../session/task-tree';
+import { STOPPED_BY_USER } from '../session/script-ending';
+import { isQuestion, isScript } from '../session/task-tree';
 import { trainingMember } from '../training/training-tree';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
@@ -64,13 +73,14 @@ const {
   compact,
 } = AgentMessageKindSchema.enum;
 
-/** The card of a changing MCP tool: the plain tool confirmation with a server. */
-function isMcpCard(card: z.infer<typeof QuestionInputSchema>): boolean {
-  return (
-    card.kind === AGENTS_TOOL_CONFIRMATION &&
-    card.payload.server !== null &&
-    card.payload.server !== ''
-  );
+/** The pair a changing MCP tool's card asks about: the plain tool confirmation with a server; `null` for any other card. */
+function mcpPairOf(card: z.infer<typeof QuestionInputSchema>): ToolPair | null {
+  const { server, tool } = card.payload;
+  return card.kind === AGENTS_TOOL_CONFIRMATION &&
+    server !== null &&
+    server !== ''
+    ? { server, tool }
+    : null;
 }
 
 /** The cards whose content is a form the user fills (chat-forms KD-2, KD-4). */
@@ -82,8 +92,15 @@ const FORM_CARDS: ReadonlySet<string> = new Set([
 /** The answers of an accepted server's request sent with none: checked as an empty fill. */
 const NO_ANSWERS: FormAnswers = { values: {}, other: {} };
 
+/** The pair the answer «allow in this conversation» allows, and the conversation it allows it to. */
+interface AllowedPair {
+  readonly rootId: string;
+  readonly pair: ToolPair;
+}
+
 /**
- * The answer to a user's decision on a card; `answers_invalid` — the answers fail the check of the card's form;
+ * The answer to a user's decision on a card; `allowed` — what «allow in this conversation» asked to allow and whether
+ * the conversation's permission changed; `answers_invalid` — the answers fail the check of the card's form;
  * `comment_refused` — a comment on a server's request, which takes none.
  */
 type ConfirmationOutcome =
@@ -94,6 +111,7 @@ type ConfirmationOutcome =
         | 'not_question_card'
         | 'connect_mismatch'
         | 'comment_refused';
+      readonly allowed?: AllowedPair & { readonly changed: boolean };
     }
   | {
       readonly outcome: 'answers_invalid';
@@ -132,6 +150,15 @@ export class ControlOperations {
     /** The user's token from a connection card goes to his account (personal-token DC-3). */
     @Inject(McpAccounts)
     private readonly accounts: Pick<McpAccounts, 'saveToken'>,
+    @Inject(ConversationsRepository)
+    private readonly conversationRows: Pick<
+      ConversationsRepository,
+      'grantTool'
+    >,
+    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
+    /** The sender of the conversation's own events (`signalConversation`). */
+    @Inject(RuntimeTasksRepository)
+    private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
   }
@@ -352,11 +379,19 @@ export class ControlOperations {
     }
   }
 
+  /** Stops an agent with its tree, or a background script by the id of its task; `[]` — it had finished. */
   async stop({ agentId, ownerId }: AgentRef): Promise<string[]> {
     const startedAt = Date.now();
-    await agentTask(this.tasks, agentId, ownerId);
-    // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records.
-    const stoppedIds = await asAgent(this.tasks.stop(agentId, ownerId));
+    const task = await asAgent(this.tasks.get(agentId, ownerId));
+    if (isQuestion(task)) throw agentNotFound(agentId);
+    // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
+    const stoppedIds = await asAgent(
+      this.tasks.stop(
+        agentId,
+        ownerId,
+        isScript(task) ? STOPPED_BY_USER : undefined,
+      ),
+    );
     this.logger.info('agents.stop answered', {
       agentId,
       ownerId,
@@ -380,6 +415,7 @@ export class ControlOperations {
       approve,
       withArgs: args !== undefined,
       allowInConversation: allowInConversation === true,
+      allowed: 'allowed' in outcome ? outcome.allowed : undefined,
       answers:
         answers === undefined ? null : Object.keys(answers.values).length,
       withToken: request.token !== undefined,
@@ -422,13 +458,11 @@ export class ControlOperations {
     if (connect !== undefined) return connect;
     // The third answer allows a pair, so only a changing MCP tool's card takes it (improvements
     // design-server.md, Contract Definitions «POST /api/decisions/:decisionId»); nothing is written otherwise.
-    if (
-      allowInConversation === true &&
-      card !== undefined &&
-      !isMcpCard(card)
-    ) {
-      return { outcome: 'not_mcp_card' };
-    }
+    const pair =
+      allowInConversation === true && card !== undefined
+        ? mcpPairOf(card)
+        : undefined;
+    if (pair === null) return { outcome: 'not_mcp_card' };
     const elicitation = card?.kind === AGENTS_ELICITATION_CONFIRMATION;
     // A server's request is answered with its form or «Не отправлять», never with a comment (chat-forms «Операции»).
     if (elicitation && comment !== undefined)
@@ -451,16 +485,65 @@ export class ControlOperations {
         : {};
     // The tool step reads `{ approve, args?, allowInConversation?, answers?, comment? }` from the question's result and
     // the call id from its input.
-    const outcome = await this.tasks.answer(decisionId, ownerId, {
+    const answer = {
       approve,
       ...edited,
       ...(allowInConversation === true ? { allowInConversation: true } : {}),
       ...(given === undefined ? {} : { answers: given }),
       ...(comment === undefined ? {} : { comment }),
-    });
+    };
+    if (question !== undefined && pair !== undefined)
+      return this.answerAllowing(decisionId, ownerId, answer, {
+        rootId: question.rootId,
+        pair,
+      });
+    const outcome = await this.tasks.answer(decisionId, ownerId, answer);
     return {
       outcome: outcome === 'answered' ? 'resolved' : 'already_resolved',
     };
+  }
+
+  /**
+   * The answer «allow in this conversation» in one transaction: only the answer that closes the card allows its pair to
+   * the conversation, and only a changed permission is audited and sent as the conversation's `summary`.
+   */
+  private async answerAllowing(
+    decisionId: string,
+    ownerId: string,
+    answer: unknown,
+    allowed: AllowedPair,
+  ): Promise<ConfirmationOutcome> {
+    const { rootId, pair } = allowed;
+    return withTxRetry(
+      {
+        db: this.db,
+        logger: this.logger,
+        operation: 'agents.resolveConfirmation',
+        taskId: decisionId,
+      },
+      async (): Promise<ConfirmationOutcome> => {
+        const outcome = await this.tasks.answer(decisionId, ownerId, answer);
+        if (outcome !== 'answered')
+          return {
+            outcome: 'already_resolved',
+            allowed: { ...allowed, changed: false },
+          };
+        const changed = await this.conversationRows.grantTool(rootId, pair);
+        if (changed) {
+          await this.audit(
+            conversationGrantEntry('granted', { ownerId, rootId, pair }),
+          );
+          await signalConversation(this.signals, {
+            ownerId,
+            event: {
+              type: 'change',
+              data: { threadId: rootId, kind: 'summary' },
+            },
+          });
+        }
+        return { outcome: 'resolved', allowed: { ...allowed, changed } };
+      },
+    );
   }
 
   /** Why the answers do not fit the open card, `null` when they do: no other card than a form card takes answers. */

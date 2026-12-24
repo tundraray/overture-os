@@ -34,7 +34,7 @@
 - [design-web.md](../../features/custom-agents/design-web.md) — страницы библиотеки и раздел панели «Агенты»
 - [design-training-web.md](../../features/self-learning/design-training-web.md) — состояние обучения на карточке и экран результата обучения
 - [design-notepad.md](../../features/self-learning/design-notepad.md) — документ в карточке отчёта и вкладка «Документы» панели беседы; перечитываются по `live.onChange` с видами `entries`, `state` и `documents`, как список задач (KD-7)
-- [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — страницы расписаний перечитываются хуком `useReloadOnAnyChange` по изменениям `state`, `summary` и `deleted` потока событий
+- [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — страницы расписаний перечитываются хуком `useReloadOnAnyChange` по изменениям `state`, `summary` и `deleted` и по `notice` потока событий
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — диалог истории записи; таблица памяти перечитывается после возврата
 - [turn-context/design-web.md](../../features/turn-context/design-web.md) — список моделей выбора модели перечитывается при открытии меню; форма предела работающих агентов (KD-1, KD-6)
 - [composer-context/design-web.md](../../features/composer-context/design-web.md) — варианты списка после `@` по введённому тексту и страницы окна «Мои промпты» (KD-2, KD-7)

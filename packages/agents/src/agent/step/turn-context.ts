@@ -1,7 +1,7 @@
 /** Where the zone of a turn comes from (turn-context design-server.md KD-1). */
 type ZoneSource = 'schedule' | 'user' | 'system';
 
-/** The turn context of a step: its block for the system text and the zone the message times are shown in. */
+/** The turn context of a step: the text of its section and the zone the message times are shown in. */
 export interface TurnContext {
   readonly block: string;
   readonly timeZone: string;
@@ -19,7 +19,7 @@ const WEEKDAYS = [
 ] as const;
 
 /**
- * The block of a step's system text with the date, the zone and the user's name (KD-1, step-prompt-block.md):
+ * The section of the state with the date, the zone and the user's name (KD-1, step-prompt-block.md):
  * no time of day, so it changes at midnight in the zone or with the zone or the name, never between the steps of
  * one day (NFR-03). The zone is the schedule's on a schedule's turn, else the user's, else the server's, marked
  * so (AC-01.5, AC-01.6); the offset is the one at the start of the date.
@@ -47,7 +47,7 @@ export function turnContextOf(input: {
   const lines = [
     'Turn context:',
     `Today is ${WEEKDAYS[today.dayOfWeek - 1]}, ${today.toPlainDate().toString()}.`,
-    `Time zone: ${zone}. Message times are in this time zone.`,
+    `Time zone: ${zone}. Message times from here on are in this time zone.`,
     ...(input.name === '' ? [] : [`The user's name is ${input.name}.`]),
   ];
   return { block: lines.join('\n'), timeZone, zoneSource };

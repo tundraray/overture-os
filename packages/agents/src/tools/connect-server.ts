@@ -13,15 +13,14 @@ import { descriptionLine } from '../start/chat-listing';
 import type { OutsideAgentTool } from './tool';
 import type { ConnectableServer } from './tool-registry';
 
-/** What the model reads of `connect_server` above its server lines (personal-token KD-2). */
-const CONNECT_RULE = [
+const DESCRIPTION = [
   "Ask the user to connect their own account on a server, when the work needs that server's tools and the server is not connected yet.",
   'The user sees a card in the conversation and connects the server there, or declines.',
-  'Servers you may ask to connect:',
+  'The platform lists the servers you may ask to connect; name only a server of that list, and without the list there is none.',
 ].join('\n');
 
 /** A server line: its name, its address and the administrator's note when there is one. */
-function serverLine({ server, url, note }: ConnectableServer): string {
+export function serverLine({ server, url, note }: ConnectableServer): string {
   const line = descriptionLine(note);
   return line === ''
     ? `- ${server} — ${url}`
@@ -29,7 +28,7 @@ function serverLine({ server, url, note }: ConnectableServer): string {
 }
 
 function connectedText(server: string): string {
-  return `Server ${server} is connected. Its tools are in the load_tools catalogue from your next step on.`;
+  return `Server ${server} is connected. From your next step on its tools are among the tools you may load with load_tools.`;
 }
 
 function unattendedText(server: string): string {
@@ -37,47 +36,51 @@ function unattendedText(server: string): string {
 }
 
 function noAccessText(server: string): string {
-  return `Server ${server} cannot be connected: it is not available to the user.`;
+  return `Server ${server} cannot be connected: it is not among the servers you may ask to connect.`;
 }
 
 /**
- * `connect_server` of one step (personal-token KD-2, KD-3): its description names the servers the owner may connect,
- * its argument is one of their names. Before the card the server is checked again (`McpAccounts.connectCard`): a
- * server that is off, shared or not allowed to him is refused `no_access` and nobody is asked. The card is of the kind
+ * `connect_server`: its argument is the name of a server of the list the state of the conversation gives
+ * (`ToolCaller.connectable`). Any other server — not declared by the agent, connected already, unknown, off, shared or
+ * not allowed to the owner — is refused `no_access` before a card and nobody is asked. The card is of the kind
  * `agents.connect` with the server's name, address and mode; the token never passes through the tool. After the
  * user's decision the server is connected; without a decision — a training tree — nobody could answer, and the
- * call is refused `unattended` without touching the account. Built only with at least one server.
+ * call is refused `unattended` without touching the account.
  */
 export function createConnectServerTool(deps: {
-  readonly connectable: readonly [ConnectableServer, ...ConnectableServer[]];
   readonly accounts: Pick<McpAccounts, 'connectCard'>;
   readonly logger: Logger;
 }): OutsideAgentTool<{ server: string }> {
   const logger = deps.logger.child({ service: 'agents.connect' });
-  const names = deps.connectable.map(({ server }) => server);
   return {
     name: CONNECT_SERVER_TOOL,
     readOnly: true,
-    description: [CONNECT_RULE, ...deps.connectable.map(serverLine)].join('\n'),
+    description: DESCRIPTION,
     argsSchema: z.object({
       server: z
-        .enum(names as [string, ...string[]])
-        .describe('The name of the server to connect, as the list names it'),
+        .string()
+        .min(1)
+        .describe(
+          'The name of the server to connect, as the list of servers you may ask to connect gives it',
+        ),
     }),
     mode: 'outside',
     confirmation: {
       kind: AGENTS_CONNECT_CONFIRMATION,
       content: (args) => ({ server: args.server }),
       async review(args, caller) {
-        const card = await deps.accounts.connectCard(
-          caller.ownerId,
-          args.server,
+        const listed = caller.connectable.some(
+          ({ server }) => server === args.server,
         );
+        const card = listed
+          ? await deps.accounts.connectCard(caller.ownerId, args.server)
+          : undefined;
         logger.info('connection card reviewed', {
           agentId: caller.agentId,
           rootId: caller.rootId,
           ownerId: caller.ownerId,
           server: args.server,
+          listed,
           outcome: card === undefined ? 'no_access' : 'card',
           mode: card?.mode,
         });

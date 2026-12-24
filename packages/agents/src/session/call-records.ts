@@ -1,6 +1,5 @@
 import {
   CodeCallsRepository,
-  ConversationsRepository,
   type CallKey,
   type StoredToolResult,
   ToolResultsRepository,
@@ -9,17 +8,20 @@ import {
   type AppRef,
   type FileSummary,
   isCodeRunCall,
+  type RunInterruption,
   TRY_SCRIPT_TOOL,
   type ToolOutcome,
   ToolOutcomeSchema,
-  type ToolPair,
   type ToolRefusalReason,
   type ToolSource,
 } from '@overture-os/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { BackgroundRuns } from '../tools/run-code/background-runs';
+import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
 import { type CallState, isDelegated, openCalls } from './call-state';
 import type {
+  AgentToolDefinition,
   AnswerCall,
   HistoryContent,
   HistoryEntry,
@@ -41,12 +43,18 @@ export interface CallEnding {
   readonly procedureValue?: ProcedureValue;
   /** Script output of a successful `run_code` run (DC-14). */
   readonly output?: string;
+  /** Why a started code run was cut off; only with `interrupted`. */
+  readonly interruption?: RunInterruption;
+  /** The call's script goes on in its own task, which closes the run and its audit rows. */
+  readonly background?: true;
   /** The tools a `try_script` run recorded and did not send, in call order (design-training.md). */
   readonly recorded?: readonly string[];
   /** Agent started by `start_agent`, or the subagent of a single `task` call. */
   readonly childTaskId?: string;
   /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
   readonly skill?: SkillRead;
+  /** The tools a `load_tools` or `read_skill` call opened. */
+  readonly tools?: readonly AgentToolDefinition[];
   /** The file a `save_file` call saved (conversation-files DC-10). */
   readonly file?: FileSummary;
   /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5). */
@@ -78,28 +86,6 @@ export interface CallDecision {
   /** Whose permission sent the call (improvements design-server.md KD-3). */
   readonly grant?: ToolGrant;
 }
-
-/**
- * The permission a call is sent by, as its intent writes it: a schedule's, or the conversation's with the root
- * and the pair the intent adds to the conversation's permission (improvements design-server.md KD-2, Flow 2).
- */
-export type SendGrant =
-  | Extract<ToolGrant, { kind: 'schedule' }>
-  | {
-      readonly kind: 'conversation';
-      readonly rootId: string;
-      readonly pair: ToolPair;
-    };
-
-/** The grant of a `tool_decision` record: what a send grant says about whose permission it was. */
-function recordedGrant(grant: SendGrant): ToolGrant {
-  return grant.kind === 'schedule'
-    ? { kind: 'schedule', scheduleId: grant.scheduleId }
-    : { kind: 'conversation' };
-}
-
-/** A `run_code` read run starts at most twice: once, and once more after a lost step (KD-7, Invariant 5). */
-const MAX_RUN_ATTEMPTS = 2;
 
 type ResultEntry = Extract<NewHistoryEntry, { kind: 'tool_result' }>;
 
@@ -144,6 +130,9 @@ function resultEntry(
       ...(isCodeRunCall(call.tool, call.server)
         ? { output: ending.output ?? null }
         : {}),
+      ...(ending.interruption === undefined
+        ? {}
+        : { interruption: ending.interruption }),
       ...(call.tool === TRY_SCRIPT_TOOL &&
       call.server === null &&
       ending.recorded !== undefined
@@ -155,6 +144,7 @@ function resultEntry(
         ? {}
         : { childTaskId: ending.childTaskId }),
       ...(ending.skill === undefined ? {} : { skill: ending.skill }),
+      ...(ending.tools === undefined ? {} : { tools: [...ending.tools] }),
       file: ending.file ?? null,
       ...(ending.resourceUri === undefined
         ? {}
@@ -167,21 +157,38 @@ function resultEntry(
 
 /**
  * What the model reads for a call that may have reached its server but whose answer never came: a step lost
- * after the intent, an interrupt, a stop, a fork's copy (improvements design-server.md FR-01).
+ * after the intent, an interrupt, a stop, a fork's copy.
  */
-export const ANSWER_LOST_TEXT =
+const ANSWER_LOST_TEXT =
   'The run stopped while this call was in flight, so its answer was lost. Nobody rejected the call. ' +
   'The action may have been carried out. Do not repeat it before checking whether it was.';
 
 /**
- * Closing on an interrupt or a stop (KD-3, Flow 7): «interrupted», but a call with the `tool_sent`
- * intent may have reached its server — «unknown» with the text of the lost answer.
+ * How a call with the `tool_sent` intent and no result closes: it may have reached its server, so it is «unknown»
+ * with the text of the lost answer; a code run is «interrupted» with its cause, as each call of its script has its own
+ * audit row.
  */
-function interruptedEnding(call: Pick<CallState, 'sentAt'>): CallEnding {
+export function lostEnding(
+  call: Pick<CallState, 'tool' | 'server'>,
+  interruption: RunInterruption,
+): CallEnding {
   const { unknown, interrupted } = ToolOutcomeSchema.enum;
-  return call.sentAt === null
-    ? { outcome: interrupted }
+  return isCodeRunCall(call.tool, call.server)
+    ? {
+        outcome: interrupted,
+        interruption,
+        resultText: INTERRUPTED_RUN_TEXTS[interruption],
+      }
     : { outcome: unknown, resultText: ANSWER_LOST_TEXT };
+}
+
+/** Closing on an interrupt or a stop: a call that never went out is «interrupted», a sent one is lost. */
+function interruptedEnding(
+  call: Pick<CallState, 'tool' | 'server' | 'sentAt'>,
+): CallEnding {
+  return call.sentAt === null
+    ? { outcome: ToolOutcomeSchema.enum.interrupted }
+    : lostEnding(call, 'stopped');
 }
 
 /**
@@ -212,10 +219,10 @@ export class CallRecords {
     @Inject(History) private readonly history: History,
     @Inject(CodeCallsRepository)
     private readonly codeCallRows: CodeCallsRepository,
-    @Inject(ConversationsRepository)
-    private readonly conversationRows: ConversationsRepository,
     @Inject(ToolResultsRepository)
     private readonly toolResultRows: ToolResultsRepository,
+    @Inject(BackgroundRuns)
+    private readonly backgroundRuns: Pick<BackgroundRuns, 'drop'>,
   ) {}
 
   /** Writes the full result of a closed call, which the reading tools page through (tool-result-reading R-1). */
@@ -229,9 +236,9 @@ export class CallRecords {
 
   /**
    * Closes the call with its result and returns the appended `tool_result`; `undefined` when the call
-   * is closed already. `decision` is written first unless the call has one. Closing a code run also
-   * closes its open calls from code: `unknown` when the run has the `tool_sent` intent (only a `write`
-   * run writes one), `interrupted` otherwise (self-learning scripts KD-5).
+   * is closed already. `decision` is written first unless the call has one. Closing a code run also kills a process
+   * that a lost step left behind and closes the open calls from code of a dead one as `unknown`, however the run itself
+   * ended; a run that goes on in the background is left alone.
    */
   async close(
     taskId: string,
@@ -248,6 +255,11 @@ export class CallRecords {
       args: sent?.content.args === undefined ? call.args : sent.content.args,
       sentAt: sent?.content.startedAt ?? null,
     };
+    if (isCodeRunCall(call.tool, call.server) && ending.background !== true) {
+      const run = { taskId, callId: call.callId };
+      if (!this.backgroundRuns.drop(run))
+        await this.codeCallRows.closeOpenOfRun(run);
+    }
     const decided = records.some((record) => record.kind === 'tool_decision');
     const appended = await this.history.append(taskId, [
       ...(decision === undefined || decided
@@ -255,12 +267,6 @@ export class CallRecords {
         : [decisionEntry(call.callId, decision)]),
       resultEntry(closing, ending, ending.finishedAt ?? new Date()),
     ]);
-    if (isCodeRunCall(call.tool, call.server)) {
-      await this.codeCallRows.closeOpenOfRun(
-        { taskId, callId: call.callId },
-        interruptedEnding(closing).outcome,
-      );
-    }
     const result = appended.at(-1);
     if (result?.kind !== 'tool_result')
       throw new Error(`The result of call ${call.callId} was not appended`);
@@ -286,30 +292,28 @@ export class CallRecords {
    * Writes the user's approval and the `tool_sent` intent of a call that awaits confirmation, before
    * the call goes out (KD-4, Invariant 2). `args` — the arguments the user edited; they replace the
    * call's. `false` when the call does not await confirmation — then it must not be sent. With `grant` — the third
-   * answer «allow in this conversation» — the decision carries it and the pair joins the conversation's permission
-   * in the same write (improvements design-server.md Flow 2).
+   * answer «allow in this conversation» — the decision carries it.
    */
   markSent(
     call: CallKey & { readonly args?: unknown },
-    grant?: SendGrant,
+    grant?: ToolGrant,
   ): Promise<boolean> {
     return this.appendIntent(call, true, grant);
   }
 
   /**
-   * Writes the `tool_sent` intent of a call sent without asking anyone. A training tree's goes alone, with no
-   * decision (self-learning design-training.md KD-3, place 1); one sent by a permission gets the decision
-   * «confirmed» with its `grant` before it (improvements design-server.md KD-3). `false` when the call is sent
-   * or closed already.
+   * Writes the `tool_sent` intent of a call sent without asking anyone. A `read` code run's and a training tree's go
+   * alone, with no decision; one sent by a permission gets the decision «confirmed» with its `grant` before it.
+   * `false` when the call is sent or closed already.
    */
-  markIntent(call: CallKey, grant?: SendGrant): Promise<boolean> {
+  markIntent(call: CallKey, grant?: ToolGrant): Promise<boolean> {
     return this.appendIntent(call, false, grant);
   }
 
   private async appendIntent(
     call: CallKey & { readonly args?: unknown },
     asked: boolean,
-    grant: SendGrant | undefined,
+    grant: ToolGrant | undefined,
   ): Promise<boolean> {
     const records = await this.history.callRecords(call.taskId, [call.callId]);
     const kinds = new Set(records.map((record) => record.kind));
@@ -321,7 +325,7 @@ export class CallRecords {
       return false;
     }
     const edited = call.args === undefined ? {} : { args: call.args };
-    const granted = grant === undefined ? {} : { grant: recordedGrant(grant) };
+    const granted = grant === undefined ? {} : { grant };
     await this.history.append(call.taskId, [
       ...(asked || grant !== undefined
         ? [
@@ -341,28 +345,6 @@ export class CallRecords {
         },
       },
     ]);
-    if (grant?.kind === 'conversation')
-      await this.conversationRows.grantTool(grant.rootId, grant.pair);
     return true;
-  }
-
-  /**
-   * Records the start of a read run's attempt (KD-7): its number, or `null` when the run already
-   * started twice — then it must not start again. Open calls from code of the earlier attempt are
-   * closed `interrupted`; only a `read` run calls this.
-   */
-  async startAttempt(run: CallKey): Promise<number | null> {
-    const records = await this.history.callRecords(run.taskId, [run.callId]);
-    const attempt =
-      records.filter((record) => record.kind === 'run_attempt').length + 1;
-    if (attempt > MAX_RUN_ATTEMPTS) return null;
-    await this.history.append(run.taskId, [
-      { kind: 'run_attempt', content: { callId: run.callId, attempt } },
-    ]);
-    await this.codeCallRows.closeOpenOfRun(
-      run,
-      ToolOutcomeSchema.enum.interrupted,
-    );
-    return attempt;
   }
 }

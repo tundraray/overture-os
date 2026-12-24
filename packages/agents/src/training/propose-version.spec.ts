@@ -358,11 +358,15 @@ describe('skill proposals', () => {
   });
 
   it.each([
-    ['an unknown name', ['Missing'], /skill Missing is not found/],
+    [
+      'an unknown name',
+      ['Missing'],
+      'skills: skill Missing is not found or cannot be attached to this agent; skills you may name: Glossary, style, Style, Tone.',
+    ],
     [
       "a skill of the user's list he may not attach to this agent",
       ['Notes'],
-      /skill Notes is not found or cannot be attached/,
+      'skills: skill Notes is not found or cannot be attached to this agent; skills you may name: Glossary, style, Style, Tone.',
     ],
   ] as const)('refuses %s', async (_, skills, refusal) => {
     const { propose, createVersion, update } = proposalTool(
@@ -372,7 +376,7 @@ describe('skill proposals', () => {
     expect(await propose({ skills })).toMatchObject({
       kind: 'refused',
       reason: 'invalid_arguments',
-      text: expect.stringMatching(refusal),
+      text: refusal,
     });
     expect(createVersion).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();

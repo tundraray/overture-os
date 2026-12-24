@@ -31,6 +31,9 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   MEMORY_REVIEW_TASK_TYPE,
 ];
 
+/** Task type of a code run that outlived its call, a child of the agent that started it: not an agent. */
+export const CODE_RUN_TASK_TYPE = 'code_run';
+
 /** Decision kind of a tool call that waits for the user's confirmation. */
 export const AGENTS_TOOL_CONFIRMATION = 'agents.tool_confirmation';
 
@@ -43,7 +46,7 @@ export const SET_PERSONAL_INSTRUCTIONS_TOOL = 'set_personal_instructions';
 /** The main chat's tool that proposes the order of steps of a message sent in plan mode (turn-context KD-4). */
 export const PROPOSE_STEPS_TOOL = 'propose_steps';
 
-/** Kind of a history entry. */
+/** Kind of a history entry; `platform_message` is read by the model only and never shown to a person. */
 export const HistoryEntryKindSchema = z.enum([
   'task',
   'user_message',
@@ -54,11 +57,11 @@ export const HistoryEntryKindSchema = z.enum([
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
-  'run_attempt',
   'tool_result',
   'notice',
   'event',
   'compaction',
+  'platform_message',
 ]);
 export type HistoryEntryKind = z.infer<typeof HistoryEntryKindSchema>;
 
@@ -80,7 +83,7 @@ export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
 
 /**
  * Why a compaction compacted nothing (context-compaction KD-7, KD-9): empty text, a section heading missing or out of
- * place, or — only for a manual compaction — the summary call gave no text (a provider error or a refusal).
+ * place, or the summary call gave no text: the model declined it or, for a manual compaction, any error or refusal.
  */
 export const CompactionFailureReasonSchema = z.enum([
   'empty_summary',
@@ -93,19 +96,10 @@ export type CompactionFailureReason = z.infer<
 
 /**
  * Kinds that record the state of one tool call and are keyed by its `callId`. A call is the item of a
- * `model_answer`; its state is which of these records exist (`foldCalls` of the agents package).
+ * `model_answer`; its state is which of these records exist (`foldCalls` of the agents package). A call has at most
+ * one record of each kind.
  */
 export const CALL_RECORD_KINDS = [
-  'procedure_operation',
-  'tool_confirmation',
-  'tool_decision',
-  'tool_sent',
-  'run_attempt',
-  'tool_result',
-] as const satisfies readonly HistoryEntryKind[];
-
-/** Call records a call has at most one of; a `run_code` read run may have two `run_attempt` records. */
-export const SINGLE_CALL_RECORD_KINDS = [
   'procedure_operation',
   'tool_confirmation',
   'tool_decision',
@@ -138,6 +132,10 @@ export const ToolOutcomeSchema = z.enum([
 ]);
 export type ToolOutcome = z.infer<typeof ToolOutcomeSchema>;
 
+/** Why a started code run ended `interrupted`: the user stopped it, or the server restarted under it. */
+export const RunInterruptionSchema = z.enum(['stopped', 'restarted']);
+export type RunInterruption = z.infer<typeof RunInterruptionSchema>;
+
 /** Why a tool call was refused (outcome `refused`). */
 export const ToolRefusalReasonSchema = z.enum([
   'tool_not_in_definition',
@@ -158,6 +156,8 @@ export const ToolRefusalReasonSchema = z.enum([
   'not_callable_from_code',
   'changing_in_read_run',
   'not_in_confirmed_script',
+  /** A code run found no free place: the user's or the server's limit of concurrent runs is reached. */
+  'code_run_limit',
   'record_unavailable',
   'run_limit',
   'read_only',
@@ -193,9 +193,20 @@ export const ToolPairSchema = z.object({
 export type ToolPair = z.infer<typeof ToolPairSchema>;
 
 /**
+ * A pair allowed to a conversation as its owner sees it: `title` — the tool's title from the server, `null` when it
+ * has none or the tool or its server is no longer in the registry.
+ */
+export const GrantedToolSchema = ToolPairSchema.extend({
+  title: z.string().nullable(),
+});
+export type GrantedTool = z.infer<typeof GrantedToolSchema>;
+
+/**
  * Why an agent failed by itself (`failureReason` of its view): its turn limit, the provider, or a refusal
  * of the access gate. `provider_*` name a provider state or rejection; `context_overflow` — the history does
- * not fit the model's context window even after compaction; `compaction_failed` — the history could not be
+ * not fit the model's context window even after compaction; `model_refused` — the model declined to answer the
+ * messages of the turn, and they are not sent to it again; `empty_answer` — the model gave neither text nor a call where
+ * the turn needed its answer; `compaction_failed` — the history could not be
  * compacted (context-compaction KD-7); `model_error` is any other provider error. The runtime's own reasons are `RuntimeFailureReason`.
  */
 export const AgentFailureReasonSchema = z.enum([
@@ -206,6 +217,8 @@ export const AgentFailureReasonSchema = z.enum([
   'provider_unavailable',
   'provider_tools_rejected',
   'context_overflow',
+  'model_refused',
+  'empty_answer',
   'compaction_failed',
   'owner_disabled',
   'quota_exhausted',

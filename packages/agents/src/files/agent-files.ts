@@ -1,6 +1,6 @@
 import type { FileSummary, ThreadFile } from '@overture-os/contracts';
 
-import type { HistoryEntry } from '../session/history-entries';
+import type { NewHistoryEntry } from '../session/history';
 
 /** The answer to an id the agent does not see: another's, a missing and an unreferenced id alike (KD-2). */
 export const FILE_NOT_FOUND = 'file not found';
@@ -9,13 +9,13 @@ export const FILE_NOT_TEXT = 'file is not text';
 
 /** What the rule reads: the agent's own entries and, for a fork subagent, its parent's entries through its fork point. */
 export interface AgentFilesInput {
-  readonly own: readonly HistoryEntry[];
+  readonly own: readonly NewHistoryEntry[];
   /** The parent's entries a fork subagent inherited, through its fork point; empty for any other agent. */
-  readonly inherited: readonly HistoryEntry[];
+  readonly inherited: readonly NewHistoryEntry[];
 }
 
 /** The files one entry refers to: the attachments of `task` and `user_message`, the saved file of `tool_result`. */
-function filesOf(entry: HistoryEntry): readonly FileSummary[] {
+function filesOf(entry: NewHistoryEntry): readonly FileSummary[] {
   switch (entry.kind) {
     case 'task':
     case 'user_message':
@@ -65,7 +65,7 @@ function addedByText(addedBy: ThreadFile['addedBy']): string {
   return addedBy.chat ? 'the chat' : `agent "${addedBy.name}"`;
 }
 
-/** A file as the state message of a model call shows it (context-compaction KD-6): id, name, kind, size and who added it. */
+/** A file as the state's file list shows it (context-compaction KD-6): id, name, kind, size and who added it. */
 export function fileLine(file: ThreadFile): string {
   return `- ${file.id} ${JSON.stringify(file.name)}, ${file.kind}, ${file.size} bytes, added by ${addedByText(file.addedBy)}`;
 }

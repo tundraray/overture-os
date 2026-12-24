@@ -1,6 +1,6 @@
+import { ACCOUNT_PATH } from '@overture-os/contracts';
 import type { PanelTabKind } from '@/lib/shell/panel-store';
 import {
-  ACCOUNT_PATH,
   ADMIN_SECTION_IDS,
   AGENTS_PATH,
   adminPath,

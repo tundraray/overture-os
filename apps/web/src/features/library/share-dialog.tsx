@@ -9,7 +9,7 @@ import {
   ComboboxOption,
 } from '@/components/ui/combobox';
 import { useLocale, useTranslations } from 'next-intl';
-import { Info, LoaderCircle, User, Users, X } from 'lucide-react';
+import { LoaderCircle, User, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type {
   RecordAudience,
@@ -18,7 +18,7 @@ import type {
   RecordSummary,
   RoleList,
 } from '@overture-os/contracts';
-import { CAPTION, FormError } from '@/components/admin-form';
+import { CAPTION, FormError, FormNote } from '@/components/admin-form';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import {
@@ -614,14 +614,11 @@ function HolderRows({
 function Consequence({ kind }: { kind: RecordKind }) {
   const t = useTranslations('library');
   return (
-    <p
-      className={cn(CAPTION, 'flex items-start gap-1.5 text-muted-foreground')}
-    >
-      <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+    <FormNote>
       {kind === 'plugin'
         ? t('share.consequence')
         : t('share.consequenceOwn', { kind })}
-    </p>
+    </FormNote>
   );
 }
 

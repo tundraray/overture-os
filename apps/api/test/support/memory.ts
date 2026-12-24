@@ -1,6 +1,7 @@
-import type {
-  ScriptedReply,
-  ScriptedToolCall,
+import {
+  platformMessages,
+  type ScriptedReply,
+  type ScriptedToolCall,
 } from '@overture-os/agents/testing';
 import {
   AgentMemoryViewSchema,
@@ -197,8 +198,8 @@ export async function runAgent(
     readonly answers: readonly ScriptedReply[];
   },
 ): Promise<{
-  /** The system text of each model call of the deep agent: its memory index. */
-  readonly instructions: readonly string[];
+  /** What each model call of the deep agent was told last of its state: its last platform message, or its start. */
+  readonly latestState: readonly string[];
   readonly results: readonly ToolResult[];
 }> {
   const { harness } = world;
@@ -220,7 +221,9 @@ export async function runAgent(
   );
   const page = await api.agentPage(started.deepAgentId);
   return {
-    instructions: script.calls.map((call) => call.instructions),
+    latestState: script.calls.map(
+      (call) => platformMessages(call.messages).at(-1) ?? call.instructions,
+    ),
     results: page.entries.flatMap((entry) =>
       entry.kind === 'tool_result' ? [entry.content] : [],
     ),

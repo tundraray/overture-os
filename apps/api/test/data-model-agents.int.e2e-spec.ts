@@ -27,7 +27,7 @@
 // - Unit level: the model chain and the version/name per start path, an unknown deep agent name starting a temporary default deep
 //   agent among them (`resolve-start.spec.ts`); the rule of `task` and of the wrong kind (`tool-gate.spec.ts`, `delegation-rules.spec.ts`);
 //   `start_deep_agent` with the name of an ordinary agent answering `not_allowed` (`start-deep-agent.spec.ts`; the real kind filter
-//   is exercised here once, through `start_agent`); "the tool description lists only the winner of each name" (`chat-listing.spec.ts`).
+//   is exercised here once, through `start_agent`); "the list of agents to start names only the winner of each name" (`chat-listing.spec.ts`).
 //
 // Mock boundary: the model is the scripted double (`AGENT_TURN_CLIENT`); `LibraryService`, `AccessService`, the repositories, the runtime and Postgres
 //   are real - this level exists because visibility of the owner of the tree is the isolation rule and only the real library has it.
@@ -35,14 +35,16 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
+  CATALOGUE_HEADINGS,
+  conversationMessages,
   createLatch,
   createScriptedModel,
   DEFAULT_USAGE,
+  listUnder,
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
   typedText,
-  withoutStateMessage,
 } from '@overture-os/agents/testing';
 import {
   type AgentNode,
@@ -99,7 +101,7 @@ const START_AGENT = 'start_agent';
 const START_DEEP_AGENT = 'start_deep_agent';
 
 // ---------------------------------------------------------------------------------------------------------------
-// The model double: the scripted model behind a recorder of each call's instructions and tool descriptions
+// The model double: the scripted model behind a recorder of each call's instructions and messages
 // ---------------------------------------------------------------------------------------------------------------
 
 type TurnClient = ScriptedModel['turnClient'];
@@ -108,7 +110,7 @@ interface ModelCall {
   readonly instructions: string;
   /** The task or the user's message the call answers. */
   readonly lastUser: string | undefined;
-  readonly tools: ReadonlyMap<string, string>;
+  readonly messages: Parameters<TurnClient['streamTurn']>[0]['messages'];
 }
 
 function isUnscripted(error: unknown): boolean {
@@ -126,15 +128,14 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
     async streamTurn(call, options) {
       if (call.purpose === 'complete_text')
         return scripted.turnClient.streamTurn(call, options);
-      // The state message a model step's call ends with is not the message the call answers (context-compaction KD-6).
-      const lastUser = [...withoutStateMessage(call.messages).messages]
-        .reverse()
-        .find((message) => message.role === 'user');
+      const lastUser = conversationMessages(call.messages).findLast(
+        (message) => message.role === 'user',
+      );
       calls.push({
         instructions: call.instructions,
         lastUser:
           lastUser?.role === 'user' ? typedText(lastUser.content) : undefined,
-        tools: new Map(call.tools.map((tool) => [tool.name, tool.description])),
+        messages: call.messages,
       });
       try {
         return await scripted.turnClient.streamTurn(call, options);
@@ -456,7 +457,11 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       ).toBe(false);
       expect(await catalogueRowsNamed(hidden)).toEqual(rowsBefore);
       const [listing] = callsFor(invisible.message);
-      expect(listing?.tools.get(START_AGENT)).not.toContain(hidden);
+      if (listing === undefined)
+        throw new Error('No model call answered the message');
+      expect(
+        listUnder(listing, CATALOGUE_HEADINGS.agents).join('\n'),
+      ).not.toContain(hidden);
       const [hiddenAnswer, nowhereAnswer] = resultsOf(
         invisible.view,
         START_AGENT,

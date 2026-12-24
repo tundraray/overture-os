@@ -35,6 +35,7 @@ import {
   ON_TEXT_DELTA,
 } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
+import type { RequestTool } from '../session/history-entries';
 import {
   base64Size,
   type FileDelivery,
@@ -49,7 +50,6 @@ import {
 } from './providers/provider-registry';
 import {
   type AgentToolCall,
-  type AgentToolDefinition,
   type AgentTurnCall,
   type AgentTurnGeneration,
   type AgentTurnMessage,
@@ -60,11 +60,7 @@ import {
   type StreamTurnOptions,
   type UserContentPart,
 } from './mastra-turn';
-import {
-  DATA_PREAMBLE,
-  LANGUAGE_RULE,
-  withReasoningOf,
-} from './provider-messages';
+import { withReasoningOf, withToolReferences } from './provider-messages';
 import {
   classifyRejection,
   type ProviderError,
@@ -73,27 +69,9 @@ import {
 import { tokensOfBytes, utf8Bytes } from './token-estimate';
 
 /**
- * How to read a stored result and when to reach for `run_code` (code-execution PRD FR-01, AC-01.3):
- * appended after the data preamble to the instructions of every model call of an agent.
- */
-export const CODE_RULE = [
-  'When a tool result comes to you as a stored result, read it in parts with read_tool_result or find lines with',
-  'search_tool_result; before a summary or an analysis of it, read all of it or say which part you read.',
-  'Use run_code to count, aggregate or match data, also over a stored result (readResult), or when the work is',
-  'a chain of more than three or four tool calls. Otherwise call tools directly.',
-  'In a script, call tools with callTool under their names (mcp__<server>__<tool>) with the arguments their schemas',
-  'describe; a tool listed only in the load_tools catalogue is loaded with load_tools before you write its call.',
-  "When a tool called from a script fails with a tool error, the script gets only the outcome, without the server's",
-  'message; to see the message, call that tool directly.',
-].join('\n');
-
-/**
  * The output limit of a call to a model the catalogue gives no limit (model-catalogue PRD Constraints, KD-4).
  */
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
-
-/** How much of the start and of the end of a tool call's non-JSON arguments the log keeps. */
-const UNPARSED_ARGS_LOGGED_CHARS = 500;
 
 /**
  * The output limit of the model by its verdict, or the default for a model without one or a refused one (KD-4);
@@ -143,14 +121,20 @@ export interface ModelCallRequest {
   /** The session's model (`anthropic/…`), an id of the model catalogue (Invariant 6). */
   readonly model: string;
   /**
-   * The level the step runs on (turn-context KD-2); the call reasons at it only when the catalogue marks the model,
-   * and sends back the reasoning parts of the messages only then, and only those of this model (KD-3).
+   * The level the step runs on (turn-context KD-2); the call reasons at it only when the catalogue marks the model.
+   * Which reasoning parts of the messages go back is decided by the level and the provider (`withReasoningOf`).
    */
   readonly reasoning: ReasoningLevel;
-  /** The definition's prompt; the data preamble and the code rule are appended here. */
+  /** The system text, sent as it is. */
   readonly instructions: string;
+  /** The history of the session. */
   readonly messages: readonly AgentTurnMessage[];
-  readonly tools: readonly AgentToolDefinition[];
+  /** A user message of this call only, sent after the history (`AgentTurnCall.temporaryMessage`). */
+  readonly temporaryMessage?: string;
+  /** The ids of the calls the conversation holds (`AgentTurnCall.takenCallIds`). */
+  readonly takenCallIds?: readonly string[];
+  /** The list the request goes with; how a loaded tool is sent is the provider's matter (`toolReferences`). */
+  readonly tools: readonly RequestTool[];
   /** Whether the text parts go to `onTextDelta`: an answer of the agent does, a compaction summary does not. */
   readonly streamsText: boolean;
   /** The step's signal: a cancel ends the call with an exception. */
@@ -188,6 +172,8 @@ export interface ModelAnswer {
   /** The reasoning parts of the answer, with the provider metadata and the model id they go back with (KD-3). */
   readonly reasoning: readonly ReasoningPart[];
   readonly toolCalls: readonly AgentToolCall[];
+  /** The order the model wrote the parts in; absent for the usual one (`AgentTurnGeneration.parts`). */
+  readonly parts?: AgentTurnGeneration['parts'];
   readonly usage: CallUsage;
   readonly modelCallId: string;
   /** The id every part of this answer carried, made before the request; the history keeps it with the answer. */
@@ -204,7 +190,7 @@ export interface ModelAnswer {
   readonly cutOff: boolean;
 }
 
-/** Why a model call failed on the provider's side: its state before the request, or its rejection (KD-2). */
+/** Why a model call failed on the provider's side: its state before the request, its rejection (KD-2), or a refusal of the model. */
 export type ModelFailureReason = Extract<
   AgentFailureReason,
   | 'model_error'
@@ -213,6 +199,7 @@ export type ModelFailureReason = Extract<
   | 'provider_unavailable'
   | 'provider_tools_rejected'
   | 'context_overflow'
+  | 'model_refused'
 >;
 
 /**
@@ -224,7 +211,7 @@ export interface ModelError {
   readonly reason: ModelFailureReason;
   /** The provider's name, the first part of the model id. */
   readonly provider: string;
-  /** The provider's status; `null` — no request, a network failure or a timeout. */
+  /** The provider's status; `null` — no request, a network failure, a timeout or an answer that is a refusal. */
   readonly statusCode: number | null;
 }
 
@@ -299,6 +286,8 @@ export function refusalFields(refusal: ModelRefusal): Record<string, unknown> {
  * request or the provider's body, which only the log carries.
  */
 export function modelErrorMessage(model: string, error: ModelError): string {
+  if (error.reason === 'model_refused')
+    return `Model ${model} declined to answer what it was asked: ask it in other words`;
   const status =
     error.statusCode === null ? '' : `, status ${error.statusCode}`;
   return `Model ${model} of provider ${error.provider} failed: ${error.reason}${status}`;
@@ -352,6 +341,13 @@ export interface PartialText {
   readonly firstTokenAt: string;
 }
 
+/** How many references to tools the results of the messages carry. */
+function referenceCount(messages: readonly SentTurnMessage[]): number {
+  return messages
+    .flatMap((message) => (message.role === 'tool' ? message.results : []))
+    .reduce((sum, { references }) => sum + (references?.length ?? 0), 0);
+}
+
 /** The answer of the provider with the id of its ledger row, or the provider's error. */
 type Generated =
   | {
@@ -363,15 +359,15 @@ type Generated =
   | ModelError;
 
 /**
- * The bytes of a request: the instructions, the messages and the tools with the JSON Schemas of the
- * MCP ones. A built-in tool's zod schema is not serialized, so it counts by its name and description.
+ * The bytes of a request: the instructions, the messages (the temporary one included) and the tools with the JSON
+ * Schemas of their arguments.
  */
 function requestBytes(call: AgentTurnCall): number {
-  const tools = call.tools.map(({ name, description, inputSchema }) => [
-    name,
-    description,
-    '_zod' in inputSchema ? null : inputSchema,
-  ]);
+  const tools = call.tools.map(({ name, description }) => [name, description]);
+  const schemaBytes = call.tools.reduce(
+    (sum, { schema }) => sum + utf8Bytes(schema),
+    0,
+  );
   // A file's bytes count as the base64 the request carries; they are never serialized here.
   let fileBytes = 0;
   const messages = call.messages.map((message) =>
@@ -389,6 +385,8 @@ function requestBytes(call: AgentTurnCall): number {
   return (
     utf8Bytes(call.instructions) +
     utf8Bytes(JSON.stringify([messages, tools])) +
+    schemaBytes +
+    utf8Bytes(call.temporaryMessage ?? '') +
     fileBytes
   );
 }
@@ -471,16 +469,6 @@ function withResolvedFiles(
       ),
     };
   });
-}
-
-/** Why a text is not JSON, as the parser says; `null` when it is. */
-function jsonErrorOf(text: string): string | null {
-  try {
-    JSON.parse(text);
-    return null;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
 }
 
 /**
@@ -630,8 +618,18 @@ export class ModelClient {
       verdict.reasoningLevels,
     );
     const maxOutputTokens = outputLimitOf(verdict);
+    const { reasoningBoundToStart, toolReferences } = providerAdapter(
+      connected.connection.kind,
+    );
     const messages = await this.withFiles(
-      withReasoningOf(request.messages, { model: request.model, reasoning }),
+      withToolReferences(
+        withReasoningOf(request.messages, {
+          model: request.model,
+          reasoning,
+          boundToStart: reasoningBoundToStart,
+        }),
+        toolReferences,
+      ),
       {
         request,
         vision: verdict.vision,
@@ -651,8 +649,10 @@ export class ModelClient {
           agentName: request.agentName,
           model: request.model,
           connection: connected.connection,
-          instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
+          instructions: request.instructions,
           messages,
+          temporaryMessage: request.temporaryMessage,
+          takenCallIds: request.takenCallIds,
           tools: request.tools,
           maxOutputTokens,
           reasoning,
@@ -685,6 +685,10 @@ export class ModelClient {
       requestedReasoning: request.reasoning,
       maxOutputTokens,
       reasoningParts: generation.reasoning.length,
+      deferredTools: toolReferences
+        ? request.tools.filter(({ loaded }) => loaded).length
+        : 0,
+      toolReferences: referenceCount(messages),
       callId,
       ...usage,
       toolCalls: generation.toolCalls.length,
@@ -708,6 +712,7 @@ export class ModelClient {
       text: generation.text,
       reasoning: generation.reasoning,
       toolCalls: generation.toolCalls,
+      parts: generation.parts,
       usage,
       modelCallId: callId,
       generationId,
@@ -948,18 +953,32 @@ export class ModelClient {
       sentBytes,
     );
     const { callId } = await sent.record(answered.usage);
+    // Whatever was streamed before a refusal is no answer.
+    if (answered.finishReason === 'content-filter') {
+      sent.logger.warn('model declined to answer', {
+        model: sent.call.model,
+        provider: connection.name,
+        callId,
+        ...answered.usage,
+        durationMs: this.clock.now().getTime() - startedAt,
+      });
+      return {
+        kind: 'model_error',
+        reason: 'model_refused',
+        provider: connection.name,
+        statusCode: null,
+      };
+    }
     for (const call of answered.toolCalls) {
       if (call.unparsedArgs === undefined) continue;
-      // The tool step refuses such a call; the text shows what the model wrote, which no history keeps.
+      // The tool step refuses such a call. Its text, or a parser error that quotes it, may hold what a tool keeps out of
+      // the log.
       sent.logger.warn('model tool call arguments are not JSON', {
         model: sent.call.model,
         callId,
         toolCallId: call.toolCallId,
         tool: call.toolName,
         chars: call.unparsedArgs.length,
-        parseError: jsonErrorOf(call.unparsedArgs),
-        argsHead: call.unparsedArgs.slice(0, UNPARSED_ARGS_LOGGED_CHARS),
-        argsTail: call.unparsedArgs.slice(-UNPARSED_ARGS_LOGGED_CHARS),
       });
     }
     if (answered.streamError !== undefined) {

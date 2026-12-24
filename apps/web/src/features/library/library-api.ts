@@ -89,7 +89,7 @@ export const libraryApi = {
       body,
       schema: RecordDetailSchema,
     }),
-  /** `version` — the plugin's active version the lead saw; the answer is the plugin after the rollback. */
+  /** Of a plugin or an app. `version` — the active version the viewer saw; the answer is the record after the rollback. */
   rollback: (id: string, version: number): Promise<RecordDetail> =>
     apiRequest({
       path: `${recordRoute(id)}/rollback`,

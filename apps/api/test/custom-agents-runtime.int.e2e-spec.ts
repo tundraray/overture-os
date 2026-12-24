@@ -23,8 +23,8 @@
 //   `POST /api/library`, a plugin (`shareThroughPlugin`: copy, release, `PUT .../audience`, `PUT .../enabled`), the panel routes. Every row uses its own users, roles and records (run-suffixed names), no
 //   check of a global list; `afterAll` deletes the run's rows. Responses are parsed with the schemas of `@overture-os/contracts`
 //   (`ConversationView`, `AgentView`, `ApiErrorSchema`). The scripted model is keyed by the task (the latest user message the
-//   call sees, a chip line included) and a recorder in front of it keeps each call's instructions and tool descriptions; "the chat's list" is
-//   read from the recorded root call (the `start_agent` / `start_deep_agent` descriptions). One recorder serves every boot of the file.
+//   call sees, a chip line included) and a recorder in front of it keeps each call's instructions and messages; "the chat's list" is
+//   read from the recorded root call (its lists of agents and deep agents to start). One recorder serves every boot of the file.
 //   Support the implementation tasks add (not skeletons): `test/support/library.ts` already named by the library file (`createRecord`, `putRecord`,
 //   `shareThroughPlugin`); `createTestApp` gets no new option - a second boot over the same database is a
 //   second `createTestApp()` after the first one's `close()`.
@@ -73,13 +73,15 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
+  CATALOGUE_HEADINGS,
+  conversationMessages,
   createScriptedModel,
   DEFAULT_USAGE,
+  listUnder,
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
   typedText,
-  withoutStateMessage,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -147,28 +149,27 @@ type TurnClient = ScriptedModel['turnClient'];
 type TurnCall = Parameters<TurnClient['streamTurn']>[0];
 type TurnGeneration = Awaited<ReturnType<TurnClient['streamTurn']>>;
 
-/** One agent call as the tests read it: the run's name, its instructions, its latest user message and its tools. */
+/** One agent call as the tests read it: the run's name, its instructions, its latest user message and its history. */
 interface ModelCall {
   /** The definition name: the record name in the run's snapshot. */
   readonly agentName: string;
   readonly instructions: string;
   /** The task or the user's message the call answers (a chip line included). */
   readonly lastUser: string | undefined;
-  /** Each offered tool's description by name: at a root, the chat listing (KD-4). */
-  readonly tools: ReadonlyMap<string, string>;
+  /** The history with the platform messages: at a root they hold the chat's list. */
+  readonly messages: TurnCall['messages'];
 }
 
 function modelCallOf(call: TurnCall): ModelCall {
-  // The state message a model step's call ends with is not the message the call answers (context-compaction KD-6).
-  const lastUser = [...withoutStateMessage(call.messages).messages]
-    .reverse()
-    .find((message) => message.role === 'user');
+  const lastUser = conversationMessages(call.messages).findLast(
+    (message) => message.role === 'user',
+  );
   return {
     agentName: call.agentName,
     instructions: call.instructions,
     lastUser:
       lastUser?.role === 'user' ? typedText(lastUser.content) : undefined,
-    tools: new Map(call.tools.map((tool) => [tool.name, tool.description])),
+    messages: call.messages,
   };
 }
 
@@ -182,7 +183,7 @@ function isUnscripted(error: unknown): boolean {
 
 /**
  * The scripted model of every boot of the file, so scripts outlive a reboot: the double of the package, whose
- * recorded calls carry no tool descriptions and no instructions, behind a recorder of both. A call no script
+ * calls go through a recorder of their instructions and messages. A call no script
  * answers gets {@link UNSCRIPTED_ANSWER}: a row scripts the calls it asserts on, not every report.
  */
 function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
@@ -225,18 +226,11 @@ function firstCallFor(text: string): ModelCall {
 }
 
 /**
- * The listing lines of a root tool's description without the record descriptions: `<name> (<whose>)`
+ * The lines of a list a root's model is told of without the record descriptions: `<name> (<whose>)`
  * (chat-listing.ts), so a description dropped over the budget changes nothing here.
  */
-function listingHeads(call: ModelCall, tool: string): string[] {
-  const description = call.tools.get(tool);
-  if (description === undefined) {
-    throw new Error(`The call of ${call.agentName} offers no ${tool}`);
-  }
-  return description
-    .split('\n')
-    .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2).split(' — ')[0] ?? '');
+function listingHeads(call: ModelCall, heading: string): string[] {
+  return listUnder(call, heading).map((line) => line.split(' — ')[0] ?? '');
 }
 
 /** The user's message as the root's model reads it with a record chip (step-common.ts `chosenLine`). */
@@ -607,7 +601,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       const veraCall = firstCallFor(veraText);
       expect(veraCall.agentName).toBe(chatRecord.name);
       expect(
-        listingHeads(veraCall, START_DEEP_AGENT).filter((head) =>
+        listingHeads(veraCall, CATALOGUE_HEADINGS.deepAgents).filter((head) =>
           head.startsWith(`${deepResearch.name} (`),
         ),
       ).toHaveLength(1);
@@ -623,9 +617,10 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
         threads.push(thread);
         await untilAnswered(user, thread, `${text}: answer`);
         expect(
-          listingHeads(firstCallFor(text), START_DEEP_AGENT).filter((head) =>
-            head.startsWith(`${deepResearch.name} (`),
-          ),
+          listingHeads(
+            firstCallFor(text),
+            CATALOGUE_HEADINGS.deepAgents,
+          ).filter((head) => head.startsWith(`${deepResearch.name} (`)),
         ).toHaveLength(1);
       }
 
@@ -728,7 +723,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       if (glebPayments === undefined)
         throw new Error('no plugin record of Payments');
       const listedR = (call: ModelCall): string[] =>
-        listingHeads(call, START_AGENT).filter((head) =>
+        listingHeads(call, CATALOGUE_HEADINGS.agents).filter((head) =>
           head.startsWith(`${rName} (`),
         );
 

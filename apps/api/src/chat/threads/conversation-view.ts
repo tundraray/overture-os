@@ -23,6 +23,7 @@ import {
   ReasoningLevelSchema,
   type AgentNode,
   type AgentView,
+  type BackgroundScript,
   type Confirmation,
   type ConversationView,
   type DeepAgentRunView,
@@ -345,8 +346,8 @@ const {
 
 /**
  * Undelivered messages of an agent in queue order: the user's message, the parent's message, and
- * a child's end as a report with the child's description and status. An `interrupt` is left out: it
- * carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
+ * a child's end as a report with the child's description — a background script's title — and status. An
+ * `interrupt` is left out: it carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
  * shows only as the turn running again; so is a `compact` (context-compaction KD-8), a command the history's row
  * shows done; so is a subagent's `child_waiting` (turn-context KD-6), which its
  * card shows; so is the end of a question (data-model/design-runtime.md): the decision shows it. `confirmations` —
@@ -356,11 +357,13 @@ const {
 export function toPending(
   messages: readonly StepMessage[],
   views: readonly Pick<AgentsAgentView, 'agentId' | 'description'>[],
+  scripts: readonly Pick<BackgroundScript, 'id' | 'title'>[],
   confirmations: readonly Pick<AgentConfirmation, 'decisionId'>[],
 ): PendingMessage[] {
-  const descriptions = new Map(
-    views.map((view) => [view.agentId, view.description]),
-  );
+  const descriptions = new Map([
+    ...views.map((view) => [view.agentId, view.description] as const),
+    ...scripts.map((script) => [script.id, script.title] as const),
+  ]);
   const questions = new Set(
     confirmations.map((confirmation) => confirmation.decisionId),
   );

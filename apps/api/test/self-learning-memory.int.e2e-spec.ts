@@ -98,7 +98,7 @@ describe('self-learning / memory - a run keeps the agent memory for everyone and
       });
 
       // Boris's index names the agent record and nothing of Anya's
-      const instructions = borisRun.instructions[0] ?? '';
+      const instructions = borisRun.latestState[0] ?? '';
       expect(instructions).toContain(HOW);
       expect(instructions).not.toContain(ANYA_PREFERENCE);
       expect(instructions).not.toContain(TEMPORARY);

@@ -10,6 +10,7 @@ import {
   type ModelCallRecord,
   systemClock,
 } from '@overture-os/runtime';
+import { z } from 'zod';
 import type {
   AccessDeniedEntry,
   AccessGate,
@@ -22,8 +23,9 @@ import {
   ProviderStreamError,
 } from './mastra-turn';
 import { createProviderRegistryDouble } from '../testing';
-import { CODE_RULE, ModelClient, type TextDelta } from './model-client';
-import { DATA_PREAMBLE, LANGUAGE_RULE } from './provider-messages';
+import type { McpTool } from '../mcp/mcp-tool';
+import { toolDefinitionOf } from '../tools/tool-registry';
+import { ModelClient, type TextDelta } from './model-client';
 
 /**
  * One attempt of the port: its reasoning parts, its text parts, then the provider status it fails with or the cancel
@@ -584,10 +586,53 @@ describe('the model verdict comes before the request: a refusal makes no call, a
   });
 });
 
-// The rule of when to write code reaches the model with every agent call. An answer the provider ended at the output
+// Red if a refusal reads as an empty answer: the turn ends in silence, and its message goes with every later request.
+it('an answer the model declined to give is an error with its own reason', async () => {
+  const logger = loggerDouble();
+  const client = createModelClient({
+    turnClient: {
+      streamTurn: async () => ({
+        finishReason: 'content-filter',
+        text: '',
+        reasoning: [],
+        toolCalls: [],
+        usage: LEDGER_USAGE,
+      }),
+    },
+    ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
+    providers: READY_PROVIDERS,
+    logger,
+    access: ALLOWING_GATE,
+    audit: async () => {},
+  });
+
+  const result = await client.call({
+    ownerId: 'owner-1',
+    rootId: 'root-1',
+    taskId: 'agent-1',
+    agentName: 'chat',
+    model: 'anthropic/claude-turn',
+    instructions: 'You are a chat.',
+    messages: [{ role: 'user', content: 'Hi' }],
+    tools: [],
+    streamsText: false,
+    reasoning: 'off',
+    payerId: 'owner-1',
+    verdict: ALLOWED,
+    signal: new AbortController().signal,
+    logger,
+  });
+
+  expect(result).toMatchObject({
+    kind: 'model_error',
+    reason: 'model_refused',
+  });
+});
+
+// The system text goes as the caller built it, so a stored start stays the same word for word. An answer the provider ended at the output
 // length limit is marked `cutOff`, any other finish reason is not; the flag is the same for every caller of `call`
 // (model step, compaction).
-describe('ModelClient sends the code rule and marks an answer cut off at the length limit', () => {
+describe('ModelClient sends the system text as it is and marks an answer cut off at the length limit', () => {
   it.each<[string, boolean]>([
     ['length', true],
     ['stop', false],
@@ -632,8 +677,78 @@ describe('ModelClient sends the code rule and marks an answer cut off at the len
     });
 
     expect(result).toMatchObject({ kind: 'answer', cutOff });
-    expect(sent).toEqual([
-      `You are a chat.\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
-    ]);
+    expect(sent).toEqual(['You are a chat.']);
   });
+});
+
+// Red if the schema of a built-in tool is not counted: a chat with many built-in tools is then compacted too late.
+it('a built-in tool and an MCP tool of the same schema add the same to the size of a request', async () => {
+  const name = 'search';
+  const description = 'Searches';
+  const argsSchema = z.object({ query: z.string() });
+  const builtIn = toolDefinitionOf({
+    kind: 'own',
+    name,
+    description,
+    inputSchema: argsSchema,
+    tool: {
+      name,
+      description,
+      argsSchema,
+      mode: 'outside',
+      execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
+    },
+  });
+  const mcp = toolDefinitionOf({
+    kind: 'external',
+    name,
+    description,
+    inputSchema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { query: { type: 'string' } },
+      required: ['query'],
+    },
+    mcp: {} as McpTool,
+    serverNote: '',
+  });
+  // A request that fails after its answer began is recorded by the estimate of its size.
+  const estimates: number[] = [];
+  const logger = loggerDouble();
+  for (const tools of [[], [builtIn], [mcp]]) {
+    const client = createModelClient({
+      turnClient: portDouble([{ parts: ['Go'], failWith: 503 }]),
+      ledger: {
+        record: async ({ usage }) => {
+          estimates.push(usage.inputTokens);
+          return { callId: 'model-call-1', costUsd: 0 };
+        },
+      },
+      providers: READY_PROVIDERS,
+      logger,
+      access: ALLOWING_GATE,
+      audit: async () => {},
+    });
+    await client.call({
+      ownerId: 'owner-1',
+      rootId: 'root-1',
+      taskId: 'agent-1',
+      agentName: 'chat',
+      model: 'anthropic/claude-turn',
+      instructions: 'You are a chat.',
+      messages: [{ role: 'user', content: 'Hi' }],
+      tools: tools.map((tool) => ({ ...tool, loaded: false })),
+      streamsText: false,
+      reasoning: 'off',
+      payerId: 'owner-1',
+      verdict: ALLOWED,
+      signal: new AbortController().signal,
+      logger,
+    });
+  }
+
+  const [without = 0, withBuiltIn = 0, withMcp = 0] = estimates;
+  expect(withBuiltIn).toBe(withMcp);
+  // The schema alone is over a hundred bytes, four to a token.
+  expect(withBuiltIn - without).toBeGreaterThan(25);
 });

@@ -46,7 +46,6 @@ const parent: CallState = {
   state: 'requested',
   sentAt: null,
   delegation: null,
-  attempts: 0,
   result: null,
 };
 

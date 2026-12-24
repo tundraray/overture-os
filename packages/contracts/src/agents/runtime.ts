@@ -37,7 +37,7 @@ export type WaitReason = z.infer<typeof WaitReasonSchema>;
 
 /**
  * Payload of `child_finished` (data-model/design-runtime.md): the
- * child, its end status, `result` only of a `completed` child, `failure` only of a `failed` one and
+ * child, its end status, `result` only of a `completed` child, `failure` of a `failed` one or of a stop that says why, and
  * the time from the child's creation to its end. Only the runtime writes it, never with `revive`.
  */
 export const ChildFinishedPayloadSchema = z.object({

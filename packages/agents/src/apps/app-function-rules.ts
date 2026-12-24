@@ -17,6 +17,9 @@ import type { CodeRunConfig } from '../config';
 
 const MIB = 1024 * 1024;
 
+/** The time limit of a function: an open screen waits for its answer. */
+export const APP_FUNCTION_TIMEOUT_MS = 30_000;
+
 /** The first MCP call of a run the rights refused: the call's name `mcp__<server>__<tool>` and why. */
 export interface AppToolRefusal {
   readonly reason: McpAppRefusalReason;
@@ -38,16 +41,16 @@ export type AppFunctionAnswer =
   | { readonly kind: 'aborted' };
 
 /**
- * The limits of an app's run: time and memory of the sandbox settings; the result and every byte budget of the
- * protocol equal the memory limit, so only time and memory stop a function.
+ * The limits of an app's run: its own time, the memory of the sandbox settings; the result and every byte budget of
+ * the protocol equal the memory limit, so only time and memory stop a function.
  */
-export function appRunLimits(
-  codeRun: Pick<CodeRunConfig, 'timeoutMs' | 'memoryMb'>,
-): RunLimits {
-  const memoryBytes = codeRun.memoryMb * MIB;
+export function appRunLimits({
+  memoryMb,
+}: Pick<CodeRunConfig, 'memoryMb'>): RunLimits {
+  const memoryBytes = memoryMb * MIB;
   return {
-    timeoutMs: codeRun.timeoutMs,
-    memoryMb: codeRun.memoryMb,
+    timeoutMs: APP_FUNCTION_TIMEOUT_MS,
+    memoryMb,
     resultMaxBytes: memoryBytes,
     frameMaxBytes: memoryBytes,
     runFramesMaxBytes: memoryBytes,

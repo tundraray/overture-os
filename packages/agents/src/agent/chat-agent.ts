@@ -17,25 +17,30 @@ import { Inject } from '@nestjs/common';
 import { AGENTS_LOGGER } from '../agents.tokens';
 import { NOTEPAD_TOOLS_WITHOUT_PAST } from '../deep/deep-definition';
 import {
+  type CatalogueLines,
   CHAT_LISTING_BUDGET,
-  type ChatListing,
   chatListing,
 } from '../start/chat-listing';
-import type { AgentTool, ToolDeclaration } from '../tools/tool';
+import type { AgentTool } from '../tools/tool';
 import { presentTool } from '../tools/presentation/present';
 import { StartTrainer } from '../training/start-trainer';
-import { BaseAgent, withSkillCatalogue } from './base-agent';
+import { BaseAgent } from './base-agent';
 import { withCoreAgentPolicy } from './core-policy';
 import { FILES_AND_CODE } from './own-tools';
-import { chatTurns } from './step/deliver';
-import type { TurnEnd } from './step/model-step';
+import { isBlank } from './rules/turn-rules';
+import { chatTurns, onlyStoppedWork } from './step/deliver';
+import {
+  childrenInFlight,
+  type TurnAnswer,
+  type TurnEnd,
+} from './step/model-step';
 import { agentOwner } from './agent-state';
 
 /**
  * The chat: the root of a conversation, the agent the user talks to (design-agents.md KD-2, KD-6). Its task
  * is created only by `sessions.start` and the restart of a root, with the `chat` task type. Over the shared step it differs in this:
- * it declares itself a root — so it gets the root's tools and always keeps a task list — and lists the user's
- * records as they are now in the descriptions of its tools, starts a new turn with every message of the
+ * it declares itself a root — so it gets the root's tools and always keeps a task list — and is told of the user's
+ * records as they are now, starts a new turn with every message of the
  * user, never ends by itself — it waits for the next message.
  */
 export class ChatAgent extends BaseAgent {
@@ -59,10 +64,9 @@ export class ChatAgent extends BaseAgent {
   }
 
   /**
-   * `ask_user` and `read_skill`, which a turn keeps only while its list holds a skill (agent-guidance KD-1;
-   * plugins design-skills.md, KD-3); `propose_steps`, offered only in plan mode (turn-context KD-4); `start_trainer`,
-   * offered only for a message that asks for the trainer; the notepad over
-   * the whole conversation, without past documents (document-coediting KD-6); in a conversation a tracker delegation
+   * `ask_user` and `read_skill`; `propose_steps`, which runs only in plan mode; `start_trainer`, which runs only for a
+   * message that asks for the trainer; the notepad over
+   * the whole conversation, without past documents; in a conversation a tracker delegation
    * opened, `tracker_report` too, and outside one `manage_task`;
    * the app build tools `create_app` and `edit_app`, which `apps/api` registers as deferred tools.
    */
@@ -81,32 +85,11 @@ export class ChatAgent extends BaseAgent {
     ];
   }
 
-  /**
-   * The declaration lists whom the chat may start as the user's library is now: the agents for
-   * `start_agent`, the deep agents for `start_deep_agent` — and the skills it offers for `read_skill`, one
-   * catalogue from the owner's list (agent-guidance KD-7; plugins design-skills.md, KD-2).
-   */
-  override async offeredDeclaration(
-    ctx: StepContext,
-    listed: readonly RecordHeader[],
-  ): Promise<ToolDeclaration> {
-    const listing = await this.listing(ctx, listed);
-    return withSkillCatalogue(
-      {
-        ...this.declaration,
-        startable: listing.agents,
-        deepAgents: listing.deepAgents,
-      },
-      listed,
-      listing.skills,
-    );
-  }
-
-  /** The chat listing of the root's owner (KD-4): the step's list and his session counts, read now. */
-  private async listing(
+  /** The agents, the deep agents and the skills of the user's library in one budget, by his session counts read now. */
+  override async catalogueLines(
     ctx: StepContext,
     headers: readonly RecordHeader[],
-  ): Promise<ChatListing> {
+  ): Promise<CatalogueLines> {
     const startedAt = Date.now();
     const counts = await this.conversationRows.recordCounts(agentOwner(ctx));
     const sessionCounts = new Map(
@@ -141,11 +124,30 @@ export class ChatAgent extends BaseAgent {
     return chatTurns(turns, messages);
   }
 
-  /** An answer without tool calls is the chat's reply: it waits for the next message, whatever its children do. */
-  override async endOfTurn(): Promise<TurnEnd> {
+  /**
+   * An answer without tool calls is the chat's reply: it waits for the next message, whatever its children do. An empty
+   * one is a reply only while the user is owed nothing: a child or a background script still works, and its end
+   * resumes the chat, or work was stopped after the chat had already answered.
+   */
+  override async endOfTurn(
+    ctx: StepContext,
+    answer: TurnAnswer,
+  ): Promise<TurnEnd> {
+    if (
+      !isBlank(answer.text) ||
+      (answer.turnEnded && onlyStoppedWork(ctx.messages))
+    )
+      return {
+        ending: { kind: 'wait' },
+        inFlight: { unfinished: 0, pending: 0 },
+      };
+    const inFlight = await childrenInFlight(this, ctx);
     return {
-      ending: { kind: 'wait' },
-      inFlight: { unfinished: 0, pending: 0 },
+      ending: {
+        kind:
+          inFlight.unfinished + inFlight.pending > 0 ? 'wait' : 'empty_answer',
+      },
+      inFlight,
     };
   }
 }

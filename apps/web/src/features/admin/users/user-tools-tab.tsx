@@ -1,7 +1,6 @@
 'use client';
 
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
-import { InfoIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   toolCoverage,
@@ -29,7 +28,7 @@ import { builtinRoleName } from '@/i18n/builtin-name';
 import { adminApi } from '@/features/admin/admin-api';
 import { adminPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
-import { CAPTION } from '@/components/admin-form';
+import { CAPTION, FormNote } from '@/components/admin-form';
 import { DataTable, LoadError } from '@/components/data-table';
 import {
   FilterRadios,
@@ -198,15 +197,7 @@ export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
   return (
     <div className="flex flex-col gap-3">
       {shown.superAdmin && (
-        <p
-          className={cn(
-            CAPTION,
-            'flex items-start gap-2 text-muted-foreground',
-          )}
-        >
-          <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          {t('superAdmin', { name: userName })}
-        </p>
+        <FormNote>{t('superAdmin', { name: userName })}</FormNote>
       )}
       <LevelEditor
         caption={caption}

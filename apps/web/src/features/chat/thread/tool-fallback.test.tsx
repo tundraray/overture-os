@@ -119,13 +119,50 @@ describe('ToolFallback', () => {
     },
   );
 
-  // turn-context KD-3, AC-09.3 (MC-6): only a successful `propose_steps` reads «approved»; other tools stay «done».
-  it.each([
-    { toolName: PROPOSE_STEPS_TOOL, trigger: /^Proposed steps: approved/ },
-    { toolName: 'notepad_list', trigger: /^Notepad documents: done/ },
+  // Only a successful `propose_steps` reads «approved», other tools stay «done»; a card taken away unanswered does
+  // not hide the outcome its call ended with, and without one reads «no answer».
+  it.each<
+    Pick<ToolCallArtifact, 'outcome' | 'server'> &
+      Pick<ComponentProps<typeof ToolFallback>, 'toolName' | 'approval'> & {
+        trigger: RegExp;
+      }
+  >([
+    {
+      toolName: PROPOSE_STEPS_TOOL,
+      outcome: 'success',
+      server: null,
+      trigger: /^Proposed steps: approved/,
+    },
+    {
+      toolName: 'notepad_list',
+      outcome: 'success',
+      server: null,
+      trigger: /^Notepad documents: done/,
+    },
+    {
+      toolName: 'search_issues',
+      outcome: 'auth_required',
+      server: 'backoffice',
+      approval: { id: 'd1', resolution: 'cancelled' },
+      trigger: /^search_issues: sign-in needed/,
+    },
+    {
+      toolName: 'create_issue',
+      outcome: 'unknown',
+      server: 'backoffice',
+      approval: { id: 'd1', resolution: 'cancelled' },
+      trigger: /^create_issue: outcome unknown/,
+    },
+    {
+      toolName: 'create_issue',
+      outcome: null,
+      server: 'backoffice',
+      approval: { id: 'd1', resolution: 'cancelled' },
+      trigger: /^create_issue: no answer/,
+    },
   ])(
-    'a successful $toolName call reads its outcome word',
-    ({ toolName, trigger }) => {
+    'a $toolName call that ended $outcome reads its outcome word',
+    ({ toolName, outcome, server, approval, trigger }) => {
       const props: ComponentProps<typeof ToolFallback> = {
         type: 'tool-call',
         toolCallId: 'c3',
@@ -134,7 +171,8 @@ describe('ToolFallback', () => {
         argsText: '{"steps":["Create the task"]}',
         result: 'The user approved these steps.',
         isError: false,
-        artifact: { ...AUTH_REQUIRED, outcome: 'success', server: null },
+        artifact: { ...AUTH_REQUIRED, outcome, server },
+        ...(approval === undefined ? {} : { approval }),
         status: { type: 'complete' },
         addResult: vi.fn(),
         resume: vi.fn(),

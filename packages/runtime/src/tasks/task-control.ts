@@ -266,7 +266,7 @@ export class TaskControl {
   }
 
   /**
-   * Whether the task waits in the queue because its owner's running tasks fill the limit (turn-context KD-7): the
+   * Whether the agent waits in the queue because its owner's running agents fill the limit (turn-context KD-7): the
    * rule the claim skips by, derived when read. Reads only for a queued task with an owner.
    */
   async waitsForSlot(task: Pick<Task, 'status' | 'ownerId'>): Promise<boolean> {
@@ -427,9 +427,14 @@ export class TaskControl {
    * Stops the task and every unfinished descendant: `stopped`, `attempt + 1`, its
    * questions with it, one `child_finished` (`stopped`) to the parent of each. Returns the
    * stopped `taskId`s, the task first; `[]` for a finished task, nothing changed. `TASK_NOT_FOUND`
-   * for a missing, another owner's or a deleted task.
+   * for a missing, another owner's or a deleted task. `why` is kept as the `failure` of the task itself and goes
+   * with its `child_finished`; its descendants get none.
    */
-  async stop(taskId: string, ownerId: string): Promise<string[]> {
+  async stop(
+    taskId: string,
+    ownerId: string,
+    why?: TaskFailure,
+  ): Promise<string[]> {
     const { db, taskRows, logger } = this.deps;
     const startedAt = Date.now();
     const fields = { taskId, ownerId };
@@ -446,7 +451,7 @@ export class TaskControl {
             );
           }
           if (isFinished(target.status)) return { stopped: [], ends: [] };
-          return stopTree(this.deps, target);
+          return stopTree(this.deps, target, why);
         },
       );
       cutOff(this.deps, stoppedTasks, 'stopped');

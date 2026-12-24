@@ -415,6 +415,15 @@ export class MessagesRepository {
     return row !== undefined;
   }
 
+  /** The ids of every call of the conversation that has a record. */
+  async callIds(taskId: string): Promise<string[]> {
+    const rows = await this.db.client
+      .selectDistinct({ callId: messages.callId })
+      .from(messages)
+      .where(eq(messages.conversationId, taskId));
+    return rows.flatMap(({ callId }) => (callId === null ? [] : [callId]));
+  }
+
   /** The records of the given calls, in order: only call records carry a `call_id`. */
   async callRecords(
     taskId: string,

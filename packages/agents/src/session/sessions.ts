@@ -407,7 +407,10 @@ export class Sessions {
     return this.rows.update(taskId, { ...patch, overflowed: true });
   }
 
-  /** The step's debt written before the model call (runtime-fixes KD-1): the prelude's fields and the turn counter. */
+  /**
+   * The step's debt written before the model call (runtime-fixes KD-1): the prelude's fields, a start of the requests
+   * just built and the turn counter.
+   */
   turnPrepared(
     taskId: string,
     base: SessionPatch,
@@ -416,7 +419,10 @@ export class Sessions {
     return this.rows.update(taskId, { ...base, turns });
   }
 
-  /** A compaction written (context-compaction KD-7): no input size until the next call, the overflow mark cleared. */
+  /**
+   * A compaction written (context-compaction KD-7): no input size until the next call, the overflow mark cleared, the
+   * start of the requests cleared, so the next model step builds it from the state then.
+   */
   compacted(
     taskId: string,
     prelude: SessionPatch | undefined,
@@ -426,6 +432,7 @@ export class Sessions {
       ...prelude,
       turns,
       lastInputTokens: null,
+      requestStart: null,
       overflowed: false,
     });
   }

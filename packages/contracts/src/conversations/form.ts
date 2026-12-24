@@ -33,6 +33,8 @@ const FormIdSchema = z
   .string()
   .min(1)
   .max(FORM_ID_MAX_LENGTH)
+  // Drafts and answers are objects by id, where such a name is found without being set.
+  .refine((id) => !(id in Object.prototype), 'reserved name, take another id')
   .describe('Unique within the whole form');
 const HeaderSchema = z
   .string()

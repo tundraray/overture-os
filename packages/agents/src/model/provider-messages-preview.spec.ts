@@ -2,12 +2,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
-import { wrapperText } from '../tools/results/large-result';
+import { resultForModel } from '../tools/results/large-result';
 import type { AgentTurnMessage } from './mastra-turn';
 import {
   buildProviderMessages,
   envelope,
   SUMMARY_HEADING,
+  withToolReferences,
 } from './provider-messages';
 
 const AT = new Date('2026-11-28T10:00:00.000Z');
@@ -64,6 +65,24 @@ const sourced = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
       sources: [
         { number: 1, title: 'Runbook', url: 'https://runbooks.example/1' },
         { number: 2, title: 'dashboard', url: 'https://dash.example/2' },
+      ],
+    },
+  };
+};
+/** The result of a call that opened a tool. */
+const opening = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
+  const entry = result(seq, made, text);
+  if (entry.kind !== 'tool_result') throw new Error('not a tool result');
+  return {
+    ...entry,
+    content: {
+      ...entry.content,
+      tools: [
+        {
+          name: 'search',
+          description: 'Searches the pages',
+          schema: '{"type":"object"}',
+        },
       ],
     },
   };
@@ -133,11 +152,12 @@ const toolMessages = (
 ];
 
 const long = 'abcdefghijklmno';
-const wrapped = wrapperText({
-  callId: 'c0',
-  text: 'x'.repeat(50),
-  previewChars: PREVIEW_CHARS,
-});
+const stored = 'x'.repeat(50);
+const wrapped = resultForModel(
+  'c0',
+  { value: stored, text: stored },
+  { storeFromChars: 20, previewChars: PREVIEW_CHARS },
+).text;
 
 describe('with the overflow mark set, the compaction step shows tool results by their start', () => {
   // Catches: the cut applied to every record or to the stored history; the cut when the mark is clear, which would shorten every ordinary summary input.
@@ -167,6 +187,19 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       ],
       expected: toolMessages(
         'abcdefghij\nresult cut by 5 characters\n[1] Runbook — https://runbooks.example/1\n[2] dashboard — https://dash.example/2',
+        'short',
+      ),
+    },
+    {
+      row: 'mark set: a cut result still ends with every tool it opened, whole',
+      previewChars: PREVIEW_CHARS,
+      entries: [
+        answer(1, [mcp, page]),
+        opening(2, mcp, long),
+        result(3, page, 'short'),
+      ],
+      expected: toolMessages(
+        'abcdefghij\nresult cut by 5 characters\n\nTool search\nSearches the pages\nArguments (JSON Schema): {"type":"object"}',
         'short',
       ),
     },
@@ -205,12 +238,17 @@ describe('with the overflow mark set, the compaction step shows tool results by 
   ])('$row', ({ previewChars, entries, expected }) => {
     const before = structuredClone(entries);
 
-    const messages = buildProviderMessages({
-      entries,
-      ...(previewChars === undefined
-        ? {}
-        : { toolResultPreviewChars: previewChars }),
-    });
+    const messages = withToolReferences(
+      buildProviderMessages({
+        entries,
+        startSeq: 0,
+        startTools: [],
+        ...(previewChars === undefined
+          ? {}
+          : { toolResultPreviewChars: previewChars }),
+      }),
+      false,
+    );
 
     expect(messages).toEqual(expected);
     // The history the user reads is not changed by the cut.
@@ -240,7 +278,11 @@ describe('the tail of a compaction with tailPreviewChars shows long tool results
       result(8, page, long),
     ];
 
-    const messages = buildProviderMessages({ entries });
+    const messages = buildProviderMessages({
+      entries,
+      startSeq: 0,
+      startTools: [],
+    });
 
     expect(messages).toEqual([
       {

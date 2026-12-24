@@ -53,6 +53,7 @@ function exportFileOf(json: unknown) {
  * the source's model stays behind — the schedule mark and the plan mode of a message, the subagent tasks of a
  * delegated call (its children are not in the file, so an open one closes as interrupted like any other call) and
  * the reasoning parts of a model answer: without the source's signature a provider may refuse them on the next turn.
+ * The order of the answer's parts names the reasoning, so it goes too.
  */
 export function importedEntries(
   entries: readonly ExportEntry[],
@@ -74,7 +75,11 @@ export function importedEntries(
         return { ...entry, content };
       }
       case 'model_answer': {
-        const { reasoning: _reasoning, ...content } = entry.content;
+        const {
+          reasoning: _reasoning,
+          parts: _parts,
+          ...content
+        } = entry.content;
         return { ...entry, content };
       }
       default:

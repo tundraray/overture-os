@@ -26,6 +26,11 @@ import {
   type ConversationView,
   type McpConnection,
 } from '@overture-os/contracts';
+import {
+  CATALOGUE_HEADINGS,
+  listUnder,
+  type RecordedModelCall,
+} from '@overture-os/agents/testing';
 import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import { createDatabase, type DatabaseConnection } from '@overture-os/db';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
@@ -60,6 +65,14 @@ interface TokenAudit {
   readonly outcome: string;
 }
 const MARK = { token: 'secret_changed' };
+
+/** The names of the servers a model call lists as ones the user may be asked to connect. */
+function serversToConnect(call: RecordedModelCall | undefined): string[] {
+  if (call === undefined) throw new Error('the model was not called');
+  return listUnder(call, CATALOGUE_HEADINGS.servers).map(
+    (line) => line.split(' — ')[0] ?? '',
+  );
+}
 
 describe('enterprise-access / personal-token - API integration (real AppModule + real Postgres + MCP fixture process)', () => {
   let harness: TestApp;
@@ -108,7 +121,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     return token;
   };
   const storedToken = async (ownerId: string): Promise<string | null> => {
-    const { rows } = await database.pool.query<{ access_token: string }>(
+    const { rows } = await database.pool.query<{ access_token: string | null }>(
       'SELECT access_token FROM app.mcp_accounts WHERE server = $1 AND owner_id = $2',
       [TRACKER, ownerId],
     );
@@ -249,7 +262,14 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       expect((await saveToken(boris.session, borisToken)).status).toBe(204);
       // Then: Anna's list says connected, with no value
       expect(await connections(anna.session)).toEqual([
-        { server: TRACKER, url, mode: 'token', status: 'connected' },
+        {
+          server: TRACKER,
+          url,
+          mode: 'token',
+          status: 'connected',
+          expiresAt: null,
+          schedules: [],
+        },
       ]);
 
       // When: both agents call the tracker; Then: each call carries its owner's token
@@ -296,13 +316,10 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
   );
 
   // UC-E1 (AC-42.6, AC-41.3, DC-1, DC-3) - Для ревью тестов: проверка права.
-  // Catches: `connect_server` offered for a server the user has no right on, or a card asked for it anyway; `PUT .../token` storing
+  // Catches: a server the user has no right on listed as one to connect, or a card asked for it anyway; `PUT .../token` storing
   //   a token on a server not allowed to the user; a card answer with a token that stores it after the right was taken away.
-  // The refusal reason of Gleb's call is `tool_not_in_definition`, not the design's `no_access`: with no connectable server the step has
-  //   no `connect_server` at all (turn-tools.ts), so the call never reaches the tool's review. What the case guards holds either way:
-  //   the call is refused and nobody is asked.
   it(
-    'UC-E1: without the right there is neither a connect_server offer, nor a card, nor a stored token, and a card answered after the right was taken stores nothing',
+    'UC-E1: without the right the server is not listed to connect, there is no card, no stored token, and a card answered after the right was taken stores nothing',
     async () => {
       const gleb = await user();
       const dina = await user();
@@ -319,14 +336,14 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
         answered,
         "Gleb's turn",
       );
-      // Then: no `connect_server` in his list, the call refused, no card
-      expect(glebTurn.calls[0]?.toolNames).not.toContain(CONNECT_SERVER_TOOL);
+      // Then: the server is not among those he may connect, the call is refused, no card
+      expect(serversToConnect(glebTurn.calls[0])).not.toContain(TRACKER);
       expect(
         toolResultsOf(glebView, CONNECT_SERVER_TOOL).map((result) => [
           result.outcome,
           result.refusalReason,
         ]),
-      ).toEqual([['refused', 'tool_not_in_definition']]);
+      ).toEqual([['refused', 'no_access']]);
       expect(glebView.decisions).toEqual([]);
 
       // When: Gleb saves a token; Then: 404 as for a missing server, nothing stored
@@ -347,9 +364,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
         (view) => openConnectCard(view) !== undefined,
         "Dina's connection card",
       );
-      expect(
-        dinaTurn.calls[0]?.toolDescriptions[CONNECT_SERVER_TOOL],
-      ).toContain(TRACKER);
+      expect(serversToConnect(dinaTurn.calls[0])).toContain(TRACKER);
       const card = openConnectCard(waiting);
       if (card === undefined) throw new Error('no connection card');
 
@@ -426,14 +441,47 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
         ),
       ).toEqual(['success']);
 
-      // When: the server rejects her token on the next call
+      // When: the server rejects her token on the next call, and she answers its connection card «Not now»
       await harness.fixture.control.revokePersonalToken('vera');
-      const rejected = await searchOnce(vera, 'PT-E3 rejected');
+      replies.on('PT-E3 rejected', { text: DONE }, [
+        { calls: [{ tool: SEARCH, args: { status: 'open' } }] },
+      ]);
+      const rejectedThread = await startChat(vera, 'PT-E3 rejected');
+      const asked = await viewWhen(
+        vera,
+        rejectedThread,
+        (view) => openConnectCard(view) !== undefined,
+        'the connection card of the rejected call',
+      );
+      const callCard = openConnectCard(asked);
+      if (callCard === undefined) throw new Error('no connection card');
       expect(
-        toolResultsOf(rejected, 'search_tickets').map(
-          (result) => result.outcome,
-        ),
-      ).toEqual(['auth_required']);
+        (
+          await call(
+            vera.session,
+            'post',
+            `/decisions/${callCard.decisionId}`,
+            { approve: false },
+          )
+        ).status,
+      ).toBe(200);
+      const rejected = await viewWhen(
+        vera,
+        rejectedThread,
+        answered,
+        'the end of the rejected call',
+      );
+      expect(
+        toolResultsOf(rejected, 'search_tickets').map((result) => [
+          result.outcome,
+          result.text,
+        ]),
+      ).toEqual([
+        [
+          'auth_required',
+          expect.stringContaining('The user refused to sign in.'),
+        ],
+      ]);
       expect(await storedToken(vera.session.id)).toBeNull();
 
       // When: she saves a new token from the list, and a save fails its schema check

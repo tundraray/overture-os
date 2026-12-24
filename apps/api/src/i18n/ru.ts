@@ -38,6 +38,31 @@ export const ru: ApiTexts = {
       answer: 'Ответ готов',
       failure: 'Сбой: агент остановился с ошибкой',
     },
+    scheduleRefused: {
+      lead: 'Расписание не сработало:',
+      reasons: {
+        agent_unavailable: 'выбранный агент вам недоступен',
+        conversation_closed: 'беседа удалена или не принимает сообщения',
+        model_unavailable: 'модель или её провайдер недоступны',
+        not_accepted: 'платформа не приняла сообщение',
+      },
+    },
+    mcpConnection: {
+      ended: {
+        title: (server) => `${server}: подключение закончилось`,
+        body: 'Агенты работают без этого сервера. Подключите его заново.',
+      },
+      ending: {
+        title: (server) => `${server}: подключение скоро закончится`,
+        body: 'Закончится в течение 24 часов. Подключите сервер заново, чтобы агенты не остались без него.',
+      },
+      schedules: (names, more) => {
+        const quoted = names.map((name) => `«${name}»`).join(', ');
+        if (names.length + more === 1)
+          return `Расписание ${quoted} может использовать этот сервер.`;
+        return `Этот сервер могут использовать расписания: ${quoted}${more === 0 ? '' : ` и ещё ${more}`}.`;
+      },
+    },
   },
   recordCopy: { suffix: ' — копия' },
 };

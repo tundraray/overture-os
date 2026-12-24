@@ -8,7 +8,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { CircleX, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { CircleX, Info, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -101,6 +101,16 @@ export function FormError({ children }: { children: ReactNode }) {
       />
       <p>{children}</p>
     </div>
+  );
+}
+
+/** A quiet explanation in a form: what will happen, or why something is left out. */
+export function FormNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 text-caption text-muted-foreground">
+      <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      {children}
+    </p>
   );
 }
 

@@ -18,8 +18,8 @@ const THEME_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
  * The web's origin: the address the browser opens Overture OS at, the only `Origin` a changing request
  * may carry (DC-3), and the public address when none is saved (KD-3 of web-image).
  */
-export function frontendOrigin(env: NodeJS.ProcessEnv = process.env): string {
-  return env.FRONTEND_ORIGIN ?? DEFAULT_FRONTEND_ORIGIN;
+export function frontendOrigin(): string {
+  return process.env.FRONTEND_ORIGIN ?? DEFAULT_FRONTEND_ORIGIN;
 }
 
 /**

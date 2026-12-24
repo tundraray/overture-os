@@ -12,7 +12,7 @@ import {
   FilesRepository,
   SettingsRepository,
 } from '@overture-os/db';
-import { History } from '../session/history';
+import { History, type NewHistoryEntry } from '../session/history';
 import { Sessions } from '../session/sessions';
 import { agentFiles, givenFiles } from './agent-files';
 import {
@@ -104,6 +104,18 @@ function addedByOf(row: {
     agentId: row.addedBy,
     name: row.addedByName,
     chat: row.addedByType === CHAT_TASK_TYPE,
+  };
+}
+
+/** A row of the tree's files as the list shows it. */
+function threadFileOf(
+  row: Parameters<typeof summaryOf>[0] &
+    Parameters<typeof addedByOf>[0] & { readonly createdAt: Date },
+): ThreadFile {
+  return {
+    ...summaryOf(row),
+    createdAt: row.createdAt.toISOString(),
+    addedBy: addedByOf(row),
   };
 }
 
@@ -248,19 +260,25 @@ export class ConversationFiles {
   }
 
   /**
-   * The agent's files as lines of the tree `rootId`'s list of `ownerId`, with who added each, newest first: what the
-   * compaction appends to its summary (KD-5, AC-03.3).
+   * The agent's files as lines of the tree `rootId`'s list of `ownerId`, with who added each, newest first: the file
+   * list of the agent's state. A file only `delivered` names, the entries a step has not written yet, is among them.
    */
   async listOfAgent(
     agentId: string,
     rootId: string,
     ownerId: string,
+    delivered: readonly NewHistoryEntry[],
   ): Promise<ThreadFile[]> {
-    const ids = new Set((await this.ofAgent(agentId)).map((file) => file.id));
+    const written = await this.ofAgent(agentId);
+    const unwritten = agentFiles({ own: delivered, inherited: [] });
+    const ids = new Set([...written, ...unwritten].map((file) => file.id));
     if (ids.size === 0) return [];
-    return (await this.listInTree(rootId, ownerId)).filter((file) =>
-      ids.has(file.id),
+    const rows = await this.rows.listInTree(
+      rootId,
+      ownerId,
+      unwritten.map((file) => file.id),
     );
+    return rows.filter((row) => ids.has(row.id)).map(threadFileOf);
   }
 
   /**
@@ -303,12 +321,7 @@ export class ConversationFiles {
 
   /** The files of `ownerId` the entries of the tree `rootId` refer to, newest first, with who added each (Flow 3). */
   async listInTree(rootId: string, ownerId: string): Promise<ThreadFile[]> {
-    const rows = await this.rows.listInTree(rootId, ownerId);
-    return rows.map((row) => ({
-      ...summaryOf(row),
-      createdAt: row.createdAt.toISOString(),
-      addedBy: addedByOf(row),
-    }));
+    return (await this.rows.listInTree(rootId, ownerId, [])).map(threadFileOf);
   }
 
   /**

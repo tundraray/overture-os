@@ -9,7 +9,6 @@ import {
   TRAINER_TOOLS,
   TRY_SCRIPT_TOOL,
 } from '@overture-os/contracts';
-import { type RecordHeader } from '../start/record-library';
 import {
   AgentsRepository,
   ConversationTasksRepository,
@@ -35,8 +34,8 @@ import { type AgentTask, BaseAgent } from '../agent/base-agent';
 import { chatTurns } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { StepPrelude } from '../agent/step/step-common';
-import type { TurnTools } from '../agent/step/turn-tools';
-import type { Attendance, ToolDeclaration } from '../tools/tool';
+import type { StepRequest } from '../agent/step/step-request';
+import type { Attendance } from '../tools/tool';
 import { agentTaskInputOf, type Session } from '../session/sessions';
 import { taskLine } from '../tools/task-list/task-list-rules';
 import type { AgentTool } from '../tools/tool';
@@ -51,7 +50,6 @@ import { nextTestRunMove, relayNote, runTestRunStep } from './test-run-step';
 import { ACCESS_GATE } from '../agents.tokens';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import type { StartDeps } from '../start/resolve-start';
-import { RETRAIN_TOOL } from './retrain';
 import {
   openAttemptOf,
   proposalClosed,
@@ -191,13 +189,13 @@ export class Trainer extends BaseAgent {
     ctx: StepContext,
     session: Session,
     view: SessionHistory,
-    turn: TurnTools,
+    request: StepRequest,
     prelude?: StepPrelude,
   ): Promise<StepResult> {
     if (this.input.testRun === true) {
       const next = await nextTestRunMove(this, ctx);
       return next.move.kind === 'model'
-        ? super.modelStep(ctx, session, view, turn, prelude)
+        ? super.modelStep(ctx, session, view, request, prelude)
         : runTestRunStep(this, ctx, next, view, prelude);
     }
     const [row, pool] = await Promise.all([
@@ -237,7 +235,7 @@ export class Trainer extends BaseAgent {
       reserveReached,
     });
     if (move === 'code') return runTrainerStep(this, ctx, row, prelude);
-    const result = await super.modelStep(ctx, session, view, turn, prelude);
+    const result = await super.modelStep(ctx, session, view, request, prelude);
     // A message reaching a round stopped, capped or failed before its end ends the round `stopped`.
     if (
       ended ||
@@ -298,22 +296,6 @@ export class Trainer extends BaseAgent {
     return row.capUsd - spend.spentUsd <= spend.baseReplaysUsd;
   }
 
-  /** `retrain` is offered only in a training whose latest round has its end: its summary's reason or `stopped`. */
-  override async offeredDeclaration(
-    ctx: StepContext,
-    listed: readonly RecordHeader[],
-  ): Promise<ToolDeclaration> {
-    const declaration = await super.offeredDeclaration(ctx, listed);
-    if (!declaration.tools.includes(RETRAIN_TOOL)) return declaration;
-    const row = await this.trainingRows.find(ctx.taskId);
-    return (row?.roundEnds[row.round - 1] ?? null) !== null
-      ? declaration
-      : {
-          ...declaration,
-          tools: declaration.tools.filter((tool) => tool !== RETRAIN_TOOL),
-        };
-  }
-
   /** A user's message to a training starts a new turn, as a chat's does (trainer-continue KD-5). */
   override turnsAfterDelivery(
     turns: number,
@@ -333,7 +315,8 @@ export class Trainer extends BaseAgent {
   ): Promise<TurnEnd> {
     const testRun = this.input.testRun === true;
     const end = await super.endOfTurn(ctx, answer);
-    if (end.ending.kind !== 'complete') return end;
+    if (end.ending.kind !== 'complete' && end.ending.kind !== 'empty_answer')
+      return end;
     const row = await this.trainingRows.find(ctx.taskId);
     if (row === undefined)
       throw new Error(`Trainer ${ctx.taskId} has no training row`);
@@ -352,20 +335,21 @@ export class Trainer extends BaseAgent {
           ? TEST_RUN_MODEL_TASKS.includes(task.number)
           : isModelTask(task)),
     );
+    // The model's part of the round is done, whatever it said: the next step is code's.
+    if (open.length === 0 && !testRun)
+      return {
+        ending: { kind: 'notice', text: ROUND_GOES_ON },
+        inFlight: end.inFlight,
+      };
+    if (end.ending.kind === 'empty_answer') return end;
     if (open.length === 0)
-      return testRun
-        ? {
-            ...end,
-            ending: {
-              ...end.ending,
-              report: `${end.ending.report}\n\n${relayNote(ctx.taskId)}`,
-            },
-          }
-        : // The model's part of the round is done: the next step is code's.
-          {
-            ending: { kind: 'notice', text: ROUND_GOES_ON },
-            inFlight: end.inFlight,
-          };
+      return {
+        ...end,
+        ending: {
+          ...end.ending,
+          report: `${end.ending.report}\n\n${relayNote(ctx.taskId)}`,
+        },
+      };
     ctx.logger.info('trainer reminded of open tasks', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,

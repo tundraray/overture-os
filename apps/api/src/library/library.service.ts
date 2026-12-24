@@ -77,7 +77,7 @@ function isPlugin(record: LibraryRecord): record is PluginRecord {
   return record.body.kind === 'plugin';
 }
 
-/** Throws the answer of a guarded activation that did not happen: `stale` — the version the lead saw is no longer active. */
+/** Throws the answer of a guarded activation that did not happen: `stale` — the version the actor saw is no longer active. */
 function activationRefusal(
   outcome: 'activated' | 'stale' | 'name_taken',
 ): void {
@@ -412,17 +412,21 @@ export class LibraryService {
     id: string,
   ): Promise<PluginRecord> {
     if (!viewer.active) throw notFound();
-    const record =
-      (await this.records.ledOne(actor, viewer, id, 'release')) ??
-      (await this.records.personalOr403(viewer, id));
+    const record = await this.records.changeableOr403(
+      actor,
+      viewer,
+      id,
+      'release',
+    );
     if (!isPlugin(record)) throw kindChangedError();
     return record;
   }
 
   /**
-   * The plugin's rollback (plugins KD-4, Flow 1): the version with the highest number below the active one becomes
-   * active, nothing is rebuilt; written with `library_rollback`. 404 — the first version is active, 409
-   * RECORD_VERSION_CONFLICT — `version` is no longer active, 403 RECORD_READ_ONLY.
+   * The rollback of a plugin by its lead or of a personal app by its owner: the version with the highest number
+   * below the active one becomes active, nothing is rebuilt or tried, the name, the description and the holders
+   * stay; written with `library_rollback`. 404 — unseen, a record of another kind, or the first version is
+   * active, 409 RECORD_VERSION_CONFLICT — `version` is no longer active, 403 RECORD_READ_ONLY.
    */
   async rollback(
     actor: LibraryActor,
@@ -433,11 +437,11 @@ export class LibraryService {
     const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const after = await this.db.transaction(async () => {
-      const before = await this.ledPlugin(actor, viewer, id, 'rollback');
+      const before = await this.rollbackSubject(actor, viewer, id);
       if (before.version !== version)
         throw httpError('RECORD_VERSION_CONFLICT');
       const target = rollbackTarget(
-        await this.repository.pluginVersions(before.id),
+        await this.repository.recordVersions(before.id),
         version,
       );
       if (target === undefined) throw notFound();
@@ -450,7 +454,7 @@ export class LibraryService {
           description: before.description,
         }),
       );
-      const record = present(await this.records.panelOne(id), id);
+      const record = await this.reread(viewer, before);
       await this.records.audit(viewer.id, 'library_rollback', before, record);
       return record;
     });
@@ -465,13 +469,42 @@ export class LibraryService {
     this.logger.info('library operation', {
       operation: 'rollback',
       actorId: actor.id,
-      pluginId: id,
       fromVersion: version,
       outcome: 'ok',
-      toVersion: detail.version,
+      ...recordFields(detail),
       durationMs: Date.now() - startedAt,
     });
     return detail;
+  }
+
+  /** The plugin the actor leads or his own app; any other record he may change has no rollback (404). */
+  private async rollbackSubject(
+    actor: LibraryActor,
+    viewer: LibraryViewer,
+    id: string,
+  ): Promise<LibraryRecord> {
+    if (!viewer.active) throw notFound();
+    const record = await this.records.changeableOr403(
+      actor,
+      viewer,
+      id,
+      'rollback',
+    );
+    if (!isPlugin(record) && record.body.kind !== 'app') throw notFound();
+    return record;
+  }
+
+  /** The plugin or the personal record just written, read again in the same transaction. */
+  private async reread(
+    viewer: LibraryViewer,
+    record: LibraryRecord,
+  ): Promise<LibraryRecord> {
+    return present(
+      isPlugin(record)
+        ? await this.records.panelOne(record.id)
+        : await this.records.visibleOne(viewer, record.id),
+      record.id,
+    );
   }
 
   /**
@@ -584,10 +617,7 @@ export class LibraryService {
       if (decision.kind === 'refused')
         throw httpError('RECORD_REJECTED', decision.reason);
       await this.repository.replaceHolders(target.id, decision.holders);
-      const reread = isPlugin(target)
-        ? await this.records.panelOne(id)
-        : await this.records.visibleOne(viewer, id);
-      const record = present(reread, id);
+      const record = await this.reread(viewer, target);
       await this.records.audit(viewer.id, 'library_audience', target, record);
       return { before: target, after: record };
     });
@@ -626,10 +656,14 @@ export class LibraryService {
     id: string,
   ): Promise<LibraryRecord> {
     if (!viewer.active) throw notFound();
-    const led = await this.records.ledOne(actor, viewer, id, 'audience');
-    if (led === undefined) return this.records.personalOr403(viewer, id);
-    if (!isPlugin(led)) throw readOnly();
-    return led;
+    const record = await this.records.changeableOr403(
+      actor,
+      viewer,
+      id,
+      'audience',
+    );
+    if (record.plugin !== null) throw readOnly();
+    return record;
   }
 
   /**
@@ -754,9 +788,12 @@ export class LibraryService {
     const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const record = await this.db.transaction(async () => {
-      const found =
-        (await this.records.ledOne(actor, viewer, id, 'delete')) ??
-        (await this.records.personalOr403(viewer, id));
+      const found = await this.records.changeableOr403(
+        actor,
+        viewer,
+        id,
+        'delete',
+      );
       await this.records.deleteChecked(actor.id, found);
       return found;
     });

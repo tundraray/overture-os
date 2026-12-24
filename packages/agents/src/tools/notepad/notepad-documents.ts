@@ -38,7 +38,12 @@ export function editDocument(
     text = current + edit.text;
   } else {
     const places = current.split(edit.old).length - 1;
-    if (places !== 1)
+    if (places === 0)
+      return {
+        kind: 'refused',
+        text: 'The fragment is not in the document; read the document again with notepad_read and copy the fragment exactly.',
+      };
+    if (places > 1)
       return {
         kind: 'refused',
         text: `The fragment occurs ${places} times in the document; give a fragment that occurs exactly once.`,

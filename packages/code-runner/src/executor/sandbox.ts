@@ -1,6 +1,6 @@
 // One script run in a fresh QuickJS runtime and context: nothing but the language built-ins and the
-// script API (`callTool`, `readResult`, `console.*`). Runs inside the executor process, so it imports
-// only `node:` built-ins, QuickJS types and the protocol (any other import ends in ERR_ACCESS_DENIED).
+// script API (`callTool`, `searchTools`, `readResult`, `console.*`). Runs inside the executor process, so it
+// imports only `node:` built-ins, QuickJS types and the protocol (any other import ends in ERR_ACCESS_DENIED).
 import { Buffer } from 'node:buffer';
 import type {
   QuickJSContext,
@@ -17,6 +17,7 @@ import {
   type ReplyMessage,
   type RunLimits,
   type ScriptError,
+  type SearchMessage,
   createOutputLimit,
 } from '#executor/protocol';
 
@@ -26,7 +27,7 @@ const SCRIPT_FILE = 'script.js';
 /** The JavaScript line terminators, so error lines are counted the way the engine counts them. */
 const LINE_TERMINATOR = /\r\n|[\n\r\u2028\u2029]/;
 
-export type ScriptRequest = CallMessage | ReadMessage;
+export type ScriptRequest = CallMessage | ReadMessage | SearchMessage;
 
 /** How the sandbox talks to the API process: frames over stdin/stdout in the executor, a double in tests. */
 export interface SandboxBridge {
@@ -51,7 +52,8 @@ export interface RunScriptInput {
 export type ScriptEnd = DoneMessage | ErrorMessage;
 
 // Evaluated once per context before the script. Captures `JSON.stringify` so the script cannot swap it,
-// and keeps `host` in closures only: the script sees `callTool`, `readResult`, `console` and `input`, never `host`.
+// and keeps `host` in closures only: the script sees `callTool`, `searchTools`, `readResult`, `console` and `input`,
+// never `host`.
 const SCRIPT_API_SOURCE = `(host) => {
   const stringify = JSON.stringify;
   globalThis.input = JSON.parse(host.input);
@@ -70,6 +72,7 @@ const SCRIPT_API_SOURCE = `(host) => {
     if (json === undefined) throw new TypeError('callTool: args is not a JSON value');
     return host.call(String(name), json);
   };
+  globalThis.searchTools = (query) => host.search(String(query));
   globalThis.readResult = (id) => host.read(String(id));
 }`;
 
@@ -174,7 +177,7 @@ function createRun({
     else parsed.value.consume((handle) => deferred.resolve(handle));
   };
 
-  /** A rejected `callTool` / `readResult` gets an Error that carries the outcome, reason and text. */
+  /** A rejected `callTool` / `searchTools` / `readResult` gets an Error that carries the outcome, reason and text. */
   const toolErrorOf = (error: ScriptError): QuickJSHandle => {
     const handle = context.newError({ name: 'ToolError', message: error.text });
     context
@@ -232,6 +235,15 @@ function createRun({
         })),
       )
       .consume((fn) => context.setProp(host, 'call', fn));
+    context
+      .newFunction('search', (query) =>
+        send((id) => ({
+          op: 'search',
+          id,
+          query: context.getString(query),
+        })),
+      )
+      .consume((fn) => context.setProp(host, 'search', fn));
     context
       .newFunction('read', (resultId) =>
         send((id) => ({

@@ -18,6 +18,7 @@ import {
   createLibraryDouble,
   createScriptedModel,
   inputLines,
+  platformMessages,
   scriptedSummary,
 } from '@overture-os/agents/testing';
 import {
@@ -49,10 +50,13 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** Context window of `TEST_MODEL_DEFAULT` in the test: a step compacts once its request estimate reaches 90% of it. */
-const CONTEXT_WINDOW = 5_000;
-/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): an answer that reports this many input tokens makes the next step a compaction. */
-const COMPACT_AT_TOKENS = 4_500;
+/**
+ * Context window of `TEST_MODEL_DEFAULT` in the test: a step compacts once its request estimate, the
+ * tool descriptions of a first call among it, reaches 90% of it.
+ */
+const CONTEXT_WINDOW = 50_000;
+/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 50 000): an answer that reports this many input tokens makes the next step a compaction. */
+const COMPACT_AT_TOKENS = 45_000;
 /** The answer limit of `TEST_MODEL_DEFAULT`: the answer room of the request estimate, small beside the window (context-compaction KD-2, KD-3). */
 const MAX_OUTPUT_TOKENS = 100;
 
@@ -111,7 +115,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
   // - Row A "lost step and restart": answer 1 creates three tasks together with a read call `get_trace` that the fixture holds, so the tool step of instance A (a zombie) is in flight before its commit.
   //   Instance B over the same database replays the tool step: the rows are exactly three (numbers 1-3, pending), each `tool_result` stands once, the zombie's late commit writes nothing. After the run
   //   ends, a message continues the deep agent on B: its model input shows the same list, and a further `task_create` gets number 4.
-  // - Row B "list in the summary": the compaction entry ends with the list as it stood at the compaction, under its heading, and the first call after it sees it; the system text holds no list.
+  // - Row B "list in the summary": the compaction entry ends with the list as it stood at the compaction, under its heading, and the first call after it sees it in its start; the later change of the list comes in a platform message.
   it(
     'UC-3: the task list is written with the step and survives a replayed step, a restart, compaction and a new message without a double or a renumbering',
     async () => {
@@ -261,29 +265,34 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         );
         expect(reports).toEqual(['completed all done']);
 
-        // Then (row B): the summary holds no list (context-compaction KD-6); the first call after it ends with the
-        // state message holding the list as it stands, the compaction call has none, and no system text holds a list
+        // Then (row B): the summary holds no list (context-compaction KD-6); the first call after it starts
+        // with the list as it stands, and the next one keeps that start and is told of the change in a platform message
         const taskList = [
-          'Your task list (task_list), by number:',
           '1. [in_progress] Collect logs',
           '2. [pending] Match with orders',
           '3. [pending] Write the finding',
         ].join('\n');
-        expect(inputLines(deepAgent.calls[2]?.messages ?? []).at(-1)).toBe(
-          `user: ${COMPACTION_REQUEST}`,
-        );
-        expect(deepAgent.calls[2]?.state).toBeNull();
+        const completedList = [
+          '1. [completed] Collect logs',
+          '2. [completed] Match with orders',
+          '3. [completed] Write the finding',
+        ].join('\n');
+        expect(deepAgent.calls[2]?.temporaryMessage).toBe(COMPACTION_REQUEST);
         const afterCompaction = inputLines(
           deepAgent.calls[3]?.messages ?? [],
         ).join('\n');
         expect(afterCompaction).toContain(TASK_WORK_SUMMARY);
         expect(afterCompaction).not.toContain('Your task list');
-        expect(deepAgent.calls[3]?.state).toContain(taskList);
-        expect(
-          deepAgent.calls.filter((call) =>
-            call.instructions.includes('Your task list'),
-          ),
-        ).toEqual([]);
+        expect(deepAgent.calls[3]?.instructions).toContain(taskList);
+        expect(platformMessages(deepAgent.calls[3]?.messages ?? [])).toEqual(
+          [],
+        );
+        expect(deepAgent.calls[4]?.instructions).toBe(
+          deepAgent.calls[3]?.instructions,
+        );
+        expect(platformMessages(deepAgent.calls[4]?.messages ?? [])).toEqual([
+          expect.stringContaining(completedList),
+        ]);
 
         // When: the owner continues the finished deep agent with a message on the restarted server
         await restarted.sessions.send({

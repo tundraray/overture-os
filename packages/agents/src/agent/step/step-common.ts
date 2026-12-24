@@ -2,11 +2,9 @@ import {
   AgentFailureReasonSchema,
   type AttentionEvent,
   type ChipRecord,
-  choosesTrainer,
   chosenRecords,
   type FileSummary,
   HistoryEventSchema,
-  inPlanMode,
   type Mention,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
@@ -18,7 +16,7 @@ import type {
 
 import type { AccessAudit } from '../../access-gate';
 import { signalConversation } from '../../session/conversation-signal';
-import type { HistoryEntry } from '../../session/history-entries';
+import type { HistoryEntry, RequestTool } from '../../session/history-entries';
 import {
   modelDeniedEntry,
   type ModelRefusal,
@@ -32,6 +30,7 @@ import {
   escapeData,
   MODEL_AUTHOR,
 } from '../../model/provider-messages';
+import { withoutRefusedMessages } from '../rules/refused-turn';
 import { sentLine } from './turn-context';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
@@ -85,14 +84,6 @@ function chosenLine(record: ChipRecord): string {
     : `[The user chose a record: ${record.kind} ${record.id} "${record.name}"]`;
 }
 
-/** The line after the text of a message sent in plan mode (turn-context KD-4). */
-const PLAN_MODE_LINE =
-  '[Plan mode: changing actions are unavailable until the user approves. First propose the order of steps with propose_steps; after approval all tools become available. Answer in text if no change is needed]';
-
-/** The line after the text of a message that asks for the test-run trainer. */
-const TRAINER_LINE =
-  '[The user chose to create and test a new agent: start the trainer with start_trainer instead of doing the task yourself. If start_trainer is not among your tools after the steps are approved, the trainer was already started for this message]';
-
 /**
  * What the model reads of a message's mention (composer-context DC-3): its kind and title, then its snapshot in the
  * data envelope, the name of the file holding it, or that it is unavailable. The title and the file name are
@@ -110,23 +101,24 @@ function mentionText(mention: Mention, files: readonly FileSummary[]): string {
 }
 
 /**
- * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the
- * turn's zone (turn-context KD-1), a line per chosen record after it, a line per mention after that (composer-context
- * DC-3), the trainer's line when it asks for the trainer and the plan mode line last when it was sent in plan mode (KD-4).
+ * The entries as the model reads them, taken in order: a task or a message carries the time it was sent before its
+ * text, in `startZone` until a platform message names another zone and in that one after it, a
+ * line per chosen record after the text, a line per mention after that.
  */
 function asModelReads(
   entries: readonly HistoryEntry[],
-  timeZone: string,
+  startZone: string,
 ): HistoryEntry[] {
+  let timeZone = startZone;
   return entries.map((entry) => {
+    if (entry.kind === 'platform_message')
+      timeZone = entry.content.timeZone ?? timeZone;
     if (entry.kind === 'task' || entry.kind === 'user_message') {
       const { sentAt, tools, mentions, files } = entry.content;
       const marked = [
         entry.content.text,
         ...chosenRecords(tools).map(chosenLine),
         ...mentions.map((mention) => mentionText(mention, files)),
-        ...(choosesTrainer(tools) ? [TRAINER_LINE] : []),
-        ...(inPlanMode(tools) ? [PLAN_MODE_LINE] : []),
       ].join('\n\n');
       const text =
         sentAt === null ? marked : `${sentLine(sentAt, timeZone)}\n${marked}`;
@@ -140,30 +132,56 @@ function asModelReads(
 
 /**
  * The provider messages of a step: the history read, then the entries not written yet (`shown`); `timeZone` — the
- * zone of the step's turn context, the send times are shown in it (turn-context KD-1); `toolResultPreviewChars` —
- * the compaction with the overflow mark shows long tool results by their start (KD-5).
+ * zone the send times are shown in from the start (turn-context KD-1); `startSeq` — the last own entry older than the
+ * start the request goes with, `startTools` — the tools of that start; `toolResultPreviewChars` — a separate summary
+ * request shows long tool results by their start; `throughSeq` — a separate summary request takes the own entries through
+ * it and the previous summary. What the model declined to answer is left out before anything is cut.
  */
 export function providerMessagesOf(
   view: SessionHistory,
   shown: readonly HistoryEntry[],
   options: {
     readonly timeZone: string;
+    readonly startSeq: number;
+    readonly startTools: readonly RequestTool[];
     readonly toolResultPreviewChars?: number;
+    readonly throughSeq?: number;
   },
 ): AgentTurnMessage[] {
   const { forkPrefix } = view;
-  const { timeZone, toolResultPreviewChars } = options;
+  const {
+    timeZone,
+    startSeq,
+    startTools,
+    toolResultPreviewChars,
+    throughSeq = Number.POSITIVE_INFINITY,
+  } = options;
+  const inherited = forkPrefix?.entries ?? [];
+  const read = withoutRefusedMessages([
+    ...inherited,
+    ...view.entries,
+    ...shown,
+  ]);
   return buildProviderMessages({
+    startSeq,
+    startTools,
     ...(toolResultPreviewChars === undefined ? {} : { toolResultPreviewChars }),
     ...(forkPrefix === undefined
       ? {}
       : {
           forkPrefix: {
             ...forkPrefix,
-            entries: asModelReads(forkPrefix.entries, timeZone),
+            entries: asModelReads(read.slice(0, inherited.length), timeZone),
           },
         }),
-    entries: asModelReads([...view.entries, ...shown], timeZone),
+    entries: asModelReads(
+      read
+        .slice(inherited.length)
+        .filter(
+          (entry) => entry.seq <= throughSeq || entry.kind === 'compaction',
+        ),
+      timeZone,
+    ),
   });
 }
 
@@ -352,59 +370,4 @@ export function stepLogFields(
     ...extra,
     durationMs: Date.now() - startedAt,
   };
-}
-
-/**
- * Calls the model; a cancel of the step (the signal aborted) gives `undefined` — the runtime rejects
- * the result of a step that is no longer current, so the step ends without writes.
- */
-export async function callUnlessAborted<T>(
-  ctx: StepContext,
-  call: () => Promise<T>,
-): Promise<T | undefined> {
-  try {
-    return await call();
-  } catch (error) {
-    if (!ctx.signal.aborted) throw error;
-    ctx.logger.info('model step abandoned without writes', {
-      agentId: ctx.taskId,
-      stepNo: ctx.stepNo,
-      signalReason: String(ctx.signal.reason),
-    });
-    return undefined;
-  }
-}
-
-/** The blocks of a step's system text, each `null` when empty (step-prompt-block.md). */
-interface StepBlocks {
-  /** The administrator's instruction (agent-guidance KD-3); the compaction step passes `null`. */
-  readonly organisation: string | null;
-  /** The task owner's instruction; the compaction step passes `null`. */
-  readonly personal: string | null;
-  /** The preloaded skills (plugins design-skills.md, KD-4); the compaction step passes `null`. */
-  readonly skills: string | null;
-  readonly memory: string | null;
-  /** The date, zone and name of the turn (turn-context KD-1): never empty, the last block. */
-  readonly turn: string;
-}
-
-/**
- * The system text of a step (step-prompt-block.md; self-learning design-memory.md KD-3; agent-guidance KD-3;
- * plugins design-skills.md KD-4): the definition's prompt, then each block after an empty line in a fixed order,
- * from the most constant to the most live — the organisation's instruction, the owner's instruction, the
- * preloaded skills, memory, then the turn context (turn-context KD-1) — so the start of the text stays the same
- * from step to step. The model step and the compaction step both build their `instructions` here; the compaction
- * passes no instruction and no skills.
- */
-export function withStepBlocks(prompt: string, blocks: StepBlocks): string {
-  return [
-    prompt,
-    blocks.organisation,
-    blocks.personal,
-    blocks.skills,
-    blocks.memory,
-    blocks.turn,
-  ]
-    .filter((part) => part !== null)
-    .join('\n\n');
 }

@@ -14,6 +14,7 @@ export * from './conversations/chat';
 export * from './conversations/files';
 export * from './conversations/form';
 export * from './conversations/mcp-apps';
+export * from './conversations/notices';
 export * from './conversations/presentation';
 export * from './conversations/schedules';
 export * from './conversations/threads';

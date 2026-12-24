@@ -1,4 +1,4 @@
-import type { DelayedRefusal } from '@overture-os/contracts';
+import type { SendRefusal } from '@overture-os/contracts';
 import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { delayedMessages } from '../schema';
@@ -74,7 +74,7 @@ export class DelayedMessagesRepository {
   }
 
   /** Writes the refusal on the row. */
-  async refuse(id: string, refusal: DelayedRefusal): Promise<void> {
+  async refuse(id: string, refusal: SendRefusal): Promise<void> {
     await this.db.client
       .update(delayedMessages)
       .set({ refusal })

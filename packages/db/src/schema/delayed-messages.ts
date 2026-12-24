@@ -1,6 +1,6 @@
 import {
   type DelayedMessageContent,
-  DelayedRefusalSchema,
+  SendRefusalSchema,
 } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
@@ -39,7 +39,7 @@ export const delayedMessages = app.table(
       .where(sql`${t.refusal} is null`),
     check(
       'delayed_messages_refusal_check',
-      isOneOf(t.refusal, DelayedRefusalSchema.options),
+      isOneOf(t.refusal, SendRefusalSchema.options),
     ),
   ],
 );

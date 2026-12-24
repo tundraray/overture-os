@@ -67,7 +67,7 @@ const StartTrainerArgsSchema = z.object({
 type StartTrainerArgs = z.infer<typeof StartTrainerArgsSchema>;
 
 const DESCRIPTION = [
-  'Start the trainer the user chose for this message: it creates a new agent with the user, tests it and fixes it.',
+  'Start the trainer: it creates a new agent with the user, tests it and fixes it. Only when the platform tells you the user chose it for their message; any other call is refused.',
   'The trainer asks the user its questions itself, on cards in this conversation; its report arrives as a message when it finishes.',
   'If the report says the user took an existing agent, start that agent at once, by the name and with the tool the report gives, on the original request of the user in this conversation.',
 ].join('\n');

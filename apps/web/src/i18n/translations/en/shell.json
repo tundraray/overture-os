@@ -120,7 +120,25 @@
       "clear": "Clear selection",
       "deleteTitle": "{count, plural, one {Delete # conversation permanently?} other {Delete # conversations permanently?}}",
       "archived": "{count, plural, one {# conversation archived} other {# conversations archived}}",
-      "changeFailed": "{count, plural, one {Couldn't change # conversation} other {Couldn't change # conversations}}"
+      "changeFailed": "{count, plural, one {Couldn't change # conversation} other {Couldn't change # conversations}}",
+      "sendMessage": "Send message",
+      "onlyTrainings": "Only training conversations are selected: write to the trainer in the conversation itself."
+    },
+    "send": {
+      "text": "Message",
+      "keys": "Enter for a new line, {modifier}+Enter to send",
+      "recipients": "Recipients · {count}",
+      "recipientsLeft": "Recipients: {count}",
+      "remove": "Remove: {title}",
+      "trainings": "{count, plural, one {# training conversation is} other {# training conversations are}} not included: write to the trainer in the conversation itself.",
+      "quota": "Every conversation will answer, and every answer uses your quota.",
+      "submit": "Send",
+      "sending": "Sending…",
+      "retry": "Try again",
+      "sent": "Sent",
+      "notSent": "Not sent",
+      "failed": "The message didn't reach {count} of {total} conversations.",
+      "delivered": "{count, plural, one {Message sent to # conversation} other {Message sent to # conversations}}"
     }
   },
   "deleteDialog": {
@@ -131,7 +149,7 @@
     "confirm": "Delete"
   },
   "userMenu": {
-    "label": "{named, select, yes {User menu {name}} other {User menu}}{needsAuth, plural, =0 {} other {, sign-in needed: #}}",
+    "label": "{named, select, yes {User menu {name}} other {User menu}}{toConnect, plural, =0 {} other {, to connect: #}}",
     "myAccess": "My access",
     "mode": "Mode",
     "modeLight": "Light",
@@ -151,6 +169,21 @@
       "decision": "Waiting for your decision",
       "answer": "Reply ready",
       "failure": "Failed: the agent stopped with an error"
+    },
+    "notice": {
+      "schedule_refused": "The schedule didn't run: {reason}",
+      "mcp_connection": {
+        "ended": {
+          "title": "{server}: connection ended",
+          "body": "Agents are working without this server. Connect it again."
+        },
+        "ending": {
+          "title": "{server}: connection ends soon",
+          "body": "It ends within 24 hours. Connect the server again so agents don't lose it."
+        },
+        "scheduleName": "“{name}”",
+        "schedules": "{count, plural, =1 {The schedule {names} may use this server.} other {Schedules that may use this server: {names}{more, plural, =0 {} other { and # more}}.}}"
+      }
     }
   },
   "spend": {
@@ -303,7 +336,12 @@
       "all": "All",
       "more": "and {count} more",
       "headerName": "{heading}, {count}",
-      "headerDescription": "Open the “{heading}” tab"
+      "headerDescription": "Open the “{heading}” tab",
+      "granted": "Allowed in this conversation",
+      "grantedNote": "Also applies to its agents",
+      "revoke": "Revoke",
+      "revokeName": "Revoke permission: {tool}, {server}",
+      "revokeFailed": "Couldn't revoke. Try again."
     },
     "beside": {
       "untitled": "New conversation",

@@ -9,7 +9,8 @@ import {
   type WaitingCardProps,
 } from '@/features/chat/cards/card-parts';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
-import { feedViewOf, toFeed } from '@/features/chat/feed/to-feed';
+import { feedViewOf } from '@/features/chat/feed/to-feed';
+import { feedMessages } from '@/test/feed-messages';
 import {
   confirmation,
   conversationView,
@@ -116,7 +117,7 @@ function feed(): ThreadMessageLike[] {
       }),
     ],
   });
-  return toFeed(feedViewOf(view), null, [], new Map());
+  return feedMessages(feedViewOf(view));
 }
 
 /** The open request of a `write` run, asked by the conversation's root. */
@@ -214,7 +215,7 @@ describe('run_code in the web (UC-5)', () => {
     // collapsed, then its end and «Script output».
     const ok = renderBlock(messages, 'ok');
     const okTrigger = ok.getByRole('button', {
-      name: /^Run code: done/,
+      name: /^Run code: Counting 5xx errors by service, done/,
     });
     expect(okTrigger).toHaveTextContent('Counting 5xx errors by service');
     await user.click(okTrigger);
@@ -239,7 +240,9 @@ describe('run_code in the web (UC-5)', () => {
     // Failed run: only the outcome, neither result nor output.
     const bad = renderBlock(messages, 'bad');
     await user.click(
-      bad.getByRole('button', { name: /^Run code: tool error/ }),
+      bad.getByRole('button', {
+        name: /^Run code: Counting 5xx errors by service, tool error/,
+      }),
     );
     expect(bad.getByRole('region', { name: 'Arguments' })).toBeInTheDocument();
     expect(bad.queryByRole('region', { name: 'Result' })).toBeNull();

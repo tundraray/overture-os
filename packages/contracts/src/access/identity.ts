@@ -116,6 +116,11 @@ export function levelAllows({
   return level === 'all' || event !== 'answer';
 }
 
+/** Whether a notice is shown: it has no conversation, so the user's own level decides, as for a failure. */
+export function levelAllowsNotice(userLevel: NotificationLevel): boolean {
+  return levelAllows({ threadLevel: null, userLevel, event: 'failure' });
+}
+
 /**
  * Response of GET /api/auth/me. `name` is an empty string when there is no name; `language` is null
  * while the user has not chosen one; `notificationLevel` is the user's default level; `theme` is null

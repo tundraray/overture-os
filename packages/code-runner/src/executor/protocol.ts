@@ -18,7 +18,7 @@ const HEADER_BYTES = 4;
 
 /** The byte budgets the API process holds the executor's protocol to in one run; the caller sets them per run. */
 export interface RunBudgets {
-  /** A frame body from the executor: at most this, or the result limit plus `FRAME_RESULT_MARGIN_BYTES` when that is larger. */
+  /** A frame body from the executor: at most this, or what the largest result takes (`frameLimitOf`) when that is larger. */
   frameMaxBytes: number;
   /** All frames from the executor in one run, headers included. */
   runFramesMaxBytes: number;
@@ -65,7 +65,7 @@ export const EXECUTOR_FAIL_REASONS = [
 ] as const satisfies readonly FailReason[];
 export type ExecutorFailReason = (typeof EXECUTOR_FAIL_REASONS)[number];
 
-/** What a rejected `callTool` / `readResult` promise carries into the script. */
+/** What a rejected `callTool` / `searchTools` / `readResult` promise carries into the script. */
 export interface ScriptError {
   outcome: string;
   reason: string | null;
@@ -102,6 +102,12 @@ export interface ReadMessage {
   resultId: string;
 }
 
+export interface SearchMessage {
+  op: 'search';
+  id: number;
+  query: string;
+}
+
 export interface OutputMessage {
   op: 'output';
   line: string;
@@ -122,7 +128,12 @@ export interface ErrorMessage {
 }
 
 export type ExecutorMessage =
-  CallMessage | ReadMessage | OutputMessage | DoneMessage | ErrorMessage;
+  | CallMessage
+  | ReadMessage
+  | SearchMessage
+  | OutputMessage
+  | DoneMessage
+  | ErrorMessage;
 
 export type ProtocolViolation =
   | 'frame_too_large'
@@ -161,11 +172,14 @@ export function createOutputLimit(onLine: (line: string) => void): {
   };
 }
 
-/** The largest frame body the API process accepts from the executor in a run with these limits. */
+/**
+ * The largest frame body the API process accepts from the executor in a run with these limits. The result travels as
+ * JSON text inside the frame's JSON: its quotes and backslashes are escaped again, so it takes up to twice its size.
+ */
 export function frameLimitOf(limits: RunLimits): number {
   return Math.max(
     limits.frameMaxBytes,
-    limits.resultMaxBytes + FRAME_RESULT_MARGIN_BYTES,
+    2 * limits.resultMaxBytes + FRAME_RESULT_MARGIN_BYTES,
   );
 }
 
@@ -269,6 +283,10 @@ function shapeOf(
     case 'read':
       return isRequestId(value.id) && typeof value.resultId === 'string'
         ? { op: 'read', id: value.id, resultId: value.resultId }
+        : null;
+    case 'search':
+      return isRequestId(value.id) && typeof value.query === 'string'
+        ? { op: 'search', id: value.id, query: value.query }
         : null;
     case 'output':
       return typeof value.line === 'string'

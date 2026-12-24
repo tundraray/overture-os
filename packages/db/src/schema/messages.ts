@@ -2,7 +2,6 @@ import {
   CALL_RECORD_KINDS,
   type HistoryEntryKind,
   HistoryEntryKindSchema,
-  SINGLE_CALL_RECORD_KINDS,
 } from '@overture-os/contracts';
 import { type SQL, sql } from 'drizzle-orm';
 import {
@@ -21,7 +20,7 @@ import { conversations } from './conversations';
 
 /**
  * The entries a search reads: the texts the feed shows (conversation-search KD-3). Call records, notices,
- * events, compactions and child reports are not searched.
+ * events, compactions, child reports and platform messages are not searched.
  */
 export const SEARCHED_MESSAGE_KINDS = [
   'task',
@@ -61,10 +60,10 @@ export const messages = app.table(
   (t) => [
     primaryKey({ columns: [t.conversationId, t.seq] }),
     index('messages_call_idx').on(t.conversationId, t.callId),
-    /** A call has at most one result, one confirmation request, one decision and one intent. */
+    /** A call has at most one record of each kind. */
     uniqueIndex('messages_call_once_idx')
       .on(t.conversationId, t.callId, t.kind)
-      .where(isOneOf(t.kind, SINGLE_CALL_RECORD_KINDS)),
+      .where(isOneOf(t.kind, CALL_RECORD_KINDS)),
     /** The entries a search finds; the condition is `SEARCHED_MESSAGE_KINDS`, word for word. */
     index('messages_text_search_idx')
       .using('gin', searchVector(messageText(t.content)))

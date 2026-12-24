@@ -448,8 +448,8 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
     // Not `rootOnly`: `ChatAgent` names it, and not in a tracker task's own conversation (design-extras.md).
     // AC-06.2: a schedule's run changes no task; the tools step refuses its call `unattended` before `execute`.
     attendedOnly: true,
-    // KD-1, KD-2: a delete and a delegation wait for the user's card; without `withoutCard` plan mode hides the
-    // tool, since its other calls change the task too.
+    // A delete and a delegation wait for the user's card; without `withoutCard` plan mode refuses every call, since the
+    // other calls change the task too.
     confirmation: {
       kind: AGENTS_TOOL_CONFIRMATION,
       required: (args) =>

@@ -275,7 +275,7 @@ function refusedFromCode(
   return { tool: RUN_CODE, args: { description, class: 'read', script } };
 }
 
-/** The tools a model call can reach that rights decide: `run_code` and the MCP tools (offered or in the `load_tools` catalogue), sorted. */
+/** The tools a model call can reach that rights decide: `run_code` and the MCP tools (offered or listed as tools to load), sorted. */
 function offered(call: RecordedModelCall | undefined): string[] {
   return availableTools(call)
     .filter((name) => name === RUN_CODE || name.startsWith('mcp__'))

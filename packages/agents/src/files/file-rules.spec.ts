@@ -118,6 +118,7 @@ describe('savedFileMediaType reads the extension of an agent file', () => {
     ['data.json', 'application/json'],
     ['notes.txt', 'text/plain'],
     ['no-extension', 'text/plain'],
+    ['report.constructor', 'text/plain'],
   ])('%s -> %s', (name, mediaType) => {
     expect(savedFileMediaType(name)).toBe(mediaType);
   });

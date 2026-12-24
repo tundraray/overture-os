@@ -40,7 +40,8 @@ export type RunOutcome =
 /** A request of the script, as the executor sent it; nothing in it is trusted. */
 export type BridgeRequest =
   | { op: 'call'; id: number; name: string; args: unknown }
-  | { op: 'read'; id: number; resultId: string };
+  | { op: 'read'; id: number; resultId: string }
+  | { op: 'search'; id: number; query: string };
 
 /** How the caller answers a request: a value or an error for the script, or "end the run with this failure". */
 export type RequestAnswer =
@@ -333,6 +334,15 @@ function runInProcess(
             op: 'read',
             requestId: message.id,
             resultId: message.resultId,
+          });
+          queue.push(message);
+          return void pump();
+        case 'search':
+          logger.debug('code run request received', {
+            pid: child.pid,
+            op: 'search',
+            requestId: message.id,
+            query: message.query,
           });
           queue.push(message);
           return void pump();

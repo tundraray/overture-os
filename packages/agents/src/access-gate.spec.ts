@@ -39,8 +39,10 @@ import type {
 import { historyFacts } from './agent/rules/compaction-rules';
 import { PromptBlocks } from './agent/prompt-blocks';
 import { ChatAgent } from './agent/chat-agent';
+import { readStepRequest } from './agent/step/step-request';
 import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
+import { BackgroundRuns } from './tools/run-code/background-runs';
 import { History } from './session/history';
 import type { RunStart } from './start/run-definition';
 import {
@@ -219,11 +221,11 @@ async function agentOver(access: AccessGate, session: Session) {
     callRecords: new CallRecords(
       history,
       new CodeCallsRepository(db),
-      sessionRows,
       toolResultRows,
+      new BackgroundRuns(),
     ),
     promptBlocks: new PromptBlocks(
-      // The model step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
+      // The step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
       {
         read: async () => ({ value: { text: '' } }),
       } as unknown as SettingsRepository,
@@ -274,6 +276,12 @@ async function agentOver(access: AccessGate, session: Session) {
         throw new Error('no server asks for data here');
       },
     },
+    {
+      request: async () => {
+        throw new Error('no call asks for a sign-in here');
+      },
+    },
+    registry,
   );
   const modelClient = new ModelClient(
     model.turnClient,
@@ -303,6 +311,7 @@ async function agentOver(access: AccessGate, session: Session) {
       get: async () => session,
     }),
     conversationRows: sessionRows,
+    messageRows,
     // The specs hand the steps an empty turn: no group is read.
     runtimeTools: { tools: [], maxDepth: 3 },
     startTrainer: { tools: [] },
@@ -341,8 +350,8 @@ async function agentOver(access: AccessGate, session: Session) {
   return {
     ctx,
     agent,
-    /** The turn the steps get: the agent's declaration and no tools. */
-    turn: { declaration: agent.declaration, tools: [], connectable: [] },
+    /** The turn the steps get: no tools. */
+    turn: { tools: [], connectable: [] },
     audits,
     /** Model calls and tool runs that started. */
     started: () => model.calls.length + toolRuns,
@@ -373,10 +382,18 @@ function deniedModel(reason: string): AccessDeniedEntry {
 }
 
 /** The history of a session with no entry yet. */
-const NO_HISTORY = { entries: [], lastSeq: 0 };
+const NO_HISTORY = { entries: [], lastSeq: 0, requestStart: null };
 
-const modelStep = ({ agent, ctx, turn }: RefusedAgent) =>
-  agent.modelStep(ctx, SESSION, NO_HISTORY, turn);
+const requestOf = ({ agent, ctx, turn }: RefusedAgent) =>
+  readStepRequest(agent, ctx, NO_HISTORY, turn);
+
+const modelStep = async (refused: RefusedAgent) =>
+  refused.agent.modelStep(
+    refused.ctx,
+    SESSION,
+    NO_HISTORY,
+    await requestOf(refused),
+  );
 
 describe("an agent whose model call is refused by the gate ends `failed` with the verdict's reason; the audit hook runs once, never for `owner_disabled`", () => {
   it.each<
@@ -402,8 +419,13 @@ describe("an agent whose model call is refused by the gate ends `failed` with th
     [
       'the compaction step on a spent quota',
       QUOTA,
-      ({ agent, ctx, turn }) =>
-        agent.compactionStep(ctx, SESSION, NO_HISTORY, turn),
+      async (refused) =>
+        refused.agent.compactionStep(
+          refused.ctx,
+          SESSION,
+          NO_HISTORY,
+          await requestOf(refused),
+        ),
       [deniedModel('quota_exhausted')],
     ],
   ])('%s', async (_, refusal, act, audits) => {
@@ -485,4 +507,20 @@ describe('the model call goes at the level of the turn, only on a model the cata
 
     expect(agent.calls.map((call) => call.reasoning)).toEqual([sent]);
   });
+});
+
+// Red if the step returns: a shutdown commits what a step returns and marks its messages delivered, and this one wrote none.
+it('a compaction cut off by a shutdown gives the step up', async () => {
+  const access = createAccessGateDouble({ prices: { [MODEL]: PRICE } });
+  const agent = await agentOver(access, SESSION);
+  const request = await requestOf(agent);
+
+  await expect(
+    agent.agent.compactionStep(
+      { ...agent.ctx, signal: AbortSignal.abort('shutdown') },
+      SESSION,
+      NO_HISTORY,
+      request,
+    ),
+  ).rejects.toBe('shutdown');
 });

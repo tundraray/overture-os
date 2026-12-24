@@ -52,9 +52,21 @@
     "send": "Отправить"
   },
   "agentsStrip": {
-    "region": "Агенты беседы",
-    "heading": "{count, plural, =1 {Агент · 1} other {Агенты · #}}",
-    "agent": "{name}, {status}"
+    "region": {
+      "agents": "Агенты беседы",
+      "scripts": "Скрипты беседы",
+      "both": "Агенты и скрипты беседы"
+    },
+    "heading": {
+      "agents": "{count, plural, =1 {Агент · 1} other {Агенты · #}}",
+      "scripts": "{count, plural, =1 {Скрипт · 1} other {Скрипты · #}}",
+      "both": "В работе · {count}"
+    },
+    "agent": "{name}, {status}",
+    "script": "{name}, работает {time}",
+    "stop": "Остановить",
+    "stopScript": "Остановить скрипт: {name}",
+    "stopFailed": "Не удалось остановить скрипт. Попробуйте ещё раз."
   },
   "loadEarlier": "Показать предыдущие сообщения",
   "loadingEarlier": "Загружаем предыдущие сообщения…",
@@ -114,9 +126,7 @@
       "fixTitle": "Исправление {fix} · «{name}»",
       "now": "Сейчас: {task}",
       "firstRound": "Первая версия — {passed} из {total}",
-      "fixRound": "Исправление {fix} — {passed} из {total}",
-      "inLibrary": "Агент уже в вашей библиотеке.",
-      "notCreated": "Агент не создан."
+      "fixRound": "Исправление {fix} — {passed} из {total}"
     },
     "offer": {
       "title": "Есть похожий агент",
@@ -263,6 +273,7 @@
   "tool": {
     "outcome": {
       "running": "выполняется",
+      "background": "работает в фоне",
       "success": "готово",
       "empty": "пустой результат",
       "tool_error": "ошибка инструмента",
@@ -277,6 +288,10 @@
       "connected": "подключено",
       "no_answer": "без ответа",
       "unknown": "исход неизвестен"
+    },
+    "interruption": {
+      "stopped": "Скрипт остановлен",
+      "restarted": "Сервер перезапустился, скрипт прерван"
     },
     "trigger": "{tool}: {outcome}, {time}",
     "authRequired": "Подключите аккаунт {server} в разделе «<link>Мой доступ</link>»",

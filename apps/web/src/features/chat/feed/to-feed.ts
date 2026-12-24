@@ -43,6 +43,7 @@ import {
   type AgentWaitReason,
   type AnswerToolCall,
   type AppRef,
+  type BackgroundScript,
   type ChatRecordTool,
   type ChatStatus,
   type ChipRecord,
@@ -102,7 +103,11 @@ import type {
  * A conversation or an agent page with every history entry read so far. `hasOlder` — entries older than the first
  * one read exist (live-feed KD-2): the feed holds a window, not the start of the history.
  */
-export type FeedView = { hasOlder: boolean } & (
+export type FeedView = {
+  hasOlder: boolean;
+  /** The background scripts of the agent whose feed this is, as of the latest read. */
+  scripts: readonly BackgroundScript[];
+} & (
   | {
       kind: 'thread';
       threadId: string;
@@ -128,6 +133,8 @@ export type FeedView = { hasOlder: boolean } & (
       starredSeqs: ConversationView['starredSeqs'];
       /** The conversation's delayed messages by term, as of the latest read (composer-context KD-5). */
       delayed: ConversationView['delayed'];
+      /** The tools allowed to the conversation, in the order they were allowed. */
+      grantedTools: ConversationView['grantedTools'];
     }
   | {
       kind: 'agent';
@@ -183,6 +190,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       pending: page.pending,
       decisions: page.decisions,
       children: page.agents,
+      scripts: page.scripts,
       focus: page.focus,
       training: page.training,
       seenThroughSeq: page.seenThroughSeq,
@@ -190,6 +198,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       unavailableMentions: page.unavailableMentions,
       starredSeqs: page.starredSeqs,
       delayed: page.delayed,
+      grantedTools: page.grantedTools,
     };
   }
   return {
@@ -200,6 +209,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
     pending: page.pending,
     decisions: page.decisions,
     children: page.children,
+    scripts: page.scripts,
     training: page.training,
   };
 }
@@ -562,7 +572,7 @@ export type AnswerRefusedPartData = {
   missingReport: string;
 };
 
-/** The queued row (turn-context KD-5) carries nothing: `toFeed` places it by `chat.waitReason`. */
+/** The queued row carries nothing: `liveTail` places it by `chat.waitReason`. */
 export type QueuedPartData = Record<string, never>;
 
 export type FeedPartName = (typeof FEED_PART)[keyof typeof FEED_PART];
@@ -709,6 +719,10 @@ export type ToolCallArtifact = {
   output: string | null;
   /** The tools a `try_script` run recorded and did not send (MC-10); absent for other tools. */
   recorded?: ToolResult['recorded'];
+  /** The call's script still runs in the background; absent otherwise. */
+  background?: true;
+  /** Why a code run ended `interrupted`; absent for any other call. */
+  interruption?: ToolResult['interruption'];
   /** The record a record tool's call names (MC-23); absent or null for other tools and when the feed does not know it. */
   recordName?: string | null;
   /**
@@ -892,9 +906,12 @@ const ERROR_OUTCOMES = new Set<ToolOutcome>([
 ]);
 
 // ---------------------------------------------------------------------------------------------------
-// toFeed
+// The feed build
 
-type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
+type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'] & {
+  /** The call's script still runs in the background (`withScript`). */
+  background?: true;
+};
 type NoticeContent = Extract<HistoryEntry, { kind: 'notice' }>['content'];
 
 const time = (iso: string): number => Date.parse(iso);
@@ -951,6 +968,17 @@ const launchedIdsOf = (
 ): NonNullable<AnswerToolCall['agentIds']> =>
   inherited ? [] : (call.agentIds ?? []);
 
+/**
+ * The result of a call whose script went to the background: nothing to show while the script runs, then its real end.
+ * The recorded text is written for the model. The call's own times stay, so the chain's time does not change.
+ */
+function withScript(result: ToolResult, script: BackgroundScript): ToolResult {
+  if (script.state === 'running')
+    return { ...result, text: null, output: null, background: true };
+  const { outcome, text, output, interruption } = script;
+  return { ...result, outcome, text, output, interruption };
+}
+
 function toolCallPart(
   call: AnswerToolCall,
   result: ToolResult | undefined,
@@ -1006,6 +1034,8 @@ function toolCallPart(
     refusalDetail: result?.refusalDetail ?? null,
     output: result?.output ?? null,
     recorded: result?.recorded,
+    background: result?.background,
+    interruption: result?.interruption,
     recordName,
     savedRecord,
     fileName,
@@ -1248,34 +1278,6 @@ function stringField(value: unknown, key: string): string | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const field: unknown = Reflect.get(value, key);
   return typeof field === 'string' && field !== '' ? field : undefined;
-}
-
-/**
- * The question of the confirmed brief that started a deep agent: the last approved brief created not later than
- * it whose confirmed deep agent name is the run's, without case (data-model design-agents.md, KD-5: a temporary
- * deep agent has no record, only its name). The built `AgentNode` carries no brief, so the feed's own decisions are
- * the source. Undefined for a run that is no deep agent's and when no brief matches.
- */
-export function briefQuestionOf(
-  decisions: readonly Confirmation[],
-  node: AgentNode,
-): string | undefined {
-  if (!isDeepAgentRun(node)) return undefined;
-  const brief = decisions
-    .filter(
-      (c) =>
-        c.kind === AGENTS_BRIEF_CONFIRMATION &&
-        c.resolution?.approve === true &&
-        stringField(c.resolution.args, 'deepAgent')?.toLowerCase() ===
-          node.name.toLowerCase() &&
-        time(c.createdAt) <= time(node.createdAt),
-    )
-    .sort((a, b) => time(b.createdAt) - time(a.createdAt))[0];
-  if (brief?.resolution == null) return undefined;
-  return (
-    stringField(brief.resolution.args, 'question') ??
-    stringField(brief.content, 'question')
-  );
 }
 
 /** A test run card as `testRunCardsOf` places it; the answer of its call gives its time. */
@@ -1632,7 +1634,7 @@ function turnStartOf(entry: HistoryEntry): number | null {
   }
 }
 
-/** A turn as `toFeed` gathers its message (KD-1): built in entry order, then drawn once by `turnMessage`. */
+/** A turn as the feed build gathers its message: built in entry order, then drawn by `turnMessage`. */
 type Turn = {
   /** `turn-{seq}` of the entry that opened it, or of its first entry in the window. */
   id: string;
@@ -1813,7 +1815,8 @@ function withAppBuilds(parts: LikePart[], running: boolean): LikePart[] {
 
 /**
  * The turn's message (KD-1, KD-2): the chain, the waiting calls, the final answer, the training's result line after
- * it, the event that ended the turn.
+ * it, the event that ended the turn. The reasoning a going turn stands on — after its last call and text, while no call
+ * waits for the user — is marked `running`: the chain stands first, so its place in the message no longer tells it.
  * `running` while the feed's agent works on the open turn, so a call without a result reads «running»; a chat's
  * failure is `incomplete` with the error block's data.
  */
@@ -1836,8 +1839,16 @@ function turnMessage(
     index > lastFinal &&
     part.type === `data-${FEED_PART.trainingRound}`;
   const closing = parts.filter(isClosingLine);
+  const thinkingFrom =
+    running && turn.awaiting.length === 0
+      ? parts.findLastIndex(
+          (part) => part.type === 'tool-call' || part.type === 'text',
+        ) + 1
+      : parts.length;
   const chain = parts.flatMap((part, index): LikePart[] => {
     if (isFinal(part, index) || isClosingLine(part, index)) return [];
+    if (part.type === 'reasoning' && index >= thinkingFrom)
+      return [{ ...part, status: { type: 'running' } }];
     if (part.type !== 'text') return [part];
     const step = { ...part, intermediate: true as const };
     return [step];
@@ -2240,17 +2251,24 @@ function placeEntry(
   }
 }
 
+/** The part of the feed that stays the same while the model writes. */
+export type SettledFeed = {
+  view: FeedView;
+  /** The messages no draft changes. */
+  messages: ThreadMessageLike[];
+  /** The turn the next step continues, not a message yet; null — the next step starts a message of its own. */
+  openTurn: Turn | null;
+};
+
 /**
- * Feed messages with stable ids (chat-aui-model KD-1): each opening entry its own message (`seq-*`), then one message
+ * The feed of what the store has read, with stable ids: each opening entry its own message (`seq-*`), then one message
  * per turn (`turn-*`) with the turn's parts in entry order, each call's results right after it; lines between turns
- * (`seq-*`); the first training card first; optimistic feed entries, then the draft or the queued row, last.
+ * (`seq-*`); the first training card first. The turn still open is left to `liveTail`.
  */
-export function toFeed(
+export function settledFeed(
   view: FeedView,
-  draft: Draft | null,
-  optimistic: readonly OptimisticEntry[],
   reasoningTimes: ReadonlyMap<number, ReasoningTime>,
-): ThreadMessageLike[] {
+): SettledFeed {
   const entries = [...view.entries].sort((a, b) => a.seq - b.seq);
   const results = new Map<string, ToolResult>();
   const launched = new Set<string>();
@@ -2268,6 +2286,11 @@ export function toFeed(
     }
     if (entry.kind === 'tool_result')
       results.set(entry.content.callId, entry.content);
+  }
+  for (const script of view.scripts) {
+    const result = results.get(script.callId);
+    if (result !== undefined)
+      results.set(script.callId, withScript(result, script));
   }
   const trainingCards = trainingCardsOf(view, entries, results);
   const context: CallContext = {
@@ -2298,27 +2321,37 @@ export function toFeed(
   for (let index = 0; index < entries.length; index += 1)
     turn = placeEntry(turn, entries[index], entries[index + 1], feed);
 
-  const live = draft === null ? [] : draftParts(draft);
-  // After an answer without calls the agent's next step answers a message the store has not read yet: the draft is
-  // its own message, and the turn before it is not running.
+  // After an answer without calls the agent's next step answers a message the store has not read yet, so the turn
+  // before it is done.
   const last = entries.at(-1);
-  const answered =
-    last !== undefined && last.kind === 'model_answer' && endsTurn(last);
-  const draftJoins = turn !== null && !answered;
-  if (turn !== null) {
-    if (draftJoins) turn.parts.push(...live);
+  if (last?.kind === 'model_answer' && endsTurn(last))
+    turn = closeTurn(turn, feed);
+  return { view, messages, openTurn: turn };
+}
+
+/**
+ * The messages after the settled ones: the open turn with the draft's parts, the optimistic feed entries, then the
+ * draft's own message when no turn is open, or the queued row. The settled feed is only read, so the next piece of the
+ * answer starts from the same turn.
+ */
+export function liveTail(
+  { view, openTurn }: SettledFeed,
+  draft: Draft | null,
+  optimistic: readonly OptimisticEntry[],
+): ThreadMessageLike[] {
+  const messages: ThreadMessageLike[] = [];
+  const live = draft === null ? [] : draftParts(draft);
+  if (openTurn !== null) {
+    const turn = { ...openTurn, parts: [...openTurn.parts, ...live] };
     if (drawsMessage(turn))
       messages.push(
-        turnMessage(turn, {
-          view,
-          running: !answered && statusOf(view) === 'working',
-        }),
+        turnMessage(turn, { view, running: statusOf(view) === 'working' }),
       );
   }
   for (const entry of optimistic) {
     if (entry.place === 'feed') messages.push(optimisticMessage(entry));
   }
-  if (!draftJoins && live.length > 0) messages.push(draftMessage(live));
+  if (openTurn === null && live.length > 0) messages.push(draftMessage(live));
   else if (
     live.length === 0 &&
     view.kind === 'thread' &&
@@ -2420,13 +2453,15 @@ const treeActive = (nodes: readonly AgentNode[]): boolean =>
 
 /**
  * The branch buttons (improvements KD-3): a conversation that is a chat, whose root and every agent of its tree
- * neither works nor waits for a decision — the facts the server refuses a fork by. False for an agent page.
+ * neither works nor waits for a decision, and that runs no background script — the facts the server refuses a fork by.
+ * False for an agent page.
  */
 export const canFork = (view: FeedView | null): boolean =>
   view?.kind === 'thread' &&
   view.thread.forkable &&
   !isActive(view.chat.status) &&
-  !treeActive(view.children);
+  !treeActive(view.children) &&
+  stripScripts(view).length === 0;
 
 /** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
 export function isComposerMessage(
@@ -2466,7 +2501,7 @@ export function feedSeqOf(messageId: string): number | null {
   return match === null ? null : Number(match[1]);
 }
 
-/** A feed message as the divider rule reads it: from `toFeed`, or as assistant-ui holds it. */
+/** A feed message as the divider rule reads it: as the feed build gives it, or as assistant-ui holds it. */
 type FeedMessageRef = {
   readonly id?: string | undefined;
   readonly metadata?:
@@ -2560,6 +2595,15 @@ export function stripAgents(view: FeedView | null): StripAgent[] {
       Number(a.status === 'awaiting_confirmation'),
   );
 }
+
+/** A background script that still runs. */
+export type RunningScript = Extract<BackgroundScript, { state: 'running' }>;
+
+/** The running background scripts of the feed's agent, in the server's order; empty before the first read. */
+export const stripScripts = (view: FeedView | null): RunningScript[] =>
+  view === null
+    ? []
+    : view.scripts.filter((script) => script.state === 'running');
 
 /** The conversation's root asks (MC-19): "Chat wants to run:", "Chat asks:". False for an agent page. */
 export const askedByChat = (view: FeedView, decision: Confirmation): boolean =>

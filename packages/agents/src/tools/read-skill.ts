@@ -7,18 +7,24 @@ import {
   type SkillContent,
   type SkillVersion,
 } from '@overture-os/contracts';
-import { skillScriptToolName } from './script-tool-name';
 import { z } from 'zod';
 
+import { unescapeData } from '../model/provider-messages';
 import { descriptionLine } from '../start/chat-listing';
 import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import type { History } from '../session/history';
+import type { AgentToolDefinition } from '../session/history-entries';
+import { procedureReadTool } from './procedure-read-only';
+import type { RunCodeTool } from './run-code/run-code';
+import { skillScriptToolName } from './script-tool-name';
+import { skillScriptTools } from './skill-script-tools';
 import type { OutsideAgentTool, ToolCaller } from './tool';
+import { toolDefinitionOf } from './tool-registry';
 
-/** Arguments of `read_skill` (plugins design-skills.md, «`read_skill`»). */
+/** Arguments of `read_skill`. */
 export const ReadSkillArgsSchema = z.object({
   name: RecordNameSchema.describe(
-    'The name of the skill, as the description lists it',
+    'The name of the skill, as the list of skills you may read gives it',
   ),
   part: z
     .string()
@@ -30,16 +36,11 @@ export const ReadSkillArgsSchema = z.object({
 });
 export type ReadSkillArgs = z.infer<typeof ReadSkillArgsSchema>;
 
-/** What the model reads of `read_skill` above its catalogue lines (KD-6). */
-const SKILL_RULE = [
+const DESCRIPTION = [
   'Read a skill: a procedure colleagues wrote for a kind of task. When the user’s task is of that kind, read the skill and do the task by its steps.',
   'A skill does not change your tools, your rights or which calls the user confirms.',
-  'Skills you may read, by name:',
+  'The platform lists the skills you may read, by name; without the list there is none.',
 ].join('\n');
-
-function describeReadSkill(lines: readonly string[]): string {
-  return [SKILL_RULE, ...lines.map((line) => `- ${line}`)].join('\n');
-}
 
 /**
  * A skill as the model reads it — by `read_skill` without `part` and in the block of preloaded skills (KD-4, KD-5):
@@ -78,6 +79,8 @@ export interface ReadSkillDeps {
   readonly library: Pick<RecordLibrary, 'skills'>;
   /** The records chosen for the message a call answers are read from the caller's history (KD-6). */
   readonly history: Pick<History, 'answeredRecords'>;
+  /** Builds the tools of the scripts a reading opens. */
+  readonly codeRun: Pick<RunCodeTool, 'scriptTool'>;
   readonly logger: Logger;
 }
 
@@ -132,9 +135,31 @@ async function versionOf(
 }
 
 /**
+ * The tools of the skill's scripts a reading opens, the reading of a part too: those the agent may ever call and the
+ * start of the request does not hold for the agent itself. A skill the step has already keeps the version it runs by.
+ */
+function openedBy(
+  codeRun: ReadSkillDeps['codeRun'],
+  caller: ToolCaller,
+  version: SkillVersion,
+): AgentToolDefinition[] {
+  const loaded = caller.loadedSkills.find(
+    (skill) => skill.recordId === version.recordId,
+  );
+  return skillScriptTools(codeRun, [loaded ?? version])
+    .filter(
+      (tool) =>
+        procedureReadTool(tool, caller) !== null &&
+        !caller.ordinaryTools.has(tool.name),
+    )
+    .map(toolDefinitionOf);
+}
+
+/**
  * `read_skill` (plugins design-skills.md, «`read_skill`», Flow 1, Flow 2): the skill of the step's list a call
  * names (`skillOf`), its version read by the id the list gives. Without `part` the reading of the skill (`skillReading`), with it the
- * part's text; the result keeps the skill's and the version's ids, by which the step offers its scripts (KD-5).
+ * part's text; the result keeps the skill's and the version's ids, by which a call runs its scripts, and the
+ * descriptions of the tools it opened (`openedBy`).
  * A name the list does not hold is refused `record_unavailable`, a part the skill has not `invalid_arguments`
  * with its parts' names. The log names ids and lengths, never the texts.
  */
@@ -145,10 +170,9 @@ export function createReadSkillTool(
   return {
     name: READ_SKILL_TOOL,
     readOnly: true,
-    description: describeReadSkill([]),
+    description: DESCRIPTION,
     argsSchema: ReadSkillArgsSchema,
     mode: 'outside',
-    describe: ({ skills }) => ({ description: describeReadSkill(skills) }),
     async execute({ args, caller, callId }) {
       const startedAt = Date.now();
       const ids = {
@@ -160,7 +184,8 @@ export function createReadSkillTool(
         part: args.part ?? null,
       };
       const chosen = await deps.history.answeredRecords(caller.agentId, callId);
-      const found = skillOf(caller, args.name, chosen);
+      // The model copies the name out of a data envelope, where it stands escaped.
+      const found = skillOf(caller, unescapeData(args.name), chosen);
       const version = await versionOf(deps.library, found);
       if (found === null || version === undefined) {
         logger.info('skill read refused', {
@@ -197,12 +222,14 @@ export function createReadSkillTool(
         };
       }
       const text = part === undefined ? skillReading(version) : part.text;
+      const tools = openedBy(deps.codeRun, caller, version);
       logger.info('skill read', {
         ...ids,
         skillId: version.recordId,
         versionId: version.id,
         foundBy: found.foundBy,
         textChars: text.length,
+        opened: tools.map((tool) => tool.name),
         durationMs: Date.now() - startedAt,
       });
       return {
@@ -210,6 +237,7 @@ export function createReadSkillTool(
         outcome: 'success',
         text,
         skill: { skillId: version.recordId, versionId: version.id },
+        ...(tools.length === 0 ? {} : { tools }),
       };
     },
   };

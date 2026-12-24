@@ -13,6 +13,7 @@ import type { CallState } from '../../session/call-state';
 import type { AnswerCall, ProcedureValue } from '../../session/history-entries';
 import type { InCommitAgentTool } from '../../tools/tool';
 import { scriptToolName } from '../../tools/script-tool-name';
+import { INTERRUPTED_RUN_TEXTS } from '../../tools/run-code/run-texts';
 import {
   checkFields,
   fieldSchema,
@@ -170,7 +171,12 @@ export function nextProcedureAction(
       if (existing.result === null) return { kind: 'run', call: existing };
       const { result } = existing;
       if (result.outcome !== 'success' && result.outcome !== 'empty')
-        return fail(operation.id, `operation ended as ${result.outcome}`);
+        return fail(
+          operation.id,
+          result.interruption === undefined
+            ? `operation ended as ${result.outcome}`
+            : INTERRUPTED_RUN_TEXTS[result.interruption],
+        );
       if (result.procedureValue?.kind !== 'valid')
         return fail(
           operation.id,

@@ -45,7 +45,8 @@ import { formatListTime } from '@/i18n/formats';
 import { logger } from '@/lib/logger';
 
 /**
- * The outcomes of tool-call.md: the finished ones, two of an open call, and the web's `approved` — a successful
+ * The outcomes of tool-call.md: the finished ones, two of an open call, `background` — a script that outlived its
+ * call and still runs — and the web's `approved` — a successful
  * `propose_steps`, which the server ends `success` (turn-context KD-3) — `connected`, a successful
  * `connect_server` (personal-token CC-02), and `no_answer`, a call that ended while its request waited
  * (chat-aui-model MC-6).
@@ -53,6 +54,7 @@ import { logger } from '@/lib/logger';
 export type CallOutcome =
   | ToolOutcome
   | 'running'
+  | 'background'
   | 'awaiting_confirmation'
   | 'approved'
   | 'connected'
@@ -72,6 +74,7 @@ export const FAILED_OUTCOMES: ReadonlySet<CallOutcome> = new Set<CallOutcome>([
 /** Icons and colour roles of the outcomes (tool-call.md, States); the MC-22 texts are `chat.tool.outcome`. */
 export const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {
   running: { ...agentStatusGlyph('working'), showsResult: false },
+  background: { ...agentStatusGlyph('working'), showsResult: false },
   success: { Icon: CircleCheckIcon, tone: 'text-success', showsResult: true },
   approved: {
     Icon: CircleCheckIcon,
@@ -225,25 +228,29 @@ export function toolCallNaming(
   };
 }
 
-/** What a call's outcome is read from: its part as toFeed builds it. */
+/** What a call's outcome is read from: its part as the feed build makes it. */
 type OutcomeSource = Pick<
   ToolCallMessagePart,
   'artifact' | 'toolName' | 'approval'
 >;
 
 /**
- * The outcome of a call (chat-aui-model FR-10, FR-12): a call that asked the user reads its request from the library's
- * approval gate — waiting while it is pending, «no answer» once cancelled — and everything else from the `artifact`
- * toFeed puts on its part. A value the contract does not hold reads as `unknown` and is warned about once.
+ * The outcome of a call: a call that asked the user reads its request from the library's approval gate — waiting while
+ * it is pending, «no answer» once cancelled while the call has no outcome of its own — and everything else from the
+ * `artifact` the feed build puts on its part. A value the contract does not hold reads as `unknown` and is warned about
+ * once.
  */
 export function outcomeOf({
   artifact,
   toolName,
   approval,
 }: OutcomeSource): CallOutcome {
-  if (approval?.resolution !== undefined) return 'no_answer';
-  if (approval !== undefined && approval.approved === undefined)
+  if (approval?.resolution !== undefined) {
+    const ownOutcome = field(artifact, 'outcome');
+    if (ownOutcome === null || ownOutcome === 'interrupted') return 'no_answer';
+  } else if (approval !== undefined && approval.approved === undefined) {
     return 'awaiting_confirmation';
+  }
   const state = ToolCallStateSchema.safeParse(field(artifact, 'state'));
   if (!state.success) {
     warnOnce('state', field(artifact, 'state'));
@@ -253,6 +260,7 @@ export function outcomeOf({
   // An answered request whose call the feed has not re-read yet runs on.
   if (state.data === 'awaiting_confirmation')
     return approval === undefined ? 'awaiting_confirmation' : 'running';
+  if (field(artifact, 'background') === true) return 'background';
   const outcome = ToolOutcomeSchema.safeParse(field(artifact, 'outcome'));
   if (!outcome.success) {
     warnOnce('outcome', field(artifact, 'outcome'));

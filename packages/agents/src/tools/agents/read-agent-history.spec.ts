@@ -28,8 +28,8 @@ const RESULT_BASE = {
   file: null,
 } as const;
 
-// descendant-history KD-4 (the page table), AC-01.2, AC-01.6: the call records the feed hides and the reasoning
-// of an answer are not shown; a stored result keeps its wrapper and callId; a compaction hides its summary.
+// descendant-history KD-4 (the page table), AC-01.2, AC-01.6: the call records the feed hides, the reasoning
+// of an answer and platform messages are not shown; a stored result keeps its wrapper and callId; a compaction hides its summary.
 describe('historyText keeps the page rules', () => {
   it.each<[string, Pick<HistoryEntry, 'kind' | 'content'>, string]>([
     [
@@ -82,6 +82,19 @@ describe('historyText keeps the page rules', () => {
       {
         kind: 'tool_sent',
         content: { callId: 'c1', startedAt: AT.toISOString() },
+      },
+      '',
+    ],
+    [
+      'a platform message with the owner’s memory is not shown',
+      {
+        kind: 'platform_message',
+        content: {
+          sections: [
+            { key: 'memory', text: 'The user is on leave', gone: false },
+          ],
+          timeZone: null,
+        },
       },
       '',
     ],
@@ -172,7 +185,7 @@ const [readResultTool] = createToolResultTools({
 function run(
   tool: OutsideAgentTool<unknown>,
   args: unknown,
-): Promise<ToolRunResult> {
+): ReturnType<OutsideAgentTool<unknown>['execute']> {
   return tool.execute({
     args,
     caller: CALLER,
@@ -182,6 +195,7 @@ function run(
     guard: async () => {
       throw new Error('a read writes nothing');
     },
+    toEnd: false,
   });
 }
 

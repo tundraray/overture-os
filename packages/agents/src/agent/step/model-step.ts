@@ -6,21 +6,16 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { agentTasksOf } from '../../session/task-tree';
+import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
 import { modelErrorMessage } from '../../model/model-client';
-import type {
-  AgentToolCall,
-  AgentToolDefinition,
-} from '../../model/mastra-turn';
+import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
+import type { RequestTool } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
 import { callTargetOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
-import { entriesOf } from './deliver';
-import { messageMarksOf, offeredTools } from './offered-tools';
-import { stepToolsOf, type TurnTools } from './turn-tools';
+import { stepEntries, type StepRequest } from './step-request';
 import {
-  callUnlessAborted,
   FAILURE_REASONS,
   failResult,
   stepLogFields,
@@ -29,10 +24,8 @@ import {
   providerMessagesOf,
   refusedResult,
   type StepPrelude,
-  withStepBlocks,
 } from './step-common';
-import { preloadBlock } from './skill-block';
-import { readStateMessage } from './state-message';
+import { startText } from '../rules/request-start';
 import {
   type EndOfTurn,
   type EndOfTurnInput,
@@ -43,6 +36,27 @@ import { agentOwner, type SessionHistory } from '../agent-state';
 /** The step kind in the step log. */
 const STEP_KIND = 'model';
 
+/**
+ * Calls the model; a cancel of the step (the signal aborted) gives `undefined`. The step wrote its messages before the
+ * call, so it ends without writes and loses none of them, even where a shutdown commits its result.
+ */
+async function callUnlessAborted<T>(
+  ctx: StepContext,
+  call: () => Promise<T>,
+): Promise<T | undefined> {
+  try {
+    return await call();
+  } catch (error) {
+    if (!ctx.signal.aborted) throw error;
+    ctx.logger.info('model step abandoned without writes', {
+      agentId: ctx.taskId,
+      stepNo: ctx.stepNo,
+      signalReason: String(ctx.signal.reason),
+    });
+    return undefined;
+  }
+}
+
 /** After the call the step owes no entry: its debt was written before the call (KD-1). */
 const writtenBeforeCall = async (): Promise<readonly NewHistoryEntry[]> => [];
 
@@ -52,7 +66,7 @@ const writtenBeforeCall = async (): Promise<readonly NewHistoryEntry[]> => [];
  * flag. Names only — never argument values (NFR-01). Calls made from inside a script are not counted here.
  */
 function answerFields(
-  tools: readonly AgentToolDefinition[],
+  tools: readonly RequestTool[],
   answer: {
     readonly toolCalls: readonly AgentToolCall[];
     readonly cutOff: boolean;
@@ -72,7 +86,7 @@ function answerFields(
   };
 }
 
-/** Children of the agent that keep its turn from ending. */
+/** Children of the agent, its background scripts among them, that keep its turn from ending. */
 export interface ChildrenInFlight {
   /** Children not finished yet. */
   readonly unfinished: number;
@@ -82,12 +96,13 @@ export interface ChildrenInFlight {
 
 /**
  * What the agent knows of the model's answer without tool calls when it ends its turn; `continues` — this step
- * continues the finished agent (its prelude writes `continued`), read only by `DeepAgent`.
+ * continues the finished agent (its prelude writes `continued`), read only by `DeepAgent`; `turnEnded` — the agent's
+ * previous answer had no calls, so nobody waited for it when the step began, read only by `ChatAgent`.
  */
 export type TurnAnswer = Pick<
   EndOfTurnInput,
   'answerFields' | 'text' | 'cutOff'
-> & { readonly continues: boolean };
+> & { readonly continues: boolean; readonly turnEnded: boolean };
 
 /** How a turn ends, with the children the agent counted for it (the step log names them). */
 export interface TurnEnd {
@@ -101,9 +116,10 @@ export async function childrenInFlight(
   ctx: StepContext,
 ): Promise<ChildrenInFlight> {
   const tree = await agent.tasks.listTree(ctx.rootId, agentOwner(ctx));
-  const unfinished = agentTasksOf(tree).filter(
-    (task) => task.parentId === ctx.taskId && !isFinished(task.status),
-  ).length;
+  const unfinished = [
+    ...agentTasksOf(tree).filter((task) => task.parentId === ctx.taskId),
+    ...scriptTasksOf(tree, ctx.taskId),
+  ].filter((task) => !isFinished(task.status)).length;
   const delivered = new Set(ctx.messages.map((message) => message.messageId));
   const pendingMessages = await agent.inbox.listPending(
     ctx.taskId,
@@ -119,11 +135,12 @@ export async function childrenInFlight(
 /**
  * The model step of an agent, called by `BaseAgent.modelStep` (design-agents.md: KD-1, KD-2, KD-6, step choice
  * d3–d4, end of turn, Flow 1, Flow 2, DC-1, DC-3, DC-4, Invariants 4, 6): the delivered
- * messages, one model call, the answer with its open calls. `turn` — the tools of the agent's turn; `prelude` —
- * what the agent writes first (continuation, interrupt).
+ * messages, one model call, the answer with its open calls. `request` — what the step read of the state and the tools
+ * (`readStepRequest`); `prelude` — what the agent writes first (continuation, interrupt).
  *
- * - The turn limit spent → `fail` `turn_limit`, the delivered messages written before the `failed` event.
- * - Otherwise the prelude, the delivered messages and their session fields are written by
+ * - The turn limit spent → `fail` `turn_limit`, the delivered messages written before the `failed` event; the model is
+ *   told nothing, so neither a start nor a change is written.
+ * - Otherwise the step's entries (`stepEntries`), their session fields and a start just built are written by
  *   `ctx.guardWithDelivery` before the call (runtime-fixes KD-1); fenced → `continue` without a call or a write.
  *   Then the model of the session
  *   (Invariant 6) gets the history and the step's tools. A provider that keeps failing → `fail`
@@ -131,7 +148,8 @@ export async function childrenInFlight(
  *   Each failure closes the session and resets the turn counter (DC-1).
  * - An answer with calls is written with them: they are open (`requested`) until their results;
  *   `continue`, the tool step runs them. An answer without calls ends the turn (`endOfTurn`): `wait`, a notice and `continue`, or
- *   `complete` with `{ report, document }`, the session closed and its counter reset. How the turn ends is the agent's
+ *   `complete` with `{ report, document }`, the session closed and its counter reset; or, where the turn needed an answer
+ *   and the model gave an empty one, `fail` `empty_answer`, the answer not written. How the turn ends is the agent's
  *   (`endOfTurn`), as is the turn counter after the delivered
  *   messages (`turnsAfterDelivery`).
  * - The first provider overflow (`context_overflow` with the session's mark clear) → `continue`: the commit sets
@@ -145,7 +163,7 @@ export async function runModelStep(
   session: Session,
   /** The history the model sees, as the agent holds it. */
   view: SessionHistory,
-  turn: TurnTools,
+  request: StepRequest,
   prelude?: StepPrelude,
 ): Promise<StepResult> {
   const { audit } = agent;
@@ -157,11 +175,9 @@ export async function runModelStep(
     prelude?.patch.turns ?? session.turns,
     ctx.messages,
   );
-  const delivered = await entriesOf(agent, ctx);
-  const writeStepEntries = async (): Promise<NewHistoryEntry[]> => [
-    ...(prelude === undefined ? [] : await prelude.write()),
-    ...delivered,
-  ];
+  const { delivered, state } = request;
+  const writePrelude = async (): Promise<readonly NewHistoryEntry[]> =>
+    prelude === undefined ? [] : prelude.write();
   const basePatch: SessionPatch = { ...prelude?.patch };
 
   // The version's `maxTurns` is spent: the step fails instead of calling the model.
@@ -179,21 +195,31 @@ export async function runModelStep(
       reason: FAILURE_REASONS.turn_limit,
       model: session.model,
       message: `Agent ${definition.name} used all ${definition.maxTurns} turns of its assignment`,
-      writeEntries: writeStepEntries,
+      writeEntries: async () => [...(await writePrelude()), ...delivered],
       patch: basePatch,
     });
   }
 
-  const shown = previewEntries(view.lastSeq, [
-    ...(prelude?.entries ?? []),
-    ...delivered,
-  ]);
+  const shown = previewEntries(
+    view.lastSeq,
+    stepEntries(prelude?.entries ?? [], request),
+  );
   // KD-1 (runtime-fixes design-steps.md): the step's debt and its session fields lie in history before the
   // call, with the messages marked delivered; an interrupt or a stop during the call then finds the question
-  // written, and a step repeated after a restart gets no message again. The commit writes only the answer.
+  // written, and a step repeated after a restart gets no message again. The start and the change lie there too, so what
+  // the model was told is known whatever the call ends in. The commit writes only the answer.
   const debt = await ctx.guardWithDelivery(async () => {
-    await agent.history.append(ctx.taskId, await writeStepEntries());
-    await agent.sessions.turnPrepared(ctx.taskId, basePatch, turns);
+    await agent.history.append(
+      ctx.taskId,
+      stepEntries(await writePrelude(), request),
+    );
+    await agent.sessions.turnPrepared(
+      ctx.taskId,
+      state.kind === 'built'
+        ? { ...basePatch, requestStart: state.start }
+        : basePatch,
+      turns,
+    );
   });
   if (debt.outcome === 'fenced') {
     ctx.logger.info(
@@ -205,28 +231,7 @@ export async function runModelStep(
     );
     return { outcome: 'continue' };
   }
-  // The turn's tools with the scripts of the skills the step loaded (plugins design-skills.md, KD-4, KD-5): the
-  // versions the pairs pin, read once for the block and the scripts' tools, never kept.
-  const step = await stepToolsOf(agent, ctx, turn, view);
-  const skills = preloadBlock(ctx, definition.skills, step.skills);
-  // Memory is live data read beside the version on every step (design-memory.md KD-3); a failed read fails the step.
-  const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
-  // The two instructions are live data too (agent-guidance KD-4): a change reaches the next step.
-  const instructions = await agent.instructionBlocks(ctx);
-  // The date, zone and name of the turn, read for every call (turn-context KD-1); the send times follow its zone.
-  // The marks of the root's last message, read once for the turn context and the offer. The delivered message is
-  // written above, so the schedule mark read here is this turn's.
-  const marks = await messageMarksOf(agent, ctx);
-  const context = await agent.promptBlocks.turnContext(ctx, marks.scheduleId);
-  // The model gets what the step shows (deferred-tools KD-3) without what this turn could not call anyway
-  // (`offeredTools`); a call is still matched against every tool of the step below.
-  const shownTools = await offeredTools(agent, ctx, {
-    tools: step.offered,
-    marks,
-  });
-  // The tasks, files and descendants, read anew for every call and sent last, never written to the history
-  // (context-compaction KD-6): at the end of the request a change does not reset the provider's cache.
-  const state = await readStateMessage(agent, ctx);
+  const takenCallIds = await agent.messageRows.callIds(ctx.taskId);
   const result = await callUnlessAborted(ctx, () =>
     agent.callModel({
       ownerId: agentOwner(ctx),
@@ -235,17 +240,14 @@ export async function runModelStep(
       agentName: definition.name,
       model: session.model,
       reasoning: session.reasoning,
-      instructions: withStepBlocks(agent.executionPrompt, {
-        ...instructions,
-        skills,
-        memory,
-        turn: context.block,
+      instructions: startText(state.start),
+      messages: providerMessagesOf(view, shown, {
+        timeZone: state.start.timeZone,
+        startSeq: state.start.seq,
+        startTools: state.start.tools,
       }),
-      messages: [
-        ...providerMessagesOf(view, shown, { timeZone: context.timeZone }),
-        ...(state === null ? [] : [{ role: 'user' as const, content: state }]),
-      ],
-      tools: shownTools,
+      takenCallIds,
+      tools: request.list,
       streamsText: true,
       signal: ctx.signal,
       logger: ctx.logger,
@@ -306,7 +308,7 @@ export async function runModelStep(
   const counted = turns + 1;
   // A model answer ends an overflow (KD-5): the mark is cleared, and the log shows the recovery.
   const answered = {
-    ...answerFields(shownTools, result),
+    ...answerFields(request.list, result),
     overflowCleared: session.overflowed,
   };
   const answerEntry: NewHistoryEntry = {
@@ -316,15 +318,16 @@ export async function runModelStep(
       text: result.text,
       toolCalls: result.toolCalls.map((call) => ({
         callId: call.toolCallId,
-        // A name the step's tools lack stays as the model wrote it: the tool step refuses it. A tool the step hid
-        // is still among them, so a call of it keeps its server and meets its own rule.
-        ...callTargetOf(step.tools, call.toolName),
+        // A name the step's tools lack stays as the model wrote it: the tool step refuses it. A tool not loaded yet
+        // is among them, so a call of it keeps its server and meets its own rule.
+        ...callTargetOf(request.tools.tools, call.toolName),
         args: call.args,
       })),
       // The parts go back to the same model on the next calls (turn-context KD-3); an answer without them keeps none.
       ...(result.reasoning.length === 0
         ? {}
         : { reasoning: [...result.reasoning] }),
+      ...(result.parts === undefined ? {} : { parts: [...result.parts] }),
       firstTokenAt: result.firstTokenAt,
     },
   };
@@ -366,9 +369,30 @@ export async function runModelStep(
     text: result.text,
     cutOff: result.cutOff,
     continues: prelude?.patch.closed === false,
+    turnEnded:
+      view.entries.findLast((entry) => entry.kind === 'model_answer')?.content
+        .toolCalls.length === 0,
   });
 
   switch (ending.kind) {
+    case 'empty_answer':
+      ctx.logger.info(
+        'agent step finished',
+        stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+          reason: FAILURE_REASONS.empty_answer,
+          turns: counted,
+          ...answerFields(request.list, result),
+        }),
+      );
+      return failResult({
+        agent,
+        ctx,
+        reason: FAILURE_REASONS.empty_answer,
+        model: session.model,
+        message: `Model ${session.model} returned an empty answer, without text or tool calls`,
+        writeEntries: writtenBeforeCall,
+        patch: {},
+      });
     case 'wait':
       ctx.logger.info(
         'agent step finished',

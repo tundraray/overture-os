@@ -140,24 +140,21 @@ const REFUSAL_CODES: ReadonlySet<string> = new Set([
   'APP_CONSENT_REQUIRED',
 ]);
 
-/** What a call of the program is by its name: a store operation, a function of this version, or else an MCP tool. */
+/** What a call of the program is by its name: a store operation, an MCP tool, or else a function of the app. */
 type CallKind =
   | { kind: 'store'; operation: AppStoreOperation }
   | { kind: 'function' }
   | { kind: 'tool' };
 
-function callKindOf(
-  name: string,
-  functionNames: ReadonlySet<string>,
-): CallKind {
+export function callKindOf(name: string): CallKind {
   const operation = AppStoreOperationSchema.safeParse(name);
   if (operation.success) return { kind: 'store', operation: operation.data };
-  return functionNames.has(name) ? { kind: 'function' } : { kind: 'tool' };
+  return { kind: name.startsWith('mcp__') ? 'tool' : 'function' };
 }
 
 /**
- * The value a program's Query or Mutation gets for a call. An MCP tool's name the server checks; here it is only
- * kept from changing the route.
+ * The value a program's Query or Mutation gets for a call. The name of a function or an MCP tool the server
+ * checks; here it is only kept from changing the route.
  */
 function callValue(
   appId: string,
@@ -167,7 +164,9 @@ function callValue(
 ): Promise<unknown> {
   switch (call.kind) {
     case 'function':
-      return appsApi.runFunction(appId, name, args).then(({ value }) => value);
+      return appsApi
+        .runFunction(appId, AppPathSegmentSchema.parse(name), args)
+        .then(({ value }) => value);
     case 'tool':
       return appsApi.callTool(appId, AppPathSegmentSchema.parse(name), args);
     case 'store':
@@ -196,30 +195,22 @@ function callValue(
  */
 export function appCallClient({
   appId,
-  functionNames,
   log,
 }: {
   appId: string;
-  functionNames: readonly string[];
   log: CallLog;
 }): McpClientLike {
-  const functions = new Set(functionNames);
   return {
     async callTool({ name, arguments: args = {} }) {
-      const call = callKindOf(name, functions);
-      const write = call.kind === 'store' && call.operation !== 'store_list';
-      const { record } = log.getState();
+      // Before any await: a control takes the last started call for the one its step has just made.
+      const end = log.getState().start(name, args);
+      const call = callKindOf(name);
       try {
         const value = await callValue(appId, call, name, args);
-        record({
-          name,
-          args,
-          write,
-          outcome: succeededCall(value, call.kind === 'tool'),
-        });
+        end(succeededCall(value, call.kind === 'tool'));
         return { content: [], structuredContent: value };
       } catch (error) {
-        record({ name, args, write, outcome: failedCall(error) });
+        end(failedCall(error));
         const { status, code } = describeApiError(error);
         const fields = { appId, call: name, status, code };
         if (

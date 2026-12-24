@@ -39,14 +39,14 @@ export const CHILD_FILES_ARG = ToolFileIdsSchema.optional().describe(
   'Ids of your files the started agent gets with its assignment, as the lines about the files name them; it sees no other file of yours',
 );
 
-/** Arguments of `start_agent` (data-model design-agents.md); there is no `model`. */
+/** Arguments of `start_agent`; there is no `model`. */
 export const StartAgentArgsSchema = z.object({
   description: z
     .string()
     .min(1)
     .describe('A few words naming the assignment, shown in the list of agents'),
   agent: RecordNameSchema.describe(
-    `The name of the agent to start, as the description lists it, or "${FORK_AGENT}" for a copy of yourself`,
+    `The name of the agent to start, as the list of agents you may start gives it, or "${FORK_AGENT}" for a copy of yourself`,
   ),
   prompt: z
     .string()
@@ -64,23 +64,18 @@ export const CHOSEN_RULE =
   'When the user chose records for the message you are answering, the name of each starts exactly that record, whoever else has the name.';
 
 /**
- * The description of `start_agent` the model sees: the lines of the agents the caller is shown (the chat
- * listing or the agent's `agents`), each as a list item, the fork, what any other name starts — the agent
- * of that name the owner sees (KD-5), else a temporary agent — and what the name of a record chosen for the message starts.
+ * What the model reads of `start_agent`: the fork, where the agents to start are listed, what any other name starts —
+ * the agent of that name the owner sees, else a temporary agent — and what the name of a record chosen for the message
+ * starts.
  */
-function describeStartAgent(startable: readonly string[]): string {
-  const lines =
-    startable.length === 0 ? ['(none)'] : startable.map((line) => `- ${line}`);
-  return [
-    'Start an agent in the background on an assignment. It returns the agentId at once; the agent works on its own, and its report arrives as a message when it finishes.',
-    WAITING_RULE,
-    `Use agent "${FORK_AGENT}" to start a copy of yourself that sees your history so far.`,
-    'Agents you may start, by name:',
-    ...lines,
-    "A name not listed here still starts the agent of that name the user you work for can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary general-purpose agent under that name, with your assignment.",
-    CHOSEN_RULE,
-  ].join('\n');
-}
+const DESCRIPTION = [
+  'Start an agent in the background on an assignment. It returns the agentId at once; the agent works on its own, and its report arrives as a message when it finishes.',
+  WAITING_RULE,
+  `Use agent "${FORK_AGENT}" to start a copy of yourself that sees your history so far.`,
+  'The platform lists the agents you may start, by name, when there are any.',
+  "A name not listed there still starts the agent of that name the user you work for can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary general-purpose agent under that name, with your assignment.",
+  CHOSEN_RULE,
+].join('\n');
 
 export interface StartAgentDeps {
   /** The start procedure asks it for the agent a name starts. */
@@ -166,13 +161,9 @@ export function createStartAgentTool(
 
   return {
     name: START_AGENT_TOOL,
-    description: describeStartAgent([]),
+    description: DESCRIPTION,
     argsSchema: StartAgentArgsSchema,
     mode: 'in_commit',
-    // The agents the caller is shown: the chat's listing, an agent's `agents`; none listed without them.
-    describe: ({ startable }) => ({
-      description: describeStartAgent(startable ?? []),
-    }),
     // The assignment prompt stays out of the log; the files by id only.
     loggedArgs: ({ agent, description, files }) => ({
       agent,

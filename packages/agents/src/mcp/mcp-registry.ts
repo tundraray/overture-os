@@ -87,14 +87,14 @@ export interface McpToolsRefresh extends McpServerWrite {
   readonly removed: readonly string[];
 }
 
-/** The server's new marks as an audit entry of their clearing keeps them: the names of the new tools. */
+/** The server's new marks as an audit entry of their clearing keeps them: the names of the tools not reviewed. */
 export interface McpNewToolsAuditState {
   readonly newTools: readonly string[];
 }
 
 /**
  * The new marks of a server cleared: the server as the admin now sees it, and the before/after for `admin_change`.
- * `changed` is `false` when the server had no new tool: nothing was written and nothing is audited.
+ * `changed` is `false` when the server had no marked tool: nothing was written and nothing is audited.
  */
 export interface McpToolsReview {
   readonly view: McpServerView;
@@ -557,8 +557,8 @@ export class McpRegistry {
   /**
    * Reads the tool list anew with the given credentials (the shared token or the current admin's account,
    * chosen by the caller) and replaces it whole; a failed read keeps the old list. A server that waited for
-   * its list is switched on with it (waiting → enabled). The added names join `new_tools`, which keeps the marks
-   * of earlier refreshes; the first list marks none new (access-levels).
+   * its list is switched on with it (waiting → enabled). The added tools and those whose server mark turned to
+   * «reads» join `new_tools`, which keeps the marks of earlier refreshes; the first list marks none.
    */
   private async readTools(
     name: string,
@@ -567,17 +567,16 @@ export class McpRegistry {
     const startedAt = Date.now();
     const row = await this.rowOf(name);
     const tools = await this.listChecked(name, row.url, auth);
-    const before = storedMcpTools(row)?.map((tool) => tool.tool) ?? null;
+    const stored = storedMcpTools(row);
+    const before = stored?.map((tool) => tool.tool) ?? null;
     const after = tools.map((tool) => tool.tool);
     const added = difference(after, before);
+    const newTools = stored === null ? [] : newToolsAfterRefresh(stored, tools);
     const write = await this.write(
       name,
-      row.tools === null
-        ? { tools, newTools: [], enabled: true }
-        : {
-            tools,
-            newTools: newToolsAfterRefresh(row.newTools, added, after),
-          },
+      stored === null
+        ? { tools, newTools, enabled: true }
+        : { tools, newTools },
       false,
     );
     const result = {
@@ -588,6 +587,7 @@ export class McpRegistry {
     this.logger.info('mcp server tools refresh done', {
       server: name,
       mode: auth.mode,
+      turnedReading: difference(newTools, [...added, ...row.newTools]),
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });

@@ -29,9 +29,9 @@ import {
 } from './fixtures';
 
 /**
- * Reads the shell makes on every mount whatever the test is about: the signed-in user (UM-01, also
- * the probe of a closed live stream), the «Agents» counter (NV-01), the month's spend (SP-01), the
- * user's MCP connections behind the menu's «sign-in needed» dot (UM-01), the agents of a
+ * Reads the shell makes on every mount whatever the test is about: the signed-in user (also
+ * the probe of a closed live stream), the «Agents» counter, the month's spend, the
+ * user's MCP connections behind the menu's «to connect» dot, the agents of a
  * thread in the delete dialog (MC-26) and the user's models, read by «My access» (MA-02) and the
  * quota failure line (QS-01), and the library list behind the record labels of the conversation, the
  * agent page and the agent list (custom-agents design-web.md, KD-2). The model providers and the model
