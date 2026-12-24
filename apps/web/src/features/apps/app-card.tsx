@@ -13,6 +13,7 @@ import type {
   AppBuildData,
   AppPreviewSource,
 } from '@/features/chat/feed/to-feed';
+import { orOnFailure } from '@/components/lazy-screen';
 import {
   CollapsibleContent,
   CollapsibleRoot,
@@ -21,7 +22,6 @@ import {
   RECORD_KIND_ICON,
   useLiveRecord,
 } from '@/features/library/record-label';
-import { logger } from '@/lib/logger';
 import { useShellServices } from '@/lib/shell/shell-services';
 
 /**
@@ -30,12 +30,9 @@ import { useShellServices } from '@/lib/shell/shell-services';
  */
 const AppPreview = dynamic(
   () =>
-    import('./app-preview').then(
-      (m) => m.AppPreview,
-      (error: unknown) => {
-        logger.warn('apps: preview not loaded', { error });
-        return () => null;
-      },
+    orOnFailure(
+      import('./app-preview').then((m) => m.AppPreview),
+      () => null,
     ),
   { loading: () => null },
 );

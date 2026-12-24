@@ -32,6 +32,7 @@ import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellWelcome } from '@/features/chat/thread/shell-welcome';
 import { DeletedNotice, ThreadNotice } from '@/components/thread-notice';
+import { orOnFailure, ScreenLoadError } from '@/components/lazy-screen';
 import { PageContainer } from '@/components/page-container';
 import { TabLoading } from '@/components/tab-state';
 
@@ -46,81 +47,140 @@ const NarrowPageLoading = () => (
   </PageContainer>
 );
 
+const PageLoadError = () => (
+  <PageContainer variant="wide">
+    <ScreenLoadError />
+  </PageContainer>
+);
+
 /*
  * Every section screen is its own chunk, loaded on the first visit, so a conversation opens without their code. The
- * loading state stands in the column of the screen it waits for.
+ * loading state stands in the column of the screen it waits for; a failed load shows its error there too.
  */
 const AccountScreen = dynamic(
   () =>
-    import('@/features/account/account-screen').then((m) => m.AccountScreen),
+    orOnFailure(
+      import('@/features/account/account-screen').then((m) => m.AccountScreen),
+      PageLoadError,
+    ),
   { loading: NarrowPageLoading },
 );
 const AdminGate = dynamic(
-  () => import('@/features/admin/admin-gate').then((m) => m.AdminGate),
+  () =>
+    orOnFailure(
+      import('@/features/admin/admin-gate').then((m) => m.AdminGate),
+      PageLoadError,
+    ),
   { loading: WidePageLoading },
 );
 const NotificationCentreScreen = dynamic(
   () =>
-    import('@/features/notification-centre/notification-centre-screen').then(
-      (m) => m.NotificationCentreScreen,
+    orOnFailure(
+      import('@/features/notification-centre/notification-centre-screen').then(
+        (m) => m.NotificationCentreScreen,
+      ),
+      PageLoadError,
     ),
   { loading: WidePageLoading },
 );
 const AppPage = dynamic(
-  () => import('@/features/apps/app-page').then((m) => m.AppPage),
+  () =>
+    orOnFailure(
+      import('@/features/apps/app-page').then((m) => m.AppPage),
+      PageLoadError,
+    ),
   { loading: WidePageLoading },
 );
 const AppsScreen = dynamic(
-  () => import('@/features/apps/apps-screen').then((m) => m.AppsScreen),
+  () =>
+    orOnFailure(
+      import('@/features/apps/apps-screen').then((m) => m.AppsScreen),
+      PageLoadError,
+    ),
   { loading: WidePageLoading },
 );
 const ArchiveScreen = dynamic(
   () =>
-    import('@/features/archive/archive-screen').then((m) => m.ArchiveScreen),
+    orOnFailure(
+      import('@/features/archive/archive-screen').then((m) => m.ArchiveScreen),
+      PageLoadError,
+    ),
   { loading: WidePageLoading },
 );
 const AgentsScreen = dynamic(
-  () => import('@/features/agents/agents-screen').then((m) => m.AgentsScreen),
+  () =>
+    orOnFailure(
+      import('@/features/agents/agents-screen').then((m) => m.AgentsScreen),
+      PageLoadError,
+    ),
   { loading: WidePageLoading },
 );
 const MemoryPage = dynamic(
   () =>
-    import('@/features/library/memory/memory-page').then((m) => m.MemoryPage),
+    orOnFailure(
+      import('@/features/library/memory/memory-page').then((m) => m.MemoryPage),
+      PageLoadError,
+    ),
   { loading: NarrowPageLoading },
 );
 const LibraryScreen = dynamic(
   () =>
-    import('@/features/library/library-screen').then((m) => m.LibraryScreen),
+    orOnFailure(
+      import('@/features/library/library-screen').then((m) => m.LibraryScreen),
+      PageLoadError,
+    ),
   { loading: WidePageLoading },
 );
 const ScheduleScreen = dynamic(
   () =>
-    import('@/features/schedules/schedule-screen').then(
-      (m) => m.ScheduleScreen,
+    orOnFailure(
+      import('@/features/schedules/schedule-screen').then(
+        (m) => m.ScheduleScreen,
+      ),
+      PageLoadError,
     ),
   { loading: NarrowPageLoading },
 );
 const SchedulesScreen = dynamic(
   () =>
-    import('@/features/schedules/schedules-screen').then(
-      (m) => m.SchedulesScreen,
+    orOnFailure(
+      import('@/features/schedules/schedules-screen').then(
+        (m) => m.SchedulesScreen,
+      ),
+      PageLoadError,
     ),
   { loading: WidePageLoading },
 );
 const TaskScreen = dynamic(
-  () => import('@/features/tracker/task-screen').then((m) => m.TaskScreen),
+  () =>
+    orOnFailure(
+      import('@/features/tracker/task-screen').then((m) => m.TaskScreen),
+      PageLoadError,
+    ),
   { loading: WidePageLoading },
 );
 const TasksScreen = dynamic(
-  () => import('@/features/tracker/tasks-screen').then((m) => m.TasksScreen),
+  () =>
+    orOnFailure(
+      import('@/features/tracker/tasks-screen').then((m) => m.TasksScreen),
+      PageLoadError,
+    ),
   { loading: WidePageLoading },
 );
 const RecordPage = dynamic(
-  () => import('@/features/library/record-page').then((m) => m.RecordPage),
+  () =>
+    orOnFailure(
+      import('@/features/library/record-page').then((m) => m.RecordPage),
+      PageLoadError,
+    ),
   { loading: NarrowPageLoading },
 );
 const NewRecordPage = dynamic(
-  () => import('@/features/library/record-page').then((m) => m.NewRecordPage),
+  () =>
+    orOnFailure(
+      import('@/features/library/record-page').then((m) => m.NewRecordPage),
+      PageLoadError,
+    ),
   { loading: NarrowPageLoading },
 );
 
