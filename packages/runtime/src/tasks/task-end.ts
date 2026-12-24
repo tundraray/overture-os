@@ -129,7 +129,7 @@ export interface TaskEnd {
   status: typeof completed | typeof failed | typeof stopped;
   /** The outcome of a `completed` task. */
   result?: unknown;
-  /** The reason of a `failed` task. */
+  /** The reason of a `failed` task, or of a stop that says why. */
   failure?: TaskFailure;
   /** Further columns of the same write, e.g. the step counters. */
   fields?: TaskValues;
@@ -189,7 +189,7 @@ async function notifyParent(
     taskId: child.taskId,
     status,
     ...(status === completed && { result: child.result }),
-    ...(status === failed && { failure: child.failure as TaskFailure }),
+    ...(child.failure !== null && { failure: child.failure as TaskFailure }),
     durationMs: Math.max(0, finishedAt.getTime() - child.createdAt.getTime()),
   };
   return inbox.insertMessage({
@@ -222,7 +222,7 @@ export async function endTask(
     fields: {
       ...end.fields,
       ...(end.status === completed && { result: end.result ?? null }),
-      ...(end.status === failed && { failure: end.failure }),
+      ...(end.failure !== undefined && { failure: end.failure }),
     },
     fence: end.fence,
   });
@@ -310,13 +310,14 @@ async function runEndHooks(
  * caller's transaction; returns the stopped rows, `top` first. Each task is taken by a write of its
  * row as it is now (`Tasks.hold`) and ended; its children are read after that. A commit or a
  * creation that adds a child writes the parent's row too, so it came before the parent's stop, and
- * its child is read here, or it comes after and is refused.
+ * its child is read here, or it comes after and is refused. `why` is written on `top` only.
  */
 export function stopTree(
   deps: TaskEndDeps,
   top: RuntimeTaskRow,
+  why?: TaskFailure,
 ): Promise<StoppedTree> {
-  return stopLevels(deps, [top], 'stop');
+  return stopLevels(deps, [top], 'stop', why);
 }
 
 /** {@link stopTree} from a first level of tasks down. */
@@ -324,6 +325,8 @@ async function stopLevels(
   deps: TaskEndDeps,
   first: readonly RuntimeTaskRow[],
   cause: TaskEndCause,
+  /** Why the tasks of the first level are stopped. */
+  why?: TaskFailure,
 ): Promise<StoppedTree> {
   const stoppedTasks: RuntimeTaskRow[] = [];
   const ends: TaskEndRecord[] = [];
@@ -339,6 +342,7 @@ async function stopLevels(
         status: stopped,
         fields: { recoveries: 0 },
         fence: true,
+        ...(level === first && why !== undefined && { failure: why }),
         cause,
       });
       stoppedTasks.push(ended.row);

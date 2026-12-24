@@ -507,3 +507,19 @@ describe('the model call goes at the level of the turn, only on a model the cata
     expect(agent.calls.map((call) => call.reasoning)).toEqual([sent]);
   });
 });
+
+// Red if the step returns: a shutdown commits what a step returns and marks its messages delivered, and this one wrote none.
+it('a compaction cut off by a shutdown gives the step up', async () => {
+  const access = createAccessGateDouble({ prices: { [MODEL]: PRICE } });
+  const agent = await agentOver(access, SESSION);
+  const request = await requestOf(agent);
+
+  await expect(
+    agent.agent.compactionStep(
+      { ...agent.ctx, signal: AbortSignal.abort('shutdown') },
+      SESSION,
+      NO_HISTORY,
+      request,
+    ),
+  ).rejects.toBe('shutdown');
+});

@@ -586,6 +586,49 @@ describe('the model verdict comes before the request: a refusal makes no call, a
   });
 });
 
+// Red if a refusal reads as an empty answer: the turn ends in silence, and its message goes with every later request.
+it('an answer the model declined to give is an error with its own reason', async () => {
+  const logger = loggerDouble();
+  const client = createModelClient({
+    turnClient: {
+      streamTurn: async () => ({
+        finishReason: 'content-filter',
+        text: '',
+        reasoning: [],
+        toolCalls: [],
+        usage: LEDGER_USAGE,
+      }),
+    },
+    ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
+    providers: READY_PROVIDERS,
+    logger,
+    access: ALLOWING_GATE,
+    audit: async () => {},
+  });
+
+  const result = await client.call({
+    ownerId: 'owner-1',
+    rootId: 'root-1',
+    taskId: 'agent-1',
+    agentName: 'chat',
+    model: 'anthropic/claude-turn',
+    instructions: 'You are a chat.',
+    messages: [{ role: 'user', content: 'Hi' }],
+    tools: [],
+    streamsText: false,
+    reasoning: 'off',
+    payerId: 'owner-1',
+    verdict: ALLOWED,
+    signal: new AbortController().signal,
+    logger,
+  });
+
+  expect(result).toMatchObject({
+    kind: 'model_error',
+    reason: 'model_refused',
+  });
+});
+
 // The system text goes as the caller built it, so a stored start stays the same word for word. An answer the provider ended at the output
 // length limit is marked `cutOff`, any other finish reason is not; the flag is the same for every caller of `call`
 // (model step, compaction).

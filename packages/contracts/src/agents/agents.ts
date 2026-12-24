@@ -83,7 +83,7 @@ export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
 
 /**
  * Why a compaction compacted nothing (context-compaction KD-7, KD-9): empty text, a section heading missing or out of
- * place, or — only for a manual compaction — the summary call gave no text (a provider error or a refusal).
+ * place, or the summary call gave no text: the model declined it or, for a manual compaction, any error or refusal.
  */
 export const CompactionFailureReasonSchema = z.enum([
   'empty_summary',
@@ -204,7 +204,8 @@ export type GrantedTool = z.infer<typeof GrantedToolSchema>;
 /**
  * Why an agent failed by itself (`failureReason` of its view): its turn limit, the provider, or a refusal
  * of the access gate. `provider_*` name a provider state or rejection; `context_overflow` — the history does
- * not fit the model's context window even after compaction; `compaction_failed` — the history could not be
+ * not fit the model's context window even after compaction; `model_refused` — the model declined to answer the
+ * messages of the turn, and they are not sent to it again; `compaction_failed` — the history could not be
  * compacted (context-compaction KD-7); `model_error` is any other provider error. The runtime's own reasons are `RuntimeFailureReason`.
  */
 export const AgentFailureReasonSchema = z.enum([
@@ -215,6 +216,7 @@ export const AgentFailureReasonSchema = z.enum([
   'provider_unavailable',
   'provider_tools_rejected',
   'context_overflow',
+  'model_refused',
   'compaction_failed',
   'owner_disabled',
   'quota_exhausted',

@@ -225,7 +225,8 @@ export class DeepAgent extends BaseAgent {
     );
     if (next.kind === 'run')
       return super.toolStep(ctx, state, [next.call], turn);
-    if (ctx.signal.aborted) return { outcome: 'continue' };
+    // Thrown, not `continue`: a shutdown would commit that, and the step's messages would be lost.
+    ctx.signal.throwIfAborted();
     if (next.kind === 'open') {
       return {
         outcome: 'continue',

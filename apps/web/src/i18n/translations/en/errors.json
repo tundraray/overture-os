@@ -148,6 +148,7 @@
   "noModelsAllowed": "No model is allowed for you. Contact your Overture OS administrator.",
   "replyFailed": "Couldn't get a reply.",
   "replyFailure": {
+    "model_refused": "The model declined to answer. Reword your message and send it again: the model will not see the previous one.",
     "turn_limit": "The agent used all its turns on this reply and stopped. Continue from where it left off?",
     "model_not_allowed": "You aren't allowed the {model} model. Contact your Overture OS administrator.",
     "model_not_connected": "The {model} model isn't connected. Contact your Overture OS administrator.",
@@ -183,6 +184,7 @@
     "turn_limit": "turn limit reached",
     "model_error": "model error",
     "context_overflow": "the history doesn't fit the model's context window even after compaction",
+    "model_refused": "the model declined to answer",
     "compaction_failed": "the history couldn't be compacted",
     "owner_disabled": "user disabled",
     "quota_exhausted": "quota used up",

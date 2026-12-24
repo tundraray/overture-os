@@ -16,7 +16,6 @@ import { callTargetOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { stepEntries, type StepRequest } from './step-request';
 import {
-  callUnlessAborted,
   FAILURE_REASONS,
   failResult,
   stepLogFields,
@@ -36,6 +35,27 @@ import { agentOwner, type SessionHistory } from '../agent-state';
 
 /** The step kind in the step log. */
 const STEP_KIND = 'model';
+
+/**
+ * Calls the model; a cancel of the step (the signal aborted) gives `undefined`. The step wrote its messages before the
+ * call, so it ends without writes and loses none of them, even where a shutdown commits its result.
+ */
+async function callUnlessAborted<T>(
+  ctx: StepContext,
+  call: () => Promise<T>,
+): Promise<T | undefined> {
+  try {
+    return await call();
+  } catch (error) {
+    if (!ctx.signal.aborted) throw error;
+    ctx.logger.info('model step abandoned without writes', {
+      agentId: ctx.taskId,
+      stepNo: ctx.stepNo,
+      signalReason: String(ctx.signal.reason),
+    });
+    return undefined;
+  }
+}
 
 /** After the call the step owes no entry: its debt was written before the call (KD-1). */
 const writtenBeforeCall = async (): Promise<readonly NewHistoryEntry[]> => [];
