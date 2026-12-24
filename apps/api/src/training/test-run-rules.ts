@@ -1,4 +1,9 @@
-import { FIX_TASK, testRunPhase } from '@overture-os/agents';
+import {
+  FIX_TASK,
+  roundFailed,
+  roundJudged,
+  testRunPhase,
+} from '@overture-os/agents';
 import {
   requestedRoundSubject,
   SessionTaskStatusSchema,
@@ -6,6 +11,8 @@ import {
   type SessionTaskStatus,
   type TaskStatus,
   type TestRunPhase,
+  type TestRunTest,
+  type TestRunView,
 } from '@overture-os/contracts';
 import type { TrainingRow } from '@overture-os/db';
 import { z } from 'zod';
@@ -80,4 +87,19 @@ export function requestedRound(
   round: number,
 ): boolean {
   return pool.some((task) => task.subject === requestedRoundSubject(round));
+}
+
+/**
+ * What became of the automatic fix: `not_needed` — every test passed round 1, whatever the user asked for later; `nothing_to_fix` — the trainer closed
+ * the fix without a version.
+ */
+export function fixSkipped(run: {
+  readonly tests: readonly TestRunTest[];
+  /** The number of versions the run proposed. */
+  readonly proposed: number;
+  readonly fixClosed: boolean;
+}): TestRunView['fixSkipped'] {
+  if (!roundJudged(run.tests, 1)) return null;
+  if (!roundFailed(run.tests, 1)) return 'not_needed';
+  return run.fixClosed && run.proposed === 0 ? 'nothing_to_fix' : null;
 }

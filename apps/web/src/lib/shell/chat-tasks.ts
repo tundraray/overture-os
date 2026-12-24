@@ -1,5 +1,13 @@
 import { createContext, useContext } from 'react';
-import type { AgentTasksView, SessionTaskView } from '@overture-os/contracts';
+import { useTranslations } from 'next-intl';
+import {
+  type AgentTasksView,
+  attemptTaskOf,
+  requestedFixOf,
+  type SessionTaskView,
+  TEST_RUN_TASK_SUBJECTS,
+  TRAINING_TASK_SUBJECTS,
+} from '@overture-os/contracts';
 import type { PlanTodo } from '@/components/assistant-ui/elements/plan';
 import type { Resource } from '@/hooks/use-resource';
 
@@ -26,20 +34,55 @@ export function useChatTasksContext(): ChatTasks {
   return chatTasks;
 }
 
+/** The key of `subjects` whose text is `subject`; `undefined` — none. */
+function keyOf<K extends string>(
+  subjects: Record<K, string>,
+  subject: string,
+): K | undefined {
+  const isKey = (key: string): key is K => Object.hasOwn(subjects, key);
+  return Object.keys(subjects)
+    .filter(isKey)
+    .find((key) => subjects[key] === subject);
+}
+
 /**
- * A session's tasks as the plan element's rows: by number; the label is the
- * subject, or the in-progress text of a task in work when the agent gave one; the number does not show.
+ * A task's subject in the page's language: a task the platform wrote for the trainer of a test run or a training by the
+ * catalogue, any other as it is stored.
  */
-export function planTodosOf(tasks: readonly SessionTaskView[]): PlanTodo[] {
-  return [...tasks]
-    .sort((a, b) => a.id - b.id)
-    .map((task) => ({
-      id: String(task.id),
-      label:
-        task.status === 'in_progress' && task.progressLabel !== null
-          ? task.progressLabel
-          : task.subject,
-      status: task.status,
-      description: task.description,
-    }));
+export function useTaskSubject(): (subject: string) => string {
+  const tTestRun = useTranslations('chat.testRun.tasks');
+  const tTraining = useTranslations('chat.training.tasks');
+  return (subject) => {
+    const fix = requestedFixOf(subject);
+    if (fix !== null) return tTestRun('requestedFix', { fix });
+    const attempt = attemptTaskOf(subject);
+    if (attempt !== null)
+      return tTraining(attempt.kind, { attempt: attempt.attempt });
+    const testRunKey = keyOf(TEST_RUN_TASK_SUBJECTS, subject);
+    if (testRunKey !== undefined) return tTestRun(testRunKey);
+    const trainingKey = keyOf(TRAINING_TASK_SUBJECTS, subject);
+    return trainingKey === undefined ? subject : tTraining(trainingKey);
+  };
+}
+
+/**
+ * A session's tasks as the plan element's rows: by number; the label is the subject in the page's language, or the
+ * in-progress text of a task in work when the agent gave one; the number does not show.
+ */
+export function usePlanTodos(): (
+  tasks: readonly SessionTaskView[],
+) => PlanTodo[] {
+  const taskSubject = useTaskSubject();
+  return (tasks) =>
+    [...tasks]
+      .sort((a, b) => a.id - b.id)
+      .map((task) => ({
+        id: String(task.id),
+        label:
+          task.status === 'in_progress' && task.progressLabel !== null
+            ? task.progressLabel
+            : taskSubject(task.subject),
+        status: task.status,
+        description: task.description,
+      }));
 }

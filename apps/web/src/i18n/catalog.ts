@@ -36,8 +36,10 @@ import type { useTranslations } from 'next-intl';
 import type { Locale } from './pick-locale';
 
 /**
- * One entry per screen area; an area is a next-intl namespace. Each language has its folder in `./translations`, with one
- * file per area under the same name: `en/<area>.json` and `ru/<area>.json`. A new area is registered here.
+ * Every text of every language, for the server only: a browser module takes only types from here, since `LocaleRoot`
+ * sends the page the catalogue of its language. One entry per screen area; an area is a next-intl namespace. Each
+ * language has its folder in `./translations`, with one file per area under the same name: `en/<area>.json` and
+ * `ru/<area>.json`. A new area is registered here.
  */
 const en = {
   account: enAccount,
@@ -82,19 +84,6 @@ export type ModelsTranslator = ReturnType<
 export type ServersTranslator = ReturnType<
   typeof useTranslations<'admin.servers'>
 >;
-
-/** The key set every language shares; code reads it only to check that a key the server sent has a message. */
-export const CATALOGUE: Messages = en;
-
-/**
- * A code, reason or name from the server names a message only when the catalogue table holds it
- * (design-web.md, KD-6). `table` is a part of `CATALOGUE` or of the page's messages.
- */
-export const hasMessage = <T extends object>(
-  table: T,
-  key: string | null | undefined,
-): key is Extract<keyof T, string> =>
-  typeof key === 'string' && Object.hasOwn(table, key);
 
 const ru: Messages = {
   account: ruAccount,

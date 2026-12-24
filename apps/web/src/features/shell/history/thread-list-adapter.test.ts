@@ -20,6 +20,7 @@ function setup() {
       markNextPage: vi.fn(),
       rename: vi.fn(),
       remove: vi.fn(),
+      forget: vi.fn(),
       setArchived: vi.fn(),
     },
   });

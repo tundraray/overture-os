@@ -3,10 +3,9 @@ import {
   FIX_TASK,
   pinnedVersionIds,
   reportOf,
+  roundName,
   testRunPoolWrite,
   runTasks,
-  roundFailed,
-  roundJudged,
   trainingStatus,
 } from '@overture-os/agents';
 import {
@@ -33,7 +32,7 @@ import { isUuid } from '../common/is-uuid';
 import type { AuthUser } from '../identity/auth-user';
 import { LibraryService } from '../library/library.service';
 import { contentOf, sum, versionTexts, viewNumbers } from './run-numbers';
-import { requestedRound, runPhase } from './test-run-rules';
+import { fixSkipped, requestedRound, runPhase } from './test-run-rules';
 import { type TrainingActor, TrainingService } from './training.service';
 import { httpError } from '../common/api-error';
 
@@ -65,22 +64,28 @@ export class TestRunService {
   }
 
   /**
-   * `list_versions`: every version of the run in order with its models and servers, its round's results and cost, and
-   * whether it is active or may be made active — the panel's rounds read with the starter's rights now.
+   * `list_versions`: every version of the run in order with the name the user knows it by, its models and servers, its round's
+   * results and cost, and whether it is active or may be made active — the panel's rounds read with the starter's
+   * rights now. An active version made outside the run is told as such: no version of the run may replace it.
    */
   async versionsForStarter(ownerId: string, testRunId: string) {
     const { view, versions } = await this.viewOf(
       await this.training.actorOf(ownerId),
       testRunId,
     );
+    const activeIsOfRun = view.rounds.some(
+      (round) => round.version === view.activeVersion,
+    );
     return {
       activeVersion: view.activeVersion,
+      activeIsOfRun,
       versions: view.rounds.map((round, index) => {
         const content = contentOf(versions[index]!);
         return {
+          name: roundName(index + 1),
           version: round.version,
           active: round.version === view.activeVersion,
-          canActivate: round.canActivate,
+          canActivate: round.canActivate && activeIsOfRun,
           model: content.model,
           servers: content.servers,
           subagents: content.subagents.map(({ name, model, servers }) => ({
@@ -159,16 +164,12 @@ export class TestRunService {
         ),
       })),
     );
-    const fixClosed =
-      pool.find((task) => task.number === FIX_TASK)?.status === 'completed';
-    const fixSkipped =
-      !roundJudged(row.tests, 1) || proposed.length > 0
-        ? null
-        : !roundFailed(row.tests, 1)
-          ? 'not_needed'
-          : fixClosed
-            ? 'nothing_to_fix'
-            : null;
+    const skipped = fixSkipped({
+      tests: row.tests,
+      proposed: proposed.length,
+      fixClosed:
+        pool.find((task) => task.number === FIX_TASK)?.status === 'completed',
+    });
 
     const view: TestRunView = {
       id: row.id,
@@ -184,7 +185,7 @@ export class TestRunService {
         number,
         subject,
         status: poolStatus,
-        skipped: number === FIX_TASK && fixSkipped === 'not_needed',
+        skipped: number === FIX_TASK && skipped === 'not_needed',
       })),
       phase,
       plan: row.plan,
@@ -212,6 +213,7 @@ export class TestRunService {
         return {
           versionId: version.id,
           version: version.number,
+          fix: index,
           passed: results.filter((result) => result.verdict === 'passed')
             .length,
           total: tests.length,
@@ -225,18 +227,18 @@ export class TestRunService {
             reader,
           ),
           requested: index > 0 && requestedRound(pool, index + 1),
+          // Offered over a version made outside the run too: `activate` refuses then and says why.
           canActivate:
             index > 0 &&
             live &&
             phase !== 'working' &&
             agent.versionId !== version.id &&
-            versions.some((candidate) => candidate.id === agent.versionId) &&
             actor.trainOwn,
         };
       }),
-      fixSkipped,
+      fixSkipped: skipped,
       fixExplanation:
-        fixSkipped === 'nothing_to_fix' && taskStatus === 'completed'
+        skipped === 'nothing_to_fix' && taskStatus === 'completed'
           ? reportOf(trainer.result) || null
           : null,
       activatedAt: row.activatedAt?.toISOString() ?? null,

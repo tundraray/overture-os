@@ -6,7 +6,7 @@ import type { TrainingStatus } from '@overture-os/contracts';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { TestRunCardPartData } from '@/features/chat/feed/to-feed';
-import { useTaskSubject } from '@/features/training/training-parts';
+import { useTaskSubject } from '@/lib/shell/chat-tasks';
 
 /**
  * The test run in the feed (compact-card.md, «Проверка, обучение»; CT-06, MC-14): the trainer's work on the agent from

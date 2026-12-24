@@ -4,6 +4,11 @@ import type {
   TestRunTest,
 } from '@overture-os/contracts';
 
+/** The name the user knows round k (from 1) and its version by, whatever the version's number. */
+export function roundName(k: number): string {
+  return k === 1 ? 'first version' : `fix ${k - 1}`;
+}
+
 /** Every test has its verdict in round k (from 1); no tests — not judged. */
 export function roundJudged(tests: readonly TestRunTest[], k: number): boolean {
   return (

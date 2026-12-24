@@ -10,7 +10,7 @@ import type {
 } from '@overture-os/contracts';
 import { DelegationStatusGlyph } from '@/components/agent-status';
 import { PlanCompact } from '@/components/assistant-ui/elements/plan';
-import { planTodosOf } from '@/lib/shell/chat-tasks';
+import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellLink } from '@/components/shell-link';
 import { Button } from '@/components/ui/button';
@@ -117,6 +117,7 @@ export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
 export function SessionTaskList(props: SessionTaskListProps) {
   const { tasks } = props;
   const t = useTranslations('agents.tasks');
+  const planTodos = usePlanTodos();
 
   if (tasks.status === 'loading') return <TaskListSkeleton />;
   if (tasks.status === 'error' || tasks.data === undefined) {
@@ -149,10 +150,7 @@ export function SessionTaskList(props: SessionTaskListProps) {
   return (
     <div className="@container flex flex-col">
       {items.length > 0 && (
-        <PlanCompact
-          todos={planTodosOf(items)}
-          maxVisibleTodos={items.length}
-        />
+        <PlanCompact todos={planTodos(items)} maxVisibleTodos={items.length} />
       )}
       {props.layout === 'page' && delegations.length > 0 && (
         <DelegationSection

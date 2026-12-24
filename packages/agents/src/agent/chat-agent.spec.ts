@@ -24,9 +24,31 @@ describe('the end of a turn of the chat', () => {
     messages?: StepMessage[];
     child?: string;
     turnEnded?: boolean;
+    cutOff?: boolean;
+    goesOnFromCut?: boolean;
     kind: string;
   }>([
     { row: 'a text is the reply', text: 'Done.', kind: 'wait' },
+    // A cut-off answer once stood as the whole reply.
+    {
+      row: 'a cut-off text goes on, a child at work or not',
+      text: 'The first half of',
+      cutOff: true,
+      child: 'running',
+      kind: 'notice',
+    },
+    {
+      row: 'an empty cut-off answer fails',
+      text: '',
+      cutOff: true,
+      kind: 'empty_answer',
+    },
+    {
+      row: 'nothing to add to a cut-off answer ends the reply',
+      text: '',
+      goesOnFromCut: true,
+      kind: 'wait',
+    },
     { row: 'an empty answer fails', text: ' \n', kind: 'empty_answer' },
     {
       row: 'an empty answer waits while a child works',
@@ -56,37 +78,49 @@ describe('the end of a turn of the chat', () => {
       turnEnded: false,
       kind: 'empty_answer',
     },
-  ])('$row', async ({ text, messages = [], child, turnEnded = true, kind }) => {
-    const chat = Object.assign(Object.create(ChatAgent.prototype), {
-      tasks: {
-        listTree: async () =>
-          child === undefined
-            ? []
-            : [
-                {
-                  taskId: 'child',
-                  parentId: TASK_ID,
-                  type: 'agent',
-                  status: child,
-                } as Task,
-              ],
-      },
-      inbox: { listPending: async () => [] },
-    }) as ChatAgent;
-    const ctx = {
-      taskId: TASK_ID,
-      rootId: TASK_ID,
-      messages,
-    } as unknown as StepContext;
-
-    const { ending } = await chat.endOfTurn(ctx, {
+  ])(
+    '$row',
+    async ({
       text,
-      cutOff: false,
-      answerFields: [],
-      continues: false,
-      turnEnded,
-    });
+      messages = [],
+      child,
+      turnEnded = true,
+      cutOff = false,
+      goesOnFromCut = false,
+      kind,
+    }) => {
+      const chat = Object.assign(Object.create(ChatAgent.prototype), {
+        tasks: {
+          listTree: async () =>
+            child === undefined
+              ? []
+              : [
+                  {
+                    taskId: 'child',
+                    parentId: TASK_ID,
+                    type: 'agent',
+                    status: child,
+                  } as Task,
+                ],
+        },
+        inbox: { listPending: async () => [] },
+      }) as ChatAgent;
+      const ctx = {
+        taskId: TASK_ID,
+        rootId: TASK_ID,
+        messages,
+      } as unknown as StepContext;
 
-    expect(ending.kind).toBe(kind);
-  });
+      const { ending } = await chat.endOfTurn(ctx, {
+        text,
+        cutOff,
+        answerFields: [],
+        continues: false,
+        turnEnded,
+        goesOnFromCut,
+      });
+
+      expect(ending.kind).toBe(kind);
+    },
+  );
 });

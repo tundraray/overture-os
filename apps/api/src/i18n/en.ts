@@ -28,6 +28,12 @@ export const en = {
       'The task changes only through these calls.',
     ],
   },
+  /** The title and the first message of a training's conversation; the trainer answers in the message's language. */
+  training: {
+    title: (agent: string) => `Training "${agent}"`,
+    firstMessage: (agent: string, version: number, goal: string | null) =>
+      `Train the agent "${agent}": the base is its version ${version}.${goal === null ? '' : ` The user's goal: ${goal}`}\nFollow your task list.`,
+  },
   /** Push notifications; they repeat the web's texts, a change there changes these too. */
   push: {
     test: {

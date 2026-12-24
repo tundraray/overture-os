@@ -59,7 +59,7 @@ import { formatModel } from '@/lib/agent-format';
 
 /** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, UI text 13 px (model-picker.md, item 1). */
 const BUTTON =
-  'h-8 gap-1 rounded-md px-2 text-ui font-normal text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-active touch:h-10';
+  'h-8 min-w-0 shrink gap-1 rounded-md px-2 text-ui font-normal text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-active touch:h-10';
 
 /** The part of the menu a choice was made in: the menu itself or one of its submenus (model-picker.md, item 11). */
 type MenuPart = 'menu' | 'depth' | 'others';

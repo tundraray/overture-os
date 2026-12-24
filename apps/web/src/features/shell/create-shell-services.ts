@@ -192,6 +192,7 @@ function createThreadFeeds({
   panel,
 }: ThreadFeedsDeps): ThreadFeeds {
   const feeds = new Map<string, { store: FeedStore; release: () => void }>();
+  const agentFeeds = new Map<string, FeedStore>();
   const streams = [live, besideLive];
   const watches = (stream: LiveStore, remoteId: string): boolean =>
     stream.getState().target === `thread:${remoteId}`;
@@ -248,11 +249,18 @@ function createThreadFeeds({
       if (status.getState().history[remoteId] !== 'ready') void store.load();
       return store;
     },
+    showAgent: (agentId, store) => {
+      agentFeeds.set(agentId, store);
+      return () => void agentFeeds.delete(agentId);
+    },
     isAnswering: (target) => {
-      if (!target?.startsWith('thread:')) return false;
-      const feed = feeds.get(target.slice('thread:'.length));
+      if (target === null) return false;
+      const id = target.slice(target.indexOf(':') + 1);
+      const store = target.startsWith('thread:')
+        ? feeds.get(id)?.store
+        : agentFeeds.get(id);
       return (
-        feed !== undefined && statusOf(feed.store.getState().view) === 'working'
+        store !== undefined && statusOf(store.getState().view) === 'working'
       );
     },
     forget: (remoteId) => {

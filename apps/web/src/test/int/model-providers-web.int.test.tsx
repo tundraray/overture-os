@@ -1366,17 +1366,13 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
           model: null,
         }),
       ),
-      http.delete(
-        `${API}/api/threads/:id`,
-        () => new HttpResponse(null, { status: 204 }),
-      ),
     );
     const newChat = renderWithRuntime({ pathname: '/', liveSource: fresh });
     const composer = (): HTMLElement =>
       screen.getByRole('textbox', { name: 'Message' });
     await screen.findByText('How can I help?');
 
-    // Act (row B): type and send; the conversation is created, watched, the message refused, the empty conversation removed
+    // Act (row B): type and send; the conversation is created, watched, the message refused, the row removed without a DELETE
     const mark = api.requests.length;
     await user.type(composer(), TYPED);
     await user.keyboard('{Enter}');
@@ -1385,11 +1381,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     newChat.setPathname('/chat/t-1');
     await waitFor(() => expect(fresh.current()?.url).toBe(watchUrl));
     fresh.emit('ready', {});
-    await waitFor(() =>
-      expect(
-        api.requests.slice(mark).map((request) => request.method),
-      ).toContain('DELETE'),
-    );
+    await screen.findByText(NOT_CONFIGURED);
     newChat.setPathname('/');
 
     // Assert (row B, DC-5): MC-11 under the field as an alert that describes it; the typed text is still there; no reply error block
@@ -1398,6 +1390,9 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     await waitFor(() => expect(composer()).toHaveValue(TYPED));
     expect(composer()).toHaveAccessibleDescription(NOT_CONFIGURED);
     expect(replyErrors()).toEqual([]);
+    expect(
+      api.requests.slice(mark).map((request) => request.method),
+    ).not.toContain('DELETE');
     expect(
       api.requests
         .slice(mark)

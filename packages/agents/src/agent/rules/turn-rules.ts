@@ -13,9 +13,29 @@ type ClosedCall = CallState & {
   readonly result: NonNullable<CallState['result']>;
 };
 
+/** The entry is the chat's request to go on from the cut-off answer right before it. */
+export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>
+  entry?.kind === 'notice' && entry.content.goesOn === true;
+
+/**
+ * The model answers the chat's request to go on from a cut-off answer: since it, only events, platform messages and a
+ * compaction were written. Without a word to add the cut-off answer was whole.
+ */
+export function goesOnFromCut(entries: readonly HistoryEntry[]): boolean {
+  return asksToGoOn(
+    entries.findLast(
+      ({ kind }) =>
+        kind !== 'event' &&
+        kind !== 'platform_message' &&
+        kind !== 'compaction',
+    ),
+  );
+}
+
 /**
  * The closed calls of the agent's current turn, which the repeat rule counts and the source numbers go on from:
- * the calls requested after the last entry of the visible history that ends a turn.
+ * the calls requested after the last entry of the visible history that ends a turn. A cut-off answer the chat goes on
+ * from ends none: the user reads it and the rest as one answer.
  */
 export function closedCallsOfTurn(state: {
   readonly entries: readonly HistoryEntry[];
@@ -23,7 +43,10 @@ export function closedCallsOfTurn(state: {
 }): ClosedCall[] {
   const turnEnd =
     state.entries.findLast(
-      (entry) => entry.kind !== 'platform_message' && endsTurn(entry),
+      (entry, index) =>
+        entry.kind !== 'platform_message' &&
+        endsTurn(entry) &&
+        !asksToGoOn(state.entries[index + 1]),
     )?.seq ?? 0;
   return state.calls.filter(
     (call): call is ClosedCall =>
@@ -47,7 +70,7 @@ export interface EndOfTurnInput {
   readonly answerFields: readonly string[];
   /** The text of the model's answer without tool calls. */
   readonly text: string;
-  /** The provider ended the answer at the output length limit (`ModelAnswer.cutOff`, KD-3). */
+  /** The answer ended before its end (`ModelAnswer.cutOff`). */
   readonly cutOff: boolean;
 }
 
@@ -56,12 +79,14 @@ export type EndOfTurn =
   | { readonly kind: 'wait' }
   /**
    * The agent may not finish yet: the notice goes to history, the outcome is `continue`, and it is a turn.
-   * `missingReport` — the final subagent whose completed report is lacking, when that is its reason.
+   * `missingReport` — the final subagent whose completed report is lacking, when that is its reason; `goesOn` — the
+   * chat goes on from its cut-off answer.
    */
   | {
       readonly kind: 'notice';
       readonly text: string;
       readonly missingReport?: string;
+      readonly goesOn?: true;
     }
   /** The agent is done; `report` is its outcome for the parent, `document` — a deep agent's report document. */
   | {
@@ -74,12 +99,12 @@ export type EndOfTurn =
 
 /**
  * The outcome of an answer without tool calls (KD-2, end of turn, DC-3, DC-4, Invariant 4;
- * design-runtime.md KD-5), for every agent but the chat, which always waits (`ChatAgent`): an agent with unfinished children or an undelivered
+ * design-runtime.md KD-5), for every agent but the chat, which has its own rule (`ChatAgent`): an agent with unfinished children or an undelivered
  * child notice waits; with a final subagent, only the `completed` answer of its last
  * single `task` ends the deep agent and becomes its report (deep-agents/design-task.md KD-6); otherwise the
- * answer text is the report — unless the answer was cut off at the length limit (agent-harness KD-3, DC-1),
- * or misses or adds a field of the answer the `task` call named (KD-7): then a notice asks for it again. A blank text
- * is no answer to remind of anything: the turn fails.
+ * answer text is the report — unless the answer was cut off before its end, or misses or adds a field of the answer
+ * the `task` call named (KD-7): then a notice asks for it again. A blank text is no answer to remind of anything: the
+ * turn fails.
  */
 export function endOfTurn(input: EndOfTurnInput): EndOfTurn {
   if (input.unfinishedChildren > 0 || input.pendingChildNotices > 0)
@@ -111,20 +136,33 @@ type NoticeEnding = Extract<EndOfTurn, { kind: 'notice' }>;
 
 /**
  * The content of the `notice` history entry of a notice outcome: its text for the model and, for the feed line
- * (uxrd.md MC-15), the name of the final subagent whose report is lacking, when that is its reason; the key is
- * absent for every other notice.
+ * (uxrd.md MC-15), the name of the final subagent whose report is lacking, when that is its reason; the mark
+ * of a request to go on; each key is absent for every other notice.
  */
 export function noticeContent(ending: NoticeEnding): HistoryContent<'notice'> {
   const content: HistoryContent<'notice'> = { text: ending.text };
   if (ending.missingReport !== undefined)
     content.missingReport = ending.missingReport;
+  if (ending.goesOn !== undefined) content.goesOn = ending.goesOn;
   return content;
 }
 
-/** The notice after an answer cut off at the length limit (KD-1, KD-3). */
+/** The notice after a cut-off answer that would be a report. */
 const CUT_OFF_NOTICE =
-  'Your answer was cut off at the output length limit and is not accepted as your report. ' +
+  'Your answer was cut off before its end and is not accepted as your report. ' +
   'Write the report again, shorter, so that it fits in one answer.';
+
+/** What the chat does after its cut-off answer, whose text the user already reads: it asks the model for the rest. */
+export const GO_ON: Extract<EndOfTurn, { kind: 'notice' }> = {
+  kind: 'notice',
+  text:
+    'Your answer was cut off before its end. The user already sees what you wrote. ' +
+    'Go on until everything the user asked for is written, and do not stop after the unfinished piece; if it does not fit in one answer, you will be asked to go on again. ' +
+    'Begin with the unfinished sentence or list item, from its start and with the same number. ' +
+    'Inside a code block, open a code block again and begin with the unfinished line, written again in full, not with the start of the block. ' +
+    'Repeat nothing before that and do not mention the cut. If your answer was already whole, write nothing.',
+  goesOn: true,
+};
 
 function finishRefusal(
   finalSubagent: string,

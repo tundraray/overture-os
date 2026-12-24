@@ -96,7 +96,7 @@ export function toAgentView(
     waitsForSlot,
     ...marks
   }: Pick<AgentStatusInput, 'pendingInterrupt' | 'openQuestion'> & {
-    /** `TaskControl.waitsForSlot` of the task. */
+    /** Whether the task is among `TaskControl.waitingForSlot`. */
     readonly waitsForSlot: boolean;
   },
 ): AgentView {

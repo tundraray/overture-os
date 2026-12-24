@@ -7,7 +7,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { PlanCardData } from '@/features/chat/feed/to-feed';
-import { planTodosOf, useChatTasksContext } from '@/lib/shell/chat-tasks';
+import {
+  useChatTasksContext,
+  usePlanTodos,
+  useTaskSubject,
+} from '@/lib/shell/chat-tasks';
 
 /** compact-card.md, part 5: five tasks show, the rest fold under «N more». */
 const PLAN_CARD_VISIBLE_TASKS = 5;
@@ -20,6 +24,8 @@ const PLAN_CARD_VISIBLE_TASKS = 5;
 export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
   const t = useTranslations('chat.planCard');
   const tViews = useTranslations('shell.panel.views');
+  const planTodos = usePlanTodos();
+  const taskSubject = useTaskSubject();
   const { tasks } = useChatTasksContext();
   // A test run's or a training's own conversation has no tab «Plan» (KD-6): its card opens nothing.
   const runRoot = useFeedSelector(
@@ -55,13 +61,13 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
         : t('progressNow', {
             done,
             total: list.length,
-            subject: current.subject,
+            subject: taskSubject(current.subject),
           });
   return (
     <CompactCard Icon={ListTodo} name={name} line={line} onOpen={open}>
       {list.length > 0 && (
         <PlanCompact
-          todos={planTodosOf(list)}
+          todos={planTodos(list)}
           maxVisibleTodos={PLAN_CARD_VISIBLE_TASKS}
           className="ms-5"
         />

@@ -8,13 +8,11 @@ import {
   type SkillContent,
   type TrainingView,
   type VersionSkill,
-  requestedFixOf,
-  TEST_RUN_TASK_SUBJECTS,
-  type TestRunTaskKey,
 } from '@overture-os/contracts';
 import { TaskStatusGlyph } from '@/components/agent-status';
 import { DisclosureButton } from '@/components/script-toggle';
 import { StateBadge } from '@/components/state-badge';
+import { useTaskSubject } from '@/lib/shell/chat-tasks';
 import { formatRecordModel } from '@/lib/agent-format';
 import { SkillContentView } from '@/features/library/definition-view';
 import { AgentScriptChange } from '@/features/library/agent-script-change';
@@ -38,22 +36,6 @@ export function useQuality(): (value: number | null) => string {
   const t = useTranslations('library.attempt');
   return (value) =>
     value === null ? t('undefined') : format.number(value, 'quality');
-}
-
-const isTestRunTask = (key: string): key is TestRunTaskKey =>
-  Object.hasOwn(TEST_RUN_TASK_SUBJECTS, key);
-
-/** The subject of a trainer's task in the page's language: a test run's by the catalogue, any other as it is stored. */
-export function useTaskSubject(): (subject: string) => string {
-  const t = useTranslations('chat.testRun.tasks');
-  return (subject) => {
-    const fix = requestedFixOf(subject);
-    if (fix !== null) return t('requestedFix', { fix });
-    const key = Object.keys(TEST_RUN_TASK_SUBJECTS)
-      .filter(isTestRunTask)
-      .find((one) => TEST_RUN_TASK_SUBJECTS[one] === subject);
-    return key === undefined ? subject : t(key);
-  };
 }
 
 /**

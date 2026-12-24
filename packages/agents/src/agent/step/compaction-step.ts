@@ -146,7 +146,7 @@ function failureEvent(
  * then the delivered messages (KD-1), clears `last_input_tokens`, the overflow mark and the start of the requests, which
  * the next model step builds anew, and returns `continue`. The
  * call is not a turn (DC-1). Earlier entries stay: the model sees the summary, the tail and what follows, the user reads
- * the whole history. A call the model declined, an empty summary or one without a heading in its place compacts nothing (context-compaction
+ * the whole history. A call the model declined, an empty or cut-off summary or one without a heading in its place compacts nothing (context-compaction
  * KD-7, Flow 2): the prelude, the `compaction_failed` event and the delivered messages are written, `last_input_tokens` stays and the mark is cleared; the third failure in a row and any
  * failure of a forced compaction (the mark set) also end the agent with `compaction_failed`.
  * A first overflow of this call sets the mark and the next step compacts by a separate request; with the mark it fails.
@@ -350,7 +350,7 @@ export async function runCompactionStep(
     });
   }
 
-  const checked = summaryCheck(result.text);
+  const checked = summaryCheck(result);
   if (checked.kind === 'failed' && manual) {
     return manualFailure({
       agent,
@@ -441,7 +441,7 @@ function failedCompaction(input: {
   readonly session: Session;
   readonly startedAt: number;
   readonly reason: CompactionFailureReason;
-  /** The headings not found in their place; empty for an empty summary and a declined call. */
+  /** The headings not found in their place; empty for an empty summary, a cut-off one and a declined call. */
   readonly missingSections: readonly string[];
   readonly writePrelude: () => Promise<readonly NewHistoryEntry[]>;
   readonly delivered: readonly NewHistoryEntry[];

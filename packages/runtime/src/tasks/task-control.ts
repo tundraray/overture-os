@@ -261,21 +261,36 @@ export class TaskControl {
 
   /** Every task of the owner's tree in creation order; `[]` for another owner's or no tree. */
   async listTree(rootId: string, ownerId: string): Promise<Task[]> {
-    const rows = await this.deps.taskRows.listTree(rootId, ownerId);
+    return this.listTrees([rootId], ownerId);
+  }
+
+  /** Every task of the owner's given trees, read at once, in creation order; none of another owner's or no tree. */
+  async listTrees(
+    rootIds: readonly string[],
+    ownerId: string,
+  ): Promise<Task[]> {
+    const rows = await this.deps.taskRows.listTrees(rootIds, ownerId);
     return rows.map(toTask);
   }
 
   /**
-   * Whether the agent waits in the queue because its owner's running agents fill the limit (turn-context KD-7): the
-   * rule the claim skips by, derived when read. Reads only for a queued task with an owner.
+   * The ids of those of the owner's tasks that wait in the queue because his running agents fill the limit:
+   * the rule the claim skips by, derived when read. Reads only when one of them is queued.
    */
-  async waitsForSlot(task: Pick<Task, 'status' | 'ownerId'>): Promise<boolean> {
-    if (task.status !== queued || task.ownerId === null) return false;
+  async waitingForSlot(
+    ownerId: string,
+    tasks: readonly Task[],
+  ): Promise<Set<string>> {
+    if (!tasks.some((task) => task.status === queued)) return new Set();
     const [ownerRunning, perOwner] = await Promise.all([
-      this.deps.taskRows.countRunningOfOwner(task.ownerId),
+      this.deps.taskRows.countRunningOfOwner(ownerId),
       readRunningLimit(this.deps.settingsRows),
     ]);
-    return waitsForSlot(task, ownerRunning, perOwner);
+    return new Set(
+      tasks
+        .filter((task) => waitsForSlot(task, ownerRunning, perOwner))
+        .map((task) => task.taskId),
+    );
   }
 
   /**

@@ -305,6 +305,11 @@ const notice: HistoryEntry = {
   createdAt: fixtureTime(2),
   content: { text: 'Note for the model' },
 };
+const goOnNotice = (seq: number): HistoryEntry => ({
+  ...notice,
+  seq,
+  content: { text: 'Go on', goesOn: true },
+});
 /** A refusal for want of the final subagent's completed report: the line names it from `missingReport`. */
 const reportNotice: HistoryEntry = {
   seq: 6,
@@ -682,6 +687,39 @@ describe('the feed build', () => {
         entries: [task, notice, compaction, answer(4)],
       }),
       feed: ['seq-1', 'turn-1 text'],
+    },
+    {
+      name: 'the parts of a cut-off answer stay in the final answer whatever calls they came with, a later step does not',
+      view: conversationView({
+        entries: [
+          task,
+          answer(2),
+          goOnNotice(3),
+          answer(4),
+          goOnNotice(5),
+          answer(6, [['c1', 'create_ticket']]),
+          result(7, 'c1', 'create_ticket', 'success'),
+          answer(8, [['c2', 'create_ticket']]),
+          result(9, 'c2', 'create_ticket', 'success'),
+          answer(10),
+        ],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 tool:create_ticket#c1 text~ tool:create_ticket#c2 text text text text',
+      ],
+    },
+    {
+      name: 'the rest of a cut-off answer being written stays in the final answer while its call is written',
+      view: conversationView({
+        chat: workingChat(),
+        entries: [task, answer(2), goOnNotice(3)],
+      }),
+      draft: {
+        ...answerDraft('Rest'),
+        calls: callDraft(['c1', 'create_ticket', '{}']).calls,
+      },
+      feed: ['seq-1', 'turn-1(running) tool:create_ticket#c1 text text'],
     },
     {
       // uxrd.md MC-15, deep-agents AC-05.1: the refusal for a lacking final report names the subagent from the entry.

@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  AgentsError,
   agentTask,
   asAgent,
   McpApps,
@@ -130,11 +129,16 @@ export class AgentControlService {
     const position =
       cursor === undefined ? undefined : decodeThreadCursor(cursor);
     const roots = (await this.conversations.roots(ownerId)).map(toRootSession);
-    const perConversation = await Promise.all(
-      roots.map(async (root) => this.topAgentsOf(root, ownerId)),
+    const trees = await this.views.listTrees(
+      roots.map(({ rootId }) => rootId),
+      ownerId,
     );
     const page = selectThreadPage({
-      sorted: sortThreadsForList(perConversation.flat()),
+      sorted: sortThreadsForList(
+        roots.flatMap((root) =>
+          topAgentsOf(root, trees.get(root.rootId) ?? []),
+        ),
+      ),
       ...(position === undefined ? {} : { cursor: position }),
       size: this.pageSize,
     });
@@ -424,20 +428,19 @@ export class AgentControlService {
     if (view.parentId === null) throw agentNotFound();
     return view;
   }
+}
 
-  /** The top agents of one conversation with their subtrees; none when its tree was deleted meanwhile. */
-  private async topAgentsOf(
-    root: RootSession,
-    ownerId: string,
-  ): Promise<ListedAgent[]> {
-    const views = await unlessDeleted(this.views.list(root.rootId, ownerId));
-    const threadTitle = toThreadSummary(root).title;
-    return toAgentTree(views, root.rootId).map((node) => ({
-      updatedAt: new Date(node.createdAt),
-      id: node.agentId,
-      node: { ...node, threadId: root.rootId, threadTitle },
-    }));
-  }
+/** The top agents of one conversation with their subtrees, from the agents of its tree. */
+function topAgentsOf(
+  root: RootSession,
+  views: readonly AgentsAgentView[],
+): ListedAgent[] {
+  const threadTitle = toThreadSummary(root).title;
+  return toAgentTree(views, root.rootId).map((node) => ({
+    updatedAt: new Date(node.createdAt),
+    id: node.agentId,
+    node: { ...node, threadId: root.rootId, threadTitle },
+  }));
 }
 
 /** The HTTP answer of a widget's resource read: its widget, 409 `MCP_APP_REFUSED`, 400 or 502, each with its reason. */
@@ -453,19 +456,5 @@ function mcpAppResourceResult(
       throw httpError('VALIDATION_FAILED');
     case 'failed':
       throw httpError('MCP_APP_FAILED', answer.reason);
-  }
-}
-
-/**
- * A tree read of a conversation that was deleted between listing the conversations and reading its
- * tree (Flow 6): the conversation is gone, so it contributes nothing to the owner's lists.
- */
-async function unlessDeleted<T>(read: Promise<T[]>): Promise<T[]> {
-  try {
-    return await read;
-  } catch (error) {
-    if (error instanceof AgentsError && error.code === 'AGENT_NOT_FOUND')
-      return [];
-    throw error;
   }
 }

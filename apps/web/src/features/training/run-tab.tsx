@@ -381,6 +381,8 @@ function TestRunTab({
   );
 }
 
+type TestRunRound = TestRunView['rounds'][number];
+
 /** A round counts in "Tests passed…" once every test has its verdict in it, or once the run ended. */
 const judgedRounds = (view: TestRunView): TestRunView['rounds'] =>
   view.rounds.filter(
@@ -402,8 +404,8 @@ function TestRunSummary({
   const tErrors = useTranslations('errors');
   const format = useFormatter();
   const feed = useConversationFeed();
-  // The version "Make active" was pressed for; it stays while the dialog closes.
-  const [version, setVersion] = useState(2);
+  // The fix "Make active" was pressed for; it stays while the dialog closes.
+  const [chosen, setChosen] = useState<TestRunRound | null>(null);
   const [activating, setActivating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { agent } = view;
@@ -419,22 +421,22 @@ function TestRunSummary({
     ? []
     : view.rounds.filter(
         (round) =>
-          round.version > 1 &&
+          round.fix > 0 &&
           (round.canActivate ||
             (view.activatedAt !== null &&
               round.version === view.activeVersion)),
       );
 
-  async function activate(chosen: number): Promise<void> {
+  async function activate({ version, fix }: TestRunRound): Promise<void> {
     try {
-      await libraryApi.activateTestRun(view.id, chosen);
+      await libraryApi.activateTestRun(view.id, version);
       focusAfterReload('[data-run-tab]');
-      toast.success(t('activated', { fix: chosen - 1 }));
+      toast.success(t('activated', { fix }));
     } catch (cause) {
       logger.info('library: test run activation refused', {
         outcome: 'refused',
         testRunId: view.id,
-        version: chosen,
+        version,
         failure: describeApiError(cause),
       });
       throw cause;
@@ -456,7 +458,7 @@ function TestRunSummary({
             rounds: judged
               .map((round) =>
                 t('roundPassed', {
-                  fix: round.version - 1,
+                  fix: round.fix,
                   passed: round.passed,
                   total: round.total,
                 }),
@@ -483,14 +485,14 @@ function TestRunSummary({
           className="flex flex-wrap items-center gap-x-3 gap-y-1"
         >
           <span className="text-foreground text-ui">
-            {t('round', { fix: round.version - 1 })}
+            {t('round', { fix: round.fix })}
           </span>
           {round.canActivate ? (
             <Button
               size="sm"
-              aria-label={t('activateName', { fix: round.version - 1 })}
+              aria-label={t('activateName', { fix: round.fix })}
               onClick={() => {
-                setVersion(round.version);
+                setChosen(round);
                 setActivating(true);
               }}
             >
@@ -517,17 +519,19 @@ function TestRunSummary({
           {t('delete')}
         </Button>
       )}
-      <ConfirmDialog
-        open={activating}
-        onOpenChange={setActivating}
-        title={t('activateTitle', { fix: version - 1 })}
-        body={t('activateBody')}
-        confirmLabel={tTraining('activate')}
-        onConfirm={() => activate(version)}
-        refusalText={(cause) =>
-          describeLibraryError(tErrors, cause, { where: 'activate' }).text
-        }
-      />
+      {chosen !== null && (
+        <ConfirmDialog
+          open={activating}
+          onOpenChange={setActivating}
+          title={t('activateTitle', { fix: chosen.fix })}
+          body={t('activateBody')}
+          confirmLabel={tTraining('activate')}
+          onConfirm={() => activate(chosen)}
+          refusalText={(cause) =>
+            describeLibraryError(tErrors, cause, { where: 'activate' }).text
+          }
+        />
+      )}
       {live != null && (
         <DeleteRecordDialog
           record={live}

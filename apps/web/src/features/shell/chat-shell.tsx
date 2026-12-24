@@ -32,6 +32,8 @@ import {
   setAdminRequiredHandler,
   setUnauthorizedHandler,
 } from '@/lib/api/api-request';
+import { logger } from '@/lib/logger';
+import { watchOtherUser } from '@/features/auth/other-user-watch';
 import { redirectToLogin } from '@/features/auth/session-redirect';
 import {
   FeedProvider,
@@ -129,6 +131,7 @@ export function ChatShell({
         location={location}
       >
         <AdminRightWatch />
+        <OtherUserWatch />
         <ShellLocaleSync />
         <ShellThemeSync />
         <ShellTimeZoneSync />
@@ -448,6 +451,23 @@ function AdminRightWatch() {
     setAdminRequiredHandler(() => currentUser.revokeAdmin());
     return () => setAdminRequiredHandler(null);
   }, [currentUser]);
+  return null;
+}
+
+/** A tab left open by a user leaves for /login, as on a 401, once another user has signed in to this browser. */
+function OtherUserWatch() {
+  const { currentUser } = useShellServices();
+  useEffect(
+    () =>
+      watchOtherUser({
+        currentUser,
+        onOtherUser: () => {
+          logger.info('session: another user signed in to this browser');
+          redirectToLogin(undefined);
+        },
+      }),
+    [currentUser],
+  );
   return null;
 }
 

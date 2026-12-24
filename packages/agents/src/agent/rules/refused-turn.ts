@@ -4,6 +4,7 @@ import {
 } from '@overture-os/contracts';
 
 import type { HistoryEntry } from '../../session/history-entries';
+import { asksToGoOn } from './turn-rules';
 
 const { interrupted, stopped, stopped_with_parent } = HistoryEventSchema.enum;
 
@@ -15,12 +16,16 @@ const isRefusal = (entry: HistoryEntry): boolean =>
   entry.kind === 'event' &&
   entry.content.reason === AgentFailureReasonSchema.enum.model_refused;
 
-/** The mark after an answer that an interrupt or a stop cut off: such an answer does not end its turn. */
+/**
+ * The entry after an answer that did not reach its end: an interrupt, a stop or the request to go on from it. Such an
+ * answer does not end its turn.
+ */
 const isCutOff = (entry: HistoryEntry | undefined): boolean =>
-  entry?.kind === 'event' &&
-  (entry.content.event === interrupted ||
-    entry.content.event === stopped ||
-    entry.content.event === stopped_with_parent);
+  asksToGoOn(entry) ||
+  (entry?.kind === 'event' &&
+    (entry.content.event === interrupted ||
+      entry.content.event === stopped ||
+      entry.content.event === stopped_with_parent));
 
 /**
  * An entry of a refused turn as the model reads it later: a message keeps its place and loses what it said. An answer

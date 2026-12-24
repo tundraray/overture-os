@@ -102,6 +102,15 @@ describe('summaryCheck', () => {
       { kind: 'failed', reason: 'empty_summary', missingSections: [] },
     ],
   ])('%s', (_case, text, expected) => {
-    expect(summaryCheck(text)).toEqual(expected);
+    expect(summaryCheck({ text, cutOff: false })).toEqual(expected);
+  });
+
+  // Catches: a summary cut inside its last section replaces the history and loses the rest of it.
+  it('refuses a cut-off text even with every heading in place', () => {
+    expect(summaryCheck({ text: EXACT, cutOff: true })).toEqual({
+      kind: 'failed',
+      reason: 'call_failed',
+      missingSections: [],
+    });
   });
 });

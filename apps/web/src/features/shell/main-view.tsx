@@ -1,17 +1,11 @@
 'use client';
 
 import { useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useAuiState } from '@assistant-ui/react';
-import { AccountScreen } from '@/features/account/account-screen';
-import { AdminGate } from '@/features/admin/admin-gate';
-import { NotificationCentreScreen } from '@/features/notification-centre/notification-centre-screen';
-import { AppPage } from '@/features/apps/app-page';
-import { AppsScreen } from '@/features/apps/apps-screen';
-import { ArchiveScreen } from '@/features/archive/archive-screen';
 import { ArchivedStrip } from '@/features/archive/archived-strip';
 import { AgentScreen } from '@/features/agents/agent-screen';
-import { AgentsScreen } from '@/features/agents/agents-screen';
 import { Thread } from '@/features/chat/thread/thread.aui';
 import { type ThreadComponents } from '@/features/chat/thread/thread-context';
 import {
@@ -21,13 +15,6 @@ import {
 } from '@/features/chat/thread/message-edit';
 import { MessageLinkButton } from '@/features/chat/thread/message-link-button';
 import { MessageStar } from '@/features/chat/thread/message-star';
-import { MemoryPage } from '@/features/library/memory/memory-page';
-import { LibraryScreen } from '@/features/library/library-screen';
-import { NewRecordPage, RecordPage } from '@/features/library/record-page';
-import { ScheduleScreen } from '@/features/schedules/schedule-screen';
-import { SchedulesScreen } from '@/features/schedules/schedules-screen';
-import { TaskScreen } from '@/features/tracker/task-screen';
-import { TasksScreen } from '@/features/tracker/tasks-screen';
 import { FeedProvider } from '@/features/chat/feed/feed-context';
 import { focusShellTarget } from '@/lib/focus';
 import { NEW_THREAD_TARGET } from '@/lib/shell/composer-seed';
@@ -45,6 +32,157 @@ import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellWelcome } from '@/features/chat/thread/shell-welcome';
 import { DeletedNotice, ThreadNotice } from '@/components/thread-notice';
+import { orOnFailure, ScreenLoadError } from '@/components/lazy-screen';
+import { PageContainer } from '@/components/page-container';
+import { TabLoading } from '@/components/tab-state';
+
+const WidePageLoading = () => (
+  <PageContainer variant="wide">
+    <TabLoading />
+  </PageContainer>
+);
+const NarrowPageLoading = () => (
+  <PageContainer variant="narrow">
+    <TabLoading />
+  </PageContainer>
+);
+
+const PageLoadError = () => (
+  <PageContainer variant="wide">
+    <ScreenLoadError />
+  </PageContainer>
+);
+
+/*
+ * Every section screen is its own chunk, loaded on the first visit, so a conversation opens without their code. The
+ * loading state stands in the column of the screen it waits for; a failed load shows its error there too.
+ */
+const AccountScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/account/account-screen').then((m) => m.AccountScreen),
+      PageLoadError,
+    ),
+  { loading: NarrowPageLoading },
+);
+const AdminGate = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/admin/admin-gate').then((m) => m.AdminGate),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const NotificationCentreScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/notification-centre/notification-centre-screen').then(
+        (m) => m.NotificationCentreScreen,
+      ),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const AppPage = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/apps/app-page').then((m) => m.AppPage),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const AppsScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/apps/apps-screen').then((m) => m.AppsScreen),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const ArchiveScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/archive/archive-screen').then((m) => m.ArchiveScreen),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const AgentsScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/agents/agents-screen').then((m) => m.AgentsScreen),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const MemoryPage = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/library/memory/memory-page').then((m) => m.MemoryPage),
+      PageLoadError,
+    ),
+  { loading: NarrowPageLoading },
+);
+const LibraryScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/library/library-screen').then((m) => m.LibraryScreen),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const ScheduleScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/schedules/schedule-screen').then(
+        (m) => m.ScheduleScreen,
+      ),
+      PageLoadError,
+    ),
+  { loading: NarrowPageLoading },
+);
+const SchedulesScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/schedules/schedules-screen').then(
+        (m) => m.SchedulesScreen,
+      ),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const TaskScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/tracker/task-screen').then((m) => m.TaskScreen),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const TasksScreen = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/tracker/tasks-screen').then((m) => m.TasksScreen),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const RecordPage = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/library/record-page').then((m) => m.RecordPage),
+      PageLoadError,
+    ),
+  { loading: NarrowPageLoading },
+);
+const NewRecordPage = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/library/record-page').then((m) => m.NewRecordPage),
+      PageLoadError,
+    ),
+  { loading: NarrowPageLoading },
+);
 
 /** The star (composer-context PH-02) and "Branch from here" after "Copy" of the user's own message. */
 const UserTrailingActions = () => (

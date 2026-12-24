@@ -57,7 +57,7 @@ import {
   formatListTime,
   formatRunMinutes,
 } from '@/i18n/formats';
-import { planTodosOf } from '@/lib/shell/chat-tasks';
+import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { agentPath, threadPath } from '@/lib/shell-route';
@@ -417,6 +417,7 @@ function PlanWidget({
 }) {
   const t = useTranslations('shell.panel.overview');
   const tViews = useTranslations('shell.panel.views');
+  const planTodos = usePlanTodos();
   return (
     <OverviewWidget
       Icon={PANEL_TAB_ICON.tasks}
@@ -432,7 +433,7 @@ function PlanWidget({
     >
       {(tasks) => (
         <PlanCompact
-          todos={planTodosOf(tasks)}
+          todos={planTodos(tasks)}
           maxVisibleTodos={PREVIEW_ITEMS}
           className="-mx-1"
         />

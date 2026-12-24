@@ -123,6 +123,22 @@ describe('what the model declined to answer is not sent again', () => {
       [LEFT_OUT_TEXT, 'partial', LEFT_OUT_TEXT],
     ],
     [
+      'a message whose answer the model was asked to go on from goes too',
+      [
+        said(1, 'declined halfway'),
+        answer(2, 'partial'),
+        {
+          seq: 3,
+          kind: 'notice',
+          createdAt,
+          content: { text: 'go on', goesOn: true },
+        },
+        failed(4, 'model_refused'),
+        said(5, 'next'),
+      ],
+      [LEFT_OUT_TEXT, 'partial', 'notice', 'next'],
+    ],
+    [
       'any other failure leaves the messages',
       [said(1, 'kept'), failed(2, 'model_error'), said(3, 'next')],
       ['kept', 'next'],

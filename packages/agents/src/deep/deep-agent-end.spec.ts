@@ -43,6 +43,7 @@ describe('an empty answer of a deep agent', () => {
         answerFields: [],
         continues: false,
         turnEnded: false,
+        goesOnFromCut: false,
       },
     );
 

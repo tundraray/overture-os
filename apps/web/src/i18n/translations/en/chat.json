@@ -99,6 +99,14 @@
   },
   "sendFailed": "Couldn't send the message. Try again.",
   "training": {
+    "tasks": {
+      "choose": "Choose past tasks",
+      "replayBase": "Replay the base",
+      "review": "Review past runs",
+      "summary": "Sum up the round",
+      "propose": "Attempt {attempt}: propose a version",
+      "replay": "Attempt {attempt}: replay and assess"
+    },
     "readOnly": "Past-task replay — read-only.",
     "testRunReadOnly": "A test run — read-only.",
     "placeholder": "Ask the trainer about the training or ask it to retrain the agent…",

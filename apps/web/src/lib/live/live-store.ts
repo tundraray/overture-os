@@ -145,7 +145,7 @@ function subscribe<T>(listeners: Set<T>, listener: T): () => void {
  * A tab hidden for a few seconds closes its source, because a browser opens at most six HTTP/1.1 connections to a host, and opens it
  * again when it becomes visible: the server's `ready` then makes every screen part reread itself. Two hidden tabs
  * keep it: the one that leads the `relay`, whose frames the other hidden tabs hear, and the one whose watched
- * conversation is answering, because the parts of an answer are not sent again.
+ * agent is answering, because the parts of an answer are not sent again.
  */
 export function createLiveStore({
   openEventSource = defaultOpenEventSource,
@@ -159,7 +159,7 @@ export function createLiveStore({
   logger: LiveLogger;
   /** Shares the main stream with the user's hidden tabs; the stream of a conversation beside has none. */
   relay?: TabRelay;
-  /** Whether the watched conversation is answering now. */
+  /** Whether the watched agent — a conversation's or a page's — is answering now. */
   isAnswering?: (target: LiveTarget | null) => boolean;
 }): LiveStore {
   const state = createStore<LiveState>()(() => ({

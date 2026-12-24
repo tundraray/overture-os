@@ -27,6 +27,11 @@ export const ru: ApiTexts = {
       'Задача меняется только этими вызовами.',
     ],
   },
+  training: {
+    title: (agent) => `Обучение «${agent}»`,
+    firstMessage: (agent, version, goal) =>
+      `Обучи агента «${agent}»: база — его версия ${version}.${goal === null ? '' : ` Цель пользователя: ${goal}`}\nСледуй своему списку задач.`,
+  },
   push: {
     test: {
       title: 'Overture OS',

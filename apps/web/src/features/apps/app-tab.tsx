@@ -1,11 +1,13 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
+import { orOnFailure, ScreenLoadError } from '@/components/lazy-screen';
 import { ShellLink } from '@/components/shell-link';
-import { TabState } from '@/components/tab-state';
+import { TabLoading, TabState } from '@/components/tab-state';
 import { buttonVariants } from '@/components/ui/button';
 import {
   Tooltip,
@@ -23,7 +25,16 @@ import {
 import { cn } from '@/lib/utils';
 import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';
-import { AppView } from './app-view';
+
+/** The app renderer is its own chunk, loaded with the first app a page shows. */
+const AppView = dynamic(
+  () =>
+    orOnFailure(
+      import('./app-view').then((m) => m.AppView),
+      ScreenLoadError,
+    ),
+  { loading: () => <TabLoading /> },
+);
 
 /**
  * The app's tab of the conversation's panel: the app in its current version under the tab row, with the

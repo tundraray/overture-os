@@ -39,13 +39,15 @@ import {
 } from '../operations/operation-support';
 
 /**
- * What the start of a training takes: who starts it, the agent, its active version, the user's goal and, from the
- * settings, the cap and the number of past tasks of a round.
+ * What the start of a training takes: who starts it, the agent, its active version, the title and the first message of
+ * its conversation in the user's language, his goal and, from the settings, the cap and the number of past tasks of a
+ * round.
  */
 export interface TrainingStartRequest {
   readonly ownerId: string;
   readonly agentId: string;
-  readonly agentName: string;
+  readonly title: string;
+  readonly firstMessage: string;
   readonly baseVersion: { readonly id: string; readonly number: number };
   readonly goal: string | null;
   readonly capUsd: number;
@@ -123,7 +125,8 @@ export class TrainingOperations {
   private async trainingStart({
     ownerId,
     agentId,
-    agentName,
+    title,
+    firstMessage,
     baseVersion,
     goal,
     capUsd,
@@ -157,12 +160,11 @@ export class TrainingOperations {
       return { kind: 'refused', reason: resolution.reason };
     }
 
-    const title = `Training "${agentName}"`;
     const created = await createAgent(this.creation, {
       task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },
       start: {
         run: resolution.run,
-        prompt: `Train the agent "${agentName}": the base is its version ${baseVersion.number}.${goal === null ? '' : ` The user's goal: ${goal}`}\nFollow your task list.`,
+        prompt: firstMessage,
         description: title,
         // The trainer reasons at the model's lowest level; its agents inherit it (model-catalogue runtime KD-3).
         reasoning: 'off',

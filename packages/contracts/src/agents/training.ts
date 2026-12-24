@@ -6,6 +6,7 @@ import {
   SkillContentSchema,
   StartableKindSchema,
 } from './library';
+import { LanguageSchema } from '../access/identity';
 import { SessionTaskStatusSchema, TaskStatusSchema } from './runtime';
 import { ApiErrorSchema } from '../conversations/threads';
 
@@ -307,8 +308,12 @@ export type TrainingRound = z.infer<typeof TrainingRoundSchema>;
 /** The most characters of a training's goal: the start's and each new round's. */
 export const TRAINING_GOAL_MAX = 2000;
 
-/** Body of POST /api/library/:id/training: the user's goal of the training, if any. */
+/**
+ * Body of POST /api/library/:id/training: the language of the page, which the conversation's title and first message are
+ * written in, and the user's goal of the training, if any.
+ */
 export const StartTrainingBodySchema = z.object({
+  language: LanguageSchema,
   goal: z.string().trim().min(1).max(TRAINING_GOAL_MAX).optional(),
 });
 export type StartTrainingBody = z.infer<typeof StartTrainingBodySchema>;
@@ -639,6 +644,44 @@ export function requestedFixOf(subject: string): number | null {
   return fix === undefined ? null : Number(fix);
 }
 
+/** The subjects of a training's tasks its round starts with and ends by: the server writes them, the web translates them. */
+export const TRAINING_TASK_SUBJECTS = {
+  choose: 'Choose past tasks',
+  replayBase: 'Replay the base',
+  review: 'Review past runs',
+  summary: 'Sum up the round',
+} as const;
+export type TrainingTaskKey = keyof typeof TRAINING_TASK_SUBJECTS;
+
+/** The ends of the subjects of an attempt's two tasks: the model's proposal, the platform's replay and assessment. */
+const ATTEMPT_TASK_SUBJECTS = {
+  propose: 'propose a version',
+  replay: 'replay and assess',
+} as const;
+export type AttemptTaskKind = keyof typeof ATTEMPT_TASK_SUBJECTS;
+
+/** The subject of the task `kind` attempt `attempt` adds to a training's pool. */
+export function attemptTaskSubject(
+  attempt: number,
+  kind: AttemptTaskKind,
+): string {
+  return `Attempt ${attempt}: ${ATTEMPT_TASK_SUBJECTS[kind]}`;
+}
+
+const ATTEMPT_TASK_SUBJECT = /^Attempt (\d+): (.+)$/;
+
+/** The attempt and the kind of the task an attempt's subject names; `null` for any other subject. */
+export function attemptTaskOf(
+  subject: string,
+): { readonly attempt: number; readonly kind: AttemptTaskKind } | null {
+  const [, attempt, end] = ATTEMPT_TASK_SUBJECT.exec(subject) ?? [];
+  if (end === ATTEMPT_TASK_SUBJECTS.propose)
+    return { attempt: Number(attempt), kind: 'propose' };
+  if (end === ATTEMPT_TASK_SUBJECTS.replay)
+    return { attempt: Number(attempt), kind: 'replay' };
+  return null;
+}
+
 /** Where a test run is (design-trainer-dialog.md): `ended` — it finished without a result or an agent taken. */
 export const TestRunPhaseSchema = z.enum([
   'dialog',
@@ -707,6 +750,8 @@ export const TestRunViewSchema = z.object({
     ReplayNumbersSchema.extend({
       versionId: IdSchema,
       version: z.number().int().positive(),
+      /** The number the round goes by to the user: 0 — the first version, n — fix n of the run, whatever its `version`. */
+      fix: z.number().int().nonnegative(),
       passed: z.number().int().nonnegative(),
       total: z.number().int().nonnegative(),
       /** Why the trainer proposed the version; `null` in round 1. */
@@ -717,7 +762,10 @@ export const TestRunViewSchema = z.object({
       requested: z.boolean(),
     }),
   ),
-  /** What became of the automatic fix: not needed, nothing to fix, or `null` — done, pending or never reached. */
+  /**
+   * What became of the automatic fix: not needed, also after a round the user asked for, nothing to fix, or `null` —
+   * done, pending or never reached.
+   */
   fixSkipped: z.enum(['not_needed', 'nothing_to_fix']).nullable(),
   /** The trainer's explanation when it closed the fix without a version (`nothing_to_fix`). */
   fixExplanation: z.string().nullable(),

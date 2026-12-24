@@ -165,6 +165,12 @@ export interface AgentTurnCall {
   readonly reasoning: ReasoningLevel;
 }
 
+/** The finish reason of an answer whose stream the provider closed without giving one, as the AI SDK names it. */
+export const STREAM_CLOSED = 'interrupted';
+
+/** The error the AI SDK's OpenAI-compatible model reports in place of that finish reason. */
+const STREAM_CLOSED_ERROR = 'Response stream ended without a finish reason.';
+
 /**
  * A resolved turn: its finish reason, text, reasoning parts (none when the model did not reason), the tool
  * calls not yet run, and usage as the ledger takes it.
@@ -177,7 +183,7 @@ export interface AgentTurnGeneration {
   /** The order the model wrote the parts in; absent for the usual one: reasoning, text, calls. */
   readonly parts?: readonly AnswerPart[];
   readonly usage: CallUsage;
-  /** The provider's error that cut the answer while the model wrote a tool call; absent for a whole answer. */
+  /** The provider's error that cut the answer; absent for a whole answer. */
   readonly streamError?: string;
 }
 
@@ -627,8 +633,8 @@ async function readParts(
 }
 
 /**
- * The tool calls a provider's error cut: each streamed call with a known tool, its arguments parsed when they are a
- * whole JSON object, else `null` with the text, so the tool step refuses it and the model reads why.
+ * The tool calls of an answer the provider cut, as its stream carried them: each streamed call with a known tool, its
+ * arguments parsed when they are a whole JSON object, else `null` with the text, so the tool step refuses it and the model reads why.
  */
 function cutToolCalls({
   argsTexts,
@@ -740,18 +746,24 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         );
         const reported = usage !== null && hasTokens(usage) ? usage : null;
         // An error while the model wrote a tool call is its answer: the call comes back cut, the model reads the refusal and goes on.
+        // So is the text of a stream closed without a finish reason: the model goes on from it.
         const toolCalls = cutToolCalls(streamed);
-        if (toolCalls.length > 0 && !signal.aborted)
+        const streamError =
+          output.error instanceof Error
+            ? output.error.message
+            : String(output.error);
+        const closed = streamError === STREAM_CLOSED_ERROR;
+        if (
+          (toolCalls.length > 0 || (closed && streamed.text !== '')) &&
+          !signal.aborted
+        )
           return {
-            finishReason: 'error',
+            finishReason: closed ? STREAM_CLOSED : 'error',
             text: streamed.text,
             reasoning: [],
             toolCalls,
             usage: reported ?? NO_USAGE,
-            streamError:
-              output.error instanceof Error
-                ? output.error.message
-                : String(output.error),
+            streamError,
           };
         throw new ProviderStreamError(output.error, reported);
       }
@@ -765,6 +777,15 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         ]);
       // Mastra ends a cancelled stream as an answer without usage; it is not one, so the cancel is thrown.
       if (finishReason === 'aborted') signal.throwIfAborted();
+      // Mastra drops a call the stream was closed inside of; the tool step refuses it, so the model learns it did not run.
+      const lostCalls = cutToolCalls(streamed).filter(
+        ({ toolCallId }) =>
+          !toolCalls.some(({ payload }) => payload.toolCallId === toolCallId),
+      );
+      const parts: AnswerPart[] = [
+        ...streamed.parts,
+        ...lostCalls.map(() => ({ kind: 'tool_call' as const })),
+      ];
       return {
         finishReason,
         text,
@@ -773,22 +794,26 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           providerMetadata: payload.providerMetadata ?? null,
           model: call.model,
         })),
-        toolCalls: toolCalls.map(({ payload }) =>
-          // Mastra leaves `args` out when it cannot parse the model's JSON; null keeps the call, the tool step refuses it.
-          payload.args === undefined
-            ? {
-                toolCallId: payload.toolCallId,
-                toolName: payload.toolName,
-                args: null,
-                unparsedArgs: streamed.argsTexts.get(payload.toolCallId) ?? '',
-              }
-            : {
-                toolCallId: payload.toolCallId,
-                toolName: payload.toolName,
-                args: payload.args,
-              },
-        ),
-        ...(inUsualOrder(streamed.parts) ? {} : { parts: streamed.parts }),
+        toolCalls: [
+          ...toolCalls.map(({ payload }) =>
+            // Mastra leaves `args` out when it cannot parse the model's JSON; null keeps the call, the tool step refuses it.
+            payload.args === undefined
+              ? {
+                  toolCallId: payload.toolCallId,
+                  toolName: payload.toolName,
+                  args: null,
+                  unparsedArgs:
+                    streamed.argsTexts.get(payload.toolCallId) ?? '',
+                }
+              : {
+                  toolCallId: payload.toolCallId,
+                  toolName: payload.toolName,
+                  args: payload.args,
+                },
+          ),
+          ...lostCalls,
+        ],
+        ...(inUsualOrder(parts) ? {} : { parts }),
         usage: callUsage(usage),
       };
     },

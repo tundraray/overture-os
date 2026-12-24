@@ -484,7 +484,10 @@ export function describeLibraryError(
         : isApiRequestError(error) &&
             error.code === TrainingErrorCode.TRAINING_NO_PAST_TASKS
           ? t('library.noPastTasks')
-          : failedText(t, context.where, error),
+          : isApiRequestError(error) &&
+              error.code === TrainingErrorCode.TRAINING_BASE_CHANGED
+            ? t('library.activeVersionChanged')
+            : failedText(t, context.where, error),
     );
   }
   if (context.where === 'test_run')

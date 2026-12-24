@@ -4,6 +4,7 @@ import {
   closedCallsOfTurn,
   type EndOfTurn,
   type EndOfTurnInput,
+  goesOnFromCut,
   endOfTurn,
   noticeContent,
 } from './turn-rules';
@@ -85,7 +86,7 @@ describe('a cut-off answer is not a report', () => {
       {
         kind: 'notice',
         text:
-          'Your answer was cut off at the output length limit and is not accepted as your report. ' +
+          'Your answer was cut off before its end and is not accepted as your report. ' +
           'Write the report again, shorter, so that it fits in one answer.',
       },
     ],
@@ -242,5 +243,71 @@ describe('the closed calls of the current turn', () => {
     const calls = closedCallsOfTurn({ entries, calls: foldCalls(entries) });
 
     expect(calls.map((call) => call.callId)).toEqual(['c3']);
+  });
+
+  // Catches: source numbers that start again at 1 inside one displayed answer.
+  it('keeps the calls before a cut-off answer the chat goes on from', () => {
+    const entries: HistoryEntry[] = [
+      answer(1, 'c1'),
+      result(2, 'c1'),
+      answer(3),
+      {
+        seq: 4,
+        kind: 'notice',
+        createdAt: new Date('2026-12-21T10:00:00.000Z'),
+        content: { text: 'go on', goesOn: true },
+      },
+      answer(5, 'c2'),
+      result(6, 'c2'),
+    ];
+
+    const calls = closedCallsOfTurn({ entries, calls: foldCalls(entries) });
+
+    expect(calls.map((call) => call.callId)).toEqual(['c1', 'c2']);
+  });
+});
+
+// Catches: a whole answer whose stream closed at its very end reported as a failure, because the model had nothing to
+// add; and an unanswered message of the user passed over in silence.
+describe('the answer goes on from a cut-off one', () => {
+  const createdAt = new Date('2026-12-21T10:00:00.000Z');
+  const goOn: HistoryEntry = {
+    seq: 1,
+    kind: 'notice',
+    createdAt,
+    content: { text: 'go on', goesOn: true },
+  };
+  const summary: HistoryEntry = {
+    seq: 2,
+    kind: 'compaction',
+    createdAt,
+    content: { summary: 'Summary', throughSeq: 0, tailPreviewChars: null },
+  };
+  const compacted: HistoryEntry = {
+    seq: 3,
+    kind: 'event',
+    createdAt,
+    content: { event: 'compacted', reason: null, model: null },
+  };
+  const question: HistoryEntry = {
+    seq: 4,
+    kind: 'user_message',
+    createdAt,
+    content: {
+      text: 'And the second one?',
+      tools: [],
+      schedule: null,
+      sentAt: '2026-12-21T10:00:00.000Z',
+      files: [],
+      mentions: [],
+    },
+  };
+  it.each<[string, HistoryEntry[], boolean]>([
+    ['right after the request', [goOn], true],
+    ['after a compaction', [goOn, summary, compacted], true],
+    ['not once the user wrote', [goOn, summary, compacted, question], false],
+    ['not after a compaction alone', [summary, compacted], false],
+  ])('%s', (_, entries, expected) => {
+    expect(goesOnFromCut(entries)).toBe(expected);
   });
 });

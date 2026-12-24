@@ -1,7 +1,6 @@
 'use client';
 
 import '@assistant-ui/react-markdown/styles/dot.css';
-import 'katex/dist/katex.min.css';
 
 import {
   type CodeHeaderProps,
@@ -13,25 +12,25 @@ import {
   type SyntaxHighlighterProps,
   useIsMarkdownCodeBlock,
 } from '@assistant-ui/react-markdown';
-import rehypeKatex, { type Options as KatexOptions } from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
 import {
   type ComponentProps,
   type FC,
   createContext,
   memo,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
-import type { TextMessagePartProps } from '@assistant-ui/react';
+import { useAuiState, type TextMessagePartProps } from '@assistant-ui/react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { linkPolicy } from '@/features/chat/content/markdown-policy';
+import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { ACTION_BUTTON_CLASS } from '@/features/chat/thread/message-action';
 import { HighlightedCode } from './code-highlight';
@@ -65,39 +64,12 @@ const useShallowStable = <T extends Record<string, unknown> | undefined>(
   return stable;
 };
 
-/**
- * Formulas (chat-shell design, untrusted markdown): `trust` off, so no command yields a link, an HTML class or an
- * attribute; a formula KaTeX cannot parse stays its own source, which the `katex-error` rule sets as inline code.
- */
-const KATEX_OPTIONS: KatexOptions = {
-  trust: false,
-  strict: 'ignore',
-  errorColor: 'var(--foreground)',
-};
-
-type MdNode = {
+export type MdNode = {
   type: string;
   value?: string;
   children?: MdNode[];
   data?: { hName?: string; hProperties?: Record<string, unknown> };
 };
-
-/**
- * A paragraph that is one formula and nothing else is display math: remark-math parses a one-line `$$…$$` as inline
- * math, which models write for a formula on its own line.
- */
-const markLoneFormula = (node: MdNode) => {
-  const only = node.children?.length === 1 ? node.children[0] : undefined;
-  if (node.type === 'paragraph' && only?.type === 'inlineMath') {
-    only.data = {
-      ...only.data,
-      hProperties: { className: ['language-math', 'math-display'] },
-    };
-    return;
-  }
-  node.children?.forEach(markLoneFormula);
-};
-const remarkLoneFormulaAsDisplay = () => markLoneFormula;
 
 /** `[n]` of digits: a source number (chat-elements KD-1); `[1, 3]` and `[^1]` are not. */
 const SOURCE_NUMBER = /\[(\d+)\]/g;
@@ -138,21 +110,51 @@ const markSourceNumbers = (node: MdNode) => {
  */
 const remarkSourceNumbers = () => markSourceNumbers;
 
-const REMARK_PLUGINS = [
-  remarkGfm,
-  remarkMath,
-  remarkLoneFormulaAsDisplay,
-  remarkSourceNumbers,
-];
-const REHYPE_PLUGINS: NonNullable<MarkdownTextPrimitiveProps['rehypePlugins']> =
-  [[rehypeKatex, KATEX_OPTIONS]];
-
 /**
  * The text the markdown is parsed from: `\(…\)`, `\[…\]` and the like become dollar math, and a price such as
  * "$5 to $10" stays text. A fragment's node offsets count in this text, so whoever slices by them slices it too.
  */
 export const preprocessMath = (text: string) =>
   escapeCurrencyDollars(normalizeMathDelimiters(text));
+
+type MathPlugins = typeof import('./markdown-math');
+
+/** Kept for the page's life once loaded: a formula opened later is drawn at once. */
+let loadedMath: MathPlugins | null = null;
+
+/** Dollar math or a `math` fence; a dollar inside code matches too, which only loads KaTeX without need. */
+const FORMULA = /(?<!\\)\$|(?:`{3}|~{3}) *math\b/;
+
+/** The formula plugins, loaded by the first text with a formula; `null` until then, and the formula shows as its source. */
+function useMathPlugins(): MathPlugins | null {
+  const partText = useAuiState((s) =>
+    s.part.type === 'text' || s.part.type === 'reasoning' ? s.part.text : '',
+  );
+  const hasFormula = useMemo(
+    () => FORMULA.test(preprocessMath(partText)),
+    [partText],
+  );
+  const [math, setMath] = useState(loadedMath);
+
+  useEffect(() => {
+    if (!hasFormula || math !== null) return;
+    let current = true;
+    import('./markdown-math').then(
+      (loaded) => {
+        loadedMath = loaded;
+        if (current) setMath(loaded);
+      },
+      (error: unknown) => {
+        logger.warn('chat answer: formulas not loaded', { error });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [hasFormula, math]);
+
+  return math;
+}
 
 /** The smoothed status of the text the markdown shows, as its container gets it (chat-elements KD-7); null outside one. */
 const MarkdownStatusContext = createContext<string | null>(null);
@@ -192,11 +194,16 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
       ...memoizeMarkdownComponents(stableComponents),
     };
   }, [stableComponents]);
+  const math = useMathPlugins();
 
   return (
     <MarkdownTextPrimitive
-      remarkPlugins={REMARK_PLUGINS}
-      rehypePlugins={REHYPE_PLUGINS}
+      remarkPlugins={[
+        remarkGfm,
+        ...(math?.MATH_REMARK_PLUGINS ?? []),
+        remarkSourceNumbers,
+      ]}
+      rehypePlugins={math?.MATH_REHYPE_PLUGINS}
       preprocess={preprocessMath}
       // The answer text (foundations, Typography): Reading here, so a report or a document reads like an answer whatever
       // wraps it. Its blocks stand in normal flow, so the larger of two neighbouring gaps wins.
