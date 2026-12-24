@@ -24,8 +24,9 @@ import {
 import {
   MessagesRepository,
   ConversationTasksRepository,
+  RuntimeInboxRepository,
 } from '@overture-os/db';
-import { Inbox, type Task, TaskControl } from '@overture-os/runtime';
+import { type Task, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
@@ -60,7 +61,6 @@ import {
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
-import { agentOwner } from '../agent/agent-state';
 import {
   agentTasksOf,
   ConfirmationResolutionSchema,
@@ -120,6 +120,19 @@ function confirmationStatus(status: Task['status']): ConfirmationStatus {
   }
 }
 
+/** The tasks or agents of several trees by root id, each tree in the given order. */
+function byRoot<T extends { readonly rootId: string }>(
+  items: readonly T[],
+): Map<string, T[]> {
+  const trees = new Map<string, T[]>();
+  for (const item of items) {
+    const tree = trees.get(item.rootId);
+    if (tree === undefined) trees.set(item.rootId, [item]);
+    else tree.push(item);
+  }
+  return trees;
+}
+
 /** A delegation row: the subagent's task and its session. */
 function delegationView(task: Task, session: Session): DelegationView {
   const status = delegationStatus(task.status);
@@ -155,9 +168,10 @@ export class ViewOperations {
     @Inject(TaskControl)
     private readonly tasks: Pick<
       TaskControl,
-      'get' | 'listTree' | 'waitsForSlot'
+      'get' | 'listTree' | 'listTrees' | 'waitingForSlot'
     >,
-    @Inject(Inbox) private readonly inbox: Pick<Inbox, 'listPending'>,
+    @Inject(RuntimeInboxRepository)
+    private readonly inboxRows: Pick<RuntimeInboxRepository, 'withPending'>,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'displays'>,
     /** The version a run's session names, for the view of a run. */
@@ -207,7 +221,12 @@ export class ViewOperations {
     // A task without a session — not an agent's, or a defect (KD-8) — is not shown.
     const session = await this.sessions.get(agentId);
     if (session === undefined) throw agentNotFound(agentId);
-    const view = await this.view(task, session);
+    // Only an agent waiting for its children can have an open question, which the tree holds.
+    const tree =
+      task.status === waiting && task.waitReason === children
+        ? await this.tasks.listTree(task.rootId, ownerId)
+        : [];
+    const [view] = await this.views([{ task, session, tree }], ownerId);
     this.logger.info('agents.get answered', {
       agentId,
       ownerId,
@@ -220,17 +239,10 @@ export class ViewOperations {
 
   async list(rootId: string, ownerId: string): Promise<AgentView[]> {
     const startedAt = Date.now();
-    const tree = await this.tree(rootId, ownerId);
-    const agents = agentTasksOf(tree);
-    const found = await this.sessions.getMany(
-      agents.map((task) => task.taskId),
+    const views = await this.treeViews(
+      await this.tree(rootId, ownerId),
+      ownerId,
     );
-    const views: AgentView[] = [];
-    for (const task of agents) {
-      const session = found.get(task.taskId);
-      if (session !== undefined)
-        views.push(await this.view(task, session, tree));
-    }
     this.logger.info('agents.list answered', {
       rootId,
       ownerId,
@@ -239,6 +251,29 @@ export class ViewOperations {
       durationMs: Date.now() - startedAt,
     });
     return views;
+  }
+
+  /**
+   * The agents of the owner's given trees by root id, as `list` gives them, in a number of queries that does not grow
+   * with the trees or their agents; a missing, deleted or another owner's tree is absent.
+   */
+  async listTrees(
+    rootIds: readonly string[],
+    ownerId: string,
+  ): Promise<Map<string, AgentView[]>> {
+    const startedAt = Date.now();
+    const views = await this.treeViews(
+      await this.tasks.listTrees(rootIds, ownerId),
+      ownerId,
+    );
+    this.logger.info('agents.listTrees answered', {
+      ownerId,
+      outcome: 'ok',
+      trees: rootIds.length,
+      agents: views.length,
+      durationMs: Date.now() - startedAt,
+    });
+    return byRoot(views);
   }
 
   async history({
@@ -615,37 +650,56 @@ export class ViewOperations {
     });
   }
 
-  /** Whether an `interrupt` waits in the agent's queue (KD-3); only a queued or running agent can have one. */
-  private async pendingInterrupt(task: Task): Promise<boolean> {
-    if (task.status !== queued && task.status !== running) return false;
-    const pending = await this.inbox.listPending(task.taskId, agentOwner(task));
-    return pending.some((message) => message.kind === interrupt);
+  /** The agents of the given whole trees, in the order of `tasks`; a task without a session is not shown. */
+  private async treeViews(
+    tasks: readonly Task[],
+    ownerId: string,
+  ): Promise<AgentView[]> {
+    const trees = byRoot(tasks);
+    const agents = agentTasksOf(tasks);
+    const found = await this.sessions.getMany(
+      agents.map((task) => task.taskId),
+    );
+    return this.views(
+      agents.flatMap((task) => {
+        const session = found.get(task.taskId);
+        return session === undefined
+          ? []
+          : [{ task, session, tree: trees.get(task.rootId) ?? [] }];
+      }),
+      ownerId,
+    );
   }
 
-  /**
-   * Whether a question of the agent waits for the user (data-model/design-runtime.md); only
-   * an agent waiting for its children can have one. `tree` — the agent's tree when the caller has read it.
-   */
-  private async openQuestion(
-    task: Task,
-    tree?: readonly Task[],
-  ): Promise<boolean> {
-    if (task.status !== waiting || task.waitReason !== children) return false;
-    const tasks =
-      tree ?? (await this.tasks.listTree(task.rootId, agentOwner(task)));
-    return hasOpenQuestion(tasks, task.taskId);
-  }
-
-  private async view(
-    task: Task,
-    session: Session,
-    tree?: readonly Task[],
-  ): Promise<AgentView> {
-    return toAgentView(task, session, {
-      pendingInterrupt: await this.pendingInterrupt(task),
-      openQuestion: await this.openQuestion(task, tree),
-      waitsForSlot: await this.tasks.waitsForSlot(task),
-    });
+  /** The views of the owner's agents, each with its tree; what all of them need is read at once. */
+  private async views(
+    agents: readonly {
+      readonly task: Task;
+      readonly session: Session;
+      readonly tree: readonly Task[];
+    }[],
+    ownerId: string,
+  ): Promise<AgentView[]> {
+    const tasks = agents.map(({ task }) => task);
+    // Only a queued or running agent can have an `interrupt` waiting in its queue.
+    const active = tasks.filter(
+      ({ status }) => status === queued || status === running,
+    );
+    const interrupted =
+      active.length === 0
+        ? new Set<string>()
+        : await this.inboxRows.withPending(
+            active.map((task) => task.taskId),
+            interrupt,
+          );
+    const waitingForSlot = await this.tasks.waitingForSlot(ownerId, tasks);
+    return agents.map(({ task, session, tree }) =>
+      toAgentView(task, session, {
+        pendingInterrupt: interrupted.has(task.taskId),
+        openQuestion: hasOpenQuestion(tree, task.taskId),
+        waitsForSlot: waitingForSlot.has(task.taskId),
+      }),
+    );
   }
 
   /**

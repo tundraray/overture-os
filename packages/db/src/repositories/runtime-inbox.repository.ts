@@ -67,6 +67,24 @@ export class RuntimeInboxRepository {
     return rows.map((row) => row.message);
   }
 
+  /** Those of the given tasks that have a pending message of `kind`. */
+  async withPending(
+    taskIds: readonly string[],
+    kind: string,
+  ): Promise<Set<string>> {
+    const rows = await this.db.client
+      .selectDistinct({ taskId: runtimeInbox.recipientId })
+      .from(runtimeInbox)
+      .where(
+        and(
+          inArray(runtimeInbox.recipientId, [...taskIds]),
+          isNull(runtimeInbox.deliveredAt),
+          eq(runtimeInbox.kind, kind),
+        ),
+      );
+    return new Set(rows.map((row) => row.taskId));
+  }
+
   /** Marks the task's pending messages delivered (`delivered_at = now()`); returns the ones it marked. */
   markDelivered(
     taskId: string,
