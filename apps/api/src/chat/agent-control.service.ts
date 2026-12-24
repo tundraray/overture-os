@@ -43,9 +43,16 @@ import {
 import {
   ConversationsRepository,
   Db,
+  RuntimeTasksRepository,
   SendKeysRepository,
 } from '@overture-os/db';
-import { Inbox, monthOf, TaskControl, TokenLedger } from '@overture-os/runtime';
+import {
+  Inbox,
+  monthOf,
+  QUESTION_TASK_TYPE,
+  TaskControl,
+  TokenLedger,
+} from '@overture-os/runtime';
 import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
@@ -102,6 +109,8 @@ export class AgentControlService {
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
+    @Inject(RuntimeTasksRepository)
+    private readonly taskRows: RuntimeTasksRepository,
     /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
     /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
@@ -138,17 +147,12 @@ export class AgentControlService {
   /** NV-01: open decision requests across all the owner's conversations. */
   async awaiting(ownerId: string): Promise<AwaitingCount> {
     const roots = await this.conversations.roots(ownerId);
-    const counts = await Promise.all(
-      roots.map(async ({ rootId }) => {
-        const confirmations = await unlessDeleted(
-          this.views.confirmations(rootId, ownerId),
-        );
-        return confirmations.filter(
-          (confirmation) => confirmation.status === 'open',
-        ).length;
-      }),
+    const open = await this.taskRows.listWaitingOfType(
+      ownerId,
+      QUESTION_TASK_TYPE,
+      roots.map(({ rootId }) => rootId),
     );
-    return { count: counts.reduce((sum, count) => sum + count, 0) };
+    return { count: open.length };
   }
 
   /** `AgentPageView`: the agent with its conversation, a window of its history (live-feed KD-5), its queue, own requests, subtree and background scripts. */

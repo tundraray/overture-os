@@ -279,9 +279,14 @@ export class RuntimeTasksRepository {
 
   /**
    * The owner's `waiting` tasks of one type that are not deleted, oldest first: his open questions for the question
-   * type (personal-token KD-3). A user has few of them, so the caller picks by their input.
+   * type (personal-token KD-3). A user has few of them, so the caller picks by their input. With `rootIds`, only
+   * those of the given trees, found by `runtime_tasks_root_idx`.
    */
-  listWaitingOfType(ownerId: string, type: string): Promise<RuntimeTaskRow[]> {
+  listWaitingOfType(
+    ownerId: string,
+    type: string,
+    rootIds?: readonly string[],
+  ): Promise<RuntimeTaskRow[]> {
     return this.db.client
       .select()
       .from(runtimeTasks)
@@ -291,6 +296,9 @@ export class RuntimeTasksRepository {
           eq(runtimeTasks.type, type),
           eq(runtimeTasks.status, waiting),
           isNull(runtimeTasks.deletedAt),
+          rootIds === undefined
+            ? undefined
+            : inArray(runtimeTasks.rootId, [...rootIds]),
         ),
       )
       .orderBy(asc(runtimeTasks.createdSeq));
