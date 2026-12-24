@@ -103,6 +103,9 @@ const SESSION_TOOLS = [
   // Every session is offered ask_user and read_skill, with or without a skill to read.
   'ask_user',
   'read_skill',
+  // In the list from the start, whatever the mode of the turn: a call outside it is refused.
+  'propose_steps',
+  'start_trainer',
   'present',
   'notepad_create',
   'notepad_append',

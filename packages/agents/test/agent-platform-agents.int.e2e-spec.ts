@@ -427,7 +427,8 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         await root.called(4);
         await waitForTaskStatus(harness, rootId, ownerId, 'waiting');
 
-        // Then: both start_agent results came back in one step, with two distinct agent ids
+        // Then: both start_agent results came back in one step, with two distinct agent ids; the platform message that
+        // names the new agents stands before the next answer
         const rootCalls = await toolCallRowsOf(harness.db, rootId);
         expect(
           rootCalls.map(
@@ -436,7 +437,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         ).toEqual([
           '2 start_agent success',
           '2 start_agent success',
-          '5 get_trace success',
+          '6 get_trace success',
         ]);
         expect(new Set([childOneId, childTwoId]).size).toBe(2);
         expect(inputLines(root.calls[1]?.messages ?? [])).toEqual([
