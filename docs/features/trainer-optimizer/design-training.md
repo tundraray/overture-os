@@ -445,7 +445,7 @@ sequenceDiagram
 
 **Маршруты обучения** — коды доступа, 404 и общие ошибки — как в [self-learning, Contract Definitions](../self-learning/design-training.md#contract-definitions).
 
-- **`POST /api/library/:id/training`** — начинает обучение с телом `StartTrainingBody`: необязательная `goal` — текст до `TRAINING_GOAL_MAX` символов. Неверное тело — 400. Остальные ответы прежние.
+- **`POST /api/library/:id/training`** — начинает обучение с телом `StartTrainingBody`: обязательный `language` (`en` или `ru`) — на этом языке сервер пишет название беседы обучения и её первое сообщение — и необязательная `goal` — текст до `TRAINING_GOAL_MAX` символов. Неверное тело — 400. Остальные ответы прежние.
 - **`GET /api/library/:id/training/:trainingId`** — `TrainingView` ниже.
 - **`POST /api/library/:id/training/:trainingId/activate`** — включает попытку последнего раунда по телу `{ version }` — номеру её версии. Возвращает 200 `{ version, activatedAt }`. 409 `TRAINING_NOT_ACTIVATABLE` — тренер работает, номер не принадлежит оценённой попытке последнего раунда или попытка этого раунда уже включена; 409 `TRAINING_BASE_CHANGED` — активна уже не база. Часть `components` добавляет в эту транзакцию проверку закреплённых скиллов (FR-22).
 - **`GET /api/library/:id/training`** — `TrainingState` прежний; `lastFinished.recommended` — у последнего раунда есть хотя бы одна рекомендация. К нему добавлено `attemptLimit` — предел попыток, который получит раунд, начатый сейчас; код берёт его из настройки `trainingAttempts`, прочитанной вместе с состоянием, как `capUsd` берёт потолок.
@@ -565,3 +565,4 @@ sequenceDiagram
 | 1.6 | 2026-12-21 | Пара без ответа у обеих сторон не входит в оценку; старт и `retrain` требуют не меньше трёх прошлых задач, раунд с меньшим числом пригодных задач после повторов базы кончается `low_coverage` |
 | 1.7 | 2026-12-22 | Сверка с кодом: раунд, где пригодных задач меньше трёх, кончается `low_coverage` до повторов базы и ни одного не стартует |
 | 1.8 | 2026-12-23 | `agent_definition` отдаёт правило платформы о документе-отчёте (`agent-harness` FR-14) |
+| 1.9 | 2026-12-24 | Тело старта несёт `language` для названия и первого сообщения беседы (Contract Definitions) |

@@ -590,7 +590,7 @@ sequenceDiagram
 **Маршруты обучения** (`apps/api`, сессия сотрудника, без `@AdminOnly`; доступ — правило KD-8). Невидимый, удалённый агент и агент не того вида отвечают 404 `RECORD_NOT_FOUND`; видимый агент без права — 403 `TRAINING_FORBIDDEN`. Отказ — код и сообщение, без особых полей; у 409 `START_REFUSED` есть причина, а модели в теле нет.
 
 - **`GET /api/library/:id/training`** — состояние обучения агента для карточки, `TrainingState`. Тому, кто видит агента без права обучать, — 200 с `canTrain: false`: отказ 403 относится только к действиям — старту, результату и активации.
-- **`POST /api/library/:id/training`** — начинает обучение с необязательной целью `goal` (тело и предел — [Contract Definitions `trainer-optimizer`](../trainer-optimizer/design-training.md#contract-definitions)). Возвращает 201 `{ trainingId }` — это и id беседы обучения. Ошибки: 409 `SELF_LEARNING_OFF`; 409 `TRAINING_RUNNING`; 409 `TRAINING_NO_PAST_TASKS`; 409 `START_REFUSED` — начавшему недоступна модель тренера.
+- **`POST /api/library/:id/training`** — начинает обучение; в теле обязательный `language` (`en` или `ru`) для названия и первого сообщения беседы и необязательная цель `goal` (тело и предел — [Contract Definitions `trainer-optimizer`](../trainer-optimizer/design-training.md#contract-definitions)). Возвращает 201 `{ trainingId }` — это и id беседы обучения. Ошибки: 409 `SELF_LEARNING_OFF`; 409 `TRAINING_RUNNING`; 409 `TRAINING_NO_PAST_TASKS`; 409 `START_REFUSED` — начавшему недоступна модель тренера.
 - **`GET /api/library/:id/training/:trainingId`** — результат обучения, `TrainingView`. 404 `TRAINING_NOT_FOUND` — обучения нет, оно другого агента или его беседу удалили.
 - **`POST /api/library/:id/training/:trainingId/activate`** — включает оценённую попытку последнего раунда по телу `{ version }` — номеру её версии; может только начавший. Возвращает 200 `{ version, activatedAt }`. Ошибки: 403 `TRAINING_FORBIDDEN` — смотрящий не начинал это обучение; 404 `TRAINING_NOT_FOUND`; 409 `TRAINING_NOT_ACTIVATABLE` — тренер работает, номер не принадлежит оценённой попытке последнего раунда или попытка этого раунда уже включена; 409 `TRAINING_BASE_CHANGED` — активная версия сменилась после старта.
 
@@ -769,3 +769,4 @@ stateDiagram-v2
 | 2.10 | 2026-12-23 | Тренер читает документы повторов своего обучения (`agent-harness` FR-17) |
 | 2.11 | 2026-12-23 | `try_script` ждёт скрипт до конца; прерванный запуск закрыт `interrupted` |
 | 2.12 | 2026-12-24 | Старт пишет запись аудита `training_start` (AC-15.9); открытый вопрос об этом удалён (Snapshot, AC, Как встраивается, Flow 1, Test Strategy, Open Questions) |
+| 2.13 | 2026-12-24 | Тело старта несёт `language` для названия и первого сообщения беседы (Contract Definitions) |
