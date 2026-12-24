@@ -1,0 +1,92 @@
+import { CHILD_FINISHED_KIND } from '@overture-os/contracts';
+import type { StepContext, StepMessage, Task } from '@overture-os/runtime';
+
+import { ChatAgent } from './chat-agent';
+
+const TASK_ID = 'chat';
+
+const childEnd = (status: string): StepMessage =>
+  ({
+    messageId: 'm1',
+    kind: CHILD_FINISHED_KIND,
+    payload: {
+      taskId: '4f0c1c1e-6d0a-4c57-9a55-0d0f1f6f8f11',
+      status,
+      durationMs: 5,
+    },
+  }) as StepMessage;
+
+// A chat that ended on an empty answer stayed silent: no reply, no error and nothing to repeat.
+describe('the end of a turn of the chat', () => {
+  it.each<{
+    row: string;
+    text: string;
+    messages?: StepMessage[];
+    child?: string;
+    turnEnded?: boolean;
+    kind: string;
+  }>([
+    { row: 'a text is the reply', text: 'Done.', kind: 'wait' },
+    { row: 'an empty answer fails', text: ' \n', kind: 'empty_answer' },
+    {
+      row: 'an empty answer waits while a child works',
+      text: '',
+      child: 'running',
+      kind: 'wait',
+    },
+    {
+      row: 'an empty answer to a finished child fails',
+      text: '',
+      child: 'completed',
+      messages: [childEnd('completed')],
+      kind: 'empty_answer',
+    },
+    {
+      row: 'an empty answer to work stopped after the reply is allowed',
+      text: '',
+      child: 'stopped',
+      messages: [childEnd('stopped')],
+      kind: 'wait',
+    },
+    {
+      row: 'an empty answer to work stopped while the user waits for the reply fails',
+      text: '',
+      child: 'stopped',
+      messages: [childEnd('stopped')],
+      turnEnded: false,
+      kind: 'empty_answer',
+    },
+  ])('$row', async ({ text, messages = [], child, turnEnded = true, kind }) => {
+    const chat = Object.assign(Object.create(ChatAgent.prototype), {
+      tasks: {
+        listTree: async () =>
+          child === undefined
+            ? []
+            : [
+                {
+                  taskId: 'child',
+                  parentId: TASK_ID,
+                  type: 'agent',
+                  status: child,
+                } as Task,
+              ],
+      },
+      inbox: { listPending: async () => [] },
+    }) as ChatAgent;
+    const ctx = {
+      taskId: TASK_ID,
+      rootId: TASK_ID,
+      messages,
+    } as unknown as StepContext;
+
+    const { ending } = await chat.endOfTurn(ctx, {
+      text,
+      cutOff: false,
+      answerFields: [],
+      continues: false,
+      turnEnded,
+    });
+
+    expect(ending.kind).toBe(kind);
+  });
+});

@@ -27,6 +27,7 @@ import type {
   FinalAnswer,
   FinalSubagentReport,
 } from '../agent/step/delegation';
+import { isBlank } from '../agent/rules/turn-rules';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { CallState } from '../session/call-state';
 import { procedureStoredResult } from '../session/call-records';
@@ -458,19 +459,31 @@ export class DeepAgent extends BaseAgent {
   /**
    * The shared end of turn first; a `complete` then also needs a report document written since the run's last
    * start or continuation (KD-4), else a notice asks for one. A step that continues the run never has one: its
-   * `continued` event is not written yet. Each notice is a turn, so `maxTurns` still bounds the run.
+   * `continued` event is not written yet. Each notice is a turn, so `maxTurns` still bounds the run. Without a
+   * final subagent the document is the result, so with one an empty answer ends the run too; otherwise it fails.
    */
   override async endOfTurn(
     ctx: StepContext,
     answer: TurnAnswer,
   ): Promise<TurnEnd> {
     const end = await super.endOfTurn(ctx, answer);
-    if (end.ending.kind !== 'complete') return end;
+    const byDocument =
+      end.ending.kind === 'empty_answer' && this.finalSubagent === null;
+    if (end.ending.kind !== 'complete' && !byDocument) return end;
     const document = answer.continues
       ? undefined
       : await this.documentRows.latestReport(ctx.taskId);
     if (document !== undefined)
-      return { ...end, ending: { ...end.ending, document } };
+      return {
+        ...end,
+        ending: {
+          kind: 'complete',
+          report: end.ending.kind === 'complete' ? end.ending.report : '',
+          document,
+        },
+      };
+    if (isBlank(answer.text))
+      return { ...end, ending: { kind: 'empty_answer' } };
     ctx.logger.info('deep agent reminded of the report document', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,

@@ -351,6 +351,18 @@ export function startsTurn(messages: readonly StepMessage[]): boolean {
   );
 }
 
+/** Whether the step's messages tell only of children and scripts that were stopped: nobody waits for a word about them. */
+export function onlyStoppedWork(messages: readonly StepMessage[]): boolean {
+  return (
+    messages.length > 0 &&
+    messages.every(
+      (message) =>
+        message.kind === CHILD_FINISHED_KIND &&
+        ChildFinishedPayloadSchema.parse(message.payload).status === 'stopped',
+    )
+  );
+}
+
 /** The turn counter of a chat after the step's messages are delivered (DC-1): a turn's start resets it. */
 export function chatTurns(
   turns: number,

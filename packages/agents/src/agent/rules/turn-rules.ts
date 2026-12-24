@@ -68,7 +68,9 @@ export type EndOfTurn =
       readonly kind: 'complete';
       readonly report: string;
       readonly document: Pick<DocumentRow, 'id' | 'title'> | null;
-    };
+    }
+  /** The turn needed an answer and the model gave neither text nor a call: the agent fails, as on a model error. */
+  | { readonly kind: 'empty_answer' };
 
 /**
  * The outcome of an answer without tool calls (KD-2, end of turn, DC-3, DC-4, Invariant 4;
@@ -76,11 +78,16 @@ export type EndOfTurn =
  * child notice waits; with a final subagent, only the `completed` answer of its last
  * single `task` ends the deep agent and becomes its report (deep-agents/design-task.md KD-6); otherwise the
  * answer text is the report — unless the answer was cut off at the length limit (agent-harness KD-3, DC-1),
- * or misses or adds a field of the answer the `task` call named (KD-7): then a notice asks for it again.
+ * or misses or adds a field of the answer the `task` call named (KD-7): then a notice asks for it again. A blank text
+ * is no answer to remind of anything: the turn fails.
  */
 export function endOfTurn(input: EndOfTurnInput): EndOfTurn {
   if (input.unfinishedChildren > 0 || input.pendingChildNotices > 0)
     return { kind: 'wait' };
+  const report = input.finalSubagentReport;
+  if (input.finalSubagent !== null && report?.status === 'completed')
+    return { kind: 'complete', report: report.text ?? '', document: null };
+  if (isBlank(input.text)) return { kind: 'empty_answer' };
   if (input.finalSubagent === null) {
     if (input.cutOff) return { kind: 'notice', text: CUT_OFF_NOTICE };
     const fieldsNotice = answerFieldsNotice(input.text, input.answerFields);
@@ -88,14 +95,16 @@ export function endOfTurn(input: EndOfTurnInput): EndOfTurn {
       ? { kind: 'complete', report: input.text, document: null }
       : { kind: 'notice', text: fieldsNotice };
   }
-  const report = input.finalSubagentReport;
-  if (report?.status === 'completed')
-    return { kind: 'complete', report: report.text ?? '', document: null };
   return {
     kind: 'notice',
     text: finishRefusal(input.finalSubagent, report),
     missingReport: input.finalSubagent,
   };
+}
+
+/** Whether the model's answer says nothing. */
+export function isBlank(text: string): boolean {
+  return text.trim() === '';
 }
 
 type NoticeEnding = Extract<EndOfTurn, { kind: 'notice' }>;

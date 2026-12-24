@@ -103,6 +103,36 @@ describe('a cut-off answer is not a report', () => {
   });
 });
 
+// An empty answer once completed a run with nothing to read, or was reminded of a report until the turns ran out.
+describe('an empty answer of the model', () => {
+  const EMPTY = { ...CHILD, text: ' \n' };
+  it.each<[string, EndOfTurnInput, EndOfTurn['kind']]>([
+    ['fails a run whose result it would be', EMPTY, 'empty_answer'],
+    [
+      'fails a run asked for answer fields',
+      { ...EMPTY, answerFields: ['finding'] },
+      'empty_answer',
+    ],
+    [
+      'fails a run whose final subagent has no report yet',
+      { ...EMPTY, finalSubagent: 'answer' },
+      'empty_answer',
+    ],
+    ['waits while a child works', { ...EMPTY, unfinishedChildren: 1 }, 'wait'],
+    [
+      "completes a run whose result is its final subagent's report",
+      {
+        ...EMPTY,
+        finalSubagent: 'answer',
+        finalSubagentReport: { status: 'completed', text: 'final report' },
+      },
+      'complete',
+    ],
+  ])('%s', (_, input, kind) => {
+    expect(endOfTurn(input).kind).toBe(kind);
+  });
+});
+
 // uxrd.md MC-15: the history entry carries what the feed line names.
 it('the notice entry names the final subagent without a completed report', () => {
   const outcome = endOfTurn({

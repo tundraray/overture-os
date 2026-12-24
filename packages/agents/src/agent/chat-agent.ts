@@ -27,8 +27,13 @@ import { StartTrainer } from '../training/start-trainer';
 import { BaseAgent } from './base-agent';
 import { withCoreAgentPolicy } from './core-policy';
 import { FILES_AND_CODE } from './own-tools';
-import { chatTurns } from './step/deliver';
-import type { TurnEnd } from './step/model-step';
+import { isBlank } from './rules/turn-rules';
+import { chatTurns, onlyStoppedWork } from './step/deliver';
+import {
+  childrenInFlight,
+  type TurnAnswer,
+  type TurnEnd,
+} from './step/model-step';
 import { agentOwner } from './agent-state';
 
 /**
@@ -119,11 +124,30 @@ export class ChatAgent extends BaseAgent {
     return chatTurns(turns, messages);
   }
 
-  /** An answer without tool calls is the chat's reply: it waits for the next message, whatever its children do. */
-  override async endOfTurn(): Promise<TurnEnd> {
+  /**
+   * An answer without tool calls is the chat's reply: it waits for the next message, whatever its children do. An empty
+   * one is a reply only while the user is owed nothing: a child or a background script still works, and its end
+   * resumes the chat, or work was stopped after the chat had already answered.
+   */
+  override async endOfTurn(
+    ctx: StepContext,
+    answer: TurnAnswer,
+  ): Promise<TurnEnd> {
+    if (
+      !isBlank(answer.text) ||
+      (answer.turnEnded && onlyStoppedWork(ctx.messages))
+    )
+      return {
+        ending: { kind: 'wait' },
+        inFlight: { unfinished: 0, pending: 0 },
+      };
+    const inFlight = await childrenInFlight(this, ctx);
     return {
-      ending: { kind: 'wait' },
-      inFlight: { unfinished: 0, pending: 0 },
+      ending: {
+        kind:
+          inFlight.unfinished + inFlight.pending > 0 ? 'wait' : 'empty_answer',
+      },
+      inFlight,
     };
   }
 }

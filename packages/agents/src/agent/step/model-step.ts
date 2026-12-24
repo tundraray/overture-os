@@ -96,12 +96,13 @@ export interface ChildrenInFlight {
 
 /**
  * What the agent knows of the model's answer without tool calls when it ends its turn; `continues` — this step
- * continues the finished agent (its prelude writes `continued`), read only by `DeepAgent`.
+ * continues the finished agent (its prelude writes `continued`), read only by `DeepAgent`; `turnEnded` — the agent's
+ * previous answer had no calls, so nobody waited for it when the step began, read only by `ChatAgent`.
  */
 export type TurnAnswer = Pick<
   EndOfTurnInput,
   'answerFields' | 'text' | 'cutOff'
-> & { readonly continues: boolean };
+> & { readonly continues: boolean; readonly turnEnded: boolean };
 
 /** How a turn ends, with the children the agent counted for it (the step log names them). */
 export interface TurnEnd {
@@ -147,7 +148,8 @@ export async function childrenInFlight(
  *   Each failure closes the session and resets the turn counter (DC-1).
  * - An answer with calls is written with them: they are open (`requested`) until their results;
  *   `continue`, the tool step runs them. An answer without calls ends the turn (`endOfTurn`): `wait`, a notice and `continue`, or
- *   `complete` with `{ report, document }`, the session closed and its counter reset. How the turn ends is the agent's
+ *   `complete` with `{ report, document }`, the session closed and its counter reset; or, where the turn needed an answer
+ *   and the model gave an empty one, `fail` `empty_answer`, the answer not written. How the turn ends is the agent's
  *   (`endOfTurn`), as is the turn counter after the delivered
  *   messages (`turnsAfterDelivery`).
  * - The first provider overflow (`context_overflow` with the session's mark clear) → `continue`: the commit sets
@@ -367,9 +369,30 @@ export async function runModelStep(
     text: result.text,
     cutOff: result.cutOff,
     continues: prelude?.patch.closed === false,
+    turnEnded:
+      view.entries.findLast((entry) => entry.kind === 'model_answer')?.content
+        .toolCalls.length === 0,
   });
 
   switch (ending.kind) {
+    case 'empty_answer':
+      ctx.logger.info(
+        'agent step finished',
+        stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+          reason: FAILURE_REASONS.empty_answer,
+          turns: counted,
+          ...answerFields(request.list, result),
+        }),
+      );
+      return failResult({
+        agent,
+        ctx,
+        reason: FAILURE_REASONS.empty_answer,
+        model: session.model,
+        message: `Model ${session.model} returned an empty answer, without text or tool calls`,
+        writeEntries: writtenBeforeCall,
+        patch: {},
+      });
     case 'wait':
       ctx.logger.info(
         'agent step finished',

@@ -315,7 +315,8 @@ export class Trainer extends BaseAgent {
   ): Promise<TurnEnd> {
     const testRun = this.input.testRun === true;
     const end = await super.endOfTurn(ctx, answer);
-    if (end.ending.kind !== 'complete') return end;
+    if (end.ending.kind !== 'complete' && end.ending.kind !== 'empty_answer')
+      return end;
     const row = await this.trainingRows.find(ctx.taskId);
     if (row === undefined)
       throw new Error(`Trainer ${ctx.taskId} has no training row`);
@@ -334,20 +335,21 @@ export class Trainer extends BaseAgent {
           ? TEST_RUN_MODEL_TASKS.includes(task.number)
           : isModelTask(task)),
     );
+    // The model's part of the round is done, whatever it said: the next step is code's.
+    if (open.length === 0 && !testRun)
+      return {
+        ending: { kind: 'notice', text: ROUND_GOES_ON },
+        inFlight: end.inFlight,
+      };
+    if (end.ending.kind === 'empty_answer') return end;
     if (open.length === 0)
-      return testRun
-        ? {
-            ...end,
-            ending: {
-              ...end.ending,
-              report: `${end.ending.report}\n\n${relayNote(ctx.taskId)}`,
-            },
-          }
-        : // The model's part of the round is done: the next step is code's.
-          {
-            ending: { kind: 'notice', text: ROUND_GOES_ON },
-            inFlight: end.inFlight,
-          };
+      return {
+        ...end,
+        ending: {
+          ...end.ending,
+          report: `${end.ending.report}\n\n${relayNote(ctx.taskId)}`,
+        },
+      };
     ctx.logger.info('trainer reminded of open tasks', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,

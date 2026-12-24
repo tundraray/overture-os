@@ -205,7 +205,8 @@ export type GrantedTool = z.infer<typeof GrantedToolSchema>;
  * Why an agent failed by itself (`failureReason` of its view): its turn limit, the provider, or a refusal
  * of the access gate. `provider_*` name a provider state or rejection; `context_overflow` — the history does
  * not fit the model's context window even after compaction; `model_refused` — the model declined to answer the
- * messages of the turn, and they are not sent to it again; `compaction_failed` — the history could not be
+ * messages of the turn, and they are not sent to it again; `empty_answer` — the model gave neither text nor a call where
+ * the turn needed its answer; `compaction_failed` — the history could not be
  * compacted (context-compaction KD-7); `model_error` is any other provider error. The runtime's own reasons are `RuntimeFailureReason`.
  */
 export const AgentFailureReasonSchema = z.enum([
@@ -217,6 +218,7 @@ export const AgentFailureReasonSchema = z.enum([
   'provider_tools_rejected',
   'context_overflow',
   'model_refused',
+  'empty_answer',
   'compaction_failed',
   'owner_disabled',
   'quota_exhausted',

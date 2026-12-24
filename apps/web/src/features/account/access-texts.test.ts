@@ -51,6 +51,11 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
         "You aren't allowed the Sonnet model. Contact your Overture OS administrator.",
     },
     {
+      where: 'chat reply error',
+      text: replyFailureText(t, 'empty_answer', 'anthropic/claude-sonnet-5-5'),
+      expected: 'The model returned an empty answer.',
+    },
+    {
       where: 'quota failure line',
       text: quotaFailureText(t, testFormatter(), SONNET, '2026-11'),
       expected: 'Failed: Sonnet quota used up — $100.40 of $100 for November',

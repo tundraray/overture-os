@@ -298,16 +298,11 @@ function answerContent({
       input: args,
     }),
   );
-  const textPart = (text: string): AnswerContentPart => ({
-    type: 'text',
-    text,
-  });
+  // A provider refuses a text of spaces alone.
+  const textParts = (text: string): AnswerContentPart[] =>
+    text.trim() === '' ? [] : [{ type: 'text', text }];
   if (parts === undefined)
-    return [
-      ...reasoningParts,
-      ...(content === '' ? [] : [textPart(content)]),
-      ...callParts,
-    ];
+    return [...reasoningParts, ...textParts(content), ...callParts];
   let textFrom = 0;
   return parts.flatMap((part): AnswerContentPart[] => {
     switch (part.kind) {
@@ -316,7 +311,7 @@ function answerContent({
       case 'text': {
         const from = textFrom;
         textFrom += part.length;
-        return [textPart(content.slice(from, textFrom))];
+        return textParts(content.slice(from, textFrom));
       }
       case 'tool_call':
         return callParts.splice(0, 1);

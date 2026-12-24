@@ -658,6 +658,20 @@ describe('createMastraTurnClient keeps the order of the parts of an answer', () 
     ]);
   });
 
+  // The provider refuses a text of spaces, and with it every later request of the conversation.
+  it('an answer of spaces alone is not sent back', async () => {
+    const run = runTurn([SEARCH_LOGS], () => streamedAnswer(null), {
+      messages: [
+        { role: 'user', content: 'Find the errors.' },
+        { role: 'assistant', content: ' \n ', toolCalls: [] },
+        { role: 'user', content: 'Go on.' },
+      ],
+    });
+    await run.result;
+
+    expect(run.bodies[0]?.messages.map(({ role }) => role)).toEqual(['user']);
+  });
+
   it('an answer in the usual order names none', async () => {
     const answered = await runTurn([SEARCH_LOGS], () =>
       streamedBlocks([
