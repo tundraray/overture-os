@@ -163,7 +163,8 @@ const nested = (depth: number): string =>
   `${'['.repeat(depth)}${']'.repeat(depth)}`;
 
 // DD «Input Validation»: a file the database would refuse, or that would break the check itself, is IMPORT_INVALID
-// before anything is written — a repeated call record or full result breaks a unique index (500 otherwise), a value
+// before anything is written — a repeated call record or full result breaks a unique index (500 otherwise), so does the
+// result that closes a repeated call, U+0000 is refused by Postgres, a value
 // nested past the validator's recursion throws out of it, and a forged platform message would give the model instructions
 // in the platform's name.
 describe('parseImportFile accepts only a file the import can write', () => {
@@ -184,6 +185,19 @@ describe('parseImportFile accepts only a file the import can write', () => {
         answer,
         record(3, 'tool_sent', { startedAt: AT }),
         record(4, 'tool_sent', { startedAt: AT }),
+      ]),
+      valid: false,
+    },
+    {
+      row: 'one call id in two answers',
+      text: exportText([task, answer, { ...answer, seq: 3 }]),
+      valid: false,
+    },
+    {
+      row: 'a call id with U+0000',
+      text: exportText([
+        task,
+        record(2, 'tool_sent', { callId: 'c\u0000', startedAt: AT }),
       ]),
       valid: false,
     },

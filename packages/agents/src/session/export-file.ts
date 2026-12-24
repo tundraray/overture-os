@@ -37,7 +37,7 @@ const ExportEntrySchema = z.discriminatedUnion(
   ExportedKindSchema.options.map(entryOf) as [EntrySchema, ...EntrySchema[]],
 );
 
-const hasRepeats = (keys: readonly string[]): boolean =>
+export const hasRepeats = (keys: readonly string[]): boolean =>
   new Set(keys).size !== keys.length;
 
 /**

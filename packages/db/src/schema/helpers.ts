@@ -19,6 +19,22 @@ export const storableText = (text: string): string =>
   text.replaceAll('\u0000', '');
 
 /**
+ * Whether a JSON value holds U+0000 in any text or key. Input that is refused, not cleaned, is checked with it: a
+ * request and an imported file. It walks without recursion, for their nesting has no limit.
+ */
+export function holdsNul(value: unknown): boolean {
+  const pending = [value];
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (typeof next === 'string' && next.includes('\u0000')) return true;
+    if (typeof next === 'object' && next !== null)
+      for (const [key, nested] of Object.entries(next))
+        pending.push(key, nested);
+  }
+  return false;
+}
+
+/**
  * `text` for text from outside (a model, a tool, a user): Postgres refuses U+0000, so it is left out of the write.
  * A lone surrogate half needs nothing here: the driver's UTF-8 encoding writes it as U+FFFD.
  */

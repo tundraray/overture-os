@@ -32,7 +32,7 @@ export const mcpServers = app.table(
      * Names of the tools not reviewed: refreshes added them or found their server mark turned to "reads" since the
      * administrator last pressed "Mark as reviewed"; empty after registration.
      */
-    newTools: text('new_tools')
+    newTools: externalText('new_tools')
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),

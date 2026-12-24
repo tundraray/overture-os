@@ -111,6 +111,12 @@ describe('an MCP client error maps to its outcome and reason', () => {
       'shared',
       { kind: 'failure', reason: 'protocol_error' },
     ],
+    [
+      'an answer nested past what the client can check',
+      new RangeError('Maximum call stack size exceeded'),
+      'shared',
+      { kind: 'failure', reason: 'protocol_error' },
+    ],
   ] as const)('%s', (_case, error, mode, expected: McpFailure) => {
     expect(mcpFailureReason(error, mode)).toEqual(expected);
   });
@@ -120,6 +126,10 @@ describe('an MCP client error maps to its outcome and reason', () => {
     [
       'a TypeError that is not a fetch failure',
       new TypeError('client.callTool is not a function'),
+    ],
+    [
+      'a RangeError that is not a stack overflow',
+      new RangeError('Invalid time value'),
     ],
   ])('%s propagates as a defect', (_case, error) => {
     expect(() => mcpFailureReason(error, 'shared')).toThrow(error);
