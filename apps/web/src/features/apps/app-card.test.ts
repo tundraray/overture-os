@@ -7,26 +7,15 @@ const app = (version: number) =>
   recordSummary({ id: fixtureId(1), kind: 'app', version });
 
 // The card's line from its group and the library list.
-// Catches an unsaved change shown as ready, a deleted app still shown as saved, and a card showing an older version
-// than the one its call saved, or a version its owner has rolled back.
+// Catches an unsaved change shown as ready, a deleted app still shown as saved, and a saved card naming
+// another version than the one its call made.
 describe('appCardView', () => {
   it.each<{
     name: string;
     data: Omit<AppBuildData, 'name' | 'preview'>;
     live: ReturnType<typeof app> | null | undefined;
-    caughtUp?: boolean;
     view: string;
   }>([
-    {
-      name: 'a save the list has not caught up with shows its own version',
-      data: {
-        appId: 'a1',
-        stage: 'saved',
-        saved: { version: 2, edited: true },
-      },
-      live: app(1),
-      view: 'default changed 2',
-    },
     {
       name: 'a save the list is not yet re-read for shows its own success',
       data: {
@@ -38,26 +27,24 @@ describe('appCardView', () => {
       view: 'default saved 1',
     },
     {
-      name: 'a save the list has passed shows the current version',
+      name: 'the card of an edit keeps its own number after a return to the previous version',
+      data: {
+        appId: 'a1',
+        stage: 'saved',
+        saved: { version: 2, edited: true },
+      },
+      live: app(1),
+      view: 'default changed 2',
+    },
+    {
+      name: 'the card of a creation keeps its own number after later edits',
       data: {
         appId: 'a1',
         stage: 'saved',
         saved: { version: 1, edited: false },
       },
       live: app(3),
-      caughtUp: true,
-      view: 'default saved 3',
-    },
-    {
-      name: 'a saved version rolled back shows the lower current version',
-      data: {
-        appId: 'a1',
-        stage: 'saved',
-        saved: { version: 3, edited: true },
-      },
-      live: app(2),
-      caughtUp: true,
-      view: 'default changed 2',
+      view: 'default saved 1',
     },
     {
       name: 'a saved app the list no longer holds is unavailable',
@@ -93,11 +80,10 @@ describe('appCardView', () => {
       live: null,
       view: 'failed buildStopped -',
     },
-  ])('$name', ({ data, live, caughtUp = false, view }) => {
+  ])('$name', ({ data, live, view }) => {
     const { state, line } = appCardView(
       { ...data, name: null, preview: null },
       live,
-      caughtUp,
     );
     expect(`${state} ${line?.key ?? '-'} ${line?.version ?? '-'}`).toBe(view);
   });

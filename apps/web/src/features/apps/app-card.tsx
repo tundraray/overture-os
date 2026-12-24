@@ -42,17 +42,15 @@ export type AppCardView = {
 
 /**
  * The card's state from its build group and the app's row in `libraryIndex`: `live`
- * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card shows its
- * own version until the list catches up with it (`caughtUp`), then the list's, which is lower after a rollback.
+ * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card names the
+ * version its own call made, whichever version is active; an unsaved change names the open one.
  */
 export function appCardView(
   { appId, stage, saved }: AppBuildData,
   live: RecordSummary | null | undefined,
-  caughtUp: boolean,
 ): AppCardView {
   if (appId !== null && live === null)
     return { state: 'gone', line: { key: 'unavailable' } };
-  const openVersion = live?.version ?? saved?.version;
   switch (stage) {
     case 'building':
     case 'fixing':
@@ -62,7 +60,7 @@ export function appCardView(
         state: 'default',
         line: {
           key: saved?.edited === true ? 'changed' : 'saved',
-          version: caughtUp ? openVersion : (saved?.version ?? openVersion),
+          version: saved?.version,
         },
       };
     case 'not_saved':
@@ -72,6 +70,7 @@ export function appCardView(
           state: 'failed',
           line: { key: stage === 'stopped' ? 'buildStopped' : 'notBuilt' },
         };
+      const openVersion = live?.version ?? saved?.version;
       if (openVersion === undefined) return { state: 'loading', line: null };
       return {
         state: 'failed',
@@ -84,30 +83,16 @@ export function appCardView(
   }
 }
 
-/**
- * Whether the library list has been read after the success that saved version `saved`: it held that version or a newer
- * one, or the one more read asked for here has brought a lower one. A failed read leaves the list behind.
- */
-function useListCaughtUp(
-  saved: number | null,
+/** Reads the library list once more when it holds a lower version than the call saved, so the open tab follows. */
+function useListCatchUp(
+  saved: number | undefined,
   listed: number | undefined,
-): boolean {
+): void {
   const { libraryIndex } = useShellServices();
-  const [readFor, setReadFor] = useState<number | null>(null);
-  if (saved !== null && readFor !== saved && (listed ?? 0) >= saved)
-    setReadFor(saved);
-  const behind =
-    listed !== undefined &&
-    saved !== null &&
-    readFor !== saved &&
-    listed < saved;
+  const behind = saved !== undefined && listed !== undefined && listed < saved;
   useEffect(() => {
-    if (!behind) return;
-    void libraryIndex.refresh().then(() => {
-      if (libraryIndex.getState().status !== 'error') setReadFor(saved);
-    });
+    if (behind) void libraryIndex.refresh();
   }, [behind, saved, libraryIndex]);
-  return saved !== null && readFor === saved;
 }
 
 /**
@@ -123,8 +108,8 @@ export function AppCard({
 }) {
   const t = useTranslations('apps.card');
   const live = useLiveRecord(data.appId);
-  const caughtUp = useListCaughtUp(data.saved?.version ?? null, live?.version);
-  const { state, line } = appCardView(data, live, caughtUp);
+  useListCatchUp(data.saved?.version, live?.version);
+  const { state, line } = appCardView(data, live);
   const name = data.name ?? live?.name ?? t('unnamed');
   return (
     <CompactCard
