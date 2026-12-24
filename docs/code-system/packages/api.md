@@ -53,7 +53,7 @@ flowchart LR
     class guard,ctrl,svc,repo,pg unchanged
 ```
 
-`SessionGuard` стоит на всём API ([auth-boundary.md](../patterns/auth-boundary.md)). Контроллер берёт владельца из `req.user` и зовёт сервис своего модуля или сервис пакета `agents`. Сервис проверяет правила и читает строки через репозитории `packages/db`; несколько записей вместе он оборачивает в `db.transaction` ([repository-over-transaction.md](../patterns/repository-over-transaction.md)). Отказ с кодом строит `httpError`: статус и текст каждого кода задаёт одна карта `API_ERRORS` в `common/api-error.ts`.
+`SessionGuard` стоит на всём API ([auth-boundary.md](../patterns/auth-boundary.md)). Контроллер берёт владельца из `req.user` и зовёт сервис своего модуля или сервис пакета `agents`. Сервис проверяет правила и читает строки через репозитории `packages/db`; несколько записей вместе он оборачивает в `db.transaction` ([repository-over-transaction.md](../patterns/repository-over-transaction.md)). Отказ с кодом строит `httpError`: статус и текст каждого кода задаёт одна карта `API_ERRORS` в `common/api-error.ts`. Символ U+0000 в теле, параметре запроса или параметре пути отклоняет с 400 `VALIDATION_FAILED` один глобальный `NoNulPipe` (`common/no-nul.pipe.ts`), поэтому схемы и сервисы маршрутов его не проверяют.
 
 ## Модули
 
