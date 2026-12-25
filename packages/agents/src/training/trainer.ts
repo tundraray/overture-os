@@ -1,6 +1,7 @@
 import {
   AgentMessageKindSchema,
   ASK_USER_TOOL,
+  CHILD_FINISHED_KIND,
   READ_SKILL_TOOL,
   SessionTaskStatusSchema,
   TASK_CREATE_TOOL,
@@ -244,8 +245,8 @@ export class Trainer extends BaseAgent {
   }
 
   /**
-   * The step of a model that has already answered and gets nothing new, as when a run of the round ends after the
-   * user was answered: its last answer ends the turn by the same rule (`endOfTurn`), without a model call.
+   * The step of a model that has already answered and brings only ends of runs, as when a run of the round ends after
+   * the user was answered: its last answer ends the turn by the same rule (`endOfTurn`), without a model call.
    * `undefined` — the model owes an answer.
    */
   private async answeredStep(
@@ -255,7 +256,11 @@ export class Trainer extends BaseAgent {
     prelude: StepPrelude | undefined,
   ): Promise<StepResult | undefined> {
     const startedAt = Date.now();
-    const text = request.delivered.length > 0 ? null : finalAnswerOf(view);
+    // A retry delivers no entry, and the model is still to be asked.
+    const bringsMore =
+      request.delivered.length > 0 ||
+      ctx.messages.some((message) => message.kind !== CHILD_FINISHED_KIND);
+    const text = bringsMore ? null : finalAnswerOf(view);
     if (text === null) return undefined;
     const { ending, inFlight } = await this.endOfTurn(ctx, {
       answerFields: [],

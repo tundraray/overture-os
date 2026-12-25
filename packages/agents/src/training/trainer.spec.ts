@@ -36,11 +36,26 @@ const answer: HistoryEntry = {
   },
 };
 
-/** A training the user wrote to during its replays, in the step that a replay's end wakes. */
+const failed: HistoryEntry = {
+  seq: 4,
+  kind: 'event',
+  createdAt: AT,
+  content: { event: 'failed', reason: 'step_failed', model: null },
+};
+
+const replayEnded = {
+  messageId: 'm1',
+  kind: 'child_finished',
+  payload: { taskId: 'replay-1' },
+} as StepMessage;
+const retried = { messageId: 'm2', kind: 'retry', payload: {} } as StepMessage;
+
+/** A training the user wrote to during its replays, in a step that a replay's end wakes unless told otherwise. */
 async function stepOn(input: {
   readonly entries: HistoryEntry[];
   readonly running: readonly string[];
   readonly step: 'modelStep' | 'compactionStep';
+  readonly message?: StepMessage;
 }) {
   const modelCalled = new Error('the model is called');
   const trainer = Object.assign(new Trainer(), {
@@ -83,13 +98,7 @@ async function stepOn(input: {
     type: 'trainer',
     input: {},
     stepNo: 4,
-    messages: [
-      {
-        messageId: 'm1',
-        kind: 'child_finished',
-        payload: { taskId: 'replay-1' },
-      } as StepMessage,
-    ],
+    messages: [input.message ?? replayEnded],
     logger: createLogger({ sinks: [], minLevel: 'error' }),
   } as unknown as StepContext;
   const view: SessionHistory = { entries: input.entries, lastSeq: 3 };
@@ -108,7 +117,8 @@ async function stepOn(input: {
 }
 
 // Catches: a paid model call on a history that ends with the model's own answer, whose empty reply fails the training;
-// a training that ends while its replays run; and a question of the user left without an answer.
+// a training that ends while its replays run; a question of the user left without an answer; and a retry that
+// completes the training with the old answer.
 describe('a replay ends after the user wrote to the training', () => {
   const completed = {
     outcome: 'complete',
@@ -144,7 +154,15 @@ describe('a replay ends after the user wrote to the training', () => {
       step: 'modelStep' as const,
       expected: 'model called',
     },
-  ])('$row', async ({ entries, running, step, expected }) => {
-    expect(await stepOn({ entries, running, step })).toEqual(expected);
+    {
+      row: 'the user retries a failed step: the model is asked',
+      entries: [question, answer, failed],
+      running: [],
+      step: 'modelStep' as const,
+      message: retried,
+      expected: 'model called',
+    },
+  ])('$row', async ({ expected, ...input }) => {
+    expect(await stepOn(input)).toEqual(expected);
   });
 });
