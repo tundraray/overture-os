@@ -1661,13 +1661,10 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         const deepAgent = agentNamed(ran.agents, question);
         expect(deepAgent.origin).toMatchObject(DEEP_RESEARCH_ORIGIN);
         const run = await api.run(deepAgent.agentId);
-        expect([run.origin.recordId, run.deepAgent.agentId, run.brief]).toEqual(
-          [
-            DEEP_RESEARCH.id,
-            deepAgent.agentId,
-            { question, boundaries: '', result: '' },
-          ],
-        );
+        expect([run.origin.recordId, run.brief]).toEqual([
+          DEEP_RESEARCH.id,
+          { question, boundaries: '', result: '' },
+        ]);
         const deepAgentPage = await api.agentPage(deepAgent.agentId);
         expect(deepAgentPage.agent.origin).toMatchObject(DEEP_RESEARCH_ORIGIN);
         expect(deepAgentPage.agent).not.toHaveProperty('parentDescription');

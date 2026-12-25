@@ -365,17 +365,13 @@ function createTestRunTools(deps: {
     prepare: async ({ args, caller }) =>
       (await launchableAgent(caller.ownerId, args.agentId)) !== undefined,
     async execute({ args, caller, callId, prepared }) {
-      const call = {
+      if (prepared !== true) return refused(NOT_LAUNCHABLE);
+      await deps.testRuns.take(caller.agentId, args.agentId);
+      logger.info('agent taken', {
         testRunId: caller.agentId,
         callId,
         agentId: args.agentId,
-      };
-      if (prepared !== true) {
-        logger.info('take refused', { ...call, reason: 'not_launchable' });
-        return refused(NOT_LAUNCHABLE);
-      }
-      await deps.testRuns.take(caller.agentId, args.agentId);
-      logger.info('agent taken', call);
+      });
       return {
         kind: 'done',
         outcome: 'success',
@@ -474,11 +470,8 @@ function createTestRunTools(deps: {
               prepared.context,
               prepared.reviewed.card,
             );
-      if (saved.outcome === 'refused') {
-        const answer = refusalOf(saved);
-        logger.info('create agent refused', { ...call, reason: answer.reason });
-        return { kind: 'refused', ...answer };
-      }
+      if (saved.outcome === 'refused')
+        return { kind: 'refused', ...refusalOf(saved) };
       const agentId = await deps.testRuns.adoptAgent({
         testRunId: row.id,
         recordId: saved.recordId,

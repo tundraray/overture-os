@@ -180,46 +180,12 @@ export interface TrackerChatToolsOptions {
   readonly logger: Logger;
 }
 
-/** The fields of a tracker tool call's log record, shared by every outcome of both tracker tools. */
-function trackerCallFields(
-  input: {
-    readonly caller: { ownerId: string; agentId: string; rootId: string };
-    readonly callId: string;
-  },
-  tool: string,
-  fields: {
-    readonly action?: string;
-    readonly taskId?: string | null;
-    readonly outcome: string;
-    readonly reason?: string;
-    readonly delegateAgentId?: string | null;
-    readonly sentTo?: string | null;
-    readonly subtasks?: number;
-  },
-) {
-  return {
-    ownerId: input.caller.ownerId,
-    agentId: input.caller.agentId,
-    conversationId: input.caller.rootId,
-    callId: input.callId,
-    tool,
-    action: fields.action ?? null,
-    taskId: fields.taskId ?? null,
-    outcome: fields.outcome,
-    reason: fields.reason ?? null,
-    delegateAgentId: fields.delegateAgentId ?? null,
-    sentTo: fields.sentTo ?? null,
-    subtasks: fields.subtasks ?? null,
-  };
-}
-
 /**
  * `list_tasks` and `manage_task` of the main chat (tracker-chat design-core.md, KD-1 – KD-3): built-in and `in_commit`,
  * so the task's rows commit with the call's result and the step. `list_tasks` is `rootOnly`; `manage_task` is named by `ChatAgent` outside a
  * tracker task's conversation (design-extras.md). Each is a thin adapter over
- * `TrackerService`, the methods the tracker's routes call, for `caller.ownerId` only. The log names the user, the
- * agent, the conversation, the call, the action, the task, the outcome and the reason; never a title, a description,
- * a label or a comment.
+ * `TrackerService`, the methods the tracker's routes call, for `caller.ownerId` only. The log never names a title,
+ * a description, a label or a comment.
  */
 export function createTrackerChatTools(options: TrackerChatToolsOptions) {
   const { tracker, db } = options;
@@ -250,10 +216,6 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
         throw new Error(
           `${LIST_TASKS_TOOL} of agent ${input.caller.agentId} runs without its prepare`,
         );
-      logger.info(
-        'tracker tool call',
-        trackerCallFields(input, LIST_TASKS_TOOL, { outcome: 'success' }),
-      );
       return { kind: 'done', outcome: 'success', text: input.prepared };
     },
   };
@@ -474,36 +436,20 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       forward: args.forward,
       note: args.note !== undefined,
     }),
-    async execute(input) {
-      const { args, caller } = input;
+    async execute({ args, caller, callId }) {
       const result = await act(args, caller).catch((error: unknown) =>
         refusalOf(error, args),
       );
-      if ('kind' in result) {
-        logger.info(
-          'tracker tool call',
-          trackerCallFields(input, MANAGE_TASK_TOOL, {
-            action: args.action,
-            taskId: args.taskId,
-            outcome: 'refused',
-            reason: result.reason,
-            delegateAgentId: args.agentId,
-          }),
-        );
-        return result;
-      }
-      logger.info(
-        'tracker tool call',
-        trackerCallFields(input, MANAGE_TASK_TOOL, {
-          action: args.action,
-          taskId: result.task.id,
-          outcome: 'success',
-          delegateAgentId: args.agentId,
-          sentTo: result.sentTo,
-          subtasks:
-            result.done.action === 'delete' ? result.done.subtasks : undefined,
-        }),
-      );
+      if ('kind' in result) return result;
+      // The runner's record of the call has none of these: the task a create made, the conversation a comment or
+      // a delegation went to, the subtasks a delete took.
+      logger.info('tracker tool call', {
+        agentId: caller.agentId,
+        callId,
+        taskId: result.task.id,
+        sentTo: result.sentTo ?? null,
+        subtasks: result.done.action === 'delete' ? result.done.subtasks : null,
+      });
       return {
         kind: 'done',
         outcome: 'success',

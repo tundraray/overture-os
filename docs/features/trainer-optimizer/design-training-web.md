@@ -12,9 +12,9 @@
 
 ### Key Decisions
 
-#### KD-1: Строки итога, метки и «чем не лучше» веб выводит одной чистой функцией по `TrainingView`; экономию считает `attemptGains`, перенесённая в `contracts`
+#### KD-1: Строки итога, метки и «чем не лучше» веб выводит одной чистой функцией по `TrainingView`; экономию стоимости считает `costSaving` из `contracts`
 
-Сервер отдаёт у каждой оценённой попытки итог `AttemptOutcome` и место `standing`, а окупаемость — числом `payback`. Какие строки MC-3 и MC-6 из этого следуют, решает одна функция веба ([pure-decision.md](../../code-system/patterns/pure-decision.md)): основная попытка итога (UXRD KD-3), строки рекомендаций с причинами и строки недостающих рекомендаций, «Лучшая пока», метка и строка проверки каждой попытки, отметка о малом числе оценённых задач, «Попыток: {k} из {n}» с причиной по `roundEnd`. Её зовут вкладка и последняя карточка обучения в ленте, поэтому они не расходятся. Экономию токенов, стоимости решённой задачи и ускорение считает `attemptGains`; сегодня она лежит в `agents/training` без вызывающих и переезжает в `contracts`, откуда её берут веб и тренер — правило, нужное обеим сторонам, живёт там.
+Сервер отдаёт у каждой оценённой попытки итог `AttemptOutcome` и место `standing`, а окупаемость — числом `payback`. Какие строки MC-3 и MC-6 из этого следуют, решает одна функция веба ([pure-decision.md](../../code-system/patterns/pure-decision.md)): основная попытка итога (UXRD KD-3), строки рекомендаций с причинами и строки недостающих рекомендаций, «Лучшая пока», метка и строка проверки каждой попытки, отметка о малом числе оценённых задач, «Попыток: {k} из {n}» с причиной по `roundEnd`. Её зовут вкладка и последняя карточка обучения в ленте, поэтому они не расходятся. Экономию стоимости решённой задачи считает `costSaving` из `contracts`: долю, на которую решённая задача у попытки дешевле, чем у основы. `null` значит, что экономия не определена, например когда одна из сторон ничего не решила.
 
 Тексты с сервера нарушили бы правило веба «код вне React не строит текст» и не знали бы языка сотрудника. Поля экономии в `TrainingView` хранили бы производное от `AttemptOutcome` вторым фактом, а своя формула в вебе стала бы второй копией правила.
 
@@ -68,7 +68,7 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | Вкладка «Обучение» `TrainingTab` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | цель, итог раунда, список попыток (KD-2) |
 | Сводка раунда — функция веба по `TrainingView` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | искали в `run-tab.tsx` и `training-card.tsx`: там только «первая рекомендованная»; заменяет её (KD-1) |
-| `attemptGains` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | переезжает из `agents/training` в `contracts` вместе со своим тестом (KD-1) |
+| `costSaving` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | экономия стоимости решённой задачи; лежит в `contracts` со своим тестом (KD-1) |
 | Блок попытки | [training-attempt.md](../../design-system/components/training-attempt.md) | new | искали в `training-comparison.tsx` и `test-run-rounds.tsx`: строка на задачу без гипотезы, метки и действия; `Comparison` удаляется (KD-2) |
 | Баллы ответа | [answer-scores.md](../../design-system/components/answer-scores.md) | new | искали строку теста с `StateBadge` в `test-run-rounds.tsx`: только вердикт и причина (KD-3) |
 | `VersionChanges` | [training-attempt.md](../../design-system/components/training-attempt.md), часть 8 | extended | скиллы, сабагенты, без «Почему» (KD-4) |
@@ -451,3 +451,4 @@ sequenceDiagram
 | 1.2 | 2026-12-14 | Схему скрипта проверяет форма до отправки; отказ сервера по полю схемы не ставит ошибку под полем, любой отказ сервера показывается общим текстом `describeLibraryError` |
 | 1.1 | 2026-12-14 | Открытых вопросов нет: недостающие значения добавили части `training` (`attemptLimit`, `openAttempt`, `model` и `servers`, `threshold` и `drop`, `solved`, `attempt`, `baseVersion`, `roundEnd`) и `components` (`baseContent`); строки итога, меток, моделей, серверов и блок «Было» строятся по ним |
 | 1.3 | 2026-12-24 | Старт шлёт язык страницы `language` вместе с целью (окно старта) |
+| 1.4 | 2026-12-24 | По коду: экономию стоимости считает `costSaving` из `contracts`; экономии токенов и ускорения нет (KD-1, Building-block Inventory) |

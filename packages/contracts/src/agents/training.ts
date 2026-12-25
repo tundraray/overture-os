@@ -99,7 +99,6 @@ export const TrainingStateSchema = z.object({
   running: z
     .object({
       id: z.uuid(),
-      startedBy: z.string(),
       startedAt: z.iso.datetime(),
       spentUsd: z.number(),
       capUsd: z.number(),
@@ -228,30 +227,15 @@ export const AttemptOutcomeSchema = z.object({
 export type AttemptOutcome = z.infer<typeof AttemptOutcomeSchema>;
 
 /**
- * What an attempt saves against the base in its pairs: tokens (input plus output), cost per solved task and speed;
- * `null` — not defined, as when a side solved nothing.
+ * The share of the cost per solved task an attempt saves against the base in its pairs; `null` — not defined, as
+ * when a side solved nothing.
  */
-export function attemptGains(outcome: AttemptOutcome): {
-  tokenSaving: number | null;
-  costSaving: number | null;
-  speedup: number | null;
-} {
-  const { attempt, base } = outcome;
-  const baseTokens = base.inputTokens + base.outputTokens;
-  return {
-    tokenSaving:
-      baseTokens === 0
-        ? null
-        : 1 - (attempt.inputTokens + attempt.outputTokens) / baseTokens,
-    costSaving:
-      attempt.costPerSolved === null ||
-      base.costPerSolved === null ||
-      base.costPerSolved === 0
-        ? null
-        : 1 - attempt.costPerSolved / base.costPerSolved,
-    speedup:
-      attempt.durationMs === 0 ? null : base.durationMs / attempt.durationMs,
-  };
+export function costSaving({ attempt, base }: AttemptOutcome): number | null {
+  return attempt.costPerSolved === null ||
+    base.costPerSolved === null ||
+    base.costPerSolved === 0
+    ? null
+    : 1 - attempt.costPerSolved / base.costPerSolved;
 }
 
 /**
@@ -457,7 +441,6 @@ const RoundReplaySchema = RunNumbersSchema.extend({ conversationId: z.uuid() });
 /** Response of GET /api/library/:id/training/:trainingId (design-training.md, `TrainingView`), for its starter only. */
 export const TrainingViewSchema = z.object({
   agent: z.object({ id: z.uuid(), name: z.string() }),
-  startedBy: z.string(),
   /** The start of the latest round; the training's start in round 1. */
   startedAt: z.iso.datetime(),
   /** The number of the latest round, from 1. */

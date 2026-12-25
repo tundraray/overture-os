@@ -78,7 +78,6 @@ const chosen = (number: number, as: Recommendation[], extra = {}) =>
 
 const view = (fields: Partial<TrainingView>): TrainingView => ({
   agent: { id: '00000000-0000-4000-8000-000000000001', name: 'Analyst' },
-  startedBy: 'Anna Smith',
   startedAt: '2026-12-14T10:00:00.000Z',
   round: 1,
   baseVersion: 1,

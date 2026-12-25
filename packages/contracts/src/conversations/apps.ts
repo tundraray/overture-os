@@ -488,11 +488,3 @@ export const AppProgramProblemSchema = z.object({
   message: z.string(),
 });
 export type AppProgramProblem = z.infer<typeof AppProgramProblemSchema>;
-
-/** Body of the 422 RECORD_REJECTED `program_invalid` of an app's save: every problem of its program. */
-export const ProgramInvalidErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal('RECORD_REJECTED'),
-  reason: z.literal('program_invalid'),
-  problems: z.array(AppProgramProblemSchema).min(1),
-});
-export type ProgramInvalidError = z.infer<typeof ProgramInvalidErrorSchema>;

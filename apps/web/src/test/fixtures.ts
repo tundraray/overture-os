@@ -814,7 +814,6 @@ export function modelDefaults(
     chatModel: null,
     embeddingModel: null,
     updatedAt: null,
-    updatedBy: null,
     ...overrides,
   });
 }
@@ -987,7 +986,7 @@ export function delegation(
   });
 }
 
-/** GET /agents/:id/run of the deep agent `deep` «Research»: one subagent «Analyst», nothing called yet. */
+/** GET /agents/:id/run of the deep agent «Research». */
 export function deepAgentRunView(
   overrides: Partial<DeepAgentRunView> = {},
 ): DeepAgentRunView {
@@ -998,14 +997,6 @@ export function deepAgentRunView(
       boundaries: '',
       result: '',
     },
-    deepAgent: agentView({
-      agentId: 'deep',
-      name: 'Research',
-      origin: deepAgentOrigin(),
-    }),
-    team: [{ name: 'Analyst', maxRuns: 3, final: false }],
-    steps: [],
-    limitRefusals: [],
     ...overrides,
   });
 }

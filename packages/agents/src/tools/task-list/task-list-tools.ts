@@ -257,14 +257,9 @@ export function createTaskListTools(deps: {
     loggedArgs: (args) => ({
       taskId: typeof args.taskId === 'number' ? args.taskId : null,
     }),
-    async execute({ args, caller, callId }) {
+    async execute({ args, caller }) {
       const tasks = await sessionTaskRows.list(caller.agentId);
       const task = tasks.find((candidate) => candidate.number === args.taskId);
-      logger.info('task read', {
-        ...idsOf(caller, callId),
-        number: args.taskId,
-        found: task !== undefined,
-      });
       return task === undefined
         ? {
             kind: 'done',

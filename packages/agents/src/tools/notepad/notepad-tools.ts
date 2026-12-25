@@ -1,4 +1,3 @@
-import type { Logger } from '@overture-os/common';
 import {
   DocumentRefSchema,
   documentLine,
@@ -202,7 +201,6 @@ export function createNotepadTools(deps: {
   readonly documentRows: DocumentsRepository;
   readonly documents: NotepadDocuments;
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
-  readonly logger: Logger;
 }): [
   InCommitAgentTool<CreateArgs>,
   InCommitAgentTool<AppendArgs>,
@@ -211,10 +209,9 @@ export function createNotepadTools(deps: {
   InCommitAgentTool<NoArgs>,
   InCommitAgentTool<NoArgs>,
 ] {
-  const logger = deps.logger.child({ service: 'agents.notepad' });
   const { documentRows, documents, settingsRows } = deps;
 
-  /** A notepad tool: its call runs on the caller's run and is logged with its ids, arguments and outcome. */
+  /** A notepad tool: its call runs on the caller's notepad. */
   function notepadTool<Args extends Record<string, unknown>>(tool: {
     readonly name: string;
     readonly description: string;
@@ -233,20 +230,8 @@ export function createNotepadTools(deps: {
       ...(tool.readOnly === undefined ? {} : { readOnly: tool.readOnly }),
       mode: 'in_commit',
       loggedArgs: loggedNotepadArgs,
-      async execute({ args, caller, callId }) {
-        const scope = scopeOf(caller);
-        const result = await tool.run(args, scope, caller);
-        logger.info('notepad call', {
-          tool: tool.name,
-          ...scope,
-          taskId: caller.agentId,
-          rootId: caller.rootId,
-          ownerId: caller.ownerId,
-          callId,
-          ...loggedNotepadArgs(args),
-          outcome: result.kind === 'done' ? result.outcome : result.reason,
-        });
-        return result;
+      async execute({ args, caller }) {
+        return tool.run(args, scopeOf(caller), caller);
       },
     };
   }

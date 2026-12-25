@@ -452,14 +452,13 @@ export type ProviderModelsLoad = z.infer<typeof ProviderModelsLoadSchema>;
 
 // ---------- Model defaults ----------
 
-/** Response of GET/PUT /api/admin/model-defaults; `updatedAt` and `updatedBy` are `null` until first set. */
+/** Response of GET/PUT /api/admin/model-defaults; `updatedAt` is `null` until first set. */
 export const ModelDefaultsSchema = z.object({
   /** `null` — not chosen. */
   chatModel: ModelIdSchema.nullable(),
   /** `null` — not chosen. */
   embeddingModel: ModelIdSchema.nullable(),
   updatedAt: z.iso.datetime().nullable(),
-  updatedBy: z.uuid().nullable(),
 });
 export type ModelDefaults = z.infer<typeof ModelDefaultsSchema>;
 

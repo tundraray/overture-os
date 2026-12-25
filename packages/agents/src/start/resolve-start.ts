@@ -173,7 +173,10 @@ export async function resolveNamedStart(
 ): Promise<NamedStartResolution> {
   const { ownerId, kind, callerModel, listed } = request;
   // The model copies the name out of a data envelope, where it stands escaped.
-  const name = unescapeData(request.name);
+  const asked = unescapeData(request.name);
+  // A model sometimes names a chosen record by the id it read next to the name.
+  const name =
+    request.chosen.find((record) => record.id === asked)?.name ?? asked;
   const header =
     chosenHeader({ ...request, name }) ?? nameWinner(listed, kind, name);
   if (header === null && nameWinner(listed, otherKind(kind), name) !== null)

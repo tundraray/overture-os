@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type AttemptOutcome, attemptGains } from './training';
+import { type AttemptOutcome, costSaving } from './training';
 
 type Side = AttemptOutcome['attempt'];
 
@@ -45,44 +45,31 @@ const outcome = (
   drop: 0.25,
 });
 
-// Catches: a saving counted from the total cost instead of the cost per solved task, a speedup counted from anything
-//   but the duration, a saving reported when a side solved nothing.
-describe('attemptGains', () => {
-  it.each<
-    [string, Partial<Side>, Partial<Side>, ReturnType<typeof attemptGains>]
-  >([
+// Catches: a saving counted from the total cost instead of the cost per solved task, a saving reported when a side
+//   solved nothing.
+describe('costSaving', () => {
+  it.each<[string, Partial<Side>, Partial<Side>, number | null]>([
     [
-      'cheaper per solved task, same total cost, twice as fast',
-      { costUsd: 1, costPerSolved: 0.3, durationMs: 500, steps: 9 },
-      { costUsd: 1, costPerSolved: 0.4, durationMs: 1000 },
-      { tokenSaving: 0, costSaving: 0.25, speedup: 2 },
-    ],
-    [
-      'fewer tokens',
-      { inputTokens: 60, outputTokens: 20 },
-      { inputTokens: 90, outputTokens: 10 },
-      { tokenSaving: 0.2, costSaving: 0, speedup: 1 },
+      'cheaper per solved task, same total cost',
+      { costUsd: 1, costPerSolved: 0.3 },
+      { costUsd: 1, costPerSolved: 0.4 },
+      0.25,
     ],
     [
       'the base solved nothing -> no cost saving',
       { costPerSolved: 0.3 },
       { solved: 0, costPerSolved: null },
-      { tokenSaving: 0, costSaving: null, speedup: 1 },
+      null,
     ],
     [
       'the attempt solved nothing -> no cost saving',
       { solved: 0, costPerSolved: null },
       { costPerSolved: 0.4 },
-      { tokenSaving: 0, costSaving: null, speedup: 1 },
+      null,
     ],
-  ])('%s', (_, attempt, base, gains) => {
-    const result = attemptGains(outcome(attempt, base));
-    expect(result).toEqual({
-      tokenSaving:
-        gains.tokenSaving === null ? null : expect.closeTo(gains.tokenSaving),
-      costSaving:
-        gains.costSaving === null ? null : expect.closeTo(gains.costSaving),
-      speedup: gains.speedup === null ? null : expect.closeTo(gains.speedup),
-    });
+  ])('%s', (_, attempt, base, saving) => {
+    expect(costSaving(outcome(attempt, base))).toEqual(
+      saving === null ? null : expect.closeTo(saving),
+    );
   });
 });

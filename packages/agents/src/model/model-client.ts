@@ -703,17 +703,6 @@ export class ModelClient {
       cutOff,
       durationMs,
     });
-    for (const call of generation.toolCalls) {
-      if (call.args === null)
-        request.logger.warn('model wrote tool arguments that are not JSON', {
-          rootId: request.rootId,
-          taskId: request.taskId,
-          model: request.model,
-          callId,
-          toolCallId: call.toolCallId,
-          toolName: call.toolName,
-        });
-    }
     return {
       kind: 'answer',
       text: generation.text,

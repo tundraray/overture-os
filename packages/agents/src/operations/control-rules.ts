@@ -29,7 +29,7 @@ export function isRetryable(root: {
 }
 
 /** What an interrupt does to an agent. */
-export type InterruptAction = 'nothing' | 'stop' | 'interrupt';
+type InterruptAction = 'nothing' | 'stop' | 'interrupt';
 
 /**
  * Picks what an interrupt does to an agent: nothing while it waits for messages, a stop of it and its tree while it waits

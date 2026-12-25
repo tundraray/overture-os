@@ -228,7 +228,6 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
           readMaxTokens: 25_000,
         },
         updatedAt: null,
-        updatedBy: null,
       }),
     },
     (text) => text,

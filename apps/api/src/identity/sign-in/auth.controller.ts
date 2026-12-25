@@ -36,6 +36,10 @@ import {
 } from '@overture-os/contracts';
 import type { CookieOptions, Request, Response } from 'express';
 import { AuditLog } from '../../audit/audit-log';
+import {
+  RouteRequest,
+  validFields,
+} from '../../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { SettingsService } from '../../settings/settings.service';
 import type { AuthedRequest } from '../auth-user';
@@ -225,6 +229,9 @@ export class AuthController {
   }
 
   /** 204 and the new `aos_locale`; only the user of `req.user` changes (i18n KD-4). */
+  @RouteRequest((body) =>
+    validFields(LanguageBodySchema, body, ({ language }) => ({ language })),
+  )
   @Put('me/language')
   @HttpCode(204)
   async changeLanguage(
@@ -234,92 +241,69 @@ export class AuthController {
   ): Promise<void> {
     await this.users.setOwnLanguage(req.user.id, body.language);
     setLocaleCookie(res, body.language);
-    this.logger.info('language saved', {
-      userId: req.user.id,
-      sessionId: req.user.sessionId,
-      language: body.language,
-      outcome: 'ok',
-    });
   }
 
   /** 204 without a body and without a cookie; null — as in the organisation; only the user of `req.user` changes (theming KD-1). */
+  @RouteRequest((body) =>
+    validFields(ThemeBodySchema, body, ({ theme }) => ({ theme })),
+  )
   @Put('me/theme')
   @HttpCode(204)
-  async changeTheme(
+  changeTheme(
     @Body(new ZodValidationPipe(ThemeBodySchema)) body: ThemeBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    await this.users.setOwnTheme(req.user.id, body.theme);
-    this.logger.info('theme saved', {
-      userId: req.user.id,
-      sessionId: req.user.sessionId,
-      theme: body.theme,
-      outcome: 'ok',
-    });
+    return this.users.setOwnTheme(req.user.id, body.theme);
   }
 
   /**
    * 204; the browser's zone of the user of `req.user` (turn-context KD-1). 400 VALIDATION_FAILED — a name the
    * IANA time zone database does not hold.
    */
+  @RouteRequest((body) =>
+    validFields(TimeZoneBodySchema, body, ({ timeZone }) => ({ timeZone })),
+  )
   @Put('me/time-zone')
   @HttpCode(204)
-  async changeTimeZone(
+  changeTimeZone(
     @Body(new ZodValidationPipe(TimeZoneBodySchema)) body: TimeZoneBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    await this.users.setOwnTimeZone(req.user.id, body.timeZone);
-    this.logger.info('time zone saved', {
-      userId: req.user.id,
-      sessionId: req.user.sessionId,
-      timeZone: body.timeZone,
-      outcome: 'ok',
-    });
+    return this.users.setOwnTimeZone(req.user.id, body.timeZone);
   }
 
   /** 204; only the user of `req.user` changes (live-feed design-server.md, KD-7). */
+  @RouteRequest((body) =>
+    validFields(NotificationLevelBodySchema, body, ({ level }) => ({ level })),
+  )
   @Put('me/notification-level')
   @HttpCode(204)
-  async changeNotificationLevel(
+  changeNotificationLevel(
     @Body(new ZodValidationPipe(NotificationLevelBodySchema))
     body: NotificationLevelBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    await this.users.setOwnNotificationLevel(req.user.id, body.level);
-    this.logger.info('notification level saved', {
-      userId: req.user.id,
-      sessionId: req.user.sessionId,
-      level: body.level,
-      outcome: 'ok',
-    });
+    return this.users.setOwnNotificationLevel(req.user.id, body.level);
   }
 
   /** 204; the newest "What's new" entry the user of `req.user` has seen (news-and-tour KD-1). */
+  @RouteRequest((body) =>
+    validFields(NewsSeenBodySchema, body, ({ newsSeenId }) => ({ newsSeenId })),
+  )
   @Put('me/news-seen')
   @HttpCode(204)
-  async markNewsSeen(
+  markNewsSeen(
     @Body(new ZodValidationPipe(NewsSeenBodySchema)) body: NewsSeenBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    await this.users.setOwnNewsSeen(req.user.id, body.newsSeenId);
-    this.logger.info('news seen saved', {
-      userId: req.user.id,
-      sessionId: req.user.sessionId,
-      newsSeenId: body.newsSeenId,
-      outcome: 'ok',
-    });
+    return this.users.setOwnNewsSeen(req.user.id, body.newsSeenId);
   }
 
   /** 204; the user of `req.user` finished or skipped the first-run tour, at the time of the request (news-and-tour KD-1). */
   @Put('me/tour-done')
   @HttpCode(204)
-  async markTourDone(@Req() req: AuthedRequest): Promise<void> {
-    await this.users.setOwnTourDone(req.user.id);
-    this.logger.info('tour done saved', {
-      userId: req.user.id,
-      sessionId: req.user.sessionId,
-      outcome: 'ok',
-    });
+  markTourDone(@Req() req: AuthedRequest): Promise<void> {
+    return this.users.setOwnTourDone(req.user.id);
   }
 
   /**

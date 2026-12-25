@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
+import { Injectable } from '@nestjs/common';
 import {
   DeepAgentContentSchema,
   isStartable,
@@ -11,7 +10,7 @@ import {
 } from '@overture-os/contracts';
 import { AgentsRepository } from '@overture-os/db';
 import { IdentityDirectory } from '../../identity/identity-directory';
-import { LibraryRecords, recordFields } from '../records/library-records';
+import { LibraryRecords } from '../records/library-records';
 import { LibrarySave } from '../records/library-save';
 import type {
   ChatChange,
@@ -62,16 +61,6 @@ function chatSaved(result: SaveResult, request: SaveRequest): ChatSaveResult {
         recordId: result.record.id,
         version: result.record.version,
       };
-}
-
-function chatOutcomeFields(result: ChatReview | ChatSaveResult): LogFields {
-  return result.outcome === 'refused'
-    ? {
-        outcome: 'refused',
-        reason: result.refusal,
-        path: result.field?.path ?? null,
-      }
-    : { outcome: result.outcome };
 }
 
 /** The refusal of a system record created by a user who is not an administrator; its text names `system`. */
@@ -233,7 +222,6 @@ export class LibraryChatService {
     private readonly saving: LibrarySave,
     private readonly repository: AgentsRepository,
     private readonly identity: IdentityDirectory,
-    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
   /**
@@ -260,18 +248,9 @@ export class LibraryChatService {
   /** `list_records`: the records the user sees. */
   async chatRecords(context: ChatContext): Promise<ChatRecord[]> {
     const { viewer } = context;
-    const startedAt = Date.now();
-    const records = (await this.records.visible(viewer)).flatMap(
+    return (await this.records.visible(viewer)).flatMap(
       (record) => chatRecordOf(record, viewer.id) ?? [],
     );
-    this.logger.info('library operation', {
-      operation: 'chat_list',
-      viewerId: viewer.id,
-      outcome: 'ok',
-      count: records.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return records;
   }
 
   /** `read_record`: a record the chat may read — an app among them — or `null`: missing or not seen, answered alike. */
@@ -279,19 +258,10 @@ export class LibraryChatService {
     context: ChatContext,
     recordId: string,
   ): Promise<ChatRecord | null> {
-    const startedAt = Date.now();
     const target = await this.records.visibleOne(context.viewer, recordId);
-    const record =
-      target === undefined ? null : chatRecordOf(target, context.viewer.id);
-    this.logger.info('library operation', {
-      operation: 'chat_read',
-      viewerId: context.viewer.id,
-      recordId,
-      outcome: record === null ? 'not_found' : 'ok',
-      ...(record === null ? {} : recordFields(record)),
-      durationMs: Date.now() - startedAt,
-    });
-    return record;
+    return target === undefined
+      ? null
+      : chatRecordOf(target, context.viewer.id);
   }
 
   /**
@@ -299,49 +269,6 @@ export class LibraryChatService {
    * write. The card names the record — on create the id chosen now — and the version the user sees.
    */
   async reviewChatChange(
-    context: ChatContext,
-    change: ChatChange,
-  ): Promise<ChatReview> {
-    const startedAt = Date.now();
-    const review = await this.reviewed(context, change);
-    this.logger.info('library operation', {
-      operation: 'chat_review',
-      actorId: context.viewer.id,
-      isAdmin: context.isAdmin,
-      action: change.action,
-      recordId: change.action === 'create' ? null : change.recordId,
-      ...chatOutcomeFields(review),
-      durationMs: Date.now() - startedAt,
-    });
-    return review;
-  }
-
-  /**
-   * The save of an approved card in the step's transaction (Invariant 3): the same
-   * checks run again on the version the card showed — another version is `version_conflict` — and the
-   * record's version and its audit event are written at a savepoint of the step's transaction. The
-   * self-learning flag and the scripts are the stored ones on an edit, off and none on a create (KD-2).
-   */
-  async saveChatChange(
-    context: ChatContext,
-    card: LibraryRecordCard,
-  ): Promise<ChatSaveResult> {
-    const startedAt = Date.now();
-    const saved = await this.savedFromCard(context, card);
-    this.logger.info('library operation', {
-      operation: 'chat_save',
-      actorId: context.viewer.id,
-      isAdmin: context.isAdmin,
-      action: card.action,
-      recordId: card.recordId,
-      fromVersion: card.previous?.version ?? null,
-      ...chatOutcomeFields(saved),
-      durationMs: Date.now() - startedAt,
-    });
-    return saved;
-  }
-
-  private async reviewed(
     context: ChatContext,
     change: ChatChange,
   ): Promise<ChatReview> {
@@ -409,7 +336,13 @@ export class LibraryChatService {
     };
   }
 
-  private async savedFromCard(
+  /**
+   * The save of an approved card in the step's transaction (Invariant 3): the same
+   * checks run again on the version the card showed — another version is `version_conflict` — and the
+   * record's version and its audit event are written at a savepoint of the step's transaction. The
+   * self-learning flag and the scripts are the stored ones on an edit, off and none on a create (KD-2).
+   */
+  async saveChatChange(
     context: ChatContext,
     card: LibraryRecordCard,
   ): Promise<ChatSaveResult> {

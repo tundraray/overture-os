@@ -21,7 +21,7 @@ import { McpAccounts } from '../mcp/mcp-accounts';
 import { createAskUserTool } from '../tools/ask-user';
 import { createConnectServerTool } from '../tools/connect-server';
 import { createFileTools } from '../tools/files/file-tools';
-import { createProposeStepsTool } from '../tools/propose-steps';
+import { proposeStepsTool } from '../tools/propose-steps';
 import { MemoryRecords } from '../tools/memory/memory-records';
 import { createMemoryTools } from '../tools/memory/memory-tools';
 import { NotepadDocuments } from '../tools/notepad/notepad-documents';
@@ -91,15 +91,14 @@ export class OwnTools {
       createReadSkillTool({ library, history, codeRun: runCode, logger }),
       createAskUserTool({ logger }),
       // The chat's order of steps in plan mode (turn-context KD-4).
-      createProposeStepsTool({ logger }),
+      proposeStepsTool,
       // Declared by a deep agent with self-learning on and each of its subagents (design-memory.md KD-4).
-      ...createMemoryTools({ records: memoryRecords, maskSecrets, logger }),
+      ...createMemoryTools({ records: memoryRecords, maskSecrets }),
       // Declared by every deep agent and its subagents (design-notepad.md KD-3) and by the chat (document-coediting KD-6).
       ...createNotepadTools({
         documentRows,
         documents,
         settingsRows,
-        logger,
       }),
     ];
   }

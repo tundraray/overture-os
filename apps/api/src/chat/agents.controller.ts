@@ -93,11 +93,7 @@ export class AgentsController {
     return this.control.inherited(agentId, ownerId, query.afterSeq ?? 0);
   }
 
-  @RouteOutcome((run: DeepAgentRunView) => ({
-    recordId: run.origin.recordId,
-    steps: run.steps.length,
-    limitRefusals: run.limitRefusals.length,
-  }))
+  @RouteOutcome((run: DeepAgentRunView) => ({ recordId: run.origin.recordId }))
   @Get(':agentId/run')
   deepAgentRun(
     @Param('agentId') agentId: string,

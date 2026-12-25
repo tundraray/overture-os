@@ -146,7 +146,6 @@ export class PromptsService {
   async star(threadId: string, ownerId: string, seq: string): Promise<void> {
     const at = await this.ownMessage(threadId, ownerId, seq);
     await this.stars.star(threadId, at.seq);
-    this.logger.info('message starred', { ownerId, threadId, seq: at.seq });
   }
 
   /** Takes the star off every message of the user with the text of the message at `seq` (DC-12). */

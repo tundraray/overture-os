@@ -10,7 +10,6 @@ export interface SettingsRow {
   readonly value: unknown;
   /** Null while the defaults of the migration stand. */
   readonly updatedAt: Date | null;
-  readonly updatedBy: string | null;
 }
 
 /** An administrator's write of a key. */
@@ -31,7 +30,6 @@ const rowColumns = {
   key: settings.key,
   value: settings.value,
   updatedAt: settings.updatedAt,
-  updatedBy: settings.updatedBy,
 };
 
 /**

@@ -190,16 +190,14 @@ export class TrainingService {
     const status = trainingStatus(root.status);
     // A past task's text never comes from a deleted one.
     const livePast = await this.livePastTasks(training);
-    const [base, versions, pool, startedBy, spent, texts, settings] =
-      await Promise.all([
-        this.agents.findVersion(training.baseVersionId),
-        this.agents.trainingVersions(training.id),
-        this.sessionTasks.list(training.id),
-        this.nameOf(ownerId),
-        this.modelCalls.sumTree(training.id),
-        this.messages.taskTexts(livePast),
-        this.selfLearningSettings(),
-      ]);
+    const [base, versions, pool, spent, texts, settings] = await Promise.all([
+      this.agents.findVersion(training.baseVersionId),
+      this.agents.trainingVersions(training.id),
+      this.sessionTasks.list(training.id),
+      this.modelCalls.sumTree(training.id),
+      this.messages.taskTexts(livePast),
+      this.selfLearningSettings(),
+    ]);
     if (base === undefined)
       throw new Error(`Base version of training ${training.id} is missing`);
     const [skillRows, headers] = await Promise.all([
@@ -240,7 +238,6 @@ export class TrainingService {
     const baseActive = target.activeVersion.id === training.baseVersionId;
     return {
       agent: { id: target.agentId, name: target.name },
-      startedBy,
       // The latest round's start: the training's in round 1 (trainer-continue design-server.md, KD-4).
       startedAt: training.roundStartedAt.toISOString(),
       round: training.round,
@@ -736,7 +733,6 @@ export class TrainingService {
     const root = await this.rootRow(training.id);
     return {
       id: training.id,
-      startedBy: await this.nameOf(root.ownerId),
       startedAt: root.createdAt.toISOString(),
       spentUsd: Number(await this.modelCalls.sumTree(training.id)),
       capUsd: training.capUsd,
@@ -779,14 +775,6 @@ export class TrainingService {
     if (root === undefined)
       throw new Error(`Training ${trainingId} has no trainer task`);
     return root;
-  }
-
-  private async nameOf(userId: string | null): Promise<string> {
-    const [user] = await this.identity.userNames(
-      userId === null ? [] : [userId],
-    );
-    if (user === undefined) throw new Error(`Starter ${userId} is missing`);
-    return user.name;
   }
 
   /** The latest round's past tasks whose trees their owners have not deleted. */

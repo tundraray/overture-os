@@ -25,7 +25,6 @@ import { IdentityDirectory } from '../identity/identity-directory';
 import {
   SettingsService,
   settingsResponse,
-  type StoredSettings,
 } from '../settings/settings.service';
 import { foreignFieldsError, modelError } from './access.errors';
 import { AccessService, MODEL_DEFAULTS } from './access.service';
@@ -47,12 +46,6 @@ import {
   toCatalogModel,
   toCatalogModelOrUndefined,
 } from './rules/model-rows';
-
-function toModelDefaults(
-  stored: StoredSettings<typeof MODEL_DEFAULTS>,
-): ModelDefaults {
-  return { ...settingsResponse(stored), updatedBy: stored.updatedBy };
-}
 
 /** The default models with every field that names the model cleared. */
 function withoutModel(
@@ -218,7 +211,7 @@ export class AccessAdminService {
 
   /** GET /api/admin/model-defaults. */
   async modelDefaults(): Promise<ModelDefaults> {
-    return toModelDefaults(await this.settings.read(MODEL_DEFAULTS));
+    return settingsResponse(await this.settings.read(MODEL_DEFAULTS));
   }
 
   /**
@@ -245,7 +238,7 @@ export class AccessAdminService {
       }
       return this.settings.write(MODEL_DEFAULTS, body, actorId);
     });
-    return toModelDefaults(after);
+    return settingsResponse(after);
   }
 
   /** Clears every default that names the deleted model; a JSON value has no foreign key to do it. */

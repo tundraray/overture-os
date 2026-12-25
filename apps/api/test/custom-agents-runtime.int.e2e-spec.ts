@@ -233,12 +233,12 @@ function listingHeads(call: ModelCall, heading: string): string[] {
   return listUnder(call, heading).map((line) => line.split(' — ')[0] ?? '');
 }
 
-/** The user's message as the root's model reads it with a record chip (step-common.ts `chosenLine`). */
+/** The user's message as the root's model reads it with the chip of an agent (step-common.ts `chosenLine`). */
 function chipText(
   text: string,
-  record: { kind: string; id: string; name: string },
+  record: { kind: 'agent' | 'deep_agent'; id: string; name: string },
 ): string {
-  return `${text}\n\n[The user chose a record: ${record.kind} ${record.id} "${record.name}"]`;
+  return `${text}\n\n[The user chose a record: ${record.kind} ${record.id} "${record.name}": start it by its name]`;
 }
 
 function scriptTask(text: string, replies: readonly ScriptedReply[]): void {
@@ -590,7 +590,6 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       const vera = await newUser('Vera', []);
       await personalModel(vera, 'allow', DEFAULT_MODEL);
       const chatRecord = await panelRecord(chat.id);
-      const research = await panelRecord(deepResearch.id);
 
       // When: Vera, with no role, writes
       const veraText = 'INT-3 A: Vera writes in the chat';
@@ -624,7 +623,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
         ).toHaveLength(1);
       }
 
-      // Boris confirms a brief: the migrated deep agent is a valid, startable agent, its run carries the team of its active version
+      // Boris confirms a brief: the migrated deep agent is a valid, startable agent
       const borisThread = threads[1];
       if (borisThread === undefined)
         throw new Error('Boris has no conversation');
@@ -665,11 +664,6 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
         run.origin.kind,
         run.brief.question,
       ]).toEqual([deepResearch.id, 'deep_agent', question]);
-      expect(run.team.map((member) => member.name)).toEqual(
-        research.kind === 'deep_agent'
-          ? research.content.subagents.map((subagent) => subagent.name)
-          : [],
-      );
     },
     TEST_TIMEOUT_MS,
   );

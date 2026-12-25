@@ -24,8 +24,8 @@ const ISSUER_TIMEOUT_SECONDS = 10;
 /** The provider's error when the user cancels at the provider (RFC 6749 §4.1.2.1). */
 const ACCESS_DENIED = 'access_denied';
 
-/** The refusals the provider half decides; `no_email` and `account_disabled` are `SignInService`'s. */
-type ProviderRefusal = Exclude<SignInError, 'no_email' | 'account_disabled'>;
+/** The refusals the provider half decides; `account_disabled` is `SignInService`'s. */
+type ProviderRefusal = Exclude<SignInError, 'account_disabled'>;
 
 export type StartedSignIn =
   | { ok: true; authorizationUrl: URL; state: string; loginRequestId: string }
@@ -253,6 +253,10 @@ export class OidcSignIn {
       });
       return refuse('failed', 'token_check_failed');
     }
+    // The account is found by the email: one the provider says nobody confirmed could be anyone's.
+    // Some providers send the claim as a string.
+    if (claims?.email_verified === false || claims?.email_verified === 'false')
+      return refuse('no_email', 'email_not_verified');
     return {
       ok: true,
       loginRequestId: loginRequest.id,

@@ -8,12 +8,11 @@ import {
 import { Db, SettingsRepository, type SettingsRow } from '@overture-os/db';
 import { AuditLog } from '../audit/audit-log';
 
-/** The value of a key, parsed by its schema, with the time and the author of the last administrator's change. */
+/** The value of a key, parsed by its schema, with the time of the last administrator's change. */
 export interface StoredSettings<K extends SettingsKey> {
   readonly value: SettingsValue<K>;
   /** Null while the defaults of the migration stand. */
   readonly updatedAt: Date | null;
-  readonly updatedBy: string | null;
 }
 
 /** An administrator's change of a key: the value before it and after it. */
@@ -37,7 +36,6 @@ function storedOf<K extends SettingsKey>(
   return {
     value: parseSettingsValue(key, row.value),
     updatedAt: row.updatedAt,
-    updatedBy: row.updatedBy,
   };
 }
 

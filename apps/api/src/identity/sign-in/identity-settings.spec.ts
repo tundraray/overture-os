@@ -22,7 +22,6 @@ function stored(publicUrl: string | null): StoredSettings<'sign_in_settings'> {
   return {
     value: { publicUrl, ...LIMITS },
     updatedAt: null,
-    updatedBy: null,
   };
 }
 

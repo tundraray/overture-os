@@ -113,21 +113,12 @@ export class LibraryService {
     actor: LibraryActor,
     facts: ServerFacts,
   ): Promise<RecordSummary[]> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const [records, context] = await Promise.all([
       this.records.visible(viewer),
       this.records.contextOf(viewer, actor, 'user', facts),
     ]);
-    const summaries = await this.records.summaries(records, context);
-    this.logger.info('library operation', {
-      operation: 'list',
-      viewerId: actor.id,
-      outcome: 'ok',
-      count: summaries.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return summaries;
+    return this.records.summaries(records, context);
   }
 
   /**
@@ -139,27 +130,11 @@ export class LibraryService {
     id: string,
     facts: ServerFacts,
   ): Promise<RecordDetail> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const record =
       (await this.ledRead(actor, viewer, id)) ??
       (await this.records.visibleOr404(viewer, id));
-    const detail = await this.records.detail(
-      record,
-      viewer,
-      actor,
-      'user',
-      facts,
-    );
-    this.logger.info('library operation', {
-      operation: 'get',
-      viewerId: actor.id,
-      recordId: id,
-      outcome: 'ok',
-      ...recordFields(detail),
-      durationMs: Date.now() - startedAt,
-    });
-    return detail;
+    return this.records.detail(record, viewer, actor, 'user', facts);
   }
 
   /**
@@ -171,35 +146,16 @@ export class LibraryService {
     body: CreateLibraryBody,
     facts: ServerFacts,
   ): Promise<RecordDetail> {
-    const startedAt = Date.now();
-    let detail: RecordDetail;
-    if (body.kind === 'plugin') {
-      detail = await this.createPlugin(actor, body, facts);
-    } else {
-      const author = await this.records.viewerOf(actor.id);
-      const result = await this.saving.save({
-        scope: 'user',
-        author,
-        target: null,
-        body,
-        servers: facts.usableServers,
-      });
-      detail = await this.saving.savedDetail(
-        result,
-        author,
-        actor,
-        'user',
-        facts,
-      );
-    }
-    this.logger.info('library operation', {
-      operation: 'create',
-      actorId: actor.id,
-      outcome: 'ok',
-      ...recordFields(detail),
-      durationMs: Date.now() - startedAt,
+    if (body.kind === 'plugin') return this.createPlugin(actor, body, facts);
+    const author = await this.records.viewerOf(actor.id);
+    const result = await this.saving.save({
+      scope: 'user',
+      author,
+      target: null,
+      body,
+      servers: facts.usableServers,
     });
-    return detail;
+    return this.saving.savedDetail(result, author, actor, 'user', facts);
   }
 
   /**
@@ -297,7 +253,6 @@ export class LibraryService {
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
     if (body.kind === 'plugin') return this.release(actor, id, body, facts);
-    const startedAt = Date.now();
     const author = await this.records.viewerOf(actor.id);
     const target = { id, version: body.version };
     const panel = isUuid(id) ? await this.records.panelOne(id) : undefined;
@@ -307,22 +262,7 @@ export class LibraryService {
         ? { ...fields, scope: 'plugin', target, lead: actor }
         : { ...fields, scope: 'user', target },
     );
-    const detail = await this.saving.savedDetail(
-      result,
-      author,
-      actor,
-      'user',
-      facts,
-    );
-    this.logger.info('library operation', {
-      operation: 'update',
-      actorId: actor.id,
-      fromVersion: body.version,
-      outcome: 'ok',
-      ...recordFields(detail),
-      durationMs: Date.now() - startedAt,
-    });
-    return detail;
+    return this.saving.savedDetail(result, author, actor, 'user', facts);
   }
 
   /**
@@ -337,7 +277,6 @@ export class LibraryService {
     body: Extract<UpdateLibraryBody, { kind: 'plugin' }>,
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const { after, draftIncluded } = await this.db.transaction(async () => {
       const before = await this.releasedPlugin(actor, viewer, id);
@@ -380,29 +319,15 @@ export class LibraryService {
       await this.records.audit(viewer.id, 'library_update', before, record);
       return { after: record, draftIncluded: decision.draftIncluded };
     });
-    const shown = await this.leadView(viewer, after);
-    const detail = await this.records.detail(
-      shown,
-      viewer,
-      actor,
-      'user',
-      facts,
-    );
+    // The route's record names the release; how much of the draft went in is in no answer.
     this.logger.info('library operation', {
       operation: 'release',
-      actorId: actor.id,
+      actorId: viewer.id,
       pluginId: id,
-      fromVersion: body.version,
-      outcome: 'ok',
-      toVersion: detail.version,
-      records:
-        detail.kind === 'plugin' ? detail.content.records.length : undefined,
-      servers:
-        detail.kind === 'plugin' ? detail.content.servers.length : undefined,
       draftIncluded,
-      durationMs: Date.now() - startedAt,
     });
-    return detail;
+    const shown = await this.leadView(viewer, after);
+    return this.records.detail(shown, viewer, actor, 'user', facts);
   }
 
   /** The plugin a release body names; a plugin's body on any other record would change its kind (400). */
@@ -434,7 +359,6 @@ export class LibraryService {
     { version }: RollbackRecordBody,
     facts: ServerFacts,
   ): Promise<RecordDetail> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const after = await this.db.transaction(async () => {
       const before = await this.rollbackSubject(actor, viewer, id);
@@ -459,22 +383,7 @@ export class LibraryService {
       return record;
     });
     const shown = await this.leadView(viewer, after);
-    const detail = await this.records.detail(
-      shown,
-      viewer,
-      actor,
-      'user',
-      facts,
-    );
-    this.logger.info('library operation', {
-      operation: 'rollback',
-      actorId: actor.id,
-      fromVersion: version,
-      outcome: 'ok',
-      ...recordFields(detail),
-      durationMs: Date.now() - startedAt,
-    });
-    return detail;
+    return this.records.detail(shown, viewer, actor, 'user', facts);
   }
 
   /** The plugin the actor leads or his own app; any other record he may change has no rollback (404). */
@@ -517,7 +426,6 @@ export class LibraryService {
     id: string,
     facts: ServerFacts,
   ): Promise<RecordDetail> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const record = await this.db.transaction(async () => {
       const row = isUuid(id) ? await this.repository.findAny(id) : undefined;
@@ -530,22 +438,7 @@ export class LibraryService {
       await this.records.audit(viewer.id, 'library_restore', null, restored);
       return restored;
     });
-    const detail = await this.records.detail(
-      record,
-      viewer,
-      actor,
-      'user',
-      facts,
-    );
-    this.logger.info('library operation', {
-      operation: 'restore',
-      actorId: actor.id,
-      outcome: 'ok',
-      ...recordFields(detail),
-      pluginId: detail.plugin?.id ?? null,
-      durationMs: Date.now() - startedAt,
-    });
-    return detail;
+    return this.records.detail(record, viewer, actor, 'user', facts);
   }
 
   /**
@@ -558,7 +451,6 @@ export class LibraryService {
     id: string,
     { enabled }: PluginEnabled,
   ): Promise<PluginEnabled> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     await this.db.transaction(async () => {
       const plugin = await this.records.visibleOr404(viewer, id);
@@ -569,14 +461,6 @@ export class LibraryService {
       await this.records.audit(viewer.id, 'library_enable', plugin, plugin, {
         enabled,
       });
-    });
-    this.logger.info('library operation', {
-      operation: 'enable',
-      viewerId: actor.id,
-      pluginId: id,
-      enabled,
-      outcome: 'ok',
-      durationMs: Date.now() - startedAt,
     });
     return { enabled };
   }
@@ -593,9 +477,8 @@ export class LibraryService {
     body: RecordAudienceBody,
     facts: ServerFacts,
   ): Promise<RecordDetail> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
-    const { before, after } = await this.db.transaction(async () => {
+    const after = await this.db.transaction(async () => {
       const target = await this.audienceTarget(actor, viewer, id);
       const [existing, everyoneRoleId] = await Promise.all([
         this.identity.existing(body),
@@ -619,31 +502,10 @@ export class LibraryService {
       await this.repository.replaceHolders(target.id, decision.holders);
       const record = await this.reread(viewer, target);
       await this.records.audit(viewer.id, 'library_audience', target, record);
-      return { before: target, after: record };
+      return record;
     });
     const shown = await this.leadView(viewer, after);
-    const detail = await this.records.detail(
-      shown,
-      viewer,
-      actor,
-      'user',
-      facts,
-    );
-    this.logger.info('library operation', {
-      operation: 'audience',
-      actorId: actor.id,
-      recordId: id,
-      by: actor.isAdmin ? 'admin' : isPlugin(before) ? 'lead' : 'owner',
-      everyone: body.everyone,
-      roles: body.roleIds.length,
-      users: body.userIds.length,
-      outcome: 'ok',
-      rolesBefore: before.holders.roles.length,
-      usersBefore: before.holders.users.length,
-      everyoneBefore: before.holders.everyone,
-      durationMs: Date.now() - startedAt,
-    });
-    return detail;
+    return this.records.detail(shown, viewer, actor, 'user', facts);
   }
 
   /**
@@ -679,7 +541,6 @@ export class LibraryService {
     { language, pluginId }: CopyRecordBody,
     facts: ServerFacts,
   ): Promise<CopyResult> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
     const source = await this.records.visibleOr404(viewer, id);
     // A plugin is no record to copy: a copy would be a plugin made without the right to lead plugins. Neither is an app.
@@ -759,17 +620,6 @@ export class LibraryService {
       'user',
       facts,
     );
-    this.logger.info('library operation', {
-      operation: 'copy',
-      actorId: actor.id,
-      pluginId,
-      language,
-      outcome: 'ok',
-      ...recordFields(record),
-      copiedFrom: id,
-      droppedReferences: plan.removedAgents.length + plan.removedSkills.length,
-      durationMs: Date.now() - startedAt,
-    });
     return {
       record,
       removedServers: plan.removedServers,
@@ -785,9 +635,8 @@ export class LibraryService {
    * release). 404, 403 RECORD_READ_ONLY.
    */
   async delete(actor: LibraryActor, id: string): Promise<void> {
-    const startedAt = Date.now();
     const viewer = await this.records.viewerOf(actor.id);
-    const record = await this.db.transaction(async () => {
+    await this.db.transaction(async () => {
       const found = await this.records.changeableOr403(
         actor,
         viewer,
@@ -795,15 +644,6 @@ export class LibraryService {
         'delete',
       );
       await this.records.deleteChecked(actor.id, found);
-      return found;
-    });
-    this.logger.info('library operation', {
-      operation: 'delete',
-      actorId: actor.id,
-      outcome: 'ok',
-      ...recordFields({ ...record, kind: record.body.kind }),
-      pluginId: record.plugin?.id ?? null,
-      durationMs: Date.now() - startedAt,
     });
   }
 
@@ -817,18 +657,11 @@ export class LibraryService {
     actor: LibraryActor,
     facts: ServerFacts,
   ): Promise<LibraryChoices> {
-    const startedAt = Date.now();
     const [allowedModels, defaultModel, settings] = await Promise.all([
       this.records.allowedModelIds(actor.id),
       this.access.defaultChatModel(),
       this.settings.read('library_settings'),
     ]);
-    this.logger.info('library operation', {
-      operation: 'choices',
-      viewerId: actor.id,
-      outcome: 'ok',
-      durationMs: Date.now() - startedAt,
-    });
     return {
       servers: [...facts.usableServers].sort(),
       defaultModel:
@@ -850,7 +683,6 @@ export class LibraryService {
     actor: LibraryActor,
     recordId: string,
   ): Promise<MemoryTarget> {
-    const startedAt = Date.now();
     if (!isUuid(recordId)) throw notFound();
     const viewer = await this.records.viewerOf(actor.id);
     const [visible, panel] = await Promise.all([
@@ -867,13 +699,6 @@ export class LibraryService {
       throw notFound();
     if (!openedByPanel && !isPersonalOf(record, viewer.id))
       throw httpError('MEMORY_FORBIDDEN');
-    this.logger.info('library operation', {
-      operation: 'memory_target',
-      viewerId: actor.id,
-      recordId,
-      outcome: 'ok',
-      durationMs: Date.now() - startedAt,
-    });
     return {
       agentId: record.id,
       selfLearning: record.body.content.selfLearning,

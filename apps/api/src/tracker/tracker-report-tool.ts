@@ -42,21 +42,16 @@ export function createTrackerReportTool(deps: {
       commentLength: comment?.length,
     }),
     async execute({ args, caller, callId }) {
-      const startedAt = Date.now();
       const { outcome, taskId } = await deps.tracker.report(
         caller.rootId,
         args,
       );
+      // The runner's record of the call has neither the task nor which of the two refusals it was.
       logger.info('tracker report', {
-        ownerId: caller.ownerId,
         agentId: caller.agentId,
-        conversationId: caller.rootId,
         callId,
         taskId,
-        status: args.status,
-        commentLength: args.comment?.length,
         outcome,
-        durationMs: Date.now() - startedAt,
       });
       if (outcome === 'reported')
         return { kind: 'done', outcome: 'success', text: REPORTED_TEXT };

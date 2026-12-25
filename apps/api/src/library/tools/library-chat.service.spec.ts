@@ -1,7 +1,6 @@
-import type { Logger } from '@overture-os/common';
 import type { LibraryRecordCard } from '@overture-os/contracts';
 import type { AgentsRepository } from '@overture-os/db';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { IdentityDirectory } from '../../identity/identity-directory';
 import type { ChatContext, ChatRecordInput } from '../library.types';
 import type { LibraryRecords } from '../records/library-records';
@@ -53,17 +52,6 @@ describe('chatScope', () => {
   });
 });
 
-function stubLogger(): Logger {
-  const logger: Logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-  return logger;
-}
-
 // Save rules that refuse every request as `not_found`: a create that passes the rights check ends with it.
 const refusingSave = {
   checkSave: () =>
@@ -76,7 +64,6 @@ const service = new LibraryChatService(
   refusingSave,
   {} as AgentsRepository,
   {} as IdentityDirectory,
-  stubLogger(),
 );
 
 const record = {

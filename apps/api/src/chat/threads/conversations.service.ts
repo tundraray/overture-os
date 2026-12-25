@@ -451,14 +451,6 @@ export class ConversationsService {
       await this.owned(threadId, ownerId),
     );
     if (exported.kind === 'too_large') throw exportTooLarge(exported.limitMb);
-    this.logger.info('conversation exported', {
-      ownerId,
-      threadId,
-      bytes: Buffer.byteLength(exported.text, 'utf8'),
-      entries: exported.entries,
-      documents: exported.documents,
-      files: exported.files,
-    });
     return exported;
   }
 
@@ -466,7 +458,7 @@ export class ConversationsService {
    * Flow 4 of history-organisation: the export file into a new conversation of the user of the session, who owns
    * it whoever wrote the file (AC-04.3). Not an export file is 400 IMPORT_INVALID, a file inside larger than the
    * current limit 413 IMPORT_FILE_TOO_LARGE with the first such file, a refused start 409 START_REFUSED; nothing is
-   * created then. Returns the new conversation's summary and what it holds, for the log.
+   * created then. Returns the new conversation's summary.
    */
   async importConversation(
     ownerId: string,
@@ -481,16 +473,7 @@ export class ConversationsService {
     if (imported.kind === 'invalid') throw httpError('IMPORT_INVALID');
     if (imported.kind === 'file_too_large')
       throw importFileTooLarge(imported.fileName, imported.limitMb);
-    const { threadId, entries, documents, files } = imported;
-    this.logger.info('conversation imported', {
-      ownerId,
-      threadId,
-      bytes: file.length,
-      entries,
-      documents,
-      files,
-    });
-    return this.get(threadId, ownerId);
+    return this.get(imported.threadId, ownerId);
   }
 
   async get(threadId: string, ownerId: string): Promise<ThreadSummary> {
@@ -692,12 +675,6 @@ export class ConversationsService {
     await this.checkChoice(ownerId, choice);
     if (!(await this.conversations.setNextChoice(threadId, ownerId, choice)))
       throw httpError('THREAD_NOT_FOUND');
-    this.logger.info('conversation model chosen', {
-      threadId,
-      ownerId,
-      model: choice.model,
-      reasoning: choice.reasoning,
-    });
     return choice;
   }
 
@@ -825,11 +802,6 @@ export class ConversationsService {
         return true;
       }));
     if (!written) throw httpError('THREAD_NOT_FOUND');
-    this.logger.info('conversation notification level set', {
-      threadId,
-      ownerId,
-      level,
-    });
   }
 
   /**
@@ -862,12 +834,6 @@ export class ConversationsService {
       return true;
     });
     if (!written) throw httpError('THREAD_NOT_FOUND');
-    this.logger.info('conversation place set', {
-      threadId,
-      ownerId,
-      place: place.place,
-      sectionId,
-    });
   }
 
   /**
@@ -890,11 +856,6 @@ export class ConversationsService {
         return true;
       }));
     if (!written) throw httpError('THREAD_NOT_FOUND');
-    this.logger.info('conversation archive set', {
-      threadId,
-      ownerId,
-      archived,
-    });
   }
 
   /**

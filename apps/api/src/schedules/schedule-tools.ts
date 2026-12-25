@@ -145,57 +145,17 @@ export interface ScheduleToolsOptions {
   readonly logger: Logger;
 }
 
-/** The ids of a call and its caller, for the log. */
-interface CallIds {
-  readonly ownerId: string;
-  readonly agentId: string;
-  readonly rootId: string;
-  readonly callId: string;
-}
-
-function callIds(
-  caller: { ownerId: string; agentId: string; rootId: string },
-  callId: string,
-): CallIds {
-  return {
-    ownerId: caller.ownerId,
-    agentId: caller.agentId,
-    rootId: caller.rootId,
-    callId,
-  };
-}
+/** What the tools read of their caller: the user and the call's conversation. */
+type Caller = { readonly ownerId: string; readonly rootId: string };
 
 const ListSchedulesArgsSchema = z.object({});
-
-/** The fields of a schedule tool call's log record, shared by every outcome of both schedule tools. */
-function scheduleCallFields(
-  call: CallIds,
-  tool: string,
-  fields: {
-    readonly action?: string;
-    readonly scheduleId?: string | null;
-    readonly outcome: string;
-    readonly reason?: string;
-    readonly accessDropped?: boolean;
-  },
-) {
-  return {
-    ...call,
-    tool,
-    action: fields.action ?? null,
-    scheduleId: fields.scheduleId ?? null,
-    outcome: fields.outcome,
-    reason: fields.reason ?? null,
-    accessDropped: fields.accessDropped ?? false,
-  };
-}
 
 /**
  * `list_schedules` and `manage_schedule` of the main chat (chat-scheduling design-server.md, KD-1, KD-2, KD-4 –
  * KD-6): built-in, `rootOnly` and `in_commit`, so the schedule row and the call's result commit together with the
  * step. Each is a thin adapter over `SchedulesService`, the methods the form's routes call: the rule, the agent, the
- * conversation, the zone and the access level are checked there. Both act for `caller.ownerId` only. The log names
- * the user, the agent, the call, the action, the schedule, the outcome and the reason, never the instruction.
+ * conversation, the zone and the access level are checked there. Both act for `caller.ownerId` only. The log never
+ * names the instruction.
  */
 export function createScheduleTools(options: ScheduleToolsOptions) {
   const { schedules } = options;
@@ -221,17 +181,11 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
           : `Schedules (${list.length}):\n${list.map(scheduleText).join('\n')}`,
       ].join('\n');
     },
-    async execute({ caller, callId, prepared }) {
+    async execute({ caller, prepared }) {
       if (prepared === undefined)
         throw new Error(
           `${LIST_SCHEDULES_TOOL} of agent ${caller.agentId} runs without its prepare`,
         );
-      logger.info(
-        'schedule tool call',
-        scheduleCallFields(callIds(caller, callId), LIST_SCHEDULES_TOOL, {
-          outcome: 'success',
-        }),
-      );
       return { kind: 'done', outcome: 'success', text: prepared };
     },
   };
@@ -239,7 +193,7 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
   /** The body of a change: the saved one with the named fields over it (KD-1), always `read` (KD-2). */
   async function changeBody(
     args: ScheduleToolArgs & { readonly scheduleId: string },
-    caller: CallIds,
+    caller: Caller,
   ): Promise<{ body: ScheduleBody; was: ScheduleBody }> {
     const saved = await schedules.savedBody(args.scheduleId, caller.ownerId);
     const was = saved.body;
@@ -275,7 +229,7 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
   /** Runs the action through the service; the result's first line names the schedule. */
   async function act(
     args: ScheduleToolArgs,
-    caller: CallIds,
+    caller: Caller,
   ): Promise<{ text: string; scheduleId: string; accessDropped: boolean }> {
     const head = (view: { id: string; name: string }) =>
       `Schedule ${view.id}: ${view.name}`;
@@ -380,34 +334,18 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
       target,
     }),
     async execute({ args, caller, callId }) {
-      const call = callIds(caller, callId);
-      const fields = {
-        action: args.action,
-        scheduleId: args.scheduleId ?? null,
-      };
       try {
-        const done = await act(args, call);
-        logger.info(
-          'schedule tool call',
-          scheduleCallFields(call, MANAGE_SCHEDULE_TOOL, {
-            ...fields,
-            scheduleId: done.scheduleId,
-            outcome: 'success',
-            accessDropped: done.accessDropped,
-          }),
-        );
+        const done = await act(args, caller);
+        // The runner's record of the call has neither the schedule a create made nor the access a change took away.
+        logger.info('schedule tool call', {
+          agentId: caller.agentId,
+          callId,
+          scheduleId: done.scheduleId,
+          accessDropped: done.accessDropped,
+        });
         return { kind: 'done', outcome: 'success', text: done.text };
       } catch (error) {
-        const refused = refusalOf(error);
-        logger.info(
-          'schedule tool call',
-          scheduleCallFields(call, MANAGE_SCHEDULE_TOOL, {
-            ...fields,
-            outcome: 'refused',
-            reason: refused.reason,
-          }),
-        );
-        return refused;
+        return refusalOf(error);
       }
     },
   };

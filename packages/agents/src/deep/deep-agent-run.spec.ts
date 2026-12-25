@@ -87,8 +87,6 @@ function agentView(
 const chat = { ...agentView('chat-1', null, null), origin: null, name: 'Chat' };
 const deepAgent = { ...agentView(RUN, 'chat-1', null), depth: 1 };
 const gather = agentView('gather-1', RUN, 'gather');
-const grandchild = { ...agentView('fork-1', 'gather-1', 'gather'), depth: 3 };
-const answer = agentView('answer-1', RUN, 'answer');
 
 const briefTask: AgentHistoryEntry = {
   seq: 1,
@@ -108,41 +106,6 @@ const briefTask: AgentHistoryEntry = {
   },
 };
 
-function taskResult(
-  seq: number,
-  subagentType: string,
-  refusalReason: 'run_limit' | null,
-) {
-  const at = new Date(Date.UTC(2026, 10, 14, 10, seq));
-  return {
-    seq,
-    kind: 'tool_result',
-    createdAt: at,
-    content: {
-      callId: `call-${seq}`,
-      tool: 'task',
-      server: null,
-      args: { subagentType, description: 'Do it.' },
-      outcome: refusalReason === null ? 'success' : 'refused',
-      refusalReason,
-      refusalDetail: null,
-      text: null,
-      startedAt: at.toISOString(),
-      finishedAt: at.toISOString(),
-      sources: [],
-      file: null,
-    },
-  } satisfies AgentHistoryEntry;
-}
-
-const deepAgentHistory: AgentHistoryEntry[] = [
-  briefTask,
-  taskResult(2, 'gather', null),
-  taskResult(3, 'answer', null),
-  taskResult(4, 'answer', 'run_limit'),
-  taskResult(5, 'stranger', null),
-];
-
 /** What the run's task names: its version and the team member it is; `null` — not an agent. */
 type RunVersion = Awaited<ReturnType<DeepAgentRunSessions['version']>>;
 
@@ -155,18 +118,12 @@ function sessionsOver(
   return {
     get,
     version: async () => run,
-    list: async () => [chat, deepAgent, gather, grandchild, answer],
-    history: async ({ afterSeq = 0, limit }) =>
-      deepAgentHistory.filter((entry) => entry.seq > afterSeq).slice(0, limit),
+    history: async () => [briefTask],
   };
 }
 
-// DD route `/run` (view): the run shows the record it started from, the team of its version with
-// limits and the final subagent, the deep agent's direct children as steps (`check` is in the team but not
-// among the steps — not called), and one `run_limit` refusal as `{ subagent, at }`; the call of a temporary
-// subagent (a name outside the team, data-model DC-26) is not a limit refusal.
 describe('the run view maps a deep agent to DeepAgentRun and refuses everything else alike', () => {
-  it('maps the team, the steps with their subagents and the run_limit refusal', async () => {
+  it('shows the record the run started from and the brief of its first history entry', async () => {
     const view = await readDeepAgentRun(
       sessionsOver(async () => deepAgent),
       RUN,
@@ -180,16 +137,6 @@ describe('the run view maps a deep agent to DeepAgentRun and refuses everything 
         boundaries: 'Last 7 days',
         result: 'A list of causes',
       },
-      deepAgent,
-      team: [
-        { name: 'gather', maxRuns: 2, final: false },
-        { name: 'check', maxRuns: 1, final: false },
-        { name: 'answer', maxRuns: 1, final: true },
-      ],
-      steps: [gather, answer],
-      limitRefusals: [
-        { subagent: 'answer', at: new Date('2026-11-14T10:04:00Z') },
-      ],
     });
   });
 

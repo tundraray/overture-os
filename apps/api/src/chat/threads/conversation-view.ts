@@ -197,9 +197,7 @@ export function toConfirmation(
   };
 }
 
-/**
- * A deep agent run (`GET /agents/:agentId/run`): the deep agent and the steps as agents, every date ISO.
- */
+/** A deep agent run (`GET /agents/:agentId/run`). */
 export function toDeepAgentRunView(run: DeepAgentRun): DeepAgentRunView {
   return {
     origin: toRunOrigin(run.origin),
@@ -208,17 +206,6 @@ export function toDeepAgentRunView(run: DeepAgentRun): DeepAgentRunView {
       boundaries: run.brief.boundaries,
       result: run.brief.result,
     },
-    deepAgent: toAgentView(run.deepAgent),
-    team: run.team.map((member) => ({
-      name: member.name,
-      maxRuns: member.maxRuns,
-      final: member.final,
-    })),
-    steps: run.steps.map(toAgentView),
-    limitRefusals: run.limitRefusals.map(({ subagent, at }) => ({
-      subagent,
-      at: iso(at),
-    })),
   };
 }
 

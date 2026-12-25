@@ -1,4 +1,3 @@
-import type { Logger } from '@overture-os/common';
 import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   PROPOSE_STEPS_TOOL,
@@ -24,32 +23,22 @@ const APPROVED_TEXT =
  * The call runs only on the user's approval and tells the model to act; a rejection closes it `rejected`
  * in the tools step. The steps stay out of the log.
  */
-export function createProposeStepsTool(deps: {
-  readonly logger: Logger;
-}): OutsideAgentTool<ProposeStepsArgs> {
-  const logger = deps.logger.child({ service: 'agents.action_plan' });
-  return {
-    name: PROPOSE_STEPS_TOOL,
-    description: DESCRIPTION,
-    argsSchema: ProposeStepsArgsSchema,
-    mode: 'outside',
-    confirmation: {
-      kind: AGENTS_ACTION_PLAN_CONFIRMATION,
-      content: (args) => ({ steps: args.steps }),
-      editableArgs: false,
-    },
-    loggedArgs: (args) => ({
-      steps: Array.isArray(args.steps) ? args.steps.length : null,
-    }),
-    async execute({ args, caller, callId }) {
-      logger.info('order of steps approved', {
-        agentId: caller.agentId,
-        rootId: caller.rootId,
-        ownerId: caller.ownerId,
-        callId,
-        steps: args.steps.length,
-      });
-      return { kind: 'done', outcome: 'success', text: APPROVED_TEXT };
-    },
-  };
-}
+export const proposeStepsTool: OutsideAgentTool<ProposeStepsArgs> = {
+  name: PROPOSE_STEPS_TOOL,
+  description: DESCRIPTION,
+  argsSchema: ProposeStepsArgsSchema,
+  mode: 'outside',
+  confirmation: {
+    kind: AGENTS_ACTION_PLAN_CONFIRMATION,
+    content: (args) => ({ steps: args.steps }),
+    editableArgs: false,
+  },
+  loggedArgs: (args) => ({
+    steps: Array.isArray(args.steps) ? args.steps.length : null,
+  }),
+  execute: async () => ({
+    kind: 'done',
+    outcome: 'success',
+    text: APPROVED_TEXT,
+  }),
+};
