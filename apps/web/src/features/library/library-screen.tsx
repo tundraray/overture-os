@@ -43,34 +43,34 @@ type Groups = {
 };
 
 /**
- * plugins KD-4, deep-agents DA-15: "Mine" — the viewer's own records; "Open to you" — colleagues' records opened to
- * the viewer; "Plugins" — the plugins they see; a group per turned-on plugin with
- * its records; "System" — the records without an author. By the shown name.
+ * "Mine" — the viewer's own records; "Open to you" — colleagues' records opened to the viewer; "Plugins" — the
+ * plugins they see; a group per turned-on plugin with its records; "System" — the records without an author. By the
+ * shown name.
  */
 function groupsOf(
   records: ReadonlyMap<string, RecordSummary>,
   locale: Locale,
 ): Groups {
-  const rows = [...records.values()]
+  const shown = [...records.values()]
     .filter(shownInLibrary)
     .sort((a, b) =>
       builtinName(a, locale).localeCompare(builtinName(b, locale), locale),
     );
-  const plugins = rows.filter((record) => record.kind === 'plugin');
+  const plugins = shown.filter((record) => record.kind === 'plugin');
   return {
-    mine: rows.filter(
+    mine: shown.filter(
       (record) =>
         record.mine && record.plugin === null && record.kind !== 'plugin',
     ),
-    shared: rows.filter((record) => sharedWithViewer(record) !== null),
+    shared: shown.filter((record) => sharedWithViewer(record) !== null),
     plugins,
     pluginGroups: plugins
       .filter((plugin) => plugin.enabled === true)
       .map((plugin) => ({
         plugin,
-        records: rows.filter((record) => record.plugin?.id === plugin.id),
+        records: shown.filter((record) => record.plugin?.id === plugin.id),
       })),
-    system: rows.filter(
+    system: shown.filter(
       (record) =>
         record.author === null &&
         record.plugin === null &&
@@ -80,8 +80,8 @@ function groupsOf(
 }
 
 /**
- * "Library": the groups of cards one under another. The list is
- * the shell's `libraryIndex`, re-read on every entry. A failed re-read keeps the cards already on screen.
+ * "Library": the groups of cards one under another. The list is the shell's `libraryIndex`, re-read on every entry.
+ * A failed re-read keeps the cards already on screen.
  */
 export function LibraryScreen() {
   const { libraryIndex } = useShellServices();
@@ -98,7 +98,7 @@ export function LibraryScreen() {
     void libraryIndex.refresh();
   }, [libraryIndex]);
 
-  // UXRD, focus order: after the move to the page, focus lands on its title.
+  // After the move to the page, focus lands on its title.
   useEffect(() => {
     focusShellTarget('page-title');
   }, []);
@@ -174,7 +174,7 @@ function LibraryGroups({
         empty={<EmptyLine>{t('screen.noPlugins')}</EmptyLine>}
         action={
           onNewPlugin !== null && (
-            // Below 768 px the menu «+» of the header holds it (UXRD, Responsive).
+            // Below 768 px the menu «+» of the header holds it.
             <Button
               variant="ghost"
               size="sm"
@@ -249,15 +249,6 @@ export function RecordGroup({
       </div>
       {children}
     </section>
-  );
-}
-
-/** The card the rows of a group of apps stand in. */
-export function RowsCard({ children }: { children: ReactNode }) {
-  return (
-    <ul className="bg-card border-border flex flex-col overflow-hidden rounded-lg border px-4 py-1">
-      {children}
-    </ul>
   );
 }
 
@@ -386,9 +377,8 @@ export function LoadingGroups({
 }
 
 /**
- * "Create in chat", "Fill in a form" and "New skill" from 768 px; below it all three in the menu «+» (MC-1,
- * agent-guidance MC-10), with "New plugin" for whom the session lets lead plugins (plugins UXRD, Responsive). A deep
- * agent has no form: it is created in the chat (deep-agents UXRD DA-01).
+ * "Create in chat", "Fill in a form" and "New skill" from 768 px; below it all three in the menu «+», with
+ * "New plugin" for whom the session lets lead plugins. A deep agent has no form: it is created in the chat.
  */
 function CreateActions({
   onCreateInChat,

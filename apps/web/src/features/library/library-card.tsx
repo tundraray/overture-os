@@ -22,10 +22,9 @@ import { canUseInChat, hasHolders } from '@/features/library/record-rules';
 import { adminRecordPath, recordPath } from '@/lib/shell-route';
 import { useCopyRecord } from './copy-record';
 import { DeleteRecordDialog } from './delete-record-dialog';
-import { MenuTrigger } from './library-row';
 import { AddToPluginDialog, useLedPlugins } from './plugins/plugin-dialogs';
 import { PluginSwitch } from './plugins/plugin-page';
-import { RecordCard } from './record-card';
+import { MenuTrigger, RecordCard } from './record-card';
 import { useInChat } from './use-in-chat';
 
 /** Systems a note names before "and {N} more". */
@@ -154,6 +153,7 @@ function DefinitionCard({ record, showSource }: LibraryCardProps) {
   return (
     <RecordCard
       record={record}
+      href={recordPath(record.id)}
       showSource={showSource}
       menu={
         <RecordMenu
@@ -223,6 +223,7 @@ function PluginCard({ record }: { record: RecordSummary }) {
   return (
     <RecordCard
       record={record}
+      href={recordPath(record.id)}
       showSource
       menu={
         <DropdownMenu>

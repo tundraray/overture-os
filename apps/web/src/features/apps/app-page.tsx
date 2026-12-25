@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
-import { MenuTrigger } from '@/features/library/library-row';
+import { MenuTrigger } from '@/features/library/record-card';
 import { RecordLabelRest } from '@/features/library/record-label';
 import { RollbackRecordDialog } from '@/features/library/rollback-record-dialog';
 import { useAppendInNewChat } from '@/features/library/use-in-chat';

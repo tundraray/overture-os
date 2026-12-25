@@ -12,13 +12,13 @@ import {
   ListLoadError,
   LoadingGroups,
   RecordGroup,
-  RowsCard,
 } from '@/features/library/library-screen';
+import { CardGrid } from '@/features/library/record-card';
 import { sharedWithViewer } from '@/features/library/record-rules';
 import { useInChat } from '@/features/library/use-in-chat';
 import { focusShellTarget } from '@/lib/focus';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { AppRow } from './app-row';
+import { AppRecordCard } from './app-record-card';
 
 type AppGroups = { mine: RecordSummary[]; shared: RecordSummary[] };
 
@@ -38,7 +38,7 @@ function appGroupsOf(
 
 /**
  * "My apps": the apps of the shell's `libraryIndex`, re-read on every entry, in the groups "Created by you" and
- * "Shared with you". A failed re-read keeps the rows already on screen.
+ * "Shared with you". A failed re-read keeps the cards already on screen.
  */
 export function AppsScreen() {
   const { libraryIndex } = useShellServices();
@@ -105,27 +105,31 @@ function Groups({
     <>
       <RecordGroup title={t('mine')} count={groups.mine.length}>
         {groups.mine.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 px-4 py-3 text-ui">
+          <div className="flex flex-col items-start gap-2 py-3 text-ui">
             <p className="text-muted-foreground">{t('noOwn')}</p>
             <Button variant="outline" size="sm" onClick={onAskInChat}>
               {t('askInChat')}
             </Button>
           </div>
         ) : (
-          <RowsCard>
+          <CardGrid>
             {groups.mine.map((record) => (
-              <AppRow key={record.id} record={record} showSource={false} />
+              <AppRecordCard
+                key={record.id}
+                record={record}
+                showSource={false}
+              />
             ))}
-          </RowsCard>
+          </CardGrid>
         )}
       </RecordGroup>
       {groups.shared.length > 0 && (
         <RecordGroup title={t('shared')} count={groups.shared.length}>
-          <RowsCard>
+          <CardGrid>
             {groups.shared.map((record) => (
-              <AppRow key={record.id} record={record} showSource />
+              <AppRecordCard key={record.id} record={record} showSource />
             ))}
-          </RowsCard>
+          </CardGrid>
         </RecordGroup>
       )}
     </>
