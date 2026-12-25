@@ -8,6 +8,7 @@ import {
   FlaskConical,
   FolderOpen,
   ListTodo,
+  Share2,
   TableOfContents,
   Workflow,
   type LucideIcon,
@@ -28,6 +29,7 @@ export const PANEL_TAB_ICON: Record<PanelTabKind, LucideIcon> = {
   run: FlaskConical,
   // The conversation's icon, as in a mention.
   beside: MENTION_KIND_ICON.conversation,
+  agent: Share2,
   document: FileText,
   visualization: ChartColumn,
   mcp_app: AppWindow,

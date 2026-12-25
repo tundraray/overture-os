@@ -28,6 +28,7 @@ import { SessionTaskList } from '@/components/session-task-list';
 import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
 import { FilesTab } from '@/features/chat/files-tab';
+import { AgentTab } from '@/features/agents/agent-tab';
 import { AppTab } from '@/features/apps/app-tab';
 import { McpAppTab } from '@/features/chat/mcp-app/mcp-app-tab';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
@@ -200,6 +201,18 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
       <BesideTabBody
         key={tab.threadId}
         threadId={tab.threadId}
+        onClose={onClose}
+      />
+    ),
+  },
+  agent: {
+    Label: ItemName,
+    Body: ({ tab, onClose }) => (
+      // Another agent mounts a fresh feed store, runtime and field.
+      <AgentTab
+        key={tab.agentId}
+        agentId={tab.agentId}
+        name={tab.name}
         onClose={onClose}
       />
     ),

@@ -80,6 +80,12 @@ const TabSchema = z.discriminatedUnion('kind', [
     appId: z.string(),
     name: z.string(),
   }),
+  /** A sub-agent's chat: one tab per agent, whichever feed, list or tab opened it. */
+  z.object({
+    kind: z.literal('agent'),
+    agentId: z.string(),
+    name: z.string(),
+  }),
   /** A tracker task from its card in the feed (tracker-chat KD-5). */
   z.object({
     kind: z.literal('task'),
@@ -118,6 +124,8 @@ export function tabKey(tab: PanelTab): string {
       return `schedule:${tab.scheduleId}`;
     case 'task':
       return `task:${tab.taskId}`;
+    case 'agent':
+      return `agent:${tab.agentId}`;
     case 'app':
       return `app:${tab.appId}`;
     case 'file':
@@ -248,6 +256,11 @@ export type PanelStore = StoreApi<PanelState> & {
   /** The button that opened the tab in this tab session, while it is still in the page. */
   openerOf: (key: string) => HTMLElement | null;
 };
+
+/** Whether focus is anywhere in the panel. */
+export const isFocusInPanel = (): boolean =>
+  document.getElementById(WORKSPACE_ID)?.contains(document.activeElement) ??
+  false;
 
 type PanelLogger = Pick<typeof appLogger, 'warn'>;
 

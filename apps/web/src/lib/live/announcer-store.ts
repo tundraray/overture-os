@@ -41,6 +41,19 @@ export type AnnouncerState = {
 
 export type AnnouncerStore = StoreApi<AnnouncerState>;
 
+/** `announcer` for one feed: what the feed announces while not `audible` is dropped. */
+export function announcerWhile(
+  announcer: AnnouncerStore,
+  audible: () => boolean,
+): AnnouncerStore {
+  return createStore<AnnouncerState>()(() => ({
+    queue: [],
+    announce: (key, values) => {
+      if (audible()) announcer.getState().announce(key, values);
+    },
+  }));
+}
+
 export function createAnnouncerStore(): AnnouncerStore {
   let seq = 0;
   /** Whether an earlier `announce` of the current task started the live message. */

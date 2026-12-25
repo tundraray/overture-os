@@ -19,7 +19,11 @@ import {
   SubagentList,
   type SubagentItem,
 } from '@/components/assistant-ui/elements/subagent-list';
-import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  useFeed,
+  useFeedSelector,
+  useOpenAgent,
+} from '@/features/chat/feed/feed-context';
 import {
   isActive,
   launchNodesOf,
@@ -30,7 +34,6 @@ import {
 import { agentDescription } from '@/i18n/builtin-name';
 import { formatDuration, formatListTime } from '@/i18n/formats';
 import type { Announcement } from '@/lib/live/announcer-store';
-import { useShellServices } from '@/lib/shell/shell-services';
 import { agentPath } from '@/lib/shell-route';
 
 const NO_CHILDREN: readonly AgentNode[] = [];
@@ -86,11 +89,12 @@ function useAnnounceEnd(
   ended: boolean,
   announcements: readonly Announcement[],
 ) {
-  const { announcer } = useShellServices();
+  // The feed's own announcer: a chat of the panel speaks only while focus is there.
+  const announcer = useFeed()?.announcer;
   const wasEnded = useRef(ended);
   const announce = useEffectEvent(() => {
     for (const { key, values } of announcements)
-      announcer.getState().announce(key, values);
+      announcer?.getState().announce(key, values);
   });
   useEffect(() => {
     if (ended && !wasEnded.current) announce();
@@ -113,6 +117,7 @@ export function SubagentBlock({
   children: ReactNode;
 }) {
   const t = useTranslations('agents');
+  const openAgent = useOpenAgent();
   const tFormats = useTranslations('formats');
   const format = useFormatter();
   const locale = useLocale();
@@ -258,12 +263,8 @@ export function SubagentBlock({
                       ? 'awaiting_confirmation'
                       : agentStatusView(node),
                     name,
-                    href: agentPath(node.agentId),
-                    aside: {
-                      kind: 'model',
-                      agentId: node.agentId,
-                      model: node.model,
-                    },
+                    agentId: node.agentId,
+                    aside: { kind: 'model', model: node.model },
                   },
             active: isActive(node.status),
             ended: {
@@ -294,6 +295,7 @@ export function SubagentBlock({
       <SubagentList
         aria-label={t('run.parallel', { count: agents })}
         items={items.map(({ item }) => item)}
+        onOpen={openAgent}
       />
       {children}
     </div>

@@ -2,20 +2,20 @@
 
 // Copied from the assistant-ui registry item `elements-subagent-list` (MIT; THIRD_PARTY_NOTICES.md) and styled with the
 // roles of agent-run-card.md: the registry's `paper` surface and `mono` caption are our `--card` item and Mono text.
-// Changed: the done/spinner pair is the item's `AgentStatus` icon; an agent's name links to its page over the item's
+// Changed: the done/spinner pair is the item's `AgentStatus` icon; an agent's name opens its chat over the item's
 // whole height and its model stands beside it — below 480 px in the status hint, for the screen reader and while the
 // name has focus; the progress bar stays only on a list delegation's item, which shows its count in the model's place;
 // a completed agent's report handoff is an item of the list in the same frame; the summary card (`showSummary`) is
 // removed; `pct` of the registry's `range` lives here, its only caller.
 
 import type { ComponentProps, ReactNode } from 'react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { AgentStatus, type AgentStatusView } from '@/components/agent-status';
 import {
   AgentHandoff,
   type AgentHandoffProps,
 } from '@/components/assistant-ui/elements/agent-handoff';
+import type { OpenAgent } from '@/features/chat/feed/feed-context';
 import { cn } from '@/lib/utils';
 
 /**
@@ -30,12 +30,7 @@ export type SubagentItem =
  * (overview-widget.md, «Агенты»).
  */
 export type AgentAside =
-  | {
-      kind: 'model';
-      /** On the name's link: the strip «Conversation agents» scrolls the feed to it (`focusFeedCard`). */
-      agentId: string;
-      model: string;
-    }
+  | { kind: 'model'; model: string }
   | {
       kind: 'time';
       time: string;
@@ -48,7 +43,7 @@ export type ListedAgent = {
   status: AgentStatusView;
   name: string;
 } & (
-  | { kind: 'agent'; href: string; aside: AgentAside }
+  | { kind: 'agent'; agentId: string; aside: AgentAside }
   | { kind: 'pending' }
   | {
       kind: 'delegation';
@@ -70,10 +65,13 @@ function pct(value: number, total: number) {
 
 export function SubagentList({
   items,
+  onOpen,
   className,
   ...props
 }: Omit<ComponentProps<'ul'>, 'children'> & {
   items: readonly SubagentItem[];
+  /** Null where there is nowhere to open an agent's chat: the names are plain text. */
+  onOpen: OpenAgent;
 }) {
   return (
     <ul
@@ -90,7 +88,7 @@ export function SubagentList({
           {item.kind === 'handoff' ? (
             <AgentHandoff {...item.handoff} />
           ) : (
-            <SubagentRow item={item} />
+            <SubagentRow item={item} onOpen={onOpen} />
           )}
         </li>
       ))}
@@ -100,13 +98,15 @@ export function SubagentList({
 
 /**
  * One agent of the list without the item's frame, which the list or the Overview's widget gives it: the status icon, the
- * name — a link to the agent's page — and, on the right, its model, its run time, or a delegation's count.
+ * name — a button that opens the agent's chat — and, on the right, its model, its run time, or a delegation's count.
  */
 export function SubagentRow({
   item,
+  onOpen,
   className,
 }: {
   item: ListedAgent;
+  onOpen: OpenAgent;
   className?: string;
 }) {
   const t = useTranslations('agents.status');
@@ -121,11 +121,13 @@ export function SubagentRow({
           narrowHint={aside?.kind === 'model' ? aside.model : undefined}
           className="shrink-0"
         />
-        {item.kind === 'agent' ? (
-          <Link
-            href={item.href}
+        {item.kind === 'agent' && onOpen !== null ? (
+          <button
+            type="button"
             title={item.name}
-            data-agent-id={aside?.kind === 'model' ? aside.agentId : undefined}
+            onClick={(event) => onOpen(item, event.currentTarget)}
+            // The strip «Conversation agents» scrolls the feed to it (`focusFeedCard`).
+            data-agent-id={aside?.kind === 'model' ? item.agentId : undefined}
             // The Overview's row says its status, time and note with the name (overview-widget.md, Accessibility).
             aria-label={
               aside?.kind === 'time'
@@ -134,10 +136,10 @@ export function SubagentRow({
                     .join(', ')
                 : undefined
             }
-            className="text-foreground focus-visible:ring-ring -my-2 min-w-0 flex-1 truncate rounded-sm py-2 text-ui font-medium outline-none hover:underline focus-visible:ring-2"
+            className="text-foreground focus-visible:ring-ring -my-2 min-w-0 flex-1 truncate rounded-sm py-2 text-start text-ui font-medium outline-none hover:underline focus-visible:ring-2"
           >
             {item.name}
-          </Link>
+          </button>
         ) : (
           <span
             title={item.name}

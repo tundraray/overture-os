@@ -15,6 +15,7 @@ import {
 import { useBesideTab } from '@/lib/shell/beside-tab';
 import { ShellActionsContext } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
+import { useStore } from 'zustand';
 import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
 import { parseShellRoute, threadPath } from '@/lib/shell-route';
 import type { FeedState, FeedStore } from './feed-store';
@@ -37,7 +38,7 @@ export function FeedProvider({
 }
 
 /**
- * A feed's own assistant-ui runtime inside the shell's (a conversation beside, an agent page). It takes no scope of the runtime around it, so it takes the shell's config itself: without it a tool call
+ * A feed's own assistant-ui runtime inside the shell's (a conversation beside, a sub-agent's chat). It takes no scope of the runtime around it, so it takes the shell's config itself: without it a tool call
  * with its own view would be the general call row there (feed-widgets KD-1).
  */
 export function FeedRuntimeProvider({
@@ -109,8 +110,9 @@ export function useFeedStoreSelector<T>(
 }
 
 /**
- * Tabs that name no conversation and read the one whose panel holds them: from the beside conversation's feed they
- * would show the conversation on screen, so its cards offer no «Открыть»; moving it to the centre shows them.
+ * Tabs that name no conversation and read the one whose panel holds them: from the feed of another conversation, such as
+ * the beside one, they would show the conversation on screen, so its cards offer no «Открыть»; moving it to the centre
+ * shows them.
  */
 const PANEL_CONVERSATION_TABS: ReadonlySet<PanelTabKind> = new Set(['run']);
 
@@ -127,11 +129,14 @@ export function useOpenTab(
   // A bare thread outside the shell has no way to leave the page: an agent page there opens nothing.
   const actions = useContext(ShellActionsContext);
   const beside = useBesideTab();
+  const onScreen = useStore(panel, (state) => state.threadId);
   const route = parseShellRoute(usePathname());
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   if (kind === null) return null;
   if (route.kind === 'chat')
-    return beside !== null && PANEL_CONVERSATION_TABS.has(kind)
+    return beside !== null &&
+      threadId !== onScreen &&
+      PANEL_CONVERSATION_TABS.has(kind)
       ? null
       : (tab, button) => panel.open(panel.getState().threadId, tab, button);
   if (route.kind !== 'agent' || threadId === null || actions === null)
@@ -140,4 +145,16 @@ export function useOpenTab(
     panel.open(threadId, tab);
     actions.leaveTo(threadPath(threadId));
   };
+}
+
+/** Opens the chat of a sub-agent as a tab, the pill showing `name`; null where the feed has nowhere to open it. */
+export type OpenAgent =
+  | ((agent: { agentId: string; name: string }, button: HTMLElement) => void)
+  | null;
+
+export function useOpenAgent(): OpenAgent {
+  const openTab = useOpenTab('agent');
+  if (openTab === null) return null;
+  return ({ agentId, name }, button) =>
+    openTab({ kind: 'agent', agentId, name }, button);
 }

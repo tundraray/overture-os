@@ -1,6 +1,6 @@
 'use client';
 
-import { ClockArrowUp, GitBranchIcon, Share2 } from 'lucide-react';
+import { ClockArrowUp, GitBranchIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type {
@@ -32,6 +32,7 @@ import { useThreadFiles } from '@/features/chat/files-tab';
 import {
   useFeedRetry,
   useFeedSelector,
+  useOpenAgent,
   useOpenTab,
 } from '@/features/chat/feed/feed-context';
 import type { FeedState } from '@/features/chat/feed/feed-store';
@@ -60,7 +61,7 @@ import {
 import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { agentPath, threadPath } from '@/lib/shell-route';
+import { threadPath } from '@/lib/shell-route';
 import type { Announcement } from '@/lib/live/announcer-store';
 import { cn } from '@/lib/utils';
 import { GrantedToolsWidget } from './granted-tools-widget';
@@ -343,7 +344,7 @@ function AgentsWidget({ widget }: { widget: WidgetItems<AgentNode> }) {
   const t = useTranslations('shell.panel.overview');
   return (
     <OverviewWidget
-      Icon={Share2}
+      Icon={PANEL_TAB_ICON.agent}
       heading={t('agents')}
       widget={widget}
       count={(agents) => String(agents.length)}
@@ -390,13 +391,14 @@ function AgentRow({ node, seconds }: { node: AgentNode; seconds: number }) {
     : agentStatusView(node);
   return (
     <SubagentRow
+      onOpen={useOpenAgent()}
       className="hover:bg-state-hover -mx-1 gap-0 rounded-md px-1 py-1 touch:min-h-10"
       item={{
         kind: 'agent',
         key: node.agentId,
         status,
         name: agentDescription(node, locale),
-        href: agentPath(node.agentId),
+        agentId: node.agentId,
         aside: {
           kind: 'time',
           time: formatRunMinutes(tFormats, seconds),

@@ -46,7 +46,7 @@ export type ThreadFeeds = {
    * every item loaded from the list.
    */
   forThread: (remoteId: string, itemId?: string) => FeedStore;
-  /** Holds the store of the agent page on screen, which its page made, until the returned release. */
+  /** Holds the store of the agent whose page or tab is on screen, which `AgentFeedProvider` made, until the returned release. */
   showAgent: (agentId: string, store: FeedStore) => () => void;
   /** Whether the agent of the stream's target — a conversation's root or the agent of an open page — works now. */
   isAnswering: (target: LiveTarget | null) => boolean;
@@ -59,8 +59,8 @@ export type ShellServices = {
   status: ShellStatusStore;
   live: LiveStore;
   /**
-   * The second stream (feed-widgets design-beside.md, KD-3): it watches the beside conversation while its tab's body is
-   * on screen and brings only its answer's text parts and `ready`; changes and attention come by `live` alone. Its own
+   * The second stream (feed-widgets design-beside.md, KD-3): it watches the beside conversation or the sub-agent whose
+   * tab's body is on screen and brings only its answer's text parts and `ready`; changes and attention come by `live` alone. Its own
    * announcer, which no live region reads, keeps «Connection lost» to one announcement.
    */
   besideLive: LiveStore;

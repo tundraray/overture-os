@@ -25,7 +25,7 @@ import { TabClosed, TabError, type GoneItem } from '@/components/tab-state';
 import { Button } from '@/components/ui/button';
 import { focusShellTarget, isFinePointer } from '@/lib/focus';
 import { threadPath } from '@/lib/shell-route';
-import { BesideTabContext, type BesideTab } from '@/lib/shell/beside-tab';
+import { BesideTabContext, useBesideOpener } from '@/lib/shell/beside-tab';
 import { ChatTasksContext } from '@/lib/shell/chat-tasks';
 import { leaveThenGo } from '@/lib/shell/leave-guard';
 import { useShellServices, useShellStatus } from '@/lib/shell/shell-services';
@@ -99,7 +99,7 @@ export function BesideTabBody({
   onClose: () => void;
 }) {
   const t = useTranslations('shell.panel');
-  const { besideLive, panel, composerSeed, slots } = useShellServices();
+  const { besideLive, composerSeed, slots } = useShellServices();
   const feed = useBesideFeed(threadId);
   const title = useBesideTitle(threadId);
   const loaded = useStore(feed, (state) => state.loaded);
@@ -119,23 +119,7 @@ export function BesideTabBody({
     return () => besideLive.dispose();
   }, [besideLive, threadId]);
 
-  const tab = useMemo(
-    (): BesideTab => ({
-      open: (other) => {
-        const { threadId: onScreen } = panel.getState();
-        // The conversation on screen is already there (Invariant 2).
-        if (other === onScreen) return;
-        // As a move to another conversation in the main area, focus goes to its field.
-        panel.open(
-          onScreen,
-          { kind: 'beside', threadId: other },
-          null,
-          'beside-composer',
-        );
-      },
-    }),
-    [panel],
-  );
+  const tab = useBesideOpener();
 
   if (loadError === 'not_found' || deleted) {
     const gone: GoneItem = 'conversation';

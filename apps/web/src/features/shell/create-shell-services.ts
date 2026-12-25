@@ -41,8 +41,8 @@ import {
   type LibraryIndex,
 } from '@/features/library/library-index';
 import {
+  announcerWhile,
   createAnnouncerStore,
-  type AnnouncerState,
   type AnnouncerStore,
 } from '@/lib/live/announcer-store';
 import {
@@ -67,7 +67,7 @@ import { createFeedTargetStore } from '@/features/chat/feed/feed-target-store';
 import {
   besideTabOf,
   createPanelStore,
-  WORKSPACE_ID,
+  isFocusInPanel,
   type PanelStore,
 } from '@/lib/shell/panel-store';
 import { createComposerSeed } from '@/lib/shell/composer-seed';
@@ -164,16 +164,11 @@ function feedAnnouncer(
   remoteId: string,
   { announcer, panel }: Pick<ThreadFeedsDeps, 'announcer' | 'panel'>,
 ): AnnouncerStore {
-  const audible = (): boolean =>
-    besideTabOf(panel.getState())?.threadId !== remoteId ||
-    (document.getElementById(WORKSPACE_ID)?.contains(document.activeElement) ??
-      false);
-  return createStore<AnnouncerState>()(() => ({
-    queue: [],
-    announce: (key, values) => {
-      if (audible()) announcer.getState().announce(key, values);
-    },
-  }));
+  return announcerWhile(
+    announcer,
+    () =>
+      besideTabOf(panel.getState())?.threadId !== remoteId || isFocusInPanel(),
+  );
 }
 
 /**
