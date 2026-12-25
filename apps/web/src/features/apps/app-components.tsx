@@ -17,25 +17,40 @@ import {
   SearchFilter,
   textBinding,
 } from './app-controls';
+import { useAppScreen } from './app-screen-context';
 import { RecordRows } from './record-list';
 
 type Renderers = {
   [Name in keyof AppComponentProps]: ComponentRenderer<AppComponentProps[Name]>;
 };
 
-/** A display component: a block of the visual report with the program's props, drawn once its data is there. */
+/** The rows already written whole: a row of a program being written may be missing, or lack its label or values. */
+const writtenRows = <Row extends { label: string; values: unknown[] }>(
+  rows: readonly (Partial<Row> | null)[],
+) => rows.filter((row): row is Row => row?.label != null && row.values != null);
+
+/**
+ * A display component: a block of the visual report with the program's props, drawn once its data is there. In the
+ * preview of a program being written, `written` leaves only the part of the props that can be drawn.
+ */
 function reportBlock<Name extends keyof AppComponentProps>(
   toBlock: (props: AppComponentProps[Name]) => Leaf,
   shape: BlockShape,
+  written: (props: AppComponentProps[Name]) => AppComponentProps[Name] = (
+    props,
+  ) => props,
 ): ComponentRenderer<AppComponentProps[Name]> {
   return function ReportBlock({ props, bindSource }) {
+    const { client } = useAppScreen();
     const title =
       'title' in props && typeof props.title === 'string'
         ? props.title
         : undefined;
     return (
       <Block bindSource={bindSource} props={props} title={title} shape={shape}>
-        {() => <LeafView block={toBlock(props)} />}
+        {() => (
+          <LeafView block={toBlock(client === null ? written(props) : props)} />
+        )}
       </Block>
     );
   };
@@ -151,7 +166,11 @@ const RENDERERS: Renderers = {
     'line',
   ),
   Table: reportBlock<'Table'>((props) => ({ kind: 'table', ...props }), 'rows'),
-  Chart: reportBlock<'Chart'>((props) => ({ kind: 'chart', ...props }), 'area'),
+  Chart: reportBlock<'Chart'>(
+    (props) => ({ kind: 'chart', ...props }),
+    'area',
+    (props) => ({ ...props, points: writtenRows(props.points) }),
+  ),
   Timeline: reportBlock<'Timeline'>(
     (props) => ({ kind: 'timeline', ...props }),
     'rows',
@@ -159,6 +178,7 @@ const RENDERERS: Renderers = {
   Heatmap: reportBlock<'Heatmap'>(
     (props) => ({ kind: 'heatmap', ...props }),
     'area',
+    (props) => ({ ...props, matrix: writtenRows(props.matrix) }),
   ),
   Diagram: reportBlock<'Diagram'>(
     (props) => ({ kind: 'diagram', ...props }),

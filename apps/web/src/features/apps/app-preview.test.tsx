@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@/test/render';
 import { server } from '@/test/msw-server';
 import { ShellServicesProvider } from '@/test/shell-services';
@@ -41,5 +41,33 @@ describe('AppPreview', () => {
     expect(requested.filter((path) => path.startsWith('/api/apps'))).toEqual(
       [],
     );
+  });
+
+  // Catches a chart or a heatmap failing on a row that is empty or not written whole yet.
+  it.each([
+    ['Chart("Sales", "bar", null, ["Income"], ', 'img'],
+    ['Heatmap("Sales", null, ["Income"], ', 'table'],
+  ])('draws %s with the rows written so far', (component, role) => {
+    const failed = vi.spyOn(console, 'error');
+    for (const row of [
+      '{',
+      '{label: "Feb"',
+      '{label: "Feb", values: ',
+      'null',
+    ]) {
+      const { unmount } = render(
+        <ShellServicesProvider>
+          <AppPreview
+            source={{
+              program: `root = App("Sales", [${component}[{label: "Jan", values: [12]}, ${row}`,
+            }}
+          />
+        </ShellServicesProvider>,
+      );
+      expect(screen.getByRole(role, { hidden: true })).toHaveTextContent('Jan');
+      unmount();
+    }
+    expect(failed).not.toHaveBeenCalled();
+    failed.mockRestore();
   });
 });
