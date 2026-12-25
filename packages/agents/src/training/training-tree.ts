@@ -8,7 +8,6 @@ import { type RecordHeader } from '../start/record-library';
 import type { StepContext, Task, TaskControl } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
-import type { NewHistoryEntry } from '../session/history';
 import { agentTaskInputOf } from '../session/sessions';
 import { descendantsOf } from '../session/task-tree';
 import type { McpCall } from '../tools/call-check';
@@ -52,20 +51,14 @@ export function runTasks(tree: readonly Task[], runId: string): string[] {
 }
 
 /**
- * The delivered entries that `task`'s conversation takes. The runs of a training's round report to the round's code,
- * which reads them from their rows, so their reports and documents never enter the training's conversation; the
- * conversation of a test run, as of any other agent, takes every entry.
+ * Whether the reports of `task`'s children enter its conversation. The runs of a training's round report to the
+ * round's code, which reads them from their rows; a test run, as any other agent, takes the reports.
  */
-export function withoutRunReports(
-  task: Pick<Task, 'type' | 'input'>,
-  entries: readonly NewHistoryEntry[],
-): readonly NewHistoryEntry[] {
-  const isTraining =
-    task.type === TRAINER_TASK_TYPE &&
-    agentTaskInputOf(task.input).testRun !== true;
-  return isTraining
-    ? entries.filter((entry) => entry.kind !== 'child_report')
-    : entries;
+export function takesChildReports(task: Pick<Task, 'type' | 'input'>): boolean {
+  return (
+    task.type !== TRAINER_TASK_TYPE ||
+    agentTaskInputOf(task.input).testRun === true
+  );
 }
 
 /** The trainer's and the judge's records: never listed, never a chip's choice (KD-4; judge-agent KD-1). */

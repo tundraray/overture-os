@@ -81,6 +81,21 @@ describe('logger redacts, expands and truncates before both sinks', () => {
       { url: `https://api?key=${SECRET}&x=1`, nested: [`a ${SECRET} b`] },
       { url: 'https://api?key=[redacted]&x=1', nested: ['a [redacted] b'] },
     ],
+    [
+      'date as an ISO string at any depth, an invalid one as null',
+      {
+        at: new Date('2026-12-25T10:30:00.000Z'),
+        run: { dates: [new Date('2026-01-02T03:04:05.006Z')] },
+        broken: new Date('nope'),
+        token: new Date('2026-12-25T10:30:00.000Z'),
+      },
+      {
+        at: '2026-12-25T10:30:00.000Z',
+        run: { dates: ['2026-01-02T03:04:05.006Z'] },
+        broken: null,
+        token: '[redacted]',
+      },
+    ],
   ])('%s', (_name, fields, expected) => {
     const { memory, sentry, logger } = setup();
 

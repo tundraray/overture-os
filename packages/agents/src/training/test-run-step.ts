@@ -6,6 +6,7 @@ import {
   START_DEEP_AGENT_TOOL,
   type TestRunTest,
   type TestVerdict,
+  trainerRunDescription,
 } from '@overture-os/contracts';
 import { roundFailed, roundJudged, roundName } from './test-run-phase';
 import type {
@@ -423,7 +424,10 @@ export async function runTestRunStep(
               boundaries: '',
               result: '',
             }),
-            description: `Test ${index + 1}`,
+            description: trainerRunDescription({
+              kind: 'test',
+              test: index + 1,
+            }),
           },
         );
         ctx.logger.info('test run started', {
@@ -459,7 +463,10 @@ export async function runTestRunStep(
           {
             run: judgeResolution.run,
             prompt,
-            description: `Judge of test ${index + 1}`,
+            description: trainerRunDescription({
+              kind: 'testJudge',
+              test: index + 1,
+            }),
             answerFields: ONE_ANSWER_FIELDS,
           },
         );

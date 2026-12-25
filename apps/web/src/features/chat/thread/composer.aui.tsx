@@ -70,11 +70,11 @@ export const Composer: FC<{
   fileLines?: ReactNode;
   /** «Attach» for a paste without text (CF-02); without it a pasted file adds nothing. */
   onAttach?: AttachAction | null;
-  /** The `composerSeed` target whose template text the field takes once. */
+  /** The `composerSeed` target the page shows; on a switch the field may still be the previous target's. */
   textTarget?: SeedTarget | undefined;
   /**
-   * The target whose field is saved and restored (composer-context KD-1); `undefined` while the field shown is not yet
-   * that target's own.
+   * The target whose field is saved and restored (composer-context KD-1) and takes its template text once; `undefined`
+   * while the field shown is not yet that target's own.
    */
   savedTarget?: SeedTarget | undefined;
 }> = ({
@@ -101,7 +101,7 @@ export const Composer: FC<{
   const t = useTranslations('chat');
   // Before the seed text: a template text still waiting decides that the saved one is not taken.
   useSavedField(savedTarget);
-  useSeedText(textTarget);
+  useSeedText(savedTarget);
   useAppendedText(savedTarget);
   const trackerTask = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,

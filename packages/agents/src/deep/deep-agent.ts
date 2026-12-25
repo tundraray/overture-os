@@ -56,7 +56,7 @@ const { refused } = ToolOutcomeSchema.enum;
 /** `task`, the deep agent's own tool (design-task.md KD-6): its calls run through the tool step, never alone. */
 const TASK_TOOL_OF_KIND: readonly AgentTool[] = [createTaskTool()];
 
-/** The notice of an answer that ends the run without a report document (self-learning design-notepad.md KD-4). */
+/** The one reminder an answer gets when its run has no report document. */
 export const REPORT_DOCUMENT_NOTICE =
   'You cannot finish yet: this run has no report document written since it started or was continued. ' +
   'Write the full result as a notepad document marked as the report, a large one in parts; then end with a short message that names the document.';
@@ -457,10 +457,11 @@ export class DeepAgent extends BaseAgent {
   }
 
   /**
-   * The shared end of turn first; a `complete` then also needs a report document written since the run's last
-   * start or continuation (KD-4), else a notice asks for one. A step that continues the run never has one: its
-   * `continued` event is not written yet. Each notice is a turn, so `maxTurns` still bounds the run. Without a
-   * final subagent the document is the result, so with one an empty answer ends the run too; otherwise it fails.
+   * The shared end of turn first; a `complete` then looks for a report document written since the run's last
+   * start or continuation. Without one a notice asks for it once; the next such answer ends the run with its text
+   * and no document. A step that continues the run never has a document: its `continued` event is not written yet.
+   * Without a final subagent the document is the result, so once it is written an empty answer ends the run too;
+   * otherwise an empty answer fails.
    */
   override async endOfTurn(
     ctx: StepContext,
@@ -484,13 +485,25 @@ export class DeepAgent extends BaseAgent {
       };
     if (isBlank(answer.text))
       return { ...end, ending: { kind: 'empty_answer' } };
-    ctx.logger.info('deep agent reminded of the report document', {
+    const run = {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
       ownerId: ctx.ownerId,
       stepNo: ctx.stepNo,
-    });
-    return { ...end, ending: { kind: 'notice', text: REPORT_DOCUMENT_NOTICE } };
+    };
+    if (answer.remindedOfReport) {
+      ctx.logger.info('deep agent finished without a report document', run);
+      return end;
+    }
+    ctx.logger.info('deep agent reminded of the report document', run);
+    return {
+      ...end,
+      ending: {
+        kind: 'notice',
+        text: REPORT_DOCUMENT_NOTICE,
+        asksReport: true,
+      },
+    };
   }
 
   /**

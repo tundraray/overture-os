@@ -1,10 +1,14 @@
-import { CHAT_BUILTIN_KEY } from '@overture-os/contracts';
+import {
+  CHAT_BUILTIN_KEY,
+  trainerRunDescription,
+} from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
-import { builtinName, builtinRoleName } from './builtin-name';
+import { agentDescription, builtinName, builtinRoleName } from './builtin-name';
 import { catalogOf } from './catalog';
 
 // The seeded names are English; a Russian page shows the `ru` catalogue's names.
 const RU_NAMES = catalogOf('ru').common.builtinNames;
+const RU_RUNS = catalogOf('ru').common.trainerRuns;
 
 describe('builtinName', () => {
   // AC-06.1, AC-06.2, AC-06.4: translates a seeded built-in name and keeps an admin-given one.
@@ -36,6 +40,40 @@ describe('builtinName', () => {
     ],
   ])('%s', (_, named, expected) => {
     expect(builtinName(named, 'ru')).toBe(expected);
+  });
+});
+
+describe('agentDescription', () => {
+  // Catches: a trainer's run left in English on a Russian page, its numbers swapped, another run's text translated.
+  it.each([
+    [
+      'the judge of a pair',
+      trainerRunDescription({ kind: 'pairJudge', pair: 2, attempt: 5 }),
+      'Judge of pair 2 of attempt 5',
+      RU_RUNS.pairJudge.replace('{pair}', '2').replace('{attempt}', '5'),
+    ],
+    [
+      'a test',
+      trainerRunDescription({ kind: 'test', test: 3 }),
+      'Test 3',
+      RU_RUNS.test.replace('{test}', '3'),
+    ],
+    [
+      'the judge of a test',
+      trainerRunDescription({ kind: 'testJudge', test: 4 }),
+      'Judge of test 4',
+      RU_RUNS.testJudge.replace('{test}', '4'),
+    ],
+    [
+      'a description that only starts like a test',
+      'Test 3 imports',
+      'Test 3 imports',
+      'Test 3 imports',
+    ],
+  ])('%s', (_, description, en, ru) => {
+    const agent = { description, origin: null };
+    expect(agentDescription(agent, 'en')).toBe(en);
+    expect(agentDescription(agent, 'ru')).toBe(ru);
   });
 });
 

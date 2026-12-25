@@ -49,6 +49,11 @@
     "super_admin": "Супер-администратор",
     "everyone": "Все пользователи"
   },
+  "trainerRuns": {
+    "pairJudge": "Судья пары {pair}, попытка {attempt}",
+    "test": "Тест {test}",
+    "testJudge": "Судья теста {test}"
+  },
   "versionHistory": {
     "current": "Текущая"
   },

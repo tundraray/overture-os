@@ -1,9 +1,11 @@
 'use client';
 
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ShellLink } from '@/components/shell-link';
+import { agentDescription } from '@/i18n/builtin-name';
 import type { ChatTranslator } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/pick-locale';
 import { cn } from '@/lib/utils';
 import { schedulePath, type ScheduleMark } from '@overture-os/contracts';
 import { useAuiState } from '@assistant-ui/react';
@@ -17,6 +19,7 @@ import { type FC } from 'react';
  */
 function sourceCaption(
   t: ChatTranslator,
+  locale: Locale,
   custom: Record<string, unknown>,
   onAgentPage: boolean,
 ): string | null {
@@ -28,7 +31,12 @@ function sourceCaption(
       const sender = custom['senderDescription'];
       // The feed knows the sender's description only for an agent's parent; MC-10 has no other wording.
       return typeof sender === 'string'
-        ? t('caption.fromAgent', { sender })
+        ? t('caption.fromAgent', {
+            sender: agentDescription(
+              { description: sender, origin: null },
+              locale,
+            ),
+          })
         : t('caption.fromAgentUnnamed');
     }
     case 'answer':
@@ -40,12 +48,13 @@ function sourceCaption(
 
 export const useSourceCaption = (): string | null => {
   const t = useTranslations('chat');
+  const locale = useLocale();
   const onAgentPage = useFeedSelector(
     (state) => state.view?.kind === 'agent',
     false,
   );
   return useAuiState((s) =>
-    sourceCaption(t, s.message.metadata.custom, onAgentPage),
+    sourceCaption(t, locale, s.message.metadata.custom, onAgentPage),
   );
 };
 

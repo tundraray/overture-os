@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useAuiState } from '@assistant-ui/react';
@@ -297,8 +297,16 @@ function ConversationView() {
     leaveTo('/');
     focusShellTarget('composer');
   }, [notFound, routeThreadId, composerSeed, leaveTo]);
-  // The composer's seed target: the conversation, or the new one on `/` until its first message creates it.
-  const seedTarget = routeThreadId ?? mainRemoteId ?? NEW_THREAD_TARGET;
+  // The conversation the runtime held while the address last named one. The address may have named another: one that
+  // was not found or has not loaded yet.
+  const [leftThreadId, setLeftThreadId] = useState(mainRemoteId);
+  if (routeThreadId !== undefined && mainRemoteId !== leftThreadId)
+    setLeftThreadId(mainRemoteId);
+  // The composer's seed target: the conversation, or the new one on `/` until its first message creates it. After
+  // «New chat» the runtime holds the conversation just left for a moment: the target is already the new one.
+  const createdThreadId =
+    mainRemoteId === leftThreadId ? undefined : mainRemoteId;
+  const seedTarget = routeThreadId ?? createdThreadId ?? NEW_THREAD_TARGET;
 
   switch (view.kind) {
     // One element for both kinds: the composer is not remounted when the history arrives.

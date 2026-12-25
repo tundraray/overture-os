@@ -56,6 +56,12 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
       expected: 'The model returned an empty answer.',
     },
     {
+      where: 'chat reply error',
+      text: replyFailureText(t, 'answer_limit', 'anthropic/claude-sonnet-5-5'),
+      expected:
+        'The model spent the whole answer limit on reasoning and had no room left to answer. Lower the reasoning level or try again.',
+    },
+    {
       where: 'quota failure line',
       text: quotaFailureText(t, testFormatter(), SONNET, '2026-11'),
       expected: 'Failed: Sonnet quota used up — $100.40 of $100 for November',

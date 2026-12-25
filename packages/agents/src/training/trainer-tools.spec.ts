@@ -14,6 +14,8 @@ const ATTEMPT_REPLAY = uuid(2);
 const PAST_TASK = uuid(3);
 const FOREIGN_REPLAY = uuid(4);
 const FOREIGN_CHAT = uuid(5);
+const TEST_WITH_DOCUMENT = uuid(6);
+const TEST_WITHOUT_DOCUMENT = uuid(7);
 
 const DOCUMENT = 7;
 
@@ -34,6 +36,11 @@ const TRAININGS = [
   agentId: 'agent',
   baseVersionId: 'base',
   description: null,
+  tests: [TEST_WITH_DOCUMENT, TEST_WITHOUT_DOCUMENT].map((runId) => ({
+    task: 'Count the errors',
+    expected: '42',
+    rounds: [{ runId, judgeRunId: null, verdict: 'passed', reason: 'Right' }],
+  })),
 }));
 
 const tools = createTrainerTools({
@@ -70,11 +77,25 @@ const tools = createTrainerTools({
       { conversationId }: { conversationId: string },
     ) => (conversationId === PAST_TASK ? [{ id: PAST_TASK }] : []),
     serversCalled: async () => [],
+    findMany: async () => [],
+  },
+  history: { after: async () => [] },
+  tasks: {
+    listTree: async () => [],
+    get: async () => ({
+      status: 'completed',
+      result: { report: 'There are 42 errors', document: null },
+      failure: null,
+    }),
   },
   access: { tools: async () => ({ kind: 'allowed', allows: () => true }) },
   registry: { declaredMcpTools: async () => [] },
   // Every run has the document, those of other trainings and users too: only the trainer's check keeps them closed.
   documentRows: {
+    latestReport: async (runId: string) =>
+      runId === TEST_WITHOUT_DOCUMENT
+        ? undefined
+        : { id: DOCUMENT, title: 'Report' },
     findInNotepad: async ({ runId }: { runId: string }, id: number) =>
       id === DOCUMENT
         ? { id, title: 'Report', text: `of ${runId}` }
@@ -93,16 +114,19 @@ const tools = createTrainerTools({
   logger: createLogger({ sinks: [], minLevel: 'error' }),
 } as unknown as Parameters<typeof createTrainerTools>[0]);
 
-function readDocument(conversation: string, document: number) {
+function callTool(toolName: string, args: Record<string, unknown>) {
   const tool = tools.find(
-    ({ name }) => name === 'read_past_document',
+    ({ name }) => name === toolName,
   ) as unknown as OutsideAgentTool<unknown>;
   return tool.execute({
-    args: tool.argsSchema.parse({ conversation, document }),
+    args: tool.argsSchema.parse(args),
     callId: 'call',
     caller: { agentId: 'training', ownerId: 'owner' } as ToolCaller,
   } as Parameters<typeof tool.execute>[0]);
 }
+
+const readDocument = (conversation: string, document: number) =>
+  callTool('read_past_document', { conversation, document });
 
 // Catches: a trainer that cannot open the documents of its own replays, one that reads a run of another training or
 // user, and a refusal that tells such a run exists.
@@ -129,5 +153,18 @@ describe('read_past_document opens the documents of past tasks and of the replay
       reason: 'invalid_arguments',
       text: 'There is no such document of a past task or of a replay of this training.',
     });
+  });
+});
+
+// Catches: a test whose run ended with its text and no report document reaching the trainer without its result.
+it('test_results gives the report document of a run, or else its last answer', async () => {
+  expect(await callTool('test_results', {})).toMatchObject({
+    kind: 'done',
+    stored: {
+      value: [
+        { report: `of ${TEST_WITH_DOCUMENT}` },
+        { report: 'There are 42 errors' },
+      ],
+    },
   });
 });

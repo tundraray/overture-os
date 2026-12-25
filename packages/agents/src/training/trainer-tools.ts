@@ -43,6 +43,7 @@ import type {
 import type { ToolRegistry } from '../tools/tool-registry';
 import { behaviourProfile } from './behaviour-profile';
 import {
+  answerOf,
   firstPhrase,
   type PastRunTree,
   pastRunTree,
@@ -321,7 +322,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const readPastDocument = readTool({
     name: READ_PAST_DOCUMENT_TOOL,
     description:
-      'Read a page of a document of a past task or of a replay of this training by its conversation id and the document number: lines from offset (1 = first), at most limit lines and one page of a bounded size. The report of the run is its document marked report.',
+      'Read a page of a document of a past task or of a replay of this training by its conversation id and the document number: lines from offset (1 = first), at most limit lines and one page of a bounded size. The report of the run is its document marked report; a run without one has only its answer, as read_past_task gives it.',
     argsSchema: DocumentArgsSchema,
     async run(args, { training }, { caller }) {
       const run = await readableRun(caller, training, args.conversation);
@@ -492,7 +493,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
       );
       return {
         result: await storedAnswer(callId, {
-          platformRule: `${REPORT_PLATFORM_RULE} No version of the agent changes this.`,
+          platformRule: `${REPORT_PLATFORM_RULE} No version of the agent changes this: neither the presence nor the absence of the document is a reason to change the agent.`,
           version: number,
           activeVersion: agent?.version ?? null,
           content,
@@ -516,7 +517,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const testResults = readTool({
     name: TEST_RESULTS_TOOL,
     description:
-      'Read the tests of the last judged round: each task and expected result, the verdict and its reason, and the runs of its test with their tool calls, call IDs, procedure operation origins and outcomes (recorded — a changing call that was not sent) and its report.',
+      'Read the tests of the last judged round: each task and expected result, the verdict and its reason, and the runs of its test with their tool calls, call IDs, procedure operation origins and outcomes (recorded — a changing call that was not sent) and its report: the report document, else the last answer of the run, or the error of a failed one.',
     argsSchema: NoArgsSchema,
     async run(_args, { training }, { caller, callId }) {
       let round = Math.max(
@@ -540,7 +541,8 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
             report:
               slot?.runId == null
                 ? null
-                : ((await reportDocument(deps, slot.runId)) ?? null),
+                : ((await reportDocument(deps, slot.runId)) ??
+                  answerOf(await deps.tasks.get(slot.runId, caller.ownerId))),
           };
         }),
       );

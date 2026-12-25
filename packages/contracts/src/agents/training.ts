@@ -665,6 +665,44 @@ export function attemptTaskOf(
   return null;
 }
 
+/** A run the trainer starts: the judge of an attempt's pair of replays, a test of the created agent or the judge of that test. */
+export type TrainerRun =
+  | {
+      readonly kind: 'pairJudge';
+      readonly pair: number;
+      readonly attempt: number;
+    }
+  | { readonly kind: 'test'; readonly test: number }
+  | { readonly kind: 'testJudge'; readonly test: number };
+
+/** The description a run of the trainer is stored with; the web shows it in the page's language. */
+export function trainerRunDescription(run: TrainerRun): string {
+  switch (run.kind) {
+    case 'pairJudge':
+      return `Judge of pair ${run.pair} of attempt ${run.attempt}`;
+    case 'test':
+      return `Test ${run.test}`;
+    case 'testJudge':
+      return `Judge of test ${run.test}`;
+  }
+}
+
+const PAIR_JUDGE_DESCRIPTION = /^Judge of pair (\d+) of attempt (\d+)$/;
+const TEST_DESCRIPTION = /^Test (\d+)$/;
+const TEST_JUDGE_DESCRIPTION = /^Judge of test (\d+)$/;
+
+/** The run of the trainer a description names; `null` for any other description. */
+export function trainerRunOf(description: string): TrainerRun | null {
+  const [, pair, attempt] = PAIR_JUDGE_DESCRIPTION.exec(description) ?? [];
+  if (pair !== undefined && attempt !== undefined)
+    return { kind: 'pairJudge', pair: Number(pair), attempt: Number(attempt) };
+  const test = TEST_DESCRIPTION.exec(description)?.[1];
+  if (test !== undefined) return { kind: 'test', test: Number(test) };
+  const judged = TEST_JUDGE_DESCRIPTION.exec(description)?.[1];
+  if (judged !== undefined) return { kind: 'testJudge', test: Number(judged) };
+  return null;
+}
+
 /** Where a test run is (design-trainer-dialog.md): `ended` — it finished without a result or an agent taken. */
 export const TestRunPhaseSchema = z.enum([
   'dialog',

@@ -55,6 +55,7 @@ import {
   type AgentTurnMessage,
   type AgentTurnModelClient,
   type ReasoningPart,
+  isAnswerLimitError,
   ProviderStreamError,
   STREAM_CLOSED,
   type SentTurnMessage,
@@ -191,7 +192,10 @@ export interface ModelAnswer {
   readonly cutOff: boolean;
 }
 
-/** Why a model call failed on the provider's side: its state before the request, its rejection (KD-2), or a refusal of the model. */
+/**
+ * Why a model call failed on the provider's side: its state before the request, its rejection (KD-2), a refusal of the
+ * model, or an output limit spent before the answer began.
+ */
 export type ModelFailureReason = Extract<
   AgentFailureReason,
   | 'model_error'
@@ -201,6 +205,7 @@ export type ModelFailureReason = Extract<
   | 'provider_tools_rejected'
   | 'context_overflow'
   | 'model_refused'
+  | 'answer_limit'
 >;
 
 /**
@@ -294,8 +299,10 @@ export function modelErrorMessage(model: string, error: ModelError): string {
   return `Model ${model} of provider ${error.provider} failed: ${error.reason}${status}`;
 }
 
-/** The chat's reason of a provider rejection: any other status is the chat's `model_error`. */
-function chatReason(reason: ProviderRejectionReason): ModelFailureReason {
+/** The chat's reason of a failed request: a provider error without a name of its own is the chat's `model_error`. */
+function chatReason(
+  reason: ProviderRejectionReason | 'answer_limit',
+): ModelFailureReason {
   return reason === 'provider_error' ? 'model_error' : reason;
 }
 
@@ -930,18 +937,21 @@ export class ModelClient {
       }
       sent.signal.throwIfAborted();
       if (providerError === null) throw error;
+      const reason = isAnswerLimitError(error)
+        ? 'answer_limit'
+        : providerError.reason;
       // The logger's mask hides any remembered key the provider might echo in its body (KD-7).
       sent.logger.warn('model call failed', {
         model: sent.call.model,
         provider: connection.name,
-        reason: providerError.reason,
+        reason,
         statusCode: providerError.statusCode,
         responseBody: providerError.responseBody,
         durationMs: this.clock.now().getTime() - startedAt,
       });
       return {
         kind: 'model_error',
-        reason: chatReason(providerError.reason),
+        reason: chatReason(reason),
         provider: connection.name,
         statusCode: providerError.statusCode,
       };

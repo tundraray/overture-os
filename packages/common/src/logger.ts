@@ -199,6 +199,8 @@ function cleanFields(fields: LogFields): LogFields {
 function cleanValue(value: unknown, seen: WeakSet<object>): unknown {
   if (typeof value === 'string') return cleanString(value);
   if (value === null || typeof value !== 'object') return value;
+  // A date has no own fields; `toJSON` gives its ISO string, or null for an invalid date.
+  if (value instanceof Date) return value.toJSON();
   if (seen.has(value)) return '[circular]';
   seen.add(value);
   if (Array.isArray(value)) return value.map((item) => cleanValue(item, seen));

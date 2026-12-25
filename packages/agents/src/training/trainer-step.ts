@@ -7,6 +7,7 @@ import {
   type Hypothesis,
   type RoundEnd,
   SessionTaskStatusSchema,
+  trainerRunDescription,
   type VersionedAttempt,
 } from '@overture-os/contracts';
 import type {
@@ -82,7 +83,6 @@ import {
   type RoundSpend,
 } from './round-move';
 import { reAsksOf, selfLearningSettings } from './training-reads';
-import { withoutRunReports } from './training-tree';
 
 const PAST_DELETED = 'The past task was deleted.';
 
@@ -212,7 +212,7 @@ export async function runTrainerStep(
     ...plan.log,
   });
   const commit = async (effects: StepEffects) => {
-    await trainer.history.append(ctx.taskId, withoutRunReports(ctx, delivered));
+    await trainer.history.append(ctx.taskId, delivered);
     const baseReplays = [...plan.baseReplays];
     const attempts = [...plan.attempts];
     const openAt = attempts.findIndex(
@@ -650,7 +650,11 @@ async function attemptStep(
       launches.push({
         run: resolution.run,
         prompt,
-        description: `Judge of pair ${index + 1} of attempt ${open.number}`,
+        description: trainerRunDescription({
+          kind: 'pairJudge',
+          pair: index + 1,
+          attempt: open.number,
+        }),
         answerFields: one ? ONE_ANSWER_FIELDS : TWO_ANSWER_FIELDS,
         callId: `judge:${training.round}:${open.number}:${index + 1}`,
         place: 'judge',

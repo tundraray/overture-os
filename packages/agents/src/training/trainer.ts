@@ -1,6 +1,7 @@
 import {
   AgentMessageKindSchema,
   ASK_USER_TOOL,
+  CHILD_FINISHED_KIND,
   READ_SKILL_TOOL,
   SessionTaskStatusSchema,
   TASK_CREATE_TOOL,
@@ -29,14 +30,15 @@ import { Inject } from '@nestjs/common';
 
 import type { AccessGate } from '../access-gate';
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import { continuationOf } from '../agent/step/prelude';
+import { continuationOf, withPrelude } from '../agent/step/prelude';
 import { type AgentTask, BaseAgent } from '../agent/base-agent';
 import { chatTurns } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
-import type { StepPrelude } from '../agent/step/step-common';
+import { stepLogFields, type StepPrelude } from '../agent/step/step-common';
 import type { StepRequest } from '../agent/step/step-request';
 import type { Attendance } from '../tools/tool';
 import { agentTaskInputOf, type Session } from '../session/sessions';
+import { lastWord, noticeContent } from '../agent/rules/turn-rules';
 import { taskLine } from '../tools/task-list/task-list-rules';
 import type { AgentTool } from '../tools/tool';
 import { TrainerTools } from './trainer-tool-set';
@@ -55,9 +57,10 @@ import {
   proposalClosed,
   roundSpend,
   stopRound,
+  type TrainingMove,
   trainingMove,
 } from './round-move';
-import { runTrainerStep } from './trainer-step';
+import { runTrainerStep, trainingClosedPatch } from './trainer-step';
 
 /**
  * The trainer, the `trainer` task type: the root of a training, or the chat's sub-agent in a test run (self-learning
@@ -183,7 +186,8 @@ export class Trainer extends BaseAgent {
    * A test run's hand-over is `testRunMove`; a training's is `trainingMove` (design-training.md, KD-2) over the facts
    * of its latest round, read here: the model's step, or the round's code step (`runTrainerStep`). The model's step
    * that delivers a message of the user into a round stopped, capped or failed before its end also ends the round
-   * `stopped` in its commit (`stopRound`).
+   * `stopped` in its commit (`stopRound`). A model's step with nothing to answer does not call the model
+   * (`answeredStep`).
    */
   override async modelStep(
     ctx: StepContext,
@@ -198,6 +202,126 @@ export class Trainer extends BaseAgent {
         ? super.modelStep(ctx, session, view, request, prelude)
         : runTestRunStep(this, ctx, next, view, prelude);
     }
+    const { move, row, pool, ended } = await this.nextTrainingMove(ctx);
+    if (move === 'code') return runTrainerStep(this, ctx, row, prelude);
+    const answered = await this.answeredStep(ctx, view, request, prelude);
+    if (answered !== undefined) return answered;
+    const result = await super.modelStep(ctx, session, view, request, prelude);
+    // A message reaching a round stopped, capped or failed before its end ends the round `stopped`.
+    if (
+      ended ||
+      !delivers(ctx) ||
+      continuationOf({ session, messages: ctx.messages }) === undefined
+    )
+      return result;
+    const inner = result.commit;
+    return {
+      ...result,
+      commit: async (effects) => {
+        await stopRound(this, ctx, row, pool);
+        await inner?.(effects);
+      },
+    };
+  }
+
+  /** A training whose model has nothing to answer asks it for no summary either, unless the user asked for one. */
+  override async compactionStep(
+    ctx: StepContext,
+    session: Session,
+    view: SessionHistory,
+    request: StepRequest,
+    prelude?: StepPrelude,
+  ): Promise<StepResult> {
+    const mayBeAnswered =
+      this.input.testRun !== true &&
+      !this.compaction.manual &&
+      (await this.nextTrainingMove(ctx)).move === 'model';
+    const answered = mayBeAnswered
+      ? await this.answeredStep(ctx, view, request, prelude)
+      : undefined;
+    return (
+      answered ?? super.compactionStep(ctx, session, view, request, prelude)
+    );
+  }
+
+  /**
+   * The step of a model that has already answered and brings only ends of runs, as when a run of the round ends after
+   * the user was answered: its last answer ends the turn by the same rule (`endOfTurn`), without a model call.
+   * `undefined` — the model owes an answer.
+   */
+  private async answeredStep(
+    ctx: StepContext,
+    view: SessionHistory,
+    request: StepRequest,
+    prelude: StepPrelude | undefined,
+  ): Promise<StepResult | undefined> {
+    const startedAt = Date.now();
+    // A retry delivers no entry, and the model is still to be asked.
+    const bringsMore =
+      request.delivered.length > 0 ||
+      ctx.messages.some((message) => message.kind !== CHILD_FINISHED_KIND);
+    const text = bringsMore ? null : finalAnswerOf(view);
+    if (text === null) return undefined;
+    const { ending, inFlight } = await this.endOfTurn(ctx, {
+      answerFields: [],
+      text,
+      cutOff: false,
+      continues: prelude?.patch.closed === false,
+      turnEnded: true,
+      goesOnFromCut: false,
+      remindedOfReport: false,
+    });
+    if (ending.kind === 'empty_answer') return undefined;
+    const result = this.answeredResult(ctx, ending);
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, 'answered', startedAt, result.outcome, {
+        unfinishedChildren: inFlight.unfinished,
+        pendingChildNotices: inFlight.pending,
+      }),
+    );
+    return withPrelude(this, ctx, result, prelude);
+  }
+
+  /** What a step without a model call returns and writes for the end of the turn. */
+  private answeredResult(
+    ctx: StepContext,
+    ending: Exclude<TurnEnd['ending'], { kind: 'empty_answer' }>,
+  ): StepResult {
+    switch (ending.kind) {
+      case 'wait':
+        return { outcome: 'wait', commit: async () => {} };
+      case 'notice':
+        return {
+          outcome: 'continue',
+          commit: async () => {
+            await this.history.append(ctx.taskId, [
+              { kind: 'notice', content: noticeContent(ending) },
+            ]);
+          },
+        };
+      case 'complete':
+        return {
+          outcome: 'complete',
+          result: { report: ending.report, document: ending.document },
+          commit: async () => {
+            await this.conversationRows.update(
+              ctx.taskId,
+              trainingClosedPatch(),
+            );
+          },
+        };
+    }
+  }
+
+  /** Who does the training's next step (`trainingMove`), with the facts of its latest round it was decided by. */
+  private async nextTrainingMove(ctx: StepContext): Promise<{
+    readonly move: TrainingMove;
+    readonly row: TrainingRow;
+    readonly pool: readonly SessionTask[];
+    /** The round has its end. */
+    readonly ended: boolean;
+  }> {
     const [row, pool] = await Promise.all([
       this.trainingRows.find(ctx.taskId),
       this.sessionTaskRows.list(ctx.taskId),
@@ -205,7 +329,6 @@ export class Trainer extends BaseAgent {
     if (row === undefined)
       throw new Error(`Trainer ${ctx.taskId} has no training row`);
     const ended = (row.roundEnds[row.round - 1] ?? null) !== null;
-    const delivered = delivers(ctx);
     const userMessage = !ended && (await this.userMessageInRound(ctx, row));
     const settled = ended || userMessage;
     const open = openAttemptOf(row);
@@ -234,23 +357,7 @@ export class Trainer extends BaseAgent {
       proposalClosed: closed,
       reserveReached,
     });
-    if (move === 'code') return runTrainerStep(this, ctx, row, prelude);
-    const result = await super.modelStep(ctx, session, view, request, prelude);
-    // A message reaching a round stopped, capped or failed before its end ends the round `stopped`.
-    if (
-      ended ||
-      !delivered ||
-      continuationOf({ session, messages: ctx.messages }) === undefined
-    )
-      return result;
-    const inner = result.commit;
-    return {
-      ...result,
-      commit: async (effects) => {
-        await stopRound(this, ctx, row, pool);
-        await inner?.(effects);
-      },
-    };
+    return { move, row, pool, ended };
   }
 
   /**
@@ -362,6 +469,14 @@ export class Trainer extends BaseAgent {
       inFlight: end.inFlight,
     };
   }
+}
+
+/** The text of the model's answer without calls that is the last word; `null` — the last word is not such an answer. */
+function finalAnswerOf(view: SessionHistory): string | null {
+  const last = lastWord(view.entries);
+  return last?.kind === 'model_answer' && last.content.toolCalls.length === 0
+    ? last.content.text
+    : null;
 }
 
 /** The step delivers a message of the user. */

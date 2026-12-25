@@ -17,18 +17,32 @@ type ClosedCall = CallState & {
 export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>
   entry?.kind === 'notice' && entry.content.goesOn === true;
 
+/** The last entry that says something in the conversation: not an event, a platform message or a compaction. */
+export function lastWord(
+  entries: readonly HistoryEntry[],
+): HistoryEntry | undefined {
+  return entries.findLast(
+    ({ kind }) =>
+      kind !== 'event' && kind !== 'platform_message' && kind !== 'compaction',
+  );
+}
+
 /**
  * The model answers the chat's request to go on from a cut-off answer: since it, only events, platform messages and a
  * compaction were written. Without a word to add the cut-off answer was whole.
  */
 export function goesOnFromCut(entries: readonly HistoryEntry[]): boolean {
-  return asksToGoOn(
+  return asksToGoOn(lastWord(entries));
+}
+
+/** A deep agent was asked for its report document since its last start or continuation. */
+export function remindedOfReport(entries: readonly HistoryEntry[]): boolean {
+  return (
     entries.findLast(
-      ({ kind }) =>
-        kind !== 'event' &&
-        kind !== 'platform_message' &&
-        kind !== 'compaction',
-    ),
+      (entry) =>
+        (entry.kind === 'notice' && entry.content.asksReport === true) ||
+        (entry.kind === 'event' && entry.content.event === 'continued'),
+    )?.kind === 'notice'
   );
 }
 
@@ -80,13 +94,14 @@ export type EndOfTurn =
   /**
    * The agent may not finish yet: the notice goes to history, the outcome is `continue`, and it is a turn.
    * `missingReport` — the final subagent whose completed report is lacking, when that is its reason; `goesOn` — the
-   * chat goes on from its cut-off answer.
+   * chat goes on from its cut-off answer; `asksReport` — a deep agent is asked for its report document.
    */
   | {
       readonly kind: 'notice';
       readonly text: string;
       readonly missingReport?: string;
       readonly goesOn?: true;
+      readonly asksReport?: true;
     }
   /** The agent is done; `report` is its outcome for the parent, `document` — a deep agent's report document. */
   | {
@@ -137,13 +152,14 @@ type NoticeEnding = Extract<EndOfTurn, { kind: 'notice' }>;
 /**
  * The content of the `notice` history entry of a notice outcome: its text for the model and, for the feed line
  * (uxrd.md MC-15), the name of the final subagent whose report is lacking, when that is its reason; the mark
- * of a request to go on; each key is absent for every other notice.
+ * of a request to go on; the mark of a request for the report document; each key is absent for every other notice.
  */
 export function noticeContent(ending: NoticeEnding): HistoryContent<'notice'> {
   const content: HistoryContent<'notice'> = { text: ending.text };
   if (ending.missingReport !== undefined)
     content.missingReport = ending.missingReport;
   if (ending.goesOn !== undefined) content.goesOn = ending.goesOn;
+  if (ending.asksReport !== undefined) content.asksReport = ending.asksReport;
   return content;
 }
 

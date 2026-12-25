@@ -2591,8 +2591,8 @@ export function newDividerSeq(
 /** An agent of the strip "Conversation agents" (improvements UXRD IM-11). */
 export type StripAgent = {
   agentId: string;
-  name: string;
-  builtinKey: string | null;
+  description: string;
+  origin: AgentNode['origin'];
   status: 'working' | 'awaiting_confirmation';
   /** The agent's own wait reason, not its subtree's: the strip shows «Queued» only when the agent itself waits (KD-5). */
   waitReason: AgentWaitReason | null;
@@ -2625,8 +2625,8 @@ export function stripAgents(view: FeedView | null): StripAgent[] {
       );
       return {
         agentId: node.agentId,
-        name: node.description,
-        builtinKey: node.origin?.builtinKey ?? null,
+        description: node.description,
+        origin: node.origin,
         status: subtreeWaits(node) ? 'awaiting_confirmation' : 'working',
         waitReason: node.waitReason,
         decisionId: open?.decisionId ?? null,

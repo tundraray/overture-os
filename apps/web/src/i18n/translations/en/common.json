@@ -49,6 +49,11 @@
     "super_admin": "Super administrator",
     "everyone": "All users"
   },
+  "trainerRuns": {
+    "pairJudge": "Judge of pair {pair} of attempt {attempt}",
+    "test": "Test {test}",
+    "testJudge": "Judge of test {test}"
+  },
   "versionHistory": {
     "current": "Current"
   },

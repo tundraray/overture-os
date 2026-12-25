@@ -34,7 +34,7 @@ const REPORT_RULE =
 
 /** The rule about the report document as the judge and the trainer read it: no version of an agent sets it. */
 export const REPORT_PLATFORM_RULE =
-  'The platform requires every run of a deep agent to write its full result as a notepad document marked as the report.';
+  'The platform asks every run of a deep agent to write its full result as a notepad document marked as the report; a run that wrote none rightly ends with its text as the result.';
 
 /** The platform text every deep agent gets after its record's prompt (deep-agents KD-2; design-task.md KD-6). */
 export const DEEP_AGENT_RULES = [

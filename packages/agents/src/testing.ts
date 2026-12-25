@@ -409,7 +409,7 @@ export function createScriptedModel(): ScriptedModel {
   const reportCallIds = new Set<string>();
 
   /**
-   * A deep agent must end with a report document: after its notice the double writes one, then repeats the
+   * A deep agent is asked for a report document: after its notice the double writes one, then repeats the
    * answer the notice interrupted, so a script lists only the answer and not the document.
    */
   function reportReply(call: AgentTurnCall): AgentTurnGeneration | undefined {
