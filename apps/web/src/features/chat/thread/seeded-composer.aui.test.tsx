@@ -53,6 +53,35 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
     renderWithRuntime({ pathname: '/' });
     await waitFor(() => expect(field()).toHaveValue('New idea'));
   });
+
+  // Catches: the draft lost when the new chat opens from an address that names no conversation: the runtime still
+  // holds the one with the draft.
+  it('the conversation keeps its draft when the new chat opens from a chat that is not found', async () => {
+    serveConversation();
+    server.use(
+      http.get(`${API}/api/threads/missing`, () =>
+        HttpResponse.json(
+          { statusCode: 404, message: 'Thread not found' },
+          { status: 404 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    const shell = renderWithRuntime({ pathname: '/chat/a' });
+    await screen.findByText('Done.');
+    await user.type(field(), 'Unsent draft');
+
+    shell.setPathname('/chat/missing');
+    await screen.findByText('Chat not found');
+    shell.setPathname('/');
+    await screen.findByText('How can I help?');
+    await waitFor(() => expect(field()).toHaveValue(''));
+    shell.unmount();
+
+    renderWithRuntime({ pathname: '/chat/a' });
+    await screen.findByText('Done.');
+    await waitFor(() => expect(field()).toHaveValue('Unsent draft'));
+  });
 });
 
 /**
