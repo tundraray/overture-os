@@ -2,19 +2,29 @@
 
 import type { PresentBlock } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PropsWithChildren,
+  type ReactNode,
+} from 'react';
 
 type Chart = Extract<PresentBlock, { kind: 'chart' }>;
 type Format = ReturnType<typeof useFormatter>;
+type PlotProps = { chart: Chart; width: number };
 
-const W = 480;
-const H = 192;
-const LEFT = 48;
 const TOP = 12;
 const RIGHT = 10;
-const BOTTOM = 34;
-const PLOT_W = W - LEFT - RIGHT;
-const PLOT_H = H - TOP - BOTTOM;
+const PLOT_H = 156;
+const PLOT_BOTTOM = TOP + PLOT_H;
+/** The room under the plot for one line of labels. */
+const LABEL_LINE = 24;
+const PIE_SIZE = 192;
+/** About the width of a character of an axis label, in px. */
+const LABEL_CHAR = 8;
+/** The least distance between tilted labels that keeps them apart, in px. */
+const TILTED_STEP = 18;
 const CHART_COLORS = 5;
 
 /** The theme's chart colour of a series or a slice; the palette repeats past its last colour. */
@@ -48,49 +58,102 @@ function shortLabel(label: string) {
   return label.length > 12 ? `${label.slice(0, 11)}…` : label;
 }
 
-/** Horizontal grid lines with their values at the left. */
-function YAxis({ ticks, y }: { ticks: number[]; y: (v: number) => number }) {
+/** The chart's picture, drawn at its real size, so its labels keep the size of the text around it. */
+function Drawing({
+  title,
+  width,
+  height,
+  children,
+}: PropsWithChildren<{ title: string; width: number; height: number }>) {
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      height={height}
+      className="block w-full"
+      role="img"
+      aria-label={title}
+    >
+      {children}
+    </svg>
+  );
+}
+
+const longestOf = (labels: readonly string[]) =>
+  Math.max(...labels.map((label) => label.length));
+
+/** The plot's left edge and width: the values of the Y axis take the room their text needs. */
+function useYAxis(ticks: readonly number[], width: number) {
   const format = useFormatter();
+  const labels = ticks.map((value) => compact(format, value));
+  const left = longestOf(labels) * LABEL_CHAR + 8;
+  return { labels, left, plotWidth: width - left - RIGHT };
+}
+
+/** Horizontal grid lines with their values at the left. */
+function YAxis({
+  ticks,
+  labels,
+  y,
+  left,
+  right,
+}: {
+  ticks: number[];
+  labels: string[];
+  y: (v: number) => number;
+  left: number;
+  right: number;
+}) {
   return ticks.map((value, i) => (
     <g key={i}>
       <line
-        x1={LEFT}
-        x2={W - RIGHT}
+        x1={left}
+        x2={right}
         y1={y(value)}
         y2={y(value)}
         stroke="var(--border)"
       />
       <text
-        x={LEFT - 5}
+        x={left - 5}
         y={y(value) + 4}
         textAnchor="end"
-        fontSize="10"
-        fill="var(--muted-foreground)"
+        className="fill-muted-foreground text-caption"
       >
-        {compact(format, value)}
+        {labels[i]}
       </text>
     </g>
   ));
 }
 
-/** Labels under the plot, thinned to about five. */
+/**
+ * How the labels stand under bands of this width: in one line when the longest fits its band; otherwise shortened and
+ * tilted, and thinned only when even tilted ones would overlap.
+ */
+function xLabelLayout(labels: readonly string[], band: number) {
+  if (longestOf(labels) * LABEL_CHAR <= band)
+    return { labels, tilted: false, every: 1, height: LABEL_LINE };
+  const short = labels.map(shortLabel);
+  return {
+    labels: short,
+    tilted: true,
+    every: Math.max(1, Math.ceil(TILTED_STEP / band)),
+    height: LABEL_LINE + longestOf(short) * LABEL_CHAR * Math.SQRT1_2,
+  };
+}
+
 function XLabels({
-  labels,
+  layout: { labels, tilted, every },
   x,
 }: {
-  labels: string[];
+  layout: ReturnType<typeof xLabelLayout>;
   x: (i: number) => number;
 }) {
-  const every = Math.max(1, Math.ceil(labels.length / 5));
   return labels.map((label, i) =>
     i % every === 0 ? (
       <text
         key={i}
-        x={x(i)}
-        y={H - 13}
-        textAnchor="middle"
-        fontSize="10"
-        fill="var(--muted-foreground)"
+        transform={`translate(${x(i)} ${PLOT_BOTTOM + 18})${tilted ? ' rotate(-45)' : ''}`}
+        textAnchor={tilted ? 'end' : 'middle'}
+        className="fill-muted-foreground text-caption"
       >
         {label}
       </text>
@@ -99,16 +162,31 @@ function XLabels({
 }
 
 /** Bars, lines or filled areas over the points in order; a null is a gap, never a zero. */
-function AxisPlot({ chart }: { chart: Chart }) {
+function AxisPlot({ chart, width }: PlotProps) {
   const values = chart.points.flatMap(({ values }) => values.filter(present));
   const scale = scaleOf(values, PLOT_H);
-  const y = (value: number) => TOP + PLOT_H - scale.at(value);
-  const band = PLOT_W / chart.points.length;
-  const x = (i: number) => LEFT + (i + 0.5) * band;
+  const y = (value: number) => PLOT_BOTTOM - scale.at(value);
+  const { labels, left, plotWidth } = useYAxis(scale.ticks, width);
+  const band = plotWidth / chart.points.length;
+  const x = (i: number) => left + (i + 0.5) * band;
+  const xLabels = xLabelLayout(
+    chart.points.map((p) => p.label),
+    band,
+  );
   const barWidth = (band * 0.8) / chart.series.length;
   return (
-    <>
-      <YAxis ticks={scale.ticks} y={y} />
+    <Drawing
+      title={chart.title}
+      width={width}
+      height={PLOT_BOTTOM + xLabels.height}
+    >
+      <YAxis
+        ticks={scale.ticks}
+        labels={labels}
+        y={y}
+        left={left}
+        right={width - RIGHT}
+      />
       {chart.series.map((_, s) => {
         if (chart.variant === 'bar')
           return chart.points.map((point, i) => {
@@ -172,31 +250,41 @@ function AxisPlot({ chart }: { chart: Chart }) {
           </g>
         );
       })}
-      <XLabels labels={chart.points.map((p) => shortLabel(p.label))} x={x} />
-    </>
+      <XLabels layout={xLabels} x={x} />
+    </Drawing>
   );
 }
 
 /** A point per item and Y series: the first series is X. */
-function ScatterPlot({ chart }: { chart: Chart }) {
+function ScatterPlot({ chart, width }: PlotProps) {
   const format = useFormatter();
   const xs = chart.points.map((p) => p.values[0] ?? null).filter(present);
   const ys = chart.points.flatMap((p) => p.values.slice(1).filter(present));
-  const xScale = scaleOf(xs, PLOT_W);
   const yScale = scaleOf(ys, PLOT_H);
-  const x = (value: number) => LEFT + xScale.at(value);
-  const y = (value: number) => TOP + PLOT_H - yScale.at(value);
+  const { labels, left, plotWidth } = useYAxis(yScale.ticks, width);
+  const xScale = scaleOf(xs, plotWidth);
+  const x = (value: number) => left + xScale.at(value);
+  const y = (value: number) => PLOT_BOTTOM - yScale.at(value);
   return (
-    <>
-      <YAxis ticks={yScale.ticks} y={y} />
+    <Drawing
+      title={chart.title}
+      width={width}
+      height={PLOT_BOTTOM + LABEL_LINE}
+    >
+      <YAxis
+        ticks={yScale.ticks}
+        labels={labels}
+        y={y}
+        left={left}
+        right={width - RIGHT}
+      />
       {xScale.ticks.map((value, i) => (
         <text
           key={i}
           x={x(value)}
-          y={H - 13}
-          textAnchor="middle"
-          fontSize="10"
-          fill="var(--muted-foreground)"
+          y={PLOT_BOTTOM + 18}
+          textAnchor={(['start', 'middle', 'end'] as const)[i]}
+          className="fill-muted-foreground text-caption"
         >
           {compact(format, value)}
         </text>
@@ -220,17 +308,17 @@ function ScatterPlot({ chart }: { chart: Chart }) {
               ),
             );
       })}
-    </>
+    </Drawing>
   );
 }
 
 /** A ring of the one series' shares, a slice per point; missing values take no slice. */
-function PiePlot({ chart }: { chart: Chart }) {
+function PieSlices({ chart, width }: PlotProps) {
   const shares = chart.points.map((p) => p.values[0] ?? null);
   const total = shares.filter(present).reduce((a, b) => a + b, 0);
-  const cx = W / 2;
-  const cy = H / 2;
-  const radius = H / 2 - 8;
+  const cx = width / 2;
+  const cy = PIE_SIZE / 2;
+  const radius = PIE_SIZE / 2 - 8;
   const inner = radius * 0.55;
   let angle = -Math.PI / 2;
   const at = (r: number, a: number) =>
@@ -263,6 +351,14 @@ function PiePlot({ chart }: { chart: Chart }) {
       />
     );
   });
+}
+
+function PiePlot({ chart, width }: PlotProps) {
+  return (
+    <Drawing title={chart.title} width={width} height={PIE_SIZE}>
+      <PieSlices chart={chart} width={width} />
+    </Drawing>
+  );
 }
 
 function Legend({ names }: { names: readonly string[] }) {
@@ -322,14 +418,29 @@ function ValuesTable({ chart }: { chart: Chart }) {
   );
 }
 
-const PLOTS: Record<Chart['variant'], (props: { chart: Chart }) => ReactNode> =
-  {
-    bar: AxisPlot,
-    line: AxisPlot,
-    area: AxisPlot,
-    scatter: ScatterPlot,
-    pie: PiePlot,
-  };
+const PLOTS: Record<Chart['variant'], (props: PlotProps) => ReactNode> = {
+  bar: AxisPlot,
+  line: AxisPlot,
+  area: AxisPlot,
+  scatter: ScatterPlot,
+  pie: PiePlot,
+};
+
+/** The element's width, followed as it changes. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    const measure = () => setWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 
 /** Bounded, static chart from validated numeric values; nulls are gaps, never zeroes. */
 export function PresentationChart({ chart: given }: { chart: Chart }) {
@@ -339,6 +450,7 @@ export function PresentationChart({ chart: given }: { chart: Chart }) {
       ? { ...given, variant: 'bar' }
       : given;
   const Plot = PLOTS[chart.variant];
+  const [plotRef, width] = useWidth();
   return (
     <figure className="min-w-0">
       <figcaption className="font-medium">
@@ -347,17 +459,8 @@ export function PresentationChart({ chart: given }: { chart: Chart }) {
           <span className="text-muted-foreground"> · {chart.unit}</span>
         )}
       </figcaption>
-      {/* Never narrower than its drawing, so its 10 px labels stay readable; a narrow column scrolls the block. */}
-      <div className="mt-2 overflow-x-auto">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          className="w-full"
-          style={{ minWidth: W }}
-          role="img"
-          aria-label={chart.title}
-        >
-          <Plot chart={chart} />
-        </svg>
+      <div ref={plotRef} className="mt-2">
+        <Plot chart={chart} width={width} />
       </div>
       <Legend
         names={
