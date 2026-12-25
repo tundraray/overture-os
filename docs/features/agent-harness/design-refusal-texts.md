@@ -145,7 +145,7 @@ Answer with one JSON object and nothing else. Its fields, each a non-empty strin
 **Правило автора документа-отчёта** (AC-13.1, AC-13.3). Стоит в инструкции глубокого агента, когда запись не называет финального сабагента, иначе — в инструкции этого сабагента. Глубокому агенту с финальным сабагентом сказано, что документ пишет сабагент.
 
 ```text
-Write the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: without it the run does not end. Create it before your last message; keep that message short and name the document in it.
+Write the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: it is the result of the run. Create it before your last message; keep that message short and name the document in it.
 ```
 
 **Документ-отчёт — правило платформы** (FR-14). Факт записан одной константой:
@@ -220,3 +220,4 @@ The user declined this call, so it did not run.
 | 1.0 | 2026-12-23 | Первая версия |
 | 1.1 | 2026-12-24 | По `append-only-tools`: один текст о недоступном инструменте; `load_tools` о названном из списка говорит, что грузить не нужно (KD-4) |
 | 1.2 | 2026-12-25 | Напоминание о документе-отчёте — одно; правило платформы говорит, что запуск без документа кончается своим текстом, а судья и тренер не ставят в вину ни наличие, ни отсутствие документа (Snapshot, Contract Definitions, Risks) |
+| 1.3 | 2026-12-25 | Правило автора документа-отчёта называет документ результатом запуска (Contract Definitions) |

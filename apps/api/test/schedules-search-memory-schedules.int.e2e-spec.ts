@@ -90,7 +90,7 @@ const CREATE_NOTE = `mcp__${BACKOFFICE_SERVER}__create_incident_note`;
 const START_DEEP_AGENT = 'start_deep_agent';
 /** The built-in research deep agent the briefs of improvements UC-5 name. */
 const DEEP_RESEARCH = BUILTIN.deepResearch;
-/** Its final subagent, which it gives the answer to by name with `task`; without its report the run does not end. */
+/** Its final subagent, which it gives the answer to by name with `task`; its report is the result of the run. */
 const DEEP_RESEARCH_ANSWER = 'deep-research-answer';
 
 /** `start_deep_agent` arguments for the research deep agent. */
