@@ -217,13 +217,11 @@ function changeResult(
 export function createMemoryTools(deps: {
   readonly records: MemoryRecords;
   readonly maskSecrets: (text: string) => string;
-  readonly logger: Logger;
 }): [
   InCommitAgentTool<RememberArgs>,
   InCommitAgentTool<RecordArgs>,
   InCommitAgentTool<ForgetArgs>,
 ] {
-  const logger = deps.logger.child({ service: 'agents.memory' });
   const { records, maskSecrets } = deps;
 
   /**
@@ -232,48 +230,21 @@ export function createMemoryTools(deps: {
    */
   async function onMemory(
     tool: string,
-    input: {
-      readonly caller: ToolCaller;
-      readonly callId: string;
-      readonly args: RecordArgs;
-    },
+    input: { readonly caller: ToolCaller; readonly args: RecordArgs },
     run: (owner: MemoryOwner, description: string) => Promise<ToolRunResult>,
   ): Promise<ToolRunResult> {
-    const { caller, callId, args } = input;
-    const { memory } = caller;
-    const fields = {
-      tool,
-      agentId: memory?.agentId ?? null,
-      userId: caller.ownerId,
-      taskId: caller.agentId,
-      callId,
-      ...loggedRecordArgs(args),
-    };
-    if (memory === null) {
-      logger.info('memory call refused', fields);
-      return NO_MEMORY;
-    }
-    if (args.scope === 'agent' && !memory.agentScope) {
-      logger.info('memory call refused', fields);
-      return NO_AGENT_SCOPE;
-    }
+    const { args } = input;
+    const { memory } = input.caller;
+    if (memory === null) return NO_MEMORY;
+    if (args.scope === 'agent' && !memory.agentScope) return NO_AGENT_SCOPE;
     const description = maskSecrets(args.description);
     const recorded = recordedMemoryCall(tool, memory, description);
-    if (recorded !== null) {
-      logger.info('memory call recorded', fields);
-      return recorded;
-    }
-    const result =
-      args.scope === 'agent'
-        ? await run({ agentId: memory.agentId }, description)
-        : memory.userId === null
-          ? NO_RECORD
-          : await run({ userId: memory.userId }, description);
-    logger.info('memory call done', {
-      ...fields,
-      outcome: result.kind === 'done' ? result.outcome : result.reason,
-    });
-    return result;
+    if (recorded !== null) return recorded;
+    if (args.scope === 'agent')
+      return run({ agentId: memory.agentId }, description);
+    return memory.userId === null
+      ? NO_RECORD
+      : run({ userId: memory.userId }, description);
   }
 
   const remember: InCommitAgentTool<RememberArgs> = {
@@ -282,31 +253,27 @@ export function createMemoryTools(deps: {
     argsSchema: RememberArgsSchema,
     mode: 'in_commit',
     loggedArgs: loggedRecordArgs,
-    execute: ({ args, caller, callId }) =>
-      onMemory(
-        REMEMBER_TOOL,
-        { caller, callId, args },
-        async (owner, description) => {
-          const text = maskSecrets(args.text);
-          const unsafe =
-            memoryCheckReason(description) ?? memoryCheckReason(text);
-          if (unsafe !== null)
-            return {
-              kind: 'refused',
-              reason: unsafe,
-              text: CHECK_TEXTS[unsafe],
-            };
-          const change =
-            args.version === undefined
-              ? await records.create(owner, description, text)
-              : await records.change(owner, description, text, args.version);
-          return changeResult(
-            change,
-            NO_RECORD_TO_CHANGE,
-            (version) => `Saved: ${description} (version ${version})`,
-          );
-        },
-      ),
+    execute: ({ args, caller }) =>
+      onMemory(REMEMBER_TOOL, { caller, args }, async (owner, description) => {
+        const text = maskSecrets(args.text);
+        const unsafe =
+          memoryCheckReason(description) ?? memoryCheckReason(text);
+        if (unsafe !== null)
+          return {
+            kind: 'refused',
+            reason: unsafe,
+            text: CHECK_TEXTS[unsafe],
+          };
+        const change =
+          args.version === undefined
+            ? await records.create(owner, description, text)
+            : await records.change(owner, description, text, args.version);
+        return changeResult(
+          change,
+          NO_RECORD_TO_CHANGE,
+          (version) => `Saved: ${description} (version ${version})`,
+        );
+      }),
   };
 
   const read: InCommitAgentTool<RecordArgs> = {
@@ -316,10 +283,10 @@ export function createMemoryTools(deps: {
     argsSchema: RecordArgsSchema,
     mode: 'in_commit',
     loggedArgs: loggedRecordArgs,
-    execute: ({ args, caller, callId }) =>
+    execute: ({ args, caller }) =>
       onMemory(
         READ_MEMORY_TOOL,
-        { caller, callId, args },
+        { caller, args },
         async (owner, description) => {
           const record = await records.read(owner, description);
           // The tool result reaches the model inside the data envelope (`provider-messages.ts`).
@@ -340,16 +307,13 @@ export function createMemoryTools(deps: {
     argsSchema: ForgetArgsSchema,
     mode: 'in_commit',
     loggedArgs: loggedRecordArgs,
-    execute: ({ args, caller, callId }) =>
-      onMemory(
-        FORGET_TOOL,
-        { caller, callId, args },
-        async (owner, description) =>
-          changeResult(
-            await records.forget(owner, description, args.version),
-            NO_RECORD,
-            () => `Deleted: ${description}`,
-          ),
+    execute: ({ args, caller }) =>
+      onMemory(FORGET_TOOL, { caller, args }, async (owner, description) =>
+        changeResult(
+          await records.forget(owner, description, args.version),
+          NO_RECORD,
+          () => `Deleted: ${description}`,
+        ),
       ),
   };
 

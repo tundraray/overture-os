@@ -213,15 +213,7 @@ export class ConversationOperations {
     rootId: string,
     ownerId: string,
   ): Promise<RootSession | undefined> {
-    const startedAt = Date.now();
     const row = await this.sessionRows.root(rootId, ownerId);
-    this.logger.info('agents.root answered', {
-      rootId,
-      ownerId,
-      outcome: 'ok',
-      found: row !== undefined,
-      durationMs: Date.now() - startedAt,
-    });
     return row === undefined ? undefined : toRootSession(row);
   }
 
@@ -230,35 +222,15 @@ export class ConversationOperations {
    * cannot be compacted then (context-compaction KD-10).
    */
   async openDelegation(rootId: string): Promise<boolean> {
-    const startedAt = Date.now();
-    const open = hasOpenDelegation(await this.history.visible(rootId));
-    this.logger.info('agents.openDelegation answered', {
-      rootId,
-      outcome: 'ok',
-      open,
-      durationMs: Date.now() - startedAt,
-    });
-    return open;
+    return hasOpenDelegation(await this.history.visible(rootId));
   }
 
   /**
    * The last `limit` user messages of a root the caller has already checked as the owner's — `task` and
    * `user_message` entries, those a schedule or the tracker sent included — oldest first (read-marks KD-5).
    */
-  async lastMessages(
-    rootId: string,
-    limit: number,
-  ): Promise<UserMessageEntry[]> {
-    const startedAt = Date.now();
-    const found = await this.history.lastMessages(rootId, limit);
-    this.logger.info('agents.lastMessages answered', {
-      rootId,
-      limit,
-      outcome: 'ok',
-      messages: found.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return found;
+  lastMessages(rootId: string, limit: number): Promise<UserMessageEntry[]> {
+    return this.history.lastMessages(rootId, limit);
   }
 
   /**
@@ -340,46 +312,28 @@ export class ConversationOperations {
    * Sets the title by hand and moves the root session up, with the conversation's `summary` event in the same
    * transaction (live-feed design-server.md, KD-2); `undefined` as in `root`.
    */
-  async renameRoot(
+  renameRoot(
     rootId: string,
     ownerId: string,
     title: string,
   ): Promise<RootSession | undefined> {
-    const startedAt = Date.now();
-    const renamed = await this.writeTitle(rootId, ownerId, () =>
+    return this.writeTitle(rootId, ownerId, () =>
       this.sessionRows.renameRoot(rootId, ownerId, title),
     );
-    this.logger.info('agents.renameRoot answered', {
-      rootId,
-      ownerId,
-      outcome: 'ok',
-      found: renamed !== undefined,
-      durationMs: Date.now() - startedAt,
-    });
-    return renamed;
   }
 
   /**
    * Replaces the title with a generated one and moves the root session up, with `summary` in the same transaction
    * (read-marks KD-5); `undefined` as in `root`, and for a title the owner set by hand.
    */
-  async retitleRoot(
+  retitleRoot(
     rootId: string,
     ownerId: string,
     title: string,
   ): Promise<RootSession | undefined> {
-    const startedAt = Date.now();
-    const retitled = await this.writeTitle(rootId, ownerId, () =>
+    return this.writeTitle(rootId, ownerId, () =>
       this.sessionRows.retitleRoot(rootId, ownerId, title),
     );
-    this.logger.info('agents.retitleRoot answered', {
-      rootId,
-      ownerId,
-      outcome: 'ok',
-      written: retitled !== undefined,
-      durationMs: Date.now() - startedAt,
-    });
-    return retitled;
   }
 
   /** One transaction: the title's write, then `summary` and the root as it is now; `undefined` when not written. */
@@ -397,13 +351,12 @@ export class ConversationOperations {
   }
 
   /** Writes a generated title only into an empty one, with `summary` only when it was written; `true` then. */
-  async titleRootIfEmpty(
+  titleRootIfEmpty(
     rootId: string,
     ownerId: string,
     title: string,
   ): Promise<boolean> {
-    const startedAt = Date.now();
-    const written = await this.db.transaction(async () => {
+    return this.db.transaction(async () => {
       const titled = await this.sessionRows.titleRootIfEmpty(
         rootId,
         ownerId,
@@ -412,14 +365,6 @@ export class ConversationOperations {
       if (titled) await this.signalSummary(rootId, ownerId);
       return titled;
     });
-    this.logger.info('agents.titleRootIfEmpty answered', {
-      rootId,
-      ownerId,
-      outcome: 'ok',
-      written,
-      durationMs: Date.now() - startedAt,
-    });
-    return written;
   }
 
   /**
@@ -430,7 +375,6 @@ export class ConversationOperations {
    * `AGENT_NOT_FOUND` for a missing, another owner's or an already deleted root.
    */
   async deleteRoot(rootId: string, ownerId: string): Promise<void> {
-    const startedAt = Date.now();
     await asAgent(
       withTxRetry(
         {
@@ -451,12 +395,6 @@ export class ConversationOperations {
         },
       ),
     );
-    this.logger.info('agents.deleteRoot answered', {
-      rootId,
-      ownerId,
-      outcome: 'ok',
-      durationMs: Date.now() - startedAt,
-    });
   }
 
   /** The conversation's list row changed (title or level): its `summary` event to the owner. */

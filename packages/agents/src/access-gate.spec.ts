@@ -267,7 +267,6 @@ async function agentOver(access: AccessGate, session: Session) {
           readMaxTokens: 25_000,
         },
         updatedAt: null,
-        updatedBy: null,
       }),
     },
     (text) => text,

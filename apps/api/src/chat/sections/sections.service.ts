@@ -26,10 +26,8 @@ export class SectionsService {
   }
 
   /** A new section, last in the user's order. */
-  async create(ownerId: string, name: string): Promise<Section> {
-    const section = await this.sections.create(ownerId, name);
-    this.logger.info('section created', { ownerId, sectionId: section.id });
-    return section;
+  create(ownerId: string, name: string): Promise<Section> {
+    return this.sections.create(ownerId, name);
   }
 
   async rename(
@@ -41,7 +39,6 @@ export class SectionsService {
       ? await this.sections.rename(sectionId, ownerId, name)
       : undefined;
     if (section === undefined) throw httpError('SECTION_NOT_FOUND');
-    this.logger.info('section renamed', { ownerId, sectionId });
     return section;
   }
 
@@ -50,7 +47,6 @@ export class SectionsService {
     const deleted =
       isUuid(sectionId) && (await this.sections.delete(sectionId, ownerId));
     if (!deleted) throw httpError('SECTION_NOT_FOUND');
-    this.logger.info('section deleted', { ownerId, sectionId });
   }
 
   /**

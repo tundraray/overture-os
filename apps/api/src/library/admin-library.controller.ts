@@ -22,11 +22,17 @@ import {
   type UpdateLibrarySettingsBody,
   type UpdateRecordBody,
 } from '@overture-os/contracts';
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+} from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
 import { LibrarySettingsService } from './library-settings';
 import { LibraryPanelService } from './library-panel.service';
+import { recordFields } from './records/library-records';
 import { panelServerFacts, serverFacts } from './server-facts';
 
 /**
@@ -46,6 +52,7 @@ export class AdminLibraryController {
   ) {}
 
   /** The built-in records and the plugins not deleted, whole audience and `builtinKey`. */
+  @RouteOutcome((list: RecordSummary[]) => ({ count: list.length }))
   @Get('system')
   async system(@Req() req: AuthedRequest): Promise<RecordSummary[]> {
     return this.library.panelList(
@@ -58,6 +65,7 @@ export class AdminLibraryController {
    * A system record without an owner (KD-11); the body is POST /api/library's without a plugin, so the kind `plugin`
    * is 400 VALIDATION_FAILED. 409, 422.
    */
+  @RouteOutcome(recordFields)
   @Post()
   async create(
     @Body(new ZodValidationPipe(CreateRecordBodySchema)) body: CreateRecordBody,
@@ -87,6 +95,7 @@ export class AdminLibraryController {
   }
 
   /** A system record; any other — 404 RECORD_NOT_FOUND. */
+  @RouteOutcome(recordFields)
   @Get(':id')
   async get(
     @Param('id') id: string,
@@ -100,6 +109,12 @@ export class AdminLibraryController {
   }
 
   /** A system record; any other — 404 RECORD_NOT_FOUND. 409, 422. */
+  @RouteRequest((body) =>
+    validFields(UpdateRecordBodySchema, body, ({ version }) => ({
+      fromVersion: version,
+    })),
+  )
+  @RouteOutcome(recordFields)
   @Put(':id')
   async update(
     @Param('id') id: string,

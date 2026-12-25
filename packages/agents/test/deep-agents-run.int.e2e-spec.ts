@@ -755,13 +755,12 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
   // Catches: (1) a team, tool or MCP wiring that does not make the plan -> gather -> answer chain run against the real loop; (2) the record's
   //   `maxRuns` not reaching the deep agent through `start_deep_agent` (a second plan allowed); (3) the gather subagents running one after
   //   another; (4) a failed gather subagent that kills the run, hides from the deep agent or leaves it without its answer; (5) the root
-  //   getting the deep agent's own closing text instead of the answer subagent's answer; (6) a run view that shows other steps than the deep
-  //   agent's children or loses the brief.
+  //   getting the deep agent's own closing text instead of the answer subagent's answer; (6) a run view that loses the brief.
   // Rows: A "run to the report" - the second plan is refused `run_limit`; both gather subagents are inside their work at once (the first in
   //   its read, the second in its model call); the first completes, then the second fails; the failure reaches the deep agent as the
   //   error of its task call, in the one wake with the other gather answer; one run under the root;
   //   the root gets one `completed` report whose text is the answer subagent's text, literally.
-  //   `sessions.run` returns the record, the brief, the team, the four steps in creation order and the one limit refusal.
+  //   `sessions.run` returns the record and the brief.
   it(
     "INT-2 A: the deep-research deep agent runs plan, two gather subagents at once and the answer, refuses the second plan, goes on after a failed gather subagent, hands the root the answer subagent's text as the run's report, and reads back as one run",
     async () => {
@@ -881,7 +880,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
           ]),
         );
 
-        // The run view reads the same run: its record, brief, team, steps in creation order and the refused second plan.
+        // The run view reads the same run: its record and brief.
         const view = await harness.sessions.run(run.coordinatorId, ownerId);
         expect(view).toMatchObject({
           origin: { recordId: run.deepAgentId, version: 1 },
@@ -891,20 +890,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
             boundaries: 'payments service and its gateway only',
             result: 'causes with the evidence for each',
           },
-          deepAgent: { agentId: run.coordinatorId, parentId: run.rootId },
-          team: [
-            { name: 'deep-research-plan', maxRuns: 1, final: false },
-            { name: 'deep-research-gather', maxRuns: 5, final: false },
-            { name: 'deep-research-answer', maxRuns: 2, final: true },
-          ],
-          limitRefusals: [{ subagent: 'deep-research-plan' }],
         });
-        expect(view.steps.map((step) => step.description)).toEqual([
-          'Research plan',
-          'Gather · auth errors',
-          'Gather · gateway timeouts',
-          'Research answer',
-        ]);
 
         // Both gather subagents woke the coordinator once: its third call holds both results, the failure with its reason.
         expect(run.coordinatorScript.calls).toHaveLength(4);

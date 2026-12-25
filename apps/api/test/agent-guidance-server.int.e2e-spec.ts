@@ -368,7 +368,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       expect(audited).toEqual([{ count: 0 }]);
       expect(
         harness.log.some((line) =>
-          line.includes('personal instructions set by the chat'),
+          line.includes('personal instructions saved'),
         ),
       ).toBe(true);
       expect(harness.log.filter((line) => line.includes('AG1-SECRET'))).toEqual(

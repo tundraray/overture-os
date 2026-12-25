@@ -5,6 +5,7 @@ import {
   chosenRecords,
   type FileSummary,
   HistoryEventSchema,
+  isStartableKind,
   type Mention,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
@@ -75,13 +76,15 @@ export function previewEntries(
 }
 
 /**
- * A record chosen for a message as the model reads it (KD-4): its id, kind and name; a skill is to be read with
- * `read_skill` (plugins design-skills.md, KD-6).
+ * A record chosen for a message as the model reads it: its kind, id and name. An agent is started by its name, a
+ * skill is read with `read_skill`.
  */
 function chosenLine(record: ChipRecord): string {
   return record.kind === 'skill'
     ? `[The user chose the skill "${record.name}": read it with read_skill]`
-    : `[The user chose a record: ${record.kind} ${record.id} "${record.name}"]`;
+    : `[The user chose a record: ${record.kind} ${record.id} "${record.name}"${
+        isStartableKind(record.kind) ? ': start it by its name' : ''
+      }]`;
 }
 
 /**

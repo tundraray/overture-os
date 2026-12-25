@@ -560,7 +560,7 @@ sequenceDiagram
 - `purpose: 'chat'` — `prices` и `longContext`.
 - `purpose: 'embedding'` — `inputUsdPerMTok` и `dimensions` (целое от 1 до 4096).
 
-**`ModelDefaults`** — `chatModel` и `embeddingModel`, каждое id или `null`; `updatedAt` и `updatedBy` — `null`, пока значения ни разу не задавали.
+**`ModelDefaults`** — `chatModel` и `embeddingModel`, каждое id или `null`; `updatedAt` — `null`, пока значения ни разу не задавали.
 
 **Где изменения ложатся в `packages/contracts/src`**
 
@@ -723,3 +723,4 @@ sequenceDiagram
 | 1.5 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.6 | 2026-12-06 | Сверка с кодом: маска секретов — `maskSecrets` над памятью секретов; без `ModelDefaultInvalidErrorSchema` |
 | 1.7 | 2026-12-13 | Сверка с кодом: нет маршрута одного провайдера и поля `effectiveBaseUrl`; `catalogModels` читает служба провайдеров из `ModelsRepository`; `AgentsProviders.readyConnection`; причина отказа — `providerRefusalReason` из `contracts` |
+| 1.8 | 2026-12-24 | Сверка с кодом: `ModelDefaults` без `updatedBy` |

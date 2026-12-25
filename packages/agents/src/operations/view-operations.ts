@@ -1,4 +1,3 @@
-import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPES,
   AGENTS_ELICITATION_CONFIRMATION,
@@ -35,7 +34,7 @@ import {
   toAgentView,
 } from '../session/agent-view';
 import { reportOf } from '../agent/step/deliver';
-import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
+import { RECORD_LIBRARY } from '../agents.tokens';
 import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
 import { foldCalls, launchedAgentIds, openCalls } from '../session/call-state';
 import { procedureView } from '../deep/procedures/procedure-view';
@@ -155,8 +154,6 @@ function delegationView(task: Task, session: Session): DelegationView {
  */
 @Injectable()
 export class ViewOperations {
-  private readonly logger: Logger;
-
   constructor(
     /** The sessions, the history and the task lists the operations read after the runtime's owner check. */
     @Inject(Sessions) private readonly sessions: Sessions,
@@ -177,10 +174,7 @@ export class ViewOperations {
     /** The version a run's session names, for the view of a run. */
     @Inject(RECORD_LIBRARY)
     private readonly library: Pick<RecordLibrary, 'version'>,
-    @Inject(AGENTS_LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'agents.sessions' });
-  }
+  ) {}
 
   /**
    * The version the agent runs on and the team member it is, read from its session (KD-8), for the view of a
@@ -190,33 +184,21 @@ export class ViewOperations {
     agentId: string,
     ownerId: string,
   ): Promise<{ version: AgentVersion; subagent: string | null } | null> {
-    const startedAt = Date.now();
     const task = await agentTask(this.tasks, agentId, ownerId);
     const session = AGENT_TASK_TYPES.includes(task.type)
       ? await this.sessions.get(agentId)
       : null;
     if (session === undefined)
       throw new Error(`Agent ${agentId} has no session`);
-    const run =
-      session === null
-        ? null
-        : {
-            version: await this.library.version(session.versionId),
-            subagent: session.origin.subagent,
-          };
-    this.logger.info('agents.version answered', {
-      agentId,
-      ownerId,
-      outcome: 'ok',
-      versionId: run?.version.id ?? null,
-      kind: run?.version.kind ?? null,
-      durationMs: Date.now() - startedAt,
-    });
-    return run;
+    return session === null
+      ? null
+      : {
+          version: await this.library.version(session.versionId),
+          subagent: session.origin.subagent,
+        };
   }
 
   async get(agentId: string, ownerId: string): Promise<AgentView> {
-    const startedAt = Date.now();
     const task = await agentTask(this.tasks, agentId, ownerId);
     // A task without a session — not an agent's, or a defect (KD-8) — is not shown.
     const session = await this.sessions.get(agentId);
@@ -227,30 +209,11 @@ export class ViewOperations {
         ? await this.tasks.listTree(task.rootId, ownerId)
         : [];
     const [view] = await this.views([{ task, session, tree }], ownerId);
-    this.logger.info('agents.get answered', {
-      agentId,
-      ownerId,
-      outcome: 'ok',
-      status: view.status,
-      durationMs: Date.now() - startedAt,
-    });
     return view;
   }
 
   async list(rootId: string, ownerId: string): Promise<AgentView[]> {
-    const startedAt = Date.now();
-    const views = await this.treeViews(
-      await this.tree(rootId, ownerId),
-      ownerId,
-    );
-    this.logger.info('agents.list answered', {
-      rootId,
-      ownerId,
-      outcome: 'ok',
-      agents: views.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return views;
+    return this.treeViews(await this.tree(rootId, ownerId), ownerId);
   }
 
   /**
@@ -261,19 +224,12 @@ export class ViewOperations {
     rootIds: readonly string[],
     ownerId: string,
   ): Promise<Map<string, AgentView[]>> {
-    const startedAt = Date.now();
-    const views = await this.treeViews(
-      await this.tasks.listTrees(rootIds, ownerId),
-      ownerId,
+    return byRoot(
+      await this.treeViews(
+        await this.tasks.listTrees(rootIds, ownerId),
+        ownerId,
+      ),
     );
-    this.logger.info('agents.listTrees answered', {
-      ownerId,
-      outcome: 'ok',
-      trees: rootIds.length,
-      agents: views.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return byRoot(views);
   }
 
   async history({
@@ -282,19 +238,8 @@ export class ViewOperations {
     afterSeq = 0,
     limit,
   }: HistoryRequest): Promise<AgentHistoryEntry[]> {
-    const startedAt = Date.now();
     const task = await agentTask(this.tasks, agentId, ownerId);
-    const entries = await this.pageAfter(task, ownerId, afterSeq, limit);
-    this.logger.info('agents.history answered', {
-      agentId,
-      ownerId,
-      afterSeq,
-      limit,
-      outcome: 'ok',
-      entries: entries.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return entries;
+    return this.pageAfter(task, ownerId, afterSeq, limit);
   }
 
   /**
@@ -309,42 +254,7 @@ export class ViewOperations {
     afterSeq,
     limit,
   }: HistoryWindowRequest): Promise<HistoryWindow> {
-    const direction =
-      afterSeq !== undefined
-        ? 'after'
-        : beforeSeq !== undefined
-          ? 'before'
-          : 'last';
-    const startedAt = Date.now();
     const task = await agentTask(this.tasks, agentId, ownerId);
-    const window = await this.windowOf(task, ownerId, {
-      beforeSeq,
-      afterSeq,
-      limit,
-    });
-    this.logger.info('agents.window answered', {
-      agentId,
-      ownerId,
-      direction,
-      seq: afterSeq ?? beforeSeq ?? null,
-      limit,
-      outcome: 'ok',
-      entries: window.entries.length,
-      hasOlder: window.hasOlder,
-      durationMs: Date.now() - startedAt,
-    });
-    return window;
-  }
-
-  private async windowOf(
-    task: Task,
-    ownerId: string,
-    {
-      beforeSeq,
-      afterSeq,
-      limit,
-    }: Pick<HistoryWindowRequest, 'beforeSeq' | 'afterSeq' | 'limit'>,
-  ): Promise<HistoryWindow> {
     if (afterSeq !== undefined)
       return {
         entries: await this.pageAfter(task, ownerId, afterSeq, limit),
@@ -375,21 +285,11 @@ export class ViewOperations {
     ownerId: string,
     tools: readonly string[],
   ): Promise<AgentHistoryEntry[]> {
-    const startedAt = Date.now();
     await agentTask(this.tasks, agentId, ownerId);
     const found = await this.entries.successfulResults(agentId, tools);
-    const entries = found.map((entry) =>
+    return found.map((entry) =>
       entry.kind === 'tool_result' ? shownResult(entry) : entry,
     );
-    this.logger.info('agents.successfulResults answered', {
-      agentId,
-      ownerId,
-      tools,
-      outcome: 'ok',
-      entries: entries.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return entries;
   }
 
   /** The page after `afterSeq` of the owner's agent `task`, the derived stop entries included. */
@@ -452,7 +352,6 @@ export class ViewOperations {
     rootId: string,
     ownerId: string,
   ): Promise<AgentConfirmation[]> {
-    const startedAt = Date.now();
     // `AGENT_NOT_FOUND` for another owner's or no tree. A confirmation is a question task of the tree
     // (data-model/design-runtime.md, KD-3): its input is the request, its result the decision.
     const questions = (await this.tree(rootId, ownerId)).filter(isQuestion);
@@ -463,7 +362,7 @@ export class ViewOperations {
     const displays = await this.registry.displays(
       requests.map(({ payload }) => payload),
     );
-    const confirmations = requests.map(
+    return requests.map(
       ({ question, kind, payload }, index): AgentConfirmation => {
         const status = confirmationStatus(question.status);
         const resolved =
@@ -524,14 +423,6 @@ export class ViewOperations {
         return { ...card, kind: confirmationKind };
       },
     );
-    this.logger.info('agents.confirmations answered', {
-      rootId,
-      ownerId,
-      outcome: 'ok',
-      confirmations: confirmations.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return confirmations;
   }
 
   /** The background scripts the agent of the tree itself started, by start time. */
@@ -540,20 +431,7 @@ export class ViewOperations {
     rootId: string,
     ownerId: string,
   ): Promise<BackgroundScript[]> {
-    const startedAt = Date.now();
-    const scripts = backgroundScriptsOf(
-      await this.tree(rootId, ownerId),
-      agentId,
-    );
-    this.logger.info('agents.scripts answered', {
-      agentId,
-      rootId,
-      ownerId,
-      outcome: 'ok',
-      scripts: scripts.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return scripts;
+    return backgroundScriptsOf(await this.tree(rootId, ownerId), agentId);
   }
 
   /**
@@ -562,14 +440,13 @@ export class ViewOperations {
    * is none. A missing and another owner's agent are alike `AGENT_NOT_FOUND`.
    */
   async taskList(agentId: string, ownerId: string): Promise<AgentTasksView> {
-    const startedAt = Date.now();
     // The owner check first: the list is read only for the owner's session (AC-17.1).
     const agent = await agentTask(this.tasks, agentId, ownerId);
     const [tasks, delegations] = await Promise.all([
       this.sessionTaskRows.list(agentId),
       this.delegationsOf(agent, ownerId),
     ]);
-    const view: AgentTasksView = {
+    return {
       delegations,
       tasks: tasks.map((task) => ({
         id: task.number,
@@ -579,33 +456,14 @@ export class ViewOperations {
         status: task.status,
       })),
     };
-    this.logger.info('agents.taskList answered', {
-      agentId,
-      ownerId,
-      outcome: 'ok',
-      tasks: view.tasks.length,
-      delegations: view.delegations.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return view;
   }
 
   /**
-   * The run view of a deep agent (deep-agents KD-2): its record, brief, team, steps and limit refusals.
+   * The run view of a deep agent: its record and brief.
    * A missing agent, another owner's and one that is not a deep agent are alike `RUN_NOT_FOUND`.
    */
-  async run(agentId: string, ownerId: string): Promise<DeepAgentRun> {
-    const startedAt = Date.now();
-    const run = await readDeepAgentRun(this, agentId, ownerId);
-    this.logger.info('agents.run answered', {
-      agentId,
-      ownerId,
-      outcome: 'ok',
-      steps: run.steps.length,
-      limitRefusals: run.limitRefusals.length,
-      durationMs: Date.now() - startedAt,
-    });
-    return run;
+  run(agentId: string, ownerId: string): Promise<DeepAgentRun> {
+    return readDeepAgentRun(this, agentId, ownerId);
   }
 
   /** The owner's tree; `AGENT_NOT_FOUND` for another owner's or no tree. */

@@ -434,6 +434,15 @@ describe('resolveStart', () => {
       agent: (ids) => ids.namesake,
     },
     {
+      case: 'the id of the chip, given as the name, starts the chosen record under its name',
+      source: (ids) => ({ name: ids.namesake, kind: 'agent' }),
+      chip: (ids) => ({ id: ids.namesake, kind: 'agent', name: 'Reconcile' }),
+      callerModel: HAIKU,
+      expected: `agent Reconcile ${SONNET}`,
+      resolved: () => [],
+      agent: (ids) => ids.namesake,
+    },
+    {
       case: 'a name other than the chip’s is left to the name rule',
       source: () => ({ name: 'Reconcile', kind: 'agent' }),
       chip: (ids) => ({

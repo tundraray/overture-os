@@ -94,19 +94,10 @@ export function createConnectServerTool(deps: {
       },
       editableArgs: false,
     },
-    async execute({ args, caller, callId, answers }) {
+    async execute({ args, answers }) {
       // Only a decision of the user hands the tool `answers` (`null` without questions): its absence is a run
       // that asked nobody (agent-guidance KD-1), whatever `confirmed` holds.
-      const decided = answers !== undefined;
-      logger.info('connection closed', {
-        agentId: caller.agentId,
-        rootId: caller.rootId,
-        ownerId: caller.ownerId,
-        callId,
-        server: args.server,
-        outcome: decided ? 'connected' : 'unattended',
-      });
-      return decided
+      return answers !== undefined
         ? { kind: 'done', outcome: 'success', text: connectedText(args.server) }
         : {
             kind: 'refused',

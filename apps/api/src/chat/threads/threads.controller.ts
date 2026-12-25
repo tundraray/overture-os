@@ -129,7 +129,7 @@ export class ThreadsController {
   /**
    * The export file of the body into a new conversation (history-organisation Flow 4): a `multipart/form-data` body of
    * the part `file` up to `MAX_FILE_MB_MAX` (413 FILE_TOO_LARGE before any parse) and the field `titleSuffix`; anything
-   * else is 400 VALIDATION_FAILED. The service logs the size and the counts, never the file's text.
+   * else is 400 VALIDATION_FAILED. `agents` logs the size and the counts, never the file's text.
    */
   @RouteOutcome((thread: ThreadSummary) => ({ threadId: thread.id }))
   @Post('import')
@@ -366,7 +366,7 @@ export class ThreadsController {
 
   /**
    * The export file of the conversation as an attachment without a name: the web names it (history-organisation
-   * Flow 3). The service logs its size and counts, never its text.
+   * Flow 3). `agents` logs its size and counts, never its text.
    */
   @Get(':threadId/export')
   @Header('X-Content-Type-Options', 'nosniff')

@@ -261,7 +261,6 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
       http.get(`${API}/api/library/${AGENT_ID}/training/${TRAINING_ID}`, () =>
         HttpResponse.json({
           agent: { id: AGENT_ID, name: AGENT_NAME },
-          startedBy: 'Anna Smith',
           startedAt: fixtureTime(0),
           round: 1,
           baseVersion: 1,

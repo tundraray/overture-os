@@ -3,7 +3,6 @@ import {
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
   THREAD_TITLE_MAX_LENGTH,
-  toToolChoice,
 } from '@overture-os/contracts';
 import { ConversationsRepository, Db } from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
@@ -120,7 +119,6 @@ export class StartOperations {
     trackerTask,
     choice,
   }: StartRequest): Promise<{ agentId: string }> {
-    const startedAt = Date.now();
     const started = await startRun(
       this.starting,
       ownerId,
@@ -160,24 +158,10 @@ export class StartOperations {
       },
     );
     started.done(created.agentId, created.agentId);
-    this.logger.info('agents.start answered', {
-      agentId: created.agentId,
-      ownerId,
-      tools: tools?.map(toToolChoice) ?? [],
-      scheduleId: schedule?.scheduleId ?? null,
-      trackerTask: trackerTask ?? false,
-      chosenModel: choice?.model ?? null,
-      reasoning: choice?.reasoning ?? null,
-      fileIds: files?.map((file) => file.id) ?? [],
-      mentions: mentions?.length ?? 0,
-      outcome: 'ok',
-      durationMs: Date.now() - startedAt,
-    });
     return created;
   }
 
   async restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
-    const startedAt = Date.now();
     const task = await agentTask(this.tasks, agentId, ownerId);
     // Nothing of a training is restarted (self-learning design-training.md KD-3, place 5).
     if ((await trainingIdOf(this.tasks, task)) !== null)
@@ -232,13 +216,6 @@ export class StartOperations {
             agentTaskInputOf(task.input),
           );
     started.done(created.agentId, task.rootId);
-    this.logger.info('agents.restart answered', {
-      agentId,
-      ownerId,
-      outcome: 'ok',
-      restartedAs: created.agentId,
-      durationMs: Date.now() - startedAt,
-    });
     return created;
   }
 

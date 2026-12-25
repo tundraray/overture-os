@@ -1,5 +1,5 @@
 import type { useTranslations } from 'next-intl';
-import { attemptGains, type AttemptOutcome } from '@overture-os/contracts';
+import { type AttemptOutcome, costSaving } from '@overture-os/contracts';
 import type { Against, BestBadge, CheckLine } from './round-summary';
 
 export type Translate = ReturnType<typeof useTranslations<'library.attempt'>>;
@@ -134,7 +134,7 @@ export function numbersLine(
 ): string {
   const cost = outcome.attempt.costPerSolved;
   if (cost === null) return t('numbersNone', { assessed: outcome.assessed });
-  const saving = attemptGains(outcome).costSaving;
+  const saving = costSaving(outcome);
   const percent = saving === null ? 0 : Math.round(Math.abs(saving) * 100);
   return t('numbers', {
     solved: outcome.attempt.solved,

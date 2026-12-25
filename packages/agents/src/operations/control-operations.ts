@@ -13,13 +13,8 @@ import {
   McpConnectCardSchema,
   TaskStatusSchema,
   type ToolPair,
-  toToolChoice,
 } from '@overture-os/contracts';
-import {
-  type InterruptAction,
-  interruptActionOf,
-  isRetryable,
-} from './control-rules';
+import { interruptActionOf, isRetryable } from './control-rules';
 import {
   ConversationsRepository,
   Db,
@@ -177,7 +172,6 @@ export class ControlOperations {
     files = [],
     mentions = [],
   }: SendRequest): Promise<{ messageId: string }> {
-    const startedAt = Date.now();
     const target = await agentTask(this.tasks, agentId, ownerId);
     if (await trainingMember(this.tasks, target)) throw agentNotFound(agentId);
     // Notes 5: a message to a stopped agent carries the `resume` mark; the window between this
@@ -201,17 +195,6 @@ export class ControlOperations {
         revive: true,
       }),
     );
-    this.logger.info('agents.send answered', {
-      agentId,
-      ownerId,
-      tools: tools.map(toToolChoice),
-      scheduleId: schedule?.scheduleId ?? null,
-      fileIds: files.map((file) => file.id),
-      mentions: mentions.length,
-      outcome: 'ok',
-      messageId,
-      durationMs: Date.now() - startedAt,
-    });
     return { messageId };
   }
 
@@ -228,7 +211,6 @@ export class ControlOperations {
         'RETRY_NOT_AVAILABLE',
         `The turn of ${agentId} cannot be retried`,
       );
-    const startedAt = Date.now();
     await asAgent(
       withTxRetry(
         {
@@ -260,12 +242,6 @@ export class ControlOperations {
         },
       ),
     );
-    this.logger.info('agents.retry answered', {
-      agentId,
-      ownerId,
-      outcome: 'ok',
-      durationMs: Date.now() - startedAt,
-    });
   }
 
   /**
@@ -283,7 +259,6 @@ export class ControlOperations {
         'COMPACT_NOT_AVAILABLE',
         `The history of ${agentId} cannot be compacted now`,
       );
-    const startedAt = Date.now();
     await asAgent(
       withTxRetry(
         {
@@ -320,12 +295,6 @@ export class ControlOperations {
         },
       ),
     );
-    this.logger.info('agents.compact answered', {
-      agentId,
-      ownerId,
-      outcome: 'ok',
-      durationMs: Date.now() - startedAt,
-    });
   }
 
   /**
@@ -336,7 +305,6 @@ export class ControlOperations {
     agentId,
     ownerId,
   }: AgentRef): Promise<'interrupted' | 'not_active'> {
-    const startedAt = Date.now();
     const task = await agentTask(this.tasks, agentId, ownerId);
     // An interrupted member of a training would wait for a message it never takes.
     if (await trainingMember(this.tasks, task)) throw agentNotFound(agentId);
@@ -344,23 +312,6 @@ export class ControlOperations {
       task,
       await this.tasks.listTree(task.rootId, ownerId),
     );
-    const outcome = await this.interruptBy(action, agentId, ownerId);
-    this.logger.info('agents.interrupt answered', {
-      agentId,
-      ownerId,
-      action,
-      outcome,
-      durationMs: Date.now() - startedAt,
-    });
-    return outcome;
-  }
-
-  /** Carries out the interrupt's action. */
-  private async interruptBy(
-    action: InterruptAction,
-    agentId: string,
-    ownerId: string,
-  ): Promise<'interrupted' | 'not_active'> {
     switch (action) {
       case 'nothing':
         return 'not_active';
@@ -381,25 +332,16 @@ export class ControlOperations {
 
   /** Stops an agent with its tree, or a background script by the id of its task; `[]` — it had finished. */
   async stop({ agentId, ownerId }: AgentRef): Promise<string[]> {
-    const startedAt = Date.now();
     const task = await asAgent(this.tasks.get(agentId, ownerId));
     if (isQuestion(task)) throw agentNotFound(agentId);
     // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
-    const stoppedIds = await asAgent(
+    return asAgent(
       this.tasks.stop(
         agentId,
         ownerId,
         isScript(task) ? STOPPED_BY_USER : undefined,
       ),
     );
-    this.logger.info('agents.stop answered', {
-      agentId,
-      ownerId,
-      outcome: 'ok',
-      stoppedIds,
-      durationMs: Date.now() - startedAt,
-    });
-    return stoppedIds;
   }
 
   async resolveConfirmation(

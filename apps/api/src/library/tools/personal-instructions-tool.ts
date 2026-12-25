@@ -1,6 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { type InCommitAgentTool, ToolRegistry } from '@overture-os/agents';
-import { LOGGER, type Logger } from '@overture-os/common';
 import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   INSTRUCTIONS_MAX_LENGTH,
@@ -25,11 +24,9 @@ const DESCRIPTION = [
  * names a user (AC-04.8). Neither the result nor the log carries the text, only its length (AC-04.3); in a
  * schedule's run the call rule refuses it `unattended` before the card.
  */
-function createPersonalInstructionsTool(deps: {
-  readonly users: Pick<UsersService, 'setOwnInstructions'>;
-  readonly logger: Logger;
-}): InCommitAgentTool<SetPersonalInstructionsArgs> {
-  const logger = deps.logger.child({ service: 'identity.instructions' });
+function createPersonalInstructionsTool(
+  users: Pick<UsersService, 'setOwnInstructions'>,
+): InCommitAgentTool<SetPersonalInstructionsArgs> {
   return {
     name: SET_PERSONAL_INSTRUCTIONS_TOOL,
     description: DESCRIPTION,
@@ -42,14 +39,8 @@ function createPersonalInstructionsTool(deps: {
       content: ({ text }) => ({ text }),
       editableArgs: true,
     },
-    async execute({ args, caller, callId }) {
-      await deps.users.setOwnInstructions(caller.ownerId, args.text);
-      logger.info('personal instructions set by the chat', {
-        ownerId: caller.ownerId,
-        agentId: caller.agentId,
-        callId,
-        textChars: args.text.length,
-      });
+    async execute({ args, caller }) {
+      await users.setOwnInstructions(caller.ownerId, args.text);
       return {
         kind: 'done',
         outcome: 'success',
@@ -65,15 +56,9 @@ export class PersonalInstructionsToolRegistration implements OnModuleInit {
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     private readonly users: UsersService,
-    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
   onModuleInit(): void {
-    this.registry.register(
-      createPersonalInstructionsTool({
-        users: this.users,
-        logger: this.logger,
-      }),
-    );
+    this.registry.register(createPersonalInstructionsTool(this.users));
   }
 }

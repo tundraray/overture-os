@@ -477,13 +477,11 @@ export function createProposeVersionTool(deps: {
       const base = await trainingBase(deps, caller);
       if ('kind' in base) return base;
       const { training } = base;
-      const refused = (text: string): ToolRunResult => {
-        logger.info('trainer proposal refused', {
-          trainingId: training.id,
-          callId,
-        });
-        return { kind: 'refused', reason: 'invalid_arguments', text };
-      };
+      const refused = (text: string): ToolRunResult => ({
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text,
+      });
       let content: DeepAgentContent;
       let attempt: Attempt | undefined;
       if (training.description === null) {

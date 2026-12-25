@@ -24,8 +24,11 @@ import type { AddressInfo } from 'node:net';
 
 /** What the user "does" at the provider for one sign-in. */
 export type ProviderAnswer =
-  /** Signs in: the ID token carries these claims; no `email` gives the email-less variant. */
-  | { email?: string; name?: string; groups?: unknown }
+  /**
+   * Signs in: the ID token carries these claims; no `email` gives the email-less variant, `emailVerified: false` an
+   * email the provider says nobody confirmed.
+   */
+  | { email?: string; emailVerified?: boolean; name?: string; groups?: unknown }
   /** Refuses or fails at the provider: the callback gets `error` (`access_denied` = cancelled). */
   | { error: string };
 
@@ -60,7 +63,7 @@ interface IssuedCode {
   redirectUri: string;
   codeChallenge: string;
   nonce: string;
-  answer: { email?: string; name?: string; groups?: unknown };
+  answer: Exclude<ProviderAnswer, { error: string }>;
 }
 
 interface SigningKey {
@@ -238,7 +241,7 @@ export async function startTestProvider(): Promise<TestProvider> {
       return;
     }
     const now = Math.floor(Date.now() / 1000);
-    const { email, name, groups } = issued.answer;
+    const { email, emailVerified = true, name, groups } = issued.answer;
     const idToken = signJwt(key, {
       iss: issuer,
       sub: email ?? randomUUID(),
@@ -246,7 +249,7 @@ export async function startTestProvider(): Promise<TestProvider> {
       iat: now,
       exp: now + ID_TOKEN_TTL_SECONDS,
       nonce: issued.nonce,
-      ...(email === undefined ? {} : { email, email_verified: true }),
+      ...(email === undefined ? {} : { email, email_verified: emailVerified }),
       ...(name === undefined ? {} : { name }),
       ...(groups === undefined ? {} : { groups }),
     });

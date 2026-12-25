@@ -1,7 +1,7 @@
 import {
   ASSESSED_TASKS_MIN,
-  attemptGains,
   type AttemptOutcome,
+  costSaving,
   type Recommendation,
   type RoundEnd,
   type TrainingRound,
@@ -171,7 +171,7 @@ function reasonOf(
   recommendation: Recommendation,
   outcome: AttemptOutcome,
 ): RecommendationReason {
-  const saving = attemptGains(outcome).costSaving;
+  const saving = costSaving(outcome);
   if (recommendation === 'quality')
     return {
       kind: 'quality',

@@ -29,9 +29,15 @@ import {
   type RollbackRecordBody,
   type UpdateLibraryBody,
 } from '@overture-os/contracts';
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+} from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { LibraryService } from './library.service';
+import { recordFields } from './records/library-records';
 import { panelServerFacts, serverFacts } from './server-facts';
 
 /**
@@ -49,6 +55,7 @@ export class LibraryController {
   ) {}
 
   /** The records the viewer sees, by name. */
+  @RouteOutcome((list: RecordSummary[]) => ({ count: list.length }))
   @Get()
   async list(@Req() req: AuthedRequest): Promise<RecordSummary[]> {
     return this.library.list(
@@ -67,6 +74,7 @@ export class LibraryController {
   }
 
   /** 404 RECORD_NOT_FOUND. */
+  @RouteOutcome(recordFields)
   @Get(':id')
   async get(
     @Param('id') id: string,
@@ -80,6 +88,7 @@ export class LibraryController {
   }
 
   /** A personal record or a plugin of the viewer; 403 RECORD_READ_ONLY, 409 RECORD_NAME_TAKEN, 422 RECORD_REJECTED. */
+  @RouteOutcome(recordFields)
   @Post()
   async create(
     @Body(new ZodValidationPipe(CreateLibraryBodySchema))
@@ -97,6 +106,18 @@ export class LibraryController {
    * A record's edit or a plugin's release, whose servers come from the MCP registry; 404, 403 RECORD_READ_ONLY,
    * 409 RECORD_NAME_TAKEN / RECORD_VERSION_CONFLICT, 422.
    */
+  @RouteRequest((body) =>
+    validFields(UpdateLibraryBodySchema, body, ({ version }) => ({
+      fromVersion: version,
+    })),
+  )
+  @RouteOutcome((detail: RecordDetail) => ({
+    ...recordFields(detail),
+    records:
+      detail.kind === 'plugin' ? detail.content.records.length : undefined,
+    servers:
+      detail.kind === 'plugin' ? detail.content.servers.length : undefined,
+  }))
   @Put(':id')
   async update(
     @Param('id') id: string,
@@ -113,6 +134,14 @@ export class LibraryController {
   }
 
   /** Who a plugin is shared with (plugins KD-6); 404, 403 RECORD_READ_ONLY / ADMIN_REQUIRED, 422 `holder_not_found`. */
+  @RouteRequest((body) =>
+    validFields(RecordAudienceBodySchema, body, (audience) => ({
+      everyone: audience.everyone,
+      roles: audience.roleIds.length,
+      users: audience.userIds.length,
+    })),
+  )
+  @RouteOutcome(recordFields)
   @Put(':id/audience')
   async setAudience(
     @Param('id') id: string,
@@ -132,6 +161,12 @@ export class LibraryController {
    * The previous version of a plugin or of the viewer's own app made active; 404, 403 RECORD_READ_ONLY,
    * 409 RECORD_VERSION_CONFLICT.
    */
+  @RouteRequest((body) =>
+    validFields(RollbackRecordBodySchema, body, ({ version }) => ({
+      fromVersion: version,
+    })),
+  )
+  @RouteOutcome(recordFields)
   @Post(':id/rollback')
   @HttpCode(200)
   async rollback(
@@ -149,6 +184,10 @@ export class LibraryController {
   }
 
   /** A record its lead removed from the plugin, put back (plugins KD-4); 404, 403 RECORD_READ_ONLY, 409 `own`. */
+  @RouteOutcome((detail: RecordDetail) => ({
+    ...recordFields(detail),
+    pluginId: detail.plugin?.id ?? null,
+  }))
   @Post(':id/restore')
   @HttpCode(200)
   async restore(
@@ -163,6 +202,7 @@ export class LibraryController {
   }
 
   /** The viewer turns a plugin he sees on or off for himself (plugins KD-5); 404. */
+  @RouteOutcome(({ enabled }: PluginEnabled) => ({ enabled }))
   @Put(':id/enabled')
   setEnabled(
     @Param('id') id: string,
@@ -176,6 +216,16 @@ export class LibraryController {
    * A personal copy of a visible record (Flow 3), named in `body.language`, or with `body.pluginId` a copy of the
    * viewer's personal record into a plugin he leads; 400, 403 RECORD_READ_ONLY, 404 RECORD_NOT_FOUND, 409.
    */
+  @RouteRequest((body) =>
+    validFields(CopyRecordBodySchema, body, ({ language, pluginId }) => ({
+      language,
+      pluginId,
+    })),
+  )
+  @RouteOutcome((copy: CopyResult) => ({
+    ...recordFields(copy.record),
+    droppedReferences: copy.removedAgents.length + copy.removedSkills.length,
+  }))
   @Post(':id/copy')
   async copy(
     @Param('id') id: string,

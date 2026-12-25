@@ -29,7 +29,7 @@ import { inPlugin, isPersonalOf, leadsPlugin } from './plugin-rules';
 import { bodySkills, pinnedContent } from './record-content';
 import type { ViewContext } from './record-view';
 import { decideSave, type SaveChoices, type SaveInput } from './save-rules';
-import { httpError, httpErrorWith } from '../../common/api-error';
+import { httpError } from '../../common/api-error';
 
 type ViewScope = ViewContext['scope'];
 
@@ -40,14 +40,8 @@ class SaveRefused {
   ) {}
 }
 
-/** The HTTP answer of a refused save; an app's program names its problems in the body. */
-function saveRefusalError(refused: Refused): HttpException {
-  if (refused.refusal === 'program_invalid')
-    return httpErrorWith('RECORD_REJECTED', {
-      reason: refused.refusal,
-      problems: refused.problems,
-    });
-  const { refusal } = refused;
+/** The HTTP answer of a refused save. */
+function saveRefusalError({ refusal }: Refused): HttpException {
   switch (refusal) {
     case 'not_found':
       return notFound();

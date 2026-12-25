@@ -7,7 +7,7 @@
 //
 // Design facts the skeletons rest on (v2.2): one API process; login and password is always on (argon2id, one
 //   `INVALID_CREDENTIALS`, no attempt limit); providers are only OIDC-based, `google` (preset issuer) and `oidc` (Okta), led by
-//   `openid-client`, managed under `/api/admin/providers`; the provider's email is trusted as returned, no email -> `no_email`; same email =
+//   `openid-client`, managed under `/api/admin/providers`; the provider's email is trusted unless the provider says it is not confirmed, no email -> `no_email`; same email =
 //   same user; a first provider sign-in creates an account with no roles; there are no IdP groups and no role-to-group mapping: roles
 //   are assigned only by the administrator and a sign-in never gives or takes a role; blocking is the administrator's `POST /api/admin/users/:id/block`:
 //   sessions end at once and a running agent is not stopped from above - at its next model or tool call the access gate (`AccessService`) refuses, the
@@ -1398,7 +1398,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //   5. the accepted callback replayed a second time -> `failed`
   //   6. callback without the `aos_login` cookie (another browser) -> `failed`
   //   7. login request older than 10 minutes (row's expiry moved) -> `failed`
-  //   8. an ID token without an email -> `no_email`
+  //   8. an ID token without an email, or with an email the provider says is not confirmed -> `no_email`
   //   9. the provider switched off after the button was shown: the old sign-in link -> `provider_unavailable`
   //   10. a user blocked before sign-in (a normal ID token for him) -> `account_disabled`
   //   edit and secrecy:
@@ -1765,16 +1765,29 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             okta.id,
             'no_email',
           );
+          // An email the provider says nobody confirmed opens nobody's account: the replayer's own email -> `no_email`
+          const unconfirmed = await goToProvider(okta.id, {
+            email: replayer.email,
+            emailVerified: false,
+            name: 'Unconfirmed Email',
+          });
+          expectProviderRefusal(
+            await returnFromProvider(unconfirmed, unconfirmed.loginCookie),
+            okta.id,
+            'no_email',
+          );
+          expect(await sessionRowsOf(replayer.id)).toBe(1);
           expect(await countUsers()).toBe(usersBefore);
           // AC-11.3: each refusal is audited with the method, the provider, the time and the reason, and nothing else
           expect(await anonymousRejections(okta.id)).toEqual(
-            ['failed', 'failed', 'failed', 'no_email'].map((reason) =>
-              expect.objectContaining({
-                after: { method: 'provider', providerId: okta.id },
-                outcome: 'rejected',
-                reason,
-                at: expect.any(Date),
-              }),
+            ['failed', 'failed', 'failed', 'no_email', 'no_email'].map(
+              (reason) =>
+                expect.objectContaining({
+                  after: { method: 'provider', providerId: okta.id },
+                  outcome: 'rejected',
+                  reason,
+                  at: expect.any(Date),
+                }),
             ),
           );
 

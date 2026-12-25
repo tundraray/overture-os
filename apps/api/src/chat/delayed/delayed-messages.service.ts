@@ -163,11 +163,6 @@ export class DelayedMessagesService implements OnModuleInit {
         return true;
       }));
     if (!deleted) throw httpError('DELAYED_NOT_FOUND');
-    this.logger.info('delayed message deleted', {
-      delayedId,
-      threadId,
-      ownerId,
-    });
   }
 
   /**

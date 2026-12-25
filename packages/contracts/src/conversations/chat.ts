@@ -1229,12 +1229,7 @@ export const InheritedHistorySchema = z.object({
 });
 export type InheritedHistory = z.infer<typeof InheritedHistorySchema>;
 
-/**
- * GET /agents/:agentId/run (deep-agents design-agent-types.md): the deep agent record the
- * run started from, its brief, the deep agent and the team of its snapshot. `steps` are the deep agent's
- * children in creation order, each with `origin.subagent`; subagents of `team` outside `steps` were not
- * called. `limitRefusals` — every `run_limit` refusal.
- */
+/** GET /agents/:agentId/run: the deep agent record the run started from and its brief. */
 export const DeepAgentRunViewSchema = z.object({
   origin: RunOriginSchema,
   brief: z.object({
@@ -1242,19 +1237,6 @@ export const DeepAgentRunViewSchema = z.object({
     boundaries: z.string(),
     result: z.string(),
   }),
-  deepAgent: AgentViewSchema,
-  team: z.array(
-    z.object({
-      name: z.string().min(1),
-      maxRuns: z.number().int().positive(),
-      /** The subagent whose report becomes the answer. */
-      final: z.boolean(),
-    }),
-  ),
-  steps: z.array(AgentViewSchema),
-  limitRefusals: z.array(
-    z.object({ subagent: z.string().min(1), at: z.iso.datetime() }),
-  ),
 });
 export type DeepAgentRunView = z.infer<typeof DeepAgentRunViewSchema>;
 

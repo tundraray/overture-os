@@ -1,4 +1,3 @@
-import { createLogger } from '@overture-os/common';
 import { QUESTION_TASK_TYPE, type Task } from '@overture-os/runtime';
 
 import type { Session } from '../session/sessions';
@@ -74,7 +73,6 @@ describe('ViewOperations.listTrees', () => {
       { withPending: () => read('interrupts', new Set(['interrupted'])) },
       {} as never,
       {} as never,
-      createLogger({ sinks: [], minLevel: 'error' }),
     );
 
     const trees = await views.listTrees(['first', 'second', 'gone'], OWNER);

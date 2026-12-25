@@ -134,7 +134,7 @@ export const LibraryRejectReasonSchema = z.enum([
   'skill_not_visible',
   'holder_not_found',
   'builtin',
-  /** An app's program does not pass the check; the body names the problems (`ProgramInvalidErrorSchema`). */
+  /** An app's program does not pass the check. */
   'program_invalid',
 ]);
 export type LibraryRejectReason = z.infer<typeof LibraryRejectReasonSchema>;
