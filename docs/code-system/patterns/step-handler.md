@@ -44,7 +44,7 @@
 - [design-core.md](../../features/agent-harness/design-core.md) — пустая сводка сжатия как итог шага, а не исключение (KD-7)
 - [design-task.md](../../features/deep-agents/design-task.md) — вызов `task` открыт до пробуждения (KD-4)
 - [data-model design-runtime.md](../../features/data-model/design-runtime.md) — ждущие дети и правило пробуждения, вопрос — задача, крючок конца (KD-2, KD-3, KD-5)
-- [design-notepad.md](../../features/self-learning/design-notepad.md) — документ пишется в коммите шага с результатом вызова; `DeepAgent.endOfTurn` требует документ-отчёт (KD-2, KD-4)
+- [design-notepad.md](../../features/self-learning/design-notepad.md) — документ пишется в коммите шага с результатом вызова; `DeepAgent.endOfTurn` один раз напоминает о документе-отчёте, а следующий такой ответ завершает запуск без него (KD-2, KD-4)
 - [design-steps.md](../../features/runtime-fixes/design-steps.md) — крючки прерывания и конца пишут частичный ответ; отметка переполнения в коммите шага (KD-1, KD-5)
 - [chat-forms/design.md](../../features/chat-forms/design.md) — вопрос посреди шага для запроса данных MCP-сервера (KD-4)
 - [design-personal-token.md](../../features/enterprise-access/design-personal-token.md) — вопрос посреди шага для входа, которого не хватило вызову, и один повтор вызова (KD-8)

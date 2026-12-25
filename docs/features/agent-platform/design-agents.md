@@ -772,7 +772,7 @@ sequenceDiagram
 - `agentId`, `parentId`, `rootId`, `depth`, `description`, `model`, `createdAt`, `finishedAt`.
 - `name`, `origin` и `firstRun` — имя запуска, запись, с которой он стартовал, и признак первого запуска этой записи ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)).
 - `status` — `working`, `awaiting_confirmation`, `interrupted`, `completed`, `failed`, `stopped` (метки MC-3, отображение — в State Transitions).
-- `failureReason` — при `failed`: значение `AgentFailureReasonSchema` (`turn_limit`, `model_error`, `empty_answer` — [пустой ответ модели](../agent-harness/design-core.md#kd-9-пустой-ответ-модели--сбой-empty_answer-а-не-конец-хода), причины провайдера `provider_*` и отказы `AccessGate`) или причина runtime (`handler_error`, `step_timeout`, `recovery_exhausted`, `invalid_step_result`).
+- `failureReason` — при `failed`: значение `AgentFailureReasonSchema` (`turn_limit`, `model_error`, `empty_answer` — [пустой ответ модели](../agent-harness/design-core.md#kd-9-пустой-ответ-модели--сбой-empty_answer-а-не-конец-хода), `answer_limit` — [предел ответа исчерпан до первого текста или вызова](../agent-harness/design-core.md#kd-3-обрезку-видит-modelclient-по-причине-завершения-сабагент-пишет-отчёт-заново-а-беседа-продолжает-ответ), причины провайдера `provider_*` и отказы `AccessGate`) или причина runtime (`handler_error`, `step_timeout`, `recovery_exhausted`, `invalid_step_result`).
 - `forkedFrom` — при ответвлении: `agentId` родителя и `throughSeq`; историю до этого номера читают у родителя.
 
 **HistoryEntry** — запись истории: `seq`, `kind`, `createdAt` и содержимое вида.
@@ -1007,3 +1007,4 @@ stateDiagram-v2
 | 1.18 | 2026-12-24 | Пустой ответ модели там, где нужен ответ, — сбой `empty_answer` |
 | 1.19 | 2026-12-24 | Обрезанный ответ без вызовов ход не кончает: беседа продолжает его, дочерний агент не сдаёт его отчётом |
 | 1.20 | 2026-12-24 | `ViewOperations.listTrees`: агенты нескольких деревьев одним вызовом |
+| 1.21 | 2026-12-25 | Среди причин `failureReason` — `answer_limit` |
