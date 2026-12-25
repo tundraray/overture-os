@@ -172,7 +172,7 @@ const writesSince = (
 describe('plugins / web - integration (jsdom + MSW)', () => {
   // INT-1 ---------------------------------------------------------------------------------------------------------------------------------
   // AC: AC-15.3, AC-23.1 (the lead shares only with users and keeps the administrator's roles); AC-22.4, AC-25.2 (a
-  //   recipient reads a plugin without the lead's controls); MC-14 (the source of a row). Design: KD-4, KD-6, KD-10.
+  //   recipient reads a plugin without the lead's controls); MC-14 (the source of a card). Design: KD-4, KD-6, KD-10.
   // Rows:
   //   1. The library of Anna: her skill in «Mine»; three plugins in «Plugins»; the turned-on plugin of Bob has its group,
   //      its record shown without the `db-tools:` prefix; her own plugin without the right reads «led by Anna Smith», the
@@ -272,15 +272,15 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const mine = await screen.findByRole('region', { name: 'Mine · 1' });
     expect(within(mine).getByText('Code review')).toBeInTheDocument();
     const plugins = screen.getByRole('region', { name: 'Plugins · 3' });
-    const pluginRow = (name: string): HTMLElement => {
-      const row = within(plugins).getByRole('link', { name }).closest('li');
-      if (row === null) throw new Error(`no row of ${name}`);
-      return row;
+    const pluginCard = (name: string): HTMLElement => {
+      const card = within(plugins).getByRole('link', { name }).closest('li');
+      if (card === null) throw new Error(`no card of ${name}`);
+      return card;
     };
-    expect(pluginRow('sre-tools')).toHaveTextContent('led by you');
-    expect(pluginRow('infra')).toHaveTextContent('led by Anna Smith');
-    expect(pluginRow('infra')).not.toHaveTextContent('led by you');
-    expect(pluginRow('db-tools')).toHaveTextContent('led by Bob Peters');
+    expect(pluginCard('sre-tools')).toHaveTextContent('led by you');
+    expect(pluginCard('infra')).toHaveTextContent('led by Anna Smith');
+    expect(pluginCard('infra')).not.toHaveTextContent('led by you');
+    expect(pluginCard('db-tools')).toHaveTextContent('led by Bob Peters');
     const dbGroup = screen.getByRole('region', { name: /^db-tools · 1/ });
     expect(
       within(dbGroup).getByRole('link', { name: /^Code review/ }),

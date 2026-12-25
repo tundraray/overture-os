@@ -16,22 +16,22 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
 import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import { newRecordPath, recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
-import { LibraryRow } from './library-row';
+import { LibraryCard } from './library-card';
+import { CardGrid, RecordCardSkeleton } from './record-card';
 import { sharedWithViewer, shownInLibrary } from './record-rules';
 import { NewPluginDialog, useMayLeadPlugins } from './plugins/plugin-dialogs';
 import { useInChat } from './use-in-chat';
 import { PageContainer } from '@/components/page-container';
 
-/** Rows of a group skeleton (UXRD LB-02, Loading). */
-const SKELETON_ROWS = [0, 1] as const;
+/** Cards of a group skeleton. */
+const SKELETON_CARDS = [0, 1, 2] as const;
 
-/** A group of one turned-on plugin: its row and its records of the active release. */
+/** A group of one turned-on plugin: the plugin and its records of the active release. */
 type PluginGroup = { plugin: RecordSummary; records: RecordSummary[] };
 
 type Groups = {
@@ -80,8 +80,8 @@ function groupsOf(
 }
 
 /**
- * Screen 4 "Library" (plugins UXRD LB-10 – LB-13): the groups one under another in the feed column. The list is
- * the shell's `libraryIndex`, re-read on every entry. A failed re-read keeps the rows already on screen.
+ * "Library": the groups of cards one under another. The list is
+ * the shell's `libraryIndex`, re-read on every entry. A failed re-read keeps the cards already on screen.
  */
 export function LibraryScreen() {
   const { libraryIndex } = useShellServices();
@@ -150,7 +150,7 @@ function LibraryGroups({
         records={groups.mine}
         showSource={false}
         empty={
-          <div className="flex flex-col items-start gap-2 px-4 py-3 text-ui">
+          <div className="flex flex-col items-start gap-2 py-3 text-ui">
             <p className="text-foreground font-medium">{t('screen.noOwn')}</p>
             <p className="text-muted-foreground">{t('screen.noOwnHint')}</p>
             <Button variant="outline" size="sm" onClick={onCreateInChat}>
@@ -216,13 +216,13 @@ function Group({ title, records, showSource, empty, action }: GroupProps) {
       {records.length === 0 ? (
         empty
       ) : (
-        <Rows records={records} showSource={showSource} />
+        <Cards records={records} showSource={showSource} />
       )}
     </RecordGroup>
   );
 }
 
-/** A group of a record list: the heading "{title} · {count}" with an action at its right, then its rows or its empty line. */
+/** A group of a record list: the heading "{title} · {count}" with an action at its right, then its cards or its empty line. */
 export function RecordGroup({
   title,
   count,
@@ -238,7 +238,7 @@ export function RecordGroup({
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-1">
-      <div className="flex min-h-7 items-center justify-between gap-2 px-4">
+      <div className="flex min-h-7 items-center justify-between gap-2">
         <h2
           id={headingId}
           className="text-muted-foreground text-caption font-medium"
@@ -252,7 +252,7 @@ export function RecordGroup({
   );
 }
 
-/** The card the rows of a group stand in. */
+/** The card the rows of a group of apps stand in. */
 export function RowsCard({ children }: { children: ReactNode }) {
   return (
     <ul className="bg-card border-border flex flex-col overflow-hidden rounded-lg border px-4 py-1">
@@ -261,7 +261,7 @@ export function RowsCard({ children }: { children: ReactNode }) {
   );
 }
 
-function Rows({
+function Cards({
   records,
   showSource,
 }: {
@@ -269,11 +269,11 @@ function Rows({
   showSource: boolean;
 }) {
   return (
-    <RowsCard>
+    <CardGrid>
       {records.map((record) => (
-        <LibraryRow key={record.id} record={record} showSource={showSource} />
+        <LibraryCard key={record.id} record={record} showSource={showSource} />
       ))}
-    </RowsCard>
+    </CardGrid>
   );
 }
 
@@ -299,7 +299,7 @@ export function ListLoadError({
 }
 
 /**
- * LB-12: the group of a turned-on plugin. The heading is an `h2` with the plugin's name as a link to its page, the
+ * The group of a turned-on plugin. The heading is an `h2` with the plugin's name as a link to its page, the
  * count, and a separate button that folds the group (`aria-expanded`); the fold lives in the screen's state.
  */
 function PluginGroupSection({ group }: { group: PluginGroup }) {
@@ -311,7 +311,7 @@ function PluginGroupSection({ group }: { group: PluginGroup }) {
   const name = builtinName(group.plugin, locale);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-1">
-      <div className="flex min-h-7 items-center gap-1 px-4">
+      <div className="flex min-h-7 items-center gap-1">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -345,7 +345,7 @@ function PluginGroupSection({ group }: { group: PluginGroup }) {
         {group.records.length === 0 ? (
           <EmptyLine>{t('screen.emptyPlugin')}</EmptyLine>
         ) : (
-          <Rows records={group.records} showSource={false} />
+          <Cards records={group.records} showSource={false} />
         )}
       </div>
     </section>
@@ -353,12 +353,10 @@ function PluginGroupSection({ group }: { group: PluginGroup }) {
 }
 
 function EmptyLine({ children }: { children: string }) {
-  return (
-    <p className="text-muted-foreground px-4 py-3 text-body">{children}</p>
-  );
+  return <p className="text-muted-foreground py-3 text-body">{children}</p>;
 }
 
-/** A record list while it loads: the group headings and two skeleton rows in each; a screen reader hears `label`. */
+/** A record list while it loads: the group headings and three skeleton cards in each; a screen reader hears `label`. */
 export function LoadingGroups({
   label,
   titles,
@@ -373,15 +371,14 @@ export function LoadingGroups({
       </p>
       {titles.map((title) => (
         <section key={title} aria-hidden className="flex flex-col gap-1">
-          <h2 className="text-muted-foreground px-4 text-caption font-medium">
+          <h2 className="text-muted-foreground text-caption font-medium">
             {title}
           </h2>
-          {SKELETON_ROWS.map((row) => (
-            <div key={row} className="flex flex-col gap-2 px-4 py-3">
-              <Skeleton className="h-4 w-2/5" />
-              <Skeleton className="h-3 w-4/5" />
-            </div>
-          ))}
+          <CardGrid>
+            {SKELETON_CARDS.map((card) => (
+              <RecordCardSkeleton key={card} />
+            ))}
+          </CardGrid>
         </section>
       ))}
     </>

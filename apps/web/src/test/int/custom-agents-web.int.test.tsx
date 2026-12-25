@@ -180,10 +180,10 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   //   the library, then he has no «Use in chat» button"; AC-29.1 (the page half: the explanation to the recipient). Design: UC-1,
   //   UC-2, UC-E1, UC-E3, DC-1, DC-5, invariant 3 and 5.
   // Behavior: the user opens `/library`, a colleague's page or a missing address -> `libraryIndex` and `GET /api/library/:id` answer ->
-  //   the row, the menu and the page show exactly the actions the flags and the viewer's rights allow, and an invisible record is one screen.
+  //   the card, the menu and the page show exactly the actions the flags and the viewer's rights allow, and an invisible record is one screen.
   // Rows (Bob is the viewer; responses are `recordSummary` / `recordDetail` fixtures):
   //   1. Given Anna's agent in her plugin «sre-tools» with `offerInChat: false` and Jira that Bob has no right to, and `general-purpose` from the company;
-  //      When Bob opens `/library` and then `/library/<id>` of Anna's agent; Then the row carries the note about Jira, the row menu and the page
+  //      When Bob opens `/library` and then `/library/<id>` of Anna's agent; Then the card carries the note about Jira, the card menu and the page
   //      have no «Use in chat» (the button is absent, not disabled), the page shows the recipient's
   //      explanation (who shared it and with which role, rights and accounts are Bob's, changes only after confirmation, who may remove it)
   //      with no field to answer; `general-purpose` sits in «System» labelled «built-in».
@@ -197,7 +197,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   //   copy that hides the dropped tools or the replaced model from the one who must know; two different screens for a deleted and a
   //   missing record, which would let a viewer tell «exists» from «does not exist» (ADR-0016).
   // @category: core-functionality
-  // @dependency: parseShellRoute, MainView, libraryIndex, libraryApi, LibraryScreen, LibraryRow, RecordPage, DefinitionView, RecordLabel, ThreadNotice (RV-02), MSW, next/navigation mock
+  // @dependency: parseShellRoute, MainView, libraryIndex, libraryApi, LibraryScreen, LibraryCard, RecordPage, DefinitionView, RecordLabel, ThreadNotice (RV-02), MSW, next/navigation mock
   // @complexity: high
   it("INT-1: a colleague's record shows only the actions its flags allow with the recipient's explanation, a copy tells what was dropped, and every 404 is one screen", async () => {
     const user = userEvent.setup();
@@ -270,7 +270,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     );
     const view = renderWithRuntime({ pathname: '/library' });
 
-    // Assert (row 1, library): the row sits in the group of Anna's turned-on plugin and notes Jira; its menu has neither
+    // Assert (row 1, library): the card sits in the group of Anna's turned-on plugin and notes Jira; its menu has neither
     //   «Use in chat» nor «Share»; the company's agent sits in «System» labelled «built-in»
     const pluginGroup = await screen.findByRole('region', {
       name: 'sre-tools · 1',

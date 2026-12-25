@@ -145,7 +145,7 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
   }
 
   return (
-    // library-row.md: "On" / "Off" is a Caption, like the row's and the header's other captions.
+    // "On" / "Off" is a Caption, like the card's and the header's other captions.
     <div className={cn(CAPTION, 'flex flex-col gap-1')}>
       <SavingSwitch
         label={t('plugin.on')}
