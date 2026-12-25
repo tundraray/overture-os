@@ -4,7 +4,7 @@ import type { MouseEvent } from 'react';
 import type { ConversationMatch, MarkedText } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import { formatListTime } from '@/i18n/formats';
-import { agentPath, threadPath } from '@/lib/shell-route';
+import { threadPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 import { MarkedTextView } from '@/components/marked-text';
 import { ShellLink } from '@/components/shell-link';
@@ -89,12 +89,6 @@ export function useMatchText(match: ConversationMatch, now: Date) {
   return { title, date, where, name };
 }
 
-/** Where a match leads: its conversation, or the sub-agent's page for a sub-agent's match. */
-export const matchHref = (match: ConversationMatch): string =>
-  match.agent === null
-    ? threadPath(match.threadId)
-    : agentPath(match.agent.agentId);
-
 export type SearchResultProps = {
   match: ConversationMatch;
   /** The last opened match: the 3 px bar and `aria-current` (opened). */
@@ -106,7 +100,8 @@ export type SearchResultProps = {
 
 /**
  * One match of the conversation search (search-result.md): the conversation title and date, where it was found
- * and the snippet with its found words marked. The link leads to the conversation, or to the sub-agent's page.
+ * and the snippet with its found words marked. The link leads to the conversation; a
+ * sub-agent's match also opens that agent's tab there (the search store).
  */
 export function SearchResult({
   match,
@@ -115,7 +110,6 @@ export function SearchResult({
   onOpen,
 }: SearchResultProps) {
   const { title, date, where, name } = useMatchText(match, now);
-  const href = matchHref(match);
   const linkProps = {
     [SEARCH_RESULT_ATTRIBUTE]: '',
     [THREAD_LINK_ATTRIBUTE]: '',
@@ -125,7 +119,7 @@ export function SearchResult({
     <li>
       <ShellLink
         {...linkProps}
-        href={href}
+        href={threadPath(match.threadId)}
         aria-label={name}
         aria-current={opened ? 'true' : undefined}
         onClick={onOpen}

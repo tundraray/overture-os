@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { TestRunView, TestVerdict } from '@overture-os/contracts';
 import type { StateBadgeState } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
-import { agentPath, recordPath } from '@/lib/shell-route';
+import { recordPath } from '@/lib/shell-route';
 import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel } from '@/features/library/record-label';
 import { OneAnswerScores } from './answer-scores';
@@ -130,9 +130,9 @@ export function TestRunRounds({
                           runId === null
                             ? null
                             : {
-                                href: agentPath(runId),
+                                agentId: runId,
                                 label: t('run'),
-                                accessibleName: t('runName', {
+                                name: t('runName', {
                                   number: number + 1,
                                   round: name,
                                 }),

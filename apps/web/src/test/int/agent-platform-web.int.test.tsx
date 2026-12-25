@@ -184,7 +184,7 @@ function answerRows(content: Element | null): string[] {
           text(row.querySelector('[data-slot="reasoning-trigger-label"]')),
         ];
       case 'agent-handoff':
-        return [`Handoff: ${text(row.querySelector('a[data-agent-id]'))}`];
+        return [`Handoff: ${text(row.querySelector('[title]'))}`];
       case 'compact-card':
       case 'artifact-card':
         return [row.getAttribute('aria-label') ?? '?'];

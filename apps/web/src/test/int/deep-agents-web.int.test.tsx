@@ -2,7 +2,7 @@
 // Design Doc: docs/features/deep-agents/design-agent-types.md (v1.3), Test Strategy UC-10 (the task list and the record
 //   card in the library), §KD-6 and §C3 web (the panel, the tab «Plan», the «Record» card); UXRD: docs/features/deep-agents/uxrd.md
 //   DA-04, DA-05, DA-11, DA-12, DA-13, MC-9–MC-14, MC-24, MC-25; design-task-list.md KD-5 (the tab «Plan» shows the conversation's list).
-// Budget Used: WEB-1 and WEB-2 of the part (work plan phases 9 and 8); improvements design-web.md UC-8 (the strip «Conversation agents»).
+// Budget Used: WEB-1 and WEB-2 of the part (work plan phases 9 and 8); improvements design-web.md UC-8 (the tree of the conversation's agents).
 // Test Type: Integration.
 //
 // Harness (src/test/, same as agent-platform-web.int.test.tsx and self-learning-web.int.test.tsx): `renderWithRuntime({ pathname })`
@@ -42,6 +42,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
+import { panelStorageKey } from '@/lib/shell/panel-store';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -269,16 +270,15 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     expect(within(edit).getAllByText('changed')).toHaveLength(1);
   });
 
-  // AC: improvements AC-12.1 "The agents strip: a working one and a waiting one, a choice leads to the card" (UXRD IM-11, MC-12; design-web.md, UC-8)
   // Behavior: Anna's conversation started «Log review», which works, and the deep agent «Payment error review», whose subagent waits
-  //   for her decision -> the strip «Conversation agents» shows both, the deep agent first as waiting -> she chooses it -> focus lands on the
-  //   subagent's decision card.
-  // Catches: a deep agent shown as working while its subagent waits (and so a strip that leads nowhere useful), and a choice whose focus
-  //   never reaches the card - the rule's rows in to-feed.test.ts do not see the anchors and the focus in the real feed.
+  //   for her decision -> the tree above the composer is collapsed and counts them -> opened, it shows the deep agent first as waiting
+  //   with its subagent nested under it -> she chooses the deep agent -> its chat opens as a tab.
+  // Catches: a deep agent shown as working while its subagent waits, a nested agent missing from the tree or not in a list of its
+  //   own, a row that opens no tab - the rule's rows in to-feed.test.ts do not see the tree and the panel in the real shell.
   // @category: core-functionality
-  // @dependency: Thread, FeedTray, AgentsStrip, stripAgents, DecisionCard, FeedStore, MSW, next/navigation mock
+  // @dependency: Thread, FeedTray, ConversationAgents, orderAgents, FeedStore, PanelStore, MSW, next/navigation mock
   // @complexity: low
-  it('UC-8: the strip shows the waiting deep agent first and choosing it moves focus to its subagent decision card', async () => {
+  it('UC-8: the tree shows the waiting deep agent first with its subagent under it, and choosing it opens its chat', async () => {
     // Arrange: a working agent and a deep agent with a waiting subagent and its open decision
     const thread = threadSummary({ id: 'a', title: 'Payment errors' });
     const view: ConversationView = conversationView({
@@ -321,6 +321,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
           children: [
             agentNode({
               agentId: 'sub',
+              description: 'Gateway check',
               parentId: DEEP_RUN_ID,
               status: 'awaiting_confirmation',
               createdAt: fixtureTime(2),
@@ -343,46 +344,67 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       http.get(`${API}/api/agents/${DEEP_RUN_ID}/run`, () =>
         HttpResponse.json(deepAgentRunView({ origin: deepOrigin() })),
       ),
-    );
-    const user = userEvent.setup();
-    renderWithRuntime({ pathname: '/chat/a' });
-
-    // Act 1: the strip stands above the composer
-    const strip = await screen.findByRole('region', {
-      name: 'Conversation agents',
-    });
-
-    // Assert 1 (AC-12.1, MC-12): both agents with their status, the waiting deep agent first
-    expect(within(strip).getByText('Agents · 2')).toBeInTheDocument();
-    expect(
-      within(strip)
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label')),
-    ).toEqual([`${DEEP_AGENT_NAME}, Waiting for you`, 'Log review, Working']);
-
-    // Act 2: choose the deep agent
-    await user.click(
-      within(strip).getByRole('button', {
-        name: `${DEEP_AGENT_NAME}, Waiting for you`,
-      }),
-    );
-
-    // Assert 2 (AC-12.1, IM-11, feed-widgets AC-05.6): focus is on the head of the subagent's card in the waiting stack
-    expect(document.activeElement).toBe(
-      document.querySelector(
-        '[data-decision-id="d-sub"] button[aria-expanded]',
+      http.get(`${API}/api/agents/${DEEP_RUN_ID}/history`, () =>
+        HttpResponse.json(
+          agentPageView({
+            agent: {
+              agentId: DEEP_RUN_ID,
+              name: DEEP_AGENT_NAME,
+              origin: deepOrigin(),
+              status: 'working',
+              threadId: 'a',
+            },
+          }),
+        ),
       ),
     );
-    expect(document.activeElement).not.toBeNull();
+    const user = userEvent.setup();
+    renderWithRuntime({
+      pathname: '/chat/a',
+      media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
+    });
+
+    // Assert 1: the tree above the composer is collapsed and counts every agent, the nested one included
+    const tree = await screen.findByRole('region', {
+      name: 'Conversation agents',
+    });
+    const heading = within(tree).getByRole('button', {
+      name: 'Agents · 3 waiting 2 · working 1',
+    });
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    expect(within(tree).queryByRole('list')).toBeNull();
+
+    // Act 1: open it
+    await user.click(heading);
+
+    // Assert 2: the waiting deep agent first, its subagent in a list of its own under it
+    const row = (name: RegExp) => within(tree).getByRole('button', { name });
+    const deep = row(/^Payment error review, Waiting for you, /);
+    const sub = row(/^Gateway check, Waiting for you, /);
+    expect(within(tree).getAllByRole('button')).toEqual([
+      heading,
+      deep,
+      sub,
+      row(/^Log review, Working, /),
+    ]);
+    expect(sub.closest('ul')?.closest('li')).toBe(deep.closest('li'));
+
+    // Act 2: choose the deep agent
+    await user.click(deep);
+
+    // Assert 3: its chat is the selected tab of the panel
+    expect(
+      await screen.findByRole('tab', { name: DEEP_AGENT_NAME }),
+    ).toHaveAttribute('aria-selected', 'true');
   });
 
   // AC: AC-04.1 "The user sees the deep agent's plan on its page" (view); AC-23.3 "The user sees the deep agent's delegations"
   //   (view); UXRD DA-04 "The chosen tab lives in the address", DA-09, MC-10, MC-11
   // Behavior: Anna opens the address of the deep agent's tab «Plan» -> the page shows that tab chosen, its tasks with their statuses
   //   in place of the feed, the composer under it, and under the tasks «Delegations · 3» with the summary: «Plan» done with the start of
-  //   its answer, «Collection» failed with its reason, «Collection» running on task 1 - each row a link to its subagent's page.
+  //   its answer, «Collection» failed with its reason, «Collection» running on task 1 - each row opens its subagent's chat as a tab of the conversation's panel.
   // Catches: an address whose tab is lost (a link or «Back» lands on «Activity»), a tab that drops the composer, a delegation row
-  //   without its status, subagent, link or task label, and a tab count that adds the delegations to the tasks.
+  //   without its status, subagent, chat or task label, and a tab count that adds the delegations to the tasks.
   // @category: core-functionality
   // @dependency: parseShellRoute, AgentScreen, SessionTaskList, Thread, MSW, next/navigation mock
   // @complexity: medium
@@ -447,7 +469,10 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     );
 
     // Act
-    renderWithRuntime({ pathname: `/agents/${DEEP_RUN_ID}/tasks` });
+    const user = userEvent.setup();
+    const { router } = renderWithRuntime({
+      pathname: `/agents/${DEEP_RUN_ID}/tasks`,
+    });
 
     // Assert 1 (AC-04.1, DA-04): «Plan · 2» chosen - the count is the tasks only -, the tasks with their statuses, the composer stays
     const tasksTab = await screen.findByRole('tab', { name: 'Plan · 2' });
@@ -462,33 +487,35 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     ]);
     expect(screen.getByRole('textbox')).toBeInTheDocument();
 
-    // Assert 2 (AC-23.3, DA-09, MC-10, MC-11): the heading, the summary of non-zero statuses, a link per delegation to its subagent
+    // Assert 2 (AC-23.3, DA-09, MC-10, MC-11): the heading, the summary of non-zero statuses, a button per delegation
     expect(
       screen.getByRole('heading', { name: 'Delegations · 3' }),
     ).toBeInTheDocument();
     expect(
       screen.getByText('running 1 · done 1 · failed 1'),
     ).toBeInTheDocument();
-    const links = within(
+    const rows = within(
       screen.getByRole('list', { name: 'Delegations' }),
-    ).getAllByRole('link');
-    expect(
-      links.map((link) => [
-        link.getAttribute('aria-label'),
-        link.getAttribute('href'),
-      ]),
-    ).toEqual([
-      ['Plan: Split the question into directions, Done', '/agents/sub-plan'],
-      ['Collection: On-call guides, Failed', '/agents/sub-guides'],
-      ['Collection: Gateway logs, Running', '/agents/sub-logs'],
+    ).getAllByRole('button');
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Plan: Split the question into directions, Done',
+      'Collection: On-call guides, Failed',
+      'Collection: Gateway logs, Running',
     ]);
     expect(
-      within(links[0]).getByText(
+      within(rows[0]).getByText(
         'Done · Three directions: gateway, bank, anti-fraud',
       ),
     ).toBeInTheDocument();
     expect(
-      within(links[1]).getByText('Failed · step limit reached'),
+      within(rows[1]).getByText('Failed · step limit reached'),
     ).toBeInTheDocument();
+
+    // Act 2: a row opens its own subagent's chat in the panel of the agent's conversation
+    await user.click(rows[1]);
+    expect(router.push.mock.lastCall?.[0]).toBe('/chat/a');
+    expect(window.localStorage.getItem(panelStorageKey('a'))).toContain(
+      '"selected":"agent:sub-guides"',
+    );
   });
 });

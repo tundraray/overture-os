@@ -12,12 +12,11 @@ import { DelegationStatusGlyph } from '@/components/agent-status';
 import { PlanCompact } from '@/components/assistant-ui/elements/plan';
 import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { ShellLink } from '@/components/shell-link';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { OpenAgent } from '@/features/chat/feed/feed-context';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
-import { agentPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 
 /** Skeleton rows of the loading state and their widths. */
@@ -104,10 +103,16 @@ export function useAgentTasks(
 /**
  * «panel» — the diagram panel: the conversation's tasks only, always by the narrow rules (run-task-list.md,
  * Anatomy); «page» — the deep agent page's tab: its tasks and, under them, its delegations (deep-agents UXRD DA-05,
- * DA-09). `awaitingAgents` — the subagents waiting for a decision, from the agent tree: the route's row lacks it.
+ * DA-09). `awaitingAgents` — the subagents waiting for a decision, from the agent tree: the route's row lacks it;
+ * `onOpenAgent` opens a delegation's subagent, null where there is nowhere to open it.
  */
 export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
-  { layout: 'panel' } | { layout: 'page'; awaitingAgents: ReadonlySet<string> }
+  | { layout: 'panel' }
+  | {
+      layout: 'page';
+      awaitingAgents: ReadonlySet<string>;
+      onOpenAgent: OpenAgent;
+    }
 );
 
 /**
@@ -156,6 +161,7 @@ export function SessionTaskList(props: SessionTaskListProps) {
         <DelegationSection
           delegations={delegations}
           awaitingAgents={props.awaitingAgents}
+          onOpenAgent={props.onOpenAgent}
         />
       )}
     </div>
@@ -165,6 +171,7 @@ export function SessionTaskList(props: SessionTaskListProps) {
 type DelegationSectionProps = {
   delegations: readonly DelegationView[];
   awaitingAgents: ReadonlySet<string>;
+  onOpenAgent: OpenAgent;
 };
 
 /**
@@ -174,6 +181,7 @@ type DelegationSectionProps = {
 function DelegationSection({
   delegations,
   awaitingAgents,
+  onOpenAgent,
 }: DelegationSectionProps) {
   const t = useTranslations('agents.delegations');
   const summary = SUMMARY_ORDER.map((status) => ({
@@ -214,6 +222,7 @@ function DelegationSection({
               delegation.status === 'running' &&
               awaitingAgents.has(delegation.agentId)
             }
+            onOpen={onOpenAgent}
           />
         ))}
       </ul>
@@ -223,14 +232,16 @@ function DelegationSection({
 
 /**
  * One delegation (run-task-list.md, parts 6–7): status icon, subagent and item, then the status in words with the
- * start of the answer or the failure's reason. The whole row links to the subagent's page.
+ * start of the answer or the failure's reason. The whole row opens the subagent's chat.
  */
 function DelegationRow({
   delegation,
   awaiting,
+  onOpen,
 }: {
   delegation: DelegationView;
   awaiting: boolean;
+  onOpen: OpenAgent;
 }) {
   const t = useTranslations('agents.delegations');
   const tAgents = useTranslations('agents');
@@ -246,8 +257,15 @@ function DelegationRow({
 
   return (
     <li>
-      <ShellLink
-        href={agentPath(delegation.agentId)}
+      <button
+        type="button"
+        disabled={onOpen === null}
+        onClick={(event) =>
+          onOpen?.(
+            { agentId: delegation.agentId, name: delegation.item },
+            event.currentTarget,
+          )
+        }
         aria-label={t('rowLabel', {
           subagent: delegation.subagent,
           item: delegation.item,
@@ -278,7 +296,7 @@ function DelegationRow({
         >
           {outcome === null ? status : `${status} · ${outcome}`}
         </span>
-      </ShellLink>
+      </button>
     </li>
   );
 }

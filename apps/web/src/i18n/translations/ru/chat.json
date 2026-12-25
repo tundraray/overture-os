@@ -51,7 +51,7 @@
     "cancel": "Отмена",
     "send": "Отправить"
   },
-  "agentsStrip": {
+  "conversationAgents": {
     "region": {
       "agents": "Агенты беседы",
       "scripts": "Скрипты беседы",
@@ -59,10 +59,13 @@
     },
     "heading": {
       "agents": "{count, plural, =1 {Агент · 1} other {Агенты · #}}",
-      "scripts": "{count, plural, =1 {Скрипт · 1} other {Скрипты · #}}",
-      "both": "В работе · {count}"
+      "scripts": "{count, plural, =1 {Скрипт · 1} other {Скрипты · #}}"
     },
-    "agent": "{name}, {status}",
+    "summary": {
+      "waiting": "{count, plural, one {ждёт #} other {ждут #}}",
+      "working": "{count, plural, one {работает #} other {работают #}}",
+      "scripts": "{count, plural, one {# скрипт} few {# скрипта} many {# скриптов} other {# скрипта}}"
+    },
     "script": "{name}, работает {time}",
     "stop": "Остановить",
     "stopScript": "Остановить скрипт: {name}",

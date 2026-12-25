@@ -1,6 +1,6 @@
 'use client';
 
-import { AgentsStrip } from '@/features/chat/cards/agents-strip';
+import { ConversationAgents } from '@/features/chat/cards/conversation-agents';
 import { QueueTray } from '@/features/chat/cards/queue-tray';
 import { DelayedTray } from '@/features/chat/cards/delayed-tray';
 import {
@@ -14,8 +14,8 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
-  stripAgents,
-  stripScripts,
+  orderAgents,
+  runningScripts,
   trayEntries,
   waitingDecisions,
   type OptimisticEntry,
@@ -28,7 +28,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, type FC } from 'react';
 
 /**
  * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's block
- * «Scheduled» (composer-context LT-02), its strip "Conversation agents" (improvements IM-11), the queue tray (CV-04)
+ * «Scheduled» (composer-context LT-02), the tree of its agents, the queue tray (CV-04)
  * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of the visible height below; nothing without a feed.
  */
 export const FeedTray: FC = () =>
@@ -44,12 +44,13 @@ const FeedTrayArea: FC = () => {
     (state) => state.optimistic,
     NO_OPTIMISTIC,
   );
-  const agents = useMemo(() => stripAgents(view), [view]);
-  const scripts = useMemo(() => stripScripts(view), [view]);
+  const agents = useMemo(() => orderAgents(view?.children ?? []), [view]);
+  const scripts = useMemo(() => runningScripts(view), [view]);
   const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
   const decisions = useMemo(() => waitingDecisions(view), [view]);
   const stack = useWaitingStack(decisions, area);
-  useDecisionTarget(viewSourceKeyOf(view), decisions, stack.reveal);
+  const source = viewSourceKeyOf(view);
+  useDecisionTarget(source, decisions, stack.reveal);
   const connectFailed = useChatConnectReturn();
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
@@ -62,11 +63,8 @@ const FeedTrayArea: FC = () => {
       className="mb-2 flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
     >
       <DelayedTray delayed={delayed} folded={mobile && decisions.length > 0} />
-      <AgentsStrip
-        agents={agents}
-        scripts={scripts}
-        onOpenDecision={stack.reveal}
-      />
+      {/* Another conversation's tree starts collapsed. */}
+      <ConversationAgents key={source} agents={agents} scripts={scripts} />
       <QueueTray
         tray={tray}
         folded={mobile && decisions.length > 0}

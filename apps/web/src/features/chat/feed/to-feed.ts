@@ -40,7 +40,6 @@ import {
   type AgentPageView,
   type AgentStatus,
   type AgentView,
-  type AgentWaitReason,
   type AnswerToolCall,
   type AppRef,
   type BackgroundScript,
@@ -2505,7 +2504,7 @@ export const canFork = (view: FeedView | null): boolean =>
   view.thread.forkable &&
   !isActive(view.chat.status) &&
   !treeActive(view.children) &&
-  stripScripts(view).length === 0;
+  runningScripts(view).length === 0;
 
 /** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
 export function isComposerMessage(
@@ -2588,63 +2587,29 @@ export function newDividerSeq(
   return null;
 }
 
-/** An agent of the strip "Conversation agents" (improvements UXRD IM-11). */
-export type StripAgent = {
-  agentId: string;
-  description: string;
-  origin: AgentNode['origin'];
-  status: 'working' | 'awaiting_confirmation';
-  /** The agent's own wait reason, not its subtree's: the strip shows «Queued» only when the agent itself waits (KD-5). */
-  waitReason: AgentWaitReason | null;
-  /** The open decision of the agent or of an agent under it: the card a waiting agent leads to; null — its run card. */
-  decisionId: string | null;
-};
-
-const subtreeIds = (node: AgentNode): string[] => [
-  node.agentId,
-  ...node.children.flatMap(subtreeIds),
-];
-
-/** The agent or an agent under it waits for the user (strip "Conversation agents", subagent block «Waiting for you»). */
+/** The agent or an agent under it waits for the user. */
 export const subtreeWaits = (node: AgentNode): boolean =>
   node.status === 'awaiting_confirmation' || node.children.some(subtreeWaits);
 
 /**
- * The strip "Conversation agents" (improvements IM-11, AC-12.1, AC-12.2): the root's direct children that work or wait, the
- * waiting first. An agent whose subagent waits — a deep agent's step — stands as waiting and leads to that decision.
- * Empty for an agent page and before the first read.
+ * The agents of one level with their own children ordered the same way: the waiting first, then the working and
+ * queued, then the rest; the newest first in each group.
  */
-export function stripAgents(view: FeedView | null): StripAgent[] {
-  if (view?.kind !== 'thread') return [];
-  const agents = view.children
-    .filter((node) => isActive(node.status))
-    .map((node): StripAgent => {
-      const ids = new Set(subtreeIds(node));
-      const open = view.decisions.find(
-        (d) => d.status === 'open' && ids.has(d.agentId),
-      );
-      return {
-        agentId: node.agentId,
-        description: node.description,
-        origin: node.origin,
-        status: subtreeWaits(node) ? 'awaiting_confirmation' : 'working',
-        waitReason: node.waitReason,
-        decisionId: open?.decisionId ?? null,
-      };
-    });
-  // Array.prototype.sort is stable: each group keeps the API's order.
-  return agents.sort(
-    (a, b) =>
-      Number(b.status === 'awaiting_confirmation') -
-      Number(a.status === 'awaiting_confirmation'),
-  );
+export function orderAgents(nodes: readonly AgentNode[]): AgentNode[] {
+  const group = (node: AgentNode): number =>
+    subtreeWaits(node) ? 0 : isActive(node.status) ? 1 : 2;
+  return nodes
+    .map((node) => ({ ...node, children: orderAgents(node.children) }))
+    .sort(
+      (a, b) => group(a) - group(b) || time(b.createdAt) - time(a.createdAt),
+    );
 }
 
 /** A background script that still runs. */
 export type RunningScript = Extract<BackgroundScript, { state: 'running' }>;
 
 /** The running background scripts of the feed's agent, in the server's order; empty before the first read. */
-export const stripScripts = (view: FeedView | null): RunningScript[] =>
+export const runningScripts = (view: FeedView | null): RunningScript[] =>
   view === null
     ? []
     : view.scripts.filter((script) => script.state === 'running');

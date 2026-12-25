@@ -5,10 +5,9 @@
 // Caption. Changed: a handoff is always settled — the agent has completed — so the `settled` prop and the in-transit
 // look are removed, the `from` pill keeps its full colour and the «done» status icon stands left of it; the `carried`
 // list is removed; the handoff is a collapsible row — collapsed it is the row and its meta line alone, open it shows the
-// whole report — and the agent's page is reached from the `from` pill and the «Open chat» link.
+// whole report — and the agent's chat opens from the `from` pill and the «Open chat» button.
 
 import { useId, useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
@@ -21,21 +20,19 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/collapsible-root';
+import type { OpenAgent } from '@/features/chat/feed/feed-context';
 import { cn } from '@/lib/utils';
 
 const PILL =
   'bg-muted flex h-[22px] min-w-0 items-center gap-1.5 rounded-full px-2 text-caption';
 
-/** A link inside the row stands above the row's toggle, which covers the whole row. */
-const ROW_LINK =
+/** A button inside the row stands above the row's toggle, which covers the whole row. */
+const ROW_BUTTON =
   'focus-visible:ring-ring relative z-10 outline-none hover:underline focus-visible:ring-2';
 
 export type AgentHandoffProps = {
-  /** The agent's page. */
-  href: string;
-  /** On the agent's link: the strip «Conversation agents» scrolls the feed to it (`focusFeedCard`). */
   agentId: string;
-  /** The agent's name: also its link's accessible name. */
+  /** The agent's name: also its button's accessible name. */
   from: string;
   to: string;
   /** The whole report, shown while open. */
@@ -43,7 +40,7 @@ export type AgentHandoffProps = {
   meta: string;
   /** The toggle's accessible name. */
   toggleLabel: string;
-  /** The visible text of the link to the agent's page and its accessible name. */
+  /** The visible text of the button that opens the agent's chat and its accessible name. */
   openLabel: string;
   openAriaLabel: string;
   /** The toggle's accessible description; the visible parts are hidden from the screen reader. */
@@ -52,7 +49,6 @@ export type AgentHandoffProps = {
 
 /** A completed agent's report handoff: an item of the subagent list, which draws its frame. */
 export function AgentHandoff({
-  href,
   agentId,
   from,
   to,
@@ -62,9 +58,21 @@ export function AgentHandoff({
   openLabel,
   openAriaLabel,
   description,
-}: AgentHandoffProps) {
+  onOpen,
+}: AgentHandoffProps & {
+  /** Null where there is nowhere to open the agent's chat: the name is plain text. */
+  onOpen: OpenAgent;
+}) {
   const descriptionId = useId();
   const [open, setOpen] = useState(false);
+  const sender = (
+    <>
+      <BotIcon aria-hidden className="size-3.5 shrink-0" />
+      <span title={from} className="min-w-0 truncate">
+        {from}
+      </span>
+    </>
+  );
   return (
     <Collapsible
       open={open}
@@ -88,16 +96,21 @@ export function AgentHandoff({
           <span aria-hidden className="flex shrink-0">
             <AgentStatus variant="icon" status="completed" />
           </span>
-          <Link
-            href={href}
-            data-agent-id={agentId}
-            className={cn(PILL, ROW_LINK, 'text-foreground font-medium')}
-          >
-            <BotIcon aria-hidden className="size-3.5 shrink-0" />
-            <span title={from} className="min-w-0 truncate">
-              {from}
+          {onOpen === null ? (
+            <span className={cn(PILL, 'text-foreground font-medium')}>
+              {sender}
             </span>
-          </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={(event) =>
+                onOpen({ agentId, name: from }, event.currentTarget)
+              }
+              className={cn(PILL, ROW_BUTTON, 'text-foreground font-medium')}
+            >
+              {sender}
+            </button>
+          )}
           <ArrowRightIcon
             aria-hidden
             className="text-subtle-foreground size-3.5 shrink-0"
@@ -117,18 +130,23 @@ export function AgentHandoff({
           >
             {meta}
           </span>
-          <Link
-            href={href}
-            aria-label={openAriaLabel}
-            className={cn(
-              ROW_LINK,
-              'text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-sm text-caption',
-            )}
-          >
-            {/* Below 480 px the link is its icon alone, so the agent's name keeps its room. */}
-            <span className="max-[30rem]:hidden">{openLabel}</span>
-            <ArrowUpRightIcon aria-hidden className="size-3.5 shrink-0" />
-          </Link>
+          {onOpen !== null && (
+            <button
+              type="button"
+              aria-label={openAriaLabel}
+              onClick={(event) =>
+                onOpen({ agentId, name: from }, event.currentTarget)
+              }
+              className={cn(
+                ROW_BUTTON,
+                'text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-sm text-caption',
+              )}
+            >
+              {/* Below 480 px the button is its icon alone, so the agent's name keeps its room. */}
+              <span className="max-[30rem]:hidden">{openLabel}</span>
+              <ArrowUpRightIcon aria-hidden className="size-3.5 shrink-0" />
+            </button>
+          )}
           <ChevronDownIcon
             aria-hidden
             className={cn(

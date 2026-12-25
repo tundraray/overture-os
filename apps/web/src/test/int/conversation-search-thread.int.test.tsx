@@ -6,7 +6,7 @@
 // Harness (like shell.open-thread.int.test.tsx): `renderWithRuntime` from '@/test/render-with-runtime', MSW server from '@/test/msw-server',
 //   fixtures from '@/test/fixtures' (`conversationView`, `agentPageView`, `historyEntry`). The search store is real and is given the target
 //   (conversation or agent, `seq` or `callId`) the way the list of matches does it: the test types in the field and opens a match; the page
-//   address is the ordinary `threadPath` / `agentPath`. jsdom has no layout: the scroll call (a `scrollIntoView` spy, as for the queue
+//   address is the conversation's `threadPath`; a sub-agent's match also opens the agent's tab in the panel. jsdom has no layout: the scroll call (a `scrollIntoView` spy, as for the queue
 //   tray) is the observable.
 // Mock boundary: network (MSW) + next/navigation only; Thread, feed store, search store, tool-call block are real.
 //
@@ -154,12 +154,12 @@ const markedElements = (): Element[] =>
 describe('Thread: the target of an opened match (UC-3)', () => {
   // AC-13.1: "Given a match in a month-old message, when the user opens it, then the conversation is open and the found message
   //   is on screen."
-  // AC-13.2: "Given a match in a subagent's conversation, when the user opens it, then that subagent's screen is open with a link to the
-  //   user's conversation."
+  // AC-13.2: "Given a match in a subagent's conversation, when the user opens it, then that conversation is open with the subagent's
+  //   chat in a tab of the panel."
   // DC-4: the target is not drawn in the feed (a call the feed shows as a card) -> the conversation opens as usual, without a mark.
   // Behavior: a target in the store + a long history that the feed loads to the end -> Thread finds the element by its data attribute
   //   (message `seq`; tool-call block by `callId`) -> scrolls it to the upper third, marks it and focuses it; the call block is expanded.
-  //   Rows: an old message in a long conversation, then another one in the same feed; a tool result on the sub-agent's agent screen (its path to the user's conversation is present); a target that has
+  //   Rows: an old message in a long conversation, then another one in the same feed; a tool result in the sub-agent's chat, opened as a tab beside the conversation; a target that has
   //   no element (card) -> no mark, no scroll, no error; an earlier answer of a turn -> its commentary under the turn's call row.
   // Catches: the result's target being the message instead of the call block (collapsed block, nothing marked); the mark staying on a
   //   previous match or the feed throwing when the target element does not exist; a commentary target not found by its own `seq`.
@@ -167,7 +167,7 @@ describe('Thread: the target of an opened match (UC-3)', () => {
   // @dependency: Thread, tool-fallback block, search store, FeedStore, MSW
   // @complexity: high
   it('UC-3: an old message is scrolled to, marked and focused; a tool result expands and marks its call block; a card target opens the feed unmarked', async () => {
-    // Arrange: the conversation's history comes in two pages; the agent page holds the sub-agent's call and its result.
+    // Arrange: the conversation's history comes in two pages; the agent's history holds the sub-agent's call and its result.
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/t-1`, () => HttpResponse.json(thread)),
@@ -227,7 +227,10 @@ describe('Thread: the target of an opened match (UC-3)', () => {
     );
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     const user = userEvent.setup();
-    const view = renderWithRuntime({ pathname: '/' });
+    const view = renderWithRuntime({
+      pathname: '/',
+      media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
+    });
     await user.type(
       screen.getByRole('searchbox', { name: 'Search chats' }),
       'payment-service',
@@ -264,9 +267,9 @@ describe('Thread: the target of an opened match (UC-3)', () => {
     expect(scrolled.mock.contexts).toEqual([answer, task]);
 
     // Act (row 2): a tool result of the sub-agent
-    await openMatch(2, '/agents/a1');
+    await openMatch(2, '/chat/t-1');
 
-    // Assert (row 2): the agent screen with its path to the user's conversation; the call block is expanded, marked and focused
+    // Assert (row 2): the agent's tab beside the conversation; the call block is expanded, marked and focused
     const block = await waitFor(() => {
       const found = document.querySelector<HTMLElement>(
         `[data-call-id="${SUB_AGENT_CALL.callId}"]`,
@@ -283,11 +286,11 @@ describe('Thread: the target of an opened match (UC-3)', () => {
       within(block as HTMLElement).getByText('timeout payment-service'),
     ).toBeInTheDocument();
     expect(scrolled.mock.contexts).toEqual([answer, task, block]);
-    expect(
-      screen
-        .getAllByRole('link', { name: /Payment failures/ })
-        .some((link) => link.getAttribute('href') === '/chat/t-1'),
-    ).toBe(true);
+    expect(screen.getByRole('tab', { name: 'Log review' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByText('Done.')).toBeInTheDocument();
 
     // Act (row 3): the start of a sub-agent, which the conversation draws in its subagent block
     await openMatch(3, '/chat/t-1');

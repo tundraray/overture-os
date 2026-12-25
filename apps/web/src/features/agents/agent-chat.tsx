@@ -30,6 +30,7 @@ import {
   FeedRuntimeProvider,
   useFeed,
   useFeedSelector,
+  useOpenAgent,
 } from '@/features/chat/feed/feed-context';
 import { isDeepAgentRun, selectAgent } from '@/features/chat/feed/to-feed';
 import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
@@ -88,6 +89,7 @@ const NO_CHILDREN: readonly AgentNode[] = [];
  */
 function TasksFeed() {
   const tasks = useContext(TasksContext);
+  const openAgent = useOpenAgent();
   const children = useFeedSelector(
     (state) => state.view?.children ?? NO_CHILDREN,
     NO_CHILDREN,
@@ -106,6 +108,7 @@ function TasksFeed() {
       tasks={tasks}
       layout="page"
       awaitingAgents={awaitingAgents}
+      onOpenAgent={openAgent}
     />
   );
 }

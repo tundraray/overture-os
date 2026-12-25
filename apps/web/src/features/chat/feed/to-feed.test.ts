@@ -1,4 +1,9 @@
-import type { FileSummary, Form, HistoryEntry } from '@overture-os/contracts';
+import type {
+  AgentNode,
+  FileSummary,
+  Form,
+  HistoryEntry,
+} from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it } from 'vitest';
 
@@ -16,7 +21,6 @@ import {
   pendingMessage,
   recordConfirmation,
   threadSummary,
-  deepAgentOrigin,
 } from '@/test/fixtures';
 
 import {
@@ -29,7 +33,7 @@ import {
   newDividerSeq,
   reasoningTimesAfterRead,
   scheduleCardOf,
-  stripAgents,
+  orderAgents,
   taskCardOf,
   trayEntries,
   waitingDecisions,
@@ -2170,93 +2174,80 @@ describe('canFork', () => {
   });
 });
 
-describe('stripAgents', () => {
-  const strip = (view: Parameters<typeof conversationView>[0]) =>
-    stripAgents(feedViewOf(conversationView(view))).map(
-      (agent) =>
-        `${agent.agentId}:${agent.status}:${agent.decisionId}:${agent.waitReason}`,
-    );
+describe('orderAgents', () => {
+  /** Each agent on its own line, the nested ones indented under their parent. */
+  const lines = (nodes: readonly AgentNode[]): string[] =>
+    nodes.flatMap((node) => [
+      node.agentId,
+      ...lines(node.children).map((line) => `  ${line}`),
+    ]);
 
-  // improvements AC-12.1, AC-12.2, IM-11: who stands in the strip, as what, in which order, and which card it leads to.
+  // Catches: a finished or a nested agent missing from the tree, a waiting agent below a working one.
   it.each([
     {
-      name: 'a working and a waiting agent, the waiting first',
-      view: {
-        agents: [
-          agentNode({ agentId: 'a1', status: 'working' }),
-          agentNode({ agentId: 'a2', status: 'awaiting_confirmation' }),
-          agentNode({ agentId: 'a3', status: 'completed' }),
-        ],
-        decisions: [confirmation({ decisionId: 'd2', agentId: 'a2' })],
-      },
-      expected: ['a2:awaiting_confirmation:d2:null', 'a1:working:null:null'],
+      name: 'the waiting, then the working and queued, then the finished; the newest first in each group',
+      agents: [
+        agentNode({
+          agentId: 'done-old',
+          status: 'completed',
+          createdAt: fixtureTime(1),
+        }),
+        agentNode({
+          agentId: 'waits',
+          status: 'awaiting_confirmation',
+          createdAt: fixtureTime(2),
+        }),
+        agentNode({
+          agentId: 'works',
+          status: 'working',
+          createdAt: fixtureTime(3),
+        }),
+        agentNode({
+          agentId: 'queued',
+          status: 'working',
+          waitReason: 'agent_limit',
+          createdAt: fixtureTime(4),
+        }),
+        agentNode({
+          agentId: 'failed-new',
+          status: 'failed',
+          createdAt: fixtureTime(5),
+        }),
+      ],
+      expected: ['waits', 'queued', 'works', 'failed-new', 'done-old'],
     },
     {
-      name: 'a deep agent whose subagent waits stands as waiting, on the subagent decision',
-      view: {
-        agents: [
-          agentNode({
-            agentId: 'deep',
-            status: 'working',
-            origin: deepAgentOrigin(),
-            children: [
-              agentNode({
-                agentId: 'sub',
-                parentId: 'deep',
-                status: 'awaiting_confirmation',
-              }),
-            ],
-          }),
-        ],
-        decisions: [
-          confirmation({
-            decisionId: 'd-old',
-            agentId: 'sub',
-            status: 'resolved',
-          }),
-          confirmation({ decisionId: 'd-sub', agentId: 'sub' }),
-        ],
-      },
-      expected: ['deep:awaiting_confirmation:d-sub:null'],
+      name: 'an agent whose nested agent waits stands with the waiting; each level is ordered the same way',
+      agents: [
+        agentNode({
+          agentId: 'works',
+          status: 'working',
+          createdAt: fixtureTime(9),
+        }),
+        agentNode({
+          agentId: 'deep',
+          status: 'working',
+          createdAt: fixtureTime(1),
+          children: [
+            agentNode({
+              agentId: 'sub-done',
+              parentId: 'deep',
+              status: 'completed',
+              createdAt: fixtureTime(3),
+            }),
+            agentNode({
+              agentId: 'sub-waits',
+              parentId: 'deep',
+              status: 'awaiting_confirmation',
+              createdAt: fixtureTime(2),
+            }),
+          ],
+        }),
+      ],
+      expected: ['deep', '  sub-waits', '  sub-done', 'works'],
     },
-    {
-      // turn-context KD-5, AC-11.2, Invariant 3: the strip takes the agent's own wait reason, never its subtree's.
-      name: 'an agent waiting for a place carries its reason; one whose subagent waits for a place does not',
-      view: {
-        agents: [
-          agentNode({
-            agentId: 'a1',
-            status: 'working',
-            waitReason: 'agent_limit',
-          }),
-          agentNode({
-            agentId: 'a2',
-            status: 'working',
-            children: [
-              agentNode({
-                agentId: 'sub',
-                parentId: 'a2',
-                status: 'working',
-                waitReason: 'agent_limit',
-              }),
-            ],
-          }),
-        ],
-      },
-      expected: ['a1:working:null:agent_limit', 'a2:working:null:null'],
-    },
-    {
-      name: 'every agent has finished',
-      view: {
-        agents: [
-          agentNode({ agentId: 'a1', status: 'completed' }),
-          agentNode({ agentId: 'a2', status: 'failed' }),
-        ],
-      },
-      expected: [],
-    },
-  ])('$name', ({ view, expected }) => {
-    expect(strip(view)).toEqual(expected);
+  ])('$name', ({ agents, expected }) => {
+    expect(lines(orderAgents(agents))).toEqual(expected);
   });
 });
 

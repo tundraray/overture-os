@@ -8,11 +8,11 @@ import {
   FlaskConical,
   FolderOpen,
   ListTodo,
-  Share2,
   TableOfContents,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
+import { AGENT_ICON } from '@/features/chat/cards/agent-row';
 import { MENTION_KIND_ICON } from '@/features/chat/thread/mention-pill';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
@@ -29,7 +29,7 @@ export const PANEL_TAB_ICON: Record<PanelTabKind, LucideIcon> = {
   run: FlaskConical,
   // The conversation's icon, as in a mention.
   beside: MENTION_KIND_ICON.conversation,
-  agent: Share2,
+  agent: AGENT_ICON,
   document: FileText,
   visualization: ChartColumn,
   mcp_app: AppWindow,

@@ -26,8 +26,8 @@ export type SubagentItem =
   ListedAgent | { kind: 'handoff'; key: string; handoff: AgentHandoffProps };
 
 /**
- * What stands right of an agent's name: its model in the feed's block, its run time and queue note in the Overview
- * (overview-widget.md, «Агенты»).
+ * What stands right of an agent's name: its model in the feed's block, its run time and queue note in the tree
+ * above the composer and in the Overview (overview-widget.md, «Агенты»).
  */
 export type AgentAside =
   | { kind: 'model'; model: string }
@@ -86,7 +86,7 @@ export function SubagentList({
           className="bg-card border-border group/item rounded-lg border"
         >
           {item.kind === 'handoff' ? (
-            <AgentHandoff {...item.handoff} />
+            <AgentHandoff {...item.handoff} onOpen={onOpen} />
           ) : (
             <SubagentRow item={item} onOpen={onOpen} />
           )}
@@ -97,7 +97,7 @@ export function SubagentList({
 }
 
 /**
- * One agent of the list without the item's frame, which the list or the Overview's widget gives it: the status icon, the
+ * One agent of the list without the item's frame, which the list, the tree or the Overview's widget gives it: the status icon, the
  * name — a button that opens the agent's chat — and, on the right, its model, its run time, or a delegation's count.
  */
 export function SubagentRow({
@@ -126,9 +126,7 @@ export function SubagentRow({
             type="button"
             title={item.name}
             onClick={(event) => onOpen(item, event.currentTarget)}
-            // The strip «Conversation agents» scrolls the feed to it (`focusFeedCard`).
-            data-agent-id={aside?.kind === 'model' ? item.agentId : undefined}
-            // The Overview's row says its status, time and note with the name (overview-widget.md, Accessibility).
+            // The tree's and the Overview's row says its status, time and note with the name (overview-widget.md, Accessibility).
             aria-label={
               aside?.kind === 'time'
                 ? [item.name, t(item.status), aside.time, note]

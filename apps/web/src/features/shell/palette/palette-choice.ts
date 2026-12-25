@@ -4,7 +4,6 @@ import { usePathname } from 'next/navigation';
 import type { ConversationMatch } from '@overture-os/contracts';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useFeed } from '@/features/chat/feed/feed-context';
-import { matchHref } from '@/features/search/search-result';
 import { useCopyThreadLink } from '@/components/thread-menu';
 import { useExportThread } from '@/components/export-thread';
 import {
@@ -14,7 +13,7 @@ import {
 import { useRestoreFromArchive } from '@/lib/shell/use-restore-from-archive';
 import type { PanelTab } from '@/lib/shell/panel-store';
 import { anchorFocusTarget, focusShellTarget } from '@/lib/focus';
-import { archivePath } from '@/lib/shell-route';
+import { archivePath, threadPath } from '@/lib/shell-route';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { goTargetPath, type PaletteCommand } from './palette-commands';
@@ -180,7 +179,7 @@ export function usePaletteChoice({
         const { match, position } = option;
         onRun(() => {
           services.paletteSearch.open(match, position);
-          actions.leaveTo(matchHref(match));
+          actions.leaveTo(threadPath(match.threadId));
         });
         return;
       }

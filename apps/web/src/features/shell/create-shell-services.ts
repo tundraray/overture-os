@@ -379,13 +379,19 @@ export function createShellServices({
       return libraryIndex;
     },
     get search() {
-      search ??= createSearchStore({ api: apiClient, feedTargets, logger });
+      search ??= createSearchStore({
+        api: apiClient,
+        feedTargets,
+        panel,
+        logger,
+      });
       return search;
     },
     get archiveSearch() {
       archiveSearch ??= createSearchStore({
         api: apiClient,
         feedTargets,
+        panel,
         logger,
         archived: true,
       });
@@ -395,6 +401,7 @@ export function createShellServices({
       paletteSearch ??= createSearchStore({
         api: apiClient,
         feedTargets,
+        panel,
         logger,
       });
       return paletteSearch;
@@ -403,6 +410,7 @@ export function createShellServices({
       conversationFind ??= createSearchStore({
         api: apiClient,
         feedTargets,
+        panel,
         logger,
       });
       return conversationFind;

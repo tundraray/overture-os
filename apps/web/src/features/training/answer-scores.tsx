@@ -8,7 +8,6 @@ import {
   type Assessment,
 } from '@overture-os/contracts';
 import { DisclosureButton } from '@/components/script-toggle';
-import { ShellLink } from '@/components/shell-link';
 import { StateBadge, type StateBadgeState } from '@/components/state-badge';
 import {
   Table,
@@ -19,10 +18,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useOpenAgent } from '@/features/chat/feed/feed-context';
 import { cn } from '@/lib/utils';
 
 /** The outcome the caller decided for the answer; `null` — the answer still waits for its assessment. */
 export type AnswerOutcome = { state: StateBadgeState; label: string } | null;
+
+/** The agent whose chat is the run, the button's text, and `name` — its accessible name and the opened tab's. */
+export type AnswerRun = { agentId: string; label: string; name: string };
 
 /** One answer: its name, its assessment, the outcome the caller gives and the run to open. */
 export type ScoredAnswer = {
@@ -31,7 +34,7 @@ export type ScoredAnswer = {
   assessment: Assessment | null;
   outcome: AnswerOutcome;
   /** The run the answer came from; `null` — no run to open. */
-  run: { href: string; label: string; accessibleName: string } | null;
+  run: AnswerRun | null;
 };
 
 export type OneAnswerScoresProps = ScoredAnswer & {
@@ -49,7 +52,7 @@ export type PairAnswer = ScoredAnswer & {
 
 /**
  * Answer scores, the one-answer variant (design-system answer-scores): the answer line with its quality, the
- * outcome the caller gives and the run link, then the critical errors, the reason and the folded scores table.
+ * outcome the caller gives and the run button, then the critical errors, the reason and the folded scores table.
  */
 export function OneAnswerScores({
   reason,
@@ -161,7 +164,23 @@ function assessmentReason(
     : t(`notAssessed.${assessment.cause}`, { reason: assessment.reason });
 }
 
-/** The answer line: name, quality, outcome and run link, read by a screen reader as one phrase. */
+/** The run button: opens the run's chat as a tab. */
+function OpenRun({ agentId, label, name }: AnswerRun) {
+  const openAgent = useOpenAgent();
+  if (openAgent === null) return null;
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      onClick={(event) => openAgent({ agentId, name }, event.currentTarget)}
+      className="text-primary rounded-sm text-caption underline-offset-4 hover:underline"
+    >
+      {label}
+    </button>
+  );
+}
+
+/** The answer line: name, quality, outcome and run button, read by a screen reader as one phrase. */
 function AnswerLine({ name, assessment, outcome, run }: ScoredAnswer) {
   const t = useTranslations('library.answerScores');
   const format = useFormatter();
@@ -195,15 +214,7 @@ function AnswerLine({ name, assessment, outcome, run }: ScoredAnswer) {
           <StateBadge state={outcome.state}>{outcome.label}</StateBadge>
         )}
       </span>
-      {run !== null && (
-        <ShellLink
-          href={run.href}
-          aria-label={run.accessibleName}
-          className="text-primary text-caption underline-offset-4 hover:underline"
-        >
-          {run.label}
-        </ShellLink>
-      )}
+      {run !== null && <OpenRun {...run} />}
     </p>
   );
 }

@@ -228,13 +228,13 @@ export type PanelStore = StoreApi<PanelState> & {
   showThread: (threadId: string | null, itemId: string) => void;
   /**
    * Opens `tab` in `threadId`'s panel, remembers `opener` for Esc on the tab row and asks for `focus`, the selected
-   * pill by default. A conversation not on screen gets the tab in its saved value only (KD-2).
+   * pill by default, or by null leaves focus to the caller. A conversation not on screen gets the tab in its saved value only (KD-2).
    */
   open: (
     threadId: string | null,
     tab: PanelTab,
     opener?: HTMLElement | null,
-    focus?: PanelFocus,
+    focus?: PanelFocus | null,
   ) => void;
   /**
    * Puts `tab`, selected, in the saved panel of a conversation not on screen and leaves that panel hidden: below 768 px
@@ -337,7 +337,7 @@ export function createPanelStore({
     threadId: string | null,
     tab: PanelTab,
     opener?: HTMLElement | null,
-    focus: PanelFocus = 'pill',
+    focus: PanelFocus | null = 'pill',
   ): void => {
     const key = tabKey(tab);
     if (opener != null) openers.set(openerKey(threadId, key), opener);

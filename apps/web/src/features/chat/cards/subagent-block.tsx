@@ -10,10 +10,8 @@ import {
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AgentNode } from '@overture-os/contracts';
 import { CircleXIcon } from 'lucide-react';
-import {
-  agentStatusView,
-  type AgentStatusView,
-} from '@/components/agent-status';
+import type { AgentStatusView } from '@/components/agent-status';
+import { shownStatus } from '@/features/chat/cards/agent-row';
 import { DocumentMarkdown } from '@/features/chat/cards/notepad-document';
 import {
   SubagentList,
@@ -34,7 +32,6 @@ import {
 import { agentDescription } from '@/i18n/builtin-name';
 import { formatDuration, formatListTime } from '@/i18n/formats';
 import type { Announcement } from '@/lib/live/announcer-store';
-import { agentPath } from '@/lib/shell-route';
 
 const NO_CHILDREN: readonly AgentNode[] = [];
 
@@ -152,7 +149,6 @@ export function SubagentBlock({
         kind: 'handoff',
         key,
         handoff: {
-          href: agentPath(node.agentId),
           agentId: node.agentId,
           from: name,
           to,
@@ -259,9 +255,7 @@ export function SubagentBlock({
                 : {
                     kind: 'agent',
                     key,
-                    status: subtreeWaits(node)
-                      ? 'awaiting_confirmation'
-                      : agentStatusView(node),
+                    status: shownStatus(node),
                     name,
                     agentId: node.agentId,
                     aside: { kind: 'model', model: node.model },

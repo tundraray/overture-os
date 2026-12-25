@@ -12,7 +12,6 @@ import { DisclosureButton } from '@/components/script-toggle';
 import { StateBadge, type StateBadgeState } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
 import { formatDuration } from '@/i18n/formats';
-import { agentPath } from '@/lib/shell-route';
 import { PairScores, type AnswerOutcome } from './answer-scores';
 import type {
   AttemptLabel,
@@ -408,9 +407,9 @@ function AttemptTasks({
     replay === null
       ? null
       : {
-          href: agentPath(replay.conversationId),
+          agentId: replay.conversationId,
           label: t('replay'),
-          accessibleName: t('replayName', { task, version }),
+          name: t('replayName', { task, version }),
         };
   const side = (replay: Replay, show: (r: NonNullable<Replay>) => string) =>
     replay === null ? '—' : show(replay);

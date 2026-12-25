@@ -94,18 +94,18 @@ export type WaitingStackModel = {
   /** What the stack draws: the open decisions and the answered ones still collapsing. */
   items: readonly StackItem[];
   expanded: string | null;
-  /** The head's id of a card: "To the request" and the strip move the focus there. */
+  /** The head's id of a card: "To the request" moves the focus there. */
   headId: (decisionId: string) => string;
   /** A head's click: opens the card, or folds it when it is the open one. */
   toggle: (decisionId: string) => void;
-  /** Opens the card and moves the focus onto its head: "To the request" and a waiting agent of the strip. */
+  /** Opens the card and moves the focus onto its head: "To the request" and the Overview's «Waiting for you». */
   reveal: (decisionId: string) => void;
   /** Esc in a card: folds it into its head and puts the focus into the composer (question-card.md, Keyboard). */
   fold: (decisionId: string) => void;
 };
 
 /**
- * The state of the waiting stack above the composer (feed-widgets KD-5, Flow 2). `area` holds the strip, the tray and
+ * The state of the waiting stack above the composer (feed-widgets KD-5, Flow 2). `area` holds the agents' tree, the tray and
  * the stack: after an answer taken there the focus goes to the next open head, or into the composer beside it when
  * the stack is empty (message-queue.md, «Фокус в стопке»).
  */

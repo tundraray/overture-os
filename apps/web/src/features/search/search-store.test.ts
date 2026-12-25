@@ -46,6 +46,7 @@ describe('createSearchStore — a search scoped to one conversation', () => {
     const store = createSearchStore({
       api: { searchConversations },
       feedTargets,
+      panel: { open: vi.fn() },
       logger,
     });
 
@@ -78,6 +79,7 @@ describe('createSearchStore — a search scoped to one conversation', () => {
     const store = createSearchStore({
       api: { searchConversations },
       feedTargets: createFeedTargetStore(),
+      panel: { open: vi.fn() },
       logger,
     });
     store.scope('t-1');
