@@ -20,6 +20,7 @@ import type {
 import {
   type AgentTurnCall,
   type AgentTurnModelClient,
+  createMastraTurnClient,
   ProviderStreamError,
 } from './mastra-turn';
 import { createProviderRegistryDouble } from '../testing';
@@ -641,6 +642,102 @@ it('an answer the model declined to give is an error with its own reason', async
     kind: 'model_error',
     reason: 'model_refused',
   });
+});
+
+/** A Messages API event stream that reasons, then ends at the output limit with neither text nor a call. */
+function reasoningToTheLimit(): Response {
+  const events: ({ readonly type: string } & Record<string, unknown>)[] = [
+    {
+      type: 'message_start',
+      message: {
+        id: 'msg_probe',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-turn',
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        usage: { input_tokens: 12, output_tokens: 1 },
+      },
+    },
+    {
+      type: 'content_block_start',
+      index: 0,
+      content_block: { type: 'thinking', thinking: '' },
+    },
+    {
+      type: 'content_block_delta',
+      index: 0,
+      delta: { type: 'thinking_delta', thinking: 'Let me think' },
+    },
+    { type: 'content_block_stop', index: 0 },
+    {
+      type: 'message_delta',
+      delta: { stop_reason: 'max_tokens', stop_sequence: null },
+      usage: { output_tokens: 100 },
+    },
+    { type: 'message_stop' },
+  ];
+  return new Response(
+    events
+      .map(
+        (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
+      )
+      .join(''),
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
+}
+
+// Red if the reason is lost in `model_error`: the user is not told that a lower reasoning level helps. The turn client
+// is real, only the network is replaced: the library itself turns such an end of the stream into an error.
+it('an answer whose whole limit went to reasoning is an error with its own reason and the reported usage', async () => {
+  const fetched = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => reasoningToTheLimit());
+  const ledgerRows: ModelCallRecord[] = [];
+  const logger = loggerDouble();
+  const client = createModelClient({
+    turnClient: createMastraTurnClient(),
+    ledger: {
+      record: async (call) => {
+        ledgerRows.push(call);
+        return { callId: 'model-call-1', costUsd: 0 };
+      },
+    },
+    providers: READY_PROVIDERS,
+    logger,
+    access: ALLOWING_GATE,
+    audit: async () => {},
+  });
+
+  const result = await client
+    .call({
+      ownerId: 'owner-1',
+      rootId: 'root-1',
+      taskId: 'agent-1',
+      agentName: 'chat',
+      model: 'anthropic/claude-turn',
+      instructions: 'You are a chat.',
+      messages: [{ role: 'user', content: 'Hi' }],
+      tools: [],
+      streamsText: false,
+      reasoning: 'off',
+      payerId: 'owner-1',
+      verdict: ALLOWED,
+      signal: new AbortController().signal,
+      logger,
+    })
+    .finally(() => fetched.mockRestore());
+
+  expect(result).toMatchObject({ kind: 'model_error', reason: 'answer_limit' });
+  expect(ledgerRows.map(({ usage }) => usage)).toEqual([
+    {
+      inputTokens: 12,
+      outputTokens: 100,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    },
+  ]);
 });
 
 // The system text goes as the caller built it, so a stored start stays the same word for word. An answer the provider ended at the output

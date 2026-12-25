@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { FileSummary, ReasoningLevel } from '@overture-os/contracts';
 import type { CallUsage } from '@overture-os/runtime';
 import { Agent } from '@mastra/core/agent';
+import { MastraError } from '@mastra/core/error';
 import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
@@ -219,6 +220,16 @@ export class ProviderStreamError extends Error {
     super('the provider ended its stream with an error', { cause });
     this.name = 'ProviderStreamError';
   }
+}
+
+/**
+ * Whether the error stands for an answer that reached its output limit with neither text nor a call: Mastra reports
+ * such an answer as an error of its own, with the finish reason in its details.
+ */
+export function isAnswerLimitError(error: unknown): boolean {
+  return (
+    error instanceof MastraError && error.details?.finishReason === 'length'
+  );
 }
 
 /**

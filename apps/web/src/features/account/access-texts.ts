@@ -51,6 +51,7 @@ export const CHAT_FAILURE_REASONS = [
   'model_error',
   'model_refused',
   'empty_answer',
+  'answer_limit',
   'model_not_allowed',
   'model_not_connected',
   'no_models_allowed',
@@ -93,7 +94,8 @@ export function replyFailureText(
   if (
     reason === 'turn_limit' ||
     reason === 'model_refused' ||
-    reason === 'empty_answer'
+    reason === 'empty_answer' ||
+    reason === 'answer_limit'
   )
     return t(`replyFailure.${reason}`);
   if (model === null) return t('replyFailed');

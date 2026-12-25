@@ -151,6 +151,7 @@
   "replyFailure": {
     "model_refused": "The model declined to answer. Reword your message and send it again: the model will not see the previous one.",
     "empty_answer": "The model returned an empty answer.",
+    "answer_limit": "The model spent the whole answer limit on reasoning and had no room left to answer. Lower the reasoning level or try again.",
     "turn_limit": "The agent used all its turns on this reply and stopped. Continue from where it left off?",
     "model_not_allowed": "You aren't allowed the {model} model. Contact your Overture OS administrator.",
     "model_not_connected": "The {model} model isn't connected. Contact your Overture OS administrator.",
@@ -188,6 +189,7 @@
     "context_overflow": "the history doesn't fit the model's context window even after compaction",
     "model_refused": "the model declined to answer",
     "empty_answer": "the model returned an empty answer",
+    "answer_limit": "the answer limit went to reasoning",
     "compaction_failed": "the history couldn't be compacted",
     "owner_disabled": "user disabled",
     "quota_exhausted": "quota used up",
