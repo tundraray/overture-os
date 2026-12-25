@@ -1,4 +1,4 @@
-import { MEMORY_TOOLS } from '@overture-os/contracts';
+import { MEMORY_TOOLS, SEARCH_MEMORY_TOOL } from '@overture-os/contracts';
 import type {
   ConversationsRepository,
   DocumentsRepository,
@@ -40,15 +40,24 @@ export function firstPhrase(text: string): string {
   return first.slice(0, FIRST_PHRASE_MAX);
 }
 
+/** A memory search: its question and the lines it found never reach the reader, whatever its arguments. */
+function isMemorySearch(call: {
+  readonly tool: string;
+  readonly server: string | null;
+}): boolean {
+  return call.server === null && call.tool === SEARCH_MEMORY_TOOL;
+}
+
 /**
- * A memory call not of the agent's scope — the user's, or a missing or invalid one: its record's description
- * and text never reach the reader (design-training.md KD-2; daily-learning KD-7).
+ * A memory call whose record never reaches the reader: a search, or a call not of the agent's scope — the user's,
+ * or a missing or invalid one.
  */
 function hidesRecord(call: {
   readonly tool: string;
   readonly server: string | null;
   readonly args: unknown;
 }): boolean {
+  if (isMemorySearch(call)) return true;
   const { args } = call;
   return (
     call.server === null &&
@@ -60,6 +69,14 @@ function hidesRecord(call: {
       args.scope === 'agent'
     )
   );
+}
+
+/** What the reader gets in place of a hidden call's arguments: nothing of a search, the user's scope otherwise. */
+function hiddenArgs(call: {
+  readonly tool: string;
+  readonly server: string | null;
+}): Record<string, unknown> {
+  return isMemorySearch(call) ? {} : { scope: 'user' };
 }
 
 /** A call the check refused for a secret or an instruction in it: its arguments never reach the reader. */
@@ -94,7 +111,8 @@ export function answerOf(task: {
 }
 
 /**
- * The tool calls of one run with their outcomes; a memory call of the user's scope without its record, and one
+ * The tool calls of one run with their outcomes; a memory search and a memory call of the user's scope without
+ * what they read, and one
  * refused by the check without the rejected description and text (its refusal text is fixed and echoes neither).
  */
 async function callsOf(history: PastRunDeps['history'], runId: string) {
@@ -121,7 +139,11 @@ async function callsOf(history: PastRunDeps['history'], runId: string) {
           : {}),
         tool,
         server,
-        args: hidden ? { scope: 'user' } : rejected ? { scope: 'agent' } : args,
+        args: hidden
+          ? hiddenArgs({ tool, server })
+          : rejected
+            ? { scope: 'agent' }
+            : args,
         outcome,
         refusalReason,
         text: hidden ? null : text,

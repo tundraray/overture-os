@@ -286,16 +286,23 @@ export type AdminRadioFieldProps<Value extends string> = {
   value: Value;
   options: readonly AdminRadioOption<Value>[];
   onChange: (value: Value) => void;
+  /** settings-form warning under the radios: the consequence of the choice; it does not block saving. */
+  warning?: ReactNode;
 };
 
-/** A one-of-several field of a form (settings-form, shadcn `radio-group`): legend, radios, a hint per choice. */
+/**
+ * A one-of-several field of a form (settings-form, shadcn `radio-group`): legend, radios, a hint per choice, a
+ * warning of the group.
+ */
 export function AdminRadioField<Value extends string>({
   label,
   value,
   options,
   onChange,
+  warning,
 }: AdminRadioFieldProps<Value>) {
   const id = useId();
+  const warningId = `${id}-warning`;
   const hintId = (option: AdminRadioOption<Value>): string =>
     `${id}-${option.value}`;
   return (
@@ -309,6 +316,7 @@ export function AdminRadioField<Value extends string>({
       </FieldLegend>
       <RadioGroup
         aria-labelledby={id}
+        aria-describedby={warning === undefined ? undefined : warningId}
         value={value}
         onValueChange={(next) => {
           const chosen = options.find((option) => option.value === next);
@@ -339,6 +347,11 @@ export function AdminRadioField<Value extends string>({
           </div>
         ))}
       </RadioGroup>
+      {warning !== undefined && (
+        <div id={warningId}>
+          <FormWarning>{warning}</FormWarning>
+        </div>
+      )}
     </FieldSet>
   );
 }

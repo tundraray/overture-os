@@ -6,6 +6,7 @@ import { AdminSelfLearningSettingsController } from './admin-self-learning-setti
 import { MemoryController, MyMemoryController } from './memory.controller';
 import { MemoryService } from './memory.service';
 import { NightlyReviewService } from './nightly-review.service';
+import { SelfLearningSettingsService } from './self-learning-settings.service';
 
 /**
  * The memory routes (self-learning design-memory.md KD-5, KD-6; memory-hygiene KD-7): the access rule comes from
@@ -19,6 +20,6 @@ import { NightlyReviewService } from './nightly-review.service';
     MyMemoryController,
     AdminSelfLearningSettingsController,
   ],
-  providers: [MemoryService, NightlyReviewService],
+  providers: [MemoryService, NightlyReviewService, SelfLearningSettingsService],
 })
 export class MemoryApiModule {}

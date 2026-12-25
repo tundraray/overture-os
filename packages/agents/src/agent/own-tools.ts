@@ -23,6 +23,10 @@ import { createConnectServerTool } from '../tools/connect-server';
 import { createFileTools } from '../tools/files/file-tools';
 import { proposeStepsTool } from '../tools/propose-steps';
 import { MemoryRecords } from '../tools/memory/memory-records';
+import {
+  createSearchMemoryTool,
+  MemorySearch,
+} from '../tools/memory/memory-search';
 import { createMemoryTools } from '../tools/memory/memory-tools';
 import { NotepadDocuments } from '../tools/notepad/notepad-documents';
 import { createNotepadTools } from '../tools/notepad/notepad-tools';
@@ -67,6 +71,7 @@ export class OwnTools {
     @Inject(ToolResultsRepository) toolResultRows: ToolResultsRepository,
     @Inject(SettingsRepository) settingsRows: SettingsRepository,
     @Inject(MemoryRecords) memoryRecords: MemoryRecords,
+    @Inject(MemorySearch) memorySearch: MemorySearch,
     @Inject(DocumentsRepository) documentRows: DocumentsRepository,
     @Inject(NotepadDocuments) documents: NotepadDocuments,
     @Inject(RunCodeTool) runCode: RunCodeTool,
@@ -94,6 +99,7 @@ export class OwnTools {
       proposeStepsTool,
       // Declared by a deep agent with self-learning on and each of its subagents (design-memory.md KD-4).
       ...createMemoryTools({ records: memoryRecords, maskSecrets }),
+      createSearchMemoryTool({ search: memorySearch }),
       // Declared by every deep agent and its subagents (design-notepad.md KD-3) and by the chat (document-coediting KD-6).
       ...createNotepadTools({
         documentRows,

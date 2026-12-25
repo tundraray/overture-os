@@ -51,6 +51,7 @@ import {
   SUMMARY_HEADING,
 } from './model/provider-messages';
 import { foldCalls } from './session/call-state';
+import type { VectorStore } from './tools/memory/vector-store';
 import { LOAD_TOOLS_TOOL } from './tools/load-tools';
 import type { McpRegistry } from './mcp/mcp-registry';
 import { McpError } from './mcp/mcp-errors';
@@ -674,6 +675,59 @@ export function createScriptedEmbeddings(): ScriptedEmbeddings {
     },
   };
   return scripted;
+}
+
+/** The vector store double: the store's operations and the vectors it holds, by record id. */
+export interface VectorStoreDouble extends VectorStore {
+  readonly rows: ReadonlyMap<
+    string,
+    {
+      readonly version: number;
+      readonly model: string;
+      readonly embedding: readonly number[];
+    }
+  >;
+}
+
+/**
+ * A vector store kept in the process, in place of the Postgres table or an outside store: one vector per
+ * record, closeness by the sum of the products of the coordinates.
+ */
+export function createVectorStoreDouble(): VectorStoreDouble {
+  const rows = new Map<
+    string,
+    { version: number; model: string; embedding: readonly number[] }
+  >();
+  const onModel = (model: string, memoryIds: readonly string[]) =>
+    memoryIds.flatMap((memoryId) => {
+      const row = rows.get(memoryId);
+      return row?.model === model ? [{ memoryId, ...row }] : [];
+    });
+  const closeness = (stored: readonly number[], asked: readonly number[]) =>
+    stored.reduce((sum, value, index) => sum + value * (asked[index] ?? 0), 0);
+  return {
+    rows,
+    async stored({ model }, memoryIds) {
+      return onModel(model, memoryIds).map(({ memoryId, version }) => ({
+        memoryId,
+        version,
+      }));
+    },
+    async upsert({ model }, vectors) {
+      for (const { memoryId, version, embedding } of vectors)
+        rows.set(memoryId, { version, model, embedding });
+    },
+    async nearest({ model }, { memoryIds, vector, limit }) {
+      return onModel(model, memoryIds)
+        .sort(
+          (left, right) =>
+            closeness(right.embedding, vector) -
+            closeness(left.embedding, vector),
+        )
+        .slice(0, limit)
+        .map(({ memoryId }) => ({ memoryId }));
+    },
+  };
 }
 
 /** The text of a user message: its content, or its text parts joined — what the scripted doubles match on. */

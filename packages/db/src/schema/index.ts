@@ -76,6 +76,8 @@ export * from './app-consents';
 // ---------------------------------------------------------------------------------------------
 export * from './memories';
 export * from './memory-versions';
+// The vectors of memory records for memory search, when the vector store is Postgres.
+export * from './memory-vectors';
 
 // ---------------------------------------------------------------------------------------------
 // Notepad documents (self-learning/design-notepad.md, KD-1): a document belongs to a conversation of the tree and

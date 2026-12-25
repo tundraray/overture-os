@@ -31,7 +31,7 @@ import {
   CAPTION,
   type AdminFormApi,
 } from '@/components/admin-form';
-import { SecretField } from '@/components/secret-field';
+import { SecretField, typedKey } from '@/components/secret-field';
 
 type ProviderValues = {
   kind: ModelProviderKind;
@@ -61,13 +61,6 @@ function valuesOf(provider: ModelProviderView | null): ProviderValues {
     apiKey: undefined,
   };
 }
-
-/**
- * KD-4: the only place that decides whether a body carries the key — only a typed, non-empty value. An empty
- * replacement means «the key did not change»; the web never asks to remove the key (no null key).
- */
-const typedKey = (apiKey: string | undefined): { apiKey?: string } =>
-  apiKey === undefined || apiKey === '' ? {} : { apiKey };
 
 function createBodyOf({
   kind,

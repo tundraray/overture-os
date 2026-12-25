@@ -48,6 +48,8 @@ import { CallRecords } from './session/call-records';
 import { History } from './session/history';
 import { ConversationFiles } from './files/conversation-files';
 import { MemoryRecords } from './tools/memory/memory-records';
+import { MemorySearch } from './tools/memory/memory-search';
+import { QdrantVectors } from './tools/memory/qdrant-vectors';
 import { NotepadDocuments } from './tools/notepad/notepad-documents';
 import { Sessions } from './session/sessions';
 import { RuntimeTools } from './tools/agents/runtime-tools';
@@ -174,6 +176,9 @@ export class AgentsModule {
         ConnectRequests,
         ServerSchedules,
         ToolRunner,
+        // The vector store in Qdrant, the only code that calls it; a test replaces it whole (outbound-call.md).
+        MemorySearch,
+        QdrantVectors,
         TrainingBudget,
         RunCodeTool,
         // Scripts that outlived their call: the live runs and the task that adopts them.

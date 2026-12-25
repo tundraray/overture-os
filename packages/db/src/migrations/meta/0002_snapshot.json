@@ -1,6 +1,6 @@
 {
-  "id": "1526a0d8-3cc5-4df8-bb2d-8831c38d5467",
-  "prevId": "62ed72d3-409e-46a5-a3b8-b68b8392b4e4",
+  "id": "a75be785-68c6-4d6a-8b7c-3a68e719fe13",
+  "prevId": "94d2b482-9cf6-4d9d-b547-0c50c70e4b09",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3852,6 +3852,90 @@
       },
       "isRLSEnabled": false
     },
+    "app.memory_vectors": {
+      "name": "memory_vectors",
+      "schema": "app",
+      "columns": {
+        "memory_id": {
+          "name": "memory_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "embedding": {
+          "name": "embedding",
+          "type": "real[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "memory_vectors_model_idx": {
+          "name": "memory_vectors_model_idx",
+          "columns": [
+            {
+              "expression": "model",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "memory_vectors_model_models_id_fk": {
+          "name": "memory_vectors_model_models_id_fk",
+          "tableFrom": "memory_vectors",
+          "columnsFrom": [
+            "model"
+          ],
+          "tableTo": "models",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "memory_vectors_version_fk": {
+          "name": "memory_vectors_version_fk",
+          "tableFrom": "memory_vectors",
+          "columnsFrom": [
+            "memory_id",
+            "version"
+          ],
+          "tableTo": "memory_versions",
+          "schemaTo": "app",
+          "columnsTo": [
+            "memory_id",
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "app.documents": {
       "name": "documents",
       "schema": "app",
@@ -5799,7 +5883,7 @@
       "checkConstraints": {
         "settings_key_check": {
           "name": "settings_key_check",
-          "value": "\"app\".\"settings\".\"key\" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys', 'nightly_review_state')"
+          "value": "\"app\".\"settings\".\"key\" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys', 'nightly_review_state', 'vector_store_settings')"
         }
       },
       "isRLSEnabled": false

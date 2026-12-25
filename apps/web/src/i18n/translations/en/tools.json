@@ -95,6 +95,10 @@
     "title": "Forget",
     "args": { "scope": "Scope", "description": "Description" }
   },
+  "search_memory": {
+    "title": "Search memory",
+    "args": { "query": "Question" }
+  },
   "list_records": { "title": "Library list", "args": {} },
   "read_record": { "title": "Read record", "args": { "recordId": "Record" } },
   "create_record": {

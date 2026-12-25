@@ -830,6 +830,7 @@ export function selfLearningSettings(): SelfLearningSettings {
     qualityDrop: 0.25,
     lastReviewStartedAt: null,
     updatedAt: null,
+    vectorStore: { store: 'postgres', qdrant: null },
   });
 }
 

@@ -44,7 +44,6 @@ export {
 export type { EmbeddingClient } from './model/embeddings/embedding-client';
 export {
   AgentsEmbeddings,
-  type EmbeddingModelChoice,
   type EmbedRequest,
   type EmbedResult,
 } from './model/embeddings/embeddings';

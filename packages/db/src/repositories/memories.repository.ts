@@ -43,6 +43,16 @@ export interface ListedMemoryRow {
   readonly lastText: string;
 }
 
+/** A live record a memory search reads: its owner, description, current version and that version's text. */
+export interface SearchableMemoryRow {
+  readonly id: string;
+  readonly agentId: string | null;
+  readonly userId: string | null;
+  readonly description: string;
+  readonly version: number;
+  readonly text: string;
+}
+
 /** A version of the history, with its author's name and email (both null for the agent's versions). */
 export interface MemoryHistoryRow {
   readonly version: number;
@@ -67,6 +77,27 @@ const currentVersionOf = and(
 
 const live = ne(memoryVersions.kind, MemoryVersionKindSchema.enum.deleted);
 
+/**
+ * Whose records a run sees: the agent's and the user's, the agent's only without a user, the user's only
+ * without the agent (a nightly review).
+ */
+export type VisibleMemories =
+  | { agentId: string; userId: string | null }
+  | { agentId: null; userId: string };
+
+/** The one visibility rule of a run's memory: the live records of the agent and of the user it sees. */
+function visibleTo(visible: VisibleMemories) {
+  return and(
+    or(
+      visible.agentId === null
+        ? undefined
+        : eq(memories.agentId, visible.agentId),
+      visible.userId === null ? undefined : eq(memories.userId, visible.userId),
+    ),
+    live,
+  );
+}
+
 const newestFirst = [desc(memoryVersions.changedAt), memories.id];
 
 const CURRENT_COLUMNS = {
@@ -85,15 +116,9 @@ const CURRENT_COLUMNS = {
 export class MemoriesRepository {
   constructor(private readonly db: Db) {}
 
-  /**
-   * Descriptions of the live records visible to a run — the agent's and the user's, the agent's only without
-   * a user, the user's only without the agent (a nightly review, daily-learning KD-5) — most recently
-   * changed first, stable order.
-   */
+  /** Descriptions of the live records visible to a run, most recently changed first, stable order. */
   index(
-    visible:
-      | { agentId: string; userId: string | null }
-      | { agentId: null; userId: string },
+    visible: VisibleMemories,
     limit: number,
   ): Promise<Pick<MemoryRow, 'agentId' | 'userId' | 'description'>[]> {
     return this.db.client
@@ -104,21 +129,26 @@ export class MemoriesRepository {
       })
       .from(memories)
       .innerJoin(memoryVersions, currentVersionOf)
-      .where(
-        and(
-          or(
-            visible.agentId === null
-              ? undefined
-              : eq(memories.agentId, visible.agentId),
-            visible.userId === null
-              ? undefined
-              : eq(memories.userId, visible.userId),
-          ),
-          live,
-        ),
-      )
+      .where(visibleTo(visible))
       .orderBy(...newestFirst)
       .limit(limit);
+  }
+
+  /** Every live record visible to a run, with its current version and that version's text. */
+  searchable(visible: VisibleMemories): Promise<SearchableMemoryRow[]> {
+    return this.db.client
+      .select({
+        id: memories.id,
+        agentId: memories.agentId,
+        userId: memories.userId,
+        description: memories.description,
+        version: memoryVersions.version,
+        // A live version always has text.
+        text: sql<string>`${memoryVersions.text}`,
+      })
+      .from(memories)
+      .innerJoin(memoryVersions, currentVersionOf)
+      .where(visibleTo(visible));
   }
 
   /** The owner's record of this description with its current version. */

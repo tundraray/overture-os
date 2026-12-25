@@ -8,7 +8,10 @@ import {
   INSTRUCTIONS_MAX_LENGTH,
   UpdateLibrarySettingsBodySchema,
 } from './agents/library';
-import { UpdateSelfLearningSettingsBodySchema } from './agents/memory';
+import {
+  SelfLearningSettingsValueSchema,
+  VectorStoreSettingsSchema,
+} from './agents/memory';
 
 /**
  * Settings of large tool results (tool-result-reading plan, R-5): the key `tool_result_settings` of `settings`.
@@ -82,6 +85,7 @@ export const SettingsKeySchema = z.enum([
   'file_settings',
   'web_push_keys',
   'nightly_review_state',
+  'vector_store_settings',
 ]);
 export type SettingsKey = z.infer<typeof SettingsKeySchema>;
 
@@ -191,13 +195,14 @@ export const SETTINGS_VALUE_SCHEMAS = {
   library_settings: UpdateLibrarySettingsBodySchema,
   tool_result_settings: UpdateToolResultSettingsBodySchema,
   model_defaults: UpdateModelDefaultsBodySchema,
-  self_learning_settings: UpdateSelfLearningSettingsBodySchema,
+  self_learning_settings: SelfLearningSettingsValueSchema,
   organisation_instructions: UpdateOrganisationInstructionsBodySchema,
   appearance_settings: UpdateAppearanceSettingsBodySchema,
   running_agents_settings: UpdateRunningAgentsSettingsBodySchema,
   file_settings: UpdateFileSettingsBodySchema,
   web_push_keys: WebPushKeysSchema,
   nightly_review_state: NightlyReviewStateSchema,
+  vector_store_settings: VectorStoreSettingsSchema,
 } satisfies Record<SettingsKey, z.ZodType>;
 
 /** The value of a key as its schema gives it. */

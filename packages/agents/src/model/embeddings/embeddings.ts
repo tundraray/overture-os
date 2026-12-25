@@ -30,8 +30,11 @@ import {
   EmbeddingTimeoutError,
 } from './embedding-client';
 
-/** At most this many texts go in one provider request; a longer list goes in batches, one after another (DC-9). */
-const EMBEDDING_BATCH_SIZE = 100;
+/**
+ * At most this many texts go in one provider request; a longer list goes in batches, one after another. A
+ * caller that must keep what each batch answered sends no more than this per call.
+ */
+export const EMBEDDING_BATCH_SIZE = 100;
 
 export interface EmbedRequest {
   /** Their order is the order of the vectors; an empty list is answered without a provider request. */
@@ -66,20 +69,6 @@ export interface EmbedUnavailable {
 }
 
 export type EmbedResult = EmbedVectors | EmbedUnavailable;
-
-/** The default embedding model now, or why none may be called: none chosen, or the chosen one is disabled. */
-export type EmbeddingModelChoice =
-  | {
-      readonly kind: 'model';
-      readonly model: string;
-      readonly dimensions: number;
-    }
-  | {
-      readonly kind: 'unavailable';
-      readonly reason: 'model_not_configured' | 'model_disabled';
-      readonly model: null;
-      readonly message: string;
-    };
 
 /** One `embed` past the gate and the provider's readiness. */
 interface EmbedCall {
@@ -232,29 +221,6 @@ export class AgentsEmbeddings {
       });
     }
     return result;
-  }
-
-  /** Which embedding model is chosen now, without a provider request or a ledger row. */
-  async model(): Promise<EmbeddingModelChoice> {
-    const verdict = await this.access.embedding(null);
-    if (verdict.kind === 'allowed') {
-      return {
-        kind: 'model',
-        model: verdict.model,
-        dimensions: verdict.dimensions,
-      };
-    }
-    // A platform call has no owner, so only the model can be the reason.
-    const reason =
-      verdict.reason === 'model_disabled'
-        ? verdict.reason
-        : 'model_not_configured';
-    return {
-      kind: 'unavailable',
-      reason,
-      model: null,
-      message: modelUnavailableMessage(reason),
-    };
   }
 
   /** Anything that is no provider rejection (a malformed answer, a kind without embeddings) is `provider_error`. */
