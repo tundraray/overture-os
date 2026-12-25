@@ -103,6 +103,8 @@ type SeatExtras = {
   choice?: ModelChoice;
   /** The tiles the send took from the seat (conversation-files KD-1): uploaded or still uploading. */
   files?: readonly ComposerFile[];
+  /** The message creates its conversation, which a failure removes. */
+  createsConversation?: boolean;
 };
 
 /**
@@ -120,12 +122,18 @@ async function sendToFeed(
   feed: FeedStore,
   text: string,
   seat?: ComposerSeat,
-  { choice, files = [] }: SeatExtras = {},
+  { choice, files = [], createsConversation = false }: SeatExtras = {},
 ): Promise<void> {
   const { tools, pills } =
     seat === undefined ? { tools: [], pills: [] } : takeSeat(seat);
   try {
-    await feed.send(text, { tools, choice, files, pills });
+    await feed.send(text, {
+      tools,
+      choice,
+      files,
+      pills,
+      createsConversation,
+    });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
     if (seat !== undefined) putBack(seat, { tools, pills, error });
@@ -411,16 +419,16 @@ export function useThreadFeedRuntime(
         createdFeed,
         text,
         { composerSeed, target: created },
-        { choice, files },
+        { choice, files, createsConversation: true },
       );
-      const { sendFailure: failure, optimistic } = createdFeed.getState();
+      const { sendFailure: failure } = createdFeed.getState();
       if (failure === null) {
         composerSeed.choose(NEW_THREAD_TARGET, null);
         return;
       }
       // A message sent after the first still waits in this conversation: the conversation stays for it, and its
       // composer returns the first message's failure.
-      if (optimistic.some((entry) => entry.waiting)) return;
+      if (!failure.conversationRemoved) return;
       // The first message did not go — refused, or a file failed to upload — so the conversation is empty: it is
       // removed, and its failure (text, tiles and notice), chips, pills and plan mode go back to the new conversation's
       // composer. A copy of the failure: the composer returns each failure object once; a tile returned twice stands once.

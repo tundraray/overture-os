@@ -32,7 +32,7 @@ const holdsText = (field: string, text: string): boolean =>
  * A field with a target takes the failure only once it is that target's own (`savedTarget`), after its saved draft:
  * put in earlier, the text would keep the draft out.
  * `newThreadFailure` — the failure of a new conversation's first message: that conversation was removed,
- * so the composer without a feed shows it.
+ * so the composer without a feed shows it, and the field of the conversation being removed does not.
  */
 export const useSendFailure = (
   newThreadFailure: SendFailure | null,
@@ -44,7 +44,8 @@ export const useSendFailure = (
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const failure = useFeedSelector(
-    (state) => state.sendFailure,
+    ({ sendFailure }) =>
+      sendFailure?.conversationRemoved === true ? null : sendFailure,
     newThreadFailure,
   );
 

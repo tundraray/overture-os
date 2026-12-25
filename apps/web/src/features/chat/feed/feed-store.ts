@@ -61,7 +61,14 @@ type MessageContent = {
 };
 
 /** A composer's message that did not go, with everything it carried. */
-type FailedMessage = SendFailure & MessageContent;
+type FailedMessage = SendFailure &
+  MessageContent & {
+    /**
+     * The conversation was created for this message and is removed with it: the new chat's field returns the message,
+     * this conversation's does not.
+     */
+    conversationRemoved: boolean;
+  };
 
 /** Whether two messages carry the same text, tools, files and mentions. */
 function sameContent(a: MessageContent, b: MessageContent): boolean {
@@ -147,6 +154,8 @@ type SendOptions = {
    * field — and the optimistic entry shows them until the re-read (Flow 1).
    */
   pills?: readonly Pill[];
+  /** The message creates its conversation: a failure removes it, unless a message sent after still waits in it. */
+  createsConversation?: boolean;
 };
 
 export type FeedStore = StoreApi<FeedState> & {
@@ -660,6 +669,7 @@ export function createFeedStore({
     /** The message's waiting tray entry, which its accepted entry replaces. */
     waitingId: string | null;
     pills: readonly Pill[];
+    createsConversation: boolean;
   };
 
   /**
@@ -670,7 +680,16 @@ export function createFeedStore({
    */
   async function post(
     text: string,
-    { sendKey, call, tools, files, quiet, waitingId, pills }: Delivery,
+    {
+      sendKey,
+      call,
+      tools,
+      files,
+      quiet,
+      waitingId,
+      pills,
+      createsConversation,
+    }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
     const place = isBusy(get().view) ? 'tray' : 'feed';
@@ -680,7 +699,16 @@ export function createFeedStore({
     } catch (error) {
       dropOptimistic(waitingId);
       if (!quiet)
-        fail({ text, files, sendKey, cause: error, where, tools, pills });
+        fail({
+          text,
+          files,
+          sendKey,
+          cause: error,
+          where,
+          tools,
+          pills,
+          createsConversation,
+        });
       throw error;
     }
     addOptimistic(
@@ -703,10 +731,12 @@ export function createFeedStore({
   function fail({
     tools,
     where,
+    createsConversation,
     ...failure
   }: Pick<SendFailure, 'sendKey' | 'cause'> &
     MessageContent & {
       where: 'first_message' | 'message';
+      createsConversation: boolean;
       uploadFailed?: boolean;
     }): void {
     // A trainer's refusal names the agent being trained (trainer-continue MC-3), kept after its deletion.
@@ -716,6 +746,9 @@ export function createFeedStore({
       sendFailure: {
         uploadFailed: false,
         ...failure,
+        conversationRemoved:
+          createsConversation &&
+          !get().optimistic.some((entry) => entry.waiting),
         tools,
         context: {
           // A message for the trainer is refused as its start (create-and-test MC-3).
@@ -745,10 +778,12 @@ export function createFeedStore({
       tools,
       tiles,
       pills,
+      createsConversation,
     }: {
       tools: readonly MessageTool[];
       tiles: readonly ComposerFile[];
       pills: readonly Pill[];
+      createsConversation: boolean;
     },
   ): Promise<void> {
     const failed = get().sendFailure;
@@ -795,6 +830,7 @@ export function createFeedStore({
           where: firstMessage() ? 'first_message' : 'message',
           tools,
           pills,
+          createsConversation,
           uploadFailed: true,
         });
         throw error;
@@ -807,6 +843,7 @@ export function createFeedStore({
         quiet: false,
         waitingId,
         pills,
+        createsConversation,
       });
     })();
     // A message that failed early still holds the ones after it until the ones before it are done (Invariant 2).
@@ -907,11 +944,13 @@ export function createFeedStore({
           quiet: true,
           waitingId: null,
           pills: [],
+          createsConversation: false,
         }).then(() => reads.request());
       return inOrder(text, call, {
         tools,
         tiles: options.files ?? [],
         pills: options.pills ?? [],
+        createsConversation: options.createsConversation ?? false,
       });
     },
     chooseModel: async (choice: ModelChoice) => {
