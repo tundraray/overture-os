@@ -13,7 +13,7 @@ const JUDGE_DOCUMENT_MAX_CHARS = 40_000;
 
 const USER_AUTHOR = 'user';
 
-const JUDGE_REPORT_RULE = `${REPORT_PLATFORM_RULE} Never count this document against a run.`;
+const JUDGE_REPORT_RULE = `${REPORT_PLATFORM_RULE} Never count the presence or the absence of this document against a run.`;
 
 /** What the judge of one test sees: the user's description, the test, the run's answer and its tool calls. */
 export interface TestAnswer {

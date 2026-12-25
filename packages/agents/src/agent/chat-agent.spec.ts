@@ -118,6 +118,7 @@ describe('the end of a turn of the chat', () => {
         continues: false,
         turnEnded,
         goesOnFromCut,
+        remindedOfReport: false,
       });
 
       expect(ending.kind).toBe(kind);

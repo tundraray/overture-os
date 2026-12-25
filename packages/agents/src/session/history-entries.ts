@@ -288,6 +288,8 @@ export const HistoryContentSchemas = {
     trainingRound: TrainingRoundSchema.nullable().optional(),
     /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
     goesOn: z.literal(true).optional(),
+    /** The notice asks a deep agent for its report document; absent for other notices. Not shown to the web. */
+    asksReport: z.literal(true).optional(),
   }),
   /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8); a runtime failure and the others — `model: null`. */
   event: z.object({
