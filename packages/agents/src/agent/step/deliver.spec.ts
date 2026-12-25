@@ -79,7 +79,13 @@ describe('the child reports of a step', () => {
       }),
     },
   } as unknown as Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>;
-  const ctx = { taskId: 'parent', ownerId: 'owner', messages };
+  const ctx = {
+    taskId: 'parent',
+    ownerId: 'owner',
+    type: 'agent',
+    input: {},
+    messages,
+  };
 
   it.each<[string, ReadonlySet<string>, unknown[]]>([
     [
@@ -179,7 +185,13 @@ describe('the end of a background script is one notice', () => {
 
     const entries = await entriesOf(
       deps,
-      { taskId: 'parent', ownerId: 'owner', messages },
+      {
+        taskId: 'parent',
+        ownerId: 'owner',
+        type: 'agent',
+        input: {},
+        messages,
+      },
       new Set(),
     );
 
@@ -229,55 +241,89 @@ describe('what keeps the turn of an agent from ending', () => {
   });
 });
 
+const sent = {
+  messageId: 'm1',
+  seq: 1,
+  kind: 'user_message',
+  payload: {
+    text: 'leave production alone',
+    tools: [],
+    files: [],
+    mentions: [],
+  },
+  revive: true,
+  createdAt: new Date('2026-12-21T10:00:00.000Z'),
+};
+
+const report = {
+  messageId: 'm2',
+  kind: 'child_finished',
+  payload: {
+    taskId: '00000000-0000-4000-8000-000000000004',
+    status: 'stopped',
+    durationMs: 5,
+  },
+} as StepMessage;
+const userEntry = {
+  kind: 'user_message',
+  content: {
+    text: 'leave production alone',
+    tools: [],
+    schedule: null,
+    sentAt: '2026-12-21T10:00:00.000Z',
+    files: [],
+    mentions: [],
+  },
+};
+
+// Catches: a training's model reading the reports of the round's runs, a message of the user lost with them, and a
+// test run left without the results of its tests.
+describe('the reports of the runs under a trainer', () => {
+  const deps = {
+    sessions: {
+      getMany: async (ids: readonly string[]) =>
+        new Map(ids.map((id) => [id, { description: 'run' }])),
+    },
+    messageRows: { toolCallCount: async () => 0 },
+  } as unknown as Parameters<typeof entriesOf>[0];
+
+  it.each([
+    [
+      "a training's conversation takes the message of the user only",
+      {},
+      [userEntry],
+    ],
+    [
+      "a test run's conversation takes both",
+      { testRun: true },
+      [expect.objectContaining({ kind: 'child_report' }), userEntry],
+    ],
+  ])('%s', async (_name, input, expected) => {
+    const entries = await entriesOf(deps, {
+      taskId: 'trainer',
+      ownerId: 'owner',
+      type: 'trainer',
+      input,
+      messages: [report, sent],
+    });
+
+    expect(entries).toEqual(expected);
+  });
+});
+
 // A failed or lost step wrote none of its messages: the end of the task keeps them, or the user's text is lost. A
 // failure the runtime wrote has no event of a step: without one the turn does not end and the next one inherits its
 // repeat count.
 describe('what the end of an agent writes into its history', () => {
-  const sent = {
-    messageId: 'm1',
-    seq: 1,
-    kind: 'user_message',
-    payload: {
-      text: 'leave production alone',
-      tools: [],
-      files: [],
-      mentions: [],
-    },
-    revive: true,
-    createdAt: new Date('2026-12-21T10:00:00.000Z'),
-  };
-
-  const report = {
-    messageId: 'm2',
-    kind: 'child_finished',
-    payload: {
-      taskId: '00000000-0000-4000-8000-000000000004',
-      status: 'stopped',
-      durationMs: 5,
-    },
-  } as StepMessage;
-  const userEntry = {
-    kind: 'user_message',
-    content: {
-      text: 'leave production alone',
-      tools: [],
-      schedule: null,
-      sentAt: '2026-12-21T10:00:00.000Z',
-      files: [],
-      mentions: [],
-    },
-  };
   const failed = (reason: string) => ({
     kind: 'event',
     content: { event: 'failed', reason, model: null },
   });
-  const childReport = expect.objectContaining({ kind: 'child_report' });
 
   it.each<{
     name: string;
     delivered: StepMessage[];
     reason?: string;
-    task?: { type: string; input: unknown };
     expected: unknown[];
   }>([
     {
@@ -299,19 +345,7 @@ describe('what the end of an agent writes into its history', () => {
       expected: [],
     },
     { name: 'an end without a failure', delivered: [], expected: [] },
-    {
-      name: "a training's conversation takes no report of its runs",
-      delivered: [report, sent],
-      task: { type: 'trainer', input: {} },
-      expected: [userEntry],
-    },
-    {
-      name: "a test run's conversation takes the reports",
-      delivered: [report],
-      task: { type: 'trainer', input: { testRun: true } },
-      expected: [childReport],
-    },
-  ])('$name', async ({ delivered, reason, task, expected }) => {
+  ])('$name', async ({ delivered, reason, expected }) => {
     const written: NewHistoryEntry[] = [];
     const agent = {
       sessions: {
@@ -319,7 +353,7 @@ describe('what the end of an agent writes into its history', () => {
           new Map(ids.map((id) => [id, { description: 'run' }])),
       },
       messageRows: { toolCallCount: async () => 0 },
-      tasks: { get: async () => task ?? { type: 'chat', input: {} } },
+      tasks: { get: async () => ({ type: 'chat', input: {} }) },
       history: {
         append: async (_taskId: string, entries: NewHistoryEntry[]) => {
           written.push(...entries);

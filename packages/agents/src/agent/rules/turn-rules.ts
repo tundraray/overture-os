@@ -17,19 +17,22 @@ type ClosedCall = CallState & {
 export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>
   entry?.kind === 'notice' && entry.content.goesOn === true;
 
+/** The last entry that says something in the conversation: not an event, a platform message or a compaction. */
+export function lastWord(
+  entries: readonly HistoryEntry[],
+): HistoryEntry | undefined {
+  return entries.findLast(
+    ({ kind }) =>
+      kind !== 'event' && kind !== 'platform_message' && kind !== 'compaction',
+  );
+}
+
 /**
  * The model answers the chat's request to go on from a cut-off answer: since it, only events, platform messages and a
  * compaction were written. Without a word to add the cut-off answer was whole.
  */
 export function goesOnFromCut(entries: readonly HistoryEntry[]): boolean {
-  return asksToGoOn(
-    entries.findLast(
-      ({ kind }) =>
-        kind !== 'event' &&
-        kind !== 'platform_message' &&
-        kind !== 'compaction',
-    ),
-  );
+  return asksToGoOn(lastWord(entries));
 }
 
 /** A deep agent was asked for its report document since its last start or continuation. */

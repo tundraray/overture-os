@@ -1,0 +1,150 @@
+import { createLogger } from '@overture-os/common';
+import type { StepContext, StepMessage, Task } from '@overture-os/runtime';
+
+import type { SessionHistory } from '../agent/agent-state';
+import type { StepRequest } from '../agent/step/step-request';
+import type { HistoryEntry } from '../session/history-entries';
+import type { Session } from '../session/sessions';
+import { POOL_TASKS } from './pool';
+import { Trainer } from './trainer';
+
+const AT = new Date('2026-12-21T10:00:00.000Z');
+const REPLAYS = ['replay-1', 'replay-2'];
+
+const question: HistoryEntry = {
+  seq: 2,
+  kind: 'user_message',
+  createdAt: AT,
+  content: {
+    text: 'How is it going?',
+    tools: [],
+    schedule: null,
+    sentAt: null,
+    files: [],
+    mentions: [],
+  },
+};
+const answer: HistoryEntry = {
+  seq: 3,
+  kind: 'model_answer',
+  createdAt: AT,
+  content: {
+    text: 'The replays are running.',
+    toolCalls: [],
+    generationId: 'g1',
+    firstTokenAt: null,
+  },
+};
+
+/** A training the user wrote to during its replays, in the step that a replay's end wakes. */
+async function stepOn(input: {
+  readonly entries: HistoryEntry[];
+  readonly running: readonly string[];
+  readonly step: 'modelStep' | 'compactionStep';
+}) {
+  const modelCalled = new Error('the model is called');
+  const trainer = Object.assign(new Trainer(), {
+    startedInput: { prompt: 'Train', testRun: false },
+    stepCompaction: { manual: false },
+    trainingRows: {
+      find: async () => ({
+        id: 'training',
+        round: 1,
+        roundStartedAt: new Date(AT.getTime() - 1_000),
+        roundEnds: [null],
+        attempts: [],
+        baseReplays: REPLAYS.map((replayId) => ({ replayId, excluded: null })),
+      }),
+    },
+    sessionTaskRows: { list: async () => POOL_TASKS },
+    history: { lastMessage: async () => question },
+    tasks: {
+      listTree: async () =>
+        REPLAYS.map((taskId) => ({
+          taskId,
+          type: 'agent',
+          parentId: 'training',
+          status: input.running.includes(taskId) ? 'running' : 'completed',
+        })) as Task[],
+    },
+    inbox: { listPending: async () => [] },
+  }) as unknown as Trainer;
+  // Both stages read the run's definition before their model call, and nothing before it.
+  Object.defineProperty(trainer, 'definition', {
+    get: () => {
+      throw modelCalled;
+    },
+  });
+  const ctx = {
+    taskId: 'training',
+    rootId: 'training',
+    parentId: null,
+    ownerId: 'owner',
+    type: 'trainer',
+    input: {},
+    stepNo: 4,
+    messages: [
+      {
+        messageId: 'm1',
+        kind: 'child_finished',
+        payload: { taskId: 'replay-1' },
+      } as StepMessage,
+    ],
+    logger: createLogger({ sinks: [], minLevel: 'error' }),
+  } as unknown as StepContext;
+  const view: SessionHistory = { entries: input.entries, lastSeq: 3 };
+  try {
+    const result = await trainer[input.step](ctx, {} as Session, view, {
+      delivered: [],
+      state: {},
+    } as unknown as StepRequest);
+    return result.outcome === 'complete'
+      ? { outcome: result.outcome, result: result.result }
+      : { outcome: result.outcome };
+  } catch (error) {
+    if (error !== modelCalled) throw error;
+    return 'model called';
+  }
+}
+
+// Catches: a paid model call on a history that ends with the model's own answer, whose empty reply fails the training;
+// a training that ends while its replays run; and a question of the user left without an answer.
+describe('a replay ends after the user wrote to the training', () => {
+  const completed = {
+    outcome: 'complete',
+    result: { report: 'The replays are running.', document: null },
+  };
+
+  it.each([
+    {
+      row: 'others run: the trainer waits',
+      entries: [question, answer],
+      running: ['replay-2'],
+      step: 'modelStep' as const,
+      expected: { outcome: 'wait' },
+    },
+    {
+      row: 'it was the last: the training ends with the last answer',
+      entries: [question, answer],
+      running: [],
+      step: 'modelStep' as const,
+      expected: completed,
+    },
+    {
+      row: 'the history is long: no summary is asked for',
+      entries: [question, answer],
+      running: [],
+      step: 'compactionStep' as const,
+      expected: completed,
+    },
+    {
+      row: 'the question is not answered yet: the model answers',
+      entries: [question],
+      running: ['replay-2'],
+      step: 'modelStep' as const,
+      expected: 'model called',
+    },
+  ])('$row', async ({ entries, running, step, expected }) => {
+    expect(await stepOn({ entries, running, step })).toEqual(expected);
+  });
+});

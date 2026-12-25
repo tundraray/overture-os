@@ -30,7 +30,7 @@ import {
   ScriptTaskInputSchema,
 } from '../../session/task-tree';
 import { envelope } from '../../model/provider-messages';
-import { withoutRunReports } from '../../training/training-tree';
+import { takesChildReports } from '../../training/training-tree';
 import type { BaseAgent } from '../base-agent';
 import { agentOwner } from '../agent-state';
 import { failedEvent } from './step-common';
@@ -198,16 +198,17 @@ function scriptNotice(
  * nor does the `child_finished` of a child whose `task` call this step closes
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
  * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
- * not a report. A subagent's `child_waiting` is a `notice` naming it and what
+ * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what
  * it waits for (turn-context KD-6). A question and a script have no session, so only a
  * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these seven.
  */
 export async function entriesOf(
   agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
-  ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'messages'>,
+  ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'type' | 'input' | 'messages'>,
   closedChildren: ReadonlySet<string> = new Set(),
 ): Promise<NewHistoryEntry[]> {
   const { messages } = ctx;
+  const reports = takesChildReports(ctx);
   const notices = new Map<string, ChildFinishedPayload>();
   for (const message of messages) {
     if (message.kind === CHILD_FINISHED_KIND) {
@@ -270,6 +271,7 @@ export async function entriesOf(
           continue;
         }
       }
+      if (!reports) continue;
       // An agent child has its session from its creation (KD-8); a question and a script, which have none, were
       // taken above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
@@ -310,14 +312,16 @@ export async function writeDelivered(
   const { taskId, ownerId, delivered } = end;
   const failure = RuntimeFailureReasonSchema.safeParse(end.failure?.reason);
   if (delivered.length === 0 && !failure.success) return;
+  const { type, input } = await agent.tasks.get(taskId, agentOwner(end));
   const entries = await entriesOf(agent, {
     taskId,
     ownerId,
+    type,
+    input,
     messages: delivered,
   });
-  const task = await agent.tasks.get(taskId, agentOwner(end));
   await agent.history.append(taskId, [
-    ...withoutRunReports(task, entries),
+    ...entries,
     ...(failure.success ? [failedEvent(failure.data, null)] : []),
   ]);
 }

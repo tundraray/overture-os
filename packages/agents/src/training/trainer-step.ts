@@ -82,7 +82,6 @@ import {
   type RoundSpend,
 } from './round-move';
 import { reAsksOf, selfLearningSettings } from './training-reads';
-import { withoutRunReports } from './training-tree';
 
 const PAST_DELETED = 'The past task was deleted.';
 
@@ -212,7 +211,7 @@ export async function runTrainerStep(
     ...plan.log,
   });
   const commit = async (effects: StepEffects) => {
-    await trainer.history.append(ctx.taskId, withoutRunReports(ctx, delivered));
+    await trainer.history.append(ctx.taskId, delivered);
     const baseReplays = [...plan.baseReplays];
     const attempts = [...plan.attempts];
     const openAt = attempts.findIndex(
