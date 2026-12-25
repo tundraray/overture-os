@@ -7,6 +7,7 @@ import {
   type Hypothesis,
   type RoundEnd,
   SessionTaskStatusSchema,
+  trainerRunDescription,
   type VersionedAttempt,
 } from '@overture-os/contracts';
 import type {
@@ -649,7 +650,11 @@ async function attemptStep(
       launches.push({
         run: resolution.run,
         prompt,
-        description: `Judge of pair ${index + 1} of attempt ${open.number}`,
+        description: trainerRunDescription({
+          kind: 'pairJudge',
+          pair: index + 1,
+          attempt: open.number,
+        }),
         answerFields: one ? ONE_ANSWER_FIELDS : TWO_ANSWER_FIELDS,
         callId: `judge:${training.round}:${open.number}:${index + 1}`,
         place: 'judge',

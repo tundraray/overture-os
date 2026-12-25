@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ArrowDownIcon,
   ChevronDownIcon,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { Tray, TrayEntry } from '@/features/chat/feed/to-feed';
+import { agentDescription } from '@/i18n/builtin-name';
 import { prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
@@ -76,6 +77,7 @@ export type QueueTrayProps = {
 export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
   const { entries, blocked } = tray;
   const t = useTranslations('agents.queue');
+  const locale = useLocale();
   const [unfolded, setUnfolded] = useState(false);
   useAnnounceNewEntries(entries);
   // Entries present at first render (a reload, a re-read) do not animate; only later ones open.
@@ -137,7 +139,12 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
                     {t(`source.${entry.source}`)}
                   </span>
                   <span className="text-foreground line-clamp-2 min-w-0 flex-1 text-ui break-words">
-                    {entryText(entry, t('files', { count: entry.files }))}
+                    {entry.source === 'report'
+                      ? agentDescription(
+                          { description: entry.text, origin: null },
+                          locale,
+                        )
+                      : entryText(entry, t('files', { count: entry.files }))}
                   </span>
                 </div>
               </li>

@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useSecondsSince } from '@/hooks/use-seconds-since';
-import { builtinName } from '@/i18n/builtin-name';
+import { agentDescription } from '@/i18n/builtin-name';
 import { formatRunMinutes } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
@@ -152,7 +152,7 @@ function AgentButton({
 }: { agent: StripAgent } & Pick<AgentsStripProps, 'onOpenDecision'>) {
   const t = useTranslations('chat.agentsStrip');
   const tAgents = useTranslations('agents');
-  const name = builtinName(agent, useLocale());
+  const name = agentDescription(agent, useLocale());
   const status = agentStatusView(agent);
   return (
     <Button

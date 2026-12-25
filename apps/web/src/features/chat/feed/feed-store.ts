@@ -18,11 +18,12 @@ import {
   type SendMessageResponse,
   type ToolPair,
   toToolChoice,
+  trainerRunOf,
 } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
-import type { AnnouncerStore } from '@/lib/live/announcer-store';
+import type { AnnouncerStore, MessageValue } from '@/lib/live/announcer-store';
 import type { logger as appLogger } from '@/lib/logger';
 import type {
   HistoryStatus,
@@ -97,6 +98,14 @@ function keepMarks(
     starredSeqs: previous.starredSeqs.filter((seq) => seq <= throughSeq),
     unavailableMentions: previous.unavailableMentions,
   };
+}
+
+/** A run's description for an announcement: a trainer's run as its catalogue phrase, any other as it is stored. */
+function runNameValue(description: string): string | MessageValue {
+  const trainerRun = trainerRunOf(description);
+  if (trainerRun === null) return description;
+  const { kind, ...values } = trainerRun;
+  return { message: `common.trainerRuns.${kind}`, values };
 }
 
 /** The key of the source a feed's view shows; null before the first read. */
@@ -354,7 +363,7 @@ export function createFeedStore({
     for (const entry of added) {
       if (entry.kind === 'child_report') {
         announcer.getState().announce('announce.reportArrived', {
-          description: entry.content.description,
+          description: runNameValue(entry.content.description),
         });
       }
     }

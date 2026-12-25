@@ -2,7 +2,9 @@ import {
   BUILTIN_ROLE_KEY,
   EVERYONE_ROLE_KEY,
   seededBuiltinKey,
+  trainerRunOf,
 } from '@overture-os/contracts';
+import { createTranslator } from 'next-intl';
 import type { Messages } from './catalog';
 import { hasMessage } from './has-message';
 import type { Locale } from './pick-locale';
@@ -12,6 +14,21 @@ import ruCommon from './translations/ru/common.json';
 const BUILTIN_NAMES: Record<Locale, Messages['common']['builtinNames']> = {
   en: enCommon.builtinNames,
   ru: ruCommon.builtinNames,
+};
+
+const runNamesIn = (
+  locale: Locale,
+  trainerRuns: Messages['common']['trainerRuns'],
+) =>
+  createTranslator({
+    locale,
+    messages: { trainerRuns },
+    namespace: 'trainerRuns',
+  });
+
+const TRAINER_RUN_NAMES = {
+  en: runNamesIn('en', enCommon.trainerRuns),
+  ru: runNamesIn('ru', ruCommon.trainerRuns),
 };
 
 /**
@@ -44,7 +61,10 @@ export function builtinName(
   return seededNameIn(named, locale);
 }
 
-/** An agent's description in the page's language: a run described by its built-in record's seeded name reads by it. */
+/**
+ * An agent's description in the page's language: a judge's or a test's run of the trainer, or a run described by its
+ * built-in record's seeded name; any other description as it is stored.
+ */
 export function agentDescription(
   agent: {
     description: string;
@@ -52,6 +72,11 @@ export function agentDescription(
   },
   locale: Locale,
 ): string {
+  const trainerRun = trainerRunOf(agent.description);
+  if (trainerRun !== null) {
+    const { kind, ...numbers } = trainerRun;
+    return TRAINER_RUN_NAMES[locale](kind, numbers);
+  }
   return seededNameIn(
     { builtinKey: agent.origin?.builtinKey ?? null, name: agent.description },
     locale,

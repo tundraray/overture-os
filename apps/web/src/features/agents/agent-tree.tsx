@@ -72,7 +72,9 @@ function rowDescription(node: AnyAgentNode, locale: Locale): string {
     { builtinKey: node.origin?.builtinKey ?? null, name: node.name },
     locale,
   );
-  return node.description === '' ? name : `${name} · ${node.description}`;
+  return node.description === ''
+    ? name
+    : `${name} · ${agentDescription(node, locale)}`;
 }
 
 function collectIds(
