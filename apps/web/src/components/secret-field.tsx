@@ -30,6 +30,13 @@ export type SecretFieldProps = {
   hint?: string;
 };
 
+/**
+ * The only place that decides whether a body carries the key: only a typed, non-empty value. An empty replacement
+ * means the key did not change; a form never asks to remove the key.
+ */
+export const typedKey = (apiKey: string | undefined): { apiKey?: string } =>
+  apiKey === undefined || apiKey === '' ? {} : { apiKey };
+
 type FocusTarget = 'input' | 'replace';
 
 /**

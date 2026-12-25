@@ -4,6 +4,7 @@ import { AppRecordsRepository } from './app-records.repository';
 import { ModelsRepository } from './models.repository';
 import { CodeCallsRepository } from './code-calls.repository';
 import { MemoriesRepository } from './memories.repository';
+import { MemoryVectorsRepository } from './memory-vectors.repository';
 import { DocumentsRepository } from './documents.repository';
 import { FilesRepository } from './files.repository';
 import { McpAccountsRepository } from './mcp-accounts.repository';
@@ -39,6 +40,7 @@ export * from './app-records.repository';
 export * from './models.repository';
 export * from './code-calls.repository';
 export * from './memories.repository';
+export * from './memory-vectors.repository';
 export * from './documents.repository';
 export * from './files.repository';
 export * from './mcp-accounts.repository';
@@ -76,6 +78,7 @@ export const REPOSITORIES = [
   ModelsRepository,
   CodeCallsRepository,
   MemoriesRepository,
+  MemoryVectorsRepository,
   DocumentsRepository,
   FilesRepository,
   McpAccountsRepository,

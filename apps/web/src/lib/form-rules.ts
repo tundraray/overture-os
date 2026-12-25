@@ -40,6 +40,7 @@ import {
   PRICE_FIELDS,
   type PriceField,
   type UpdateToolResultSettingsBody,
+  type VectorStoreKind,
 } from '@overture-os/contracts';
 import type { Formatter } from '@/i18n/formats';
 import type { ErrorsTranslator, Messages } from '@/i18n/catalog';
@@ -157,6 +158,18 @@ function isSecureUrl(text: string): boolean {
   const url = parseUrl(text);
   return url !== null && isHttpsOrLocalhost(url);
 }
+
+/** A full `http` or `https` address: the rule of an outside system's API address. */
+function isHttpUrl(text: string): boolean {
+  const protocol = parseUrl(text)?.protocol;
+  return protocol === 'http:' || protocol === 'https:';
+}
+
+/** An outside system's key as typed: empty — not sent, otherwise within the contract's length. */
+const isApiKeyLength = (apiKey: string): boolean =>
+  apiKey === '' ||
+  (apiKey.length >= MODEL_PROVIDER_API_KEY_MIN_LENGTH &&
+    apiKey.length <= MODEL_PROVIDER_API_KEY_MAX_LENGTH);
 
 const isPasswordLength = (password: string): boolean =>
   lengthOf(password) >= PASSWORD_MIN_LENGTH &&
@@ -333,6 +346,11 @@ export type SelfLearningSettingsValues = {
   trainingPastTasks: string;
   qualityThreshold: string;
   qualityDrop: string;
+  vectorStore: VectorStoreKind;
+  /** Read only while Qdrant is chosen. */
+  qdrantUrl: string;
+  /** `SecretField`: `undefined` — nothing typed, `''` — a replacement started and still empty. */
+  qdrantApiKey: string | undefined;
 };
 
 const isWholeIn = (value: number | null, min: number, max: number): boolean =>
@@ -348,7 +366,8 @@ const isQualityScore = (text: string): boolean => {
 /**
  * The memory index size and the training's attempts and past tasks — whole numbers, the spend cap — a sum, the
  * quality threshold and drop — numbers on the judge's scale; all within the contract's bounds. Fewer past tasks
- * than an attempt's check needs get their own message.
+ * than an attempt's check needs get their own message. Qdrant needs a full address, and a typed key has the length
+ * of a provider's key; Postgres checks neither.
  */
 export function selfLearningSettingsRules({
   memoryIndexTokens,
@@ -357,6 +376,9 @@ export function selfLearningSettingsRules({
   trainingPastTasks,
   qualityThreshold,
   qualityDrop,
+  vectorStore,
+  qdrantUrl,
+  qdrantApiKey = '',
 }: SelfLearningSettingsValues): FieldErrors<keyof SelfLearningSettingsValues> {
   const errors: FieldErrors<keyof SelfLearningSettingsValues> = {};
   const tokens = parseDecimal(memoryIndexTokens);
@@ -386,6 +408,12 @@ export function selfLearningSettingsRules({
   if (!isQualityScore(qualityThreshold))
     errors.qualityThreshold = 'qualityScore';
   if (!isQualityScore(qualityDrop)) errors.qualityDrop = 'qualityScore';
+  if (vectorStore === 'qdrant') {
+    if (isBlank(qdrantUrl)) errors.qdrantUrl = 'qdrantUrlRequired';
+    else if (!isHttpUrl(qdrantUrl)) errors.qdrantUrl = 'qdrantUrl';
+    if (!isApiKeyLength(qdrantApiKey))
+      errors.qdrantApiKey = 'modelProviderApiKey';
+  }
   return errors;
 }
 
@@ -571,18 +599,9 @@ export function modelProviderRules({
   if (isBlank(name)) errors.name = 'nameRequired';
   else if (!ModelProviderNameSchema.safeParse(name).success)
     errors.name = 'modelProviderNameRule';
-  if (!isBlank(baseUrl)) {
-    const protocol = parseUrl(baseUrl)?.protocol;
-    if (protocol !== 'http:' && protocol !== 'https:')
-      errors.baseUrl = 'modelProviderUrl';
-  }
-  if (
-    apiKey !== '' &&
-    (apiKey.length < MODEL_PROVIDER_API_KEY_MIN_LENGTH ||
-      apiKey.length > MODEL_PROVIDER_API_KEY_MAX_LENGTH)
-  ) {
-    errors.apiKey = 'modelProviderApiKey';
-  }
+  if (!isBlank(baseUrl) && !isHttpUrl(baseUrl))
+    errors.baseUrl = 'modelProviderUrl';
+  if (!isApiKeyLength(apiKey)) errors.apiKey = 'modelProviderApiKey';
   return errors;
 }
 

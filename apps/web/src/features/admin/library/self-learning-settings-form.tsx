@@ -1,11 +1,16 @@
 'use client';
 
 import { settingsHeading } from '@/lib/focus';
-import { useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useResource } from '@/hooks/use-resource';
-import type { SelfLearningSettings } from '@overture-os/contracts';
+import {
+  VectorStoreKindSchema,
+  type SelfLearningSettings,
+  type VectorStoreBody,
+  type VectorStoreView,
+} from '@overture-os/contracts';
 import { adminApi } from '@/features/admin/admin-api';
 import {
   parseDecimal,
@@ -14,11 +19,14 @@ import {
 } from '@/lib/form-rules';
 import {
   AdminForm,
+  AdminRadioField,
   AdminTextField,
   CAPTION,
   FormError,
   describeRefusal,
+  type AdminFormApi,
 } from '@/components/admin-form';
+import { SecretField, typedKey } from '@/components/secret-field';
 import { DataTable, resourceTableState } from '@/components/data-table';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -34,7 +42,7 @@ const NUMBER_FIELDS = [
   { name: 'qualityThreshold', inputMode: 'decimal' },
   { name: 'qualityDrop', inputMode: 'decimal' },
 ] as const satisfies readonly {
-  name: Exclude<keyof SelfLearningSettingsValues, 'nightlyReview'>;
+  name: keyof SelfLearningSettingsValues;
   inputMode: 'numeric' | 'decimal';
 }[];
 
@@ -50,7 +58,34 @@ const valuesOf = (
   trainingPastTasks: String(settings.trainingPastTasks),
   qualityThreshold: String(settings.qualityThreshold),
   qualityDrop: String(settings.qualityDrop),
+  vectorStore: settings.vectorStore.store,
+  qdrantUrl: settings.vectorStore.qdrant?.url ?? '',
+  qdrantApiKey: undefined,
 });
+
+/** Postgres carries only the choice; Qdrant carries its address, and the key only when one was typed. */
+function vectorStoreBodyOf({
+  vectorStore,
+  qdrantUrl,
+  qdrantApiKey,
+}: SelfLearningSettingsValues): VectorStoreBody {
+  if (vectorStore === 'postgres') return { store: vectorStore };
+  return {
+    store: vectorStore,
+    qdrant: { url: qdrantUrl.trim(), ...typedKey(qdrantApiKey) },
+  };
+}
+
+/** Whether the form holds another store or another Qdrant address than the saved one: its vectors start anew. */
+function vectorStoreMoved(
+  { vectorStore, qdrantUrl }: SelfLearningSettingsValues,
+  saved: VectorStoreView,
+): boolean {
+  return (
+    vectorStore !== saved.store ||
+    (vectorStore === 'qdrant' && qdrantUrl.trim() !== (saved.qdrant?.url ?? ''))
+  );
+}
 
 /** Called after `selfLearningSettingsRules` passed, so every text reads as a number. */
 async function save(values: SelfLearningSettingsValues): Promise<void> {
@@ -68,6 +103,7 @@ async function save(values: SelfLearningSettingsValues): Promise<void> {
     trainingPastTasks: numberOf('trainingPastTasks'),
     qualityThreshold: numberOf('qualityThreshold'),
     qualityDrop: numberOf('qualityDrop'),
+    vectorStore: vectorStoreBodyOf(values),
   });
 }
 
@@ -122,8 +158,70 @@ function NightlyReviewRun({ lastStartedAt }: { lastStartedAt: string | null }) {
 }
 
 /**
- * AS-01 under the system settings: the size of the memory index in every step of a run, the spend cap, attempts,
- * past tasks and quality bounds of a training, and the nightly run review (daily-learning FR-01), saved by one send.
+ * Where the vectors of memory records are kept: Postgres or Qdrant, and for Qdrant its address and its key. The
+ * saved key never comes back, only whether it is set and its last four characters.
+ */
+function VectorStoreFields({
+  form,
+  saved,
+}: {
+  form: AdminFormApi<SelfLearningSettingsValues>;
+  saved: VectorStoreView;
+}) {
+  const t = useTranslations('admin.library.selfLearning');
+  const { values } = form;
+  return (
+    <>
+      <AdminRadioField
+        label={t('vectorStore')}
+        value={values.vectorStore}
+        options={[
+          {
+            value: VectorStoreKindSchema.enum.postgres,
+            label: t('vectorStorePostgres'),
+            hint: t('vectorStorePostgresHint'),
+          },
+          {
+            value: VectorStoreKindSchema.enum.qdrant,
+            label: t('vectorStoreQdrant'),
+            hint: t('vectorStoreQdrantHint'),
+          },
+        ]}
+        onChange={(store) => form.set('vectorStore', store)}
+        warning={
+          vectorStoreMoved(values, saved) ? t('vectorStoreChanged') : undefined
+        }
+      />
+      {values.vectorStore === 'qdrant' && (
+        <>
+          <AdminTextField
+            {...form.field('qdrantUrl')}
+            label={t('qdrantUrl')}
+            hint={t('qdrantUrlHint')}
+            mono
+            inputMode="url"
+            value={values.qdrantUrl}
+            onChange={(value) => form.set('qdrantUrl', value)}
+          />
+          <SecretField
+            {...form.field('qdrantApiKey')}
+            label={t('qdrantApiKey')}
+            hint={t('qdrantApiKeyHint')}
+            isSet={saved.qdrant?.apiKeySet ?? false}
+            lastFour={saved.qdrant?.apiKeyLast4}
+            value={values.qdrantApiKey}
+            onChange={(value) => form.set('qdrantApiKey', value)}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+/**
+ * The self-learning group under the system settings: the size of the memory index in every step of a run, the
+ * vector store, the spend cap, attempts, past tasks and quality bounds of a training, and the nightly run review,
+ * saved by one send.
  */
 export function SelfLearningSettingsForm() {
   const t = useTranslations('admin.library.selfLearning');
@@ -161,10 +259,14 @@ export function SelfLearningSettingsForm() {
             const read = valuesOf(data);
             return (
               NUMBER_FIELDS.some(({ name }) => values[name] !== read[name]) ||
-              values.nightlyReview !== read.nightlyReview
+              values.nightlyReview !== read.nightlyReview ||
+              vectorStoreMoved(values, data.vectorStore) ||
+              (values.vectorStore === 'qdrant' &&
+                typedKey(values.qdrantApiKey).apiKey !== undefined)
             );
           }}
           onSubmit={save}
+          secretFields={['qdrantApiKey']}
           submitLabel={t('save')}
           savedText={t('saved')}
           onSaved={settings.reload}
@@ -173,16 +275,20 @@ export function SelfLearningSettingsForm() {
           {(form) => (
             <>
               {NUMBER_FIELDS.map(({ name, inputMode }) => (
-                <AdminTextField
-                  key={name}
-                  {...form.field(name)}
-                  label={t(name)}
-                  hint={t(`${name}Hint`)}
-                  inputMode={inputMode}
-                  inputClassName="w-24"
-                  value={form.values[name]}
-                  onChange={(value) => form.set(name, value)}
-                />
+                <Fragment key={name}>
+                  <AdminTextField
+                    {...form.field(name)}
+                    label={t(name)}
+                    hint={t(`${name}Hint`)}
+                    inputMode={inputMode}
+                    inputClassName="w-24"
+                    value={form.values[name]}
+                    onChange={(value) => form.set(name, value)}
+                  />
+                  {name === 'memoryIndexTokens' && (
+                    <VectorStoreFields form={form} saved={data.vectorStore} />
+                  )}
+                </Fragment>
               ))}
               <div className="flex flex-col gap-0.5">
                 <Label className="flex w-fit items-center gap-2 text-ui font-medium text-foreground touch:min-h-10">

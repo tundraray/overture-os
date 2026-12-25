@@ -311,6 +311,8 @@
       "modelProviderNameRule": "Имя — до {providerNameMax} знаков: строчные латинские буквы, цифры и дефис, не с дефиса, например local-2",
       "modelProviderUrl": "Введите полный адрес, например https://api.example.com/v1",
       "modelProviderApiKey": "Ключ — от {apiKeyMin} до {apiKeyMax} символов",
+      "qdrantUrlRequired": "Введите адрес Qdrant",
+      "qdrantUrl": "Введите полный адрес, например http://qdrant.corp:6333",
       "modelProviderRequired": "Выберите провайдера",
       "modelNameAtProviderRequired": "Введите имя модели",
       "dimensionsRule": "Размерность — целое число больше нуля",

@@ -63,11 +63,13 @@ export function providerRefusalReason(
   return readiness === 'ready' ? null : `provider_${readiness}`;
 }
 
-const BaseUrlSchema = z
+/** The address of an outside system an administrator sets: a full `http` or `https` URL. */
+export const BaseUrlSchema = z
   .url({ protocol: /^https?$/ })
   .max(MODEL_PROVIDER_BASE_URL_MAX_LENGTH);
 
-const ApiKeySchema = z
+/** The key of an outside system an administrator sets; never returned once saved. */
+export const ApiKeySchema = z
   .string()
   .min(MODEL_PROVIDER_API_KEY_MIN_LENGTH)
   .max(MODEL_PROVIDER_API_KEY_MAX_LENGTH);

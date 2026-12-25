@@ -1,7 +1,8 @@
 import type { McpServerRow } from '@overture-os/db';
 import { z } from 'zod';
 
-import type { AgentTool } from './tool';
+import { createSearchMemoryTool } from './memory/memory-search';
+import type { AgentTool, ToolDeclaration } from './tool';
 import {
   connectableServers,
   loggedArgsOf,
@@ -29,24 +30,35 @@ describe('the logged arguments of a tool that hides its text', () => {
     loggedArgs: ({ text }) => ({ textChars: text.length }),
     execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
   };
+  const search = createSearchMemoryTool({
+    search: { search: async () => '' },
+  });
+  const declaration: ToolDeclaration = {
+    tools: ['note', search.name],
+    servers: [],
+    root: true,
+    startable: [],
+    listDelegation: false,
+    scripts: [],
+  };
   const listed = [
-    sessionToolOf(tool, 'own', {
-      tools: ['note'],
-      servers: [],
-      root: true,
-      startable: [],
-      listDelegation: false,
-      scripts: [],
-    }),
+    sessionToolOf(tool, 'own', declaration),
+    sessionToolOf(search, 'own', declaration),
   ];
 
-  it.each<[string, unknown, unknown]>([
-    ['that fit', { text: 'secret' }, { textChars: 6 }],
-    ['without a required one', {}, { keys: [] }],
-    ['of a wrong shape', { body: 'secret' }, { keys: ['body'] }],
-    ['that are not an object', null, null],
-  ])('arguments %s', (_, args, expected) => {
-    expect(loggedArgsOf(listed, { name: 'note', args })).toEqual(expected);
+  it.each<[string, string, unknown, unknown]>([
+    ['that fit', 'note', { text: 'secret' }, { textChars: 6 }],
+    ['without a required one', 'note', {}, { keys: [] }],
+    ['of a wrong shape', 'note', { body: 'secret' }, { keys: ['body'] }],
+    ['that are not an object', 'note', null, null],
+    [
+      'of a memory search: the length of the question only',
+      search.name,
+      { query: 'where Anya lives' },
+      { queryLength: 16 },
+    ],
+  ])('arguments %s', (_, name, args, expected) => {
+    expect(loggedArgsOf(listed, { name, args })).toEqual(expected);
   });
 });
 

@@ -98,6 +98,10 @@
     "title": "Забыть",
     "args": { "scope": "Область", "description": "Описание" }
   },
+  "search_memory": {
+    "title": "Найти в памяти",
+    "args": { "query": "Вопрос" }
+  },
   "list_records": { "title": "Список библиотеки", "args": {} },
   "read_record": { "title": "Чтение записи", "args": { "recordId": "Запись" } },
   "create_record": {

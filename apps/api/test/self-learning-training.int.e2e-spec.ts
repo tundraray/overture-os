@@ -888,6 +888,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
             trainingPastTasks: settings.trainingPastTasks,
             qualityThreshold: settings.qualityThreshold,
             qualityDrop: settings.qualityDrop,
+            vectorStore: { store: 'postgres' },
           }),
           200,
           SelfLearningSettingsSchema,

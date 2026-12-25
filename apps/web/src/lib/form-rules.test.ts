@@ -142,6 +142,9 @@ const selfLearningWith = (
     trainingPastTasks: '5',
     qualityThreshold: '3',
     qualityDrop: '0.25',
+    vectorStore: 'postgres',
+    qdrantUrl: '',
+    qdrantApiKey: undefined,
     ...change,
   });
 const ATTEMPTS = 'Enter a whole number from 1 to 5';
@@ -420,6 +423,40 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
     [
       'self-learning settings with drop «0,25»',
       () => selfLearningWith({ qualityDrop: '0,25' }),
+      {},
+    ],
+    // The vector store: Qdrant needs a full address, Postgres reads neither the address nor the key
+    [
+      'Qdrant without an address',
+      () => selfLearningWith({ vectorStore: 'qdrant', qdrantUrl: ' ' }),
+      { qdrantUrl: 'Enter the Qdrant address' },
+    ],
+    [
+      'Qdrant address «qdrant.corp:6333» and a key of 7 characters',
+      () =>
+        selfLearningWith({
+          vectorStore: 'qdrant',
+          qdrantUrl: 'qdrant.corp:6333',
+          qdrantApiKey: 'k'.repeat(7),
+        }),
+      {
+        qdrantUrl: 'Enter a full address, for example http://qdrant.corp:6333',
+        qdrantApiKey: API_KEY,
+      },
+    ],
+    [
+      'Qdrant with a full address and an empty key replacement',
+      () =>
+        selfLearningWith({
+          vectorStore: 'qdrant',
+          qdrantUrl: 'http://qdrant.corp:6333',
+          qdrantApiKey: '',
+        }),
+      {},
+    ],
+    [
+      'Postgres with a broken Qdrant address left in the form',
+      () => selfLearningWith({ qdrantUrl: 'qdrant', qdrantApiKey: 'k' }),
       {},
     ],
     // MC-26, MC-27

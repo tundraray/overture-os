@@ -2,9 +2,18 @@ import { z } from 'zod';
 import { ASSESSED_TASKS_MIN } from './training';
 
 import { INT4_MAX } from '../access/access';
+import { ApiKeySchema, BaseUrlSchema } from '../access/model-providers';
 
-/** Model tools of a run with memory (self-learning design-memory.md KD-2). */
-export const MEMORY_TOOLS = ['remember', 'read_memory', 'forget'] as const;
+/** The memory tool that finds records by the meaning of a question. */
+export const SEARCH_MEMORY_TOOL = 'search_memory';
+
+/** Model tools of a run with memory. Three places read the first three by position: a new name goes last. */
+export const MEMORY_TOOLS = [
+  'remember',
+  'read_memory',
+  'forget',
+  SEARCH_MEMORY_TOOL,
+] as const;
 
 /** The nightly review's tool that reads one run of its list (daily-learning design-core.md, KD-7). */
 export const READ_RUN_TOOL = 'read_run';
@@ -123,10 +132,66 @@ const selfLearningSettingsFields = {
   qualityDrop: z.number().min(QUALITY_SCORE_MIN).max(QUALITY_SCORE_MAX),
 };
 
-/** Body of PUT /api/admin/self-learning/settings: the key `self_learning_settings` of `settings`. */
-export const UpdateSelfLearningSettingsBodySchema = z.strictObject(
+/** The value of the key `self_learning_settings` of `settings`. */
+export const SelfLearningSettingsValueSchema = z.strictObject(
   selfLearningSettingsFields,
 );
+
+/** Where the vectors of memory records are kept: one store per installation. */
+export const VectorStoreKindSchema = z.enum(['postgres', 'qdrant']);
+export type VectorStoreKind = z.infer<typeof VectorStoreKindSchema>;
+
+/**
+ * The value of the key `vector_store_settings` of `settings`. `qdrant` is `null` until Qdrant is set for the first
+ * time and stays after a return to Postgres; `apiKey` is a secret that only the code calling Qdrant reads.
+ */
+export const VectorStoreSettingsSchema = z
+  .strictObject({
+    store: VectorStoreKindSchema,
+    qdrant: z
+      .strictObject({ url: BaseUrlSchema, apiKey: ApiKeySchema.nullable() })
+      .nullable(),
+  })
+  .refine((value) => value.store !== 'qdrant' || value.qdrant !== null, {
+    path: ['qdrant'],
+    message: 'qdrant is required when store is qdrant',
+  });
+export type VectorStoreSettings = z.infer<typeof VectorStoreSettingsSchema>;
+
+/**
+ * The vector store in the body of PUT /api/admin/self-learning/settings. Postgres carries only the choice, the saved
+ * Qdrant address and key stay. Qdrant carries the address; no `apiKey` keeps the saved key, `null` removes it.
+ */
+export const VectorStoreBodySchema = z.discriminatedUnion('store', [
+  z.strictObject({ store: z.literal(VectorStoreKindSchema.enum.postgres) }),
+  z.strictObject({
+    store: z.literal(VectorStoreKindSchema.enum.qdrant),
+    qdrant: z.strictObject({
+      url: BaseUrlSchema,
+      apiKey: ApiKeySchema.nullable().optional(),
+    }),
+  }),
+]);
+export type VectorStoreBody = z.infer<typeof VectorStoreBodySchema>;
+
+/** The vector store as the admin sees it: no key value, only whether it is set and its last four characters. */
+export const VectorStoreViewSchema = z.object({
+  store: VectorStoreKindSchema,
+  qdrant: z
+    .object({
+      url: BaseUrlSchema,
+      apiKeySet: z.boolean(),
+      apiKeyLast4: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type VectorStoreView = z.infer<typeof VectorStoreViewSchema>;
+
+/** Body of PUT /api/admin/self-learning/settings: the self-learning settings and the vector store. */
+export const UpdateSelfLearningSettingsBodySchema = z.strictObject({
+  ...selfLearningSettingsFields,
+  vectorStore: VectorStoreBodySchema,
+});
 export type UpdateSelfLearningSettingsBody = z.infer<
   typeof UpdateSelfLearningSettingsBodySchema
 >;
@@ -139,6 +204,7 @@ export const SelfLearningSettingsSchema = z.object({
   ...selfLearningSettingsFields,
   lastReviewStartedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime().nullable(),
+  vectorStore: VectorStoreViewSchema,
 });
 export type SelfLearningSettings = z.infer<typeof SelfLearningSettingsSchema>;
 

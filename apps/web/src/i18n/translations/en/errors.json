@@ -311,6 +311,8 @@
       "modelProviderNameRule": "Name — up to {providerNameMax} characters: lowercase Latin letters, digits and hyphens, not starting with a hyphen, e.g. local-2",
       "modelProviderUrl": "Enter a full address, e.g. https://api.example.com/v1",
       "modelProviderApiKey": "Key — {apiKeyMin} to {apiKeyMax} characters",
+      "qdrantUrlRequired": "Enter the Qdrant address",
+      "qdrantUrl": "Enter a full address, for example http://qdrant.corp:6333",
       "modelProviderRequired": "Choose a provider",
       "modelNameAtProviderRequired": "Enter the model name",
       "dimensionsRule": "Dimensions — a whole number greater than zero",
