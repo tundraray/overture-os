@@ -91,7 +91,7 @@ export type NewRuntimeTaskRow = Pick<
 /**
  * Drizzle queries of `runtime_tasks`. Task rows change only through {@link updateGuarded}, except the deletion mark of
  * {@link markDeleted}. A task with `deleted_at` answers as a missing one in
- * `findOwned` and `listTrees`.
+ * `findOwned` and `listTree`.
  */
 export class RuntimeTasksRepository {
   constructor(private readonly db: Db) {}
@@ -180,17 +180,14 @@ export class RuntimeTasksRepository {
     return row;
   }
 
-  /** Every task of the owner's given trees in creation order; none of another's, deleted or missing tree. */
-  listTrees(
-    rootIds: readonly string[],
-    ownerId: string,
-  ): Promise<RuntimeTaskRow[]> {
+  /** Every task of the owner's tree in creation order; none of another's, deleted or missing tree. */
+  listTree(rootId: string, ownerId: string): Promise<RuntimeTaskRow[]> {
     return this.db.client
       .select()
       .from(runtimeTasks)
       .where(
         and(
-          inArray(runtimeTasks.rootId, [...rootIds]),
+          eq(runtimeTasks.rootId, rootId),
           eq(runtimeTasks.ownerId, ownerId),
           isNull(runtimeTasks.deletedAt),
         ),

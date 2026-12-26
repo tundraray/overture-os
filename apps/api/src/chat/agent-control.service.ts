@@ -12,13 +12,9 @@ import {
   ControlOperations,
   StartOperations,
   type AgentView as AgentsAgentView,
-  type RootSession,
-  toRootSession,
 } from '@overture-os/agents';
 import {
   HISTORY_PAGE_SIZE,
-  type AgentListNode,
-  type AgentListPage,
   type AgentPageView,
   type AnswersInvalidError,
   type AwaitingCount,
@@ -55,7 +51,6 @@ import {
 import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
-import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
 import {
   nextAfterSeqOf,
   toAgentTree,
@@ -69,20 +64,8 @@ import {
 } from './threads/conversation-view';
 import { toThreadSummary } from './threads/thread-summary';
 import { TrainingService } from '../training/training.service';
-import {
-  decodeThreadCursor,
-  selectThreadPage,
-  sortThreadsForList,
-} from './threads/thread-cursor';
 
 const agentNotFound = () => httpError('AGENT_NOT_FOUND');
-
-/** A top agent of the list with the position the list order and its cursor read. */
-type ListedAgent = {
-  readonly updatedAt: Date;
-  readonly id: string;
-  readonly node: AgentListNode;
-};
 
 /**
  * The agent routes, decisions and spend (design-chat.md, Contract Definitions, KD-7,
@@ -104,7 +87,6 @@ export class AgentControlService {
     @Inject(StartOperations) private readonly starts: StartOperations,
     @Inject(Inbox) private readonly inbox: Inbox,
     @Inject(TokenLedger) private readonly ledger: TokenLedger,
-    @Inject(AGENT_LIST_PAGE_SIZE) private readonly pageSize: number,
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
@@ -119,33 +101,6 @@ export class AgentControlService {
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.agent-control' });
-  }
-
-  /**
-   * KD-7: the top agents (children of roots) of all the owner's conversations, newest first
-   * (`createdAt` DESC, then `agentId` DESC), with their subtrees and conversation.
-   */
-  async page(ownerId: string, cursor?: string): Promise<AgentListPage> {
-    const position =
-      cursor === undefined ? undefined : decodeThreadCursor(cursor);
-    const roots = (await this.conversations.roots(ownerId)).map(toRootSession);
-    const trees = await this.views.listTrees(
-      roots.map(({ rootId }) => rootId),
-      ownerId,
-    );
-    const page = selectThreadPage({
-      sorted: sortThreadsForList(
-        roots.flatMap((root) =>
-          topAgentsOf(root, trees.get(root.rootId) ?? []),
-        ),
-      ),
-      ...(position === undefined ? {} : { cursor: position }),
-      size: this.pageSize,
-    });
-    return {
-      agents: page.threads.map((listed) => listed.node),
-      nextCursor: page.nextCursor,
-    };
   }
 
   /** NV-01: open decision requests across all the owner's conversations. */
@@ -428,19 +383,6 @@ export class AgentControlService {
     if (view.parentId === null) throw agentNotFound();
     return view;
   }
-}
-
-/** The top agents of one conversation with their subtrees, from the agents of its tree. */
-function topAgentsOf(
-  root: RootSession,
-  views: readonly AgentsAgentView[],
-): ListedAgent[] {
-  const threadTitle = toThreadSummary(root).title;
-  return toAgentTree(views, root.rootId).map((node) => ({
-    updatedAt: new Date(node.createdAt),
-    id: node.agentId,
-    node: { ...node, threadId: root.rootId, threadTitle },
-  }));
 }
 
 /** The HTTP answer of a widget's resource read: its widget, 409 `MCP_APP_REFUSED`, 400 or 502, each with its reason. */

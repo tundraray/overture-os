@@ -29,7 +29,6 @@ import { FormAnswersSchema, FormSchema, FormViolationSchema } from './form';
 import {
   ApiErrorSchema,
   DocumentRefSchema,
-  PageQuerySchema,
   ThreadSummarySchema,
 } from './threads';
 import { FileSummarySchema } from './files';
@@ -57,8 +56,6 @@ import { McpTokenSchema } from '../access/mcp';
 export const CHAT_MESSAGE_MAX_LENGTH = 20000;
 /** Max number of history entries in one window or page (live-feed KD-5). */
 export const HISTORY_PAGE_SIZE = 100;
-/** Page size of GET /api/agents. */
-export const AGENT_PAGE_SIZE = 20;
 
 /** Decision kind of a deep agent's brief (deep-agents design-agent-types.md, «`start_deep_agent`»). */
 export const AGENTS_BRIEF_CONFIRMATION = 'agents.brief';
@@ -453,10 +450,6 @@ export const HistoryQuerySchema = z
   );
 export type HistoryQuery = z.infer<typeof HistoryQuerySchema>;
 
-/** Query of GET /agents: the cursor is opaque, as in the thread list. */
-export const AgentListQuerySchema = PageQuerySchema;
-export type AgentListQuery = z.infer<typeof AgentListQuerySchema>;
-
 /**
  * Body of POST /decisions/:decisionId: `args` are the tool's full arguments when edited. `allowInConversation`
  * («allow in this conversation») also allows the card's MCP pair to the conversation; only with `approve: true`.
@@ -605,21 +598,6 @@ export const AgentNodeSchema: z.ZodType<AgentNode> = AgentViewSchema.extend({
     return z.array(AgentNodeSchema);
   },
 });
-
-/** A top node of GET /agents: a child of a conversation's root, with its conversation. */
-export const AgentListNodeSchema = AgentViewSchema.extend({
-  children: z.array(AgentNodeSchema),
-  threadId: z.string().min(1),
-  threadTitle: ThreadSummarySchema.shape.title,
-});
-export type AgentListNode = z.infer<typeof AgentListNodeSchema>;
-
-/** Response of GET /agents: newest first, at most AGENT_PAGE_SIZE top agents. */
-export const AgentListPageSchema = z.object({
-  agents: z.array(AgentListNodeSchema).max(AGENT_PAGE_SIZE),
-  nextCursor: z.string().min(1).nullable(),
-});
-export type AgentListPage = z.infer<typeof AgentListPageSchema>;
 
 // ---------------------------------------------------------------------------------------------------
 // History

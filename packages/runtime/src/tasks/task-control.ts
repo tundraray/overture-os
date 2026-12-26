@@ -261,15 +261,7 @@ export class TaskControl {
 
   /** Every task of the owner's tree in creation order; `[]` for another owner's or no tree. */
   async listTree(rootId: string, ownerId: string): Promise<Task[]> {
-    return this.listTrees([rootId], ownerId);
-  }
-
-  /** Every task of the owner's given trees, read at once, in creation order; none of another owner's or no tree. */
-  async listTrees(
-    rootIds: readonly string[],
-    ownerId: string,
-  ): Promise<Task[]> {
-    const rows = await this.deps.taskRows.listTrees(rootIds, ownerId);
+    const rows = await this.deps.taskRows.listTree(rootId, ownerId);
     return rows.map(toTask);
   }
 

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AGENT_PAGE_SIZE } from '@overture-os/contracts';
 import { AccessModule } from '../access/access.module';
 import { AgentsModule } from '../agents/agents.module';
 import { IdentityModule } from '../identity/identity.module';
@@ -8,7 +7,6 @@ import { PushModule } from '../push/push.module';
 import { TrainingApiModule } from '../training/training-api.module';
 import { AgentControlService } from './agent-control.service';
 import { AgentsController } from './agents.controller';
-import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
 import { ConversationSearchService } from './search/conversation-search.service';
 import { ConversationsService } from './threads/conversations.service';
 import { MentionsController } from './mentions/mentions.controller';
@@ -79,7 +77,6 @@ import { TitleService } from './threads/title.service';
     DelayedMessagesService,
     ConversationSearchService,
     SectionsService,
-    { provide: AGENT_LIST_PAGE_SIZE, useValue: AGENT_PAGE_SIZE },
     AgentControlService,
     LiveHub,
   ],

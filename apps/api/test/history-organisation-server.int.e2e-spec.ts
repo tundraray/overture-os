@@ -679,7 +679,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   //   DC-7, DC-8, DC-17, DC-18.
   // Business constraints: the archive stops no work (Invariant «Архив не останавливает работу»); data integrity of the export.
   // Catches: (1) an archive condition in the owner check, the send or the agent list (the archived conversation refusing a
-  //   message, its agent missing from GET /agents); (2) a write in the conversation clearing or moving the archive time, or not
+  //   message, its agent missing from GET /threads/:id/agents); (2) a write in the conversation clearing or moving the archive time, or not
   //   moving `updatedAt`; (3) `archived=true` returning live conversations, a match without `archivedAt`; (4) a deleted archived
   //   conversation still in the archive or the search; (5) an outline row for a calls-only answer or a subagent's step, a text
   //   not cut at 200 characters, an outline refused for an archived conversation; (6) a subagent's steps in the export file.
@@ -735,13 +735,11 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         archived,
       ]);
       expect((await layout(api)).dates).toEqual([live]);
-      const [agent] = await api.threadAgents(archived);
       expect(
-        (await api.agentList()).agents.map(({ agentId, threadId }) => [
-          agentId,
-          threadId,
-        ]),
-      ).toContainEqual([agent?.agentId, archived]);
+        (await api.threadAgents(archived)).map(
+          ({ description }) => description,
+        ),
+      ).toEqual(['HO3 rows']);
 
       expect(
         (await outline(api, archived)).rows.map(({ author, text, files }) => [

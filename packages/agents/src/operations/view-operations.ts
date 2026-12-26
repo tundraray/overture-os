@@ -119,19 +119,6 @@ function confirmationStatus(status: Task['status']): ConfirmationStatus {
   }
 }
 
-/** The tasks or agents of several trees by root id, each tree in the given order. */
-function byRoot<T extends { readonly rootId: string }>(
-  items: readonly T[],
-): Map<string, T[]> {
-  const trees = new Map<string, T[]>();
-  for (const item of items) {
-    const tree = trees.get(item.rootId);
-    if (tree === undefined) trees.set(item.rootId, [item]);
-    else tree.push(item);
-  }
-  return trees;
-}
-
 /** A delegation row: the subagent's task and its session. */
 function delegationView(task: Task, session: Session): DelegationView {
   const status = delegationStatus(task.status);
@@ -165,7 +152,7 @@ export class ViewOperations {
     @Inject(TaskControl)
     private readonly tasks: Pick<
       TaskControl,
-      'get' | 'listTree' | 'listTrees' | 'waitingForSlot'
+      'get' | 'listTree' | 'waitingForSlot'
     >,
     @Inject(RuntimeInboxRepository)
     private readonly inboxRows: Pick<RuntimeInboxRepository, 'withPending'>,
@@ -213,22 +200,17 @@ export class ViewOperations {
   }
 
   async list(rootId: string, ownerId: string): Promise<AgentView[]> {
-    return this.treeViews(await this.tree(rootId, ownerId), ownerId);
-  }
-
-  /**
-   * The agents of the owner's given trees by root id, as `list` gives them, in a number of queries that does not grow
-   * with the trees or their agents; a missing, deleted or another owner's tree is absent.
-   */
-  async listTrees(
-    rootIds: readonly string[],
-    ownerId: string,
-  ): Promise<Map<string, AgentView[]>> {
-    return byRoot(
-      await this.treeViews(
-        await this.tasks.listTrees(rootIds, ownerId),
-        ownerId,
-      ),
+    const tree = await this.tree(rootId, ownerId);
+    const agents = agentTasksOf(tree);
+    const found = await this.sessions.getMany(
+      agents.map((task) => task.taskId),
+    );
+    return this.views(
+      agents.flatMap((task) => {
+        const session = found.get(task.taskId);
+        return session === undefined ? [] : [{ task, session, tree }];
+      }),
+      ownerId,
     );
   }
 
@@ -506,27 +488,6 @@ export class ViewOperations {
           : [delegationView(task, session)];
       });
     });
-  }
-
-  /** The agents of the given whole trees, in the order of `tasks`; a task without a session is not shown. */
-  private async treeViews(
-    tasks: readonly Task[],
-    ownerId: string,
-  ): Promise<AgentView[]> {
-    const trees = byRoot(tasks);
-    const agents = agentTasksOf(tasks);
-    const found = await this.sessions.getMany(
-      agents.map((task) => task.taskId),
-    );
-    return this.views(
-      agents.flatMap((task) => {
-        const session = found.get(task.taskId);
-        return session === undefined
-          ? []
-          : [{ task, session, tree: trees.get(task.rootId) ?? [] }];
-      }),
-      ownerId,
-    );
   }
 
   /** The views of the owner's agents, each with its tree; what all of them need is read at once. */
