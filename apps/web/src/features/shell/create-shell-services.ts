@@ -27,7 +27,8 @@ import {
   createFeedStore,
   type FeedStore,
 } from '@/features/chat/feed/feed-store';
-import { statusOf } from '@/features/chat/feed/to-feed';
+import { launchNodesOf, statusOf } from '@/features/chat/feed/to-feed';
+import { sourceOfKey } from '@/lib/shell/feed-source';
 import { createLeaveGuard } from '@/lib/shell/leave-guard';
 import { createEditDrafts } from '@/lib/shell/edit-drafts';
 import { libraryApi } from '@/features/library/library-api';
@@ -241,9 +242,18 @@ function createThreadFeeds({
     },
     isAnswering: (target) => {
       if (target === null) return false;
-      const store = feeds.get(target.slice(target.indexOf(':') + 1))?.store;
-      return (
-        store !== undefined && statusOf(store.getState().view) === 'working'
+      const source = sourceOfKey(target);
+      if (source.kind === 'thread')
+        return (
+          statusOf(
+            feeds.get(source.threadId)?.store.getState().view ?? null,
+          ) === 'working'
+        );
+      return [...feeds.values()].some(
+        ({ store }) =>
+          launchNodesOf(store.getState().view?.children ?? [], [
+            source.agentId,
+          ])[0]?.status === 'working',
       );
     },
     forget: (remoteId) => {
@@ -298,6 +308,7 @@ export function createShellServices({
     openEventSource,
     announcer: createAnnouncerStore(),
     logger,
+    isAnswering: (target) => feeds.isAnswering(target),
   });
   const panel = createPanelStore({ logger });
   const feeds = createThreadFeeds({

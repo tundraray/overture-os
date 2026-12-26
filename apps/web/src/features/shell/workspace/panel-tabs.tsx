@@ -14,9 +14,10 @@ import {
   type RefObject,
 } from 'react';
 import { LayoutGrid, PlusIcon, XIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type {
+  AgentNode,
   ConversationTraining,
   ThreadDocumentsView,
 } from '@overture-os/contracts';
@@ -27,6 +28,8 @@ import {
 import { SessionTaskList } from '@/components/session-task-list';
 import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { launchNodesOf } from '@/features/chat/feed/to-feed';
 import { FilesTab } from '@/features/chat/files-tab';
 import { AgentTab } from '@/features/agents/agent-tab';
 import { AppTab } from '@/features/apps/app-tab';
@@ -51,6 +54,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { Resource } from '@/hooks/use-resource';
+import { agentDescription } from '@/i18n/builtin-name';
+import { formatListTime } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
 import { focusShellTarget } from '@/lib/focus';
 import { isHeld } from '@/lib/shell/leave-guard';
@@ -93,7 +98,7 @@ type BodyProps<T> = { tab: T; onClose: () => void };
 
 /**
  * A kind of tab (feed-widgets design-web.md, «Вид вкладки»): the pill's name and the body, its icon in `PANEL_TAB_ICON`; `Hint` — what the
- * pill's tooltip always shows, where the name alone does not say it (a widget's server).
+ * pill's tooltip always shows, where the name alone does not say it (a widget's server, an agent's start).
  */
 type TabView<K extends PanelTabKind> = {
   Label: FC<{ tab: TabOf<K> }>;
@@ -127,6 +132,38 @@ function RunName() {
 /** An item's pill: the name its card or list showed, kept in the tab's params (KD-4); it reads nothing. */
 function ItemName({ tab }: { tab: { name: string } }) {
   return tab.name;
+}
+
+/** The tab's agent in the conversation's tree; null until the tree holds it. */
+const useTabAgent = (agentId: string): AgentNode | null =>
+  useFeedSelector(
+    (state) => launchNodesOf(state.view?.children ?? [], [agentId])[0] ?? null,
+    null,
+  );
+
+/** A sub-agent's pill: the agent's own name, whichever place opened the tab. */
+function AgentName({ tab }: { tab: TabOf<'agent'> }) {
+  const locale = useLocale();
+  const agent = useTabAgent(tab.agentId);
+  return agent === null ? tab.name : agentDescription(agent, locale);
+}
+
+/** The name on one line and the start time, which tells an agent from the one started over from it. */
+function AgentHint({ tab }: { tab: TabOf<'agent'> }) {
+  const format = useFormatter();
+  const agent = useTabAgent(tab.agentId);
+  return (
+    <>
+      <span className="min-w-0 truncate">
+        <AgentName tab={tab} />
+      </span>
+      {agent !== null && (
+        <span className="shrink-0 tabular-nums">
+          · {formatListTime(format, agent.createdAt)}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** The view «Memory» (EL-12): the MC-9 line over the table of «My memory». */
@@ -206,7 +243,8 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     ),
   },
   agent: {
-    Label: ItemName,
+    Label: AgentName,
+    Hint: AgentHint,
     Body: ({ tab, onClose }) => (
       // Another agent mounts a fresh feed store, runtime and field.
       <AgentTab

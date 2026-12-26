@@ -122,15 +122,15 @@ export function SubagentBlock({
     (state) => state.view?.children ?? NO_CHILDREN,
     NO_CHILDREN,
   );
-  // MC-9: a conversation's agents report to «Chat», an agent's subagents to the page's agent.
-  const pageAgent = useFeedSelector(
+  // MC-9: a conversation's agents report to «Chat», an agent's subagents to that agent.
+  const feedAgent = useFeedSelector(
     (state) =>
       state.view?.kind === 'agent'
         ? agentDescription(state.view.agent, locale)
         : null,
     null,
   );
-  const to = pageAgent ?? t('report.to');
+  const to = feedAgent ?? t('report.to');
 
   const items = useMemo((): BlockItem[] => {
     /** The handoff of a completed agent's report (KD-9, MC-9). */

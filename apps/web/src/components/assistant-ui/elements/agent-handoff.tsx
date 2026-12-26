@@ -60,19 +60,10 @@ export function AgentHandoff({
   description,
   onOpen,
 }: AgentHandoffProps & {
-  /** Null where there is nowhere to open the agent's chat: the name is plain text. */
   onOpen: OpenAgent;
 }) {
   const descriptionId = useId();
   const [open, setOpen] = useState(false);
-  const sender = (
-    <>
-      <BotIcon aria-hidden className="size-3.5 shrink-0" />
-      <span title={from} className="min-w-0 truncate">
-        {from}
-      </span>
-    </>
-  );
   return (
     <Collapsible
       open={open}
@@ -96,21 +87,18 @@ export function AgentHandoff({
           <span aria-hidden className="flex shrink-0">
             <AgentStatus variant="icon" status="completed" />
           </span>
-          {onOpen === null ? (
-            <span className={cn(PILL, 'text-foreground font-medium')}>
-              {sender}
+          <button
+            type="button"
+            onClick={(event) =>
+              onOpen({ agentId, name: from }, event.currentTarget)
+            }
+            className={cn(PILL, ROW_BUTTON, 'text-foreground font-medium')}
+          >
+            <BotIcon aria-hidden className="size-3.5 shrink-0" />
+            <span title={from} className="min-w-0 truncate">
+              {from}
             </span>
-          ) : (
-            <button
-              type="button"
-              onClick={(event) =>
-                onOpen({ agentId, name: from }, event.currentTarget)
-              }
-              className={cn(PILL, ROW_BUTTON, 'text-foreground font-medium')}
-            >
-              {sender}
-            </button>
-          )}
+          </button>
           <ArrowRightIcon
             aria-hidden
             className="text-subtle-foreground size-3.5 shrink-0"
@@ -130,23 +118,21 @@ export function AgentHandoff({
           >
             {meta}
           </span>
-          {onOpen !== null && (
-            <button
-              type="button"
-              aria-label={openAriaLabel}
-              onClick={(event) =>
-                onOpen({ agentId, name: from }, event.currentTarget)
-              }
-              className={cn(
-                ROW_BUTTON,
-                'text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-sm text-caption',
-              )}
-            >
-              {/* Below 480 px the button is its icon alone, so the agent's name keeps its room. */}
-              <span className="max-[30rem]:hidden">{openLabel}</span>
-              <ArrowUpRightIcon aria-hidden className="size-3.5 shrink-0" />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={openAriaLabel}
+            onClick={(event) =>
+              onOpen({ agentId, name: from }, event.currentTarget)
+            }
+            className={cn(
+              ROW_BUTTON,
+              'text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-sm text-caption',
+            )}
+          >
+            {/* Below 480 px the button is its icon alone, so the agent's name keeps its room. */}
+            <span className="max-[30rem]:hidden">{openLabel}</span>
+            <ArrowUpRightIcon aria-hidden className="size-3.5 shrink-0" />
+          </button>
           <ChevronDownIcon
             aria-hidden
             className={cn(

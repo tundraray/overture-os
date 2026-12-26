@@ -46,7 +46,7 @@ export const EMPTY_COMPONENTS: ThreadComponents = {};
 export const ThreadComponentsContext =
   createContext<ThreadComponents>(EMPTY_COMPONENTS);
 
-/** The training the page's agent belongs to; null for a chat that carries the test run it started: it stays an ordinary one. */
+/** The training the feed's agent belongs to; null for a chat that carries the test run it started: it stays an ordinary one. */
 export const useThreadTraining = (): ConversationTraining =>
   useFeedSelector((state) => {
     const own = state.view?.training ?? null;
@@ -58,7 +58,7 @@ export const isTrainerConversation = (
   training: NonNullable<ConversationTraining>,
 ): boolean => training.isRoot && !training.testRun;
 
-/** The page takes the user's messages: not a deleted conversation and, in a training, only its open trainer's. */
+/** The feed takes the user's messages: not a deleted conversation and, in a training, only its open trainer's. */
 export function useTakesMessages(): boolean {
   const { DeletedNotice } = useContext(ThreadComponentsContext);
   const training = useThreadTraining();

@@ -5,6 +5,7 @@ import {
   trainerRunOf,
 } from '@overture-os/contracts';
 import { createTranslator } from 'next-intl';
+import { startOf } from '@/lib/start-of';
 import type { Messages } from './catalog';
 import { hasMessage } from './has-message';
 import type { Locale } from './pick-locale';
@@ -61,9 +62,12 @@ export function builtinName(
   return seededNameIn(named, locale);
 }
 
+/** The longest agent's name: an unnamed agent is described by its whole task, and its name is that text's start. */
+const AGENT_NAME_MAX_LENGTH = 80;
+
 /**
- * An agent's description in the page's language: a judge's or a test's run of the trainer, or a run described by its
- * built-in record's seeded name; any other description as it is stored.
+ * An agent's name in the page's language, wherever it is shown: a judge's or a test's run of the trainer, or a run
+ * described by its built-in record's seeded name; any other description as it is stored, a long one by its start.
  */
 export function agentDescription(
   agent: {
@@ -77,9 +81,12 @@ export function agentDescription(
     const { kind, ...numbers } = trainerRun;
     return TRAINER_RUN_NAMES[locale](kind, numbers);
   }
-  return seededNameIn(
-    { builtinKey: agent.origin?.builtinKey ?? null, name: agent.description },
-    locale,
+  return startOf(
+    seededNameIn(
+      { builtinKey: agent.origin?.builtinKey ?? null, name: agent.description },
+      locale,
+    ),
+    AGENT_NAME_MAX_LENGTH,
   );
 }
 

@@ -15,6 +15,7 @@ import {
 import { messageTextOf } from '@/features/chat/thread/to-main-chat';
 import { useForkThread } from '@/features/chat/thread/use-open-branch';
 import { useShellServices } from '@/lib/shell/shell-services';
+import { startOf } from '@/lib/start-of';
 
 /**
  * "Ask aside" (improvements IM-05; composer-context SQ-03): a branch of the conversation on screen, cut after an
@@ -24,15 +25,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
 
 /** The longest quote put in the branch's field (IM-05). */
 const QUOTE_MAX_LENGTH = 200;
-
-/** The start of the answer on one line, at most 200 characters with «…» cut at a word boundary (IM-05). */
-function startOf(text: string): string {
-  const line = text.replace(/\s+/g, ' ').trim();
-  if (line.length <= QUOTE_MAX_LENGTH) return line;
-  const head = line.slice(0, QUOTE_MAX_LENGTH - 1);
-  const boundary = head.lastIndexOf(' ');
-  return `${(boundary > 0 ? head.slice(0, boundary) : head).trimEnd()}…`;
-}
 
 type AskAside = {
   pending: boolean;
@@ -108,7 +100,7 @@ export const AskAsideButton: FC = () => {
       onClick={(event) =>
         void aside.ask(
           seq,
-          { text: startOf(text), messageId },
+          { text: startOf(text, QUOTE_MAX_LENGTH), messageId },
           event.currentTarget,
         )
       }

@@ -25,7 +25,7 @@ import { focusShellTarget } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { cn } from '@/lib/utils';
 import { useFeed } from '@/features/chat/feed/feed-context';
-import type { RunningScript } from '@/features/chat/feed/to-feed';
+import { withNested, type RunningScript } from '@/features/chat/feed/to-feed';
 
 /** A script that ended dissolves in 150 ms. */
 const LEAVE_MS = 150;
@@ -66,9 +66,6 @@ function useWithLeaving(scripts: readonly RunningScript[]): ShownScript[] {
     ...current.leaving.map((script) => ({ script, leaving: true })),
   ];
 }
-
-const withNested = (nodes: readonly AgentNode[]): AgentNode[] =>
-  nodes.flatMap((node) => [node, ...withNested(node.children)]);
 
 export type ConversationAgentsProps = {
   /** `orderAgents` of the feed's agents. */

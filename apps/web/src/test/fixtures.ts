@@ -509,7 +509,6 @@ export function agentPageView(
     agent: {
       ...agentView({ agentId: 'a1' }),
       threadId: 't1',
-      threadTitle: 'Conversation',
       ...agent,
     },
     entries: [],

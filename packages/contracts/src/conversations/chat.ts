@@ -1184,7 +1184,6 @@ export type ConversationView = z.infer<typeof ConversationViewSchema>;
 export const AgentPageViewSchema = z.object({
   agent: AgentViewSchema.extend({
     threadId: z.string().min(1),
-    threadTitle: ThreadSummarySchema.shape.title,
     /** The parent agent's description; absent when the parent is the conversation's root. */
     parentDescription: z.string().optional(),
   }),

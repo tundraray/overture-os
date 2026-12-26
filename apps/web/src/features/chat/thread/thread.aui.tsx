@@ -300,7 +300,10 @@ const ThreadRoot: FC<{
                         }
                       />
                     ) : training !== null ? (
-                      <TrainingLine testRun={training.testRun} />
+                      <>
+                        <FeedTray />
+                        <TrainingLine testRun={training.testRun} />
+                      </>
                     ) : (
                       <>
                         {ArchivedNotice && <ArchivedNotice />}

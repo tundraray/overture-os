@@ -104,7 +104,7 @@ export function useAgentTasks(
  * «panel» — the diagram panel: the conversation's tasks only, always by the narrow rules (run-task-list.md,
  * Anatomy); «page» — the plan in a deep agent's chat: its tasks and, under them, its delegations (deep-agents UXRD DA-05,
  * DA-09). `awaitingAgents` — the subagents waiting for a decision, from the agent tree: the route's row lacks it;
- * `onOpenAgent` opens a delegation's subagent, null where there is nowhere to open it.
+ * `onOpenAgent` opens a delegation's subagent.
  */
 export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
   | { layout: 'panel' }
@@ -259,9 +259,8 @@ function DelegationRow({
     <li>
       <button
         type="button"
-        disabled={onOpen === null}
         onClick={(event) =>
-          onOpen?.(
+          onOpen(
             { agentId: delegation.agentId, name: delegation.item },
             event.currentTarget,
           )

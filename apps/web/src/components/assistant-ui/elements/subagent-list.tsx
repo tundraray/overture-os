@@ -3,8 +3,8 @@
 // Copied from the assistant-ui registry item `elements-subagent-list` (MIT; THIRD_PARTY_NOTICES.md) and styled with the
 // roles of agent-run-card.md: the registry's `paper` surface and `mono` caption are our `--card` item and Mono text.
 // Changed: the done/spinner pair is the item's `AgentStatus` icon; an agent's name opens its chat over the item's
-// whole height and its model stands beside it — below 480 px in the status hint, for the screen reader and while the
-// name has focus; the progress bar stays only on a list delegation's item, which shows its count in the model's place;
+// whole height and its model stands beside it — in a row narrower than 448 px in the status hint and for the screen
+// reader alone; the progress bar stays only on a list delegation's item, which shows its count in the model's place;
 // a completed agent's report handoff is an item of the list in the same frame; the summary card (`showSummary`) is
 // removed; `pct` of the registry's `range` lives here, its only caller.
 
@@ -70,7 +70,6 @@ export function SubagentList({
   ...props
 }: Omit<ComponentProps<'ul'>, 'children'> & {
   items: readonly SubagentItem[];
-  /** Null where there is nowhere to open an agent's chat: the names are plain text. */
   onOpen: OpenAgent;
 }) {
   return (
@@ -83,7 +82,7 @@ export function SubagentList({
         <li
           key={item.key}
           data-variant={item.kind}
-          className="bg-card border-border group/item rounded-lg border"
+          className="bg-card border-border rounded-lg border"
         >
           {item.kind === 'handoff' ? (
             <AgentHandoff {...item.handoff} onOpen={onOpen} />
@@ -113,15 +112,17 @@ export function SubagentRow({
   const aside = item.kind === 'agent' ? item.aside : null;
   const note = aside?.kind === 'time' ? aside.note : null;
   return (
-    <div className={cn('flex flex-col gap-1.5 px-3 py-2', className)}>
+    <div
+      className={cn('@container flex flex-col gap-1.5 px-3 py-2', className)}
+    >
       <div className="flex h-5 min-w-0 items-center gap-2">
         <AgentStatus
           variant="icon"
           status={item.status}
-          narrowHint={aside?.kind === 'model' ? aside.model : undefined}
+          detail={aside?.kind === 'model' ? aside.model : undefined}
           className="shrink-0"
         />
-        {item.kind === 'agent' && onOpen !== null ? (
+        {item.kind === 'agent' ? (
           <button
             type="button"
             title={item.name}
@@ -147,7 +148,7 @@ export function SubagentRow({
           </span>
         )}
         {aside?.kind === 'model' && (
-          <span className="text-muted-foreground shrink-0 font-mono text-mono max-[30rem]:sr-only max-[30rem]:group-focus-within/item:not-sr-only">
+          <span className="text-muted-foreground shrink-0 font-mono text-mono @max-md:sr-only">
             {aside.model}
           </span>
         )}

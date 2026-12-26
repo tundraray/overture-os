@@ -167,7 +167,6 @@ function assessmentReason(
 /** The run button: opens the run's chat as a tab. */
 function OpenRun({ agentId, label, name }: AnswerRun) {
   const openAgent = useOpenAgent();
-  if (openAgent === null) return null;
   return (
     <button
       type="button"

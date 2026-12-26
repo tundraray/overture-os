@@ -77,7 +77,7 @@ type AdminSidebarNavProps = {
 };
 
 /**
- * AD-01: "Back to chat", the "Admin panel" label and the panel's sections in place of "New chat", "Agents" and the history.
+ * AD-01: "Back to chat", the "Admin panel" label and the panel's sections in place of "New chat", the sections and the history.
  * Rows are 28 px like SB-06; the selected section is the `--state-active` fill alone.
  */
 export function AdminSidebarNav({

@@ -45,7 +45,7 @@ export type ThreadFeeds = {
    * every item loaded from the list.
    */
   forThread: (remoteId: string, itemId?: string) => FeedStore;
-  /** Whether the root agent of the conversation the stream watches works now. */
+  /** Whether the agent the stream watches — a conversation's root or a sub-agent in its tree — works now. */
   isAnswering: (target: LiveTarget | null) => boolean;
   /** The conversation was deleted: its store stops reading and is dropped. */
   forget: (remoteId: string) => void;

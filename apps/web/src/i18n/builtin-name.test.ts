@@ -70,6 +70,12 @@ describe('agentDescription', () => {
       'Test 3 imports',
       'Test 3 imports',
     ],
+    [
+      'a whole task in place of a name',
+      `Compare the payment errors of both nights\n\n${'and list every cause '.repeat(20)}`,
+      'Compare the payment errors of both nights and list every cause and list every…',
+      'Compare the payment errors of both nights and list every cause and list every…',
+    ],
   ])('%s', (_, description, en, ru) => {
     const agent = { description, origin: null };
     expect(agentDescription(agent, 'en')).toBe(en);

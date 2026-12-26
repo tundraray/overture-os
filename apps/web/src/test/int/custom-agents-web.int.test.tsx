@@ -765,7 +765,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         description: 'Check of incident 41',
         status: 'completed',
         threadId: 'a',
-        threadTitle: 'Export',
       },
       entries: [
         historyEntry({

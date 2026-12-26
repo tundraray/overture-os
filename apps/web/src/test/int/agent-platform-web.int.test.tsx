@@ -1148,7 +1148,6 @@ describe("Agent platform web: a sub-agent's tab and its controls (UC-4)", () => 
       description: 'Error search',
       status,
       threadId: 'a',
-      threadTitle: 'Export',
       parentDescription: 'Log review',
     });
     const childEntries = [

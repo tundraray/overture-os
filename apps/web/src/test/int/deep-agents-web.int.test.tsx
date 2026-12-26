@@ -9,7 +9,7 @@
 //   mounts ChatRuntimeProvider + ChatShell + Toaster with mocked next/navigation; MSW server from '@/test/msw-server'
 //   (`onUnhandledRequest: 'error'`); fixtures of '@/test/fixtures', built to pass the schemas of `packages/contracts`.
 // Mock boundary: network (MSW), next/navigation, the event source of LiveStore. Real: the shell, LiveStore, FeedStore, to-feed,
-//   `changedFields`, DecisionCard, DefinitionView, RecordPage, DeepAgentCard, SessionTaskList and AgentScreen. Do NOT mock
+//   `changedFields`, DecisionCard, DefinitionView, RecordPage, DeepAgentCard, SessionTaskList and AgentTab. Do NOT mock
 //   any of them.
 //
 // Server-side proofs are NOT repeated here: the save's version check and the refusal's path and rule are the API tests of the part

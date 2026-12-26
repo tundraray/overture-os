@@ -137,26 +137,23 @@ function AgentMetaLine({ agent }: { agent: AgentPageView['agent'] }) {
               <span>
                 {t.rich('fromAgent', {
                   name: parent.description,
-                  link: (chunks) =>
-                    openAgent === null ? (
-                      chunks
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={(event) =>
-                          openAgent(
-                            {
-                              agentId: parent.agentId,
-                              name: parent.description,
-                            },
-                            event.currentTarget,
-                          )
-                        }
-                        className={LINK_CLASS}
-                      >
-                        {chunks}
-                      </button>
-                    ),
+                  link: (chunks) => (
+                    <button
+                      type="button"
+                      onClick={(event) =>
+                        openAgent(
+                          {
+                            agentId: parent.agentId,
+                            name: parent.description,
+                          },
+                          event.currentTarget,
+                        )
+                      }
+                      className={LINK_CLASS}
+                    >
+                      {chunks}
+                    </button>
+                  ),
                 })}
               </span>
             </>

@@ -207,7 +207,6 @@ describe('Thread: the target of an opened match (UC-3)', () => {
               agentId: 'a1',
               description: 'Log review',
               threadId: 't-1',
-              threadTitle: 'Payment failures',
             },
             entries: [
               historyEntry({

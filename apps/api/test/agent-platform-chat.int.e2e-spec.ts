@@ -1208,7 +1208,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   //
   // Verification items (table-driven by route family; every row validates the body with the contract schema and asserts literal ids and counts):
   // - Row A "the tree and the count" (AC-21.1, AC-24.1): owner U has two conversations that hold agents (one with a parent-child pair) and an id without a first message. Then: `GET /threads/:id/agents` returns that conversation's tree without the root; `GET /agents/awaiting` equals the number of open requests across all conversations, counts an open request of a grandchild and drops it after the decision; the status of an agent in its conversation's tree changes after `stop` (AC-21.1 "status change").
-  // - Row B "one agent's page and the fork's inherited history" (AC-22.1): an agent that made a read call, got a pending message while a call was held, received a child's report. Then: `GET /agents/:id/history?afterSeq=0` returns `agent` (with `threadId`, `threadTitle`, model), `entries` in order (task, `model_answer`, call with arguments and outcome, `child_report`), `pending` with the waiting message, `decisions` of this agent only, `children`; a fork's `inherited` returns the parent's entries up to `throughSeq` and nothing after it, and for a non-fork returns an empty page; `GET /agents/:id/run` for the deep agent of a run returns the run's brief, for a plain agent returns 404 `RUN_NOT_FOUND`.
+  // - Row B "one agent's page and the fork's inherited history" (AC-22.1): an agent that made a read call, got a pending message while a call was held, received a child's report. Then: `GET /agents/:id/history?afterSeq=0` returns `agent` (with `threadId`, model), `entries` in order (task, `model_answer`, call with arguments and outcome, `child_report`), `pending` with the waiting message, `decisions` of this agent only, `children`; a fork's `inherited` returns the parent's entries up to `throughSeq` and nothing after it, and for a non-fork returns an empty page; `GET /agents/:id/run` for the deep agent of a run returns the run's brief, for a plain agent returns 404 `RUN_NOT_FOUND`.
   // - Row C "the controls, and the chat's own tools" (AC-23.1, AC-23.2, AC-15.2, AC-15.3): an agent working on a held call. `POST /agents/:id/messages` -> 202 with a `messageId`, shown in its `pending`; `POST .../interrupt` -> 200 `interrupted`; `POST .../stop` -> 200 with the stopped ids (the agent and its child); `POST .../restart` on the finished agent -> 201 with a NEW `agentId` (task text and parent as before), on a working agent -> 409 `NOT_FINISHED`, on an agent whose parent has finished -> 409 `PARENT_FINISHED`; `interrupt` on a finished agent -> 200 `not_active`.
   //   Then, with the chat itself: three user messages drive the scripted chat through `list_agents` (the tool result lists the agent with its status, literally), `message_agent` (the message stands in that agent's history) and `stop_agent` (the agent reads `stopped`); none of them touches an agent of another conversation of the same owner.
   it(
@@ -1519,7 +1519,6 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           description: 'B reader',
           model: DEFAULT_MODEL,
           threadId: thread.id,
-          threadTitle: 'INT-2 B: thread',
         });
         expect(reader.agent).not.toHaveProperty('parentDescription');
         expect(linesOf(reader.entries)).toEqual([
@@ -2591,9 +2590,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         const readerPage = await a.agentPage(readerId);
         expect([
           readerPage.agent.threadId,
-          readerPage.agent.threadTitle,
           linesOf(readerPage.entries)[0],
-        ]).toEqual([aThread.id, aTitle, `task: ${readerTask}`]);
+        ]).toEqual([aThread.id, `task: ${readerTask}`]);
 
         // When: A deletes the conversation and B sends a first message with its id
         await a.deleteThread(aThread.id);

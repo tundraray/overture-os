@@ -27,7 +27,6 @@ const LOOK = {
 function OpenStepAgent({ agentId, name }: { agentId: string; name: string }) {
   const t = useTranslations('chat.tool.procedure');
   const openAgent = useOpenAgent();
-  if (openAgent === null) return null;
   return (
     <button
       type="button"

@@ -62,7 +62,6 @@ import {
   testRunSummaryOf,
   toWindowFields,
 } from './threads/conversation-view';
-import { toThreadSummary } from './threads/thread-summary';
 import { TrainingService } from '../training/training.service';
 
 const agentNotFound = () => httpError('AGENT_NOT_FOUND');
@@ -149,7 +148,6 @@ export class AgentControlService {
       agent: {
         ...toAgentView(view),
         threadId: conversation.rootId,
-        threadTitle: toThreadSummary(conversation).title,
         ...(parentDescription === undefined ? {} : { parentDescription }),
       },
       ...toWindowFields(window, query),

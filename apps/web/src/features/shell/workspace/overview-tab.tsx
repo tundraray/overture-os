@@ -39,6 +39,7 @@ import {
   waitingDecisions,
   waitingSourceOf,
   waitingTitleOf,
+  withNested,
 } from '@/features/chat/feed/to-feed';
 import { ConversationMeterLine } from '@/features/chat/thread/conversation-meter';
 import {
@@ -147,7 +148,7 @@ function ThreadOverview({
       source: waitingSourceOf(thread, decision, locale),
     })),
   );
-  const agents = fromView((thread) => orderAgents(thread.children));
+  const agents = fromView((thread) => withNested(orderAgents(thread.children)));
   const tasks = itemsOfResource(data.chatTasks.tasks, (list) => list.tasks);
   const documents = itemsOfResource(data.documents, (list) => list.documents);
   const files = itemsOfResource(useThreadFiles(threadId), (list) => list.files);
@@ -315,6 +316,7 @@ function WaitingRow({
   );
 }
 
+/** «Agents»: every agent of the conversation in the tree's order, counted as the tree above the composer counts them. */
 function AgentsWidget({ widget }: { widget: WidgetItems<AgentNode> }) {
   const t = useTranslations('shell.panel.overview');
   return (

@@ -136,14 +136,18 @@ export function useOpenTab(
     : (tab, button) => panel.open(panel.getState().threadId, tab, button);
 }
 
-/** Opens the chat of a sub-agent as a tab, the pill showing `name`; null where the feed has nowhere to open it. */
-export type OpenAgent =
-  | ((agent: { agentId: string; name: string }, button: HTMLElement) => void)
-  | null;
+/** Opens the chat of a sub-agent as a tab of the panel; `name` stands on it until the conversation's tree holds the agent. */
+export type OpenAgent = (
+  agent: { agentId: string; name: string },
+  button: HTMLElement,
+) => void;
 
 export function useOpenAgent(): OpenAgent {
-  const openTab = useOpenTab('agent');
-  if (openTab === null) return null;
+  const { panel } = useShellServices();
   return ({ agentId, name }, button) =>
-    openTab({ kind: 'agent', agentId, name }, button);
+    panel.open(
+      panel.getState().threadId,
+      { kind: 'agent', agentId, name },
+      button,
+    );
 }

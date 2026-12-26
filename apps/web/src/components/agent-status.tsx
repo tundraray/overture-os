@@ -177,8 +177,8 @@ export type AgentStatusProps =
   | (AgentStatusBaseProps & { variant: 'label' })
   | (AgentStatusBaseProps & {
       variant: 'icon';
-      /** Text the hint adds after the label below 480 px, where its row has no room for it (agent-run-card.md: the model). */
-      narrowHint?: string;
+      /** Text the hint adds after the label: a narrow row has no room for it (the agent's model). */
+      detail?: string;
     })
   | (AgentStatusBaseProps & {
       variant: 'event';
@@ -207,7 +207,7 @@ export function AgentStatus(props: AgentStatusProps) {
         variant={props.variant}
         look={look}
         label={label}
-        narrowHint={props.variant === 'icon' ? props.narrowHint : undefined}
+        detail={props.variant === 'icon' ? props.detail : undefined}
         status={status}
         spinning={status === 'working'}
         className={className}
@@ -416,7 +416,7 @@ type StatusViewProps = {
   variant: 'label' | 'icon';
   look: StatusLook;
   label: string;
-  narrowHint?: string;
+  detail?: string;
   status: string;
   spinning: boolean;
   className?: string;
@@ -430,7 +430,7 @@ function StatusView({
   variant,
   look,
   label,
-  narrowHint,
+  detail,
   status,
   spinning,
   className,
@@ -456,9 +456,7 @@ function StatusView({
         </TooltipTrigger>
         <TooltipContent>
           {label}
-          {narrowHint !== undefined && (
-            <span className="min-[30rem]:hidden"> · {narrowHint}</span>
-          )}
+          {detail !== undefined && <span> · {detail}</span>}
         </TooltipContent>
       </Tooltip>
     );

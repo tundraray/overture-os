@@ -159,7 +159,7 @@ export function createLiveStore({
   logger: LiveLogger;
   /** Shares the main stream with the user's hidden tabs; the stream of a conversation beside has none. */
   relay?: TabRelay;
-  /** Whether the watched agent — a conversation's or a page's — is answering now. */
+  /** Whether the watched agent — a conversation's root or a sub-agent — is answering now. */
   isAnswering?: (target: LiveTarget | null) => boolean;
 }): LiveStore {
   const state = createStore<LiveState>()(() => ({

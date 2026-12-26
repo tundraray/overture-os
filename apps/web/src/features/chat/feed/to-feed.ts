@@ -843,7 +843,8 @@ type MessageTiming = NonNullable<
 /**
  * A text part of a turn's message (KD-1, KD-2): `id` is `seq-{seq}` of its answer, `draft` for the draft's;
  * `intermediate` — more steps of the turn follow it, so it is no final answer; `goesOn` — a part of a cut-off answer
- * that later text of the turn goes on from, so it belongs to the final answer.
+ * that later text of the turn goes on from, so it belongs to the final answer; `status` — the text is written whole:
+ * it shows at once wherever it moves in the message, while the text still written is revealed as it comes.
  */
 export type FeedTextPart = {
   type: 'text';
@@ -851,6 +852,7 @@ export type FeedTextPart = {
   text: string;
   intermediate?: true;
   goesOn?: true;
+  status?: { type: 'complete' };
 };
 
 /** A source of a call's result, right after the call (KD-6): it knows its call and its number. */
@@ -1558,7 +1560,13 @@ function draftParts(draft: Draft): LikePart[] {
     });
   }
   if (draft.text !== '') {
-    const text: FeedTextPart = { type: 'text', id: 'draft', text: draft.text };
+    const text: FeedTextPart = {
+      type: 'text',
+      id: 'draft',
+      text: draft.text,
+      // The model writes its text before its calls.
+      ...(draft.calls.length > 0 && { status: { type: 'complete' } }),
+    };
     parts.push(text);
   }
   parts.push(...draft.calls.map(draftCallPart));
@@ -2042,6 +2050,7 @@ function addAnswer(
       type: 'text',
       id: seqPartId(entry.seq),
       text,
+      status: { type: 'complete' },
       ...(hasCalls && !goesOn ? { intermediate: true as const } : {}),
       ...(goesOn ? { goesOn: true as const } : {}),
     };
@@ -2604,6 +2613,10 @@ export function orderAgents(nodes: readonly AgentNode[]): AgentNode[] {
       (a, b) => group(a) - group(b) || time(b.createdAt) - time(a.createdAt),
     );
 }
+
+/** Every agent of the tree in one list, the nested right after their parent. */
+export const withNested = (nodes: readonly AgentNode[]): AgentNode[] =>
+  nodes.flatMap((node) => [node, ...withNested(node.children)]);
 
 /** A background script that still runs. */
 export type RunningScript = Extract<BackgroundScript, { state: 'running' }>;

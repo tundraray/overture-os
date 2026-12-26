@@ -117,7 +117,7 @@ export function RecordLabel(props: RecordLabelProps) {
             ) : (
               source?.text
             )}
-            {source !== null && showVersion && ' · '}
+            {source !== null && showVersion && ' '}
             {showVersion && (
               <span className="whitespace-nowrap tabular-nums">
                 {t('label.version', { version: data.version })}
