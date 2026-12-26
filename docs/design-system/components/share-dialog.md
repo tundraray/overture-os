@@ -80,4 +80,4 @@
 
 - [docs/features/plugins/uxrd.md](../../features/plugins/uxrd.md) — шапка страницы плагина (SH-01).
 - [docs/features/deep-agents/uxrd.md](../../features/deep-agents/uxrd.md) — «Кто видит» своей записи: карточка глубокого агента, редактор агента и скилла (DA-13).
-- [docs/features/app-builder/uxrd.md](../../features/app-builder/uxrd.md) — «Кто видит» на странице приложения и «Поделиться» в строке списка (AB-09).
+- [docs/features/app-builder/uxrd.md](../../features/app-builder/uxrd.md) — «Кто видит» на странице приложения и «Поделиться» в меню карточки приложения (AB-09).

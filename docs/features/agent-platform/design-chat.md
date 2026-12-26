@@ -38,7 +38,7 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 
 #### KD-4: Веб получает историю записями `HistoryEntry` агентов, а не сообщениями AI SDK
 
-Беседа и страница агента показывают одни и те же записи ([HistoryEntry](./design-agents.md#contract-definitions)): задание, ответы модели, вызовы инструментов, сообщения, отчёты и события. API отдаёт их как есть, а веб сам превращает их в сообщения ленты через `useExternalStoreRuntime` assistant-ui: состояние держит приложение, `isRunning` и `onCancel` задаёт оно же ([assistant-ui, External Store](https://www.assistant-ui.com/docs/runtimes/custom/external-store)). Не взято: перевод записей в UIMessage на сервере — второй формат той же истории.
+Беседа и вкладка сабагента показывают одни и те же записи ([HistoryEntry](./design-agents.md#contract-definitions)): задание, ответы модели, вызовы инструментов, сообщения, отчёты и события. API отдаёт их как есть, а веб сам превращает их в сообщения ленты через `useExternalStoreRuntime` assistant-ui: состояние держит приложение, `isRunning` и `onCancel` задаёт оно же ([assistant-ui, External Store](https://www.assistant-ui.com/docs/runtimes/custom/external-store)). Не взято: перевод записей в UIMessage на сервере — второй формат той же истории.
 
 #### KD-5: Главный чат — запись `chat` с правилом выбора в промпте
 
@@ -55,9 +55,9 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 
 Не взято: свой вызов Mastra в `apps/api` — он нарушает правила пакетов [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md).
 
-#### KD-7: Список агентов сотрудника собирается по его беседам
+#### KD-7: Ждущие решения считаются по беседам сотрудника
 
-Операции «все агенты владельца» в нижних пакетах нет. Поэтому `GET /api/agents` берёт беседы владельца через `ConversationsRepository.roots` и одним вызовом `ViewOperations.listTrees` читает агентов всех этих бесед. Число запросов не растёт ни с числом бесед, ни с числом агентов. Ответ — страница верхних агентов, новые сверху, с курсором по времени создания и id, тем же приёмом, каким листается список бесед. Счётчик ждущих решений (NV-01) считает открытые задачи-вопросы этих бесед одним запросом (`RuntimeTasksRepository.listWaitingOfType`).
+Операции «все агенты владельца» в нижних пакетах нет. Поэтому `GET /api/agents/awaiting` берёт беседы владельца через `ConversationsRepository.roots` и считает открытые задачи-вопросы этих бесед одним запросом (`RuntimeTasksRepository.listWaitingOfType`). Число запросов не растёт ни с числом бесед, ни с числом агентов. Агентов одной беседы отдаёт её дерево.
 
 ## Terms
 
@@ -695,14 +695,13 @@ sequenceDiagram
 
 - **`GET /threads?cursor`**, **`POST /threads`**, **`GET /threads/:threadId`**, **`PATCH /threads/:threadId`**, **`DELETE /threads/:threadId`** — страница `THREAD_PAGE_SIZE` по `updatedAt` по убыванию с `nextCursor`, создание (201 `ThreadSummary`), чтение, переименование (`title` после обрезки пробелов от 1 до `THREAD_TITLE_MAX_LENGTH`), удаление (204). `POST /threads` ничего не пишет: он выдаёт новый UUID с пустым заголовком, а беседа появляется с первым сообщением. До него беседы нет в списке, а чтение, переименование и удаление отвечают 404 `THREAD_NOT_FOUND`. Удаление останавливает дерево беседы и помечает его удалённым, строки остаются; после него беседа на каждом маршруте — несуществующая (Flow 6). `updatedAt` растёт при отправке сообщения и переименовании.
 - **`GET /threads/:threadId/history?afterSeq`** — `ConversationView`; `afterSeq` по умолчанию 0.
-- **`GET /threads/:threadId/agents`** — дерево агентов беседы без корня, массив `AgentNode`; для абзаца MC-26 и живого обновления списка агентов.
+- **`GET /threads/:threadId/agents`** — дерево агентов беседы без корня, массив `AgentNode`; для абзаца MC-26 и дерева агентов беседы.
 - **`POST /threads/:threadId/messages`** с `text` — первое сообщение создаёт корень с id `threadId`, остальные идут в очередь (DC-1). Ответ 202 с `messageId`, у первого сообщения он пуст: оно становится заданием. Текст после обрезки — от 1 до `CHAT_MESSAGE_MAX_LENGTH` символов. Никогда не использованный id начинает беседу с этим id; id удалённой беседы и id, занятый чужой задачей, — 404 `THREAD_NOT_FOUND`, а при отказе процедуры старта — 409 `START_REFUSED`; ничего не создаётся (KD-1).
 - **`POST /threads/:threadId/interrupt`** без тела — 200 с `outcome`: `interrupted` или `not_active`; чат, который ждёт решения, останавливается с деревом, запрос отменяется, ответ `interrupted` ([design-agents.md](./design-agents.md#kd-3-прерывание-работающего-агента-приходит-сообщением-interrupt)); до первого сообщения — 404 `THREAD_NOT_FOUND`. Новое сообщение, пока чат работает, идёт через `POST /threads/:threadId/messages` (FR-16).
 
 **Агенты** (`AgentsController`). Корень беседы для этих маршрутов не существует: `AGENT_NOT_FOUND`.
 
-- **`GET /agents?cursor`** — `AgentListPage`: верхние агенты всех бесед владельца (дети корней), новые сверху, по `AGENT_PAGE_SIZE`, с поддеревьями и `nextCursor` (KD-7).
-- **`GET /agents/awaiting`** — `count`: число открытых запросов решений во всех беседах владельца (NV-01).
+- **`GET /agents/awaiting`** — `count`: число открытых запросов решений во всех беседах владельца (KD-7).
 - **`GET /agents/:agentId/history?afterSeq`** — `AgentPageView`.
 - **`GET /agents/:agentId/inherited?afterSeq`** — записи истории родителя ответвления до `throughSeq` с тем же постраничным правилом; у агента без ответвления — пусто (AV-05).
 - **`GET /agents/:agentId/run`** — вид запуска; не запуск — 404 `RUN_NOT_FOUND`.
@@ -734,9 +733,9 @@ sequenceDiagram
 - `decisions` — `Confirmation` всего дерева, все статусы.
 - `agents` — `AgentNode` детей корня.
 
-**AgentPageView** — `agent` (`AgentView` с `threadId`, `threadTitle` и `parentDescription` — описанием родителя из списка агентов дерева `ViewOperations.list`; у ребёнка корня беседы `parentDescription` нет), `entries` и `nextAfterSeq` по тем же правилам, `pending` этого агента, `decisions` только этого агента, `children` — его поддерево `AgentNode`.
+**AgentPageView** — `agent` (`AgentView` с `threadId` и `parentDescription` — описанием родителя из списка агентов дерева `ViewOperations.list`; у ребёнка корня беседы `parentDescription` нет), `entries` и `nextAfterSeq` по тем же правилам, `pending` этого агента, `decisions` только этого агента, `children` — его поддерево `AgentNode`.
 
-**AgentNode** — `AgentView` ([design-agents.md](./design-agents.md#contract-definitions)) и `children`. В `AgentListPage` у верхних узлов ещё `threadId` и `threadTitle`.
+**AgentNode** — `AgentView` ([design-agents.md](./design-agents.md#contract-definitions)) и `children`.
 
 **Confirmation** — запрос решения: `decisionId`, `agentId`, описание агента, вид, инструмент, сервер, аргументы, `status` (`open`, `resolved`, `cancelled`), решение и итоговые аргументы при `resolved`, время создания и решения.
 
@@ -768,7 +767,6 @@ sequenceDiagram
 - `THREAD_PAGE_SIZE` 20, `THREAD_TITLE_MAX_LENGTH` 200, `GENERATED_THREAD_TITLE_MAX_LENGTH` 80.
 - `CHAT_MESSAGE_MAX_LENGTH` — 20000 символов.
 - `HISTORY_PAGE_SIZE` — 500, предел `history` агентов.
-- `AGENT_PAGE_SIZE` — 20.
 
 ### Data Model
 
@@ -859,7 +857,7 @@ stateDiagram-v2
 - **UC-E1: Два сотрудника на каждой точке API** — covers NFR-06, DC-3, DC-4, AC-13.3
   - Given: у сотрудника A беседа, агент и открытый запрос решения; у B свои.
   - When: B вызывает каждый маршрут из Contract Definitions с id A, подключает поток с `watch` на агента A, и одновременно агент A пишет историю и текст.
-  - Then: каждый маршрут, кроме отправки в беседу, отвечает тем же кодом и телом, что для несуществующего id; отправка в беседу A отвечает 404 `THREAD_NOT_FOUND`; данные A не изменились; поток B не получил ни `tree`, ни `delta` A; `GET /agents` и `GET /spend` B не включают данных A; маршруты агентов с id корня беседы отвечают `AGENT_NOT_FOUND`.
+  - Then: каждый маршрут, кроме отправки в беседу, отвечает тем же кодом и телом, что для несуществующего id; отправка в беседу A отвечает 404 `THREAD_NOT_FOUND`; данные A не изменились; поток B не получил ни `tree`, ни `delta` A; `GET /agents/awaiting` и `GET /spend` B не включают данных A; маршруты агентов с id корня беседы отвечают `AGENT_NOT_FOUND`.
 - **UC-E2: Потеря соединения LISTEN** — covers DC-5
   - Given: поток подключён, соединение `LiveHub` с базой разорвано.
   - When: хаб переподключается.
@@ -897,3 +895,4 @@ stateDiagram-v2
 | 1.9 | 2026-12-21 | `LISTEN` и `pg_notify` живут в `packages/db`: `LiveHub` слушает каналы одним соединением пула через `listenChannel`, части текста уходят через `RuntimeTasksRepository.notify`; снят риск о других вкладках после удаления беседы: владелец получает событие `change` вида `deleted` |
 | 1.10 | 2026-12-24 | `GET /agents` читает агентов всех бесед одним `ViewOperations.listTrees`, счётчик ждущих решений — одним запросом `listWaitingOfType` |
 | 1.11 | 2026-12-24 | `completeText` отклоняется, когда провайдер закрыл поток до конца текста |
+| 1.12 | 2026-12-26 | По коду: маршрута списка агентов всех бесед нет — агентов отдаёт дерево беседы, остаётся счётчик ждущих решений `GET /agents/awaiting`; `AgentPageView.agent` без `threadTitle` (KD-7, API, Terms) |

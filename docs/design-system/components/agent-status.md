@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Показывает, в каком статусе агент, глубокий агент или задача: в списке агентов, в карточке хода, в шапке страницы агента, в отчёте и строкой события в ленте. Статусов агента шесть, по PRD `agent-platform` (раздел «Агенты», схема «Статусы агента»); у задачи и поручения глубокого агента свои (разделы «Статусы задачи» и «Статусы поручения»), у беседы в списке бесед — свои четыре состояния. Во всех местах один статус выглядит одинаково.
+Показывает, в каком статусе агент, глубокий агент или задача: в дереве сабагентов и виджете «Агенты», в блоке сабагентов, в шапке вкладки сабагента, в отчёте и строкой события в ленте. Статусов агента шесть, по PRD `agent-platform` (раздел «Агенты», схема «Статусы агента»); у задачи и поручения глубокого агента свои (разделы «Статусы задачи» и «Статусы поручения»), у беседы в списке бесед — свои четыре состояния. Во всех местах один статус выглядит одинаково.
 
 ## Anatomy
 
@@ -117,13 +117,13 @@
 
 ## Used In
 
-- [docs/features/agent-platform/uxrd.md](../../features/agent-platform/uxrd.md) — список агентов, страница агента, лента беседы.
+- [docs/features/agent-platform/uxrd.md](../../features/agent-platform/uxrd.md) — дерево сабагентов, вкладка сабагента, лента беседы.
 - [docs/features/enterprise-access/uxrd.md](../../features/enterprise-access/uxrd.md) — «Остановлен» с причиной «квота исчерпана» (QS-01).
 - [docs/features/deep-agents/uxrd.md](../../features/deep-agents/uxrd.md) — статусы задачи и поручения, строки события глубокого агента (DA-05, DA-06, DA-09).
 - [docs/features/self-learning/uxrd.md](../../features/self-learning/uxrd.md) — статус обучения на карточке и в результате (SL-01, TR-02).
-- [docs/features/improvements/uxrd.md](../../features/improvements/uxrd.md) — состояния беседы в списке бесед (IM-09), статус агента в полосе агентов (IM-11).
+- [docs/features/improvements/uxrd.md](../../features/improvements/uxrd.md) — состояния беседы в списке бесед (IM-09), статус агента в дереве сабагентов (IM-11).
 - [docs/features/agent-guidance/uxrd.md](../../features/agent-guidance/uxrd.md) — одна метка «Ждёт вас», пока агент ждёт решения или ответа на карточку вопроса (KD-4).
 - [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — состояние бесед в списке трекера (TT-03) и в беседах задачи (TT-08); статусы шага плана (TT-11).
-- [docs/features/turn-context/uxrd.md](../../features/turn-context/uxrd.md) — вид «В очереди» в ответе главного агента, в полосе агентов и блоке сабагентов (TC-05).
+- [docs/features/turn-context/uxrd.md](../../features/turn-context/uxrd.md) — вид «В очереди» в ответе главного агента, в дереве сабагентов и блоке сабагентов (TC-05).
 - [docs/features/attention-push/uxrd.md](../../features/attention-push/uxrd.md) — состояние беседы в строке экрана «Уведомления» (AP-10).
 - [docs/features/history-organisation/uxrd.md](../../features/history-organisation/uxrd.md) — «Ждёт вас» у получателя сообщения, вариант «Метка» (HO-18).

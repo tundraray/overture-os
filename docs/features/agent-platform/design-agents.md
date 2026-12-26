@@ -761,7 +761,6 @@ sequenceDiagram
 - **`restart({ agentId, ownerId })`** — запуск с нуля законченного агента: новый агент с тем же заданием и родителем на версии, которую заново выбирает процедура старта (AC-09.2; [custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-2). Возвращает новый `agentId`. Ошибки: `AGENT_NOT_FOUND`, `NOT_FINISHED`, `START_REFUSED`, `PARENT_FINISHED`.
 - **`get(agentId, ownerId)`** — `AgentView`.
 - **`list(rootId, ownerId)`** — все агенты дерева как `AgentView` в порядке создания; корень дерева тоже в списке.
-- **`listTrees(rootIds, ownerId)`** — агенты нескольких деревьев по id корня, в каждом как у `list`; число запросов не растёт ни с числом деревьев, ни с числом агентов. Отсутствующего, удалённого и чужого дерева в ответе нет.
 - **`history({ agentId, ownerId, afterSeq?, limit })`** — записи истории с номером больше `afterSeq` по порядку, не больше `limit` (до 500); у остановленного агента — с выведенными записями остановки (Flow 7).
 - **`confirmations(rootId, ownerId)`** — запросы подтверждения дерева в любом статусе: `decisionId`, `agentId`, описание агента, вид запроса, инструмент, сервер, аргументы, содержимое карточки, статус, решение, время. Строится из задач-вопросов `runtime.question` дерева: вход — запрос, итог — решение ([design-chat.md](./design-chat.md), KD-1).
 - **`resolveConfirmation({ decisionId, ownerId, approve, args? })`** — решение сотрудника. `args` принимаются, только если инструмент разрешает правку. Решение — ответ на вопрос через `tasks.answer`. Возвращает `resolved` или `already_resolved`; ошибки `TASK_NOT_FOUND` runtime (вопроса нет, он чужой или удалён), `INVALID_ARGUMENTS`.
@@ -1008,3 +1007,4 @@ stateDiagram-v2
 | 1.19 | 2026-12-24 | Обрезанный ответ без вызовов ход не кончает: беседа продолжает его, дочерний агент не сдаёт его отчётом |
 | 1.20 | 2026-12-24 | `ViewOperations.listTrees`: агенты нескольких деревьев одним вызовом |
 | 1.21 | 2026-12-25 | Среди причин `failureReason` — `answer_limit` |
+| 1.22 | 2026-12-26 | По коду: агентов отдаёт только `ViewOperations.list` одного дерева (Contract Definitions) |
