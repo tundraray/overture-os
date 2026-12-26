@@ -80,6 +80,12 @@ const TabSchema = z.discriminatedUnion('kind', [
     appId: z.string(),
     name: z.string(),
   }),
+  /** A sub-agent's chat: one tab per agent, whichever feed, list or tab opened it. */
+  z.object({
+    kind: z.literal('agent'),
+    agentId: z.string(),
+    name: z.string(),
+  }),
   /** A tracker task from its card in the feed (tracker-chat KD-5). */
   z.object({
     kind: z.literal('task'),
@@ -118,6 +124,8 @@ export function tabKey(tab: PanelTab): string {
       return `schedule:${tab.scheduleId}`;
     case 'task':
       return `task:${tab.taskId}`;
+    case 'agent':
+      return `agent:${tab.agentId}`;
     case 'app':
       return `app:${tab.appId}`;
     case 'file':
@@ -220,13 +228,13 @@ export type PanelStore = StoreApi<PanelState> & {
   showThread: (threadId: string | null, itemId: string) => void;
   /**
    * Opens `tab` in `threadId`'s panel, remembers `opener` for Esc on the tab row and asks for `focus`, the selected
-   * pill by default. A conversation not on screen gets the tab in its saved value only (KD-2).
+   * pill by default, or by null leaves focus to the caller. A conversation not on screen gets the tab in its saved value only (KD-2).
    */
   open: (
     threadId: string | null,
     tab: PanelTab,
     opener?: HTMLElement | null,
-    focus?: PanelFocus,
+    focus?: PanelFocus | null,
   ) => void;
   /**
    * Puts `tab`, selected, in the saved panel of a conversation not on screen and leaves that panel hidden: below 768 px
@@ -248,6 +256,11 @@ export type PanelStore = StoreApi<PanelState> & {
   /** The button that opened the tab in this tab session, while it is still in the page. */
   openerOf: (key: string) => HTMLElement | null;
 };
+
+/** Whether focus is anywhere in the panel. */
+export const isFocusInPanel = (): boolean =>
+  document.getElementById(WORKSPACE_ID)?.contains(document.activeElement) ??
+  false;
 
 type PanelLogger = Pick<typeof appLogger, 'warn'>;
 
@@ -324,7 +337,7 @@ export function createPanelStore({
     threadId: string | null,
     tab: PanelTab,
     opener?: HTMLElement | null,
-    focus: PanelFocus = 'pill',
+    focus: PanelFocus | null = 'pill',
   ): void => {
     const key = tabKey(tab);
     if (opener != null) openers.set(openerKey(threadId, key), opener);

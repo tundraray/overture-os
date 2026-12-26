@@ -20,7 +20,7 @@ const openedFeeds = new WeakSet<FeedStore>();
  * unread range from the first read after opening — on a return to a conversation already opened in the tab its store
  * is read again first — from that read's `seenThroughSeq` to its last entry. Then every growth of the last
  * number sends `PUT seen`, one request in flight and one after it; a failure is only logged, and the next growth sends
- * the mark again. One store per conversation, so a new `feed` is a new opening. An agent page's feed marks nothing.
+ * the mark again. One store per conversation, so a new `feed` is a new opening. A sub-agent's feed marks nothing.
  */
 export function useSeenMark(
   feed: FeedStore | null,

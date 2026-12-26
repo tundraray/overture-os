@@ -18,6 +18,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
   agentNode,
+  agentPageView,
   confirmation,
   conversationView,
   conversationWithTurns,
@@ -118,11 +119,25 @@ const document = (overrides: Partial<Document> = {}): Document => ({
   ...overrides,
 });
 
+const LOG_READER_PAGE = agentPageView({
+  agent: { agentId: 'a1', description: 'Log reader', threadId: 'a' },
+  entries: [
+    historyEntry({
+      kind: 'task',
+      seq: 1,
+      content: { text: 'Read the night logs' },
+    }),
+  ],
+});
+
+/** The sub-agent's row in the Overview's «Agents». */
+const AGENT_ROW = /^Log reader, Working/;
+
 describe('feed-widgets / web - integration (jsdom + MSW)', () => {
   // chat-aui-model AC-04.1, AC-04.2, AC-05.1 (KD-3; TL-04; agent-run-card.md). Catches: a subagent block whose item does
-  //   not link to the agent's page, a status that does not follow the agent's record without a reload, a block that reads
+  //   not open the agent's chat, a status that does not follow the agent's record without a reload, a block that reads
   //   the agent's steps, and a block that opens the panel.
-  it("FR-03: the sub-agent's item links to its page and follows its status live without reading its steps; the panel stays shut", async () => {
+  it("FR-03: the sub-agent's item follows its status live without reading its steps, and its name alone opens its chat as a panel tab", async () => {
     const subagent = (status: 'working' | 'completed') =>
       agentNode({
         agentId: 'a1',
@@ -176,10 +191,11 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     server.use(
       http.get(`${API}/api/agents/a1/history`, () => {
         stepsRead += 1;
-        return HttpResponse.json(undefined, { status: 500 });
+        return HttpResponse.json(LOG_READER_PAGE);
       }),
     );
     const live = createTestLiveSource();
+    const user = userEvent.setup();
     renderWithRuntime({
       pathname: '/chat/a',
       media: DESKTOP,
@@ -187,9 +203,6 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     });
 
     const block = await screen.findByRole('list', { name: 'One agent' });
-    expect(
-      within(block).getByRole('link', { name: 'Log reader' }),
-    ).toHaveAttribute('href', '/agents/a1');
     expect(within(block).getByRole('img', { name: 'Working' })).toBeVisible();
 
     // The agent's record changes: the item follows it without a reload
@@ -200,6 +213,13 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(stepsRead).toBe(0);
     expect(panel()).toBeNull();
+
+    await user.click(within(block).getByRole('button', { name: 'Log reader' }));
+    const shown = await screen.findByRole('complementary', { name: 'Panel' });
+    expect(pills(shown)).toEqual(['Overview', 'Log reader (selected)']);
+    expect(
+      await within(shown).findByText('Read the night logs'),
+    ).toBeInTheDocument();
   });
 
   // AC-06.4, AC-05.7 (Invariant 1), then AC-04.1, AC-04.2 (KD-2, Flow 1). Catches: the panel opening by itself when a
@@ -518,6 +538,9 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       }),
     }));
     server.use(
+      http.get(`${API}/api/agents/a1/history`, () =>
+        HttpResponse.json(LOG_READER_PAGE),
+      ),
       http.get(`${API}/api/agents/root/tasks`, () =>
         HttpResponse.json({
           tasks: [
@@ -548,8 +571,8 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
 
     const body = within(shown).getByRole('tabpanel');
     expect(
-      await within(body).findByRole('link', { name: /^Log reader, Working/ }),
-    ).toHaveAttribute('href', '/agents/a1');
+      await within(body).findByRole('button', { name: AGENT_ROW }),
+    ).toBeInTheDocument();
     expect(
       await within(body).findByRole('button', {
         name: /^Export failure report, /,
@@ -569,5 +592,13 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     await user.keyboard('{Delete}');
     expect(pills(shown)).toEqual(['Overview (selected)']);
     expect(panel()).toBe(shown);
+
+    await user.click(
+      await within(shown).findByRole('button', { name: AGENT_ROW }),
+    );
+    expect(pills(shown)).toEqual(['Overview', 'Log reader (selected)']);
+    expect(
+      await within(shown).findByText('Read the night logs'),
+    ).toBeInTheDocument();
   });
 });

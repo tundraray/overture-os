@@ -882,7 +882,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       expect(await rootSessions(dima.id)).toEqual({ total: 0, ofChat: 0 });
 
       // The administrator denies Anya R's model: her chat's start of R is refused with the model, and so is the
-      // restart of her finished run of R; her agent list does not change
+      // restart of her finished run of R; her conversation's agents do not change
       await personalModel(anya, 'deny', R_MODEL);
       const denied = 'INT-3 B: Anya starts R without the right to the model';
       scriptTask(denied, [
@@ -897,9 +897,6 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
         },
         { text: 'INT-3 B: the model of R is denied' },
       ]);
-      const agentListBefore = (await api(anya).agentList()).agents.map(
-        (agent) => agent.agentId,
-      );
       await api(anya).send(anyaThread, denied);
       const deniedView = await untilAnswered(
         anya,
@@ -925,8 +922,10 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
         R_MODEL,
       ]);
       expect(
-        (await api(anya).agentList()).agents.map((agent) => agent.agentId),
-      ).toEqual(agentListBefore);
+        treeOf(await api(anya).threadAgents(anyaThread)).map(
+          (node) => node.agentId,
+        ),
+      ).toEqual([anyaRun.agentId]);
     },
     TEST_TIMEOUT_MS,
   );

@@ -3,4 +3,4 @@
  * (chat-shell design-news-and-tour.md, KD-5); here so an area marks its element without importing the shell.
  */
 export type TourStepName =
-  'new-chat' | 'composer-add' | 'panel' | 'agents' | 'notifications';
+  'new-chat' | 'composer-add' | 'panel' | 'notifications';

@@ -1,4 +1,4 @@
-/** What the store shows: a conversation or an agent page. */
+/** What the store shows: a conversation or a sub-agent's chat. */
 export type FeedSource =
   { kind: 'thread'; threadId: string } | { kind: 'agent'; agentId: string };
 

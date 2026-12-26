@@ -31,7 +31,6 @@ import {
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
-import { AGENT_LIST_PAGE_SIZE } from '../../src/chat/chat.tokens';
 import { GOOGLE_ISSUER_URL } from '../../src/identity/identity.tokens';
 import { PushSender } from '../../src/push/push-sender';
 import { runName } from './mcp-servers';
@@ -43,8 +42,6 @@ export interface TestAppOptions {
   embeddings?: ScriptedEmbeddings;
   /** Runs the runtime workers (`RUNTIME_WORKERS=on`); default — as `vitest.config.e2e.ts` sets it (off). */
   workers?: boolean;
-  /** Replaces `AGENT_LIST_PAGE_SIZE` (the page of `GET /agents`), so a cursor walk shows over a few agents. */
-  agentPageSize?: number;
   /**
    * Starts a fixture process writing into `fixtureLog` and registers the run's server of each source at
    * its shared-token path once the app is up; without it no fixture process runs.
@@ -123,11 +120,6 @@ export async function createTestApp(
       .useValue(model.turnClient)
       .overrideProvider(EMBEDDING_CLIENT)
       .useValue(embeddings.client);
-    if (options.agentPageSize !== undefined) {
-      builder = builder
-        .overrideProvider(AGENT_LIST_PAGE_SIZE)
-        .useValue(options.agentPageSize);
-    }
     if (options.providerEndpoints !== undefined) {
       builder = builder
         .overrideProvider(GOOGLE_ISSUER_URL)

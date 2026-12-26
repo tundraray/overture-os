@@ -9,7 +9,6 @@ export const TOUR_STEPS: readonly TourStepName[] = [
   'new-chat',
   'composer-add',
   'panel',
-  'agents',
   'notifications',
 ];
 

@@ -1,12 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ArrowUpRightIcon } from 'lucide-react';
 import type { ProcedureCallView } from '@overture-os/contracts';
 import { StatusGlyph } from '@/components/agent-status';
-import { agentPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
+import { useOpenAgent } from '@/features/chat/feed/feed-context';
 import {
   SEARCH_MARK_CLASS,
   useCallMarkProps,
@@ -23,6 +22,22 @@ const LOOK = {
   failed: OUTCOME_LOOK.tool_error,
   stopped: OUTCOME_LOOK.interrupted,
 };
+
+/** The step's arrow: opens the chat of the agent the step started. */
+function OpenStepAgent({ agentId, name }: { agentId: string; name: string }) {
+  const t = useTranslations('chat.tool.procedure');
+  const openAgent = useOpenAgent();
+  return (
+    <button
+      type="button"
+      aria-label={t('openAgent', { name })}
+      onClick={(event) => openAgent({ agentId, name }, event.currentTarget)}
+      className="focus-inset text-muted-foreground hover:text-foreground shrink-0 rounded-sm"
+    >
+      <ArrowUpRightIcon aria-hidden className="size-3.5" />
+    </button>
+  );
+}
 
 function OperationRow({ operation }: { operation: Operation }) {
   const t = useTranslations('chat.tool.procedure');
@@ -57,13 +72,7 @@ function OperationRow({ operation }: { operation: Operation }) {
         )}
       </div>
       {child !== undefined && (
-        <Link
-          href={agentPath(child)}
-          aria-label={t('openAgent', { name: operation.title })}
-          className="focus-inset text-muted-foreground hover:text-foreground shrink-0 rounded-sm"
-        >
-          <ArrowUpRightIcon aria-hidden className="size-3.5" />
-        </Link>
+        <OpenStepAgent agentId={child} name={operation.title} />
       )}
     </li>
   );

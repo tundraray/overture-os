@@ -3,7 +3,6 @@ import {
   AdminUserDetailSchema,
   AdminUserPageSchema,
   AdminUserSummarySchema,
-  AgentListPageSchema,
   AppearanceSettingsSchema,
   AgentContentSchema,
   AgentNodeSchema,
@@ -51,9 +50,7 @@ import {
   type AdminUserDetail,
   type AdminUserPage,
   type AdminUserSummary,
-  type AgentListNode,
   type AgentContent,
-  type AgentListPage,
   type AppearanceSettings,
   type AgentNode,
   type AgentPageView,
@@ -512,7 +509,6 @@ export function agentPageView(
     agent: {
       ...agentView({ agentId: 'a1' }),
       threadId: 't1',
-      threadTitle: 'Conversation',
       ...agent,
     },
     entries: [],
@@ -524,31 +520,6 @@ export function agentPageView(
     scripts: [],
     training: null,
     ...rest,
-  });
-}
-
-/** GET /agents page: each top agent defaults to conversation `t1` «Conversation» without children. */
-export function agentListPage(
-  agents: ReadonlyArray<
-    Partial<AgentListNode> & Pick<AgentListNode, 'agentId'>
-  >,
-  nextCursor: string | null = null,
-): AgentListPage {
-  return AgentListPageSchema.parse({
-    agents: agents.map(
-      ({
-        children = [],
-        threadId = 't1',
-        threadTitle = 'Conversation',
-        ...view
-      }) => ({
-        ...agentView(view),
-        children,
-        threadId,
-        threadTitle,
-      }),
-    ),
-    nextCursor,
   });
 }
 

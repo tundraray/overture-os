@@ -1,81 +1,26 @@
-import {
-  decodeThreadCursor,
-  encodeThreadCursor,
-  type ListedThread,
-  selectThreadPage,
-  sortThreadsForList,
-} from './thread-cursor';
+import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
 
-const NEWEST = Date.UTC(2026, 9, 29, 12, 0, 0, 0);
+const ID = '00000000-0000-4000-8000-000000000001';
 
-/** A thread id is a uuid; `idOf(n)` and `uuidOf(c)` keep the order of `n` and of `c`. */
-const uuidOf = (tail: string): string =>
-  `00000000-0000-4000-8000-${tail.padStart(12, '0')}`;
-
-/** Thread number n (1-based) → the uuid ending in `001` … `120`. */
-const idOf = (n: number): string => uuidOf(String(n).padStart(3, '0'));
-
-const thread = (id: string, updatedAtMs: number): ListedThread => ({
-  id,
-  updatedAt: new Date(updatedAtMs),
-});
-
-/** Thread 1 (newest) … thread `count`, each next one minute older. */
-const threadsByAge = (count: number): ListedThread[] =>
-  Array.from({ length: count }, (_, index) =>
-    thread(idOf(index + 1), NEWEST - index * 60_000),
-  );
-
-type Page = { ids: string[]; nextCursor: string | null };
-
-/** One page of `threads` (sorted on every call, as `ThreadsService.list` does). */
-const page = (
-  threads: ListedThread[],
-  cursor: string | null,
-  size = 20,
-): Page => {
-  const result = selectThreadPage({
-    sorted: sortThreadsForList(threads),
-    cursor: cursor === null ? undefined : decodeThreadCursor(cursor),
-    size,
-  });
-  return {
-    ids: result.threads.map((t) => t.id),
-    nextCursor: result.nextCursor,
-  };
-};
-
-/** Every page of an unchanged list, following `nextCursor` until `null`. */
-const walk = (threads: ListedThread[], size?: number): Page[] => {
-  const pages = [page(threads, null, size)];
-  while (pages[pages.length - 1].nextCursor !== null) {
-    pages.push(page(threads, pages[pages.length - 1].nextCursor, size));
-  }
-  return pages;
-};
-
-const range = (from: number, to: number): string[] =>
-  Array.from({ length: to - from + 1 }, (_, i) => idOf(from + i));
-
-describe('encodeThreadCursor / decodeThreadCursor', () => {
-  it('encodes base64url(JSON {u: updatedAt ms, i: id}) and decodes it back', () => {
-    const cursor = encodeThreadCursor({
-      updatedAt: new Date(Date.UTC(2026, 9, 29, 10, 0, 0, 7)),
-      id: idOf(1),
-    });
+describe('encodeRowCursor / decodeThreadCursor', () => {
+  it('encodes base64url(JSON {u: time ms, i: id}) and decodes it back', () => {
+    const cursor = encodeRowCursor(
+      new Date(Date.UTC(2026, 9, 29, 10, 0, 0, 7)),
+      ID,
+    );
 
     expect(Buffer.from(cursor, 'base64url').toString('utf8')).toBe(
-      `{"u":1793268000007,"i":"${idOf(1)}"}`,
+      `{"u":1793268000007,"i":"${ID}"}`,
     );
     expect(cursor).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(decodeThreadCursor(cursor)).toEqual({
       u: 1793268000007,
-      i: idOf(1),
+      i: ID,
     });
   });
 
   const b64 = (text: string) =>
-    Buffer.from(text.replaceAll('ID', idOf(1))).toString('base64url');
+    Buffer.from(text.replaceAll('ID', ID)).toString('base64url');
 
   it.each([
     { name: 'not base64 JSON', cursor: 'not-a-cursor' },
@@ -100,71 +45,5 @@ describe('encodeThreadCursor / decodeThreadCursor', () => {
         errorCode: 'INVALID_CURSOR',
       },
     });
-  });
-});
-
-describe('selectThreadPage', () => {
-  // AC-13.2a / Element 3 Step 1: a thread raised during the traversal is not returned again; nothing is duplicated.
-  it('AC-13.2a: deleting a page-1 thread and raising a page-5 thread between pages 2 and 3 yields 119 unique ids', () => {
-    const deletedId = idOf(5);
-    const raisedId = idOf(85);
-    let threads = threadsByAge(120);
-    const page1 = page(threads, null);
-    const page2 = page(threads, page1.nextCursor);
-
-    // Between pages 2 and 3: delete thread 5, raise thread 85 (updatedAt = current maximum + 1 ms).
-    threads = threads
-      .filter((t) => t.id !== deletedId)
-      .map((t) => (t.id === raisedId ? thread(t.id, NEWEST + 1) : t));
-    const later: Page[] = [page(threads, page2.nextCursor)];
-    while (later[later.length - 1].nextCursor !== null) {
-      later.push(page(threads, later[later.length - 1].nextCursor));
-    }
-
-    expect(later).toHaveLength(4);
-    const laterIds = later.flatMap((p) => p.ids);
-    expect(laterIds).not.toContain(raisedId);
-    expect(laterIds).not.toContain(deletedId);
-    expect(laterIds).toHaveLength(79);
-    expect(laterIds).toEqual(range(41, 120).filter((id) => id !== raisedId));
-    expect(later[3].ids).toHaveLength(19);
-    expect(later[3].nextCursor).toBeNull();
-    const union = [...page1.ids, ...page2.ids, ...laterIds];
-    expect(union).toHaveLength(119);
-    expect(new Set(union).size).toBe(119);
-    expect(union).toEqual(range(1, 120).filter((id) => id !== raisedId));
-    expect(page1.ids).toContain(deletedId);
-  });
-
-  // Same value (Failure Mode Checklist): equal updatedAt → id DESC; a cursor on the tie neither repeats nor skips.
-  it('orders equal updatedAt by id DESC and pages across the tie without duplicates or gaps', () => {
-    const tie = NEWEST - 60_000;
-    const [a, b, c, d, newest, oldest] = ['a', 'b', 'c', 'd', 'e', 'f'].map(
-      uuidOf,
-    );
-    const threads = [
-      thread(b, tie),
-      thread(newest, NEWEST),
-      thread(d, tie),
-      thread(a, tie),
-      thread(c, tie),
-      thread(oldest, tie - 1),
-    ];
-
-    expect(sortThreadsForList(threads).map((t) => t.id)).toEqual([
-      newest,
-      d,
-      c,
-      b,
-      a,
-      oldest,
-    ]);
-    const pages = walk(threads, 2);
-    expect(pages.map((p) => p.ids)).toEqual([
-      [newest, d],
-      [c, b],
-      [a, oldest],
-    ]);
-    expect(pages[2].nextCursor).toBeNull();
   });
 });

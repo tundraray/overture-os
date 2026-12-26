@@ -64,15 +64,15 @@ export function ChangedAfterRun({
   );
 }
 
-/** The conversation the card stands in: the agent page's own one, or the open conversation of the route. */
+/** The conversation the card stands in: a sub-agent's own one, or the open conversation of the route. */
 export function useCardThread(): SeedTarget {
-  const pageThread = useFeedSelector(
+  const agentThread = useFeedSelector(
     (state) =>
       state.view?.kind === 'agent' ? state.view.agent.threadId : null,
     null,
   );
   const route = parseShellRoute(usePathname());
-  if (pageThread !== null) return pageThread;
+  if (agentThread !== null) return agentThread;
   return route.kind === 'chat' && route.threadId !== undefined
     ? route.threadId
     : NEW_THREAD_TARGET;

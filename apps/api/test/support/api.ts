@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
-  AgentListPageSchema,
   AgentNodeSchema,
   AgentPageViewSchema,
   ApiErrorSchema,
@@ -17,7 +16,6 @@ import {
   StopResponseSchema,
   ThreadListResponseSchema,
   ThreadSummarySchema,
-  type AgentListPage,
   type AgentNode,
   type AgentPageView,
   type ApiError,
@@ -91,7 +89,6 @@ export interface ChatApi {
   /** `POST /threads/:id/interrupt`, 200; no body. */
   interrupt(threadId: string): Promise<InterruptResponse>;
 
-  agentList(cursor?: string): Promise<AgentListPage>;
   awaiting(): Promise<AwaitingCount>;
   agentPage(agentId: string, afterSeq?: number): Promise<AgentPageView>;
   inherited(agentId: string, afterSeq?: number): Promise<InheritedHistory>;
@@ -178,8 +175,6 @@ export function chatApi(app: INestApplication<App>, session: Session): ChatApi {
         `/threads/${threadId}/interrupt`,
       ),
 
-    agentList: (cursor) =>
-      ok(200, AgentListPageSchema, 'get', `/agents${cursorQuery(cursor)}`),
     awaiting: () => ok(200, AwaitingCountSchema, 'get', '/agents/awaiting'),
     agentPage: (agentId, afterSeq) =>
       ok(

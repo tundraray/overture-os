@@ -4,6 +4,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { describeApiError } from '@/lib/api/api-request';
 import type { FeedTargetStore } from '@/features/chat/feed/feed-target-store';
 import type { logger as appLogger } from '@/lib/logger';
+import type { PanelStore } from '@/lib/shell/panel-store';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { startTimer } from '@/lib/timer';
 
@@ -55,6 +56,8 @@ export type CreateSearchStoreInput = {
   api: Pick<ThreadsApiClient, 'searchConversations'>;
   /** The shell's one feed target: every instance of the search store sets it (history-organisation KD-3). */
   feedTargets: Pick<FeedTargetStore, 'open'>;
+  /** A match of a sub-agent opens that agent's tab in its conversation's panel. */
+  panel: Pick<PanelStore, 'open'>;
   logger: SearchLogger;
   /** Searches only the archived conversations: the archive screen's instance (history-organisation KD-5). */
   archived?: boolean;
@@ -83,6 +86,7 @@ export const isSearchActive = (state: SearchState): boolean =>
 export function createSearchStore({
   api,
   feedTargets,
+  panel,
   logger,
   archived = false,
 }: CreateSearchStoreInput): SearchStore {
@@ -231,7 +235,9 @@ export function createSearchStore({
       feedTargets.open(null);
       return;
     }
-    // A match in the user's conversation has no agent; a sub-agent's opens that agent's screen (AC-13.2).
+    // Focus is left to the found place, which the agent's feed focuses once it is drawn.
+    if (match.agent !== null)
+      panel.open(match.threadId, { kind: 'agent', ...match.agent }, null, null);
     feedTargets.open({
       kind: 'place',
       source:

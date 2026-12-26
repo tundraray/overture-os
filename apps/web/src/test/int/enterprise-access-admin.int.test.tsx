@@ -1044,7 +1044,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
         name: 'Release plan',
       }),
     ).toHaveAttribute('href', '/chat/a');
-    expect(screen.getByRole('link', { name: 'Agents' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Library' })).toBeInTheDocument();
     expect(await userMenuItems(user)).toEqual([
       'My access',
       'Theme: Graphite',

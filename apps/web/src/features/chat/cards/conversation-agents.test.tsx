@@ -4,14 +4,14 @@ import { toast } from 'sonner';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { FeedProvider } from '@/features/chat/feed/feed-context';
 import { createFeedStore } from '@/features/chat/feed/feed-store';
-import { stripScripts } from '@/features/chat/feed/to-feed';
+import { runningScripts } from '@/features/chat/feed/to-feed';
 import { Toaster } from '@/components/ui/sonner';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
 import { backgroundScript, conversationView } from '@/test/fixtures';
 import { render, screen, waitFor } from '@/test/render';
-import { AgentsStrip } from './agents-strip';
+import { ConversationAgents } from './conversation-agents';
 
-describe('AgentsStrip: "Stop" of a background script', () => {
+describe('ConversationAgents: "Stop" of a background script', () => {
   afterEach(() => {
     // sonner keeps its toasts in a module store: one test's toast must not reach the next.
     toast.dismiss();
@@ -39,7 +39,7 @@ describe('AgentsStrip: "Stop" of a background script', () => {
     };
     const feed = createFeedStore({
       source: { kind: 'thread', threadId: view.thread.id },
-      // The strip's only calls: the read of the view and the stop.
+      // The component's only calls: the read of the view and the stop.
       api: api as unknown as ThreadsApiClient,
       announcer: createAnnouncerStore(),
       logger: { info: vi.fn(), warn: vi.fn() },
@@ -48,15 +48,15 @@ describe('AgentsStrip: "Stop" of a background script', () => {
     const user = userEvent.setup();
     render(
       <FeedProvider feed={feed}>
-        <AgentsStrip
+        <ConversationAgents
           agents={[]}
-          scripts={stripScripts(feed.getState().view)}
-          onOpenDecision={() => undefined}
+          scripts={runningScripts(feed.getState().view)}
         />
         <Toaster />
       </FeedProvider>,
     );
 
+    await user.click(screen.getByRole('button', { name: 'Scripts · 2' }));
     const stop = screen.getByRole('button', {
       name: 'Stop script: Exporting',
     });

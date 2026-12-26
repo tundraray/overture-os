@@ -9,7 +9,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type {
   AgentNode,
@@ -23,28 +22,25 @@ import { SessionTaskList, useAgentTasks } from '@/components/session-task-list';
 import { Thread } from '@/features/chat/thread/thread.aui';
 import { type ThreadComponents } from '@/features/chat/thread/thread-context';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { ShellLink } from '@/components/shell-link';
-import { ThreadNotice } from '@/components/thread-notice';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Resource } from '@/hooks/use-resource';
 import { BRIEF_PARTS } from '@/lib/agent-format';
 import {
   FeedRuntimeProvider,
   useFeed,
-  useFeedRetry,
   useFeedSelector,
+  useOpenAgent,
 } from '@/features/chat/feed/feed-context';
 import { isDeepAgentRun, selectAgent } from '@/features/chat/feed/to-feed';
 import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import { logger } from '@/lib/logger';
 import { describeApiError } from '@/lib/api/api-request';
-import { agentPath, parseShellRoute } from '@/lib/shell-route';
 import { pageColumn } from '@/components/page-container';
 import { cn } from '@/lib/utils';
 
 type Brief = DeepAgentRunView['brief'];
 
-/** The page has no welcome: an agent always starts with its task. */
+/** An agent's chat has no welcome: an agent always starts with its task. */
 const NoWelcome = () => null;
 
 /** AV-02 and AV-05 above the first message of the feed. */
@@ -92,6 +88,7 @@ const NO_CHILDREN: readonly AgentNode[] = [];
  */
 function TasksFeed() {
   const tasks = useContext(TasksContext);
+  const openAgent = useOpenAgent();
   const children = useFeedSelector(
     (state) => state.view?.children ?? NO_CHILDREN,
     NO_CHILDREN,
@@ -110,6 +107,7 @@ function TasksFeed() {
       tasks={tasks}
       layout="page"
       awaitingAgents={awaitingAgents}
+      onOpenAgent={openAgent}
     />
   );
 }
@@ -125,43 +123,41 @@ const BRIEF_TASKS_COMPONENTS: ThreadComponents = {
   Feed: TasksFeed,
 };
 
-type DeepAgentTabsProps = {
-  agent: AgentPageView['agent'];
-  tasksTab: boolean;
-  children: ReactNode;
-};
+/** What the chat of a deep agent shows over its composer: the feed or the plan. */
+export type AgentView = 'activity' | 'tasks';
 
 /**
- * DA-04: only a deep agent's page has the tab row "Activity" and "Tasks · {N}" under the header; it does not
- * scroll with the content. The chosen tab is the page's address, so "Back" returns to the previous one; the
- * list is read on open and on every live change of the agent's conversation, so the count is live on both tabs.
+ * DA-04: only a deep agent's chat has the tab row "Activity" and "Tasks · {N}" under the header; it does not
+ * scroll with the content. The list is read on open and on every live change of the agent's conversation, so the count
+ * is live on both tabs.
  */
-function DeepAgentTabs({ agent, tasksTab, children }: DeepAgentTabsProps) {
+function DeepAgentTabs({
+  agent,
+  view,
+  onView,
+  children,
+}: AgentChatProps & {
+  agent: AgentPageView['agent'];
+  children: ReactNode;
+}) {
   const t = useTranslations('agents.tasks');
   const tasks = useAgentTasks(agent.agentId, agent.threadId);
-  const tab = tasksTab ? 'tasks' : 'activity';
   return (
     <TasksContext.Provider value={tasks}>
-      <Tabs value={tab} className="h-full gap-0">
+      <Tabs
+        value={view}
+        onValueChange={onView}
+        className="@container h-full gap-0"
+      >
         <div className={cn(pageColumn('narrow'), 'shrink-0 pt-2')}>
-          <TabsList className="max-md:w-full">
-            <TabsTrigger
-              value="activity"
-              nativeButton={false}
-              render={<ShellLink href={agentPath(agent.agentId)} />}
-            >
-              {t('tabs.activity')}
-            </TabsTrigger>
-            <TabsTrigger
-              value="tasks"
-              nativeButton={false}
-              render={<ShellLink href={agentPath(agent.agentId, 'tasks')} />}
-            >
+          <TabsList className="w-full @md:w-fit">
+            <TabsTrigger value="activity">{t('tabs.activity')}</TabsTrigger>
+            <TabsTrigger value="tasks">
               {t('tabs.tasks', { count: tasks.data?.tasks.length ?? 0 })}
             </TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent value={tab} className="min-h-0 flex-1">
+        <TabsContent value={view} className="min-h-0 flex-1">
           {children}
         </TabsContent>
       </Tabs>
@@ -170,7 +166,7 @@ function DeepAgentTabs({ agent, tasksTab, children }: DeepAgentTabsProps) {
 }
 
 /**
- * The deep agent's brief (`GET /agents/:id/run`), read once when the page shows a deep agent; null for
+ * The deep agent's brief (`GET /agents/:id/run`), read once when the chat shows a deep agent; null for
  * any other agent, and when the read fails — 404 `RUN_NOT_FOUND` included — the task reads as text.
  */
 function useDeepAgentBrief(
@@ -199,16 +195,20 @@ function useDeepAgentBrief(
   return deepAgent ? brief : null;
 }
 
+type AgentChatProps = {
+  view: AgentView;
+  onView: (view: AgentView) => void;
+};
+
 /**
- * UXRD Screen 3 under the agent's `AgentFeedProvider`: the same `Thread` as a conversation on its own
+ * An agent's chat under its `AgentFeedProvider`: the same `Thread` as a conversation on its own
  * `FeedRuntimeProvider` (KD-1), with the meta line, the inherited history, the task or brief and
- * the composer with the MC-12 placeholder; a deep agent's page adds its tabs (deep-agents DA-04). A missing
- * agent is MC-15, any other failed read MC-16.
+ * the composer with the MC-12 placeholder; a deep agent's chat adds its tabs (deep-agents DA-04).
  */
-export function AgentScreen() {
+export function AgentChat({ view, onView }: AgentChatProps) {
   const feed = useFeed();
   if (feed === null)
-    throw new Error('AgentScreen must be used inside AgentFeedProvider');
+    throw new Error('AgentChat must be used inside AgentFeedProvider');
 
   const { libraryIndex, slots } = useShellServices();
   const runtime = useFeedRuntime(feed, slots.feedWidgets.tools);
@@ -219,31 +219,23 @@ export function AgentScreen() {
   }, [libraryIndex, feed]);
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
   const loaded = useFeedSelector((state) => state.loaded, false);
-  const loadError = useFeedSelector((state) => state.loadError, null);
   const deepAgent = agent !== null && isDeepAgentRun(agent);
   const brief = useDeepAgentBrief(agent?.agentId ?? null, deepAgent);
-  const route = parseShellRoute(usePathname());
-  const tasksTab = deepAgent && route.kind === 'agent' && route.tab === 'tasks';
-  const { retrying, retry } = useFeedRetry();
 
-  if (!retrying && loadError === 'not_found')
-    return <ThreadNotice variant="agent-not-found" />;
-  if (!retrying && loadError === 'failed')
-    return <ThreadNotice variant="agent-load-error" onRetry={retry} />;
-
-  const components = tasksTab
-    ? brief === null
-      ? TASKS_COMPONENTS
-      : BRIEF_TASKS_COMPONENTS
-    : brief === null
-      ? COMPONENTS
-      : BRIEF_COMPONENTS;
+  const components =
+    deepAgent && view === 'tasks'
+      ? brief === null
+        ? TASKS_COMPONENTS
+        : BRIEF_TASKS_COMPONENTS
+      : brief === null
+        ? COMPONENTS
+        : BRIEF_COMPONENTS;
   const thread = (
     <FeedRuntimeProvider runtime={runtime}>
       <BriefContext.Provider value={brief}>
         <Thread
           components={components}
-          historyPending={retrying || !loaded}
+          historyPending={!loaded}
           composerPlaceholder={t('composerPlaceholder', {
             status: agent?.status ?? 'working',
           })}
@@ -253,7 +245,7 @@ export function AgentScreen() {
   );
   if (agent === null || !deepAgent) return thread;
   return (
-    <DeepAgentTabs agent={agent} tasksTab={tasksTab}>
+    <DeepAgentTabs agent={agent} view={view} onView={onView}>
       {thread}
     </DeepAgentTabs>
   );

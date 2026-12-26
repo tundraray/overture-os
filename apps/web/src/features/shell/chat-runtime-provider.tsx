@@ -73,7 +73,7 @@ export function ChatRuntimeProvider({
     adapter: services.listAdapter,
     threadId,
     runtimeHook,
-    // The URL mirrors the thread only on conversation paths: agent pages and the archive keep their own path.
+    // The URL mirrors the thread only on conversation paths: the archive keeps its own path.
     onThreadIdChange: (remoteId) =>
       syncUrlWithThread({
         remoteId,
@@ -95,7 +95,7 @@ export function ChatRuntimeProvider({
 
 /**
  * The stream follows the screen (design-web.md, KD-2): `thread:<id>` once `/chat/<id>` has its item
- * open, `agent:<id>` on an agent page, no target on `/`, `/agents` and `/account`. While the URL thread
+ * open, no target on any other screen. While the URL thread
  * is still opening the current stream stays, except on the first mount, which opens the stream at once.
  * `watch` closes the previous source before opening the next one (Invariant 1).
  */
@@ -103,7 +103,6 @@ function useLiveWatch(live: LiveStore): void {
   const route = parseShellRoute(usePathname());
   const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
   const target = ((): LiveTarget | null | undefined => {
-    if (route.kind === 'agent') return `agent:${route.agentId}`;
     if (route.kind !== 'chat' || route.threadId === undefined) return null;
     return mainRemoteId === route.threadId
       ? `thread:${route.threadId}`

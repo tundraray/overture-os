@@ -48,7 +48,7 @@
 //
 // AC proof map (one proof per AC; the DC rows of the design are listed beside):
 //   AC-20.1 INT-1 | AC-20.2 INT-1 | AC-21.1 INT-2 | AC-21.2 INT-2 | AC-24.1 unit (the tab as an address) | AC-25.1 INT-3 | AC-25.2 INT-1 (library) + INT-3 (card) | AC-26.2 INT-1 + unit (the rule) | AC-27.1 INT-3 |
-//   AC-27.2 INT-3 | AC-27.3 INT-3 | AC-28.1 INT-3 (card and agent page) | AC-29.1 INT-1 + INT-3 | DC-1 INT-1 | DC-2 INT-2 | DC-3 INT-2 |
+//   AC-27.2 INT-3 | AC-27.3 INT-3 | AC-28.1 INT-3 (card and the sub-agent's tab) | AC-29.1 INT-1 + INT-3 | DC-1 INT-1 | DC-2 INT-2 | DC-3 INT-2 |
 //   DC-5 INT-1 | DC-6 unit | DC-7 INT-3 | DC-11 INT-3. The workflow form (AC-22.x, DC-4) and the record drafts (AC-26.1, DC-8–DC-10, DC-12)
 //   were removed by deep-agents (design-agent-types.md, KD-1, KD-3).
 
@@ -72,7 +72,6 @@ import {
 } from '@/test/admin-support';
 import {
   agentContent,
-  agentListPage,
   agentNode,
   agentPageView,
   confirmation,
@@ -89,6 +88,7 @@ import {
 } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
+import { saveAgentTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -165,6 +165,8 @@ const libraryRequestsSince = (
     .map((request) => `${request.method} ${request.path}`);
 
 /** Row boundary inside a long scenario: the toasts and the handlers the row stacked do not reach the next row. */
+const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
+
 function resetRow(): void {
   toast.dismiss();
   server.resetHandlers();
@@ -180,10 +182,10 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   //   the library, then he has no «Use in chat» button"; AC-29.1 (the page half: the explanation to the recipient). Design: UC-1,
   //   UC-2, UC-E1, UC-E3, DC-1, DC-5, invariant 3 and 5.
   // Behavior: the user opens `/library`, a colleague's page or a missing address -> `libraryIndex` and `GET /api/library/:id` answer ->
-  //   the row, the menu and the page show exactly the actions the flags and the viewer's rights allow, and an invisible record is one screen.
+  //   the card, the menu and the page show exactly the actions the flags and the viewer's rights allow, and an invisible record is one screen.
   // Rows (Bob is the viewer; responses are `recordSummary` / `recordDetail` fixtures):
   //   1. Given Anna's agent in her plugin «sre-tools» with `offerInChat: false` and Jira that Bob has no right to, and `general-purpose` from the company;
-  //      When Bob opens `/library` and then `/library/<id>` of Anna's agent; Then the row carries the note about Jira, the row menu and the page
+  //      When Bob opens `/library` and then `/library/<id>` of Anna's agent; Then the card carries the note about Jira, the card menu and the page
   //      have no «Use in chat» (the button is absent, not disabled), the page shows the recipient's
   //      explanation (who shared it and with which role, rights and accounts are Bob's, changes only after confirmation, who may remove it)
   //      with no field to answer; `general-purpose` sits in «System» labelled «built-in».
@@ -197,7 +199,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   //   copy that hides the dropped tools or the replaced model from the one who must know; two different screens for a deleted and a
   //   missing record, which would let a viewer tell «exists» from «does not exist» (ADR-0016).
   // @category: core-functionality
-  // @dependency: parseShellRoute, MainView, libraryIndex, libraryApi, LibraryScreen, LibraryRow, RecordPage, DefinitionView, RecordLabel, ThreadNotice (RV-02), MSW, next/navigation mock
+  // @dependency: parseShellRoute, MainView, libraryIndex, libraryApi, LibraryScreen, LibraryCard, RecordPage, DefinitionView, RecordLabel, ThreadNotice (RV-02), MSW, next/navigation mock
   // @complexity: high
   it("INT-1: a colleague's record shows only the actions its flags allow with the recipient's explanation, a copy tells what was dropped, and every 404 is one screen", async () => {
     const user = userEvent.setup();
@@ -270,7 +272,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     );
     const view = renderWithRuntime({ pathname: '/library' });
 
-    // Assert (row 1, library): the row sits in the group of Anna's turned-on plugin and notes Jira; its menu has neither
+    // Assert (row 1, library): the card sits in the group of Anna's turned-on plugin and notes Jira; its menu has neither
     //   «Use in chat» nor «Share»; the company's agent sits in «System» labelled «built-in»
     const pluginGroup = await screen.findByRole('region', {
       name: 'sre-tools · 1',
@@ -629,7 +631,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await user.clear(guarded.prompt);
     await user.type(guarded.prompt, TYPED);
 
-    await user.click(within(sidebar()).getByRole('link', { name: 'Agents' }));
+    await user.click(within(sidebar()).getByRole('link', { name: 'My apps' }));
     await askedThenStay();
     await user.click(
       within(sidebar()).getByRole('button', { name: 'New chat' }),
@@ -657,12 +659,12 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
 
     // Row 3, a clean form: the same two go at once, without a question
     const clean = await openAgentEditor();
-    await user.click(within(sidebar()).getByRole('link', { name: 'Agents' }));
+    await user.click(within(sidebar()).getByRole('link', { name: 'My apps' }));
     await user.click(
       within(sidebar()).getByRole('button', { name: 'New chat' }),
     );
     expect(clean.view.router.push.mock.calls.map(([href]) => href)).toEqual([
-      '/agents',
+      '/apps',
       '/',
     ]);
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -671,24 +673,24 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
 
   // INT-3 ---------------------------------------------------------------------------------------------------------------------------------
   // AC: AC-25.1 "Given Anna's agent in Bob's conversation asks to confirm a changing action, then the card shows the agent's name and the plugin «sre-tools»";
-  //   AC-28.1 "…Bob sees that the agent changed after the start and can run it again on version 2" (the agent page half). Design: UC-7,
+  //   AC-28.1 "…Bob sees that the agent changed after the start and can run it again on version 2" (the half of the sub-agent's tab). Design: UC-7,
   //   UC-9, UC-10 (render half), UC-E6, DC-7, DC-11, KD-2.
   // Behavior: the conversation and `GET /api/library` are read on open -> the decision card's label takes name and author from `origin` and
-  //   the plugin from the live data; the agent page shows the run's version and the restart hint of the live one.
+  //   the plugin from the live data; the sub-agent's tab shows the run's version and the restart hint of the live one.
   // Rows (`conversationView` with `agentNode.origin`, `confirmation`):
   //   1. Given Anna's agent that asks Bob to confirm an action, with `origin` (record, version 1, name) and the record in the live data in
   //      the plugin «sre-tools»; When Bob opens the conversation; Then the decision card is labelled «… · plugin sre-tools» (name from
   //      `origin`, plugin from the live data).
-  //   3. Given Anna's agent whose run started on version 1 and the live data at version 2; When Bob opens the agent page; Then the hint reads
-  //      «Will run on version 2», the running agent still shows version 1, and the page has the line of MC-17 and no button of its own.
-  //      With the record absent from the live data the page's «Start over» is disabled with the hint of MC-17; pressing the enabled one
+  //   3. Given Anna's agent whose run started on version 1 and the live data at version 2; When Bob opens the sub-agent's tab; Then the hint reads
+  //      «Will run on version 2», the running agent still shows version 1, and the tab has the line of MC-17 and no button of its own.
+  //      With the record absent from the live data the tab's «Start over» is disabled with the hint of MC-17; pressing the enabled one
   //      while the restart answers 409 `START_REFUSED` `model_not_allowed` shows the notice with the reason, and the address does not change.
   //   4. `GET /api/library` fails; Then the labels render without the plugin and without the version line, the error is logged once with the
   //      route, the status and the reason, and nothing else on the screen breaks.
   // Catches: a label that takes author, version or name from the live record instead of `origin`; an absent record rendered as a broken
   //   link or as a «changed» line; a refused restart that opens a new agent anyway.
   // @category: core-functionality
-  // @dependency: to-feed, FeedStore, libraryIndex, AgentTree, DecisionCard, AgentMeta, AgentHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
+  // @dependency: to-feed, FeedStore, libraryIndex, DecisionCard, AgentMeta, AgentTabHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
   // @complexity: high
   it('INT-3: record labels take name, author and version from the origin and the audience from the live data, and a changed record offers a restart on the new version', async () => {
     const user = userEvent.setup();
@@ -721,7 +723,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       version: 2,
       ...colleagues,
     });
-    /** Conversation `a` as the server holds it; the agent page of `a3`, Anna's agent run again later. */
+    /** Conversation `a` as the server holds it; the history of `a3`, Anna's agent run again later. */
     const held: ConversationView = conversationView({
       thread: THREAD,
       entries: [
@@ -756,14 +758,13 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         }),
       ],
     });
-    const pageOfA3 = agentPageView({
+    const historyOfA3 = agentPageView({
       agent: {
         agentId: 'a3',
         origin: agentOrigin,
         description: 'Check of incident 41',
         status: 'completed',
         threadId: 'a',
-        threadTitle: 'Export',
       },
       entries: [
         historyEntry({
@@ -787,11 +788,8 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
             entries: held.entries.filter((entry) => entry.seq > afterSeq),
           });
         }),
-        http.get(`${API}/api/agents`, () =>
-          HttpResponse.json(agentListPage([])),
-        ),
         http.get(`${API}/api/agents/a3/history`, () =>
-          HttpResponse.json(pageOfA3),
+          HttpResponse.json(historyOfA3),
         ),
       );
     };
@@ -826,32 +824,30 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
 
     view.unmount();
 
-    // Arrange (row 3, agent page): `a3` ran Anna's agent on version 1; the live record is at version 2
+    // Arrange (row 3, the tab): `a3` ran Anna's agent on version 1; the live record is at version 2
     resetRow();
     serveRuns([liveAgent]);
-    const pageView = renderWithRuntime({ pathname: '/agents/a3' });
-    expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: 'Check of incident 41',
-      }),
-    ).toBeInTheDocument();
-    const restart = screen.getByRole('button', { name: 'Start over' });
+    saveAgentTab('a', { agentId: 'a3', name: 'Check of incident 41' });
+    const tabView = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
+    const tab = await screen.findByRole('complementary', { name: 'Panel' });
+    const restart = await within(tab).findByRole('button', {
+      name: 'Start over',
+    });
 
-    // Assert (row 3, agent page): the hint names the live version; the running agent keeps version 1; MC-17 without a button of its own
+    // Assert (row 3, the tab): the hint names the live version; the running agent keeps version 1; MC-17 without a button of its own
     await waitFor(() =>
       expect(restart).toHaveAccessibleDescription('Will run on version 2'),
     );
     expect(restart).toBeEnabled();
-    const pageLabel = labelOf(document.body, 'Incident review');
-    expect(pageLabel).toHaveTextContent('version 1');
-    expect(pageLabel).not.toHaveTextContent('version 2');
+    const tabLabel = labelOf(tab, 'Incident review');
+    expect(tabLabel).toHaveTextContent('version 1');
+    expect(tabLabel).not.toHaveTextContent('version 2');
     expect(
-      screen.getByText('The agent changed after the run: now version 2'),
+      within(tab).getByText('The agent changed after the run: now version 2'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
 
-    // Act (row 3, agent page): «Start over» while the restart answers 409 `START_REFUSED` `model_not_allowed`
+    // Act (row 3, the tab): «Start over» while the restart answers 409 `START_REFUSED` `model_not_allowed`
     server.use(
       http.post(`${API}/api/agents/a3/restart`, () =>
         HttpResponse.json(
@@ -868,7 +864,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     );
     await user.click(restart);
 
-    // Assert (row 3, agent page): the notice says why and offers the record; no new agent is opened, the address stays
+    // Assert (row 3, the tab): the notice says why and offers the record; no new agent is opened, the address stays
     expect(
       await screen.findByText(
         "The Sonnet model isn't available to you — the agent didn't start. Copy it to yourself — the copy gets your model",
@@ -881,30 +877,28 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
           request.path === '/api/agents/a3/restart',
       ),
     ).toHaveLength(1);
-    expect(pageView.router.push).not.toHaveBeenCalled();
-    expect(pageView.router.replace).not.toHaveBeenCalled();
+    expect(tabView.router.push).not.toHaveBeenCalled();
+    expect(tabView.router.replace).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Open' }));
-    expect(pageView.router.push.mock.calls).toEqual([[`/library/${agentId}`]]);
-    pageView.unmount();
+    expect(tabView.router.push.mock.calls).toEqual([[`/library/${agentId}`]]);
+    tabView.unmount();
 
-    // Row 3, the record absent from the live data: the page's «Start over» is disabled with the MC-17 hint
+    // Row 3, the record absent from the live data: the tab's «Start over» is disabled with the MC-17 hint
     resetRow();
     serveRuns([]);
-    const gonePage = renderWithRuntime({ pathname: '/agents/a3' });
-    expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: 'Check of incident 41',
-      }),
-    ).toBeInTheDocument();
-    const blocked = screen.getByRole('button', { name: 'Start over' });
+    const goneView = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
+    const goneTab = await screen.findByRole('complementary', { name: 'Panel' });
+    const blocked = await within(goneTab).findByRole('button', {
+      name: 'Start over',
+    });
     await waitFor(() => expect(blocked).toBeDisabled());
     expect(blocked).toHaveAccessibleDescription(
       "The agent isn't available — can't start over",
     );
     expect(screen.queryByRole('link', { name: 'Incident review' })).toBeNull();
     expect(document.body).not.toHaveTextContent('changed after the run');
-    gonePage.unmount();
+    goneView.unmount();
+    window.localStorage.clear();
 
     // Row 4: `GET /api/library` fails - the labels render without the plugin and without the «changed» line, logged once
     resetRow();

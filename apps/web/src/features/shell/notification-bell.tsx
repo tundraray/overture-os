@@ -64,9 +64,7 @@ export function HeaderBell({ current }: { current: boolean }) {
         }
       >
         <BellIcon aria-hidden />
-        {total !== null && total > 0 && (
-          <RailBadge count={total} tone="neutral" />
-        )}
+        {total !== null && total > 0 && <RailBadge count={total} />}
       </TooltipTrigger>
       <TooltipContent side="bottom">{t('title')}</TooltipContent>
     </Tooltip>

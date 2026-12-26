@@ -23,24 +23,23 @@ function task(
   } as Task;
 }
 
-/** Two conversations of the owner; `gone` was deleted meanwhile, so its tasks are not read. */
+/** The tasks of one conversation. */
 const TASKS: readonly Task[] = [
-  task('first', 'first'),
-  task('second', 'second'),
-  task('interrupted', 'first', { status: 'running' }),
-  task('asking', 'second', { status: 'waiting', waitReason: 'children' }),
-  task('question', 'second', {
+  task('root', 'root'),
+  task('interrupted', 'root', { status: 'running' }),
+  task('asking', 'root', { status: 'waiting', waitReason: 'children' }),
+  task('question', 'root', {
     type: QUESTION_TASK_TYPE,
     parentId: 'asking',
     status: 'waiting',
     waitReason: 'human',
   }),
-  task('queued', 'second', { status: 'queued' }),
+  task('queued', 'root', { status: 'queued' }),
 ];
 
-describe('ViewOperations.listTrees', () => {
-  // Catches: a query per conversation or per agent in the owner's list of agents; a mark of one agent shown on another.
-  it('reads the agents of several conversations with one read of each kind', async () => {
+describe('ViewOperations.list', () => {
+  // Catches: a query per agent in a conversation's tree; a mark of one agent shown on another.
+  it('reads the agents of a conversation with one read of each kind', async () => {
     const reads: string[] = [];
     const read = <T>(name: string, answer: T): Promise<T> => {
       reads.push(name);
@@ -63,11 +62,7 @@ describe('ViewOperations.listTrees', () => {
       {} as never,
       {} as never,
       {
-        listTrees: (rootIds: string[]) =>
-          read(
-            'trees',
-            TASKS.filter(({ rootId }) => rootIds.includes(rootId)),
-          ),
+        listTree: () => read('tree', TASKS),
         waitingForSlot: () => read('slots', new Set(['queued'])),
       } as never,
       { withPending: () => read('interrupts', new Set(['interrupted'])) },
@@ -75,34 +70,20 @@ describe('ViewOperations.listTrees', () => {
       {} as never,
     );
 
-    const trees = await views.listTrees(['first', 'second', 'gone'], OWNER);
+    const agents = await views.list('root', OWNER);
 
     expect(
-      [...trees].map(([rootId, agents]) => [
-        rootId,
-        agents.map(({ agentId, status, waitReason }) => [
-          agentId,
-          status,
-          waitReason,
-        ]),
+      agents.map(({ agentId, status, waitReason }) => [
+        agentId,
+        status,
+        waitReason,
       ]),
     ).toEqual([
-      [
-        'first',
-        [
-          ['first', 'completed', null],
-          ['interrupted', 'interrupted', null],
-        ],
-      ],
-      [
-        'second',
-        [
-          ['second', 'completed', null],
-          ['asking', 'awaiting_confirmation', null],
-          ['queued', 'working', 'agent_limit'],
-        ],
-      ],
+      ['root', 'completed', null],
+      ['interrupted', 'interrupted', null],
+      ['asking', 'awaiting_confirmation', null],
+      ['queued', 'working', 'agent_limit'],
     ]);
-    expect(reads.sort()).toEqual(['interrupts', 'sessions', 'slots', 'trees']);
+    expect(reads.sort()).toEqual(['interrupts', 'sessions', 'slots', 'tree']);
   });
 });

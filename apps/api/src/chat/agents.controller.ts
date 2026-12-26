@@ -9,12 +9,9 @@ import {
   Req,
 } from '@nestjs/common';
 import {
-  AgentListQuerySchema,
   HistoryQuerySchema,
   McpAppRequestSchema,
   SendMessageRequestSchema,
-  type AgentListPage,
-  type AgentListQuery,
   type AgentPageView,
   type AwaitingCount,
   type DeepAgentRunView,
@@ -48,16 +45,6 @@ import {
 @Controller('agents')
 export class AgentsController {
   constructor(private readonly control: AgentControlService) {}
-
-  @RouteOutcome((page: AgentListPage) => ({ count: page.agents.length }))
-  @Get()
-  list(
-    @Query(new ZodValidationPipe(AgentListQuerySchema)) query: AgentListQuery,
-    @Req() req: AuthedRequest,
-  ): Promise<AgentListPage> {
-    const ownerId = req.user.id;
-    return this.control.page(ownerId, query.cursor);
-  }
 
   @RouteOutcome((awaiting: AwaitingCount) => ({ count: awaiting.count }))
   @Get('awaiting')

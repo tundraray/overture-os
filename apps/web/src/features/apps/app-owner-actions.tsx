@@ -21,8 +21,8 @@ export type AppOwnerActions = {
 };
 
 /**
- * What the owner does to an app from its row and its page: refine it in chat, choose who sees it, delete it. The
- * page leaves to "My apps" after the delete; a row only goes, since the list is re-read.
+ * What the owner does to an app from its card and its page: refine it in chat, choose who sees it, delete it. The
+ * page leaves to "My apps" after the delete; a card only goes, since the list is re-read.
  */
 export function useAppOwnerActions({
   record,
@@ -30,7 +30,7 @@ export function useAppOwnerActions({
   leaveToList = false,
 }: {
   record: ShareRecord & Pick<RecordSummary, 'canDelete'>;
-  /** The page re-reads the app after a save of who sees it; the row's list is re-read by the save itself. */
+  /** The page re-reads the app after a save of who sees it; the card's list is re-read by the save itself. */
   onShared?: () => void;
   leaveToList?: boolean;
 }): AppOwnerActions {

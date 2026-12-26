@@ -16,7 +16,7 @@ import type { logger as appLogger } from '@/lib/logger';
 import type { AnnouncerStore } from './announcer-store';
 import type { TabRelay } from './tab-relay';
 
-/** What the stream watches: the open conversation or the open agent page. */
+/** What the stream watches: the open conversation or the sub-agent of the open tab. */
 export type LiveTarget = `thread:${string}` | `agent:${string}`;
 
 export type LiveConnection = 'connecting' | 'open' | 'lost';
@@ -159,7 +159,7 @@ export function createLiveStore({
   logger: LiveLogger;
   /** Shares the main stream with the user's hidden tabs; the stream of a conversation beside has none. */
   relay?: TabRelay;
-  /** Whether the watched agent — a conversation's or a page's — is answering now. */
+  /** Whether the watched agent — a conversation's root or a sub-agent — is answering now. */
   isAnswering?: (target: LiveTarget | null) => boolean;
 }): LiveStore {
   const state = createStore<LiveState>()(() => ({

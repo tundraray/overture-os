@@ -21,7 +21,6 @@ import {
   DecisionRequestSchema,
   SendMessageRequestSchema,
   AGENTS_BRIEF_CONFIRMATION,
-  type AgentListPage,
   type AgentPageView,
   type Confirmation,
   type ConversationView,
@@ -39,7 +38,6 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
-  agentListPage,
   agentNode,
   agentPageView,
   confirmation,
@@ -57,12 +55,15 @@ import {
 } from '@/test/fixtures';
 import { createTestLiveSource, type TestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
+import { saveAgentTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
 const THREAD = threadSummary({ id: 'a', title: 'Export' });
 /** The stream once the shell watches conversation `a` (KD-2). */
 const WATCH_A = `${API}/api/events?watch=thread%3Aa`;
+/** The second stream while the tab of agent `c1` is on screen. */
+const WATCH_C1 = `${API}/api/events?watch=agent%3Ac1`;
 
 // ---------------------------------------------------------------------------------------------------
 // Local helpers: the emulated server of conversation `a` and a readable picture of the feed.
@@ -184,7 +185,7 @@ function answerRows(content: Element | null): string[] {
           text(row.querySelector('[data-slot="reasoning-trigger-label"]')),
         ];
       case 'agent-handoff':
-        return [`Handoff: ${text(row.querySelector('a[data-agent-id]'))}`];
+        return [`Handoff: ${text(row.querySelector('[title]'))}`];
       case 'compact-card':
       case 'artifact-card':
         return [row.getAttribute('aria-label') ?? '?'];
@@ -222,11 +223,11 @@ function describeFeedItem(item: HTMLElement): string {
 }
 
 /**
- * The feed of the open screen, top to bottom. While the agent works and the user's message is last, the library adds
+ * The feed of `screenPart`, top to bottom — of the page, its main conversation. While the agent works and the user's message is last, the library adds
  * an empty assistant placeholder that is no feed item.
  */
-function feedItems(): string[] {
-  const group = document.querySelector('[data-slot="aui_message-group"]');
+function feedItems(screenPart: ParentNode = document): string[] {
+  const group = screenPart.querySelector('[data-slot="aui_message-group"]');
   if (group === null) return [];
   return Array.from(
     group.querySelectorAll<HTMLElement>(FEED_ITEM),
@@ -290,27 +291,19 @@ function trackAnnouncements(): string[] {
 const CONNECTION_LINE = 'No connection to the server. Reconnecting…';
 
 // ---------------------------------------------------------------------------------------------------
-// Local helpers of the agent screens: the emulated agent API and readable pictures of the tree and the header.
+// Local helpers of a sub-agent's tab: the emulated agent API and its header.
 
 type AgentServer = {
-  /** What GET /agents answers now. */
-  list: AgentListPage;
   /** What GET /agents/:agentId/history holds now, by agent. */
   pages: Record<string, AgentPageView>;
   /** `afterSeq` of every history read, by agent, in request order. */
   afterSeqs: Record<string, number[]>;
 };
 
-/** Given: GET /threads, GET /agents and GET /agents/:agentId/history answer from one server-side state. */
-function serveAgents(
-  threads: ThreadSummary[],
-  list: AgentListPage,
-  pages: Record<string, AgentPageView>,
-): AgentServer {
-  const state: AgentServer = { list, pages, afterSeqs: {} };
+/** Given: GET /agents/:agentId/history answers from one server-side state. */
+function serveAgents(pages: Record<string, AgentPageView>): AgentServer {
+  const state: AgentServer = { pages, afterSeqs: {} };
   server.use(
-    threadListHandler(() => HttpResponse.json(threadList(threads))),
-    http.get(`${API}/api/agents`, () => HttpResponse.json(state.list)),
     http.get(`${API}/api/agents/:agentId/history`, ({ request, params }) => {
       const agentId = String(params['agentId']);
       const afterSeq = Number(
@@ -340,23 +333,12 @@ function serveAgents(
   return state;
 }
 
-/** The agent tree, top to bottom: each row as «task: status» (the status icon's accessible name). */
-function treeRows(): string[] {
-  return Array.from(
-    document.querySelectorAll<HTMLElement>('[data-agent-row]'),
-    (row) => {
-      const status =
-        row
-          .querySelector('[data-slot="agent-status"][role="img"]')
-          ?.getAttribute('aria-label') ?? '?';
-      return `${text(row.querySelector('[data-agent-link]'))}: ${status}`;
-    },
-  );
-}
-
-/** The agent page's header (AV-01): the `h1` and its neighbours, the status label and the control button. */
-function agentHeader(): HTMLElement {
-  const header = screen.getByRole('heading', { level: 1 }).parentElement;
+/** The header of the open sub-agent's tab: its `h2` and its neighbours, the status label and the control button. */
+function agentHeader(tab: HTMLElement): HTMLElement {
+  const header = within(tab).getByRole('heading', {
+    level: 2,
+    name: 'Error search',
+  }).parentElement;
   if (header === null) throw new Error('the agent header is not rendered');
   return header;
 }
@@ -1142,42 +1124,23 @@ describe('Agent platform web: the decision card (UC-3)', () => {
   });
 });
 
-describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
-  // AC: AC-21.1 "Given the user started an agent from the conversation, when the agent list is open, then the agent appears in the list without a reload, and a change of its status shows at once."
+describe("Agent platform web: a sub-agent's tab and its controls (UC-4)", () => {
   // AC: AC-22.1 "Given an agent worked, when the user opens it, then they see the task, the model's answers, the tool calls with arguments and results, the delivered and waiting messages, the action requests and the reports of child agents."
   // AC: AC-23.2 "Given an agent is open, when the user interrupts, stops, continues or starts it over, then the outcome matches FR-08 and FR-09, and the new status shows in the history and in the list."
-  // Behavior: /agents lists a root agent with a child in status "Working" (GET /agents)
-  //   → a `tree` note arrives, the re-read adds a new root → the new row is in the tree without a page reload
-  //   → open the agent (watch moves to `agent:<id>`, the first `ready` re-reads): history and status are shown
+  // Behavior: a conversation whose panel stands on a sub-agent's tab: the second stream watches `agent:<id>`, its `ready` re-reads
+  //   → history and status are shown
   //   → press "Stop": POST stop → the event line «Stopped by you» and a "Start over" button in the same place, focus kept there
-  //   → press "Start over": POST restart answers 201 with a new agentId → the page of the new agent is open
-  // Catches: the tree not refreshing on a `tree` note, the agent page not following the screen change (stale watch / old history),
-  //   the control button not reflecting the status after stop, restart opening the old agent instead of the new one
+  //   → press "Start over": POST restart answers 201 with a new agentId → the tab of the new agent is selected, the old one stays
+  // Catches: the tab not following its agent (stale watch / old history), the control button not reflecting the status after
+  //   stop, restart opening the old agent instead of the new one
   // Verification items:
-  // - exactly one event source is open at any moment, also across the /agents → /agents/<id> switch (invariant 1)
+  // - the main stream keeps the conversation, and the second one watches one agent at a time
   // - the stop button and "Start over" are one element whose label changes, so focus stays on it
-  // - after restart the route is /agents/<new agentId>, and the page title/h1 belong to the new agent
   // @category: core-functionality
-  // @dependency: LiveStore (watch switch), FeedStore (agent source), AgentTree, AgentScreen, AgentHeader, AgentStatus, threadsApiClient, MSW
+  // @dependency: LiveStore (second stream), FeedStore (agent source), PanelTabs, AgentTab, AgentTabHeader, AgentStatus, threadsApiClient, MSW
   // @complexity: high
-  it('AC-21.1 / AC-22.1 / AC-23.2: a new root appears in the tree on a `tree` note; the agent page shows history and status; stop swaps to "Start over"; restart opens the new agent', async () => {
-    // Arrange: a working root of conversation `a` with a working child; the child's page holds its task and one tool call
-    const root = {
-      agentId: 'r1',
-      description: 'Log review',
-      threadId: 'a',
-      threadTitle: 'Export',
-      createdAt: fixtureTime(1),
-      children: [
-        agentNode({
-          agentId: 'c1',
-          parentId: 'r1',
-          depth: 2,
-          description: 'Error search',
-          createdAt: fixtureTime(2),
-        }),
-      ],
-    };
+  it('AC-22.1 / AC-23.2: the tab shows history and status; stop swaps to "Start over"; restart opens the new agent\'s tab', async () => {
+    // Arrange: conversation `a` with the tab of a working sub-agent, whose chat holds its task and one tool call
     const childAgent = (agentId: string, status: 'working' | 'stopped') => ({
       agentId,
       parentId: 'r1',
@@ -1185,7 +1148,6 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
       description: 'Error search',
       status,
       threadId: 'a',
-      threadTitle: 'Export',
       parentDescription: 'Log review',
     });
     const childEntries = [
@@ -1221,7 +1183,9 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
         },
       }),
     ];
-    const agents = serveAgents([THREAD], agentListPage([root]), {
+    serveConversation(THREAD, conversationView({ thread: THREAD }));
+    saveAgentTab('a', { agentId: 'c1', name: 'Error search' });
+    const agents = serveAgents({
       c1: agentPageView({
         agent: childAgent('c1', 'working'),
         entries: childEntries,
@@ -1259,82 +1223,42 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
     );
     const user = userEvent.setup();
     const live = createTestLiveSource();
-    const { router, setPathname } = renderWithRuntime({
-      pathname: '/agents',
+    renderWithRuntime({
+      pathname: '/chat/a',
       liveSource: live,
+      media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
     });
-
-    // Assert (tree): the stream has no target; the root is expanded with its working child
+    const tab = await screen.findByRole('complementary', { name: 'Panel' });
     await waitFor(() =>
-      expect(treeRows()).toEqual([
-        'Log review: Working',
-        'Error search: Working',
-      ]),
-    );
-    expect(live.opened).toEqual([{ url: `${API}/api/events`, closed: false }]);
-
-    // Act: a new root is stored and a `tree` note arrives
-    agents.list = agentListPage([
-      {
-        agentId: 'r2',
-        description: 'Sales summary',
-        threadId: 'a',
-        threadTitle: 'Export',
-        status: 'completed',
-        createdAt: fixtureTime(10),
-        finishedAt: fixtureTime(20),
-      },
-      root,
-    ]);
-    live.emit('change', { threadId: 'a', kind: 'state' });
-
-    // Assert: the new root is first in the tree without a reload (AC-21.1)
-    await waitFor(() =>
-      expect(treeRows()).toEqual([
-        'Sales summary: Completed',
-        'Log review: Working',
-        'Error search: Working',
-      ]),
-    );
-
-    // Act: open the child agent; the stream moves to it and its first `ready` re-reads
-    setPathname('/agents/c1');
-    const title = await screen.findByRole('heading', {
-      level: 1,
-      name: 'Error search',
-    });
-    await waitFor(() =>
-      expect(live.current()?.url).toBe(`${API}/api/events?watch=agent%3Ac1`),
-    );
-    await waitFor(() =>
-      expect(feedItems()).toEqual([
+      expect(feedItems(tab)).toEqual([
         'You: Find errors in the logs',
         // A chain of one step shows as that step's row; the turn's text follows it.
         'Answer: Chain: Working · search (success) · Looking at the logs.',
       ]),
     );
-    live.emit('ready', {});
+    live.emit('ready', {}, { url: WATCH_C1 });
     await waitFor(() => expect(agents.afterSeqs['c1']).toEqual([0, 3]));
 
-    // Assert (agent page): the task under its caption «Assignment» (MC-21), the answer with its tool call, the status in the header (AC-22.1)
-    expect(screen.getByText('Assignment')).toBeInTheDocument();
-    expect(title).toHaveTextContent('Error search');
-    expect(within(agentHeader()).getByText('Working')).toBeInTheDocument();
+    // Assert: the task under its caption «Assignment» (MC-21), the answer with its tool call, the status in the header (AC-22.1)
+    expect(within(tab).getByText('Assignment')).toBeInTheDocument();
+    expect(within(agentHeader(tab)).getByText('Working')).toBeInTheDocument();
 
     // Act: «Stop»
-    const control = within(agentHeader()).getByRole('button', {
+    const control = within(agentHeader(tab)).getByRole('button', {
       name: 'Stop',
     });
-    await user.click(control);
+    // By keyboard: jsdom has no layout, so the panel's resize handle takes the focus of any pointer press.
+    control.focus();
+    await user.keyboard('{Enter}');
 
     // Assert: «Stopped by you» ends the history — the last part of the turn it ended; the same button now reads «Start over»
     // and keeps focus (AC-23.2)
     await waitFor(() =>
-      expect(feedItems().at(-1)).toMatch(/· Event: Stopped by you$/),
+      expect(feedItems(tab).at(-1)).toMatch(/· Event: Stopped by you$/),
     );
-    expect(within(agentHeader()).getByText('Stopped')).toBeInTheDocument();
+    expect(within(agentHeader(tab)).getByText('Stopped')).toBeInTheDocument();
     expect(
-      within(agentHeader()).getByRole('button', { name: 'Start over' }),
+      within(agentHeader(tab)).getByRole('button', { name: 'Start over' }),
     ).toBe(control);
     expect(control).toHaveFocus();
     expect(stopped).toEqual(['c1']);
@@ -1342,40 +1266,27 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
     // Act: «Start over»; the server answers 201 with the new agent
     await user.click(control);
 
-    // Assert: the router opens the new agent, not the old one
+    // Assert: the new agent's tab stands next to the old one and is selected — its own history and status, the second stream on it
     await waitFor(() =>
-      expect(router.push.mock.calls).toEqual([['/agents/c2']]),
+      expect(feedItems(tab)).toEqual(['You: Find errors in the logs']),
     );
     expect(restarted).toEqual(['c1']);
-
-    // Act: Next performs the navigation
-    setPathname('/agents/c2');
-
-    // Assert: the new agent's page — its own history and status, its `h1` focused, the stream watching it
-    await waitFor(() =>
-      expect(feedItems()).toEqual(['You: Find errors in the logs']),
-    );
-    const newTitle = screen.getByRole('heading', {
-      level: 1,
-      name: 'Error search',
-    });
-    await waitFor(() => expect(newTitle).toHaveFocus());
-    expect(within(agentHeader()).getByText('Working')).toBeInTheDocument();
     expect(
-      within(agentHeader()).getByRole('button', { name: 'Stop' }),
+      within(tab)
+        .getAllByRole('tab', { name: 'Error search' })
+        .map((pill) => pill.getAttribute('aria-selected')),
+    ).toEqual(['false', 'true']);
+    expect(within(agentHeader(tab)).getByText('Working')).toBeInTheDocument();
+    expect(
+      within(agentHeader(tab)).getByRole('button', { name: 'Stop' }),
     ).toBeInTheDocument();
-    await waitFor(() =>
-      expect(live.current()?.url).toBe(`${API}/api/events?watch=agent%3Ac2`),
-    );
     expect(agents.afterSeqs).toEqual({ c1: [0, 3, 3, 4], c2: [0] });
-
-    // Assert (invariant 1): the stream followed every screen, one source at a time
-    expect(live.opened).toEqual([
-      { url: `${API}/api/events`, closed: true },
-      { url: `${API}/api/events?watch=agent%3Ac1`, closed: true },
-      { url: `${API}/api/events?watch=agent%3Ac2`, closed: false },
-    ]);
-    expect(live.mostOpenAtOnce()).toBe(1);
+    expect(live.current({ url: WATCH_C1 })).toBeUndefined();
+    expect(
+      live.current({ url: `${API}/api/events?watch=agent%3Ac2` }),
+    ).toBeDefined();
+    expect(live.current()?.url).toBe(WATCH_A);
+    expect(live.mostOpenAtOnce()).toBe(2);
   });
 });
 

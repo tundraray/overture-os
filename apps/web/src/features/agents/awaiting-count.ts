@@ -30,8 +30,8 @@ export type CreateAwaitingCountStoreInput = {
 };
 
 /**
- * NV-01 and attention-push KD-4: the one count of decisions waiting for the user that "Agents", the tab title
- * and the tab icon show, so they always agree. A failed read keeps the previous number.
+ * attention-push KD-4: the one count of decisions waiting for the user that the browser tab's title
+ * and icon show, so they always agree. A failed read keeps the previous number.
  */
 export function createAwaitingCountStore({
   api,

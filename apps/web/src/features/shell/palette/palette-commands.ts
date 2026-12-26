@@ -2,7 +2,6 @@ import { ACCOUNT_PATH } from '@overture-os/contracts';
 import type { PanelTabKind } from '@/lib/shell/panel-store';
 import {
   ADMIN_SECTION_IDS,
-  AGENTS_PATH,
   adminPath,
   appsPath,
   libraryPath,
@@ -18,7 +17,6 @@ import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 export type GoTarget =
   | 'chats'
   | 'tasks'
-  | 'agents'
   | 'library'
   | 'apps'
   | 'schedules'
@@ -116,8 +114,6 @@ export function goTargetPath(target: GoTarget): string {
       return '/';
     case 'tasks':
       return trackerPath();
-    case 'agents':
-      return AGENTS_PATH;
     case 'library':
       return libraryPath();
     case 'apps':
@@ -132,7 +128,6 @@ export function goTargetPath(target: GoTarget): string {
 const RAIL_TARGETS: readonly GoTarget[] = [
   'chats',
   'tasks',
-  'agents',
   'library',
   'apps',
   'schedules',

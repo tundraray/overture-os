@@ -11,27 +11,10 @@ import {
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { Tray, TrayEntry } from '@/features/chat/feed/to-feed';
 import { agentDescription } from '@/i18n/builtin-name';
-import { prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 /** message-queue.md, Variants: three entries are shown, the rest fold into "and {N} more". */
 const VISIBLE_ENTRIES = 3;
-
-/**
- * A working agent of the strip "Conversation agents": scrolls the feed to its run row (`data-agent-id`) and moves focus
- * onto it (message-queue.md, the strip's States).
- */
-export function focusFeedCard(agentId: string): void {
-  const card = document.querySelector<HTMLElement>(
-    `[data-agent-id="${CSS.escape(agentId)}"]`,
-  );
-  if (card === null) return;
-  card.scrollIntoView({
-    block: 'center',
-    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-  });
-  card.focus({ preventScroll: true });
-}
 
 /**
  * message-queue.md, Content Rules: a message with files ends with their count after « · », a message without text is

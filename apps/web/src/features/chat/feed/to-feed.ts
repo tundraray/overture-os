@@ -40,7 +40,6 @@ import {
   type AgentPageView,
   type AgentStatus,
   type AgentView,
-  type AgentWaitReason,
   type AnswerToolCall,
   type AppRef,
   type BackgroundScript,
@@ -102,7 +101,7 @@ import type {
 // Inputs
 
 /**
- * A conversation or an agent page with every history entry read so far. `hasOlder` — entries older than the first
+ * A conversation or a sub-agent's chat with every history entry read so far. `hasOlder` — entries older than the first
  * one read exist (live-feed KD-2): the feed holds a window, not the start of the history.
  */
 export type FeedView = {
@@ -156,7 +155,7 @@ export function isDeepAgentRun(agent: Pick<AgentView, 'origin'>): boolean {
 
 /**
  * A page reports `starredSeqs` and `unavailableMentions` for its own entries only (composer-context DC-5, KD-6): a view
- * read in several pages joins theirs to its own. An agent page has neither.
+ * read in several pages joins theirs to its own. A sub-agent's chat has neither.
  */
 export function joinWindowMarks(
   view: FeedView,
@@ -820,7 +819,7 @@ export type FeedMessageMeta =
   | {
       /** A turn's message (chat-aui-model KD-1): everything the agent did in the turn and its final answer. */
       kind: 'answer';
-      /** AV-04: on an agent page a turn that ends in an answer without tool calls is the agent's report. */
+      /** AV-04: in a sub-agent's chat a turn that ends in an answer without tool calls is the agent's report. */
       report: boolean;
       /** The `seq` of every entry the message draws, in order. */
       seqs: readonly number[];
@@ -844,7 +843,8 @@ type MessageTiming = NonNullable<
 /**
  * A text part of a turn's message (KD-1, KD-2): `id` is `seq-{seq}` of its answer, `draft` for the draft's;
  * `intermediate` — more steps of the turn follow it, so it is no final answer; `goesOn` — a part of a cut-off answer
- * that later text of the turn goes on from, so it belongs to the final answer.
+ * that later text of the turn goes on from, so it belongs to the final answer; `status` — the text is written whole:
+ * it shows at once wherever it moves in the message, while the text still written is revealed as it comes.
  */
 export type FeedTextPart = {
   type: 'text';
@@ -852,6 +852,7 @@ export type FeedTextPart = {
   text: string;
   intermediate?: true;
   goesOn?: true;
+  status?: { type: 'complete' };
 };
 
 /** A source of a call's result, right after the call (KD-6): it knows its call and its number. */
@@ -1559,7 +1560,13 @@ function draftParts(draft: Draft): LikePart[] {
     });
   }
   if (draft.text !== '') {
-    const text: FeedTextPart = { type: 'text', id: 'draft', text: draft.text };
+    const text: FeedTextPart = {
+      type: 'text',
+      id: 'draft',
+      text: draft.text,
+      // The model writes its text before its calls.
+      ...(draft.calls.length > 0 && { status: { type: 'complete' } }),
+    };
     parts.push(text);
   }
   parts.push(...draft.calls.map(draftCallPart));
@@ -2043,6 +2050,7 @@ function addAnswer(
       type: 'text',
       id: seqPartId(entry.seq),
       text,
+      status: { type: 'complete' },
       ...(hasCalls && !goesOn ? { intermediate: true as const } : {}),
       ...(goesOn ? { goesOn: true as const } : {}),
     };
@@ -2447,15 +2455,15 @@ export function drawsPending(
   );
 }
 
-/** The agent of an agent page's view; null for a conversation and before the first read. */
+/** The agent of a sub-agent's view; null for a conversation and before the first read. */
 export const selectAgent = (view: FeedView | null) =>
   view?.kind === 'agent' ? view.agent : null;
 
-/** The conversation of a conversation's view; null for an agent page and before the first read. */
+/** The conversation of a conversation's view; null for a sub-agent and before the first read. */
 export const selectThreadId = (view: FeedView | null): string | null =>
   view?.kind === 'thread' ? view.threadId : null;
 
-/** The conversation a feed stands in: the conversation itself, or the agent page's own (feed-widgets KD-6). */
+/** The conversation a feed stands in: the conversation itself, or the sub-agent's own (feed-widgets KD-6). */
 export const feedThreadIdOf = (view: FeedView | null): string | null =>
   view === null
     ? null
@@ -2463,7 +2471,7 @@ export const feedThreadIdOf = (view: FeedView | null): string | null =>
       ? view.threadId
       : view.agent.threadId;
 
-/** The agent whose feed this is: a conversation's root, or the agent of an agent page. */
+/** The agent whose feed this is: a conversation's root, or the sub-agent itself. */
 export const feedAgentIdOf = (view: FeedView): string =>
   view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
 
@@ -2498,14 +2506,14 @@ const treeActive = (nodes: readonly AgentNode[]): boolean =>
 /**
  * The branch buttons (improvements KD-3): a conversation that is a chat, whose root and every agent of its tree
  * neither works nor waits for a decision, and that runs no background script — the facts the server refuses a fork by.
- * False for an agent page.
+ * False for a sub-agent's chat.
  */
 export const canFork = (view: FeedView | null): boolean =>
   view?.kind === 'thread' &&
   view.thread.forkable &&
   !isActive(view.chat.status) &&
   !treeActive(view.children) &&
-  stripScripts(view).length === 0;
+  runningScripts(view).length === 0;
 
 /** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
 export function isComposerMessage(
@@ -2588,68 +2596,38 @@ export function newDividerSeq(
   return null;
 }
 
-/** An agent of the strip "Conversation agents" (improvements UXRD IM-11). */
-export type StripAgent = {
-  agentId: string;
-  description: string;
-  origin: AgentNode['origin'];
-  status: 'working' | 'awaiting_confirmation';
-  /** The agent's own wait reason, not its subtree's: the strip shows «Queued» only when the agent itself waits (KD-5). */
-  waitReason: AgentWaitReason | null;
-  /** The open decision of the agent or of an agent under it: the card a waiting agent leads to; null — its run card. */
-  decisionId: string | null;
-};
-
-const subtreeIds = (node: AgentNode): string[] => [
-  node.agentId,
-  ...node.children.flatMap(subtreeIds),
-];
-
-/** The agent or an agent under it waits for the user (strip "Conversation agents", subagent block «Waiting for you»). */
+/** The agent or an agent under it waits for the user. */
 export const subtreeWaits = (node: AgentNode): boolean =>
   node.status === 'awaiting_confirmation' || node.children.some(subtreeWaits);
 
 /**
- * The strip "Conversation agents" (improvements IM-11, AC-12.1, AC-12.2): the root's direct children that work or wait, the
- * waiting first. An agent whose subagent waits — a deep agent's step — stands as waiting and leads to that decision.
- * Empty for an agent page and before the first read.
+ * The agents of one level with their own children ordered the same way: the waiting first, then the working and
+ * queued, then the rest; the newest first in each group.
  */
-export function stripAgents(view: FeedView | null): StripAgent[] {
-  if (view?.kind !== 'thread') return [];
-  const agents = view.children
-    .filter((node) => isActive(node.status))
-    .map((node): StripAgent => {
-      const ids = new Set(subtreeIds(node));
-      const open = view.decisions.find(
-        (d) => d.status === 'open' && ids.has(d.agentId),
-      );
-      return {
-        agentId: node.agentId,
-        description: node.description,
-        origin: node.origin,
-        status: subtreeWaits(node) ? 'awaiting_confirmation' : 'working',
-        waitReason: node.waitReason,
-        decisionId: open?.decisionId ?? null,
-      };
-    });
-  // Array.prototype.sort is stable: each group keeps the API's order.
-  return agents.sort(
-    (a, b) =>
-      Number(b.status === 'awaiting_confirmation') -
-      Number(a.status === 'awaiting_confirmation'),
-  );
+export function orderAgents(nodes: readonly AgentNode[]): AgentNode[] {
+  const group = (node: AgentNode): number =>
+    subtreeWaits(node) ? 0 : isActive(node.status) ? 1 : 2;
+  return nodes
+    .map((node) => ({ ...node, children: orderAgents(node.children) }))
+    .sort(
+      (a, b) => group(a) - group(b) || time(b.createdAt) - time(a.createdAt),
+    );
 }
+
+/** Every agent of the tree in one list, the nested right after their parent. */
+export const withNested = (nodes: readonly AgentNode[]): AgentNode[] =>
+  nodes.flatMap((node) => [node, ...withNested(node.children)]);
 
 /** A background script that still runs. */
 export type RunningScript = Extract<BackgroundScript, { state: 'running' }>;
 
 /** The running background scripts of the feed's agent, in the server's order; empty before the first read. */
-export const stripScripts = (view: FeedView | null): RunningScript[] =>
+export const runningScripts = (view: FeedView | null): RunningScript[] =>
   view === null
     ? []
     : view.scripts.filter((script) => script.state === 'running');
 
-/** The conversation's root asks (MC-19): "Chat wants to run:", "Chat asks:". False for an agent page. */
+/** The conversation's root asks (MC-19): "Chat wants to run:", "Chat asks:". False for a sub-agent's chat. */
 export const askedByChat = (view: FeedView, decision: Confirmation): boolean =>
   view.kind === 'thread' && decision.agentId === view.chat.rootAgentId;
 

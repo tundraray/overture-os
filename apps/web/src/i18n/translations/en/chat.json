@@ -51,7 +51,7 @@
     "cancel": "Cancel",
     "send": "Send"
   },
-  "agentsStrip": {
+  "conversationAgents": {
     "region": {
       "agents": "Conversation agents",
       "scripts": "Conversation scripts",
@@ -59,10 +59,13 @@
     },
     "heading": {
       "agents": "{count, plural, =1 {Agent · 1} other {Agents · #}}",
-      "scripts": "{count, plural, =1 {Script · 1} other {Scripts · #}}",
-      "both": "In progress · {count}"
+      "scripts": "{count, plural, =1 {Script · 1} other {Scripts · #}}"
     },
-    "agent": "{name}, {status}",
+    "summary": {
+      "waiting": "waiting {count}",
+      "working": "working {count}",
+      "scripts": "{count, plural, =1 {1 script} other {# scripts}}"
+    },
     "script": "{name}, running for {time}",
     "stop": "Stop",
     "stopScript": "Stop script: {name}",

@@ -80,7 +80,7 @@ export type ThreadProps = {
    * skeleton, the composer stays docked and editable, sending is blocked until the history arrives.
    */
   historyPending?: boolean | undefined;
-  /** The composer's placeholder: the conversation's by default, MC-12 on an agent page. */
+  /** The composer's placeholder: the conversation's by default, MC-12 in a sub-agent's chat. */
   composerPlaceholder?: string | undefined;
   /**
    * The conversation's `composerSeed` target (custom-agents KD-5): its id, or `NEW_THREAD_TARGET` on `/`.
@@ -300,7 +300,10 @@ const ThreadRoot: FC<{
                         }
                       />
                     ) : training !== null ? (
-                      <TrainingLine testRun={training.testRun} />
+                      <>
+                        <FeedTray />
+                        <TrainingLine testRun={training.testRun} />
+                      </>
                     ) : (
                       <>
                         {ArchivedNotice && <ArchivedNotice />}

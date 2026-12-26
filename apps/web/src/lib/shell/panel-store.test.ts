@@ -25,6 +25,9 @@ const DOC_2: PanelTab = {
 const BESIDE_1: PanelTab = { kind: 'beside', threadId: 'thread-c' };
 const BESIDE_2: PanelTab = { kind: 'beside', threadId: 'thread-d' };
 
+const AGENT_1: PanelTab = { kind: 'agent', agentId: 'a1', name: 'Research' };
+const AGENT_2: PanelTab = { kind: 'agent', agentId: 'a2', name: 'Log reader' };
+
 const noLog = { warn: () => undefined };
 
 /** A fresh store, as after a reload, with conversation A on screen. */
@@ -77,6 +80,23 @@ describe('panel store', () => {
       panel: {
         tabs: ['beside', 'document:thread-a:1'],
         selected: 'beside',
+        open: true,
+      },
+    },
+    {
+      name: 'each agent has one tab beside the conversation beside, kept through a reload',
+      act: (store) => {
+        store.open(A, BESIDE_1);
+        store.open(A, AGENT_1);
+        store.open(A, AGENT_2);
+        store.open(A, AGENT_1);
+        const reloaded = storeOnA();
+        expect(reloaded.getState().tabs).toEqual([BESIDE_1, AGENT_1, AGENT_2]);
+        return reloaded;
+      },
+      panel: {
+        tabs: ['beside', 'agent:a1', 'agent:a2'],
+        selected: 'agent:a1',
         open: true,
       },
     },

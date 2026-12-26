@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   BellIcon,
-  BotIcon,
   ClockIcon,
   LibraryBigIcon,
   MessagesSquareIcon,
@@ -14,7 +13,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useStore } from 'zustand';
 import { ShellLink } from '@/components/shell-link';
 import { Button } from '@/components/ui/button';
 import { useSidebar } from '@/components/ui/sidebar';
@@ -26,7 +24,6 @@ import {
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import { focusShellTarget } from '@/lib/focus';
 import {
-  AGENTS_PATH,
   adminPath,
   appsPath,
   libraryPath,
@@ -35,7 +32,6 @@ import {
   schedulesPath,
   trackerPath,
 } from '@/lib/shell-route';
-import { useShellServices } from '@/lib/shell/shell-services';
 import { useAdminRight } from '@/lib/shell/use-admin-right';
 import type { TourStepName } from '@/lib/shell/tour-step';
 import { useAttentionTotal, useBellName } from './notification-bell';
@@ -71,10 +67,6 @@ export function NavRail({ onMobilePick }: NavRailProps) {
   const { isMobile } = useSidebar();
   const route = parseShellRoute(usePathname());
   const adminRight = useAdminRight();
-  const awaiting = useStore(
-    useShellServices().awaitingCount,
-    (state) => state.count,
-  );
   const tCentre = useTranslations('notificationCentre');
   const attention = useAttentionTotal();
   const bellName = useBellName(attention);
@@ -112,24 +104,6 @@ export function NavRail({ onMobilePick }: NavRailProps) {
             current={route.kind === 'tracker' || route.kind === 'trackerTask'}
             onPick={onPick}
           />
-          <RailLink
-            href={AGENTS_PATH}
-            label={t('sidebar.agents')}
-            name={
-              awaiting > 0
-                ? t('sidebar.awaiting', {
-                    section: t('sidebar.agents'),
-                    count: awaiting,
-                  })
-                : undefined
-            }
-            icon={BotIcon}
-            current={route.kind === 'agents' || route.kind === 'agent'}
-            onPick={onPick}
-            tour="agents"
-          >
-            {awaiting > 0 && <RailBadge count={awaiting} tone="approval" />}
-          </RailLink>
           <RailLink
             href={libraryPath()}
             label={t('sidebar.library')}
@@ -176,7 +150,7 @@ export function NavRail({ onMobilePick }: NavRailProps) {
               tour="notifications"
             >
               {attention !== null && attention > 0 && (
-                <RailBadge count={attention} tone="neutral" />
+                <RailBadge count={attention} />
               )}
             </RailLink>
           )}

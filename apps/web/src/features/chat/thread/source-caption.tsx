@@ -15,17 +15,17 @@ import { type FC } from 'react';
 /**
  * MC-9, MC-10 (the task captions — custom-agents MC-21): the caption above a message or an answer. On a conversation the task is the first
  * message with no caption, a user's message never has one; a message the user did not write
- * names its source, and on an agent page the answer that ended a turn is "Report" (AV-04).
+ * names its source, and in a sub-agent's chat the answer that ended a turn is "Report" (AV-04).
  */
 function sourceCaption(
   t: ChatTranslator,
   locale: Locale,
   custom: Record<string, unknown>,
-  onAgentPage: boolean,
+  inAgentChat: boolean,
 ): string | null {
   switch (custom['kind']) {
     case 'task':
-      return onAgentPage ? t('caption.assignment') : null;
+      return inAgentChat ? t('caption.assignment') : null;
     case 'parent': {
       if (custom['fromConversation'] === true) return t('caption.fromChat');
       const sender = custom['senderDescription'];
@@ -49,12 +49,12 @@ function sourceCaption(
 export const useSourceCaption = (): string | null => {
   const t = useTranslations('chat');
   const locale = useLocale();
-  const onAgentPage = useFeedSelector(
+  const inAgentChat = useFeedSelector(
     (state) => state.view?.kind === 'agent',
     false,
   );
   return useAuiState((s) =>
-    sourceCaption(t, locale, s.message.metadata.custom, onAgentPage),
+    sourceCaption(t, locale, s.message.metadata.custom, inAgentChat),
   );
 };
 

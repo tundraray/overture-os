@@ -40,8 +40,10 @@ type RecordLabelSource =
 type RecordLabelVariant =
   /** The row variant: the label names the record itself. */
   | { variant: 'row'; onRemove?: never }
-  /** The under-a-title variant: a caption under another title (a run card, a decision card, the agent tree). */
+  /** The under-a-title variant: a caption under another title (a run card, a decision card, a sub-agent's chat). */
   | { variant: 'under'; onRemove?: never }
+  /** The card variant: the name on its own line, the source and the version under it. */
+  | { variant: 'card'; onRemove?: never }
   /** The chip variant: a chosen record that can be removed; the source goes to the hint. */
   | { variant: 'chip'; onRemove: () => void };
 
@@ -49,11 +51,10 @@ export type RecordLabelProps = RecordLabelSource &
   RecordLabelVariant & {
     /** The record page the name links to; no link without it, and none on an unavailable record. */
     href?: string;
-    /** "version {N}" — only where the number explains the behaviour (a run card, the agent page). */
+    /** "version {N}" — only where the number explains the behaviour (a run card, a sub-agent's chat). */
     showVersion?: boolean;
     /** `false` — the source is plain from the place ("Mine" in the library, the header of one's own editor). */
     showSource?: boolean;
-    className?: string;
   };
 
 type LabelData = {
@@ -87,16 +88,45 @@ export function RecordLabel(props: RecordLabelProps) {
   const t = useTranslations('library');
   const data = useLabelData(props);
   if (props.variant === 'chip')
-    return (
-      <RecordChip
-        data={data}
-        onRemove={props.onRemove}
-        className={props.className}
-      />
-    );
+    return <RecordChip data={data} onRemove={props.onRemove} />;
 
   const showSource = props.showSource ?? true;
   const source = showSource ? sourceOf(t, data) : null;
+  const showVersion = props.showVersion === true;
+  const spoken = (
+    <span className="sr-only">{spokenRest(t, data, showVersion)}</span>
+  );
+  const href = data.unavailable ? undefined : props.href;
+
+  if (props.variant === 'card')
+    return (
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <LabelName
+          name={data.name}
+          href={href}
+          className="text-foreground max-w-full self-start text-ui font-medium"
+        />
+        {spoken}
+        {(source !== null || showVersion) && (
+          <span
+            aria-hidden
+            className="text-muted-foreground text-caption break-words"
+          >
+            {source?.badge === true ? (
+              <StateBadge variant="source">{source.text}</StateBadge>
+            ) : (
+              source?.text
+            )}
+            {source !== null && showVersion && ' '}
+            {showVersion && (
+              <span className="whitespace-nowrap tabular-nums">
+                {t('label.version', { version: data.version })}
+              </span>
+            )}
+          </span>
+        )}
+      </span>
+    );
 
   const under = props.variant === 'under';
   const nameClass = under
@@ -108,28 +138,10 @@ export function RecordLabel(props: RecordLabelProps) {
       className={cn(
         'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1',
         under ? 'text-muted-foreground text-caption font-medium' : 'text-ui',
-        props.className,
       )}
     >
-      {props.href !== undefined && !data.unavailable ? (
-        <Link
-          href={props.href}
-          title={data.name}
-          className={cn(
-            nameClass,
-            'min-w-0 truncate rounded-sm underline-offset-2 hover:underline',
-          )}
-        >
-          {data.name}
-        </Link>
-      ) : (
-        <span title={data.name} className={cn(nameClass, 'min-w-0 truncate')}>
-          {data.name}
-        </span>
-      )}
-      <span className="sr-only">
-        {spokenRest(t, data, props.showVersion === true)}
-      </span>
+      <LabelName name={data.name} href={href} className={nameClass} />
+      {spoken}
       {source !== null &&
         (source.badge ? (
           <span aria-hidden className="flex shrink-0 whitespace-nowrap">
@@ -153,7 +165,7 @@ export function RecordLabel(props: RecordLabelProps) {
           </StateBadge>
         </span>
       )}
-      {props.showVersion === true && (
+      {showVersion && (
         <span
           aria-hidden
           className="text-muted-foreground text-caption tabular-nums"
@@ -162,6 +174,36 @@ export function RecordLabel(props: RecordLabelProps) {
         </span>
       )}
     </span>
+  );
+}
+
+/** The name on one line, whole in the hint; a link where the record has a page for the viewer. */
+function LabelName({
+  name,
+  href,
+  className,
+}: {
+  name: string;
+  href: string | undefined;
+  className: string;
+}) {
+  if (href === undefined)
+    return (
+      <span title={name} className={cn(className, 'min-w-0 truncate')}>
+        {name}
+      </span>
+    );
+  return (
+    <Link
+      href={href}
+      title={name}
+      className={cn(
+        className,
+        'min-w-0 truncate rounded-sm underline-offset-2 hover:underline',
+      )}
+    >
+      {name}
+    </Link>
   );
 }
 
@@ -206,11 +248,9 @@ export function RecordSource({ summary }: { summary: RecordSummary }) {
 function RecordChip({
   data,
   onRemove,
-  className,
 }: {
   data: LabelData;
   onRemove: () => void;
-  className?: string;
 }) {
   const t = useTranslations('library');
   const hint = sourceOf(t, data);
@@ -221,7 +261,6 @@ function RecordChip({
       plugin={data.plugin ?? undefined}
       title={hint === null ? data.name : `${data.name} · ${hint.text}`}
       onRemove={onRemove}
-      className={className}
     />
   );
 }

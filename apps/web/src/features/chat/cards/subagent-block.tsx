@@ -10,16 +10,18 @@ import {
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AgentNode } from '@overture-os/contracts';
 import { CircleXIcon } from 'lucide-react';
-import {
-  agentStatusView,
-  type AgentStatusView,
-} from '@/components/agent-status';
+import type { AgentStatusView } from '@/components/agent-status';
+import { shownStatus } from '@/features/chat/cards/agent-row';
 import { DocumentMarkdown } from '@/features/chat/cards/notepad-document';
 import {
   SubagentList,
   type SubagentItem,
 } from '@/components/assistant-ui/elements/subagent-list';
-import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  useFeed,
+  useFeedSelector,
+  useOpenAgent,
+} from '@/features/chat/feed/feed-context';
 import {
   isActive,
   launchNodesOf,
@@ -30,8 +32,6 @@ import {
 import { agentDescription } from '@/i18n/builtin-name';
 import { formatDuration, formatListTime } from '@/i18n/formats';
 import type { Announcement } from '@/lib/live/announcer-store';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { agentPath } from '@/lib/shell-route';
 
 const NO_CHILDREN: readonly AgentNode[] = [];
 
@@ -86,11 +86,12 @@ function useAnnounceEnd(
   ended: boolean,
   announcements: readonly Announcement[],
 ) {
-  const { announcer } = useShellServices();
+  // The feed's own announcer: a chat of the panel speaks only while focus is there.
+  const announcer = useFeed()?.announcer;
   const wasEnded = useRef(ended);
   const announce = useEffectEvent(() => {
     for (const { key, values } of announcements)
-      announcer.getState().announce(key, values);
+      announcer?.getState().announce(key, values);
   });
   useEffect(() => {
     if (ended && !wasEnded.current) announce();
@@ -113,6 +114,7 @@ export function SubagentBlock({
   children: ReactNode;
 }) {
   const t = useTranslations('agents');
+  const openAgent = useOpenAgent();
   const tFormats = useTranslations('formats');
   const format = useFormatter();
   const locale = useLocale();
@@ -120,15 +122,15 @@ export function SubagentBlock({
     (state) => state.view?.children ?? NO_CHILDREN,
     NO_CHILDREN,
   );
-  // MC-9: a conversation's agents report to «Chat», an agent's subagents to the page's agent.
-  const pageAgent = useFeedSelector(
+  // MC-9: a conversation's agents report to «Chat», an agent's subagents to that agent.
+  const feedAgent = useFeedSelector(
     (state) =>
       state.view?.kind === 'agent'
         ? agentDescription(state.view.agent, locale)
         : null,
     null,
   );
-  const to = pageAgent ?? t('report.to');
+  const to = feedAgent ?? t('report.to');
 
   const items = useMemo((): BlockItem[] => {
     /** The handoff of a completed agent's report (KD-9, MC-9). */
@@ -147,7 +149,6 @@ export function SubagentBlock({
         kind: 'handoff',
         key,
         handoff: {
-          href: agentPath(node.agentId),
           agentId: node.agentId,
           from: name,
           to,
@@ -254,16 +255,10 @@ export function SubagentBlock({
                 : {
                     kind: 'agent',
                     key,
-                    status: subtreeWaits(node)
-                      ? 'awaiting_confirmation'
-                      : agentStatusView(node),
+                    status: shownStatus(node),
                     name,
-                    href: agentPath(node.agentId),
-                    aside: {
-                      kind: 'model',
-                      agentId: node.agentId,
-                      model: node.model,
-                    },
+                    agentId: node.agentId,
+                    aside: { kind: 'model', model: node.model },
                   },
             active: isActive(node.status),
             ended: {
@@ -294,6 +289,7 @@ export function SubagentBlock({
       <SubagentList
         aria-label={t('run.parallel', { count: agents })}
         items={items.map(({ item }) => item)}
+        onOpen={openAgent}
       />
       {children}
     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { ClockArrowUp, GitBranchIcon, Share2 } from 'lucide-react';
+import { ClockArrowUp, GitBranchIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type {
@@ -13,14 +13,13 @@ import type {
   ThreadFile,
   ThreadSummary,
 } from '@overture-os/contracts';
-import { agentStatusGlyph, agentStatusView } from '@/components/agent-status';
+import { agentStatusGlyph } from '@/components/agent-status';
 import { useValueText } from '@/components/announcer';
 import { ApprovalCardSummary } from '@/components/assistant-ui/elements/approval-card';
 import { FileName as FileNameSlot } from '@/components/assistant-ui/elements/file';
 import { PlanCompact } from '@/components/assistant-ui/elements/plan';
 import { ShellLink } from '@/components/shell-link';
-import { SubagentRow } from '@/components/assistant-ui/elements/subagent-list';
-import { useSecondsSince } from '@/hooks/use-seconds-since';
+import { AgentRow, shownStatus } from '@/features/chat/cards/agent-row';
 import { usePanelControls } from '@/features/chat/cards/compact-card';
 import { entryText } from '@/features/chat/cards/queue-tray';
 import {
@@ -36,10 +35,11 @@ import {
 } from '@/features/chat/feed/feed-context';
 import type { FeedState } from '@/features/chat/feed/feed-store';
 import {
-  subtreeWaits,
+  orderAgents,
   waitingDecisions,
   waitingSourceOf,
   waitingTitleOf,
+  withNested,
 } from '@/features/chat/feed/to-feed';
 import { ConversationMeterLine } from '@/features/chat/thread/conversation-meter';
 import {
@@ -50,17 +50,15 @@ import { TRACKER_ICON, useTrackerTask } from '@/features/tracker/task-card';
 import { TrackerStatusIcon } from '@/features/tracker/tracker-status';
 import { useThreadForks } from '@/features/shell/chat-header';
 import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
-import { agentDescription } from '@/i18n/builtin-name';
 import {
   formatComingTime,
   formatFileSize,
   formatListTime,
-  formatRunMinutes,
 } from '@/i18n/formats';
 import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { agentPath, threadPath } from '@/lib/shell-route';
+import { threadPath } from '@/lib/shell-route';
 import type { Announcement } from '@/lib/live/announcer-store';
 import { cn } from '@/lib/utils';
 import { GrantedToolsWidget } from './granted-tools-widget';
@@ -150,7 +148,7 @@ function ThreadOverview({
       source: waitingSourceOf(thread, decision, locale),
     })),
   );
-  const agents = fromView((thread) => overviewAgents(thread.children));
+  const agents = fromView((thread) => withNested(orderAgents(thread.children)));
   const tasks = itemsOfResource(data.chatTasks.tasks, (list) => list.tasks);
   const documents = itemsOfResource(data.documents, (list) => list.documents);
   const files = itemsOfResource(useThreadFiles(threadId), (list) => list.files);
@@ -219,8 +217,6 @@ function useOpenView(
   if (!offered || openTab === null) return null;
   return (button) => openTab(tab, button);
 }
-
-const time = (at: string): number => Date.parse(at);
 
 /**
  * Below 1024 px the panel is a shelf over the conversation: a row that opens something there closes it first, so the shelf, closing, finds the focus outside itself and leaves it.
@@ -320,90 +316,28 @@ function WaitingRow({
   );
 }
 
-/** The root's direct children: waiting first, then working and queued, then the rest; newest first in each group. */
-function overviewAgents(children: readonly AgentNode[]): AgentNode[] {
-  const group = (node: AgentNode): number =>
-    subtreeWaits(node)
-      ? 0
-      : node.status === 'working' || node.status === 'awaiting_confirmation'
-        ? 1
-        : 2;
-  return [...children].sort(
-    (a, b) => group(a) - group(b) || time(b.createdAt) - time(a.createdAt),
-  );
-}
-
-/** An agent's working agents for the heading's summary: working, neither waiting nor queued. */
-const runningCount = (agents: readonly AgentNode[]): number =>
-  agents.filter(
-    (node) => agentStatusView(node) === 'working' && !subtreeWaits(node),
-  ).length;
-
+/** «Agents»: every agent of the conversation in the tree's order, counted as the tree above the composer counts them. */
 function AgentsWidget({ widget }: { widget: WidgetItems<AgentNode> }) {
   const t = useTranslations('shell.panel.overview');
   return (
     <OverviewWidget
-      Icon={Share2}
+      Icon={PANEL_TAB_ICON.agent}
       heading={t('agents')}
       widget={widget}
       count={(agents) => String(agents.length)}
       end={(agents) => {
-        const running = runningCount(agents);
+        const running = agents.filter(
+          (node) => shownStatus(node) === 'working',
+        ).length;
         return running > 0 ? t('running', { count: running }) : null;
       }}
     >
       {(agents) => (
         <OverviewList items={agents} keyOf={(node) => node.agentId}>
-          {(node) =>
-            node.finishedAt === null ? (
-              <LiveAgentRow node={node} />
-            ) : (
-              <AgentRow
-                node={node}
-                seconds={(time(node.finishedAt) - time(node.createdAt)) / 1000}
-              />
-            )
-          }
+          {(node) => <AgentRow node={node} />}
         </OverviewList>
       )}
     </OverviewWidget>
-  );
-}
-
-/** An agent still at work: its time ticks here only, so the row alone re-renders. */
-function LiveAgentRow({ node }: { node: AgentNode }) {
-  return (
-    <AgentRow node={node} seconds={useSecondsSince(time(node.createdAt))} />
-  );
-}
-
-/**
- * The agent's row: the subagent block's row without its frame, the run time in the
- * model's place, and why a queued agent waits under it.
- */
-function AgentRow({ node, seconds }: { node: AgentNode; seconds: number }) {
-  const locale = useLocale();
-  const tFormats = useTranslations('formats');
-  const tAgents = useTranslations('agents');
-  const status = subtreeWaits(node)
-    ? 'awaiting_confirmation'
-    : agentStatusView(node);
-  return (
-    <SubagentRow
-      className="hover:bg-state-hover -mx-1 gap-0 rounded-md px-1 py-1 touch:min-h-10"
-      item={{
-        kind: 'agent',
-        key: node.agentId,
-        status,
-        name: agentDescription(node, locale),
-        href: agentPath(node.agentId),
-        aside: {
-          kind: 'time',
-          time: formatRunMinutes(tFormats, seconds),
-          note: status === 'queued' ? tAgents('queuedNote') : null,
-        },
-      }}
-    />
   );
 }
 

@@ -74,7 +74,7 @@ export function Tour() {
   return <TourHint onClose={close} />;
 }
 
-/** Whether the browser was asked from step 5, and how it answered. */
+/** Whether the browser was asked from the last step, and how it answered. */
 type AskState = 'idle' | 'asking' | 'answered' | 'refused';
 
 /**
@@ -151,7 +151,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
     primaryRef.current?.focus();
   }, [index]);
 
-  const device = useStepFiveDevice();
+  const device = useNotificationsDevice();
   if (steps === null || step === undefined || target === null) return null;
 
   const { box, side } = target;
@@ -238,9 +238,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
             {t(`steps.${step}.title`)}
           </DialogPrimitive.Title>
           <p id={textId} className="mt-1 text-body">
-            {step === 'agents' && isMobile
-              ? t('steps.agents.textNarrow')
-              : t(`steps.${step}.text`)}
+            {t(`steps.${step}.text`)}
           </p>
           {step === 'notifications' && !canEnable && !asking && (
             <DeviceStatus line={device.line} refused={ask === 'refused'} />
@@ -287,10 +285,10 @@ function TourHint({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * KD-7: the device of step 5 as the "Notifications" section of "My access" reads it, and the store's `ask()` — without
+ * KD-7: the device of the "Notifications" step as the "Notifications" section of "My access" reads it, and the store's `ask()` — without
  * the hook's toast: the tour shows the answer as a line (TO-02).
  */
-function useStepFiveDevice() {
+function useNotificationsDevice() {
   const { notifications } = useShellServices();
   const permission = useStore(notifications, (state) => state.permission);
   const pushSupported = useStore(notifications, (state) => state.pushSupported);

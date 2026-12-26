@@ -19,10 +19,6 @@ import {
   createNotificationCentreStore,
   type NotificationCentreStore,
 } from '@/features/notification-centre/notification-centre-store';
-import {
-  createAgentListStore,
-  type AgentListStore,
-} from '@/features/agents/agent-list-store';
 import { createFeedModelsRead } from '@/features/account/access-api';
 import { createMcpConnectionsStore } from '@/features/account/mcp-connections';
 import { authApi } from '@/features/auth/auth-api';
@@ -31,7 +27,8 @@ import {
   createFeedStore,
   type FeedStore,
 } from '@/features/chat/feed/feed-store';
-import { statusOf } from '@/features/chat/feed/to-feed';
+import { launchNodesOf, statusOf } from '@/features/chat/feed/to-feed';
+import { sourceOfKey } from '@/lib/shell/feed-source';
 import { createLeaveGuard } from '@/lib/shell/leave-guard';
 import { createEditDrafts } from '@/lib/shell/edit-drafts';
 import { libraryApi } from '@/features/library/library-api';
@@ -41,8 +38,8 @@ import {
   type LibraryIndex,
 } from '@/features/library/library-index';
 import {
+  announcerWhile,
   createAnnouncerStore,
-  type AnnouncerState,
   type AnnouncerStore,
 } from '@/lib/live/announcer-store';
 import {
@@ -67,7 +64,7 @@ import { createFeedTargetStore } from '@/features/chat/feed/feed-target-store';
 import {
   besideTabOf,
   createPanelStore,
-  WORKSPACE_ID,
+  isFocusInPanel,
   type PanelStore,
 } from '@/lib/shell/panel-store';
 import { createComposerSeed } from '@/lib/shell/composer-seed';
@@ -164,16 +161,11 @@ function feedAnnouncer(
   remoteId: string,
   { announcer, panel }: Pick<ThreadFeedsDeps, 'announcer' | 'panel'>,
 ): AnnouncerStore {
-  const audible = (): boolean =>
-    besideTabOf(panel.getState())?.threadId !== remoteId ||
-    (document.getElementById(WORKSPACE_ID)?.contains(document.activeElement) ??
-      false);
-  return createStore<AnnouncerState>()(() => ({
-    queue: [],
-    announce: (key, values) => {
-      if (audible()) announcer.getState().announce(key, values);
-    },
-  }));
+  return announcerWhile(
+    announcer,
+    () =>
+      besideTabOf(panel.getState())?.threadId !== remoteId || isFocusInPanel(),
+  );
 }
 
 /**
@@ -192,7 +184,6 @@ function createThreadFeeds({
   panel,
 }: ThreadFeedsDeps): ThreadFeeds {
   const feeds = new Map<string, { store: FeedStore; release: () => void }>();
-  const agentFeeds = new Map<string, FeedStore>();
   const streams = [live, besideLive];
   const watches = (stream: LiveStore, remoteId: string): boolean =>
     stream.getState().target === `thread:${remoteId}`;
@@ -249,18 +240,20 @@ function createThreadFeeds({
       if (status.getState().history[remoteId] !== 'ready') void store.load();
       return store;
     },
-    showAgent: (agentId, store) => {
-      agentFeeds.set(agentId, store);
-      return () => void agentFeeds.delete(agentId);
-    },
     isAnswering: (target) => {
       if (target === null) return false;
-      const id = target.slice(target.indexOf(':') + 1);
-      const store = target.startsWith('thread:')
-        ? feeds.get(id)?.store
-        : agentFeeds.get(id);
-      return (
-        store !== undefined && statusOf(store.getState().view) === 'working'
+      const source = sourceOfKey(target);
+      if (source.kind === 'thread')
+        return (
+          statusOf(
+            feeds.get(source.threadId)?.store.getState().view ?? null,
+          ) === 'working'
+        );
+      return [...feeds.values()].some(
+        ({ store }) =>
+          launchNodesOf(store.getState().view?.children ?? [], [
+            source.agentId,
+          ])[0]?.status === 'working',
       );
     },
     forget: (remoteId) => {
@@ -315,6 +308,7 @@ export function createShellServices({
     openEventSource,
     announcer: createAnnouncerStore(),
     logger,
+    isAnswering: (target) => feeds.isAnswering(target),
   });
   const panel = createPanelStore({ logger });
   const feeds = createThreadFeeds({
@@ -339,7 +333,6 @@ export function createShellServices({
     live,
     places,
   });
-  let agentList: AgentListStore | undefined;
   let awaitingCount: AwaitingCountStore | undefined;
   let notificationCentre: NotificationCentreStore | undefined;
   let libraryIndex: LibraryIndex | undefined;
@@ -359,10 +352,6 @@ export function createShellServices({
     feeds,
     currentUser,
     notifications,
-    get agentList() {
-      agentList ??= createAgentListStore({ api: apiClient, live, logger });
-      return agentList;
-    },
     get awaitingCount() {
       awaitingCount ??= createAwaitingCountStore({
         api: apiClient,
@@ -384,13 +373,19 @@ export function createShellServices({
       return libraryIndex;
     },
     get search() {
-      search ??= createSearchStore({ api: apiClient, feedTargets, logger });
+      search ??= createSearchStore({
+        api: apiClient,
+        feedTargets,
+        panel,
+        logger,
+      });
       return search;
     },
     get archiveSearch() {
       archiveSearch ??= createSearchStore({
         api: apiClient,
         feedTargets,
+        panel,
         logger,
         archived: true,
       });
@@ -400,6 +395,7 @@ export function createShellServices({
       paletteSearch ??= createSearchStore({
         api: apiClient,
         feedTargets,
+        panel,
         logger,
       });
       return paletteSearch;
@@ -408,6 +404,7 @@ export function createShellServices({
       conversationFind ??= createSearchStore({
         api: apiClient,
         feedTargets,
+        panel,
         logger,
       });
       return conversationFind;
@@ -415,7 +412,6 @@ export function createShellServices({
     feedTargets,
     composerSeed: createComposerSeed({ currentUser, logger }),
     createdHandoff: createHandoff(),
-    agentFocus: createHandoff(),
     mcpConnections: createMcpConnectionsStore({ live, logger }),
     spend: createSpendStore({ api: apiClient, logger }),
     feedModels: createFeedModelsRead(),

@@ -307,7 +307,7 @@ describe('attention-push web', () => {
     const { worker } = setBrowser({ permission: 'granted' });
     useApi();
     const view = renderWithRuntime({ pathname: '/' });
-    await screen.findByRole('link', { name: 'Agents' });
+    await screen.findByRole('link', { name: 'Chats' });
 
     worker?.dispatchEvent(new MessageEvent('message', { data: message }));
 
@@ -323,11 +323,11 @@ describe('attention-push web', () => {
     );
   });
 
-  // AC: AC-07.1 .. AC-07.4, DC-10, DC-11, UXRD AP-05, AP-06, MC-8. One read of the waiting decisions feeds the title prefix, the "Agents" badge
+  // AC: AC-07.1 .. AC-07.4, DC-10, DC-11, UXRD AP-05, AP-06, MC-8. One read of the waiting decisions feeds the title prefix
   //   and the tab icon with the dot; a conversation's state change re-reads it; zero and a page outside the shell have no prefix.
-  // Catches: (1) the title and the badge disagreeing (two reads or two rules); (2) over 99 shown as a raw number in the title; (3) a prefix left at
+  // Catches: (1) the title and the icon disagreeing (two reads or two rules); (2) over 99 shown as a raw number in the title; (3) a prefix left at
   //   zero; (4) a title that does not follow the stream; (5) the title hook failing or prefixing outside the shell.
-  it('WEB-5 AC-07.x, DC-10, DC-11: the title, the badge and the icon show one count, 99+ over 99, nothing at zero or outside the shell', async () => {
+  it('WEB-5 AC-07.x, DC-10, DC-11: the title and the icon follow one count, 99+ over 99, nothing at zero or outside the shell', async () => {
     let awaiting = 2;
     let reads = 0;
     useApi();
@@ -346,9 +346,6 @@ describe('attention-push web', () => {
     await waitFor(() =>
       expect(document.title).toBe('(2) New chat — Overture OS'),
     );
-    expect(
-      screen.getByRole('link', { name: 'Agents, decisions waiting: 2' }),
-    ).toHaveTextContent('2');
     expect(iconWithDot()).not.toBeNull();
     expect(reads).toBe(1);
 
@@ -357,14 +354,10 @@ describe('attention-push web', () => {
     await waitFor(() =>
       expect(document.title).toBe('(99+) New chat — Overture OS'),
     );
-    expect(
-      screen.getByRole('link', { name: 'Agents, decisions waiting: 120' }),
-    ).toHaveTextContent('99+');
 
     awaiting = 0;
     view.live.emit('change', { threadId: 'x', kind: 'state' });
     await waitFor(() => expect(document.title).toBe('New chat — Overture OS'));
-    expect(screen.getByRole('link', { name: 'Agents' })).toBeVisible();
     expect(iconWithDot()).toBeNull();
 
     // Outside the shell (the sign-in page) the hook has no count and no prefix

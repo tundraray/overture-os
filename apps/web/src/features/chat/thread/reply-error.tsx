@@ -60,7 +60,7 @@ type RetryState =
 /**
  * TH-08 under a failed reply: a fixed text by the root's failure reason (MC-11) — never the server or model error
  * text. «Try again» (TC-04) only on the feed's last message while the conversation view says `retryable`
- * (turn-context KD-4, Invariant 1): an agent page and a sub-agent have no conversation view, and a quota or disabled
+ * (turn-context KD-4, Invariant 1): a sub-agent has no conversation view, and a quota or disabled
  * account failure comes with `retryable` false.
  */
 export const ReplyErrorBlock: FC = () => {
