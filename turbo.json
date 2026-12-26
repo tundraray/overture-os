@@ -5,20 +5,36 @@
     ".oxlintrc.json",
     "vitest.shared.mts"
   ],
+  "cacheMaxAge": "1d",
+  "cacheMaxSize": "2GB",
   "tasks": {
+    // No package has this script. It makes the result of a task depend on the sources of the packages its package
+    // imports, without waiting for their tasks.
+    "transit": {
+      "dependsOn": ["^transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!test/**",
+        "!**/*.spec.ts",
+        "!**/*.test.ts"
+      ]
+    },
     "build": {
+      "dependsOn": ["transit"],
       "outputs": [
         "dist/**",
         ".next/**",
         "!.next/cache/**",
+        "!.next/dev/**",
         "!.next/standalone/**"
       ],
       "env": ["API_INTERNAL_URL"]
     },
     "dev": { "cache": false, "persistent": true },
-    "lint": {},
-    "typecheck": {},
-    "web#typecheck": { "dependsOn": ["build"] },
-    "test": {}
+    "lint": { "dependsOn": ["transit"] },
+    "typecheck": { "dependsOn": ["transit"] },
+    "web#typecheck": { "dependsOn": ["transit", "build"] },
+    "test": { "dependsOn": ["transit"] }
   }
 }
