@@ -25,7 +25,7 @@ const X = 'thread-x';
 const Y = 'thread-y';
 
 describe('live-store - subscription by kind (KD-1)', () => {
-  // AC: AC-06.1 "…shows the feed after one read of the feed, while the conversation list, the waiting counter and the agent tree are not re-read."
+  // AC: AC-06.1 "…shows the feed after one read of the feed, while the conversation list and the waiting counter are not re-read."
   // AC: AC-06.2 "…the mark of this conversation in the list is updated, while the feed of the open conversation is not re-read."
   // AC: AC-06.3 "…an unknown kind of change arrived, then every part of the screen shows the current state without a page reload."
   // Catches: a filter that lets every `change` through; a filter that drops an unknown kind; a thread-scoped subscriber

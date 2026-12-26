@@ -96,9 +96,9 @@ function createGate(): Gate {
 }
 
 // improvements IM-13: «Edit» and the branch buttons come only from the conversation's overrides (main-view.tsx);
-//   a thread without them — the agent page — keeps «Copy» alone.
+//   a thread without them — a sub-agent's chat — keeps «Copy» alone.
 describe('Message action bar — without overrides only «Copy», always reachable (AC-08.6; D-13, TH-10)', () => {
-  it('without action overrides (the agent page) every message has only «Copy»; edit, reload, more, export and the branch picker are gone', async () => {
+  it('without action overrides (the chat of a sub-agent) every message has only «Copy»; edit, reload, more, export and the branch picker are gone', async () => {
     const user = userEvent.setup();
     const { container } = renderThread(TWO_EXCHANGES);
 

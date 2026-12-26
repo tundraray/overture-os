@@ -42,7 +42,7 @@ describe('NavRail — HD-02 sidebar toggle (AC-07.1, shell-layout AC-04.3)', () 
     expect(
       within(screen.getByRole('navigation', { name: 'Sections' })).getByRole(
         'link',
-        { name: 'Agents' },
+        { name: 'Library' },
       ),
     ).toBeInTheDocument();
   });

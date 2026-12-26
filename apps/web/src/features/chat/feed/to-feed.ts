@@ -101,7 +101,7 @@ import type {
 // Inputs
 
 /**
- * A conversation or an agent page with every history entry read so far. `hasOlder` — entries older than the first
+ * A conversation or a sub-agent's chat with every history entry read so far. `hasOlder` — entries older than the first
  * one read exist (live-feed KD-2): the feed holds a window, not the start of the history.
  */
 export type FeedView = {
@@ -155,7 +155,7 @@ export function isDeepAgentRun(agent: Pick<AgentView, 'origin'>): boolean {
 
 /**
  * A page reports `starredSeqs` and `unavailableMentions` for its own entries only (composer-context DC-5, KD-6): a view
- * read in several pages joins theirs to its own. An agent page has neither.
+ * read in several pages joins theirs to its own. A sub-agent's chat has neither.
  */
 export function joinWindowMarks(
   view: FeedView,
@@ -819,7 +819,7 @@ export type FeedMessageMeta =
   | {
       /** A turn's message (chat-aui-model KD-1): everything the agent did in the turn and its final answer. */
       kind: 'answer';
-      /** AV-04: on an agent page a turn that ends in an answer without tool calls is the agent's report. */
+      /** AV-04: in a sub-agent's chat a turn that ends in an answer without tool calls is the agent's report. */
       report: boolean;
       /** The `seq` of every entry the message draws, in order. */
       seqs: readonly number[];
@@ -2446,15 +2446,15 @@ export function drawsPending(
   );
 }
 
-/** The agent of an agent page's view; null for a conversation and before the first read. */
+/** The agent of a sub-agent's view; null for a conversation and before the first read. */
 export const selectAgent = (view: FeedView | null) =>
   view?.kind === 'agent' ? view.agent : null;
 
-/** The conversation of a conversation's view; null for an agent page and before the first read. */
+/** The conversation of a conversation's view; null for a sub-agent and before the first read. */
 export const selectThreadId = (view: FeedView | null): string | null =>
   view?.kind === 'thread' ? view.threadId : null;
 
-/** The conversation a feed stands in: the conversation itself, or the agent page's own (feed-widgets KD-6). */
+/** The conversation a feed stands in: the conversation itself, or the sub-agent's own (feed-widgets KD-6). */
 export const feedThreadIdOf = (view: FeedView | null): string | null =>
   view === null
     ? null
@@ -2462,7 +2462,7 @@ export const feedThreadIdOf = (view: FeedView | null): string | null =>
       ? view.threadId
       : view.agent.threadId;
 
-/** The agent whose feed this is: a conversation's root, or the agent of an agent page. */
+/** The agent whose feed this is: a conversation's root, or the sub-agent itself. */
 export const feedAgentIdOf = (view: FeedView): string =>
   view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
 
@@ -2497,7 +2497,7 @@ const treeActive = (nodes: readonly AgentNode[]): boolean =>
 /**
  * The branch buttons (improvements KD-3): a conversation that is a chat, whose root and every agent of its tree
  * neither works nor waits for a decision, and that runs no background script — the facts the server refuses a fork by.
- * False for an agent page.
+ * False for a sub-agent's chat.
  */
 export const canFork = (view: FeedView | null): boolean =>
   view?.kind === 'thread' &&
@@ -2614,7 +2614,7 @@ export const runningScripts = (view: FeedView | null): RunningScript[] =>
     ? []
     : view.scripts.filter((script) => script.state === 'running');
 
-/** The conversation's root asks (MC-19): "Chat wants to run:", "Chat asks:". False for an agent page. */
+/** The conversation's root asks (MC-19): "Chat wants to run:", "Chat asks:". False for a sub-agent's chat. */
 export const askedByChat = (view: FeedView, decision: Confirmation): boolean =>
   view.kind === 'thread' && decision.agentId === view.chat.rootAgentId;
 

@@ -42,8 +42,8 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { panelStorageKey } from '@/lib/shell/panel-store';
 import { server, threadListHandler } from '@/test/msw-server';
+import { saveAgentTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -399,17 +399,18 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
   });
 
   // AC: AC-04.1 "The user sees the deep agent's plan on its page" (view); AC-23.3 "The user sees the deep agent's delegations"
-  //   (view); UXRD DA-04 "The chosen tab lives in the address", DA-09, MC-10, MC-11
-  // Behavior: Anna opens the address of the deep agent's tab «Plan» -> the page shows that tab chosen, its tasks with their statuses
+  //   (view); UXRD DA-04, DA-09, MC-10, MC-11
+  // Behavior: Anna chooses «Plan» in the deep agent's tab of the panel -> its tasks with their statuses
   //   in place of the feed, the composer under it, and under the tasks «Delegations · 3» with the summary: «Plan» done with the start of
   //   its answer, «Collection» failed with its reason, «Collection» running on task 1 - each row opens its subagent's chat as a tab of the conversation's panel.
-  // Catches: an address whose tab is lost (a link or «Back» lands on «Activity»), a tab that drops the composer, a delegation row
+  // Catches: a «Plan» that drops the composer, a delegation row
   //   without its status, subagent, chat or task label, and a tab count that adds the delegations to the tasks.
   // @category: core-functionality
-  // @dependency: parseShellRoute, AgentScreen, SessionTaskList, Thread, MSW, next/navigation mock
+  // @dependency: PanelTabs, AgentTab, SessionTaskList, Thread, MSW, next/navigation mock
   // @complexity: medium
-  it('WEB-1 (d): the deep agent page opened at its «Plan» address shows the tasks and the delegations under the chosen tab', async () => {
-    // Arrange: the deep agent's page, a list of two tasks and three delegations
+  it('WEB-1 (d): «Plan» in the tab of the deep agent shows the tasks and the delegations', async () => {
+    // Arrange: a conversation with the deep agent's tab open, a list of two tasks and three delegations
+    const thread = threadSummary({ id: 'a', title: 'Payment errors' });
     const page = agentPageView({
       agent: {
         agentId: DEEP_RUN_ID,
@@ -456,7 +457,11 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       }),
     ];
     server.use(
-      threadListHandler(() => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
+      http.get(`${API}/api/threads/a`, () => HttpResponse.json(thread)),
+      http.get(`${API}/api/threads/a/history`, () =>
+        HttpResponse.json(conversationView({ thread })),
+      ),
       http.get(`${API}/api/agents/${DEEP_RUN_ID}/history`, () =>
         HttpResponse.json(page),
       ),
@@ -468,24 +473,29 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       ),
     );
 
-    // Act
+    saveAgentTab('a', { agentId: DEEP_RUN_ID, name: DEEP_AGENT_NAME });
     const user = userEvent.setup();
-    const { router } = renderWithRuntime({
-      pathname: `/agents/${DEEP_RUN_ID}/tasks`,
+    renderWithRuntime({
+      pathname: '/chat/a',
+      media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
     });
 
+    // Act
+    const tab = await screen.findByRole('complementary', { name: 'Panel' });
+    const tasksTab = await within(tab).findByRole('tab', { name: 'Plan · 2' });
+    await user.click(tasksTab);
+
     // Assert 1 (AC-04.1, DA-04): «Plan · 2» chosen - the count is the tasks only -, the tasks with their statuses, the composer stays
-    const tasksTab = await screen.findByRole('tab', { name: 'Plan · 2' });
     expect(tasksTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute(
       'aria-selected',
       'false',
     );
-    expect(taskRows(screen.getByRole('list', { name: 'Plan' }))).toEqual([
+    expect(taskRows(within(tab).getByRole('list', { name: 'Plan' }))).toEqual([
       'Collect logs for the night, Completed',
       'Find the cause of the declines, Pending',
     ]);
-    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    expect(within(tab).getByRole('textbox')).toBeInTheDocument();
 
     // Assert 2 (AC-23.3, DA-09, MC-10, MC-11): the heading, the summary of non-zero statuses, a button per delegation
     expect(
@@ -511,11 +521,10 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       within(rows[1]).getByText('Failed · step limit reached'),
     ).toBeInTheDocument();
 
-    // Act 2: a row opens its own subagent's chat in the panel of the agent's conversation
+    // Act 2: a row opens its own subagent's chat as the next tab
     await user.click(rows[1]);
-    expect(router.push.mock.lastCall?.[0]).toBe('/chat/a');
-    expect(window.localStorage.getItem(panelStorageKey('a'))).toContain(
-      '"selected":"agent:sub-guides"',
-    );
+    expect(
+      await within(tab).findByRole('tab', { name: 'On-call guides' }),
+    ).toHaveAttribute('aria-selected', 'true');
   });
 });

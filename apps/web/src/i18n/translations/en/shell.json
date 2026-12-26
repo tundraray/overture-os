@@ -5,11 +5,9 @@
     "panel": "Admin panel",
     "chats": "Chats",
     "tasks": "Tasks",
-    "agents": "Agents",
     "library": "Library",
     "apps": "My apps",
     "schedules": "Schedules",
-    "awaiting": "{section}, decisions waiting: {count}",
     "archive": "Archive"
   },
   "rail": {
@@ -206,7 +204,6 @@
     "retry": "Retry"
   },
   "page": {
-    "agents": "Agents",
     "account": "My access",
     "archive": "Archive"
   },
@@ -253,14 +250,6 @@
       "title": "Chat deleted",
       "description": "It was deleted in another tab or window."
     },
-    "agentNotFound": {
-      "title": "Agent not found",
-      "description": "It may have been deleted together with its chat, or the link is wrong."
-    },
-    "agentLoadError": {
-      "title": "Couldn't load the agent",
-      "description": "Check your connection and try again."
-    },
     "noAccess": {
       "title": "No access",
       "description": "The admin panel is open only to Overture OS administrators."
@@ -294,7 +283,6 @@
       "description": "Check your connection and try again."
     },
     "retry": "Retry",
-    "toAgents": "Back to agents",
     "toChat": "Go to chat",
     "toList": "Back to list",
     "toLibrary": "Go to library",
@@ -576,11 +564,6 @@
       "panel": {
         "title": "Panel",
         "text": "This button opens conversation views on the right: plan, files, documents and what agents opened."
-      },
-      "agents": {
-        "title": "Agents",
-        "text": "Your agents and their runs are here. The number shows how many are waiting for your decision.",
-        "textNarrow": "Agents are in this menu: your agents, their runs and the ones waiting for your decision."
       },
       "notifications": {
         "title": "Notifications",

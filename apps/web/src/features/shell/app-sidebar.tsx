@@ -99,7 +99,7 @@ export function AppSidebar() {
     return false;
   };
 
-  // A pick that focuses its own target (an agent page's or a panel section's h1) closes the drawer.
+  // A pick that focuses its own target (a section's h1) closes the drawer.
   const onMobilePick = (): void => {
     actionOwnsFocus.current = true;
     setOpenMobile(false);

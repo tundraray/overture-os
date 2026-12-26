@@ -7,7 +7,6 @@ import {
 const CHAT_PATH_PREFIX = '/chat/';
 /** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
 const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
-export const AGENTS_PATH = '/agents';
 /** The notification centre (attention-push AP-09). */
 const NOTIFICATIONS_PATH = '/notifications';
 /**
@@ -50,7 +49,6 @@ export const ACCOUNT_THEME_PATH = `${ACCOUNT_PATH}#${THEME_SECTION_ID}`;
 export const NOTIFICATIONS_SECTION_ID =
   'notifications' satisfies AccountSectionId;
 
-const AGENT_PATH_PREFIX = `${AGENTS_PATH}/`;
 const LIBRARY_PATH = '/library';
 const LIBRARY_PATH_PREFIX = `${LIBRARY_PATH}/`;
 /**
@@ -68,14 +66,12 @@ const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
 /** "My apps" and an app's page. */
 const APPS_PATH = '/apps';
 const APPS_PATH_PREFIX = `${APPS_PATH}/`;
-/** The user's tracker (task-tracker KD-1); free, since an agent's tab sits under `/agents/<id>/tasks`. */
+/** The user's tracker (task-tracker KD-1). */
 const TRACKER_PATH = '/tasks';
 const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
 const SCHEDULES_PATH_PREFIX = `${SCHEDULES_PATH}/`;
 /** After a record id: a deep agent's memory (self-learning UXRD ME-01). */
 const MEMORY_SUFFIX = '/memory';
-/** After an agent id: the deep agent page's tab "Tasks" (deep-agents UXRD DA-04); "Activity" is the page's own address. */
-const TASKS_SUFFIX = '/tasks';
 
 /** The panel's sections in screen order; titles and icons live in `features/admin/admin-sidebar-nav.tsx`. */
 export const ADMIN_SECTION_IDS = [
@@ -132,16 +128,11 @@ export type LibraryPage =
   | { kind: 'new'; recordKind: FormKind }
   | { kind: 'memory'; id: string };
 
-/** The tab of a deep agent's page carried in its address; absent — "Activity" (deep-agents UXRD DA-04). */
-export type AgentTab = 'tasks';
-
 /** The screen a shell path opens; `/` and any unknown path open a new chat. */
 export type ShellRoute =
   | { kind: 'chat'; threadId?: string }
   | { kind: 'archive' }
   | { kind: 'notifications' }
-  | { kind: 'agents' }
-  | { kind: 'agent'; agentId: string; tab?: AgentTab }
   | { kind: 'account' }
   | { kind: 'library'; page: LibraryPage }
   | { kind: 'schedules' }
@@ -190,10 +181,6 @@ export function messageSeqOf(params: URLSearchParams): number | null {
   const seq = Number(value);
   return Number.isSafeInteger(seq) ? seq : null;
 }
-
-/** The only way an agent page path is built; `tab` — a deep agent's "Tasks". */
-export const agentPath = (agentId: string, tab?: AgentTab): string =>
-  `${AGENT_PATH_PREFIX}${encodeURIComponent(agentId)}${tab === undefined ? '' : TASKS_SUFFIX}`;
 
 /** The only way the library list path is built. */
 export const libraryPath = (): string => LIBRARY_PATH;
@@ -359,7 +346,6 @@ function parseLibraryPage(pathname: string): LibraryPage {
 
 export function parseShellRoute(pathname: string | null): ShellRoute {
   if (pathname === null) return { kind: 'chat' };
-  if (pathname === AGENTS_PATH) return { kind: 'agents' };
   if (pathname === ACCOUNT_PATH) return { kind: 'account' };
   if (pathname === NOTIFICATIONS_PATH) return { kind: 'notifications' };
   // Before the conversation segment, which would take `archive` for a conversation id.
@@ -392,12 +378,6 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
   if (pathname === ADMIN_PATH || pathname.startsWith(ADMIN_PATH_PREFIX)) {
     return { kind: 'admin', ...parseAdminPage(pathname) };
   }
-  // The tab is parsed before a single agent id, as a memory address before a record id.
-  const tasksAgentId = singleSegment(pathname, AGENT_PATH_PREFIX, TASKS_SUFFIX);
-  if (tasksAgentId !== undefined)
-    return { kind: 'agent', agentId: tasksAgentId, tab: 'tasks' };
-  const agentId = singleSegment(pathname, AGENT_PATH_PREFIX);
-  if (agentId !== undefined) return { kind: 'agent', agentId };
   const threadId = singleSegment(pathname, CHAT_PATH_PREFIX);
   return threadId === undefined ? { kind: 'chat' } : { kind: 'chat', threadId };
 }

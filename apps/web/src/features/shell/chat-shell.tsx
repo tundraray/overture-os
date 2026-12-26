@@ -14,7 +14,6 @@ import { useTranslations } from 'next-intl';
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels';
 import { useAuiState } from '@assistant-ui/react';
 import { useStore } from 'zustand';
-import { AgentFeedProvider } from '@/features/chat/feed/agent-feed-provider';
 import { LocaleSync } from '@/i18n/locale-sync';
 import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import {
@@ -48,7 +47,6 @@ import {
   MESSAGE_PARAM,
   messageSeqOf,
   parseShellRoute,
-  type ShellRoute,
 } from '@/lib/shell-route';
 import { Announcer } from '@/components/announcer';
 import { AppSidebar } from './app-sidebar';
@@ -163,7 +161,7 @@ export function ChatShell({
  */
 function ShellMain({ children }: { children: ReactNode }) {
   const route = parseShellRoute(usePathname());
-  // Agent, panel and library routes have no panel (feed-widgets UXRD FW-09): its button is hidden.
+  // Panel and library routes have no panel (feed-widgets UXRD FW-09): its button is hidden.
   const workspaceAllowed = route.kind === 'chat';
   const { live, panel } = useShellServices();
   const workspaceOpen = useStore(panel, (state) => state.open);
@@ -294,30 +292,28 @@ function ShellMain({ children }: { children: ReactNode }) {
           className="flex flex-col"
           style={{ overflow: 'hidden' }}
         >
-          <RouteFeedProvider route={route}>
-            <DocumentTitle />
-            <div className="relative flex min-h-0 flex-1 flex-col">
-              <PageTop>
-                <ChatHeader
-                  workspaceOpen={workspaceOpen && workspaceAllowed}
-                  onToggleWorkspace={toggleWorkspace}
-                />
-                <ConnectionBar live={live} />
-              </PageTop>
-              {/* EL-10: the find bar's anchor right under the header, so the bar does not scroll with the feed. */}
-              {route.kind === 'chat' && (
-                <div className="@container relative h-0 shrink-0">
-                  <ConversationFind />
-                </div>
-              )}
-              <div className="min-h-0 flex-1">
-                {/* The main conversation's plan cards read the list the panel reads (chat-elements KD-2). */}
-                <ChatTasksContext value={chatTasks}>
-                  <MainView />
-                </ChatTasksContext>
+          <DocumentTitle />
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <PageTop>
+              <ChatHeader
+                workspaceOpen={workspaceOpen && workspaceAllowed}
+                onToggleWorkspace={toggleWorkspace}
+              />
+              <ConnectionBar live={live} />
+            </PageTop>
+            {/* EL-10: the find bar's anchor right under the header, so the bar does not scroll with the feed. */}
+            {route.kind === 'chat' && (
+              <div className="@container relative h-0 shrink-0">
+                <ConversationFind />
               </div>
+            )}
+            <div className="min-h-0 flex-1">
+              {/* The main conversation's plan cards read the list the panel reads (chat-elements KD-2). */}
+              <ChatTasksContext value={chatTasks}>
+                <MainView />
+              </ChatTasksContext>
             </div>
-          </RouteFeedProvider>
+          </div>
         </ResizablePanel>
         {workspaceVisible && (
           <WorkspacePanel
@@ -391,26 +387,6 @@ function PanelContentData({
       data={{ threadId, chatTasks, documents, run, focus }}
       onHide={onHide}
     />
-  );
-}
-
-/**
- * On an agent page the header, the screen and the tab title read one agent store (plan Note 4), keyed by
- * the agent so another agent gets a fresh one. It wraps the chat panel only: the sidebar is not remounted
- * when the route moves between a conversation and an agent.
- */
-function RouteFeedProvider({
-  route,
-  children,
-}: {
-  route: ShellRoute;
-  children: ReactNode;
-}) {
-  if (route.kind !== 'agent') return children;
-  return (
-    <AgentFeedProvider key={route.agentId} agentId={route.agentId}>
-      {children}
-    </AgentFeedProvider>
   );
 }
 

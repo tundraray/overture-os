@@ -15,33 +15,10 @@
     "boundaries": "Scope",
     "result": "Result"
   },
-  "list": {
-    "loading": "Loading agents…",
-    "loadFailed": "Couldn't load agents",
-    "retry": "Retry",
-    "showMore": "Show more",
-    "empty": "No agents yet",
-    "emptyHint": "Ask in a chat to do a task in the background — the agent will appear here."
-  },
-  "tree": {
-    "columns": {
-      "agent": "Agent",
-      "record": "From library",
-      "status": "Status",
-      "model": "Model",
-      "started": "Started",
-      "chat": "Chat"
-    },
-    "toggle": "{open, select, yes {Hide nested: {description}} other {Show nested: {description}}}",
-    "model": "<hidden>model </hidden>{model}",
-    "started": "<hidden>started </hidden><time>{at}</time>",
-    "chat": "<hidden>chat </hidden>{title}"
-  },
   "meta": {
     "started": "started <time>{at}</time>",
     "deepAgent": "Deep agent “{name}”",
-    "fromAgent": "started by agent “<link>{name}</link>”",
-    "fromChat": "from chat “<link>{title}</link>”"
+    "fromAgent": "started by agent “<link>{name}</link>”"
   },
   "header": {
     "stop": "Stop",

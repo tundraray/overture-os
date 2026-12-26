@@ -15,33 +15,10 @@
     "boundaries": "Границы",
     "result": "Результат"
   },
-  "list": {
-    "loading": "Загружаем агентов…",
-    "loadFailed": "Не удалось загрузить агентов",
-    "retry": "Повторить",
-    "showMore": "Показать ещё",
-    "empty": "Агентов пока нет",
-    "emptyHint": "Попросите в беседе сделать задачу в фоне — агент появится здесь."
-  },
-  "tree": {
-    "columns": {
-      "agent": "Агент",
-      "record": "Из библиотеки",
-      "status": "Статус",
-      "model": "Модель",
-      "started": "Запущен",
-      "chat": "Беседа"
-    },
-    "toggle": "{open, select, yes {Скрыть вложенных: {description}} other {Показать вложенных: {description}}}",
-    "model": "<hidden>модель </hidden>{model}",
-    "started": "<hidden>запущен </hidden><time>{at}</time>",
-    "chat": "<hidden>беседа </hidden>{title}"
-  },
   "meta": {
     "started": "запущен <time>{at}</time>",
     "deepAgent": "Глубокий агент «{name}»",
-    "fromAgent": "запущен агентом «<link>{name}</link>»",
-    "fromChat": "из беседы «<link>{title}</link>»"
+    "fromAgent": "запущен агентом «<link>{name}</link>»"
   },
   "header": {
     "stop": "Остановить",

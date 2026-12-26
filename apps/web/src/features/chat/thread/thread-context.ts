@@ -12,7 +12,7 @@ import { useFeedSelector } from '@/features/chat/feed/feed-context';
  * Optional component overrides for the thread. `Welcome` replaces the empty thread's section.
  * `DeletedNotice`, when set, marks the thread as deleted elsewhere (E-8): it
  * renders after the feed in place of the tray and the composer.
- * `FeedHeader` renders above the first message of the feed (the agent page's
+ * `FeedHeader` renders above the first message of the feed (a sub-agent's
  * meta line and inherited history). `TaskBrief`, when set, replaces the task's
  * text with the deep agent brief under the caption "Brief" (AV-03, deep-agents MC-22).
  * `Feed`, when set, takes the place of the whole feed — header, earlier entries

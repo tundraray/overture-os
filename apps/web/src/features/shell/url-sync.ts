@@ -9,8 +9,8 @@ export type UrlSyncInput = {
 };
 
 /**
- * Mirrors a runtime-initiated thread change into the URL (onThreadIdChange), on a conversation's route only — agent
- * pages and the archive screen keep their own path (history-organisation, «Адрес экрана архива»):
+ * Mirrors a runtime-initiated thread change into the URL (onThreadIdChange), on a conversation's route only — the
+ * archive screen keeps its own path (history-organisation, «Адрес экрана архива»):
  * - a settled thread replaces the current entry with its path, so the first send from `/`
  *   does not leave an empty-chat entry behind;
  * - leaving a thread (e.g. the open thread was deleted) replaces `/chat/…` with `/`.

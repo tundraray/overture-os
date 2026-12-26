@@ -5,7 +5,7 @@ import {
 import type { ErrorsTranslator, FormatsTranslator } from '@/i18n/catalog';
 
 /**
- * Display formatters shared by the agent screens, the feed and the tool-call block: one place decides
+ * Display formatters shared by the sub-agent's chat, the feed and the tool-call block: one place decides
  * how a model, a duration and a failure reason read (agent-status.md, tool-call.md, UXRD MC-8, MC-14, MC-18).
  * Status labels (MC-3) and the composer placeholder (MC-12) are the `agents` messages.
  */

@@ -5,7 +5,6 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { MyModels } from '@overture-os/contracts';
 import type { McpConnectionsStore } from '@/features/account/mcp-connections';
 import type { AwaitingCountStore } from '@/features/agents/awaiting-count';
-import type { AgentListStore } from '@/features/agents/agent-list-store';
 import type { NotificationCentreStore } from '@/features/notification-centre/notification-centre-store';
 import type { CurrentUserStore } from '@/features/auth/current-user';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
@@ -46,9 +45,7 @@ export type ThreadFeeds = {
    * every item loaded from the list.
    */
   forThread: (remoteId: string, itemId?: string) => FeedStore;
-  /** Holds the store of the agent whose page or tab is on screen, which `AgentFeedProvider` made, until the returned release. */
-  showAgent: (agentId: string, store: FeedStore) => () => void;
-  /** Whether the agent of the stream's target — a conversation's root or the agent of an open page — works now. */
+  /** Whether the root agent of the conversation the stream watches works now. */
   isAnswering: (target: LiveTarget | null) => boolean;
   /** The conversation was deleted: its store stops reading and is dropped. */
   forget: (remoteId: string) => void;
@@ -70,8 +67,6 @@ export type ShellServices = {
   currentUser: CurrentUserStore;
   /** Browser notification permission and the offer LF-03 (live-feed KD-5). */
   notifications: NotificationsStore;
-  /** The "Agents" screen's store, one per shell; created on first read, so pages and expansion outlive a visit. */
-  readonly agentList: AgentListStore;
   /** Decisions waiting for the user (attention-push KD-4); created on first read, followed by `AttentionIcon`. */
   readonly awaitingCount: AwaitingCountStore;
   /**
@@ -98,8 +93,6 @@ export type ShellServices = {
    * the record's own address mounts a new editor, which opens "Saved".
    */
   createdHandoff: Handoff;
-  /** The agent a "Start over" opened: its header focuses its `h1` once its page has read it. */
-  agentFocus: Handoff;
   /** The user's MCP connections: the user menu's count, "My access" and the feed's connect calls read them. */
   mcpConnections: McpConnectionsStore;
   /** SP-01: the month's spend, read once per shell. */

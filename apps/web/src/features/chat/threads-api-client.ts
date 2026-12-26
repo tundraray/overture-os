@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  AgentListPageSchema,
   ArchiveResponseSchema,
   AgentNodeSchema,
   AgentPageViewSchema,
@@ -36,7 +35,6 @@ import {
   ThreadListResponseSchema,
   ThreadOutlineResponseSchema,
   ThreadSummarySchema,
-  type AgentListPage,
   type ArchiveResponse,
   type AgentNode,
   type AgentPageView,
@@ -617,15 +615,6 @@ async function interruptThread(threadId: string): Promise<InterruptResponse> {
   });
 }
 
-async function listAgents(cursor?: string): Promise<AgentListPage> {
-  const query =
-    cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
-  return apiRequest({
-    path: `/api/agents${query}`,
-    schema: AgentListPageSchema,
-  });
-}
-
 async function getAwaitingCount(): Promise<AwaitingCount> {
   return apiRequest({
     path: '/api/agents/awaiting',
@@ -859,7 +848,6 @@ export const threadsApiClient = {
   retryThread,
   compactThread,
   interruptThread,
-  listAgents,
   getAwaitingCount,
   getAgentPage,
   getInherited,

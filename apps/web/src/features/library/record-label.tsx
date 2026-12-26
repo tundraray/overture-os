@@ -40,7 +40,7 @@ type RecordLabelSource =
 type RecordLabelVariant =
   /** The row variant: the label names the record itself. */
   | { variant: 'row'; onRemove?: never }
-  /** The under-a-title variant: a caption under another title (a run card, a decision card, the agent tree). */
+  /** The under-a-title variant: a caption under another title (a run card, a decision card, a sub-agent's chat). */
   | { variant: 'under'; onRemove?: never }
   /** The card variant: the name on its own line, the source and the version under it. */
   | { variant: 'card'; onRemove?: never }
@@ -51,11 +51,10 @@ export type RecordLabelProps = RecordLabelSource &
   RecordLabelVariant & {
     /** The record page the name links to; no link without it, and none on an unavailable record. */
     href?: string;
-    /** "version {N}" — only where the number explains the behaviour (a run card, the agent page). */
+    /** "version {N}" — only where the number explains the behaviour (a run card, a sub-agent's chat). */
     showVersion?: boolean;
     /** `false` — the source is plain from the place ("Mine" in the library, the header of one's own editor). */
     showSource?: boolean;
-    className?: string;
   };
 
 type LabelData = {
@@ -89,13 +88,7 @@ export function RecordLabel(props: RecordLabelProps) {
   const t = useTranslations('library');
   const data = useLabelData(props);
   if (props.variant === 'chip')
-    return (
-      <RecordChip
-        data={data}
-        onRemove={props.onRemove}
-        className={props.className}
-      />
-    );
+    return <RecordChip data={data} onRemove={props.onRemove} />;
 
   const showSource = props.showSource ?? true;
   const source = showSource ? sourceOf(t, data) : null;
@@ -107,7 +100,7 @@ export function RecordLabel(props: RecordLabelProps) {
 
   if (props.variant === 'card')
     return (
-      <span className={cn('flex min-w-0 flex-col gap-0.5', props.className)}>
+      <span className="flex min-w-0 flex-col gap-0.5">
         <LabelName
           name={data.name}
           href={href}
@@ -145,7 +138,6 @@ export function RecordLabel(props: RecordLabelProps) {
       className={cn(
         'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1',
         under ? 'text-muted-foreground text-caption font-medium' : 'text-ui',
-        props.className,
       )}
     >
       <LabelName name={data.name} href={href} className={nameClass} />
@@ -256,11 +248,9 @@ export function RecordSource({ summary }: { summary: RecordSummary }) {
 function RecordChip({
   data,
   onRemove,
-  className,
 }: {
   data: LabelData;
   onRemove: () => void;
-  className?: string;
 }) {
   const t = useTranslations('library');
   const hint = sourceOf(t, data);
@@ -271,7 +261,6 @@ function RecordChip({
       plugin={data.plugin ?? undefined}
       title={hint === null ? data.name : `${data.name} · ${hint.text}`}
       onRemove={onRemove}
-      className={className}
     />
   );
 }

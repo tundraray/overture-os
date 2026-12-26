@@ -12,9 +12,9 @@ describe('features/auth/session-redirect: redirectToLogin', () => {
     },
     {
       code: 'ACCOUNT_DISABLED',
-      pathname: '/agents/a-1',
+      pathname: '/library/r-1',
       search: '?tab=run',
-      to: '/login?reason=disabled&next=%2Fagents%2Fa-1%3Ftab%3Drun',
+      to: '/login?reason=disabled&next=%2Flibrary%2Fr-1%3Ftab%3Drun',
     },
     {
       code: undefined,

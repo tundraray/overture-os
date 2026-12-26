@@ -154,7 +154,7 @@ export type FeedState = {
 type SendOptions = {
   quiet?: boolean;
   choice?: ModelChoice;
-  /** What the user chose in the composer: records and plan mode; an agent page and a trainer's conversation have none. */
+  /** What the user chose in the composer: records and plan mode; a sub-agent's chat and a trainer's conversation have none. */
   tools?: readonly MessageTool[];
   /** The composer's tiles, in their order; the message goes once each is uploaded (conversation-files KD-1, KD-3). */
   files?: readonly ComposerFile[];
@@ -906,8 +906,7 @@ export function createFeedStore({
   }
 
   function agentOnly(name: string): string {
-    if (source.kind !== 'agent')
-      throw new Error(`${name} is an agent page command`);
+    if (source.kind !== 'agent') throw new Error(`${name} is an agent command`);
     return source.agentId;
   }
 

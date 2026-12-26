@@ -107,7 +107,7 @@ export const Composer: FC<{
     (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
     false,
   );
-  // RP-01: only a conversation's field — the agent page's field and the edit field keep the arrow as it is.
+  // RP-01: only a conversation's field — a sub-agent's field and the edit field keep the arrow as it is.
   const lastOwn = useAuiState((s) =>
     textTarget === undefined
       ? null

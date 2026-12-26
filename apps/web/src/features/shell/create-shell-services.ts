@@ -19,10 +19,6 @@ import {
   createNotificationCentreStore,
   type NotificationCentreStore,
 } from '@/features/notification-centre/notification-centre-store';
-import {
-  createAgentListStore,
-  type AgentListStore,
-} from '@/features/agents/agent-list-store';
 import { createFeedModelsRead } from '@/features/account/access-api';
 import { createMcpConnectionsStore } from '@/features/account/mcp-connections';
 import { authApi } from '@/features/auth/auth-api';
@@ -187,7 +183,6 @@ function createThreadFeeds({
   panel,
 }: ThreadFeedsDeps): ThreadFeeds {
   const feeds = new Map<string, { store: FeedStore; release: () => void }>();
-  const agentFeeds = new Map<string, FeedStore>();
   const streams = [live, besideLive];
   const watches = (stream: LiveStore, remoteId: string): boolean =>
     stream.getState().target === `thread:${remoteId}`;
@@ -244,16 +239,9 @@ function createThreadFeeds({
       if (status.getState().history[remoteId] !== 'ready') void store.load();
       return store;
     },
-    showAgent: (agentId, store) => {
-      agentFeeds.set(agentId, store);
-      return () => void agentFeeds.delete(agentId);
-    },
     isAnswering: (target) => {
       if (target === null) return false;
-      const id = target.slice(target.indexOf(':') + 1);
-      const store = target.startsWith('thread:')
-        ? feeds.get(id)?.store
-        : agentFeeds.get(id);
+      const store = feeds.get(target.slice(target.indexOf(':') + 1))?.store;
       return (
         store !== undefined && statusOf(store.getState().view) === 'working'
       );
@@ -334,7 +322,6 @@ export function createShellServices({
     live,
     places,
   });
-  let agentList: AgentListStore | undefined;
   let awaitingCount: AwaitingCountStore | undefined;
   let notificationCentre: NotificationCentreStore | undefined;
   let libraryIndex: LibraryIndex | undefined;
@@ -354,10 +341,6 @@ export function createShellServices({
     feeds,
     currentUser,
     notifications,
-    get agentList() {
-      agentList ??= createAgentListStore({ api: apiClient, live, logger });
-      return agentList;
-    },
     get awaitingCount() {
       awaitingCount ??= createAwaitingCountStore({
         api: apiClient,
@@ -418,7 +401,6 @@ export function createShellServices({
     feedTargets,
     composerSeed: createComposerSeed({ currentUser, logger }),
     createdHandoff: createHandoff(),
-    agentFocus: createHandoff(),
     mcpConnections: createMcpConnectionsStore({ live, logger }),
     spend: createSpendStore({ api: apiClient, logger }),
     feedModels: createFeedModelsRead(),

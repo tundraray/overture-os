@@ -40,7 +40,7 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
     { pathname: '/', remoteId: undefined },
     // The archive screen is not a conversation: leaving one on it keeps its address.
     { pathname: '/chat/archive', remoteId: undefined },
-    { pathname: '/agents/a-1', remoteId: 't-1' },
+    { pathname: '/library/r-1', remoteId: 't-1' },
   ])(
     'does nothing on $pathname for thread $remoteId: already in step, or not a conversation route',
     ({ pathname, remoteId }) => {

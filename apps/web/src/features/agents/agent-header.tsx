@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  type RefObject,
-} from 'react';
+import { useId, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
@@ -36,15 +30,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { selectAgent } from '@/features/chat/feed/to-feed';
-import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { agentPath, recordPath } from '@/lib/shell-route';
+import { recordPath } from '@/lib/shell-route';
 import { agentDescription } from '@/i18n/builtin-name';
 import type { AgentsTranslator } from '@/i18n/catalog';
 
@@ -261,68 +253,6 @@ function AgentControl({
         </DropdownMenuContent>
       </DropdownMenu>
     </>
-  );
-}
-
-/**
- * AV-01: the agent page's header content in place of HD-03 — the agent's description as `h1`, the status
- * label and the control on the right. Below 768 px the status lives in the meta line.
- */
-export function AgentHeader() {
-  const router = useRouter();
-  const { feedTargets, agentFocus } = useShellServices();
-  const locale = useLocale();
-  const agent = useFeedSelector((state) => selectAgent(state.view), null);
-  const title = agent === null ? null : agentDescription(agent, locale);
-  const loadError = useFeedSelector((state) => state.loadError, null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-
-  const agentId = agent?.agentId ?? null;
-  // UXRD, focus order: an opened agent page takes focus like an opened conversation (composer with a
-  // fine pointer, `h1` with a coarse one); the agent a "Start over" opened always focuses its `h1`.
-  useEffect(() => {
-    if (agentId === null) return;
-    if (agentFocus.take(agentId)) {
-      focusShellTarget('page-title');
-      return;
-    }
-    // An opened search match or link takes focus itself, on its message in the feed.
-    if (feedTargets.getState().target !== null) return;
-    focusAfterNewChat();
-  }, [agentId, agentFocus, feedTargets]);
-
-  return (
-    <div className="@container flex min-w-0 flex-1 items-center gap-2">
-      <h1
-        ref={titleRef}
-        tabIndex={-1}
-        data-shell-focus="page-title"
-        aria-busy={agent === null && loadError === null ? true : undefined}
-        className="min-w-0 shrink truncate px-1 text-ui font-medium outline-none"
-      >
-        {title !== null && <span title={title}>{title}</span>}
-        {agent === null && loadError === null && (
-          <Skeleton aria-hidden className="h-4 w-40" />
-        )}
-      </h1>
-      {agent !== null && (
-        <>
-          <AgentStatus
-            variant="label"
-            status={agentStatusView(agent)}
-            className="hidden md:inline-flex"
-          />
-          <AgentControl
-            agent={agent}
-            titleRef={titleRef}
-            onRestarted={(nextAgentId) => {
-              agentFocus.put(nextAgentId);
-              router.push(agentPath(nextAgentId));
-            }}
-          />
-        </>
-      )}
-    </div>
   );
 }
 

@@ -12,7 +12,6 @@ import {
   WorkflowIcon,
 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { AgentHeader } from '@/features/agents/agent-header';
 import { ShimmerLabel } from '@/components/surfaces';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -74,9 +73,9 @@ export type ChatHeaderViewProps = {
   workspaceOpen: boolean;
   onToggleWorkspace: () => void;
   onNewChat: () => void;
-  /** Content of the HD-03 slot in place of the title, with its own `h1` (the agent page's AV-01). */
+  /** Content of the HD-03 slot in place of the title, with its own `h1`. */
   heading?: ReactNode;
-  /** HD-04, the panel button (feed-widgets MC-1): the panel from 1024 px, the drawer below it; agent routes have none. */
+  /** HD-04, the panel button (feed-widgets MC-1): the panel from 1024 px, the drawer below it; only a conversation has it. */
   showWorkspaceToggle?: boolean;
   /** The open conversation's actions before the panel button: a test run's "Open agent" and "Progress and outcome" (KD-6). */
   action?: ReactNode;
@@ -138,8 +137,6 @@ export function ChatHeaderView({
           className={cn(ICON_BUTTON, 'md:hidden')}
           aria-label={t(hasNews ? 'header.menuWithNews' : 'header.menu')}
           aria-haspopup="dialog"
-          // Below 768 px the rail is in the shelf behind "Menu": the tour's "Agents" step stands at it (D-23).
-          data-tour={'agents' satisfies TourStepName}
           onClick={toggleSidebar}
         >
           {/* The touch button is larger than its icon: the dot keeps to the icon, as on a rail button. */}
@@ -259,8 +256,7 @@ type ChatHeaderProps = {
 
 /**
  * HD-01 container: derives the title from the route and the runtime, and wires the shell actions.
- * `/agents` → "Agents" (MC-4); `/account` → "My access" (MC-7); `/notifications` → "Notifications" (attention-push MC-12); an agent page → `AgentHeader` (AV-01),
- * which needs `AgentFeedProvider` above; a panel or library address → the slot its screen fills through
+ * `/account` → "My access" (MC-7); `/notifications` → "Notifications" (attention-push MC-12); a panel or library address → the slot its screen fills through
  * `PageHeader` (AD-01, LB-01); none of them has the panel button.
  */
 export function ChatHeader({
@@ -304,7 +300,7 @@ export function ChatHeader({
       }
       bell={<HeaderBell current={route.kind === 'notifications'} />}
       hasNews={hasNews}
-      heading={routeHeading(route)}
+      heading={isPageRoute(route) ? <PageHeaderSlot /> : undefined}
       action={
         route.kind === 'chat' && (
           <>
@@ -476,20 +472,12 @@ function ForksList({
   ));
 }
 
-function routeHeading(route: ShellRoute): ReactNode {
-  if (route.kind === 'agent') return <AgentHeader />;
-  if (isPageRoute(route)) return <PageHeaderSlot />;
-  return undefined;
-}
-
-/** Fixed page headings: "Agents" (agent-platform MC-4), "My access" (enterprise-access MC-7), "Archive" (HO-07). */
-const ROUTE_TITLES: Partial<
-  Record<ShellRoute['kind'], 'agents' | 'account' | 'archive'>
-> = {
-  agents: 'agents',
-  account: 'account',
-  archive: 'archive',
-};
+/** Fixed page headings: "My access" (enterprise-access MC-7), "Archive" (HO-07). */
+const ROUTE_TITLES: Partial<Record<ShellRoute['kind'], 'account' | 'archive'>> =
+  {
+    account: 'account',
+    archive: 'archive',
+  };
 
 /**
  * `/` → hidden. `/chat/<id>` → empty on TH-06 / TH-07; loading while the main view is switching or until

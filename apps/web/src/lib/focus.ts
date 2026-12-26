@@ -52,7 +52,7 @@ export function focusShellTarget(target: FocusTarget): void {
     }
     requestAnimationFrame(() => search(framesLeft - 1));
   };
-  // A click starts the focus before the route changes, so the outgoing view's target (an agent page's
+  // A click starts the focus before the route changes, so the outgoing view's target (a page's
   // composer or h1) can take it first; when that view is replaced, focus falls to <body> and moves on to
   // the new view's target. Focus the user moved elsewhere ends the watch.
   const watch = (element: HTMLElement): void => {

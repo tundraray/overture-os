@@ -13,7 +13,6 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 import {
   adminPath,
-  AGENTS_PATH,
   appsPath,
   libraryPath,
   schedulesPath,
@@ -29,10 +28,6 @@ export type ThreadNoticeProps =
       onRetry?: () => void;
       onNewChat: () => void;
     }
-  /** MC-15: the agent page of a foreign, deleted or missing agent. */
-  | { variant: 'agent-not-found' }
-  /** MC-16: the agent page could not be read. */
-  | { variant: 'agent-load-error'; onRetry: () => void }
   /** AD-02 (MC-19): a panel address opened without the administrator right. */
   | { variant: 'no-access' }
   /** AD-15 (MC-34): a panel record that does not exist; "Back to list" opens its section's list. */
@@ -64,8 +59,6 @@ const COPY = {
   'not-found': 'notFound',
   'load-error': 'loadError',
   deleted: 'deleted',
-  'agent-not-found': 'agentNotFound',
-  'agent-load-error': 'agentLoadError',
   'no-access': 'noAccess',
   'record-not-found': 'recordNotFound',
   'library-not-found': 'libraryNotFound',
@@ -80,7 +73,7 @@ const COPY = {
 
 /**
  * TH-06 / TH-07 replace the feed: the same screen for a foreign, missing or deleted thread (AC-14.2), with focus on its h1.
- * The agent page shows the same screen with MC-15 and MC-16 (UXRD Screen 3), the panel with MC-19 and MC-34,
+ * The panel shows the same screen with MC-19 and MC-34,
  * a library record page with MC-6 (RV-02 and its load error), a schedule page with schedules MC-13 and MC-8, a tracker task with task-tracker MC-14 and MC-6.
  * `deleted` (E-8, TH-07 «Deleted while open») is the inline notice the feed shows in place of the TH-08 block.
  */
@@ -89,20 +82,6 @@ export function ThreadNotice(props: ThreadNoticeProps) {
   switch (props.variant) {
     case 'deleted':
       return <DeletedInlineNotice onNewChat={props.onNewChat} />;
-    case 'agent-not-found':
-      return (
-        <NoticeScreen variant={props.variant}>
-          <Link href={AGENTS_PATH} className={buttonVariants()}>
-            {t('notice.toAgents')}
-          </Link>
-        </NoticeScreen>
-      );
-    case 'agent-load-error':
-      return (
-        <NoticeScreen variant={props.variant}>
-          <Button onClick={props.onRetry}>{t('notice.retry')}</Button>
-        </NoticeScreen>
-      );
     case 'no-access':
       return (
         <NoticeScreen variant={props.variant} Icon={ShieldOffIcon}>

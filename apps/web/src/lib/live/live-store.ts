@@ -16,7 +16,7 @@ import type { logger as appLogger } from '@/lib/logger';
 import type { AnnouncerStore } from './announcer-store';
 import type { TabRelay } from './tab-relay';
 
-/** What the stream watches: the open conversation or the open agent page. */
+/** What the stream watches: the open conversation or the sub-agent of the open tab. */
 export type LiveTarget = `thread:${string}` | `agent:${string}`;
 
 export type LiveConnection = 'connecting' | 'open' | 'lost';

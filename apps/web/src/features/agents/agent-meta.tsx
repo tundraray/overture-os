@@ -1,13 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   TRAINER_BUILTIN_KEY,
   type AgentPageView,
   type RunOrigin,
 } from '@overture-os/contracts';
-import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import {
   ChangedAfterRun,
   runRecord,
@@ -21,23 +19,17 @@ import {
   useOpenAgent,
 } from '@/features/chat/feed/feed-context';
 import { isDeepAgentRun } from '@/features/chat/feed/to-feed';
-import { useBesideTab } from '@/lib/shell/beside-tab';
-import { recordPath, threadPath } from '@/lib/shell-route';
+import { recordPath } from '@/lib/shell-route';
 
 const LINK_CLASS =
   'text-foreground underline-offset-2 hover:underline rounded-sm pointer-coarse:inline-flex touch:min-h-10 pointer-coarse:items-center';
 
-const Separator = ({ className }: { className?: string }) => (
-  <span aria-hidden className={className}>
-    ·
-  </span>
-);
+const Separator = () => <span aria-hidden>·</span>;
 
 /**
  * AV-02, MC-8: the first line of an agent's feed — model, start time and where the agent came
- * from: the parent agent, whose name opens its chat, when the parent is not the conversation's root (A-2), else, on the
- * agent's page only, the conversation; a deep agent names its record instead (A-1; deep-agents MC-21). On the page below
- * 768 px the line opens with the status, which the header shows elsewhere (UXRD Screen 3). No tokens, no cost (AC-13.2). An agent from the
+ * from: the parent agent, whose name opens its chat, when the parent is not the conversation's root (A-2);
+ * a deep agent names its record instead (A-1; deep-agents MC-21). No tokens, no cost (AC-13.2). An agent from the
  * library gets the second line of RN-03 below.
  */
 export function AgentMeta({ agent }: { agent: AgentPageView['agent'] }) {
@@ -54,7 +46,7 @@ export function AgentMeta({ agent }: { agent: AgentPageView['agent'] }) {
 
 /**
  * RN-03: the record label with the start version, the name linking to the record page; MC-17 "changed after
- * the run" under it without a button of its own — the page restarts only by "Start over".
+ * the run" under it without a button of its own — the agent restarts only by "Start over".
  */
 function AgentRecordLine({ origin }: { origin: RunOrigin }) {
   const live = useLiveRecord(origin.recordId);
@@ -76,9 +68,7 @@ function AgentMetaLine({ agent }: { agent: AgentPageView['agent'] }) {
   const format = useFormatter();
   const locale = useLocale();
   const t = useTranslations('agents.meta');
-  const tShell = useTranslations('shell');
   const model = formatModel(agent.model);
-  const inPanel = useBesideTab() !== null;
   const openAgent = useOpenAgent();
   const trainerId = useFeedSelector(
     (state) => state.view?.training?.trainingId ?? null,
@@ -118,16 +108,6 @@ function AgentMetaLine({ agent }: { agent: AgentPageView['agent'] }) {
       data-slot="agent-meta"
       className="text-muted-foreground flex min-h-5 flex-wrap items-center gap-x-1 text-caption"
     >
-      {!inPanel && (
-        <>
-          <AgentStatus
-            variant="label"
-            status={agentStatusView(agent)}
-            className="md:hidden"
-          />
-          <Separator className="md:hidden" />
-        </>
-      )}
       {isDeepAgentRun(agent) ? (
         <>
           <span>
@@ -151,45 +131,35 @@ function AgentMetaLine({ agent }: { agent: AgentPageView['agent'] }) {
           <span>{model}</span>
           <Separator />
           {started}
-          {(parent !== null || !inPanel) && <Separator />}
           {parent !== null && (
-            <span>
-              {t.rich('fromAgent', {
-                name: parent.description,
-                link: (chunks) =>
-                  openAgent === null ? (
-                    chunks
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(event) =>
-                        openAgent(
-                          { agentId: parent.agentId, name: parent.description },
-                          event.currentTarget,
-                        )
-                      }
-                      className={LINK_CLASS}
-                    >
-                      {chunks}
-                    </button>
-                  ),
-              })}
-            </span>
-          )}
-          {parent === null && !inPanel && (
-            <span>
-              {t.rich('fromChat', {
-                title: agent.threadTitle ?? tShell('thread.untitled'),
-                link: (chunks) => (
-                  <Link
-                    href={threadPath(agent.threadId)}
-                    className={LINK_CLASS}
-                  >
-                    {chunks}
-                  </Link>
-                ),
-              })}
-            </span>
+            <>
+              <Separator />
+              <span>
+                {t.rich('fromAgent', {
+                  name: parent.description,
+                  link: (chunks) =>
+                    openAgent === null ? (
+                      chunks
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(event) =>
+                          openAgent(
+                            {
+                              agentId: parent.agentId,
+                              name: parent.description,
+                            },
+                            event.currentTarget,
+                          )
+                        }
+                        className={LINK_CLASS}
+                      >
+                        {chunks}
+                      </button>
+                    ),
+                })}
+              </span>
+            </>
           )}
         </>
       )}

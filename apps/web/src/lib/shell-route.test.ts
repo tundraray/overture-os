@@ -6,7 +6,6 @@ import {
   adminPath,
   adminRecordPath,
   adminRecordTabPath,
-  agentPath,
   memoryPath,
   parseShellRoute,
   recordPath,
@@ -26,20 +25,9 @@ describe('lib/shell-route', () => {
     { pathname: '/foo', expected: { kind: 'chat' } },
     { pathname: '/chat/a/b', expected: { kind: 'chat' } },
     { pathname: null, expected: { kind: 'chat' } },
-    { pathname: '/agents', expected: { kind: 'agents' } },
-    { pathname: '/agents/a1', expected: { kind: 'agent', agentId: 'a1' } },
-    // deep-agents DA-04: the tab «Tasks» lives in the address and is parsed before a single agent id.
-    {
-      pathname: '/agents/a1/tasks',
-      expected: { kind: 'agent', agentId: 'a1', tab: 'tasks' },
-    },
-    {
-      pathname: '/agents/tasks',
-      expected: { kind: 'agent', agentId: 'tasks' },
-    },
     { pathname: '/account', expected: { kind: 'account' } },
   ])(
-    'shell routes parse into chat, agents list, agent pages and «My access»: $pathname',
+    'shell routes parse into chat, archive, notifications and «My access»: $pathname',
     ({ pathname, expected }) => {
       expect(parseShellRoute(pathname)).toEqual(expected);
     },
@@ -55,22 +43,6 @@ describe('lib/shell-route', () => {
       expect(parseShellRoute(threadPath(id))).toEqual({
         kind: 'chat',
         threadId: id,
-      });
-    },
-  );
-
-  it.each([{ id: 'a/b', path: '/agents/a%2Fb' }])(
-    'builds $path for agent id "$id" and parses it back to the same id',
-    ({ id, path }) => {
-      expect(agentPath(id)).toBe(path);
-      expect(parseShellRoute(agentPath(id))).toEqual({
-        kind: 'agent',
-        agentId: id,
-      });
-      expect(parseShellRoute(agentPath(id, 'tasks'))).toEqual({
-        kind: 'agent',
-        agentId: id,
-        tab: 'tasks',
       });
     },
   );

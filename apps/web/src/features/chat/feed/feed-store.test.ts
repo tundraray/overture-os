@@ -62,7 +62,7 @@ describe('feed-store - send key (KD-3)', () => {
       pattern: ['a', 'a'],
     },
     {
-      row: 'A: retry after a failed send, agent page',
+      row: 'A: retry after a failed send, sub-agent',
       source: agent,
       steps: [composerFails, composerSends],
       pattern: ['a', 'a'],

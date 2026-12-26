@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'next-intl';
@@ -136,7 +135,6 @@ function DeepAgentTabs({
   agent,
   view,
   onView,
-  tabProps,
   children,
 }: AgentChatProps & {
   agent: AgentPageView['agent'];
@@ -153,10 +151,8 @@ function DeepAgentTabs({
       >
         <div className={cn(pageColumn('narrow'), 'shrink-0 pt-2')}>
           <TabsList className="w-full @md:w-fit">
-            <TabsTrigger value="activity" {...tabProps?.('activity')}>
-              {t('tabs.activity')}
-            </TabsTrigger>
-            <TabsTrigger value="tasks" {...tabProps?.('tasks')}>
+            <TabsTrigger value="activity">{t('tabs.activity')}</TabsTrigger>
+            <TabsTrigger value="tasks">
               {t('tabs.tasks', { count: tasks.data?.tasks.length ?? 0 })}
             </TabsTrigger>
           </TabsList>
@@ -201,9 +197,7 @@ function useDeepAgentBrief(
 
 type AgentChatProps = {
   view: AgentView;
-  onView?: (view: AgentView) => void;
-  /** The agent page's tabs are links: the chosen one is its address. */
-  tabProps?: (view: AgentView) => Partial<ComponentProps<typeof TabsTrigger>>;
+  onView: (view: AgentView) => void;
 };
 
 /**
@@ -211,7 +205,7 @@ type AgentChatProps = {
  * `FeedRuntimeProvider` (KD-1), with the meta line, the inherited history, the task or brief and
  * the composer with the MC-12 placeholder; a deep agent's chat adds its tabs (deep-agents DA-04).
  */
-export function AgentChat({ view, ...tabs }: AgentChatProps) {
+export function AgentChat({ view, onView }: AgentChatProps) {
   const feed = useFeed();
   if (feed === null)
     throw new Error('AgentChat must be used inside AgentFeedProvider');
@@ -251,7 +245,7 @@ export function AgentChat({ view, ...tabs }: AgentChatProps) {
   );
   if (agent === null || !deepAgent) return thread;
   return (
-    <DeepAgentTabs agent={agent} view={view} {...tabs}>
+    <DeepAgentTabs agent={agent} view={view} onView={onView}>
       {thread}
     </DeepAgentTabs>
   );

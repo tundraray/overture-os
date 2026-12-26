@@ -104,7 +104,7 @@ export type PickerPlace = 'skeleton' | 'none' | 'button';
 
 /**
  * The button stands only where the user writes — a view with a chat; the skeleton only while the feed store has
- * not read the view. Without a feed store, or with a view without a chat (an agent page), there is nothing.
+ * not read the view. Without a feed store, or with a view without a chat (a sub-agent's), there is nothing.
  */
 export function pickerPlace(
   feed: { view: { kind: 'thread' | 'agent' } | null } | null,
