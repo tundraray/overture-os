@@ -3,7 +3,11 @@
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { LoaderCircle, MoreHorizontalIcon } from 'lucide-react';
+import {
+  LoaderCircle,
+  MoreHorizontalIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import type { RecordSummary } from '@overture-os/contracts';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -14,10 +18,10 @@ import { RECORD_KIND_ICON, RecordLabel } from './record-label';
 const CARD_CLASS =
   'border-border bg-card flex min-w-0 flex-col gap-1 rounded-lg border px-4 py-3';
 
-/** The list the cards of a group stand in: as many columns of at least 18rem as the container holds. */
+/** The list the cards of a group stand in: up to three columns of at least 14rem, as many as the container holds. */
 export function CardGrid({ children }: { children: ReactNode }) {
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-3">
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(14rem,calc((100%-1.5rem)/3-1px))),1fr))] gap-3">
       {children}
     </ul>
   );
@@ -39,9 +43,50 @@ function useOpenFromCard(href: string) {
 }
 
 /**
- * The card of a record: kind icon, label, description and the menu; `children` is what its kind adds below. A click
- * on the card outside its controls opens the record. Text written by other users is rendered as text only.
+ * A card of the grid: kind icon, name block and the menu, then `children`; `top` stands above them from edge to edge. A
+ * click on the card outside its controls opens the page.
  */
+export function GridCard({
+  Icon,
+  href,
+  name,
+  menu,
+  top,
+  children,
+}: {
+  Icon: LucideIcon;
+  /** The page the card opens. */
+  href: string;
+  name: ReactNode;
+  menu: ReactNode;
+  top?: ReactNode;
+  children: ReactNode;
+}) {
+  const openFromCard = useOpenFromCard(href);
+  return (
+    <li
+      onClick={openFromCard}
+      className={cn(
+        CARD_CLASS,
+        'hover:bg-state-hover cursor-pointer overflow-hidden',
+      )}
+    >
+      {top}
+      <div className="flex items-start gap-2">
+        <Icon
+          aria-hidden
+          className="text-muted-foreground mt-0.5 size-4 shrink-0"
+        />
+        <div className="min-w-0 flex-1">{name}</div>
+        {/* The button is taller than the name's line and does not push the text below it. */}
+        <div className="-my-1 shrink-0">{menu}</div>
+      </div>
+      {children}
+    </li>
+  );
+}
+
+/** The card of a record: its label, description and menu. Text written by other users is rendered as text only. */
 export function RecordCard({
   record,
   href,
@@ -50,44 +95,34 @@ export function RecordCard({
   children,
 }: {
   record: RecordSummary;
-  /** The page the card opens. */
   href: string;
   showSource: boolean;
   menu: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations('library');
-  const openFromCard = useOpenFromCard(href);
-  const KindIcon = RECORD_KIND_ICON[record.kind];
   return (
-    <li
-      onClick={openFromCard}
-      className={cn(CARD_CLASS, 'hover:bg-state-hover cursor-pointer')}
-    >
-      <div className="flex items-start gap-2">
-        <KindIcon
-          aria-hidden
-          className="text-muted-foreground mt-0.5 size-4 shrink-0"
+    <GridCard
+      Icon={RECORD_KIND_ICON[record.kind]}
+      href={href}
+      name={
+        <RecordLabel
+          variant="card"
+          summary={record}
+          href={href}
+          showSource={showSource}
+          showVersion={record.kind === 'plugin'}
         />
-        <div className="min-w-0 flex-1">
-          <RecordLabel
-            variant="card"
-            summary={record}
-            href={href}
-            showSource={showSource}
-            showVersion={record.kind === 'plugin'}
-          />
-        </div>
-        {/* The button is taller than the name's line and does not push the text below it. */}
-        <div className="-my-1 shrink-0">{menu}</div>
-      </div>
+      }
+      menu={menu}
+    >
       {/* The icon shows the kind; only a screen reader hears it in words. */}
       <p className="text-foreground line-clamp-3 text-ui break-words">
         <span className="sr-only">{t('kind', { kind: record.kind })} · </span>
         {record.description}
       </p>
       {children}
-    </li>
+    </GridCard>
   );
 }
 

@@ -214,9 +214,28 @@
     "option": "{name}, {holder, select, user {user} other {role}}",
     "button": "Who can see it: {holders}",
     "buttonOnlyYou": "Who can see it: only you",
-    "consequenceOwn": "{kind, select, app {Colleagues see the app in “My apps” and can add records to it. Everyone sees system data under their own rights. Only you can change the app.} other {Colleagues will see it in the library and can run it. Only you will edit it, and the chat won't change it while anyone is here.}}",
+    "consequenceOwn": "{kind, select, app {Colleagues see the app in Space and can add records to it. Everyone sees system data under their own rights. Only you can change the app.} other {Colleagues will see it in the library and can run it. Only you will edit it, and the chat won't change it while anyone is here.}}",
     "emptyOwn": "Only you can see it so far",
-    "nowOnlyYou": "Now only you can see it"
+    "nowOnlyYou": "Now only you can see it",
+    "level": {
+      "name": "Access level: {name}",
+      "view": "View",
+      "comment": "Comment",
+      "edit": "Edit",
+      "viewHint": "Read and download",
+      "commentHint": "Also see and write comments",
+      "editHint": "Also change the text, restore versions and decide on agent suggestions"
+    },
+    "itemConsequence": {
+      "document": "Colleagues see the document in Space, but not the conversation it came from.",
+      "file": "Colleagues can see and download the file in Space. They won't see the conversation.",
+      "image": "Colleagues can see and download the image in Space. They won't see the conversation."
+    },
+    "systemData": {
+      "document": "The text may hold data from external systems. Colleagues will see it even without rights to those systems.",
+      "file": "It may hold data from external systems. Colleagues will see it even without rights to those systems."
+    },
+    "failed": "Couldn't load."
   },
   "selfLearning": {
     "hint": "The agent remembers where it found what, and all its later runs see it — whoever starts them, even without access to those systems. What the agent remembered about a user only that user sees.",

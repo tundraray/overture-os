@@ -755,6 +755,20 @@
   }
 }
 
+/* A word longer than the line breaks, in the reading view and in the block editor. */
+.aui-md {
+  overflow-wrap: break-word;
+}
+
+/* A task's box stands where the marker of the other lists is, in the reading view and in the block editor. */
+.aui-md :is(.task-list-item, li[data-item-type='task']) {
+  list-style: none;
+}
+.aui-md :is(.task-list-item input, .milkdown-task-checkbox) {
+  float: inline-start;
+  margin: 0.375rem 0.5rem 0 -1.375rem;
+}
+
 /*
  * Formulas in an answer (foundations, code, formulas and diagrams): KaTeX in --foreground at the size of the text around
  * it, a display formula centred with 16 px above and below and scrolling inside its own line. Unlayered and scoped to the
@@ -782,6 +796,78 @@
   font-family: var(--font-mono);
   font-size: var(--text-code);
   line-height: var(--text-code--line-height);
+}
+
+/*
+ * The block editor (block-editor.md): the text looks as it reads. ProseMirror needs every space kept; the caret is the
+ * sign of focus, and a chosen block has the focus ring around it. A place drawn inside a line stands in that line.
+ */
+.block-editor .ProseMirror {
+  position: relative;
+  outline: none;
+  white-space: pre-wrap;
+  font-variant-ligatures: none;
+}
+.block-editor .ProseMirror pre {
+  white-space: pre;
+}
+.block-editor .ProseMirror [contenteditable='false'] {
+  white-space: normal;
+}
+/* Beside the caret and out of the line's way; a narrow panel cuts it. */
+.block-editor .ProseMirror-focused [data-hint]::before {
+  content: attr(data-hint);
+  float: inline-start;
+  height: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--subtle-foreground);
+  pointer-events: none;
+}
+/* A commented phrase: the line under it marks it, the fill only adds to it. */
+.block-editor mark[data-comment-mark] {
+  background-color: var(--state-active);
+  border-bottom: 2px solid var(--control-edge);
+  color: inherit;
+  cursor: pointer;
+}
+.block-editor mark[data-comment-mark][data-selected] {
+  background-color: var(--state-checked);
+  border-bottom-color: var(--foreground);
+}
+/* The empty picture the editor puts next to a drawn place for the caret must not break the line. */
+.block-editor .ProseMirror-separator {
+  display: inline;
+  width: 0;
+  height: 0;
+}
+.block-editor .ProseMirror-hideselection {
+  caret-color: transparent;
+}
+.block-editor .ProseMirror-selectednode {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--ring);
+}
+.block-editor .selectedCell {
+  background-color: var(--state-active);
+}
+.block-editor [data-drawn='block'] {
+  margin-block: 1rem;
+}
+.block-editor [data-drawn='block']:first-child {
+  margin-top: 0;
+}
+.block-editor [data-drawn='block']:last-child {
+  margin-bottom: 0;
+}
+/* A report and a visualization bring the space around them. */
+.block-editor [data-drawn='block']:has(section, .aui-inline-vis) {
+  margin-block: 0;
+}
+.block-editor [data-drawn='inline'] :is(.aui-md, .aui-md-p) {
+  display: contents;
 }
 
 /* A control's colour answers hover at once and fades over 150 ms when the pointer leaves. */

@@ -4,7 +4,7 @@
 // roles of artifact-card.md: the registry's `paper` surface is our `--card` with its border, its `mono` caption is
 // Caption, its shimmer is our `ShimmerLabel`. Changed: the root is a button that opens the artifact, or a group that
 // does not; the count is a ready phrase (characters, not words); the line can start with a state icon; the lift and
-// scale on hover and press are our hover and press fills.
+// scale on hover and press are our hover and press fills; the text being written can stand under the line.
 
 import { useId, type ReactNode } from 'react';
 import { ArrowUpRightIcon, FileTextIcon } from 'lucide-react';
@@ -30,6 +30,7 @@ export function ArtifactCard({
   line,
   muted = false,
   open,
+  children,
 }: {
   title: string;
   /** Null while the line is not known yet: the card keeps its height. */
@@ -37,6 +38,8 @@ export function ArtifactCard({
   /** The artifact is gone: its icon and title step back. */
   muted?: boolean;
   open: ArtifactCardOpen;
+  /** The area of the text being written, under the line; a press on it opens the artifact too. */
+  children?: ReactNode;
 }) {
   const lineId = useId();
   const body = (
@@ -78,39 +81,46 @@ export function ArtifactCard({
       </span>
     </>
   );
-  const frame =
-    'bg-card border-border flex h-[52px] w-full max-w-[30rem] min-w-0 items-center gap-3 rounded-lg border px-3 text-left touch:h-14';
+  const header =
+    'flex h-[50px] w-full min-w-0 items-center gap-3 px-3 text-left touch:h-[54px]';
 
-  if (open === null)
-    return (
-      <div
-        role="group"
-        aria-label={title}
-        aria-describedby={line === null ? undefined : lineId}
-        data-slot="artifact-card"
-        className={frame}
-      >
-        {body}
-      </div>
-    );
   return (
-    <button
-      type="button"
-      aria-label={open.label}
-      aria-describedby={line === null ? undefined : lineId}
-      aria-controls={open.controls}
-      data-slot="artifact-card"
-      onClick={(event) => open.onOpen(event.currentTarget)}
+    <div
       className={cn(
-        frame,
-        'group control-transition hover:bg-state-hover active:bg-state-active',
+        'bg-card border-border relative w-full max-w-[30rem] min-w-0 rounded-lg border',
+        open !== null &&
+          'group control-transition hover:bg-state-hover active:bg-state-active has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring',
       )}
     >
-      {body}
-      <ArrowUpRightIcon
-        aria-hidden
-        className="text-subtle-foreground size-3.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
-      />
-    </button>
+      {open === null ? (
+        <div
+          role="group"
+          aria-label={title}
+          aria-describedby={line === null ? undefined : lineId}
+          data-slot="artifact-card"
+          className={header}
+        >
+          {body}
+        </div>
+      ) : (
+        <button
+          type="button"
+          aria-label={open.label}
+          aria-describedby={line === null ? undefined : lineId}
+          aria-controls={open.controls}
+          data-slot="artifact-card"
+          onClick={(event) => open.onOpen(event.currentTarget)}
+          // The press area is the whole card, the text under the header included.
+          className={cn(header, 'outline-none after:absolute after:inset-0')}
+        >
+          {body}
+          <ArrowUpRightIcon
+            aria-hidden
+            className="text-subtle-foreground size-3.5 shrink-0 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100"
+          />
+        </button>
+      )}
+      {children}
+    </div>
   );
 }

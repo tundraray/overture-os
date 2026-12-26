@@ -10,7 +10,13 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { Db } from '../db';
-import { conversations, files, messages, runtimeTasks } from '../schema';
+import {
+  conversations,
+  files,
+  identityUsers,
+  messages,
+  runtimeTasks,
+} from '../schema';
 
 /** A row of `files`, its bytes included. */
 export type FileRow = typeof files.$inferSelect;
@@ -30,7 +36,7 @@ const {
  * Drizzle queries of `files` (conversation-files design-server.md, KD-1, KD-2): an upload or `save_file` writes a row,
  * the bytes are read by id together with the owner, and a conversation tree holds the files its entries refer to —
  * the `files` of `task` and `user_message`, the `file` of `tool_result` — and the files a conversation of the tree
- * added (history-organisation Data Model `files`). No row is changed or deleted.
+ * added (history-organisation Data Model `files`). No row is changed.
  */
 export class FilesRepository {
   constructor(private readonly db: Db) {}
@@ -96,15 +102,29 @@ export class FilesRepository {
       .orderBy(desc(files.createdAt), desc(files.id));
   }
 
-  /** Whether an entry of the tree `rootId` refers to the file. */
-  async inTree(rootId: string, id: string): Promise<boolean> {
+  /**
+   * A file by its id without its bytes, with its owner and the root of the conversation whose agent added it (null — a
+   * user's upload); `deletedAt` is set when that conversation is deleted. The caller decides who may read it.
+   */
+  async findItem(id: string) {
     const [row] = await this.db.client
-      .select({ id: files.id })
+      .select({
+        ...withoutBytes,
+        ownerName: identityUsers.name,
+        ownerEmail: identityUsers.email,
+        rootId: runtimeTasks.rootId,
+        deletedAt: runtimeTasks.deletedAt,
+      })
       .from(files)
-      .where(
-        and(eq(files.id, id), inArray(files.id, this.treeFileIds(rootId))),
-      );
-    return row !== undefined;
+      .innerJoin(identityUsers, eq(identityUsers.id, files.ownerId))
+      .leftJoin(runtimeTasks, eq(runtimeTasks.taskId, files.addedBy))
+      .where(eq(files.id, id));
+    return row;
+  }
+
+  /** Deletes the file with its holders; the history entries keep its summary. */
+  async delete(id: string): Promise<void> {
+    await this.db.client.delete(files).where(eq(files.id, id));
   }
 
   /**

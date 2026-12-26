@@ -173,7 +173,7 @@ describe('runDefinition', () => {
         runDefinition(deepAgent(null, { listDelegation: false })),
       expected: {
         name: 'Deep research',
-        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: it is the result of the run. Create it before your last message; keep that message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
+        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: it is the result of the run. Create it before your last message; when the run already has a report, change that one, never create a second. Keep that message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
         model: SONNET,
         maxTurns: 30,
         tools: ['task', ...NOTEPAD_TOOLS],
@@ -209,7 +209,7 @@ describe('runDefinition', () => {
       expected: {
         name: 'answer',
         prompt:
-          'You are answer.\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: it is the result of the run. Create it before your last message; keep that message short and name the document in it.',
+          'You are answer.\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: it is the result of the run. Create it before your last message; when the run already has a report, change that one, never create a second. Keep that message short and name the document in it.',
         model: HAIKU,
         maxTurns: 6,
         tools: SUBAGENT_NOTEPAD,

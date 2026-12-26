@@ -18,6 +18,7 @@ import {
   LibraryRecordCardSchema,
   MANAGE_SCHEDULE_TOOL,
   MANAGE_TASK_TOOL,
+  NOTEPAD_APPEND_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
   ProcedureCallViewSchema,
@@ -476,6 +477,14 @@ export type DocumentPartData = {
   stepSeq?: number;
 };
 
+/** A document whose first part the chat agent is writing: it has no number yet, so its card does not open. */
+export type NewDocumentData = {
+  documentId: null;
+  title: string;
+  /** The text written so far. */
+  text: string;
+};
+
 /** A test run card (KD-5): its rounds, numbered from 1; `last` shows the run's status and step. */
 export type TestRunCardPartData = {
   createdAt: string;
@@ -615,7 +624,7 @@ export type FeedToolData = {
   [EDIT_APP_TOOL]: AppBuildData;
   [MANAGE_SCHEDULE_TOOL]: ScheduleCardData;
   [MANAGE_TASK_TOOL]: TaskCardData;
-  [NOTEPAD_CREATE_TOOL]: DocumentPartData;
+  [NOTEPAD_CREATE_TOOL]: DocumentPartData | NewDocumentData;
   [PRESENT_TOOL]: GenerativeUISpec;
   [PROCEDURE_TOOL]: ProcedureCallView;
 } & { [K in (typeof TASK_LIST_TOOLS)[number]]: PlanCardData } & {
@@ -1172,15 +1181,22 @@ export function taskCardOf(call: ToolCallOf): TaskCardData | null {
 }
 
 /**
- * The document card of the chat agent's `notepad_create` call (document-coediting KD-7); null outside a conversation's
- * feed, before the result, for a call that did not succeed and for a result whose first line names no document — those
- * stay the call's row. A subagent's or deep agent's document comes under its launch call or its report instead.
+ * The document card of the chat agent's `notepad_create` call: until the result, the title and the text written so far,
+ * once both have begun; then the document the result names. Null outside a conversation's feed, for a call that did not
+ * succeed and for a result whose first line names no document — those stay the call's row. A subagent's or deep agent's
+ * document comes under its launch call or its report instead.
  */
 export function documentCardOf(
   call: ToolCallOf,
   feedKind: FeedView['kind'] | null,
-): DocumentPartData | null {
-  const text = feedKind === 'thread' ? successText(call) : null;
+): DocumentPartData | NewDocumentData | null {
+  if (feedKind !== 'thread') return null;
+  if (isJsonObject(call.artifact) && call.artifact['outcome'] === null) {
+    const title = stringField(call.args, 'title');
+    const written = stringField(call.args, 'text');
+    return title && written ? { documentId: null, title, text: written } : null;
+  }
+  const text = successText(call);
   const named = text === null ? null : parseDocumentLine(text);
   return named === null
     ? null
@@ -1190,6 +1206,24 @@ export function documentCardOf(
         inherited:
           isJsonObject(call.artifact) && call.artifact['inherited'] === true,
       };
+}
+
+/**
+ * The text the model is adding to the document right now; null when it writes none. The number counts only once the text
+ * after it has begun: until then `1` may be the start of `12`.
+ */
+export function arrivingTextOf(
+  draft: Draft | null,
+  documentId: number,
+): string | null {
+  for (const { tool, args } of draft?.calls ?? []) {
+    if (tool !== NOTEPAD_APPEND_TOOL) continue;
+    const written = parsePartialJsonObject(args);
+    if (written === undefined) continue;
+    const text = stringField(written, 'text');
+    if (text && written['document'] === documentId) return text;
+  }
+  return null;
 }
 
 /**

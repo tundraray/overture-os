@@ -19,7 +19,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 
 /**
  * A conversation file (conversation-files design-server.md, KD-1, Data Model): the bytes of a user's upload or
- * of a file an agent saved. It belongs to the user and is written once: no row is changed or deleted (Invariant 1).
+ * of a file an agent saved. It belongs to the user and is written once: no row is changed, and only its owner deletes one.
  * A history entry refers to it by its summary, so which conversations hold it is read from their entries.
  */
 export const files = app.table(

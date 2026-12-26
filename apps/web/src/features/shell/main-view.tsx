@@ -90,10 +90,26 @@ const AppPage = dynamic(
     ),
   { loading: WidePageLoading },
 );
-const AppsScreen = dynamic(
+const SpaceScreen = dynamic(
   () =>
     orOnFailure(
-      import('@/features/apps/apps-screen').then((m) => m.AppsScreen),
+      import('@/features/space/space-screen').then((m) => m.SpaceScreen),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const DocumentPage = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/space/document-page').then((m) => m.DocumentPage),
+      PageLoadError,
+    ),
+  { loading: WidePageLoading },
+);
+const FilePage = dynamic(
+  () =>
+    orOnFailure(
+      import('@/features/space/file-page').then((m) => m.FilePage),
       PageLoadError,
     ),
   { loading: WidePageLoading },
@@ -216,7 +232,7 @@ const DELETED_THREAD_COMPONENTS: ThreadComponents = {
  * The main area by route: `/account` — "My access"; a conversation — the feed (its skeleton
  * with a send-blocked composer while the URL thread resolves; E-8 notice once deleted), or TH-06 / TH-07;
  * `/admin/…` — the panel behind `AdminGate`; `/chat/archive` — the archive (history-organisation HO-07); `/notifications` — the notification centre (attention-push AP-09); `/library` — the library list; `/library/<id>` — the record page;
- * `/schedules` — the schedules list; `/schedules/<id>` — a schedule's page; `/tasks` — the tracker's list; `/tasks/<id>` — a task's screen; `/apps` — "My apps"; `/apps/<id>` — an app's page.
+ * `/schedules` — the schedules list; `/schedules/<id>` — a schedule's page; `/tasks` — the tracker's list; `/tasks/<id>` — a task's screen; `/space` — "Space"; `/space/documents/<id>` and `/space/files/<id>` — a document's and a file's page; `/apps/<id>` — an app's page.
  */
 export function MainView() {
   const route = parseShellRoute(usePathname());
@@ -246,7 +262,14 @@ export function MainView() {
   // A new key per task: the dialogs, the comment draft and the switch of one never carry over to the next.
   if (route.kind === 'trackerTask')
     return <TaskScreen key={route.taskId} id={route.taskId} />;
-  if (route.kind === 'apps') return <AppsScreen />;
+  if (route.kind === 'space') return <SpaceScreen />;
+  // A new key per item: the views, the dialogs and the drafts of one never carry over to the next.
+  if (route.kind === 'document')
+    return (
+      <DocumentPage key={route.documentId} documentId={route.documentId} />
+    );
+  if (route.kind === 'file')
+    return <FilePage key={route.fileId} fileId={route.fileId} />;
   // A new key per app: the dialogs and the screen of one never carry over to the next.
   if (route.kind === 'app')
     return <AppPage key={route.appId} id={route.appId} />;

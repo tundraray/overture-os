@@ -69,7 +69,7 @@ function useThreadHasAgents(
 
 /**
  * DLG-01: confirms deleting a thread; "Cancel" is the default action, Esc and a click outside cancel.
- * A thread with agents adds the MC-26 paragraph.
+ * A thread with agents adds a paragraph about them; the last one says that its items stay in Space.
  */
 export function DeleteThreadDialog({
   open,
@@ -97,6 +97,7 @@ export function DeleteThreadDialog({
             <p>{t('description', { title: threadTitle })}</p>
             {/* MC-26 */}
             {hasAgents && <p>{t('agents')}</p>}
+            <p>{t('itemsStay', { count: 1 })}</p>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

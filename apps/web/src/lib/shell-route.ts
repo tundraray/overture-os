@@ -2,6 +2,7 @@ import {
   ACCOUNT_PATH,
   CONNECTIONS_SECTION_ID,
   SCHEDULES_PATH,
+  type SpaceFilter,
 } from '@overture-os/contracts';
 
 const CHAT_PATH_PREFIX = '/chat/';
@@ -63,9 +64,12 @@ const ADMIN_PATH_PREFIX = `${ADMIN_PATH}/`;
 /** Outside `/admin/servers/…` because a server may be named `new`. */
 const REGISTER_SERVER_PATH = `${ADMIN_PATH_PREFIX}register-server`;
 const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
-/** "My apps" and an app's page. */
-const APPS_PATH = '/apps';
-const APPS_PATH_PREFIX = `${APPS_PATH}/`;
+/** "Space" and the pages of its documents and files; an app keeps a page of its own. */
+const SPACE_PATH = '/space';
+const SPACE_PATH_PREFIX = `${SPACE_PATH}/`;
+const DOCUMENT_PATH_PREFIX = `${SPACE_PATH_PREFIX}documents/`;
+const FILE_PATH_PREFIX = `${SPACE_PATH_PREFIX}files/`;
+const APP_PATH_PREFIX = '/apps/';
 /** The user's tracker (task-tracker KD-1). */
 const TRACKER_PATH = '/tasks';
 const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
@@ -139,13 +143,15 @@ export type ShellRoute =
   | { kind: 'schedule'; scheduleId: string }
   | { kind: 'tracker' }
   | { kind: 'trackerTask'; taskId: string }
-  | { kind: 'apps' }
+  | { kind: 'space' }
+  | { kind: 'document'; documentId: number }
+  | { kind: 'file'; fileId: string }
   | { kind: 'app'; appId: string }
   | { kind: 'admin'; section: AdminSection; page: AdminPage };
 
 /**
- * A screen with its own `PageHeader` and no composer: the panel, the library, the schedules, the tracker and the apps. The shell header
- * gives it the header slot, the skip link leads to its `h1`, and it titles the tab itself.
+ * A screen with its own `PageHeader` and no composer: the panel, the library, the schedules, the tracker and Space with its items. The
+ * shell header gives it the header slot, the skip link leads to its `h1`, and it titles the tab itself.
  */
 export const isPageRoute = (route: ShellRoute): boolean =>
   route.kind === 'admin' ||
@@ -154,7 +160,13 @@ export const isPageRoute = (route: ShellRoute): boolean =>
   route.kind === 'schedule' ||
   route.kind === 'tracker' ||
   route.kind === 'trackerTask' ||
-  route.kind === 'apps' ||
+  isSpaceRoute(route);
+
+/** Space and the pages of its items: the rail shows "Space" as the current section there. */
+export const isSpaceRoute = (route: ShellRoute): boolean =>
+  route.kind === 'space' ||
+  route.kind === 'document' ||
+  route.kind === 'file' ||
   route.kind === 'app';
 
 /** The only way a thread path is built: Link href, replaceState, pathname comparison. */
@@ -200,12 +212,30 @@ export const newRecordPath = (kind: FormKind): string =>
 /** The only way the schedules list path is built; a schedule's page is `schedulePath` of `@overture-os/contracts`. */
 export const schedulesPath = (): string => SCHEDULES_PATH;
 
-/** The only way the path of "My apps" is built. */
-export const appsPath = (): string => APPS_PATH;
+/**
+ * The query parameter with the kinds of items "Space" shows; an item opened from the list carries it, so its header
+ * leads back to the same list. `parseShellRoute` does not read it.
+ */
+export const SPACE_FILTER_PARAM = 'show';
+
+const withSpaceFilter = (path: string, filter: SpaceFilter): string =>
+  filter === 'all' ? path : `${path}?${SPACE_FILTER_PARAM}=${filter}`;
+
+/** The only way the path of "Space" is built; `filter` — the kinds shown, everything without it. */
+export const spacePath = (filter: SpaceFilter = 'all'): string =>
+  withSpaceFilter(SPACE_PATH, filter);
+
+/** The only way a document's page path is built; an unknown, deleted or closed one shows "not found" there. */
+export const documentPath = (id: number, filter: SpaceFilter = 'all'): string =>
+  withSpaceFilter(`${DOCUMENT_PATH_PREFIX}${id}`, filter);
+
+/** The only way the page path of a file or a picture is built. */
+export const filePath = (id: string, filter: SpaceFilter = 'all'): string =>
+  withSpaceFilter(`${FILE_PATH_PREFIX}${encodeURIComponent(id)}`, filter);
 
 /** The only way an app's page path is built; an unknown, deleted or closed app shows "not found" there. */
-export const appPath = (id: string): string =>
-  `${APPS_PATH_PREFIX}${encodeURIComponent(id)}`;
+export const appPath = (id: string, filter: SpaceFilter = 'all'): string =>
+  withSpaceFilter(`${APP_PATH_PREFIX}${encodeURIComponent(id)}`, filter);
 
 /** The query parameter of the list filtered by a label (tracker-extras KD-2); `parseShellRoute` does not read it. */
 export const TRACKER_LABEL_PARAM = 'label';
@@ -344,6 +374,15 @@ function parseLibraryPage(pathname: string): LibraryPage {
   return id === undefined ? { kind: 'list' } : { kind: 'record', id };
 }
 
+/** A document or a file by its id; any other path under `/space` opens the list. */
+function parseSpacePath(pathname: string): ShellRoute {
+  const documentId = singleSegment(pathname, DOCUMENT_PATH_PREFIX);
+  if (documentId !== undefined && /^[1-9]\d*$/.test(documentId))
+    return { kind: 'document', documentId: Number(documentId) };
+  const fileId = singleSegment(pathname, FILE_PATH_PREFIX);
+  return fileId === undefined ? { kind: 'space' } : { kind: 'file', fileId };
+}
+
 export function parseShellRoute(pathname: string | null): ShellRoute {
   if (pathname === null) return { kind: 'chat' };
   if (pathname === ACCOUNT_PATH) return { kind: 'account' };
@@ -363,11 +402,10 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
       ? { kind: 'schedules' }
       : { kind: 'schedule', scheduleId };
   }
-  // `/apps`, an id after it; any other path under it opens the list.
-  if (pathname === APPS_PATH || pathname.startsWith(APPS_PATH_PREFIX)) {
-    const appId = singleSegment(pathname, APPS_PATH_PREFIX);
-    return appId === undefined ? { kind: 'apps' } : { kind: 'app', appId };
-  }
+  const appId = singleSegment(pathname, APP_PATH_PREFIX);
+  if (appId !== undefined) return { kind: 'app', appId };
+  if (pathname === SPACE_PATH || pathname.startsWith(SPACE_PATH_PREFIX))
+    return parseSpacePath(pathname);
   // `/tasks`, an id after it; any other path under it opens the list.
   if (pathname === TRACKER_PATH || pathname.startsWith(TRACKER_PATH_PREFIX)) {
     const taskId = singleSegment(pathname, TRACKER_PATH_PREFIX);

@@ -3,8 +3,10 @@ import { UserStatusSchema } from '@overture-os/contracts';
 import {
   IdentityRolesRepository,
   IdentityUsersRepository,
+  type LibraryViewer,
 } from '@overture-os/db';
 import { isUuid } from '../common/is-uuid';
+import { personName } from '../common/person-name';
 
 /** Role ids and user ids, read together. */
 export interface HolderIds {
@@ -18,7 +20,7 @@ export interface RoleName {
   readonly name: string;
 }
 
-/** A user as another module shows him: the name and whether he is on. */
+/** A user as another module shows him: the name, or else the email, and whether he is on. */
 export interface UserName {
   readonly id: string;
   readonly name: string;
@@ -64,6 +66,14 @@ export class IdentityDirectory {
     return user?.status === UserStatusSchema.enum.active;
   }
 
+  /** Who looks: enabled or not and his roles now, read at every operation. */
+  async viewerOf(id: string): Promise<LibraryViewer> {
+    // One after another: inside a caller's transaction (a schedule's chip) every read shares one client.
+    const active = await this.isActive(id);
+    const roleIds = await this.rolesOf(id);
+    return { id, active, roleIds };
+  }
+
   /**
    * The user's admin, training and plugin rights now, by the rule of the session; none for an unknown one
    * (trainer-continue design-server.md, KD-1).
@@ -105,9 +115,9 @@ export class IdentityDirectory {
   /** The same for users, each with whether he is on. */
   async userNames(userIds: readonly string[]): Promise<UserName[]> {
     const users = await this.users.names(uniqueUuids(userIds));
-    return users.map(({ id, name, status }) => ({
+    return users.map(({ id, name, email, status }) => ({
       id,
-      name,
+      name: personName(name, email),
       active: status === UserStatusSchema.enum.active,
     }));
   }

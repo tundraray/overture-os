@@ -24,7 +24,7 @@ import type { LibraryTranslator } from '@/i18n/catalog';
 type LiveRecord<K extends keyof RecordSummary> =
   Pick<RecordSummary, K> | null | undefined;
 
-/** The library, a plugin's own records and the panel's library list leave apps out: an app lives in "My apps". */
+/** The library, a plugin's own records and the panel's library list leave apps out: an app lives in "Space". */
 export function shownInLibrary(record: Pick<RecordSummary, 'kind'>): boolean {
   return record.kind !== 'app';
 }

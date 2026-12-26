@@ -4,7 +4,6 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
   type MouseEvent,
   type ReactNode,
   type Ref,
@@ -13,11 +12,9 @@ import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CAPTION } from '@/components/admin-form';
 import { Button } from '@/components/ui/button';
+import { useSavedShown } from '@/hooks/use-saved-shown';
 import { cn } from '@/lib/utils';
 import type { RecordFormStatus } from './use-record-form';
-
-/** "Saved" stays this long, then the state line is empty (record-editor.md, States). */
-const SAVED_SHOWN_MS = 4000;
 
 /** A control that stays in the Tab order while unavailable (`aria-disabled`, record-editor.md, States). */
 const unavailable = (
@@ -65,7 +62,7 @@ export function SavePanel({
 }: SavePanelProps) {
   const t = useTranslations('library');
   const tCommon = useTranslations('common');
-  const savedShown = useSavedShown(status);
+  const savedShown = useSavedShown(status === 'saved');
   const saving = status === 'saving';
   const changed = status === 'changed' || status === 'conflict';
   const saveOff = saving || scriptOpen || !changed;
@@ -183,20 +180,6 @@ export function SavePanel({
       </div>
     </div>
   );
-}
-
-/** `true` for four seconds after the panel reaches "Saved". */
-function useSavedShown(status: RecordFormStatus): boolean {
-  const [expired, setExpired] = useState(false);
-  useEffect(() => {
-    if (status !== 'saved') return;
-    const timer = setTimeout(() => setExpired(true), SAVED_SHOWN_MS);
-    return () => {
-      clearTimeout(timer);
-      setExpired(false);
-    };
-  }, [status]);
-  return status === 'saved' && !expired;
 }
 
 export type ConflictBlockProps = {

@@ -1,10 +1,36 @@
-import { Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
-import { ConversationFiles, FileNameSchema } from '@overture-os/agents';
-import type { FileSummary } from '@overture-os/contracts';
+import {
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Req,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
+import {
+  ConversationFiles,
+  downloadMediaType,
+  FileNameSchema,
+} from '@overture-os/agents';
+import {
+  type FileItem,
+  FileKindSchema,
+  type FileSummary,
+} from '@overture-os/contracts';
 import type { Response } from 'express';
 import type { AuthedRequest } from '../identity/auth-user';
 import { receiveForm } from './receive-form';
 import { httpError } from '../common/api-error';
+import { personName } from '../common/person-name';
+import {
+  type FileItemRow,
+  ItemAccess,
+  liveThreadId,
+  type Opened,
+} from '../space/item-access';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   RouteOutcome,
@@ -12,9 +38,42 @@ import {
 } from '../common/route-logging.interceptor';
 
 /**
+ * `Content-Disposition` of a download: always an attachment, the name in UTF-8 (RFC 6266) with an ASCII fallback for
+ * old clients, so an uploaded HTML never opens as a page of the product's address (binary-route.md).
+ */
+function attachment(name: string): string {
+  const fallback = name.replace(/[^\x20-\x7e]|["\\%]/g, '_');
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
+/** A file or a picture as the viewer's access shows it: only its owner learns of the conversation. */
+function toFileItem({ access, item }: Opened<FileItemRow>): FileItem {
+  const file = {
+    id: item.id,
+    name: item.name,
+    mediaType: item.mediaType,
+    kind: FileKindSchema.parse(item.kind),
+    size: item.size,
+    createdAt: item.createdAt.toISOString(),
+    owner: {
+      id: item.ownerId,
+      name: personName(item.ownerName, item.ownerEmail),
+    },
+  };
+  return access === 'owner'
+    ? { ...file, access, threadId: liveThreadId(item) }
+    : { ...file, access: 'view' };
+}
+
+/**
  * Upload of a conversation file (conversation-files design-server.md, KD-1, KD-3, Flow 1): before any message and any
  * conversation, owned by the user of the session. The limit of `file_settings` is read for this request. The log
- * record holds the file's id, name, kind and size, never its bytes (NFR-01).
+ * record holds the file's id, name, kind and size, never its bytes (NFR-01). One file and its bytes are read at the
+ * file's own address by its owner and its holders; a missing, a closed and a malformed `fileId` answer alike, 404.
  */
 @Controller('files')
 export class FilesController {
@@ -22,6 +81,7 @@ export class FilesController {
 
   constructor(
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
+    private readonly access: ItemAccess,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.files' });
@@ -55,6 +115,33 @@ export class FilesController {
       name: name.data,
       bytes: file.buffer,
       declaredType: file.mimetype,
+    });
+  }
+
+  @RouteOutcome(({ access, kind, size }: FileItem) => ({ access, kind, size }))
+  @Get(':fileId')
+  async file(
+    @Param('fileId') fileId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<FileItem> {
+    return toFileItem(await this.access.file(req.user.id, fileId, 'view'));
+  }
+
+  /** The bytes of the file as an attachment. */
+  @RouteOutcome((file: StreamableFile) => ({ size: file.getHeaders().length }))
+  @Get(':fileId/content')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async content(
+    @Param('fileId') fileId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<StreamableFile> {
+    const { item } = await this.access.file(req.user.id, fileId, 'view');
+    const bytes = await this.files.bytesOf(item.id, item.ownerId);
+    if (bytes === undefined) throw httpError('FILE_NOT_FOUND');
+    return new StreamableFile(bytes, {
+      type: downloadMediaType(item),
+      disposition: attachment(item.name),
+      length: item.size,
     });
   }
 }

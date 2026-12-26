@@ -16,6 +16,7 @@ import { LibraryApiModule } from './library/library-api.module';
 import { MemoryApiModule } from './memory/memory-api.module';
 import { PushModule } from './push/push.module';
 import { SchedulesModule } from './schedules/schedules.module';
+import { SpaceModule } from './space/space.module';
 import { TrackerModule } from './tracker/tracker.module';
 import { TrainingApiModule } from './training/training-api.module';
 import { RouteLoggingInterceptor } from './common/route-logging.interceptor';
@@ -40,6 +41,7 @@ import { RouteLoggingInterceptor } from './common/route-logging.interceptor';
     AccessAdminModule,
     LibraryApiModule,
     AppsModule,
+    SpaceModule,
     MemoryApiModule,
     TrainingApiModule,
     ChatModule,

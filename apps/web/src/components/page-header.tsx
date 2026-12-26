@@ -11,6 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { ChevronRightIcon } from 'lucide-react';
 import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
+import { cn } from '@/lib/utils';
 import { ShellLink } from './shell-link';
 
 const PAGE_HEADER_SLOT_ID = 'page-header-slot';
@@ -61,6 +62,8 @@ type PageHeaderProps = {
   badge?: ReactNode;
   /** The screen's actions, at the right end of the header. */
   children?: ReactNode;
+  /** The actions are small enough to stay on the title's line below 768 px too. */
+  oneLine?: boolean;
 };
 
 /**
@@ -76,6 +79,7 @@ export function PageHeader({
   titleField,
   badge,
   children,
+  oneLine = false,
 }: PageHeaderProps) {
   const slot = useContext(PageHeaderSlotContext)?.slot ?? null;
   const tabParts = [
@@ -94,7 +98,7 @@ export function PageHeader({
             {/* Below 768 px the title needs the line: the parents stay one tap away in the sidebar. */}
             <ShellLink
               href={parent.href}
-              className="hidden min-w-0 shrink truncate rounded-sm px-1 text-ui text-muted-foreground hover:text-foreground md:inline touch:py-3"
+              className="hidden min-w-14 shrink truncate rounded-sm px-1 text-ui text-muted-foreground hover:text-foreground md:inline touch:py-3"
             >
               {parent.title}
             </ShellLink>
@@ -120,7 +124,13 @@ export function PageHeader({
         // From 768 px the actions share the chrome row's one line with the title; when the page column is too narrow
         // for both (the sidebar open), they shrink — a control that can narrows — instead of covering the title or
         // running past the edge.
-        <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 pb-2 md:order-none md:basis-auto md:flex-nowrap md:ps-2 md:pb-0">
+        <div
+          className={cn(
+            'flex min-w-0 items-center gap-2 md:ps-2',
+            !oneLine &&
+              'max-md:order-last max-md:basis-full max-md:flex-wrap max-md:pb-2',
+          )}
+        >
           {children}
         </div>
       )}

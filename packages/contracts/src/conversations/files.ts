@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { ItemPersonSchema, ItemThreadIdSchema } from './items';
 import { ApiErrorSchema } from './threads';
 
 /**
@@ -45,6 +46,23 @@ export const ThreadFilesResponseSchema = z.object({
   files: z.array(ThreadFileSchema),
 });
 export type ThreadFilesResponse = z.infer<typeof ThreadFilesResponseSchema>;
+
+const fileItemFields = {
+  ...FileSummarySchema.shape,
+  createdAt: z.iso.datetime(),
+  owner: ItemPersonSchema,
+};
+
+/** Response of GET /api/files/:fileId: a file or a picture on its page; its bytes are at …/content. */
+export const FileItemSchema = z.discriminatedUnion('access', [
+  z.object({
+    ...fileItemFields,
+    access: z.literal('owner'),
+    threadId: ItemThreadIdSchema,
+  }),
+  z.object({ ...fileItemFields, access: z.literal('view') }),
+]);
+export type FileItem = z.infer<typeof FileItemSchema>;
 
 /** 413 FILE_TOO_LARGE of POST /api/files: the file is larger than the limit `limitMb`, in megabytes. */
 export const FileTooLargeErrorSchema = ApiErrorSchema.extend({

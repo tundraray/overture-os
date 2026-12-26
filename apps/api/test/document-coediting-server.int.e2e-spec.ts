@@ -90,6 +90,12 @@ const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 
 let harness: TestApp;
 
+/** A decision's proposal time where the document has no proposal. */
+const NO_PROPOSAL = '2026-01-01T00:00:00.000Z';
+
+/** The name of every user of this file, as the versions they make show it. */
+const PERSON = 'Anna Person';
+
 /** Waits until the conversation is free and its last entry is the answer `text`. */
 function untilAnswered(
   api: ChatApi,
@@ -130,12 +136,22 @@ async function turn(
   return { threadId: id, view: await untilAnswered(api, id, answer) };
 }
 
-/** The routes of one document as its owner calls them. */
-function documentRoutes(api: ChatApi, threadId: string, documentId: number) {
-  const path = `/threads/${threadId}/documents/${documentId}`;
+/** The routes of one document as its owner calls them; a decision names the proposal that stands now. */
+function documentRoutes(api: ChatApi, documentId: number) {
+  const path = `/documents/${documentId}`;
+  const get = async () => {
+    const document = await expectBody(
+      api.raw('get', path),
+      200,
+      DocumentSchema,
+    );
+    if (document.access !== 'owner') throw new Error(`${path} is not his own`);
+    return document;
+  };
+  const proposalAt = async () => (await get()).proposal?.at ?? NO_PROPOSAL;
   return {
     path,
-    get: () => expectBody(api.raw('get', path), 200, DocumentSchema),
+    get,
     versions: () =>
       expectBody(
         api.raw('get', `${path}/versions`),
@@ -152,9 +168,15 @@ function documentRoutes(api: ChatApi, threadId: string, documentId: number) {
       api.raw('put', path, { text, expectedVersion }),
     revert: (version: number, expectedVersion: number) =>
       api.raw('post', `${path}/revert`, { version, expectedVersion }),
-    accept: (expectedVersion: number) =>
-      api.raw('post', `${path}/proposal/accept`, { expectedVersion }),
-    reject: () => api.raw('post', `${path}/proposal/reject`),
+    accept: async (expectedVersion: number) =>
+      api.raw('post', `${path}/proposal/accept`, {
+        expectedVersion,
+        expectedProposalAt: await proposalAt(),
+      }),
+    reject: async () =>
+      api.raw('post', `${path}/proposal/reject`, {
+        expectedProposalAt: await proposalAt(),
+      }),
   };
 }
 
@@ -169,13 +191,14 @@ async function documentsOf(api: ChatApi, threadId: string) {
   ).documents;
 }
 
-/** The versions as short rows: number, kind, writer, source of a revert. */
+/** The versions as short rows: number, kind, writer, person, source of a revert. */
 async function versionRows(routes: ReturnType<typeof documentRoutes>) {
   return (await routes.versions()).versions.map(
-    ({ version, kind, writer, revertedFrom }) => [
+    ({ version, kind, writer, person, revertedFrom }) => [
       version,
       kind,
       writer,
+      person,
       revertedFrom,
     ],
   );
@@ -226,7 +249,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
     });
     roleId = role.id;
     user = async () => {
-      const session = await createUser(harness.app, admin);
+      const session = await createUser(harness.app, admin, { name: PERSON });
       users.push(session.id);
       await role.add(session);
       return session;
@@ -267,7 +290,8 @@ describe('document-coediting / server - integration (real AppModule + real Postg
   it(
     'INT-1 DC-4, DC-5, KD-2, KD-4: of two concurrent writes to one document the second waits for the row and is refused on what the first committed; nothing is lost and the numbers have no gaps',
     async () => {
-      const api = chatApi(harness.app, await user());
+      const owner = await user();
+      const api = chatApi(harness.app, owner);
       const { threadId: root } = await turn(
         api,
         undefined,
@@ -295,8 +319,14 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         if (row === undefined) throw new Error(`no document ${id}`);
         return row;
       };
+      /** The time of the proposal a person decides on. */
+      const proposalAt = async (id: number) => {
+        const at = (await rows.find(id))?.proposalAt;
+        if (at == null) throw new Error(`no proposal in ${id}`);
+        return at.toISOString();
+      };
       const append = (text: string) => ({ kind: 'append' as const, text });
-      const userRead = { conversationId: root };
+      const userRead = { conversationId: root, userId: owner.id };
 
       /** Backends of this database waiting for a lock while updating `documents`. */
       const waitingOnDocuments = async () =>
@@ -371,16 +401,19 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       /** The user's first edit `Edited.` as version 2. */
       const edited = async (id: number) => {
         await db.transaction(() =>
-          documents.saveByUser({ id, ...userRead, version: 1 }, 'Edited.', 1),
+          documents.saveByUser(
+            { id, ...userRead, version: 1 },
+            { text: 'Edited.', expectedVersion: 1 },
+          ),
         );
       };
 
-      /** The user's first edit, then an agent's write ` P.` as the proposal on base 2. */
+      /** The user's first edit, then an agent's write `P.` as the proposal on base 2. */
       const proposed = async (id: number) => {
         await edited(id);
         const before = await read(id);
         await db.transaction(() =>
-          documents.writeByAgent(before, append(' P.'), root),
+          documents.writeByAgent(before, append('P.'), root),
         );
       };
 
@@ -401,18 +434,18 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           run: async (id) => {
             const [one, two] = [await read(id), await read(id)];
             return race(
-              () => documents.writeByAgent(one, append(' A.'), root),
-              () => documents.writeByAgent(two, append(' B.'), root),
+              () => documents.writeByAgent(one, append('A.'), root),
+              () => documents.writeByAgent(two, append('B.'), root),
             );
           },
           retry: async (id) =>
-            documents.writeByAgent(await read(id), append(' B.'), root),
+            documents.writeByAgent(await read(id), append('B.'), root),
           outcomes: ['written', 'stale', 'written'],
           expected: {
             versions: [
               '1 created Intro. agent',
-              '2 changed Intro. A. agent',
-              '3 changed Intro. A. B. agent',
+              '2 changed Intro.\n\nA. agent',
+              '3 changed Intro.\n\nA.\n\nB. agent',
             ],
             current: 3,
             proposal: null,
@@ -425,17 +458,17 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           run: async (id) => {
             const [one, two] = [await read(id), await read(id)];
             return race(
-              () => documents.writeByAgent(one, append(' A.'), root),
-              () => documents.writeByAgent(two, append(' B.'), root),
+              () => documents.writeByAgent(one, append('A.'), root),
+              () => documents.writeByAgent(two, append('B.'), root),
             );
           },
           retry: async (id) =>
-            documents.writeByAgent(await read(id), append(' B.'), root),
+            documents.writeByAgent(await read(id), append('B.'), root),
           outcomes: ['proposed', 'stale', 'proposed'],
           expected: {
             versions: ['1 created Intro. agent', '2 changed Edited. user'],
             current: 2,
-            proposal: 'Edited. A. B.',
+            proposal: 'Edited.\n\nA.\n\nB.',
             base: 2,
           },
         },
@@ -448,19 +481,18 @@ describe('document-coediting / server - integration (real AppModule + real Postg
               () =>
                 documents.saveByUser(
                   { id, ...userRead, version: 1 },
-                  'Edited.',
-                  1,
+                  { text: 'Edited.', expectedVersion: 1 },
                 ),
-              () => documents.writeByAgent(before, append(' B.'), root),
+              () => documents.writeByAgent(before, append('B.'), root),
             );
           },
           retry: async (id) =>
-            documents.writeByAgent(await read(id), append(' B.'), root),
+            documents.writeByAgent(await read(id), append('B.'), root),
           outcomes: ['written', 'stale', 'proposed'],
           expected: {
             versions: ['1 created Intro. agent', '2 changed Edited. user'],
             current: 2,
-            proposal: 'Edited. B.',
+            proposal: 'Edited.\n\nB.',
             base: 2,
           },
         },
@@ -472,14 +504,12 @@ describe('document-coediting / server - integration (real AppModule + real Postg
               () =>
                 documents.saveByUser(
                   { id, ...userRead, version: 1 },
-                  'One.',
-                  1,
+                  { text: 'One.', expectedVersion: 1 },
                 ),
               () =>
                 documents.saveByUser(
                   { id, ...userRead, version: 1 },
-                  'Two.',
-                  1,
+                  { text: 'Two.', expectedVersion: 1 },
                 ),
             ),
           outcomes: ['written', 'changed'],
@@ -493,17 +523,27 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         {
           case: 'a reject racing an accept (DC-5): the accept writes version 3, the reject finds no proposal',
           setup: proposed,
-          run: (id) =>
-            race(
-              () => documents.acceptByUser({ id, ...userRead, version: 2 }, 2),
-              () => documents.rejectByUser({ id, ...userRead, version: 2 }),
-            ),
+          run: async (id) => {
+            const expectedProposalAt = await proposalAt(id);
+            return race(
+              () =>
+                documents.acceptByUser(
+                  { id, ...userRead, version: 2 },
+                  { expectedVersion: 2, expectedProposalAt },
+                ),
+              () =>
+                documents.rejectByUser(
+                  { id, ...userRead, version: 2 },
+                  { expectedProposalAt },
+                ),
+            );
+          },
           outcomes: ['written', 'no_proposal'],
           expected: {
             versions: [
               '1 created Intro. agent',
               '2 changed Edited. user',
-              '3 accepted Edited. P. agent',
+              '3 accepted Edited.\n\nP. agent',
             ],
             current: 3,
             proposal: null,
@@ -513,11 +553,21 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         {
           case: 'an accept racing a reject (DC-5): the reject empties the proposal, the accept finds none and writes nothing',
           setup: proposed,
-          run: (id) =>
-            race(
-              () => documents.rejectByUser({ id, ...userRead, version: 2 }),
-              () => documents.acceptByUser({ id, ...userRead, version: 2 }, 2),
-            ),
+          run: async (id) => {
+            const expectedProposalAt = await proposalAt(id);
+            return race(
+              () =>
+                documents.rejectByUser(
+                  { id, ...userRead, version: 2 },
+                  { expectedProposalAt },
+                ),
+              () =>
+                documents.acceptByUser(
+                  { id, ...userRead, version: 2 },
+                  { expectedVersion: 2, expectedProposalAt },
+                ),
+            );
+          },
           outcomes: ['rejected', 'no_proposal'],
           expected: {
             versions: ['1 created Intro. agent', '2 changed Edited. user'],
@@ -588,7 +638,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       });
       const chatWriter = listed.writer;
       expect(chatWriter).not.toBeNull();
-      const doc = documentRoutes(api, threadId, listed.id);
+      const doc = documentRoutes(api, listed.id);
       const stream = await openStream(harness.app, session);
       streams.push(stream);
       await stream.next('ready');
@@ -600,7 +650,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       const appended = await turn(api, threadId, `DC2 append ${run}`, [
         {
           tool: NOTEPAD_APPEND_TOOL,
-          args: { document: listed.id, text: ' DC2 tail.' },
+          args: { document: listed.id, text: 'DC2 tail.' },
         },
       ]);
       const [answer] = toolResultsOf(appended.view, NOTEPAD_APPEND_TOOL);
@@ -611,7 +661,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       expect(await doc.get()).toMatchObject({
         version: 2,
         text: 'DC2 saved.',
-        proposalText: 'DC2 saved. DC2 tail.',
+        proposalText: 'DC2 saved.\n\nDC2 tail.',
         proposal: { writer: chatWriter, afterSave: false },
         readOnly: false,
       });
@@ -663,7 +713,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       );
       const [copy] = await documentsOf(api, imported.id);
       if (copy === undefined) throw new Error('the import has no document');
-      const copyRoutes = documentRoutes(api, imported.id, copy.id);
+      const copyRoutes = documentRoutes(api, copy.id);
       expect(await copyRoutes.get()).toMatchObject({
         version: 1,
         text: 'DC2 saved.',
@@ -697,7 +747,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           document: {
             version: 3,
             text: 'DC2 saved twice.',
-            proposalText: 'DC2 saved. DC2 tail.',
+            proposalText: 'DC2 saved.\n\nDC2 tail.',
             proposal: { afterSave: true },
           },
         },
@@ -714,7 +764,8 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           document: {
             version: 4,
             writer: chatWriter,
-            text: 'DC2 saved. DC2 tail.',
+            person: PERSON,
+            text: 'DC2 saved.\n\nDC2 tail.',
             proposalText: null,
             proposal: null,
           },
@@ -784,7 +835,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       await turn(api, threadId, `DC2 append again ${run}`, [
         {
           tool: NOTEPAD_APPEND_TOOL,
-          args: { document: listed.id, text: ' DC2 second tail.' },
+          args: { document: listed.id, text: 'DC2 second tail.' },
         },
       ]);
       expect(await expectBody(doc.reject(), 200, DocumentSchema)).toMatchObject(
@@ -798,11 +849,11 @@ describe('document-coediting / server - integration (real AppModule + real Postg
 
       // The versions, newest first (AC-04.1, AC-04.2); one version with its text; a missing number is 404
       expect(await versionRows(doc)).toEqual([
-        [5, 'reverted', null, 1],
-        [4, 'accepted', chatWriter, null],
-        [3, 'changed', null, null],
-        [2, 'changed', null, null],
-        [1, 'created', chatWriter, null],
+        [5, 'reverted', null, PERSON, 1],
+        [4, 'accepted', chatWriter, PERSON, null],
+        [3, 'changed', null, PERSON, null],
+        [2, 'changed', null, PERSON, null],
+        [1, 'created', chatWriter, null, null],
       ]);
       expect(await doc.version(1)).toMatchObject({
         kind: 'created',
@@ -848,7 +899,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       ]);
       const [listed] = await documentsOf(api, threadId);
       if (listed === undefined) throw new Error('no document');
-      const doc = documentRoutes(api, threadId, listed.id);
+      const doc = documentRoutes(api, listed.id);
 
       const foreign: readonly {
         readonly method: Method;
@@ -871,9 +922,13 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         {
           method: 'post',
           path: `${doc.path}/proposal/accept`,
-          body: { expectedVersion: 1 },
+          body: { expectedVersion: 1, expectedProposalAt: NO_PROPOSAL },
         },
-        { method: 'post', path: `${doc.path}/proposal/reject` },
+        {
+          method: 'post',
+          path: `${doc.path}/proposal/reject`,
+          body: { expectedProposalAt: NO_PROPOSAL },
+        },
       ];
       for (const route of foreign) {
         const label = `${route.method} ${route.path}`;
@@ -885,10 +940,10 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         expect({
           route: label,
           errorCode: (await expectError(response, 404)).errorCode,
-        }).toEqual({ route: label, errorCode: 'THREAD_NOT_FOUND' });
+        }).toEqual({ route: label, errorCode: 'DOCUMENT_NOT_FOUND' });
       }
       expect(await versionRows(doc)).toEqual([
-        [1, 'created', listed.writer, null],
+        [1, 'created', listed.writer, null, null],
       ]);
 
       // The trainings row of the conversation decides (the rule of the conversation view's `training`)
@@ -1012,7 +1067,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           { tool: NOTEPAD_READ_TOOL, args: { document: first.document.id } },
           {
             tool: NOTEPAD_APPEND_TOOL,
-            args: { document: second.document.id, text: ' Checked.' },
+            args: { document: second.document.id, text: 'Checked.' },
           },
         ],
       );
@@ -1029,17 +1084,17 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       expect(results(NOTEPAD_READ_TOOL)).toEqual([
         {
           outcome: 'refused',
-          text: `There is no document ${first.document.id}.`,
+          text: `There is no document ${first.document.id}; call notepad_list to see the documents and their numbers.`,
         },
       ]);
       expect(
         results(NOTEPAD_APPEND_TOOL).map(({ outcome }) => outcome),
       ).toEqual(['success']);
-      const report = documentRoutes(api, second.threadId, second.document.id);
+      const report = documentRoutes(api, second.document.id);
       const afterChat = await report.get();
       expect(afterChat).toMatchObject({
         version: 2,
-        text: 'DC4 second report. Checked.',
+        text: 'DC4 second report.\n\nChecked.',
         proposal: null,
         writing: false,
       });
@@ -1059,7 +1114,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
             calls: [
               {
                 tool: NOTEPAD_APPEND_TOOL,
-                args: { document: second.document.id, text: ' Refined.' },
+                args: { document: second.document.id, text: 'Refined.' },
               },
             ],
           },
@@ -1089,7 +1144,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       expect(await report.get()).toMatchObject({
         version: 3,
         text: 'DC4 edited report.',
-        proposalText: 'DC4 edited report. Refined.',
+        proposalText: 'DC4 edited report.\n\nRefined.',
         proposal: { writer: deepWriter, afterSave: false },
       });
     },

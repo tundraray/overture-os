@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AgentsModule } from '../agents/agents.module';
+import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
 import { AppsController } from './apps.controller';
 import { AppsService } from './apps.service';
@@ -11,7 +12,7 @@ import { BuildToolsRegistration } from './build-tools';
  * build tools and serves the routes of an open app.
  */
 @Module({
-  imports: [LibraryModule, AgentsModule],
+  imports: [IdentityModule, LibraryModule, AgentsModule],
   controllers: [AppsController],
   providers: [BuildToolsRegistration, AppsService],
 })

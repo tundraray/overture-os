@@ -3,18 +3,19 @@
 import { useMemo, useState, type RefObject } from 'react';
 import { ArrowLeft, Hand } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { ThreadsErrorCodeSchema, type Document } from '@overture-os/contracts';
+import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 import { diffTextLines, keptText } from '@/components/line-diff';
 import { DiffSummary, TextDiff } from '@/components/text-diff';
 import { Button } from '@/components/ui/button';
+import { isAccessLost } from '@/features/chat/cards/document-access';
+import type { EditableDocument } from '@/features/chat/threads-api-client';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
 const DECIDE_EVENT = '[web-feed] document proposal';
-const PARTIAL_EVENT = '[web-feed] document proposal parts';
 
 export type Decision = 'accept' | 'reject';
 
@@ -34,7 +35,7 @@ export function ProposalBlock({
   reviewRef,
   onReview,
 }: {
-  document: Document;
+  document: EditableDocument;
   reviewRef: RefObject<HTMLButtonElement | null>;
   onReview: () => void;
 }) {
@@ -92,7 +93,7 @@ type Opened = {
 
 const NONE_DROPPED: ReadonlySet<number> = new Set();
 
-const openedOf = (document: Document): Opened => ({
+const openedOf = (document: EditableDocument): Opened => ({
   at: document.proposal?.at ?? null,
   text: document.text,
   version: document.version,
@@ -100,33 +101,26 @@ const openedOf = (document: Document): Opened => ({
 });
 
 /**
- * The view «Proposal» (document-coediting DE-06; design-web.md Flow 3, KD-6): the comparison of the saved text the
- * view opened on with the proposal from the document the tab read, the marks «Keep» with two places or more, and the
- * decision. With every place kept «Accept» is the proposal's accept, which after a save asks which text stays first
- * and sends the version on screen (KD-4). With a place dropped it checks the proposal's time on a fresh read — a
- * proposal the agent extended is not applied, its places come back all kept — then saves the opened text with the kept
- * places as the user's edit and rejects the proposal; 409 asks which text stays, «Take selected» saves the same text
- * over the current version. A proposal gone from the read document or answered 404 PROPOSAL_NOT_FOUND shows MC-6 in
- * place of the lines.
+ * The view «Proposal»: the comparison of the saved text the view opened on with the proposal, the marks «Keep» with two
+ * places or more, and the decision. With every place kept «Accept» is the proposal's accept, which after a save asks
+ * first which text stays. With a place dropped it saves the opened text with the kept places as the user's edit, and
+ * the same request removes the proposal; when the document was saved since, it asks which text stays and «Take selected»
+ * saves over the current version. Every decision names the proposal on screen: another one is not decided, it is shown
+ * for a decision of its own. A proposal gone since says so in place of the lines.
  */
 export function ProposalView({
-  threadId,
   document,
   onBack,
   onDecided,
-  onRead,
-  onConflict,
+  onRefused,
 }: {
-  threadId: string;
   /** The document as the tab shows it. */
-  document: Document;
+  document: EditableDocument;
   /** «Back to document». */
   onBack: () => void;
-  onDecided: (answer: Document, decision: Decision) => void;
-  /** A fresh read of the document made before a partial accept: the tab shows it. */
-  onRead: (fresh: Document) => void;
-  /** 409: the document was saved after the view opened; the tab reads it again. */
-  onConflict: () => void;
+  onDecided: (answer: EditableDocument, decision: Decision) => void;
+  /** The document, its proposal or the viewer's right is not what the view shows; the document is read again. */
+  onRefused: () => void;
 }) {
   const t = useTranslations('agents.documents');
   const tDiff = useTranslations('common.textDiff');
@@ -142,10 +136,14 @@ export function ProposalView({
   const [choosing, setChoosing] = useState(false);
   const [failed, setFailed] = useState<Decision | null>(null);
   const [notFound, setNotFound] = useState(false);
+  /** The time of the proposal a decision was refused for, since another one had taken its place. */
+  const [refusedAt, setRefusedAt] = useState<string | null>(null);
   if (proposal !== null && proposal.at !== opened.at) {
     setExtended(opened.dropped.size > 0);
     setOpened(openedOf(document));
+    setChoosing(false);
   }
+  const replaced = refusedAt !== null && refusedAt !== opened.at;
   const diff = useMemo(
     () =>
       proposalText === null
@@ -182,144 +180,92 @@ export function ProposalView({
     ),
   );
   const partial = diff !== undefined && places >= 2 && kept.size < places;
-  const fields = { threadId, documentId: document.id };
+  const fields = { documentId: document.id };
+  const expectedProposalAt = proposal.at;
 
   /**
-   * One decision sent: `run` makes its calls and gives the answer, or null when it stopped without one; `onSaved` marks
-   * the user's edit saved before the answer. A refusal or failure is logged here, once, and shown in place.
+   * Sends one decision about the proposal on screen. A refusal is logged here, once: another proposal is shown for a new
+   * decision, another saved text asks which one stays, anything else is told in place.
    */
-  async function submit({
-    decision,
-    event,
-    more,
-    run,
-  }: {
-    decision: Decision;
-    event: string;
-    more: Record<string, unknown>;
-    run: (onSaved: () => void) => Promise<Document | null>;
-  }): Promise<void> {
+  async function submit(
+    decision: Decision,
+    more: Record<string, unknown>,
+    request: () => Promise<EditableDocument>,
+  ): Promise<void> {
+    const sent = { ...fields, ...more, decision };
     setDeciding(decision);
     setFailed(null);
-    let saved = false;
+    setRefusedAt(null);
     try {
-      const answer = await run(() => {
-        saved = true;
-      });
-      if (answer === null) setDeciding(null);
-      else onDecided(answer, decision);
+      const answer = await request();
+      logger.info(DECIDE_EVENT, { ...sent, version: answer.version });
+      onDecided(answer, decision);
     } catch (cause) {
-      const failure = { ...fields, ...more, decision, saved };
       if (isApiRequestError(cause))
-        logger.warn(`${event}: refused`, {
-          ...failure,
+        logger.warn(`${DECIDE_EVENT}: refused`, {
+          ...sent,
           ...describeApiError(cause),
         });
-      else logger.error(`${event}: failed`, { ...failure, error: cause });
+      else logger.error(`${DECIDE_EVENT}: failed`, { ...sent, error: cause });
       setDeciding(null);
+      const codes = ThreadsErrorCodeSchema.enum;
       const code = isApiRequestError(cause) ? cause.code : null;
-      if (code === ThreadsErrorCodeSchema.enum.PROPOSAL_NOT_FOUND)
-        setNotFound(true);
-      else if (
+      if (code === codes.PROPOSAL_NOT_FOUND) setNotFound(true);
+      else if (code === codes.PROPOSAL_CHANGED) {
+        setRefusedAt(expectedProposalAt);
+        onRefused();
+      } else if (
         decision === 'accept' &&
-        code === ThreadsErrorCodeSchema.enum.DOCUMENT_VERSION_CONFLICT
+        code === codes.DOCUMENT_VERSION_CONFLICT
       ) {
         setChoosing(true);
-        onConflict();
+        onRefused();
       } else {
         setChoosing(false);
-        // The edit is saved and the proposal still waits: rejecting it is what failed (design-web.md, Risks).
-        setFailed(saved ? 'reject' : decision);
-        if (saved) onConflict();
+        setFailed(decision);
+        if (isAccessLost(cause)) onRefused();
       }
     }
   }
 
-  function decide(decision: Decision): Promise<void> {
+  const accept = (): void => {
     const expectedVersion = document.version;
-    return submit({
-      decision,
-      event: DECIDE_EVENT,
-      more: { expectedVersion },
-      run: async () => {
-        const answer =
-          decision === 'accept'
-            ? await apiClient.acceptThreadDocumentProposal(
-                threadId,
-                document.id,
-                { expectedVersion },
-              )
-            : await apiClient.rejectThreadDocumentProposal(
-                threadId,
-                document.id,
-              );
-        logger.info(DECIDE_EVENT, {
-          ...fields,
-          decision,
-          expectedVersion,
-          version: answer.version,
-        });
-        return answer;
-      },
-    });
-  }
-
-  /**
-   * The kept places as the user's edit over `expectedVersion`, then the proposal rejected (KD-6). Before the first try
-   * the proposal's time is checked on a fresh read (AC-21.4); «Take selected» after 409 sends the same text without it.
-   */
-  function acceptSelected(expectedVersion: number): Promise<void> {
-    if (diff === undefined) return Promise.resolve();
+    void submit('accept', { expectedVersion }, () =>
+      apiClient.acceptDocumentProposal(document.id, {
+        expectedVersion,
+        expectedProposalAt,
+      }),
+    );
+  };
+  const reject = (): void =>
+    void submit('reject', {}, () =>
+      apiClient.rejectDocumentProposal(document.id, { expectedProposalAt }),
+    );
+  /** The kept places as the user's edit over `expectedVersion`; the proposal goes with the same save. */
+  const acceptSelected = (expectedVersion: number): void => {
+    if (diff === undefined) return;
     const text = keptText(diff, kept);
-    const more = { expectedVersion, kept: kept.size, places };
-    return submit({
-      decision: 'accept',
-      event: PARTIAL_EVENT,
-      more,
-      run: async (onSaved) => {
-        if (!choosing) {
-          const fresh = await apiClient.getThreadDocument(
-            threadId,
-            document.id,
-          );
-          if (fresh.proposal?.at !== opened.at) {
-            logger.info(`${PARTIAL_EVENT}: proposal changed`, {
-              ...fields,
-              ...more,
-            });
-            onRead(fresh);
-            return null;
-          }
-        }
-        const edited = await apiClient.saveThreadDocument(
-          threadId,
-          document.id,
-          { text, expectedVersion },
-        );
-        onSaved();
-        const answer = await apiClient.rejectThreadDocumentProposal(
-          threadId,
-          document.id,
-        );
-        logger.info(PARTIAL_EVENT, {
-          ...fields,
-          ...more,
-          version: edited.version,
-        });
-        return answer;
-      },
-    });
-  }
+    void submit('accept', { expectedVersion, kept: kept.size, places }, () =>
+      apiClient.saveDocument(document.id, {
+        text,
+        expectedVersion,
+        expectedProposalAt,
+      }),
+    );
+  };
 
   const toggle = (place: number): void => {
     const dropped = new Set(opened.dropped);
     if (!dropped.delete(place)) dropped.add(place);
     setExtended(false);
+    setRefusedAt(null);
     setOpened({ ...opened, dropped });
   };
 
   return (
     <TextDiff
+      // Another comparison after a refused decision takes focus on its heading, as the view did on opening.
+      key={replaced ? opened.at : null}
       diff={diff}
       title={t('proposal.title', {
         agent: proposal.writer,
@@ -327,17 +273,19 @@ export function ProposalView({
       })}
       back={{ label: t('versions.backToDocument'), onBack }}
       update={
-        extended
-          ? { text: tDiff('extended'), alert: true }
-          : proposal.at === openedAt
-            ? null
-            : {
-                text: t('proposal.updated', {
-                  agent: proposal.writer,
-                  at: dayTime(proposal.at),
-                }),
-                alert: false,
-              }
+        replaced
+          ? { text: t('proposal.changed'), alert: true }
+          : extended
+            ? { text: tDiff('extended'), alert: true }
+            : proposal.at === openedAt
+              ? null
+              : {
+                  text: t('proposal.updated', {
+                    agent: proposal.writer,
+                    at: dayTime(proposal.at),
+                  }),
+                  alert: false,
+                }
       }
       selection={
         diff !== undefined && places >= 2
@@ -350,16 +298,14 @@ export function ProposalView({
         failed,
         onAccept: () =>
           partial
-            ? void acceptSelected(opened.version)
+            ? acceptSelected(opened.version)
             : proposal.afterSave
               ? setChoosing(true)
-              : void decide('accept'),
-        onReject: () => void decide('reject'),
+              : accept(),
+        onReject: reject,
         onTakeProposal: () =>
-          partial
-            ? void acceptSelected(document.version)
-            : void decide('accept'),
-        onKeepCurrent: () => void decide('reject'),
+          partial ? acceptSelected(document.version) : accept(),
+        onKeepCurrent: reject,
       }}
     />
   );

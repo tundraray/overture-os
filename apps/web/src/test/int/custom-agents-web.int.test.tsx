@@ -631,7 +631,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await user.clear(guarded.prompt);
     await user.type(guarded.prompt, TYPED);
 
-    await user.click(within(sidebar()).getByRole('link', { name: 'My apps' }));
+    await user.click(within(sidebar()).getByRole('link', { name: 'Space' }));
     await askedThenStay();
     await user.click(
       within(sidebar()).getByRole('button', { name: 'New chat' }),
@@ -659,12 +659,12 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
 
     // Row 3, a clean form: the same two go at once, without a question
     const clean = await openAgentEditor();
-    await user.click(within(sidebar()).getByRole('link', { name: 'My apps' }));
+    await user.click(within(sidebar()).getByRole('link', { name: 'Space' }));
     await user.click(
       within(sidebar()).getByRole('button', { name: 'New chat' }),
     );
     expect(clean.view.router.push.mock.calls.map(([href]) => href)).toEqual([
-      '/apps',
+      '/space',
       '/',
     ]);
     expect(screen.queryByRole('alertdialog')).toBeNull();

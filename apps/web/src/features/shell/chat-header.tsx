@@ -125,7 +125,7 @@ export function ChatHeaderView({
       // From 768 px the header lies on the frame in the chrome row, without a background or a border, and the page
       // container's fade marks the scroll; below it the page scrolls under the header's scrim and seam line (HD-01).
       // The sidebar toggle is in the rail. A panel screen's actions take a second line below 768 px.
-      className="flex min-h-(--chrome-height) shrink-0 flex-wrap items-center gap-x-1 px-2 max-md:border-b max-md:border-border-seam max-md:bg-surface-scrim md:flex-nowrap md:px-4"
+      className="@container/header flex min-h-(--chrome-height) shrink-0 flex-wrap items-center gap-x-1 px-2 max-md:border-b max-md:border-border-seam max-md:bg-surface-scrim md:flex-nowrap md:px-4"
     >
       <WithTooltip
         label={t('header.menuTooltip', { shortcut: sidebarShortcut })}

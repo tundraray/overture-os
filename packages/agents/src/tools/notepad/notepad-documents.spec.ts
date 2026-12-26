@@ -7,27 +7,36 @@ import type {
 } from '@overture-os/db';
 import { describe, expect, it } from 'vitest';
 
-import { type DocumentEdit, NotepadDocuments } from './notepad-documents';
+import type { DocumentEdit } from './edit-document';
+import { NotepadDocuments } from './notepad-documents';
 
 // document-coediting / server - UNIT. Design Doc: docs/features/document-coediting/design-server.md KD-1, KD-2, KD-4,
 // KD-5, Flows 1, 2 and 3, Invariants 1 - 4; plan Phases 1, 2 and 3 Proof Obligations (the version and proposal rule).
 // Catches: a write that changes the text without a new version, a version with the wrong author or kind, a refusal
 // (stale read or version, edit over the limit, revert of the current or a missing version) that leaves a version or
-// moves the pointer, a revert that brings back the wrong text or number, a user's version with an author (it
+// moves the pointer, a revert that brings back the wrong text or number, a user's version with an author or without the user (it
 // would not count as the user's first edit, KD-2), an agent's write after the first edit that changes the saved
-// text, a second write that loses the first or moves the base, an accept with the wrong author or from a stale
+// text, a second write that loses the first or moves the base, an accept that loses the agent or the person or goes from a stale
 // version, a reject that adds a version, a save that drops the proposal.
 
 const RUN = 'run-conversation';
 const CREATOR = 'deep-agent-conversation';
 const WRITER = 'subagent-conversation';
 const SECOND_WRITER = 'second-subagent-conversation';
+const USER = 'user';
 
 type Version = Required<
-  Pick<NewDocumentVersionRow, 'version' | 'kind' | 'text' | 'authorId'>
+  Pick<
+    NewDocumentVersionRow,
+    'version' | 'kind' | 'text' | 'authorId' | 'userId'
+  >
 > & { revertedFrom?: number };
 
 type Proposal = { text: string; authorId: string; base: number };
+
+/** The times of the first agent's write into the proposal and of the second one's. */
+const PROPOSED_AT = '2026-01-01T00:00:01.000Z';
+const PROPOSED_AGAIN_AT = '2026-01-01T00:00:02.000Z';
 
 /** Rows of one document in memory: the row's pointer and `updated_at`, and its versions. */
 function documentStore() {
@@ -37,6 +46,7 @@ function documentStore() {
     currentVersion: null as number | null,
     updatedAt: new Date(0),
     proposal: null as Proposal | null,
+    proposalAt: null as Date | null,
   };
   const versions: Version[] = [];
   const rows = {
@@ -52,6 +62,7 @@ function documentStore() {
         kind: version.kind,
         text: version.text,
         authorId: version.authorId ?? null,
+        userId: version.userId ?? null,
         ...(version.revertedFrom == null
           ? {}
           : { revertedFrom: version.revertedFrom }),
@@ -74,15 +85,23 @@ function documentStore() {
         authorId: change.authorId,
         base: row.proposal?.base ?? change.base,
       };
+      row.proposalAt = new Date(
+        row.proposalAt === null ? PROPOSED_AT : PROPOSED_AGAIN_AT,
+      );
     },
     async proposal() {
       return row.proposal === null
         ? undefined
-        : { text: row.proposal.text, authorId: row.proposal.authorId };
+        : {
+            text: row.proposal.text,
+            authorId: row.proposal.authorId,
+            at: row.proposalAt,
+          };
     },
-    async clearProposal() {
-      if (row.proposal === null) return false;
+    async clearProposal(_id: number, at: Date) {
+      if (row.proposalAt?.getTime() !== at.getTime()) return false;
       row.proposal = null;
+      row.proposalAt = null;
       row.updatedAt = new Date(clock++);
       return true;
     },
@@ -98,7 +117,7 @@ function documentStore() {
     },
   };
   /** What a tool reads before it writes: the row and the saved text of its current version. */
-  const read = (): NotepadDocumentRow => {
+  const read = (): NotepadDocumentRow & { userId: string } => {
     const current = versions.find(
       (version) => version.version === row.currentVersion,
     )!;
@@ -112,6 +131,7 @@ function documentStore() {
       version: current.version,
       text: current.text,
       proposalText: row.proposal?.text ?? null,
+      userId: USER,
     };
   };
   return { rows: rows as unknown as DocumentsRepository, row, versions, read };
@@ -147,27 +167,54 @@ const append = (text: string): DocumentEdit => ({ kind: 'append', text });
 
 type CreatedDocument = Awaited<ReturnType<typeof createdDocument>>;
 
-/** The agent's write `Intro. Body.` as version 2. */
+/** The agent's write `Intro.\n\nBody.` as version 2. */
 const agentWrote = ({ documents, read }: CreatedDocument) =>
-  documents.writeByAgent(read(), append(' Body.'), WRITER);
+  documents.writeByAgent(read(), append('Body.'), WRITER);
 
 const AGENT_VERSIONS = [
-  { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
-  { version: 2, kind: 'changed', text: 'Intro. Body.', authorId: WRITER },
+  {
+    version: 1,
+    kind: 'created',
+    text: 'Intro.',
+    authorId: CREATOR,
+    userId: null,
+  },
+  {
+    version: 2,
+    kind: 'changed',
+    text: 'Intro.\n\nBody.',
+    authorId: WRITER,
+    userId: null,
+  },
 ];
 
-/** The user's first edit `Edited.` as version 2, then the agent's write ` Body.` as a proposal on base 2. */
+/** The user's first edit `Edited.` as version 2, then the agent's write `Body.` as a proposal on base 2. */
 async function proposedOverEdit(document: CreatedDocument) {
-  await document.documents.saveByUser(document.read(), 'Edited.', 1);
+  await document.documents.saveByUser(document.read(), {
+    text: 'Edited.',
+    expectedVersion: 1,
+  });
   return agentWrote(document);
 }
 
 const EDITED_VERSIONS = [
-  { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
-  { version: 2, kind: 'changed', text: 'Edited.', authorId: null },
+  {
+    version: 1,
+    kind: 'created',
+    text: 'Intro.',
+    authorId: CREATOR,
+    userId: null,
+  },
+  {
+    version: 2,
+    kind: 'changed',
+    text: 'Edited.',
+    authorId: null,
+    userId: USER,
+  },
 ];
 
-const PROPOSAL = { text: 'Edited. Body.', authorId: WRITER, base: 2 };
+const PROPOSAL = { text: 'Edited.\n\nBody.', authorId: WRITER, base: 2 };
 
 describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2)', () => {
   it.each([
@@ -177,11 +224,23 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
         documents,
         read,
       }: Awaited<ReturnType<typeof createdDocument>>) =>
-        documents.writeByAgent(read(), append(' Body.'), WRITER),
-      outcome: { kind: 'written', text: 'Intro. Body.' },
+        documents.writeByAgent(read(), append('Body.'), WRITER),
+      outcome: { kind: 'written', text: 'Intro.\n\nBody.' },
       versions: [
-        { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
-        { version: 2, kind: 'changed', text: 'Intro. Body.', authorId: WRITER },
+        {
+          version: 1,
+          kind: 'created',
+          text: 'Intro.',
+          authorId: CREATOR,
+          userId: null,
+        },
+        {
+          version: 2,
+          kind: 'changed',
+          text: 'Intro.\n\nBody.',
+          authorId: WRITER,
+          userId: null,
+        },
       ],
       pointer: 2,
     },
@@ -192,17 +251,24 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
         read,
       }: Awaited<ReturnType<typeof createdDocument>>) => {
         const stale = read();
-        await documents.writeByAgent(read(), append(' First.'), CREATOR);
-        return documents.writeByAgent(stale, append(' Second.'), WRITER);
+        await documents.writeByAgent(read(), append('First.'), CREATOR);
+        return documents.writeByAgent(stale, append('Second.'), WRITER);
       },
       outcome: { kind: 'stale' },
       versions: [
-        { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
+        {
+          version: 1,
+          kind: 'created',
+          text: 'Intro.',
+          authorId: CREATOR,
+          userId: null,
+        },
         {
           version: 2,
           kind: 'changed',
-          text: 'Intro. First.',
+          text: 'Intro.\n\nFirst.',
           authorId: CREATOR,
+          userId: null,
         },
       ],
       pointer: 2,
@@ -220,18 +286,39 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
         ),
       outcome: { kind: 'refused' },
       versions: [
-        { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
+        {
+          version: 1,
+          kind: 'created',
+          text: 'Intro.',
+          authorId: CREATOR,
+          userId: null,
+        },
       ],
       pointer: 1,
     },
     {
       case: 'the user saves from the current version — version 2 changed without an author',
       act: async ({ documents, read }: CreatedDocument) =>
-        documents.saveByUser(read(), 'Edited.', 1),
+        documents.saveByUser(read(), {
+          text: 'Edited.',
+          expectedVersion: 1,
+        }),
       outcome: { kind: 'written', version: 2 },
       versions: [
-        { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
-        { version: 2, kind: 'changed', text: 'Edited.', authorId: null },
+        {
+          version: 1,
+          kind: 'created',
+          text: 'Intro.',
+          authorId: CREATOR,
+          userId: null,
+        },
+        {
+          version: 2,
+          kind: 'changed',
+          text: 'Edited.',
+          authorId: null,
+          userId: USER,
+        },
       ],
       pointer: 2,
     },
@@ -240,7 +327,10 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
       act: async (document: CreatedDocument) => {
         const seen = document.read();
         await agentWrote(document);
-        return document.documents.saveByUser(seen, 'Edited.', 1);
+        return document.documents.saveByUser(seen, {
+          text: 'Edited.',
+          expectedVersion: 1,
+        });
       },
       outcome: { kind: 'changed' },
       versions: AGENT_VERSIONS,
@@ -263,6 +353,7 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
           kind: 'reverted',
           text: 'Intro.',
           authorId: null,
+          userId: USER,
           revertedFrom: 1,
         },
       ],
@@ -300,7 +391,7 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
     {
       case: 'an agent writes after the user edited — a proposal on base 2, the saved text and pointer stay',
       act: proposedOverEdit,
-      outcome: { kind: 'proposed', text: 'Edited. Body.' },
+      outcome: { kind: 'proposed', text: 'Edited.\n\nBody.' },
       versions: EDITED_VERSIONS,
       pointer: 2,
       proposal: PROPOSAL,
@@ -311,15 +402,15 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
         await proposedOverEdit(document);
         return document.documents.writeByAgent(
           document.read(),
-          append(' More.'),
+          append('More.'),
           SECOND_WRITER,
         );
       },
-      outcome: { kind: 'proposed', text: 'Edited. Body. More.' },
+      outcome: { kind: 'proposed', text: 'Edited.\n\nBody.\n\nMore.' },
       versions: EDITED_VERSIONS,
       pointer: 2,
       proposal: {
-        text: 'Edited. Body. More.',
+        text: 'Edited.\n\nBody.\n\nMore.',
         authorId: SECOND_WRITER,
         base: 2,
       },
@@ -328,7 +419,10 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
       case: 'the user accepts from the current version — version 3 accepted by the last author, no proposal',
       act: async (document: CreatedDocument) => {
         await proposedOverEdit(document);
-        return document.documents.acceptByUser(document.read(), 2);
+        return document.documents.acceptByUser(document.read(), {
+          expectedVersion: 2,
+          expectedProposalAt: PROPOSED_AT,
+        });
       },
       outcome: { kind: 'written', version: 3 },
       versions: [
@@ -336,8 +430,9 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
         {
           version: 3,
           kind: 'accepted',
-          text: 'Edited. Body.',
+          text: 'Edited.\n\nBody.',
           authorId: WRITER,
+          userId: USER,
         },
       ],
       pointer: 3,
@@ -346,7 +441,10 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
       case: 'the user accepts from a version that is no longer current — changed, nothing written',
       act: async (document: CreatedDocument) => {
         await proposedOverEdit(document);
-        return document.documents.acceptByUser(document.read(), 1);
+        return document.documents.acceptByUser(document.read(), {
+          expectedVersion: 1,
+          expectedProposalAt: PROPOSED_AT,
+        });
       },
       outcome: { kind: 'changed' },
       versions: EDITED_VERSIONS,
@@ -357,14 +455,19 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
       {
         which: 'accepts',
         act: ({ documents, read }: CreatedDocument) =>
-          documents.acceptByUser(read(), 1),
+          documents.acceptByUser(read(), {
+            expectedVersion: 1,
+            expectedProposalAt: PROPOSED_AT,
+          }),
         // The proposal is read under the lock taken at the version; `apps/api` rolls the lock's write back.
         locked: true,
       },
       {
         which: 'rejects',
         act: ({ documents, read }: CreatedDocument) =>
-          documents.rejectByUser(read()),
+          documents.rejectByUser(read(), {
+            expectedProposalAt: PROPOSED_AT,
+          }),
         locked: false,
       },
     ].map(({ which, act, locked }) => ({
@@ -372,7 +475,13 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
       act,
       outcome: { kind: 'no_proposal' },
       versions: [
-        { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
+        {
+          version: 1,
+          kind: 'created',
+          text: 'Intro.',
+          authorId: CREATOR,
+          userId: null,
+        },
       ],
       pointer: 1,
       locked,
@@ -381,7 +490,9 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
       case: 'the user rejects — no proposal, no new version',
       act: async (document: CreatedDocument) => {
         await proposedOverEdit(document);
-        return document.documents.rejectByUser(document.read());
+        return document.documents.rejectByUser(document.read(), {
+          expectedProposalAt: PROPOSED_AT,
+        });
       },
       outcome: { kind: 'rejected' },
       versions: EDITED_VERSIONS,
@@ -391,19 +502,90 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
       case: 'the user saves over a proposal — the proposal kept, the current version newer than its base',
       act: async (document: CreatedDocument) => {
         await proposedOverEdit(document);
-        return document.documents.saveByUser(
-          document.read(),
-          'Edited again.',
-          2,
-        );
+        return document.documents.saveByUser(document.read(), {
+          text: 'Edited again.',
+          expectedVersion: 2,
+        });
       },
       outcome: { kind: 'written', version: 3 },
       versions: [
         ...EDITED_VERSIONS,
-        { version: 3, kind: 'changed', text: 'Edited again.', authorId: null },
+        {
+          version: 3,
+          kind: 'changed',
+          text: 'Edited again.',
+          authorId: null,
+          userId: USER,
+        },
       ],
       pointer: 3,
       proposal: PROPOSAL,
+    },
+    ...[
+      {
+        which: 'accepts',
+        act: ({ documents, read }: CreatedDocument) =>
+          documents.acceptByUser(read(), {
+            expectedVersion: 2,
+            expectedProposalAt: PROPOSED_AT,
+          }),
+      },
+      {
+        which: 'saves the chosen changes of',
+        act: ({ documents, read }: CreatedDocument) =>
+          documents.saveByUser(read(), {
+            text: 'Edited.\n\nChosen.',
+            expectedVersion: 2,
+            expectedProposalAt: PROPOSED_AT,
+          }),
+      },
+      {
+        which: 'rejects',
+        act: ({ documents, read }: CreatedDocument) =>
+          documents.rejectByUser(read(), { expectedProposalAt: PROPOSED_AT }),
+      },
+    ].map(({ which, act }) => ({
+      case: `the user ${which} a proposal an agent changed since — refused, the text and the proposal stay`,
+      act: async (document: CreatedDocument) => {
+        await proposedOverEdit(document);
+        await document.documents.writeByAgent(
+          document.read(),
+          append('More.'),
+          SECOND_WRITER,
+        );
+        return act(document);
+      },
+      outcome: { kind: 'proposal_changed' },
+      versions: EDITED_VERSIONS,
+      pointer: 2,
+      proposal: {
+        text: 'Edited.\n\nBody.\n\nMore.',
+        authorId: SECOND_WRITER,
+        base: 2,
+      },
+    })),
+    {
+      case: 'the user saves the chosen changes of the proposal he saw — version 3 changed, no proposal',
+      act: async (document: CreatedDocument) => {
+        await proposedOverEdit(document);
+        return document.documents.saveByUser(document.read(), {
+          text: 'Edited.\n\nChosen.',
+          expectedVersion: 2,
+          expectedProposalAt: PROPOSED_AT,
+        });
+      },
+      outcome: { kind: 'written', version: 3 },
+      versions: [
+        ...EDITED_VERSIONS,
+        {
+          version: 3,
+          kind: 'changed',
+          text: 'Edited.\n\nChosen.',
+          authorId: null,
+          userId: USER,
+        },
+      ],
+      pointer: 3,
     },
   ])('$case', async ({ act, outcome, versions, pointer, ...expected }) => {
     const document = await createdDocument();

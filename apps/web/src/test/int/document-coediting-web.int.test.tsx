@@ -14,7 +14,7 @@
 // Lower levels hold the rules these tests only wire, not repeated here: the drafts' and the leave guard's rules
 //   (edit-drafts.test.ts, leave-guard.test.ts), the line comparison and its size limits (line-diff.test.ts), the first line of
 //   a write's answer (contracts). The server's refusals and their order: apps/api document-coediting-server INT-2.
-// Not automated: the field's caret across a width change (DC-1; jsdom has no layout, the hidden panel already remounts the tab);
+// Not automated: the caret across a width change (DC-1; jsdom has no layout, the hidden panel already remounts the tab);
 //   the edit holding the question when the user leaves the conversation (DC-3; the same `leaveGuard` key the closing paths
 //   read); the `notepad_create` row in a subagent's feed (DC-15; the `notepad_create` record's rule `documentCardOf` reads
 //   no card outside a conversation's feed).
@@ -23,7 +23,7 @@ import { DOCUMENT_MAX_CHARS, type Document } from '@overture-os/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   conversationView,
   fixtureTime,
@@ -37,17 +37,24 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
 const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
-const THREAD = threadSummary({ id: 'a', title: 'Payments' });
-const DOCUMENTS = `${API}/api/threads/a/documents`;
+const THREAD_ID = '00000000-0000-4000-8000-00000000000a';
+const THREAD = threadSummary({ id: THREAD_ID, title: 'Payments' });
+const DOCUMENTS = `${API}/api/documents`;
 
-const document = (overrides: Partial<Document> = {}): Document => ({
+type OwnDocument = Extract<Document, { access: 'owner' }>;
+
+const document = (overrides: Partial<OwnDocument> = {}): OwnDocument => ({
   id: 7,
-  agentId: 'a',
+  access: 'owner',
+  owner: { id: '00000000-0000-4000-8000-000000000001', name: 'Anna' },
+  threadId: THREAD_ID,
+  agentId: THREAD_ID,
   title: 'Plan',
   description: 'The plan of the migration',
   report: false,
   version: 1,
   writer: 'Main chat',
+  person: null,
   chars: 9,
   writing: false,
   updatedAt: fixtureTime(10),
@@ -95,11 +102,11 @@ const NOT_FOUND = (errorCode: string) =>
   );
 
 /**
- * The conversation `a` with the chat agent's documents, and the document routes over one map. Every write is recorded
+ * The conversation with the chat agent's documents, and the document routes over one map. Every write is recorded
  * as `METHOD path body`; `answer` decides a write's response (default: 500, so a write the test did not expect fails
  * loudly).
  */
-function serveConversation(initial: readonly Document[]) {
+function serveConversation(initial: readonly OwnDocument[]) {
   const docs = new Map(initial.map((doc) => [doc.id, doc]));
   const writes: string[] = [];
   let answer: (write: string) => Response = () =>
@@ -128,9 +135,13 @@ function serveConversation(initial: readonly Document[]) {
   };
   server.use(
     threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
-    http.get(`${API}/api/threads/a`, () => HttpResponse.json(THREAD)),
-    http.get(`${API}/api/threads/a/history`, () => HttpResponse.json(view)),
-    http.get(DOCUMENTS, () =>
+    http.get(`${API}/api/threads/${THREAD_ID}`, () =>
+      HttpResponse.json(THREAD),
+    ),
+    http.get(`${API}/api/threads/${THREAD_ID}/history`, () =>
+      HttpResponse.json(view),
+    ),
+    http.get(`${API}/api/threads/${THREAD_ID}/documents`, () =>
       HttpResponse.json({ documents: [...docs.values()] }),
     ),
     http.get(`${DOCUMENTS}/:id`, ({ params }) => {
@@ -139,6 +150,9 @@ function serveConversation(initial: readonly Document[]) {
         ? NOT_FOUND('DOCUMENT_NOT_FOUND')
         : HttpResponse.json(doc);
     }),
+    http.get(`${DOCUMENTS}/:id/comments`, () =>
+      HttpResponse.json({ comments: [] }),
+    ),
     http.put(`${DOCUMENTS}/:id`, ({ request, params }) =>
       recorded(request, `/${String(params['id'])}`),
     ),
@@ -154,8 +168,8 @@ function serveConversation(initial: readonly Document[]) {
   );
   return {
     writes,
-    set(id: number, patch: Partial<Document>): Document {
-      const next = { ...docs.get(id), ...patch } as Document;
+    set(id: number, patch: Partial<OwnDocument>): OwnDocument {
+      const next = { ...docs.get(id), ...patch } as OwnDocument;
       docs.set(id, next);
       return next;
     },
@@ -168,18 +182,24 @@ function serveConversation(initial: readonly Document[]) {
   };
 }
 
-/** Renders `/chat/a` and waits for its feed and its live source. */
+/** Renders the conversation and waits for its feed and its live source. */
 async function renderConversation() {
   const live = createTestLiveSource();
   const user = userEvent.setup();
-  renderWithRuntime({ pathname: '/chat/a', media: DESKTOP, liveSource: live });
+  renderWithRuntime({
+    pathname: `/chat/${THREAD_ID}`,
+    media: DESKTOP,
+    liveSource: live,
+  });
   await screen.findByText('Plan the migration');
   await waitFor(() =>
-    expect(live.current()?.url).toBe(`${API}/api/events?watch=thread%3Aa`),
+    expect(live.current()?.url).toBe(
+      `${API}/api/events?watch=thread%3A${THREAD_ID}`,
+    ),
   );
   /** The live `documents` event of the conversation, as the API sends it after a write. */
   const documentsChanged = (): void =>
-    live.emit('change', { threadId: 'a', kind: 'documents' });
+    live.emit('change', { threadId: THREAD_ID, kind: 'documents' });
   return { user, documentsChanged };
 }
 
@@ -207,21 +227,25 @@ async function openCard(
   );
 }
 
-const field = (): HTMLTextAreaElement =>
+const field = (): HTMLElement =>
   within(tabBody()).getByRole('textbox', { name: 'Document text' });
 
-/** Replaces the draft's text, as typing would. */
+/** Replaces the document's text in the editor; it comes as a paste, since jsdom has no layout to type by. */
 async function typeText(
   user: ReturnType<typeof userEvent.setup>,
   text: string,
 ): Promise<void> {
-  await user.clear(field());
+  const editor = await within(tabBody()).findByRole('textbox', {
+    name: 'Document text',
+  });
+  editor.focus();
+  await user.keyboard('{Control>}a{/Control}');
   await user.paste(text);
 }
 
 describe('document-coediting / web - integration (jsdom + MSW)', () => {
   // AC-01.2, DC-1, DC-2, DC-3, DC-15 (KD-1, KD-2; MC-3). Catches: a draft lost when its tab is left or the panel is hidden; a
-  //   closing path (×, Delete, «Close tab» of a gone document) that closes without the question; a question that names the
+  //   closing path (×, Delete) that closes without the question; a question that names the
   //   other document, or «Leave» that closes the wrong tab or drops the other draft; «Stay» that closes anyway; the chat agent's
   //   `notepad_create` drawn as a call row without a card.
   it('DC-1 .. DC-3, DC-15: an edit survives tab switches and a hidden panel; each closing path asks about its own document only', async () => {
@@ -233,20 +257,14 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
 
     // Both cards open their tabs; each tab gets its own edit
     await openCard(user, 'Plan');
-    await user.click(
-      await within(tabBody()).findByRole('button', { name: 'Edit' }),
-    );
     await typeText(user, 'Plan text, mine.');
     await openCard(user, 'Notes');
-    await user.click(
-      await within(tabBody()).findByRole('button', { name: 'Edit' }),
-    );
     await typeText(user, 'Notes text, mine.');
     expect(pills()).toEqual(['Overview', 'Plan', 'Notes (selected)']);
 
     // DC-1: back to Plan, then the panel hidden and shown — the draft is the same
     await user.click(within(panel()).getByRole('tab', { name: 'Plan' }));
-    expect(field()).toHaveValue('Plan text, mine.');
+    expect(field().textContent).toBe('Plan text, mine.');
     const toggle = screen
       .getAllByRole('button', { name: /^(Open|Hide) panel$/ })
       .find((button) => button.hasAttribute('aria-expanded'));
@@ -256,7 +274,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     await user.click(toggle);
     expect(
       await within(panel()).findByRole('textbox', { name: 'Document text' }),
-    ).toHaveValue('Plan text, mine.');
+    ).toHaveTextContent('Plan text, mine.');
 
     // DC-2: Delete on the Plan pill asks about Plan; «Stay» keeps the tab and the draft
     within(panel()).getByRole('tab', { name: 'Plan' }).focus();
@@ -265,7 +283,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(asked).toHaveTextContent('Your changes to “Plan” will be lost.');
     await user.click(within(asked).getByRole('button', { name: 'Stay' }));
     expect(pills()).toEqual(['Overview', 'Plan (selected)', 'Notes']);
-    expect(field()).toHaveValue('Plan text, mine.');
+    expect(field().textContent).toBe('Plan text, mine.');
 
     // DC-3: × of the Notes pill asks about Notes only; leaving closes Notes and keeps the Plan draft
     const notesPill = within(panel()).getByRole('tab', { name: 'Notes' });
@@ -282,28 +300,28 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     await waitFor(() =>
       expect(pills()).toEqual(['Overview', 'Plan (selected)']),
     );
-    expect(field()).toHaveValue('Plan text, mine.');
+    expect(field().textContent).toBe('Plan text, mine.');
   });
 
-  // DC-2 (the third path), AC-01.6 (KD-3). Catches: «Close tab» of a document gone under an edit that closes without asking.
-  //   Kept apart from the test above: the gone state replaces the editor of the selected tab.
-  it('DC-2: «Close tab» of a document deleted under an edit asks before it closes', async () => {
+  // Catches: an unsaved edit that disappears with its document, or a tab of it that closes without asking.
+  it('a document deleted under an edit keeps the edit on the screen until the tab is closed on purpose', async () => {
     const conversation = serveConversation([
       document({ id: 7, title: 'Plan' }),
     ]);
     const { user, documentsChanged } = await renderConversation();
     await openCard(user, 'Plan');
-    await user.click(
-      await within(tabBody()).findByRole('button', { name: 'Edit' }),
-    );
     await typeText(user, 'Line one, mine.');
 
     conversation.remove(7);
     documentsChanged();
-    const closeTab = await within(tabBody()).findByRole('button', {
-      name: 'Close tab',
-    });
-    await user.click(closeTab);
+    const lost = await within(tabBody()).findByRole('alert');
+    expect(lost).toHaveTextContent('The document is gone or closed to you.');
+    expect(field().textContent).toBe('Line one, mine.');
+    await user.click(within(lost).getByRole('button', { name: 'Copy text' }));
+    expect(await window.navigator.clipboard.readText()).toBe('Line one, mine.');
+
+    within(panel()).getByRole('tab', { name: 'Plan' }).focus();
+    await user.keyboard('{Delete}');
     const asked = await screen.findByRole('alertdialog');
     expect(asked).toHaveTextContent('Your changes to “Plan” will be lost.');
     await user.click(
@@ -311,13 +329,55 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     );
     // The last tab closed: the panel stays open on Overview.
     await waitFor(() => expect(pills()).toEqual(['Overview (selected)']));
+  });
+
+  // Catches: a step back in the browser's history that undoes the way to Space, and a refused document drawn again.
+  it('«To Space» leaves a document closed under an edit without a question and without a step back', async () => {
+    const conversation = serveConversation([
+      document({ id: 7, title: 'Plan' }),
+    ]);
+    server.use(
+      http.get(`${API}/api/space`, () =>
+        HttpResponse.json({ items: [], total: 0, nextCursor: null }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { router, setPathname } = renderWithRuntime({
+      pathname: '/space/documents/7',
+      media: DESKTOP,
+    });
+    const text = await screen.findByRole('textbox', { name: 'Document text' });
+    text.focus();
+    await user.keyboard('{Control>}a{/Control}');
+    await user.paste('Line one, mine.');
+    const back = vi.spyOn(window.history, 'back');
+    // Restored here too when an expectation fails.
+    onTestFinished(() => back.mockRestore());
+
+    conversation.remove(7);
+    conversation.answer(() => NOT_FOUND('DOCUMENT_NOT_FOUND'));
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    await user.click(await screen.findByRole('button', { name: 'To Space' }));
+    expect(router.push).toHaveBeenCalledWith('/space');
     expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    // The router commits the new address later than the click.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(back).not.toHaveBeenCalled();
+    window.history.pushState(null, '', '/space');
+    setPathname('/space');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(back).not.toHaveBeenCalled();
+
+    setPathname('/space/documents/7');
+    expect(await screen.findByText('There is no such item')).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: 'Document text' })).toBeNull();
   });
 
   // AC-05.1, AC-05.2, DC-4, DC-5, DC-13, DC-14 (KD-4, KD-6, Flow 1; MC-2, MC-4). Catches: a request over the limit; a live change
   //   that overwrites the draft or shows no MC-4 line; «Save» under a change that sends at once; «Keep mine» that sends the
   //   version the edit started from or the one the choice opened on instead of the newest; «Take current» that keeps the draft
-  //   or leaves «Save» available; «Show difference» that does not replace the field, stays beside the comparison or does not get
+  //   or leaves the save row; «Show difference» that does not replace the text, stays beside the comparison or does not get
   //   focus back.
   it('DC-4, DC-5, DC-13, DC-14: the limit stops a save without a request; a change under the edit asks which text stays and «Keep mine» saves over the newest version', async () => {
     const conversation = serveConversation([
@@ -325,14 +385,11 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     ]);
     const { user, documentsChanged } = await renderConversation();
     await openCard(user, 'Plan');
-    await user.click(
-      await within(tabBody()).findByRole('button', { name: 'Edit' }),
-    );
-    const save = () => within(tabBody()).getByRole('button', { name: 'Save' });
+    const save = () => within(tabBody()).findByRole('button', { name: 'Save' });
 
-    // DC-4: one character over the limit — the field's error, focus in the field, no request
+    // DC-4: one character over the limit — the error over the save row, the caret in the text, no request
     await typeText(user, 'x'.repeat(DOCUMENT_MAX_CHARS + 1));
-    await user.click(save());
+    await user.click(await save());
     expect(
       await within(tabBody()).findByText(
         /^Shorten the text by 1 character: a document can hold up to/,
@@ -352,19 +409,19 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     documentsChanged();
     expect(
       await within(tabBody()).findByText(
-        /^While you were editing, Research changed the document/,
+        /^The document changed while you were editing: Research.*When you save/,
       ),
     ).toBeInTheDocument();
-    expect(field()).toHaveValue('Line one, mine.');
-    await user.click(save());
+    expect(field().textContent).toBe('Line one, mine.');
+    await user.click(await save());
     expect(
       await within(tabBody()).findByText(
-        /^The document changed while you were editing: Research/,
+        /^The document changed while you were editing: Research.*Which text/,
       ),
     ).toBeInTheDocument();
     expect(conversation.writes).toEqual([]);
 
-    // DC-13: «Show difference» puts the comparison in place of the field, «Back to editing» returns
+    // DC-13: «Show difference» puts the comparison in place of the text, «Back to editing» returns
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Show difference' }),
     );
@@ -402,34 +459,45 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
         conversation.set(7, {
           version: 4,
           writer: null,
+          person: 'Anna',
           text: 'Line one, mine.',
         }),
       ),
     );
-    await user.click(
-      within(tabBody()).getByRole('button', { name: 'Keep mine' }),
-    );
+    // By keyboard: without a layout the panel's resize handle takes the focus of any press of the pointer.
+    within(tabBody()).getByRole('button', { name: 'Keep mine' }).focus();
+    await user.keyboard('{Enter}');
+    // The save ends in the text: «Saved» in place of the buttons, the caret where it was
+    expect(await within(tabBody()).findByText('Saved')).toBeInTheDocument();
+    expect(field()).toHaveFocus();
+    expect(field().textContent).toBe('Line one, mine.');
     expect(
-      await within(tabBody()).findByRole('button', { name: 'Edit' }),
-    ).toBeInTheDocument();
+      within(tabBody()).queryByRole('button', { name: 'Save' }),
+    ).toBeNull();
     expect(conversation.writes).toEqual([
       'PUT /7 {"text":"Line one, mine.","expectedVersion":3}',
     ]);
 
-    // DC-13: «Take current» puts the saved text into the field, and «Save» is unavailable again
-    await user.click(within(tabBody()).getByRole('button', { name: 'Edit' }));
+    // DC-13: «Take current» puts the saved text into the editor, and the save row leaves
     await typeText(user, 'Line one, mine again.');
-    conversation.set(7, { version: 5, writer: 'Research', text: 'Line five.' });
+    conversation.set(7, {
+      version: 5,
+      writer: 'Research',
+      person: null,
+      text: 'Line five.',
+    });
     documentsChanged();
     await within(tabBody()).findByText(
-      /^While you were editing, Research changed the document/,
+      /^The document changed while you were editing: Research.*When you save/,
     );
-    await user.click(save());
+    await user.click(await save());
     await user.click(
       await within(tabBody()).findByRole('button', { name: 'Take current' }),
     );
-    expect(field()).toHaveValue('Line five.');
-    expect(save()).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(field().textContent).toBe('Line five.'));
+    expect(
+      within(tabBody()).queryByRole('button', { name: 'Save' }),
+    ).toBeNull();
     expect(conversation.writes).toHaveLength(1);
   });
 
@@ -439,7 +507,13 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
   //   or its decision.
   it('DC-7 .. DC-10: the card marks a waiting proposal live; after a save «Accept» asks first; a proposal gone shows MC-6', async () => {
     const conversation = serveConversation([
-      document({ id: 7, title: 'Plan', version: 2, writer: null }),
+      document({
+        id: 7,
+        title: 'Plan',
+        version: 2,
+        writer: null,
+        person: 'Anna',
+      }),
     ]);
     const { user, documentsChanged } = await renderConversation();
     const card = await screen.findByRole('button', {
@@ -489,6 +563,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
         conversation.set(7, {
           version: 3,
           writer: 'Research',
+          person: 'Anna',
           text: 'Line one.\nLine two.\nLine three.',
           proposal: null,
           proposalText: null,
@@ -498,9 +573,12 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Take suggestion' }),
     );
-    await within(tabBody()).findByRole('button', { name: 'Edit' });
+    const versionsButton = await within(tabBody()).findByRole('button', {
+      name: 'Versions',
+    });
+    await waitFor(() => expect(versionsButton).toHaveFocus());
     expect(conversation.writes).toEqual([
-      'POST /7/proposal/accept {"expectedVersion":2}',
+      `POST /7/proposal/accept {"expectedVersion":2,"expectedProposalAt":"${fixtureTime(40)}"}`,
     ]);
     documentsChanged();
     await waitFor(() =>
@@ -546,19 +624,22 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(
       within(tabBody()).queryByRole('button', { name: 'Accept' }),
     ).toBeNull();
-    expect(conversation.writes.at(-1)).toBe('POST /7/proposal/reject');
+    expect(conversation.writes.at(-1)).toBe(
+      `POST /7/proposal/reject {"expectedProposalAt":"${fixtureTime(60)}"}`,
+    );
   });
 
-  // AC-04.1 .. AC-04.3, AC-01.4, DC-6, DC-11, DC-12 (FR-04; MC-7, MC-9). Catches: a version row without its kind, «you» or the agent;
+  // AC-04.1 .. AC-04.3, AC-01.4, DC-6, DC-11, DC-12 (FR-04; MC-7, MC-9). Catches: a version row without its kind, the person or the agent;
   //   a version view that draws another text; a restore that sends another version, or ends without the restored text or with
-  //   focus elsewhere than «Edit»; a read-only document that still offers «Edit» or «Restore this version».
-  it('DC-6, DC-11, DC-12: the versions name kind and author, a restore shows the restored text with focus on «Edit»; a read-only document offers neither', async () => {
+  //   focus elsewhere than «Versions»; a read-only document that can still be typed in or offers «Restore this version».
+  it('DC-6, DC-11, DC-12: the versions name kind and author, a restore shows the restored text with focus on «Versions»; a read-only document offers no edit and no restore', async () => {
     const conversation = serveConversation([
       document({
         id: 7,
         title: 'Plan',
         version: 3,
         writer: null,
+        person: 'Anna',
         text: 'Third.',
       }),
     ]);
@@ -567,6 +648,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
         version: 3,
         kind: 'changed',
         writer: null,
+        person: 'Anna',
         at: fixtureTime(30),
         revertedFrom: null,
       },
@@ -574,6 +656,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
         version: 2,
         kind: 'accepted',
         writer: 'Research',
+        person: 'Anna',
         at: fixtureTime(20),
         revertedFrom: null,
       },
@@ -581,6 +664,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
         version: 1,
         kind: 'created',
         writer: 'Main chat',
+        person: null,
         at: fixtureTime(10),
         revertedFrom: null,
       },
@@ -606,28 +690,30 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(
       rows.map((row) => row.textContent?.split(' · ').slice(0, 2).join(' · ')),
     ).toEqual([
-      'Edited · you',
-      'Suggestion accepted · Research',
+      'Edited · Anna',
+      'Suggestion accepted · Research, decided by Anna',
       'Created · Main chat',
     ]);
     await user.click(rows[2]!);
     expect(await within(tabBody()).findByText('First.')).toBeInTheDocument();
 
-    // DC-12: the restore sends the version on screen, then the document shows the restored text with focus on «Edit»
+    // DC-12: the restore sends the version on screen, then the document shows the restored text with focus on «Versions»
     conversation.answer(() =>
       HttpResponse.json(conversation.set(7, { version: 4, text: 'First.' })),
     );
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Restore this version' }),
     );
-    const edit = await within(tabBody()).findByRole('button', { name: 'Edit' });
-    await waitFor(() => expect(edit).toHaveFocus());
-    expect(within(tabBody()).getByText('First.')).toBeInTheDocument();
+    const versionsButton = await within(tabBody()).findByRole('button', {
+      name: 'Versions',
+    });
+    await waitFor(() => expect(versionsButton).toHaveFocus());
+    await waitFor(() => expect(field()).toHaveTextContent('First.'));
     expect(conversation.writes).toEqual([
       'POST /7/revert {"version":1,"expectedVersion":3}',
     ]);
 
-    // DC-6: read only — no «Edit», the MC-9 line, and no restore in the version view
+    // DC-6: read only — the reading view instead of the editor, the MC-9 line, and no restore in the version view
     conversation.set(7, { readOnly: true });
     documentsChanged();
     expect(
@@ -636,8 +722,9 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(tabBody()).queryByRole('button', { name: 'Edit' }),
+      within(tabBody()).queryByRole('textbox', { name: 'Document text' }),
     ).toBeNull();
+    expect(within(tabBody()).getByText('First.')).toBeInTheDocument();
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Versions' }),
     );

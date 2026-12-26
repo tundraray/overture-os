@@ -25,7 +25,9 @@ import {
 
 import {
   applyDraftPart,
+  arrivingTextOf,
   canFork,
+  documentCardOf,
   draftAfterRead,
   feedViewOf,
   isOwnTextMessage,
@@ -1386,6 +1388,66 @@ describe('the feed build', () => {
     },
   ])('$name', ({ read, call, card }) => {
     expect(read(call)).toEqual(card);
+  });
+
+  // Catches: a card with an empty title or without text, a card left by a part that was cut off, and a written document
+  // whose card keeps no number.
+  it.each<{
+    name: string;
+    args: Record<string, unknown>;
+    outcome: string | null;
+    result?: string;
+    card: unknown;
+  }>([
+    {
+      name: 'no card before the text begins',
+      args: { title: 'Plan', description: 'The pl' },
+      outcome: null,
+      card: null,
+    },
+    {
+      name: 'the text written so far',
+      args: { title: 'Plan', description: 'The plan', text: '# Fir' },
+      outcome: null,
+      card: { documentId: null, title: 'Plan', text: '# Fir' },
+    },
+    {
+      name: 'the written document',
+      args: { title: 'Plan', description: 'The plan', text: '# First' },
+      outcome: 'success',
+      result: 'Document 12: Plan\nSize: 7 characters, 1 lines',
+      card: { documentId: 12, title: 'Plan', inherited: false },
+    },
+    {
+      name: 'no card of an interrupted part',
+      args: { title: 'Plan', description: 'The plan', text: '# Fir' },
+      outcome: 'interrupted',
+      card: null,
+    },
+  ])('a new document: $name', ({ args, outcome, result, card }) => {
+    const call: ToolCallOf = {
+      toolName: 'notepad_create',
+      args: args as ToolCallOf['args'],
+      result,
+      artifact: { server: null, outcome },
+    };
+    expect(documentCardOf(call, 'thread')).toEqual(card);
+  });
+
+  // Catches: the text of document 12 flashing in the card of document 1, and a part shown in another document's card.
+  it.each([
+    ['a number that may go on', '{"document":1', 1, null],
+    [
+      'the text after the number',
+      '{"document":12,"text":"Next st',
+      12,
+      'Next st',
+    ],
+    ['another document', '{"document":12,"text":"Next st', 1, null],
+  ])('a part added to a document: %s', (_name, args, documentId, text) => {
+    expect(
+      arrivingTextOf(callDraft(['c1', 'notepad_append', args]), documentId),
+    ).toBe(text);
   });
 
   // The `delta` rule, per kind (model-catalogue KD-5, AC-20.1): a part delivered twice or after a gap neither doubles

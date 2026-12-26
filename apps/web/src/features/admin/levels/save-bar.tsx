@@ -1,15 +1,11 @@
 'use client';
 
-import {
-  useEffect,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-} from 'react';
+import { useEffect, type KeyboardEvent, type MouseEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
+import { useSavedShown } from '@/hooks/use-saved-shown';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { cn } from '@/lib/utils';
 import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
@@ -18,8 +14,6 @@ import { ChangedDot } from './level-select';
 import type { DraftStatus } from './use-level-draft';
 import { PageFooter } from '@/components/page-container';
 
-/** "Saved" stays this long, then "No changes" (access-level-editor, States). */
-const SAVED_SHOWN_MS = 4000;
 /** The number of changes is announced this long after the last change, not on every press. */
 const ANNOUNCE_DELAY_MS = 1000;
 
@@ -68,7 +62,7 @@ export function SaveBar({
 }: SaveBarProps) {
   const t = useTranslations('admin.levels');
   const tCommon = useTranslations('common');
-  const savedShown = useSavedShown(status);
+  const savedShown = useSavedShown(status === 'saved');
   useAnnouncedCount(changedCount, status);
   const saving = status === 'saving';
   const idle = changedCount === 0 || saving;
@@ -151,20 +145,6 @@ export function SaveBar({
       </div>
     </PageFooter>
   );
-}
-
-/** `true` for four seconds after the bar reaches "Saved". */
-function useSavedShown(status: DraftStatus): boolean {
-  const [expired, setExpired] = useState(false);
-  useEffect(() => {
-    if (status !== 'saved') return;
-    const timer = setTimeout(() => setExpired(true), SAVED_SHOWN_MS);
-    return () => {
-      clearTimeout(timer);
-      setExpired(false);
-    };
-  }, [status]);
-  return status === 'saved' && !expired;
 }
 
 /** "Changes: {N}" politely, a second after the last change; "Saved" politely once the save passed. */

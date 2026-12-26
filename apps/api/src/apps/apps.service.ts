@@ -16,6 +16,7 @@ import { AppConsentsRepository } from '@overture-os/db';
 import { mcpAppRefused, mcpAppToolResult } from '../agents/mcp.errors';
 import { AuditLog } from '../audit/audit-log';
 import { httpError, httpErrorWith } from '../common/api-error';
+import { IdentityDirectory } from '../identity/identity-directory';
 import { LibraryRecords, notFound } from '../library/records/library-records';
 
 /** An app the viewer sees, with the content of its active version. */
@@ -45,6 +46,7 @@ interface AppCall {
 export class AppsService {
   constructor(
     private readonly records: LibraryRecords,
+    private readonly identity: IdentityDirectory,
     private readonly auditLog: AuditLog,
     private readonly functions: AppFunctions,
     private readonly mcpApps: McpApps,
@@ -53,7 +55,7 @@ export class AppsService {
 
   async visibleApp(viewerId: string, appId: string): Promise<VisibleApp> {
     const record = await this.records.visibleOne(
-      await this.records.viewerOf(viewerId),
+      await this.identity.viewerOf(viewerId),
       appId,
     );
     if (record?.body.kind === 'app')

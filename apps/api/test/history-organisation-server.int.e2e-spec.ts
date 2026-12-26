@@ -194,14 +194,13 @@ async function exportText(api: ChatApi, threadId: string): Promise<string> {
 /** A file's bytes as the download route gives them. */
 async function download(
   session: Session,
-  threadId: string,
   fileId: string,
 ): Promise<{ status: number; bytes: Buffer }> {
   const answer = await apiRequest(
     harness.app,
     session,
     'get',
-    `/threads/${threadId}/files/${fileId}`,
+    `/files/${fileId}/content`,
   )
     .buffer(true)
     .parse((res, done) => {
@@ -895,12 +894,12 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         kind: 'event',
         content: { event: 'forked' },
       });
-      const fromImported = await download(b, imported.id, newFile?.id ?? '');
+      const fromImported = await download(b, newFile?.id ?? '');
       expect([fromImported.status, fromImported.bytes.equals(bytes)]).toEqual([
         200,
         true,
       ]);
-      expect((await download(b, imported.id, attached.id)).status).toBe(404);
+      expect((await download(b, attached.id)).status).toBe(404);
 
       // The author's side is untouched.
       expect(await exportText(apiA, source)).toBe(text);

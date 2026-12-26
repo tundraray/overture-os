@@ -23,12 +23,19 @@ export type Resource<T> = {
   reload: () => void;
 };
 
-export type Page<T> = { items: T[]; nextCursor: string | null };
+export type Page<T> = {
+  items: T[];
+  nextCursor: string | null;
+  /** How many items every page together holds, where the list tells it. */
+  total?: number;
+};
 
 export type PagedResource<T> = {
   status: ResourceStatus;
   items: T[];
   nextCursor: string | null;
+  /** As the first page told it. */
+  total?: number;
   error: unknown;
   reload: () => void;
   /** Reads the page after `nextCursor`; a failure keeps the loaded rows and sets `loadMoreError`. */
@@ -166,6 +173,7 @@ export function useResource<T>(
 type PageState<T> = {
   items: T[];
   nextCursor: string | null;
+  total?: number;
   loadingMore: boolean;
   loadMoreError: unknown;
   loadedMore: boolean;
@@ -274,6 +282,7 @@ export function usePagedResource<T>(
     status: current.status,
     items: current.items,
     nextCursor,
+    total: 'total' in current ? current.total : undefined,
     error: current.error,
     reload,
     loadMore,

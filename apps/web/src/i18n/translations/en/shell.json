@@ -6,7 +6,7 @@
     "chats": "Chats",
     "tasks": "Tasks",
     "library": "Library",
-    "apps": "My apps",
+    "space": "Space",
     "schedules": "Schedules",
     "archive": "Archive"
   },
@@ -143,6 +143,7 @@
     "title": "Delete chat?",
     "description": "Chat “{title}” and all its messages will be deleted. This can't be undone.",
     "agents": "Agents and deep agents in this chat will be deleted too; running ones will be stopped.",
+    "itemsStay": "Documents, files, images and apps from {count, plural, one {this conversation} other {these conversations}} stay in Space. You can delete them there.",
     "cancel": "Cancel",
     "confirm": "Delete"
   },
@@ -296,7 +297,11 @@
       "title": "Couldn't load the app.",
       "description": "Check your connection and try again."
     },
-    "toApps": "To apps"
+    "itemNotFound": {
+      "title": "There is no such item",
+      "description": "It was deleted, is no longer shared with you, or never existed."
+    },
+    "toSpace": "To Space"
   },
   "panel": {
     "name": "Panel",

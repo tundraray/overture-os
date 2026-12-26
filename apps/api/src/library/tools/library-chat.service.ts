@@ -235,7 +235,7 @@ export class LibraryChatService {
     servers: PanelServerFacts,
   ): Promise<ChatContext> {
     const [viewer, allowedModels, { isAdmin }] = await Promise.all([
-      this.records.viewerOf(userId),
+      this.identity.viewerOf(userId),
       this.records.allowedModelIds(userId),
       this.identity.rightsOf(userId),
     ]);

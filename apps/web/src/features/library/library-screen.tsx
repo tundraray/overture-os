@@ -241,7 +241,9 @@ export function RecordGroup({
       <div className="flex min-h-7 items-center justify-between gap-2">
         <h2
           id={headingId}
-          className="text-muted-foreground text-caption font-medium"
+          // Takes focus when the last card of the group is deleted.
+          tabIndex={-1}
+          className="text-muted-foreground text-caption font-medium outline-none"
         >
           {t('screen.groupCount', { title, count })}
         </h2>
@@ -269,7 +271,7 @@ function Cards({
 }
 
 /** A list that could not be read: the reason and "Retry" in the middle of the area. */
-export function ListLoadError({
+function ListLoadError({
   text,
   retry,
   onRetry,

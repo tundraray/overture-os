@@ -94,6 +94,26 @@ describe('lib/shell-route', () => {
     },
   );
 
+  // Catches: a document or a file page that opens the list, and an address that is no document read as one.
+  it.each([
+    { pathname: '/space', expected: { kind: 'space' } },
+    {
+      pathname: '/space/documents/7',
+      expected: { kind: 'document', documentId: 7 },
+    },
+    { pathname: '/space/documents/plan', expected: { kind: 'space' } },
+    {
+      pathname: '/space/files/f1',
+      expected: { kind: 'file', fileId: 'f1' },
+    },
+    { pathname: '/apps/a1', expected: { kind: 'app', appId: 'a1' } },
+  ])(
+    'the addresses of Space open the list or one item: $pathname',
+    ({ pathname, expected }) => {
+      expect(parseShellRoute(pathname)).toEqual(expected);
+    },
+  );
+
   it('builds a schedule address that parses back to the same id', () => {
     expect(schedulePath('a/b')).toBe('/schedules/a%2Fb');
     expect(parseShellRoute(schedulePath('a/b'))).toEqual({

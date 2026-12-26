@@ -16,8 +16,9 @@ import {
 } from '@/components/ui/tooltip';
 import { FileName, MessageFileTile } from '@/features/chat/conversation-file';
 import { EnlargedImage } from '@/features/chat/enlarged-image';
+import { useThreadFiles } from '@/features/chat/files-tab';
 import { useFileDownload } from '@/features/chat/open-file';
-import { threadFileUrl } from '@/features/chat/threads-api-client';
+import { fileContentUrl } from '@/features/chat/threads-api-client';
 import { formatFileSize } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
 
@@ -47,7 +48,31 @@ export const FeedImage: FC<{
   const download = useFileDownload();
   const [enlarged, setEnlarged] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
-  const src = threadFileUrl(threadId, file.id);
+  const src = fileContentUrl(file.id);
+  const [failed, setFailed] = useState(false);
+  // A picture that did not load is looked up in the conversation's files: a deleted one is not there.
+  const files = useThreadFiles(failed ? threadId : null);
+  const name = (
+    <ImageFilename aria-hidden className="w-full">
+      <FileName
+        name={file.name}
+        className="text-muted-foreground text-caption"
+      />
+    </ImageFilename>
+  );
+  if (failed && files.data?.files.every((one) => one.id !== file.id) === true)
+    return (
+      <div
+        role="group"
+        aria-label={file.name}
+        className={cn('flex w-full flex-col gap-1', SIZE_CLASS[size])}
+      >
+        <p className="text-muted-foreground flex h-12 items-center justify-center rounded-lg border text-caption">
+          {t('tab.imageDeleted')}
+        </p>
+        {name}
+      </div>
+    );
   return (
     <>
       <TooltipProvider>
@@ -70,17 +95,13 @@ export const FeedImage: FC<{
             <ImageRoot className="max-w-full">
               <ImagePreview
                 src={src}
+                onError={() => setFailed(true)}
                 errorLabel={t('tab.imageFailed')}
                 containerClassName="w-full"
                 className={IMAGE_CLASS[size]}
               />
             </ImageRoot>
-            <ImageFilename aria-hidden className="w-full">
-              <FileName
-                name={file.name}
-                className="text-muted-foreground text-caption"
-              />
-            </ImageFilename>
+            {name}
           </TooltipTrigger>
           <TooltipContent side="top">
             {t('tooltip', {
@@ -96,7 +117,7 @@ export const FeedImage: FC<{
         name={file.name}
         src={src}
         opener={() => opener.current}
-        onDownload={() => download(threadId, file)}
+        onDownload={() => download(file)}
       />
     </>
   );

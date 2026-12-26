@@ -149,11 +149,11 @@ function childReportText(report: HistoryContent<'child_report'>): string {
   const body =
     report.text ??
     (report.message === null ? '(no report)' : `Error: ${report.message}`);
-  // The model sees the document's title, never its text (design-notepad.md DC-5).
+  // The model sees the document's number and title, never its text (design-notepad.md DC-5).
   const document =
     report.document === null
       ? ''
-      : `\nReport document: "${report.document.title}" — the user sees it in the conversation.`;
+      : `\nReport document: ${report.document.id} "${report.document.title}" — the user sees it in the conversation.`;
   return `${facts}\n${body}${document}`;
 }
 

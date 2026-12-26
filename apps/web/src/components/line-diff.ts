@@ -1,12 +1,20 @@
-import { diffLines } from 'diff';
+import { diffLines, diffWords, type ChangeObject } from 'diff';
 
 /**
  * One line of the compared text with its sign (text-diff.md, parts 4–6). A changed line carries its place: the number,
- * from 0, of the run of «+» and «−» lines between unchanged ones it belongs to (part 9).
+ * from 0, of the run of «+» and «−» lines between unchanged ones it belongs to (part 9), and its text cut into pieces.
  */
 export type DiffLine =
   | { kind: 'same'; text: string }
-  | { kind: 'added' | 'removed'; text: string; place: number };
+  | {
+      kind: 'added' | 'removed';
+      text: string;
+      place: number;
+      pieces: LinePiece[];
+    };
+
+/** A part of a changed line: words the other line of the pair does not have, or the text around them. */
+type LinePiece = { text: string; changed: boolean };
 
 /** A line, or an unchanged run folded in place (text-diff.md, part 7). */
 export type DiffRow = DiffLine | { kind: 'folded'; lines: string[] };
@@ -28,6 +36,8 @@ const KEPT_BESIDE_CHANGE = 3;
  * on every render.
  */
 const DIFF_LIMITS = { maxEditLength: 5000, timeout: 500 };
+/** Finds whole words in Cyrillic as well as in Latin text. */
+const WORD_SEGMENTER = new Intl.Segmenter('en', { granularity: 'word' });
 
 /**
  * Each line ends with a line break, so the last line compares as any other: without it `diffLines` would see
@@ -35,27 +45,108 @@ const DIFF_LIMITS = { maxEditLength: 5000, timeout: 500 };
  */
 const terminated = (text: string): string => (text === '' ? '' : `${text}\n`);
 
+const linesOf = (change: ChangeObject<string>): string[] =>
+  change.value.slice(0, -1).split('\n');
+
+const unmarked = (text: string): LinePiece[] => [{ text, changed: false }];
+
+/** More than half of the words changed, or no words at all: marks would show nothing. */
+function mostlyChanged(tokens: ChangeObject<string>[]): boolean {
+  const words = tokens.filter((token) => /[\p{L}\p{N}]/u.test(token.value));
+  const changed = words.filter((word) => word.added || word.removed);
+  return words.length === 0 || changed.length * 2 > words.length;
+}
+
+/** Cuts the line at its changed words; the pieces joined give the line exactly, spaces included. */
+function cutLine(line: string, tokens: ChangeObject<string>[]): LinePiece[] {
+  const pieces: LinePiece[] = [];
+  const add = (text: string, changed: boolean) => {
+    const last = pieces.at(-1);
+    if (last?.changed === changed) last.text += text;
+    else if (text !== '') pieces.push({ text, changed });
+  };
+  let end = 0;
+  for (const token of tokens) {
+    // A token comes with the spaces around it, and neighbours share them.
+    const word = token.value.trim();
+    const changed = token.added || token.removed;
+    const start = line.indexOf(word, end);
+    add(line.slice(end, start), changed && pieces.at(-1)?.changed === true);
+    add(word, changed);
+    end = start + word.length;
+  }
+  add(line.slice(end), false);
+  return pieces;
+}
+
+/** The pieces of a removed line and of the added line that replaced it. */
+function comparePair(
+  removed: string,
+  added: string,
+  deadline: number,
+): { removed: LinePiece[]; added: LinePiece[] } {
+  const tokens = diffWords(removed, added, {
+    intlSegmenter: WORD_SEGMENTER,
+    oneChangePerToken: true,
+    maxEditLength: DIFF_LIMITS.maxEditLength,
+    timeout: deadline - Date.now(),
+  });
+  const before = tokens?.filter((token) => !token.added) ?? [];
+  const after = tokens?.filter((token) => !token.removed) ?? [];
+  if (mostlyChanged(before) || mostlyChanged(after))
+    return { removed: unmarked(removed), added: unmarked(added) };
+  return { removed: cutLine(removed, before), added: cutLine(added, after) };
+}
+
+/** The lines of one changed place. As many added as removed are compared in pairs: the first with the first, and so on. */
+function changedLines(
+  removed: string[],
+  added: string[],
+  place: number,
+  deadline: number,
+): DiffLine[] {
+  const pairs =
+    removed.length === added.length
+      ? removed.map((text, at) => comparePair(text, added[at], deadline))
+      : undefined;
+  return [
+    ...removed.map((text, at) => ({
+      kind: 'removed' as const,
+      text,
+      place,
+      pieces: pairs?.[at].removed ?? unmarked(text),
+    })),
+    ...added.map((text, at) => ({
+      kind: 'added' as const,
+      text,
+      place,
+      pieces: pairs?.[at].added ?? unmarked(text),
+    })),
+  ];
+}
+
 function signedLines(before: string, after: string): DiffLine[] | undefined {
   const changes = diffLines(terminated(before), terminated(after), DIFF_LIMITS);
   if (changes === undefined) return undefined;
+  // All pairs share one time limit; the pairs left after it stay without marks.
+  const deadline = Date.now() + DIFF_LIMITS.timeout;
   let place = -1;
-  let previousSame = true;
-  return changes.flatMap<DiffLine>((change) => {
-    const texts = change.value.slice(0, -1).split('\n');
-    if (!change.added && !change.removed) {
-      previousSame = true;
-      return texts.map((text) => ({ kind: 'same' as const, text }));
-    }
-    if (previousSame) place += 1;
-    previousSame = false;
-    const kind = change.added ? ('added' as const) : ('removed' as const);
-    return texts.map((text) => ({ kind, text, place }));
+  return changes.flatMap<DiffLine>((change, at) => {
+    if (!change.added && !change.removed)
+      return linesOf(change).map((text) => ({ kind: 'same' as const, text }));
+    // The removed lines of a place come first and take its added lines with them.
+    if (change.added && changes[at - 1]?.removed) return [];
+    place += 1;
+    if (change.added) return changedLines([], linesOf(change), place, deadline);
+    const next = changes[at + 1];
+    const added = next?.added ? linesOf(next) : [];
+    return changedLines(linesOf(change), added, place, deadline);
   });
 }
 
 /**
  * Compares two texts by lines (design-web.md KD-5): a changed line is a pair — the removed one, then the added one —
- * and an unchanged run longer than 7 lines folds, keeping 3 lines beside each change it touches. Pure: the proposal
+ * with the words that differ marked — and an unchanged run longer than 7 lines folds, keeping 3 lines beside each change it touches. Pure: the proposal
  * block's summary and the comparison's heading come from the same call. Undefined — the texts are too large to compare.
  */
 export function diffTextLines(

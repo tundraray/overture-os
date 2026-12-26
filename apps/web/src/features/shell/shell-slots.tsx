@@ -60,6 +60,7 @@ import {
   scheduleCardOf,
   taskCardOf,
   type DocumentPartData,
+  type NewDocumentData,
 } from '@/features/chat/feed/to-feed';
 import { presentationSpec } from '@/features/chat/presentation/presentation-spec';
 import { PresentationView } from '@/features/chat/presentation/presentation-view';
@@ -80,13 +81,13 @@ import {
 import type { PanelTab } from '@/lib/shell/panel-store';
 import type { ShellSlots } from '@/lib/shell/shell-slots';
 
-/** A document card's tab; an inherited document stays with the source conversation: no «Открыть» (compact-card.md, «В ветке»). */
+/** A document card's tab; none for a document without a number yet and for an inherited one, which stays with the source conversation. */
 const documentTab = (
-  data: DocumentPartData,
+  data: DocumentPartData | NewDocumentData,
   name: string,
   { threadId }: { threadId: string | null },
 ): PanelTab | null =>
-  data.inherited || threadId === null
+  data.documentId === null || data.inherited || threadId === null
     ? null
     : { kind: 'document', threadId, documentId: data.documentId, name };
 

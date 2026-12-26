@@ -168,6 +168,11 @@ Element.prototype.hasPointerCapture = function hasPointerCapture() {
 Element.prototype.setPointerCapture = function setPointerCapture() {};
 Element.prototype.releasePointerCapture = function releasePointerCapture() {};
 
+// jsdom has no layout; the block editor asks where its text stands before it scrolls to the caret.
+Range.prototype.getClientRects = () => Object.assign([], { item: () => null });
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+document.elementFromPoint = () => null;
+
 // The pre-push hook runs every package's suite at once; under that load a jsdom screen can take
 // several seconds to settle, so `findBy`/`waitFor` wait longer before failing.
 configure({ asyncUtilTimeout: 10_000 });

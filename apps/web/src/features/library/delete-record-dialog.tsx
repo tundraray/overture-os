@@ -10,7 +10,7 @@ import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { libraryClientOf } from '@/features/library/library-api';
 import { failedText } from '@/i18n/server-text';
 import { recordAction } from '@/features/library/record-action';
-import { adminLibraryTabPath, appsPath, libraryPath } from '@/lib/shell-route';
+import { adminLibraryTabPath, libraryPath, spacePath } from '@/lib/shell-route';
 import type { EditorMode } from './agent-fields';
 
 /** What the dialog reads of a record: a library row and a record page both fit. */
@@ -24,7 +24,7 @@ export type DeleteRecordDialogProps = {
   mode?: EditorMode;
   /**
    * The editor, the record page and the app page: after the deletion their unsaved hold is dropped and the shell goes
-   * to the record's list — the library, "My apps" for an app, or the panel's tab "System" in mode `system`.
+   * to the record's list — the library, "Space" for an app, or the panel's tab "System" in mode `system`.
    */
   leaveToList?: boolean;
   /** After a successful delete: a list not fed by `libraryIndex` re-reads itself. */
@@ -34,7 +34,7 @@ export type DeleteRecordDialogProps = {
 /** The list a deleted record's page leaves to. */
 function listPathOf(kind: RecordKind, mode: EditorMode): string {
   if (mode === 'system') return adminLibraryTabPath('system');
-  return kind === 'app' ? appsPath() : libraryPath();
+  return kind === 'app' ? spacePath() : libraryPath();
 }
 
 /**

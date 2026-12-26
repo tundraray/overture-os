@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import type { TrackerTaskStatus } from '@overture-os/contracts';
+import { useEdgeScroll } from '@/hooks/use-edge-scroll';
 import { usePointerDrag, type PointerDragMove } from '@/hooks/use-pointer-drag';
 import { dropStatus } from './board-columns';
 
@@ -11,10 +12,6 @@ export const BOARD_COLUMN_ATTRIBUTE = 'data-board-column';
 
 /** tracker-board.md «Тащат карточку»: a press becomes a drag after this move. */
 const DRAG_THRESHOLD_PX = 4;
-
-/** The strip at either side of the board where a dragged card scrolls it sideways, and the scroll per frame. */
-const EDGE_PX = 48;
-const EDGE_SCROLL_PX = 12;
 
 /**
  * A card being dragged: `over` — the column a release would move it to, `null` when a release changes nothing. The
@@ -46,29 +43,8 @@ type BoardDragInput = {
 export function useBoardDrag({ boardRef, statusOf, onDrop }: BoardDragInput) {
   const [drag, setDrag] = useState<BoardDrag | null>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
-  const pointerX = useRef<number | null>(null);
-  const frame = useRef<number | null>(null);
-
-  const stopEdgeScroll = (): void => {
-    pointerX.current = null;
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    frame.current = null;
-  };
-  useEffect(() => stopEdgeScroll, []);
-
   // Scrolling the board fires `scroll`, and the drag module reports the column under the pointer again.
-  const edgeScroll = (): void => {
-    const board = boardRef.current;
-    const x = pointerX.current;
-    if (board === null || x === null) {
-      frame.current = null;
-      return;
-    }
-    const { left, right } = board.getBoundingClientRect();
-    if (x < left + EDGE_PX) board.scrollLeft -= EDGE_SCROLL_PX;
-    else if (x > right - EDGE_PX) board.scrollLeft += EDGE_SCROLL_PX;
-    frame.current = requestAnimationFrame(edgeScroll);
-  };
+  const edgeScroll = useEdgeScroll('x', () => boardRef.current);
 
   // The dragged card and the column a release over `target` would move it to.
   const dropOf = (
@@ -89,8 +65,7 @@ export function useBoardDrag({ boardRef, statusOf, onDrop }: BoardDragInput) {
     const drop = dropOf(source, target);
     if (drop === null) return;
     const { taskId, over } = drop;
-    pointerX.current = x;
-    frame.current ??= requestAnimationFrame(edgeScroll);
+    edgeScroll.follow(x);
     ghostRef.current?.style.setProperty(
       'transform',
       `translate(${x}px, ${y}px)`,
@@ -117,7 +92,7 @@ export function useBoardDrag({ boardRef, statusOf, onDrop }: BoardDragInput) {
     threshold: DRAG_THRESHOLD_PX,
     onMove,
     onEnd: ({ source, target }) => {
-      stopEdgeScroll();
+      edgeScroll.stop();
       setDrag(null);
       const drop = dropOf(source, target);
       if (drop !== null && drop.over !== null) onDrop(drop.taskId, drop.over);

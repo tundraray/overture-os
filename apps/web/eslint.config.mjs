@@ -19,6 +19,7 @@ const AREAS_BELOW = {
   training: ['chat', 'library', 'account', 'auth'],
   schedules: ['chat', 'library', 'account', 'auth'],
   apps: ['chat', 'library', 'account', 'auth'],
+  space: ['apps', 'chat', 'library', 'account', 'auth'],
   tracker: ['chat', 'library', 'account', 'auth'],
   search: ['chat', 'library', 'account', 'auth'],
   archive: ['search', 'chat', 'library', 'account', 'auth'],
@@ -90,6 +91,7 @@ const eslintConfig = defineConfig([
     // the exceptions are the files that check Russian itself or a non-ASCII id.
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
+      'src/components/line-diff.test.ts',
       'src/i18n/i18n.test.tsx',
       'src/i18n/formats.test.ts',
       'src/lib/keyboard-shortcuts.test.ts',

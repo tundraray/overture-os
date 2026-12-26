@@ -1,0 +1,54 @@
+{
+  "title": "Space",
+  "askInChat": "Ask in chat",
+  "askTemplate": "Prepare a document: ",
+  "filter": {
+    "label": "What to show",
+    "all": "All",
+    "documents": "Documents",
+    "files": "Files and images",
+    "apps": "Apps"
+  },
+  "mine": "Mine",
+  "shared": "Shared with me",
+  "loading": "Loading…",
+  "failed": "Couldn't load.",
+  "retry": "Try again",
+  "showMore": "Show more",
+  "empty": "What your agents make will appear here",
+  "emptyHint": "Documents, files, images and apps from all your conversations stay here, even if you delete the conversation.",
+  "none": {
+    "documents": "No documents",
+    "files": "No files or images",
+    "apps": "No apps"
+  },
+  "kind": "{kind, select, document {document} image {image} app {app} other {file}}",
+  "report": "Report",
+  "menu": {
+    "open": "Open",
+    "toConversation": "Go to conversation",
+    "share": "Share",
+    "download": "Download",
+    "delete": "Delete",
+    "refine": "Refine in chat"
+  },
+  "page": {
+    "recipient": "{owner} · {level} · edited {time}",
+    "level": {
+      "view": "can view",
+      "comment": "can comment",
+      "edit": "can edit"
+    },
+    "stillWriting": "The agent is still writing this document. Refresh the page to see more.",
+    "dimensions": "{width}×{height} px"
+  },
+  "delete": {
+    "title": "Delete “{title}”?",
+    "document": "The document, its versions and comments disappear for you and everyone you shared it with. You can't bring it back.",
+    "file": "The file disappears for you and everyone you shared it with. You can't bring it back.",
+    "image": "The image disappears for you and everyone you shared it with. You can't bring it back.",
+    "confirm": "Delete",
+    "deleted": "“{title}” deleted",
+    "failed": "Couldn't delete. Try again."
+  }
+}

@@ -4,6 +4,7 @@ import { AgentsModule } from '../agents/agents.module';
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
 import { PushModule } from '../push/push.module';
+import { SpaceModule } from '../space/space.module';
 import { TrainingApiModule } from '../training/training-api.module';
 import { AgentControlService } from './agent-control.service';
 import { AgentsController } from './agents.controller';
@@ -15,6 +16,10 @@ import { PromptsController } from './prompts/prompts.controller';
 import { PromptsService } from './prompts/prompts.service';
 import { DecisionsController } from './decisions.controller';
 import { ConversationDocumentsService } from './documents/conversation-documents.service';
+import { DocumentCommentsController } from './documents/document-comments.controller';
+import { DocumentCommentsService } from './documents/document-comments.service';
+import { DocumentsController } from './documents/documents.controller';
+import { DocumentsService } from './documents/documents.service';
 import { ThreadDocumentsController } from './documents/thread-documents.controller';
 import { DelayedMessagesController } from './delayed/delayed-messages.controller';
 import { DelayedMessagesService } from './delayed/delayed-messages.service';
@@ -41,6 +46,7 @@ import { TitleService } from './threads/title.service';
  * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
  * event of an owner without streams to `PushService` (attention-push KD-1). A send, a retry, the view and the documents of a trainer's
  * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message (trainer-continue KD-1).
+ * One document, its comments and one file are read through `ItemAccess` of `SpaceModule`.
  */
 @Module({
   imports: [
@@ -49,11 +55,14 @@ import { TitleService } from './threads/title.service';
     IdentityModule,
     LibraryModule,
     PushModule,
+    SpaceModule,
     TrainingApiModule,
   ],
   controllers: [
     ThreadsController,
     ThreadDocumentsController,
+    DocumentsController,
+    DocumentCommentsController,
     ThreadFilesController,
     AgentsController,
     DecisionsController,
@@ -71,6 +80,8 @@ import { TitleService } from './threads/title.service';
     TitleService,
     ConversationsService,
     ConversationDocumentsService,
+    DocumentsService,
+    DocumentCommentsService,
     ThreadFilesService,
     MentionsService,
     PromptsService,

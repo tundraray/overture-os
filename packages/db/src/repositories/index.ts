@@ -31,6 +31,9 @@ import { SchedulesRepository } from './schedules.repository';
 import { PushSubscriptionsRepository } from './push-subscriptions.repository';
 import { SendKeysRepository } from './send-keys.repository';
 import { SettingsRepository } from './settings.repository';
+import { SharesRepository } from './shares.repository';
+import { SpaceRepository } from './space.repository';
+import { DocumentCommentsRepository } from './document-comments.repository';
 import { TrackerTasksRepository } from './tracker-tasks.repository';
 import { TrainingsRepository } from './trainings.repository';
 
@@ -67,6 +70,9 @@ export * from './schedules.repository';
 export * from './push-subscriptions.repository';
 export * from './send-keys.repository';
 export * from './settings.repository';
+export * from './shares.repository';
+export * from './space.repository';
+export * from './document-comments.repository';
 export * from './tracker-tasks.repository';
 export * from './trainings.repository';
 
@@ -105,6 +111,9 @@ export const REPOSITORIES = [
   PushSubscriptionsRepository,
   SendKeysRepository,
   SettingsRepository,
+  SharesRepository,
+  SpaceRepository,
+  DocumentCommentsRepository,
   TrackerTasksRepository,
   TrainingsRepository,
 ];

@@ -1,4 +1,16 @@
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
+import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
+
+export const INLINE_VIS_LANGUAGE = 'inline-vis';
+export const MERMAID_LANGUAGE = 'mermaid';
+
+/** The fence languages a text draws instead of showing their code; `math` is a formula. */
+export const DRAWN_LANGUAGES: ReadonlySet<string> = new Set([
+  INLINE_VIS_LANGUAGE,
+  REPORT_FENCE_LANGUAGE,
+  MERMAID_LANGUAGE,
+  'math',
+]);
 
 const OPENING_FENCE = /^ {0,3}(`{3,}|~{3,})/;
 // The closing line may carry the prefixes of an enclosing blockquote or list item.

@@ -20,9 +20,10 @@ import {
   AudienceTrigger,
   audienceButtonText,
 } from '@/features/library/share-dialog';
+import { useSpaceFilter } from '@/hooks/use-space-filter';
 import { isNotFound } from '@/lib/admin-errors';
 import { focusShellTarget } from '@/lib/focus';
-import { appsPath } from '@/lib/shell-route';
+import { spacePath } from '@/lib/shell-route';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { AppRead, type AppRecord } from './app-read';
 import { AppView } from './app-view';
@@ -66,8 +67,9 @@ function AppPageView({
   onShared: () => void;
   onUnavailable: () => void;
 }) {
-  const t = useTranslations('apps');
+  const tShell = useTranslations('shell');
   const recordId = record.id;
+  const filter = useSpaceFilter();
   const { newChatWith } = useShellActions();
   const toField = useAppendInNewChat();
   // The page has no conversation: a button opens a new one with its message and the app's tab selected.
@@ -85,7 +87,7 @@ function AppPageView({
     <PageContainer variant="wide">
       <PageHeader
         title={record.name}
-        parents={[{ title: t('title'), href: appsPath() }]}
+        parents={[{ title: tShell('sidebar.space'), href: spacePath(filter) }]}
         badge={<RecordLabelRest summary={record} showSource={!record.mine} />}
       >
         {record.mine && <OwnerActions record={record} onShared={onShared} />}
@@ -173,10 +175,11 @@ function OwnerActions({
 /** The page while the app is read: a header skeleton and three block skeletons of different heights. */
 function PageLoading() {
   const t = useTranslations('apps');
+  const tShell = useTranslations('shell');
   return (
     <PageContainer variant="wide">
       <PageHeader
-        title={t('title')}
+        title={tShell('sidebar.space')}
         titleField={<Skeleton className="h-4 w-40" />}
       />
       <div aria-busy className="flex flex-col gap-4">

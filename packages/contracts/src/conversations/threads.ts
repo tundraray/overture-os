@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ToolRefusalReasonSchema } from '../agents/agents';
 import { NotificationLevelSchema } from '../access/identity';
 import { ProviderRefusalReasonSchema } from '../access/model-providers';
+import { ItemPersonSchema, ItemThreadIdSchema } from './items';
 
 /** Page size of GET /api/threads (user decision 2026-10-28). */
 export const THREAD_PAGE_SIZE = 20;
@@ -343,6 +344,10 @@ export const ThreadsErrorCodeSchema = z.enum([
   'DOCUMENT_VERSION_CONFLICT',
   'DOCUMENT_READ_ONLY',
   'PROPOSAL_NOT_FOUND',
+  'PROPOSAL_CHANGED',
+  'ITEM_FORBIDDEN',
+  'COMMENT_NOT_FOUND',
+  'COMMENT_CLOSED',
   'INVALID_ARGUMENTS',
   'NOT_FINISHED',
   'PARENT_FINISHED',
@@ -488,7 +493,7 @@ export const NOTEPAD_TOOLS = [
 /** The longest document, in characters (KD-5). */
 export const DOCUMENT_MAX_CHARS = 200_000;
 
-const DocumentIdSchema = z.int32().positive();
+export const DocumentIdSchema = z.int32().positive();
 
 /** The number of a version of a document, from 1 without gaps (document-coediting KD-1). */
 const DocumentVersionNumberSchema = z.int32().positive();
@@ -528,8 +533,10 @@ export const DocumentSummarySchema = z.object({
   report: z.boolean(),
   /** The number of the current version; the web sends it back as `expectedVersion`. */
   version: DocumentVersionNumberSchema,
-  /** Name of the agent that wrote the current version; null — the user wrote it. */
+  /** Name of the agent that wrote the current version's text; null — a person wrote it. */
   writer: z.string().nullable(),
+  /** Name, or else email, of the person who saved, reverted or accepted the current version; null — the agent wrote it itself. */
+  person: z.string().nullable(),
   /** The length of the saved text. */
   chars: z.number().int().nonnegative(),
   /** The deep agent's run is still working; always false for a document of the conversation's root (KD-7). */
@@ -541,33 +548,78 @@ export const DocumentSummarySchema = z.object({
 });
 export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
 
-/** Response of GET /api/threads/:threadId/documents/:documentId: the whole document. */
-export const DocumentSchema = DocumentSummarySchema.extend({
+/** What anyone who may open a document gets: the saved text and nothing about versions, proposals or the conversation. */
+const readerFields = {
+  ...DocumentSummarySchema.pick({
+    id: true,
+    title: true,
+    description: true,
+    report: true,
+    chars: true,
+    writing: true,
+    updatedAt: true,
+  }).shape,
   /** The saved text. */
   text: z.string(),
+  owner: ItemPersonSchema,
+};
+
+/** What a document's editor gets besides. */
+const editorFields = {
+  ...DocumentSummarySchema.pick({
+    version: true,
+    writer: true,
+    person: true,
+    proposal: true,
+  }).shape,
   /** The whole text of the pending proposal; null — none. */
   proposalText: z.string().nullable(),
-  /** The user does not write into this conversation: the writing routes answer DOCUMENT_READ_ONLY. */
-  readOnly: z.boolean(),
-});
+};
+
+/** Response of GET /api/documents/:documentId: the document as the viewer's access shows it. */
+export const DocumentSchema = z.discriminatedUnion('access', [
+  z.object({ ...readerFields, access: z.enum(['view', 'comment']) }),
+  z.object({ ...readerFields, ...editorFields, access: z.literal('edit') }),
+  z.object({
+    ...readerFields,
+    ...editorFields,
+    access: z.literal('owner'),
+    agentId: DocumentSummarySchema.shape.agentId,
+    threadId: ItemThreadIdSchema,
+    /** The document's conversation takes no changes: the writing routes answer DOCUMENT_READ_ONLY. */
+    readOnly: z.boolean(),
+  }),
+]);
 export type Document = z.infer<typeof DocumentSchema>;
 
-/** Body of PUT /api/threads/:threadId/documents/:documentId: the user's text as a new version (Flow 1). */
+/** `proposal.at` of the document the user saw; another time now is 409 PROPOSAL_CHANGED. */
+const ExpectedProposalAtSchema = z.iso.datetime();
+
+/** Body of PUT /api/documents/:documentId: the user's text as a new version. */
 export const SaveDocumentBodySchema = z.strictObject({
   text: z.string().max(DOCUMENT_MAX_CHARS),
   /** The current version the user edited. */
   expectedVersion: DocumentVersionNumberSchema,
+  /** The save also removes this proposal: the user took the chosen changes of it. */
+  expectedProposalAt: ExpectedProposalAtSchema.optional(),
 });
 export type SaveDocumentBody = z.infer<typeof SaveDocumentBodySchema>;
 
-/** Body of POST /api/threads/:threadId/documents/:documentId/proposal/accept (Flow 3). */
+/** Body of POST /api/documents/:documentId/proposal/accept. */
 export const AcceptProposalBodySchema = z.strictObject({
   /** The current version the user saw. */
   expectedVersion: DocumentVersionNumberSchema,
+  expectedProposalAt: ExpectedProposalAtSchema,
 });
 export type AcceptProposalBody = z.infer<typeof AcceptProposalBodySchema>;
 
-/** Body of POST /api/threads/:threadId/documents/:documentId/revert. */
+/** Body of POST /api/documents/:documentId/proposal/reject. */
+export const RejectProposalBodySchema = z.strictObject({
+  expectedProposalAt: ExpectedProposalAtSchema,
+});
+export type RejectProposalBody = z.infer<typeof RejectProposalBodySchema>;
+
+/** Body of POST /api/documents/:documentId/revert. */
 export const RevertDocumentBodySchema = z.strictObject({
   /** The version whose text comes back. */
   version: DocumentVersionNumberSchema,
@@ -580,8 +632,10 @@ export type RevertDocumentBody = z.infer<typeof RevertDocumentBodySchema>;
 export const DocumentVersionSummarySchema = z.object({
   version: DocumentVersionNumberSchema,
   kind: DocumentVersionKindSchema,
-  /** Name of the agent that wrote the version; null — the user. */
+  /** Name of the agent that wrote the version's text; null — a person wrote it. */
   writer: z.string().nullable(),
+  /** Name, or else email, of the person who saved, reverted or accepted the version; null — the agent wrote it itself. */
+  person: z.string().nullable(),
   at: z.iso.datetime(),
   /** The version a `reverted` one brought back; null for every other kind. */
   revertedFrom: DocumentVersionNumberSchema.nullable(),
@@ -590,13 +644,13 @@ export type DocumentVersionSummary = z.infer<
   typeof DocumentVersionSummarySchema
 >;
 
-/** Response of GET /api/threads/:threadId/documents/:documentId/versions/:version: one version with its text. */
+/** Response of GET /api/documents/:documentId/versions/:version: one version with its text. */
 export const DocumentVersionSchema = DocumentVersionSummarySchema.extend({
   text: z.string(),
 });
 export type DocumentVersion = z.infer<typeof DocumentVersionSchema>;
 
-/** Response of GET /api/threads/:threadId/documents/:documentId/versions: the versions, newest first. */
+/** Response of GET /api/documents/:documentId/versions: the versions, newest first. */
 export const DocumentVersionsViewSchema = z.object({
   versions: z.array(DocumentVersionSummarySchema),
 });

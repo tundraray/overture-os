@@ -38,7 +38,7 @@
       ]
     },
     "apps/web": {
-      "entry": ["public/sw.js"]
+      "entry": ["public/sw.js", "src/test/verify/**/*.verify.tsx"]
     },
     "packages/agents": {
       "entry": [

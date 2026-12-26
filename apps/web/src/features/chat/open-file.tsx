@@ -22,24 +22,20 @@ function fileRouteOf(kind: FileKind, panelAvailable: boolean): FileRoute {
 }
 
 /**
- * Downloads a conversation file (conversation-files KD-4); a failure — 404, network or any other — is logged and shown
- * as the MC-5 notice, and what was pressed stays as it was (DC-8).
+ * Downloads a file; a failure — 404, network or any other — is logged and shown
+ * as a notice, and what was pressed stays as it was.
  */
-export function useFileDownload(): (
-  threadId: string,
-  file: FileSummary,
-) => void {
+export function useFileDownload(): (file: FileSummary) => void {
   const { apiClient } = useShellServices();
   const t = useTranslations('chat.files');
-  return (threadId, file) => {
+  return (file) => {
     const fields = {
-      threadId,
       fileId: file.id,
       name: file.name,
       kind: file.kind,
       size: file.size,
     };
-    apiClient.downloadThreadFile(threadId, file).then(
+    apiClient.saveFile(file).then(
       () => logger.info('[web-files] file downloaded', fields),
       (error: unknown) => {
         logger.warn('[web-files] file download failed', {
@@ -57,12 +53,11 @@ export function useFileDownload(): (
  * once the bytes arrive it loses its link to this page and goes to their blob URL, which is revoked at once. On a
  * failure the tab closes and the MC-6 notice shows.
  */
-function useOpenPdf(): (threadId: string, file: FileSummary) => void {
+export function useOpenPdf(): (file: FileSummary) => void {
   const { apiClient } = useShellServices();
   const t = useTranslations('chat.files');
-  return (threadId, file) => {
+  return (file) => {
     const fields = {
-      threadId,
       fileId: file.id,
       kind: file.kind,
       size: file.size,
@@ -79,7 +74,7 @@ function useOpenPdf(): (threadId: string, file: FileSummary) => void {
       fail(new Error('The browser did not open a tab'));
       return;
     }
-    apiClient.readThreadFile(threadId, file.id).then(
+    apiClient.readFile(file.id).then(
       (bytes) => {
         const url = URL.createObjectURL(
           new Blob([bytes], { type: file.mediaType }),
@@ -100,7 +95,7 @@ function useOpenPdf(): (threadId: string, file: FileSummary) => void {
 
 /**
  * The one open action of a file's tile, list row and agent's card (file-preview KD-5): `routeOf` tells what a press
- * does, for the control's name; `open` does it, from the conversation the file is read through.
+ * does, for the control's name; `open` does it, a panel tab in the conversation the file stands in.
  */
 export function useOpenFile(): {
   routeOf: (file: FileSummary) => FileRoute;
@@ -115,13 +110,13 @@ export function useOpenFile(): {
     routeOf,
     open: (threadId, file, button) => {
       const route = routeOf(file);
-      if (route === 'newTab') openPdf(threadId, file);
+      if (route === 'newTab') openPdf(file);
       else if (route === 'panel' && openTab !== null)
         openTab(
           { kind: 'file', fileId: file.id, threadId, name: file.name },
           button,
         );
-      else download(threadId, file);
+      else download(file);
     },
   };
 }

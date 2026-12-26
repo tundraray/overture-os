@@ -84,12 +84,12 @@ describe('readThreadFileText: the first 200 KB of a file', () => {
   ])('$name', async ({ body, expected }) => {
     server.use(
       http.get(
-        `${API}/api/threads/t1/files/f1`,
+        `${API}/api/files/f1/content`,
         () => new HttpResponse(new TextEncoder().encode(body)),
       ),
     );
 
-    const text = await threadsApiClient.readThreadFileText('t1', 'f1');
+    const text = await threadsApiClient.readFileText('f1');
 
     // Compared as a flag: a 200 KB diff would bury the report.
     expect(text === expected).toBe(true);

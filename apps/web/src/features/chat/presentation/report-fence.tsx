@@ -1,7 +1,10 @@
 'use client';
 
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
-import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
+import {
+  PresentArgsSchema,
+  REPORT_FENCE_LANGUAGE,
+} from '@overture-os/contracts';
 import type { FC } from 'react';
 
 import { PlainCodeBlock } from '@/features/chat/content/markdown-text';
@@ -16,6 +19,10 @@ function jsonOf(code: string): unknown {
     return undefined;
   }
 }
+
+/** The title of a `report` fragment's data; undefined when it has none or does not fit the schema. */
+export const reportFenceTitle = (code: string): string | undefined =>
+  PresentArgsSchema.safeParse(jsonOf(code)).data?.title;
 
 /**
  * The `report` fragment of a reply, an agent report or a notepad document: its JSON checked against the same schema

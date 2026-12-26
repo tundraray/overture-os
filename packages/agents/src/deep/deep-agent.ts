@@ -59,7 +59,7 @@ const TASK_TOOL_OF_KIND: readonly AgentTool[] = [createTaskTool()];
 /** The one reminder an answer gets when its run has no report document. */
 export const REPORT_DOCUMENT_NOTICE =
   'You cannot finish yet: this run has no report document written since it started or was continued. ' +
-  'Write the full result as a notepad document marked as the report, a large one in parts; then end with a short message that names the document.';
+  'Write the full result as a notepad document marked as the report, a large one in parts, or change the report this run already has; then end with a short message that names the document.';
 
 /** The `child_finished` of the step's messages, by child task id. */
 function finishedChildren(ctx: StepContext): Map<string, ChildFinishedPayload> {
