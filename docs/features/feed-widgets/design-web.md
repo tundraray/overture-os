@@ -490,7 +490,7 @@ sequenceDiagram
 | `schema`, `tasks`, `documents`, `run` | нет | нынешние тела видов беседы | как сейчас |
 | `beside` | `threadId` беседы рядом | тело вкладки беседы рядом ([design-beside.md](./design-beside.md), KD-1) | изменения беседы — основным потоком, части ответа — вторым ([design-beside.md](./design-beside.md), KD-3) |
 | `agent` | `agentId`, `name` | своя лента сабагента: `GET /api/agents/:agentId/history` (`AgentTab`) | изменения записей агента и состояния его беседы — основным потоком, части ответа — вторым ([design-beside.md](./design-beside.md), KD-3) |
-| `document` | беседа, `documentId`, `name` | `GET /api/threads/:threadId/documents/:documentId` | на изменение `entries` или `state` беседы, пока документ пишется, — нынешний `useThreadDocument` с `useReloadOnChange` |
+| `document` | беседа, `documentId`, `name` | `GET /api/documents/:documentId` | на изменения беседы, только у владельца — `useDocumentView` с `useReloadOnChange` ([document-coediting design-web.md](../document-coediting/design-web.md), KD-3, KD-16) |
 | `visualization` | источник, `seq` ответа, начало и конец блока в тексте, `name` | страница истории источника после `seq − 1` | нет |
 | `schedule` | `scheduleId`, `name` | `GET /api/schedules/:scheduleId` | после своего сохранения в форме |
 | `mcp_app` | источник ленты, `callId` вызова, `name` | часть вызова — в ленте источника по `callId`; HTML виджета — `POST /api/agents/:agentId/mcp-apps` ([chat-forms design.md](../chat-forms/design.md#contract-definitions)) | HTML виджета — при каждом показе |
@@ -576,3 +576,4 @@ stateDiagram-v2
 | 2.0 | 2026-12-13 | По части `overview`: закреплённая «Обзор» — состояние панели; `select` и `close` выбирают её, закрытие последней вкладки панель не скрывает (KD-3, Contract Definitions, State Transitions, Invariant 3) |
 | 2.1 | 2026-12-23 | По коду: сборка ленты — `settledFeed` и `liveTail`; план тренера и предложение похожего агента — карточки стопки с ответом только кнопкой, вкладок `plan`, `offer` и `report` нет (KD-1, KD-4, KD-5, Terms, Building-block Inventory, C3, Contract Definitions) |
 | 2.2 | 2026-12-26 | По коду: чат сабагента — вкладка панели вида `agent`, «Открыть» в нём ставит вкладку в ту же панель; дерево агентов над полем ввода (Snapshot, KD-5, KD-6, Constraints, Building-block Inventory, FR-03, C3, Contract Definitions, Invariant 5) |
+| 2.3 | 2026-12-26 | По коду: вкладка `document` читает `/api/documents/:documentId` (Contract Definitions) |

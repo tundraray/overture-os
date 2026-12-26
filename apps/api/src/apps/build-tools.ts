@@ -23,6 +23,7 @@ import {
 } from '@overture-os/contracts';
 import type { LibraryViewer } from '@overture-os/db';
 import type { SaveResult } from '../library/library.types';
+import { IdentityDirectory } from '../identity/identity-directory';
 import { appComponentLibrary } from '../library/records/app-library';
 import { appProgramProblems } from '../library/records/app-program';
 import { LibraryRecords } from '../library/records/library-records';
@@ -100,7 +101,8 @@ const EDIT_DESCRIPTION = [
 ].join('\n');
 
 interface BuildToolsOptions {
-  readonly records: Pick<LibraryRecords, 'viewerOf' | 'visibleOne'>;
+  readonly records: Pick<LibraryRecords, 'visibleOne'>;
+  readonly identity: Pick<IdentityDirectory, 'viewerOf'>;
   readonly saving: Pick<LibrarySave, 'save'>;
   readonly functions: Pick<AppFunctions, 'trial'>;
   readonly mcpApps: Pick<McpApps, 'callTool'>;
@@ -152,6 +154,7 @@ interface BuildCall {
  */
 function createBuildTools({
   records,
+  identity,
   saving,
   functions,
   mcpApps,
@@ -282,7 +285,7 @@ function createBuildTools({
     deferred: true,
     loggedArgs: ({ name }) => ({ name }),
     prepare: async ({ args, caller }) => ({
-      author: await records.viewerOf(caller.ownerId),
+      author: await identity.viewerOf(caller.ownerId),
       trial: await trialOf(
         { program: args.program, functions: args.functions },
         trialCalls,
@@ -320,7 +323,7 @@ function createBuildTools({
     deferred: true,
     loggedArgs: ({ appId, name }) => ({ appId, name }),
     prepare: async ({ args, caller }) => {
-      const author = await records.viewerOf(caller.ownerId);
+      const author = await identity.viewerOf(caller.ownerId);
       const target = appEditTarget(
         await records.visibleOne(author, args.appId),
         caller.ownerId,
@@ -393,6 +396,7 @@ export class BuildToolsRegistration implements OnModuleInit {
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     private readonly records: LibraryRecords,
+    private readonly identity: IdentityDirectory,
     private readonly saving: LibrarySave,
     @Inject(AppFunctions) private readonly functions: AppFunctions,
     @Inject(McpApps) private readonly mcpApps: McpApps,
@@ -402,6 +406,7 @@ export class BuildToolsRegistration implements OnModuleInit {
   onModuleInit(): void {
     const tools = createBuildTools({
       records: this.records,
+      identity: this.identity,
       saving: this.saving,
       functions: this.functions,
       mcpApps: this.mcpApps,

@@ -11,7 +11,6 @@ import {
   gt,
   ilike,
   inArray,
-  isNotNull,
   isNull,
   ne,
   sql,
@@ -24,6 +23,7 @@ import {
   conversations,
   documents,
   documentVersions,
+  identityUsers,
   messages,
   runtimeTasks,
 } from '../schema';
@@ -42,11 +42,21 @@ const currentVersionOf = and(
   eq(documentVersions.version, documents.currentVersion),
 );
 
-/** The conversation of the agent that wrote the current version; none — the user wrote it. */
+/** The conversation of the agent that wrote a version; none — a person wrote it. */
 const author = alias(conversations, 'author_conversation');
+
+/** Who made a version: the writing agent's conversation `name` and the person who saved, reverted or accepted it. */
+const versionAuthors = {
+  writer: author.name,
+  personName: identityUsers.name,
+  personEmail: identityUsers.email,
+};
 
 /** The conversation of the agent that changed the pending proposal last. */
 const proposalAuthor = alias(conversations, 'proposal_author_conversation');
+
+/** The person the document's conversation runs for. */
+const owner = alias(identityUsers, 'owner_user');
 
 /** A document with the saved text of its current version, as a writer reads it before writing. */
 const stored = {
@@ -85,8 +95,7 @@ export type NotepadScope =
   { readonly runId: string } | { readonly rootId: string };
 
 /**
- * A document in a list: the agent that wrote the current version is named by its conversation's `name` (null —
- * the user wrote it), the time is the current version's.
+ * A document in a list: the authors and the time are the current version's.
  */
 const summary = {
   id: documents.id,
@@ -95,7 +104,7 @@ const summary = {
   description: documents.description,
   report: documents.report,
   version: documentVersions.version,
-  writer: author.name,
+  ...versionAuthors,
   chars: sql<number>`char_length(${documentVersions.text})`,
   updatedAt: documentVersions.createdAt,
   proposalWriter: proposalAuthor.name,
@@ -105,20 +114,25 @@ const summary = {
 
 const newestFirst = [desc(documents.updatedAt), desc(documents.id)];
 
-/** A version in the document's history: its author's agent is named by its conversation's `name` (null — the user). */
+/** A version in the document's history. */
 const versionSummary = {
   version: documentVersions.version,
   kind: documentVersions.kind,
-  writer: author.name,
+  ...versionAuthors,
   at: documentVersions.createdAt,
   revertedFrom: documentVersions.revertedFrom,
 };
 
-/** Joins documents with their current version and its author's conversation. */
-function withCurrentVersion<Query extends PgSelect>(query: Query) {
+/** Joins versions with the writing agent's conversation and the person. */
+function withAuthors<Query extends PgSelect>(query: Query) {
   return query
-    .innerJoin(documentVersions, currentVersionOf)
-    .leftJoin(author, eq(author.id, documentVersions.authorId));
+    .leftJoin(author, eq(author.id, documentVersions.authorId))
+    .leftJoin(identityUsers, eq(identityUsers.id, documentVersions.userId));
+}
+
+/** Joins documents with their current version and its authors. */
+function withCurrentVersion<Query extends PgSelect>(query: Query) {
+  return withAuthors(query.innerJoin(documentVersions, currentVersionOf));
 }
 
 /** {@link withCurrentVersion} and the conversation of the proposal's last author: a read of the notepad's scope. */
@@ -250,24 +264,30 @@ export class DocumentsRepository {
       .where(eq(documents.id, change.id));
   }
 
-  /** The pending proposal's text and last author. */
-  async proposal(
-    documentId: number,
-  ): Promise<{ readonly text: string; readonly authorId: string } | undefined> {
+  /** The pending proposal: its text, last author and the time of its last change. */
+  async proposal(documentId: number): Promise<
+    | {
+        readonly text: string;
+        readonly authorId: string;
+        readonly at: Date;
+      }
+    | undefined
+  > {
     const [row] = await this.db.client
       .select({
         text: documents.proposalText,
         authorId: documents.proposalAuthorId,
+        at: documents.proposalAt,
       })
       .from(documents)
       .where(eq(documents.id, documentId));
-    return row?.text == null || row.authorId === null
+    return row?.text == null || row.authorId === null || row.at === null
       ? undefined
-      : { text: row.text, authorId: row.authorId };
+      : { text: row.text, authorId: row.authorId, at: row.at };
   }
 
-  /** Empties the pending proposal and moves `updated_at` to now; false when the document has none. */
-  async clearProposal(documentId: number): Promise<boolean> {
+  /** Empties the pending proposal last changed at `at` and moves `updated_at` to now; false when there is no such one. */
+  async clearProposal(documentId: number, at: Date): Promise<boolean> {
     const rows = await this.db.client
       .update(documents)
       .set({
@@ -277,35 +297,38 @@ export class DocumentsRepository {
         proposalBase: null,
         updatedAt: sql`now()`,
       })
-      .where(
-        and(eq(documents.id, documentId), isNotNull(documents.proposalText)),
-      )
+      .where(and(eq(documents.id, documentId), eq(documents.proposalAt, at)))
       .returning({ id: documents.id });
     return rows.length > 0;
   }
 
+  /** Deletes the document with its versions, proposal, holders and comments. */
+  async delete(id: number): Promise<void> {
+    await this.db.client.delete(documents).where(eq(documents.id, id));
+  }
+
   /** The document's versions without their texts, newest first. */
   versions(documentId: number) {
-    return this.db.client
-      .select(versionSummary)
-      .from(documentVersions)
-      .leftJoin(author, eq(author.id, documentVersions.authorId))
+    return withAuthors(
+      this.db.client.select(versionSummary).from(documentVersions).$dynamic(),
+    )
       .where(eq(documentVersions.documentId, documentId))
       .orderBy(desc(documentVersions.version));
   }
 
   /** One version of the document with its text. */
   async version(documentId: number, version: number) {
-    const [row] = await this.db.client
-      .select({ ...versionSummary, text: documentVersions.text })
-      .from(documentVersions)
-      .leftJoin(author, eq(author.id, documentVersions.authorId))
-      .where(
-        and(
-          eq(documentVersions.documentId, documentId),
-          eq(documentVersions.version, version),
-        ),
-      );
+    const [row] = await withAuthors(
+      this.db.client
+        .select({ ...versionSummary, text: documentVersions.text })
+        .from(documentVersions)
+        .$dynamic(),
+    ).where(
+      and(
+        eq(documentVersions.documentId, documentId),
+        eq(documentVersions.version, version),
+      ),
+    );
     return row;
   }
 
@@ -420,8 +443,11 @@ export class DocumentsRepository {
       .orderBy(asc(documents.id));
   }
 
-  /** A document of the tree with its saved text and the text of its pending proposal. */
-  async findInTree(rootId: string, id: number) {
+  /**
+   * A document by its number with its saved text, its proposal, its owner and the root of its conversation;
+   * `deletedAt` is set when that conversation is deleted. The caller decides who may read it.
+   */
+  async find(id: number) {
     const [row] = await this.inTree(
       this.db.client
         .select({
@@ -429,10 +455,18 @@ export class DocumentsRepository {
           status: runtimeTasks.status,
           text: documentVersions.text,
           proposalText: documents.proposalText,
+          rootId: runtimeTasks.rootId,
+          deletedAt: runtimeTasks.deletedAt,
+          ownerId: conversations.ownerId,
+          ownerName: owner.name,
+          ownerEmail: owner.email,
         })
         .from(documents)
         .$dynamic(),
-    ).where(and(eq(runtimeTasks.rootId, rootId), eq(documents.id, id)));
+    )
+      .innerJoin(conversations, eq(conversations.id, documents.conversationId))
+      .innerJoin(owner, eq(owner.id, conversations.ownerId))
+      .where(eq(documents.id, id));
     return row;
   }
 

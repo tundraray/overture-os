@@ -141,10 +141,12 @@ function SidebarProvider({
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
   }, [isMobile, setOpen, setOpenMobile]);
 
-  // Ctrl/⌘+B toggles the sidebar (the drawer on mobile), except where global shortcuts are blocked.
+  // Ctrl/⌘+B toggles the sidebar (the drawer on mobile), except where global shortcuts are blocked or the press has
+  // already done something: in a text being edited it is Bold.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
+        event.defaultPrevented ||
         matchShortcut(event) !== 'toggle-sidebar' ||
         isShortcutBlocked(event)
       ) {

@@ -41,11 +41,8 @@ import { cn } from '@/lib/utils';
 import { subscribeThemeChange } from '@/lib/theme';
 
 import { FenceCaption } from '@/features/chat/content/fence-caption';
-import {
-  MERMAID_LANGUAGE,
-  MermaidFence,
-} from '@/features/chat/presentation/mermaid-fence';
-import { fenceTitle } from './fence';
+import { MermaidFence } from '@/features/chat/presentation/mermaid-fence';
+import { fenceTitle, INLINE_VIS_LANGUAGE, MERMAID_LANGUAGE } from './fence';
 import { useFenceInText } from './use-fence-in-text';
 import {
   buildFrameDocument,
@@ -56,8 +53,6 @@ import {
   type FrameMessage,
   type TokensMessage,
 } from './frame-document';
-
-const INLINE_VIS_LANGUAGE = 'inline-vis';
 
 /** The frame's height limits in px (inline-visualization.md); 70 % of the window is the CSS limit. */
 const MIN_HEIGHT = 80;

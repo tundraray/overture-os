@@ -194,7 +194,7 @@ describe("self-learning / notepad - a deep agent's report is a document of its r
       ).toEqual([
         { id: report.document.id, agentId: first.deepAgentId, isReport: true },
       ]);
-      const documentPath = `${documentsPath}/${report.document.id}`;
+      const documentPath = `/documents/${report.document.id}`;
       const document = await expectBody(
         anyaApi.raw('get', documentPath),
         200,
@@ -202,10 +202,13 @@ describe("self-learning / notepad - a deep agent's report is a document of its r
       );
       expect(document.text).toBe(anyaReport);
 
-      // Boris reaches neither route of Anya's conversation
-      for (const path of [documentsPath, documentPath]) {
+      // Boris reaches neither Anya's conversation nor its document
+      for (const [path, errorCode] of [
+        [documentsPath, 'THREAD_NOT_FOUND'],
+        [documentPath, 'DOCUMENT_NOT_FOUND'],
+      ] as const) {
         const error = await expectError(borisApi.raw('get', path), 404);
-        expect(error.errorCode).toBe('THREAD_NOT_FOUND');
+        expect(error.errorCode).toBe(errorCode);
       }
 
       // Boris's run of the same agent, then Anya's second run asks for her past documents

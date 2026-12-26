@@ -55,7 +55,8 @@ export * from './access-grants';
 // Catalogue of agents (custom-agents/design-library.md; data-model/design-agents.md, KD-1). Read and written only
 // by the `library` module of `apps/api` (ADR-0016). An agent points to its active version; a version is an
 // immutable `content` in the form of the agent's kind, checked by the kind's schema in `@overture-os/contracts`.
-// A holder is a role or a user with FK and cascade, as in `access_grants`, or "everyone".
+// A holder is a role or a user with FK and cascade, as in `access_grants`, or "everyone"; the `space` module of
+// `apps/api` reads and writes the holders of documents and files in the same table.
 // ---------------------------------------------------------------------------------------------
 export * from './agents';
 export * from './agent-versions';
@@ -86,10 +87,12 @@ export * from './memory-vectors';
 // ---------------------------------------------------------------------------------------------
 export * from './documents';
 export * from './document-versions';
+// People's comments on a document and the replies to them; they go with the document by cascade.
+export * from './document-comments';
 
 // ---------------------------------------------------------------------------------------------
 // Conversation files (conversation-files/design-server.md, KD-1): the bytes of an upload or of a file an agent
-// saved; owned by the user, never changed or deleted. History entries refer to them by their summary.
+// saved; owned by the user, never changed; the owner may delete one an agent saved. History entries refer to them by their summary.
 // ---------------------------------------------------------------------------------------------
 export * from './files';
 

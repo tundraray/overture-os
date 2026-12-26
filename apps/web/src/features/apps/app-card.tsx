@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import type { RecordSummary } from '@overture-os/contracts';
@@ -9,15 +9,9 @@ import {
   type CompactCardState,
   type OpenCard,
 } from '@/features/chat/cards/compact-card';
-import type {
-  AppBuildData,
-  AppPreviewSource,
-} from '@/features/chat/feed/to-feed';
+import type { AppBuildData } from '@/features/chat/feed/to-feed';
+import { ArrivingArea } from '@/components/arriving-area';
 import { orOnFailure } from '@/components/lazy-screen';
-import {
-  CollapsibleContent,
-  CollapsibleRoot,
-} from '@/components/collapsible-root';
 import {
   RECORD_KIND_ICON,
   useLiveRecord,
@@ -140,23 +134,9 @@ export function AppCard({
       state={state}
       onOpen={onOpen}
     >
-      <PreviewRows preview={data.preview} />
+      <ArrivingArea content={data.preview} className="mt-2">
+        {(source) => <AppPreview source={source} />}
+      </ArrivingArea>
     </CompactCard>
-  );
-}
-
-/**
- * The preview under the card's lines while the chat writes the program; when the turn ends it collapses in 150 ms,
- * at once under reduced motion, still showing the last program it drew.
- */
-function PreviewRows({ preview }: { preview: AppPreviewSource | null }) {
-  const [shown, setShown] = useState(preview);
-  if (preview !== null && preview !== shown) setShown(preview);
-  return (
-    <CollapsibleRoot open={preview !== null}>
-      <CollapsibleContent className="data-closed:animate-collapsible-up overflow-hidden [--tw-duration:var(--duration-fast)] motion-reduce:animate-none">
-        {shown !== null && <AppPreview source={shown} />}
-      </CollapsibleContent>
-    </CollapsibleRoot>
   );
 }

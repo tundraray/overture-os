@@ -1,14 +1,4 @@
 {
-  "title": "My apps",
-  "mine": "Created by you",
-  "shared": "Shared with you",
-  "noOwn": "Ask in a conversation for a dashboard, a list with a form or a summary — the chat builds the app and it shows up here.",
-  "askInChat": "Ask in chat",
-  "askTemplate": "Build an app: ",
-  "loading": "Loading apps…",
-  "failed": "Couldn't load apps.",
-  "retry": "Try again",
-  "share": "Share",
   "refineTemplate": "Change the app “{name}”: ",
   "pageLoading": "Loading app…",
   "rollbackBody": "The app opens in version {version} for you and everyone you shared it with. Its records, name, description and sharing stay.",
@@ -66,7 +56,7 @@
     "changeStopped": "Change stopped · version {version} is open",
     "notBuilt": "App not built: the program still has errors",
     "buildStopped": "Build stopped",
-    "unavailable": "App unavailable"
+    "unavailable": "App deleted"
   },
   "tab": {
     "version": "version {version}",

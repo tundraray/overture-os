@@ -1,17 +1,15 @@
-import type { LibraryRejectReason } from '@overture-os/contracts';
-import type { AgentHolderIds } from '@overture-os/db';
+import type {
+  ItemAudienceBody,
+  LibraryRejectReason,
+} from '@overture-os/contracts';
 
-type Refused<Reason extends LibraryRejectReason> = {
-  readonly kind: 'refused';
-  readonly reason: Reason;
-};
-type Allowed = { readonly kind: 'allowed' };
+type Holders = ItemAudienceBody['roles'];
 
 export interface AudienceInput {
-  /** The one who shares is an administrator; else the record's owner or the plugin's lead without that right. */
+  /** The one who shares is an administrator; else the owner of what is shared or the plugin's lead without that right. */
   readonly isAdmin: boolean;
-  readonly current: AgentHolderIds;
-  readonly body: AgentHolderIds;
+  readonly current: ItemAudienceBody;
+  readonly body: ItemAudienceBody;
   /** Of the body's roles and users, those that exist. */
   readonly existingRoleIds: readonly string[];
   readonly existingUserIds: readonly string[];
@@ -19,42 +17,48 @@ export interface AudienceInput {
   readonly everyoneRoleId: string;
 }
 
-const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
-  const left = new Set(a);
-  const right = new Set(b);
-  return left.size === right.size && [...left].every((id) => right.has(id));
+const sameHolders = (a: Holders, b: Holders): boolean => {
+  const levels = new Map(b.map(({ id, level }) => [id, level]));
+  return (
+    a.length === b.length &&
+    a.every(({ id, level }) => levels.get(id) === level)
+  );
 };
 
 /**
- * Who a personal record or a plugin is shared with (design-library.md KD-10; plugins KD-6, AC-15.2 – AC-15.5). "All
- * users" is no holder — it has no membership rows — so choosing it is written as `everyone`. An administrator
- * sets any circle of existing roles and users; an owner or a lead without that right changes only the
- * users, "all" and the roles stay as they are (`admin_required`, answered 403 ADMIN_REQUIRED). A role or a
- * user that does not exist — `holder_not_found`.
+ * Who a personal record, a plugin, a document or a file is shared with, each holder with his level. "All users" is no
+ * holder — it has no membership rows — so choosing it is written as `everyone`. An administrator sets any circle of
+ * existing roles and users; an owner or a lead without that right changes only the users, "all" and the roles stay
+ * as they are, their levels too (`admin_required`, answered 403 ADMIN_REQUIRED). A role or a user that does not
+ * exist — `holder_not_found`.
  */
-export function decideAudience(
-  input: AudienceInput,
-):
-  | (Allowed & { readonly holders: AgentHolderIds })
+export function decideAudience(input: AudienceInput):
+  | { readonly kind: 'allowed'; readonly holders: ItemAudienceBody }
   | { readonly kind: 'admin_required' }
-  | Refused<'holder_not_found'> {
-  const { body, everyoneRoleId } = input;
-  const holders: AgentHolderIds = {
-    everyone: body.everyone || body.roleIds.includes(everyoneRoleId),
-    roleIds: body.roleIds.filter((roleId) => roleId !== everyoneRoleId),
-    userIds: body.userIds,
+  | {
+      readonly kind: 'refused';
+      readonly reason: Extract<LibraryRejectReason, 'holder_not_found'>;
+    } {
+  const { body, current, everyoneRoleId } = input;
+  const holders: ItemAudienceBody = {
+    everyone:
+      body.everyone ??
+      body.roles.find(({ id }) => id === everyoneRoleId)?.level ??
+      null,
+    roles: body.roles.filter(({ id }) => id !== everyoneRoleId),
+    users: body.users,
   };
   if (
     !input.isAdmin &&
-    (holders.everyone !== input.current.everyone ||
-      !sameSet(holders.roleIds, input.current.roleIds))
+    (holders.everyone !== current.everyone ||
+      !sameHolders(holders.roles, current.roles))
   )
     return { kind: 'admin_required' };
   const roles = new Set(input.existingRoleIds);
   const users = new Set(input.existingUserIds);
   const missing =
-    holders.roleIds.some((roleId) => !roles.has(roleId)) ||
-    holders.userIds.some((userId) => !users.has(userId));
+    holders.roles.some(({ id }) => !roles.has(id)) ||
+    holders.users.some(({ id }) => !users.has(id));
   return missing
     ? { kind: 'refused', reason: 'holder_not_found' }
     : { kind: 'allowed', holders };

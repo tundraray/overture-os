@@ -57,6 +57,9 @@ const shellDefaults = [
   http.get('/api/threads/:threadId/agents', () =>
     HttpResponse.json([] satisfies AgentNode[]),
   ),
+  http.get('/api/documents/:documentId/comments', () =>
+    HttpResponse.json({ comments: [] }),
+  ),
   http.get('/api/threads/:threadId/documents', () =>
     HttpResponse.json({ documents: [] } satisfies ThreadDocumentsView),
   ),

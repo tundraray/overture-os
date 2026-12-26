@@ -377,13 +377,18 @@ CREATE TABLE "app"."agent_versions" (
 --> statement-breakpoint
 CREATE TABLE "app"."agent_shares" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"agent_id" uuid NOT NULL,
+	"agent_id" uuid,
+	"document_id" integer,
+	"file_id" uuid,
 	"role_id" uuid,
 	"user_id" uuid,
 	"everyone" boolean DEFAULT false NOT NULL,
+	"level" text DEFAULT 'view' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "agent_shares_agent_holder_key" UNIQUE NULLS NOT DISTINCT("agent_id","role_id","user_id","everyone"),
-	CONSTRAINT "agent_shares_holder_check" CHECK (num_nonnulls("app"."agent_shares"."role_id", "app"."agent_shares"."user_id", nullif("app"."agent_shares"."everyone", false)) = 1)
+	CONSTRAINT "agent_shares_subject_holder_key" UNIQUE NULLS NOT DISTINCT("agent_id","document_id","file_id","role_id","user_id","everyone"),
+	CONSTRAINT "agent_shares_subject_check" CHECK (num_nonnulls("app"."agent_shares"."agent_id", "app"."agent_shares"."document_id", "app"."agent_shares"."file_id") = 1),
+	CONSTRAINT "agent_shares_holder_check" CHECK (num_nonnulls("app"."agent_shares"."role_id", "app"."agent_shares"."user_id", nullif("app"."agent_shares"."everyone", false)) = 1),
+	CONSTRAINT "agent_shares_level_check" CHECK ("app"."agent_shares"."level" in ('view', 'comment', 'edit') and ("app"."agent_shares"."level" = 'view' or "app"."agent_shares"."document_id" is not null))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."plugin_enablements" (
@@ -462,10 +467,27 @@ CREATE TABLE "app"."document_versions" (
 	"text" text NOT NULL,
 	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
 	"author_id" uuid,
+	"user_id" uuid,
 	"reverted_from" integer,
 	CONSTRAINT "document_versions_document_id_version_pk" PRIMARY KEY("document_id","version"),
 	CONSTRAINT "document_versions_kind_check" CHECK ("app"."document_versions"."kind" in ('created', 'changed', 'accepted', 'reverted')),
 	CONSTRAINT "document_versions_reverted_from_check" CHECK (("app"."document_versions"."reverted_from" is null) = ("app"."document_versions"."kind" <> 'reverted'))
+);
+--> statement-breakpoint
+CREATE TABLE "app"."document_comments" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"document_id" integer NOT NULL,
+	"parent_id" uuid,
+	"author_id" uuid NOT NULL,
+	"text" text,
+	"quote" text,
+	"before" text,
+	"after" text,
+	"position" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"resolved_at" timestamp with time zone,
+	"handed_at" timestamp with time zone,
+	CONSTRAINT "document_comments_kind_check" CHECK (case when "app"."document_comments"."parent_id" is null then num_nulls("app"."document_comments"."quote", "app"."document_comments"."before", "app"."document_comments"."after", "app"."document_comments"."position") = 0 else num_nonnulls("app"."document_comments"."quote", "app"."document_comments"."before", "app"."document_comments"."after", "app"."document_comments"."position", "app"."document_comments"."resolved_at", "app"."document_comments"."handed_at") = 0 and "app"."document_comments"."text" is not null end)
 );
 --> statement-breakpoint
 CREATE TABLE "app"."files" (
@@ -671,6 +693,8 @@ ALTER TABLE "app"."agent_versions" ADD CONSTRAINT "agent_versions_agent_id_agent
 ALTER TABLE "app"."agent_versions" ADD CONSTRAINT "agent_versions_author_id_identity_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."agent_versions" ADD CONSTRAINT "agent_versions_training_id_trainings_id_fk" FOREIGN KEY ("training_id") REFERENCES "app"."trainings"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."agent_shares" ADD CONSTRAINT "agent_shares_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."agent_shares" ADD CONSTRAINT "agent_shares_document_id_documents_id_fk" FOREIGN KEY ("document_id") REFERENCES "app"."documents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."agent_shares" ADD CONSTRAINT "agent_shares_file_id_files_id_fk" FOREIGN KEY ("file_id") REFERENCES "app"."files"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."agent_shares" ADD CONSTRAINT "agent_shares_role_id_identity_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "app"."identity_roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."agent_shares" ADD CONSTRAINT "agent_shares_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."plugin_enablements" ADD CONSTRAINT "plugin_enablements_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -690,6 +714,10 @@ ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_proposal_author_id_conve
 ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_current_version_fk" FOREIGN KEY ("id","current_version") REFERENCES "app"."document_versions"("document_id","version") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_document_id_documents_id_fk" FOREIGN KEY ("document_id") REFERENCES "app"."documents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_author_id_conversations_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_comments" ADD CONSTRAINT "document_comments_document_id_documents_id_fk" FOREIGN KEY ("document_id") REFERENCES "app"."documents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_comments" ADD CONSTRAINT "document_comments_parent_id_document_comments_id_fk" FOREIGN KEY ("parent_id") REFERENCES "app"."document_comments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_comments" ADD CONSTRAINT "document_comments_author_id_identity_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."identity_users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."files" ADD CONSTRAINT "files_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."files" ADD CONSTRAINT "files_added_by_conversations_id_fk" FOREIGN KEY ("added_by") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_id_conversations_id_fk" FOREIGN KEY ("id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -751,6 +779,8 @@ CREATE UNIQUE INDEX "agents_system_name_idx" ON "app"."agents" USING btree (lowe
 CREATE UNIQUE INDEX "agents_builtin_key_idx" ON "app"."agents" USING btree ("builtin_key");--> statement-breakpoint
 CREATE INDEX "agents_plugin_idx" ON "app"."agents" USING btree ("plugin_id");--> statement-breakpoint
 CREATE INDEX "agent_versions_training_idx" ON "app"."agent_versions" USING btree ("training_id");--> statement-breakpoint
+CREATE INDEX "agent_shares_document_idx" ON "app"."agent_shares" USING btree ("document_id");--> statement-breakpoint
+CREATE INDEX "agent_shares_file_idx" ON "app"."agent_shares" USING btree ("file_id");--> statement-breakpoint
 CREATE INDEX "agent_shares_role_idx" ON "app"."agent_shares" USING btree ("role_id");--> statement-breakpoint
 CREATE INDEX "agent_shares_user_idx" ON "app"."agent_shares" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "app_records_app_collection_idx" ON "app"."app_records" USING btree ("app_id","collection");--> statement-breakpoint
@@ -760,6 +790,10 @@ CREATE INDEX "memory_vectors_model_idx" ON "app"."memory_vectors" USING btree ("
 CREATE INDEX "documents_conversation_idx" ON "app"."documents" USING btree ("conversation_id");--> statement-breakpoint
 CREATE INDEX "documents_proposal_author_idx" ON "app"."documents" USING btree ("proposal_author_id");--> statement-breakpoint
 CREATE INDEX "document_versions_author_idx" ON "app"."document_versions" USING btree ("author_id");--> statement-breakpoint
+CREATE INDEX "document_versions_user_idx" ON "app"."document_versions" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "document_comments_document_idx" ON "app"."document_comments" USING btree ("document_id");--> statement-breakpoint
+CREATE INDEX "document_comments_parent_idx" ON "app"."document_comments" USING btree ("parent_id");--> statement-breakpoint
+CREATE INDEX "document_comments_author_idx" ON "app"."document_comments" USING btree ("author_id");--> statement-breakpoint
 CREATE INDEX "files_owner_idx" ON "app"."files" USING btree ("owner_id");--> statement-breakpoint
 CREATE INDEX "files_added_by_idx" ON "app"."files" USING btree ("added_by");--> statement-breakpoint
 CREATE INDEX "trainings_agent_idx" ON "app"."trainings" USING btree ("agent_id");--> statement-breakpoint

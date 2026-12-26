@@ -24,18 +24,20 @@ import {
 } from '../results/large-result';
 import { REPORT_BLOCK_RULE } from '../presentation/report-block';
 import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
-import {
-  type DocumentEdit,
-  editDocument,
-  type NotepadDocuments,
-} from './notepad-documents';
+import { type DocumentEdit, editDocument } from './edit-document';
+import type { NotepadDocuments } from './notepad-documents';
 
 /** The most past documents `notepad_past` lists (KD-6). */
 const PAST_DOCUMENTS_MAX = 30;
 
+/** The longest part of a document one call should carry, in characters: well within the answer limit of a model. */
+const PART_MAX_CHARS = 12_000;
+
 const documentNumber = DocumentRefSchema.shape.id.describe(
   'The number of the document',
 );
+
+const sectionHeading = z.string().min(1).optional();
 
 const CreateArgsSchema = z.object({
   title: z
@@ -62,19 +64,28 @@ type CreateArgs = z.infer<typeof CreateArgsSchema>;
 
 const AppendArgsSchema = z.object({
   document: documentNumber,
-  text: z.string().describe('The text to add to the end of the document'),
+  section: sectionHeading.describe(
+    'The heading of the section to add the text after; leave it out to add to the end of the document',
+  ),
+  text: z.string().describe('The text to add'),
 });
 type AppendArgs = z.infer<typeof AppendArgsSchema>;
 
 const ReplaceArgsSchema = z.object({
   document: documentNumber,
+  section: sectionHeading.describe(
+    'The heading of the section to replace; give either section or old',
+  ),
   old: z
     .string()
     .min(1)
+    .optional()
     .describe(
-      'A fragment copied exactly from the document; it must occur exactly once',
+      'For a small change: a fragment copied exactly from the document; it must occur exactly once',
     ),
-  new: z.string().describe('The text that replaces the fragment; may be empty'),
+  new: z
+    .string()
+    .describe('The new text of the section or the fragment; empty removes it'),
 });
 type ReplaceArgs = z.infer<typeof ReplaceArgsSchema>;
 
@@ -87,9 +98,12 @@ type ReadArgs = z.infer<typeof ReadArgsSchema>;
 const NoArgsSchema = z.object({});
 type NoArgs = z.infer<typeof NoArgsSchema>;
 
+const PART_RULE = `A part is at most ${PART_MAX_CHARS} characters and ends where a section or a paragraph ends.`;
+
 const CREATE_DESCRIPTION = [
-  'Create a document in your notepad, which the user sees in the conversation and the agents working with you share.',
-  'One answer cannot hold a long text: write a large document in parts, notepad_create with the first part, then notepad_append.',
+  'Create a new document in your notepad, which the user sees in the conversation and the agents working with you share.',
+  'Only for a new document: change an existing one with notepad_replace or notepad_append.',
+  `One answer cannot hold a long text: write a large document in parts, notepad_create with the first part, then notepad_append. ${PART_RULE}`,
   'The full result for the user is a document with report true.',
   'The answer gives the number and the size of the document, never its text.',
   REPORT_BLOCK_RULE,
@@ -99,11 +113,13 @@ const CREATE_DESCRIPTION = [
 const PROPOSAL_RULE =
   'Once the user has edited a document, a change goes into its proposal, which waits for their decision.';
 
-const APPEND_DESCRIPTION = `Add text to the end of a document of your notepad by its number. The answer gives the new size, never the text. ${PROPOSAL_RULE} ${REPORT_BLOCK_RULE}`;
+const APPEND_DESCRIPTION = `Add text to a document of your notepad by its number: to its end, or right after a section with its subsections when section names its heading. ${PART_RULE} The answer gives the new size, never the text. ${PROPOSAL_RULE} ${REPORT_BLOCK_RULE}`;
 
 const REPLACE_DESCRIPTION =
-  'Replace a fragment of a document of your notepad by its number: old is copied exactly from the document and occurs ' +
-  `exactly once, new replaces it. The answer gives the new size, never the text. ${PROPOSAL_RULE}`;
+  'Change a document of your notepad by its number. To change a section, name its heading in section and send only the ' +
+  'new text in new, never the old text; the section is replaced with its subsections and keeps its heading unless new ' +
+  'starts with one. For a small change give old instead: a fragment copied exactly from the document that occurs exactly ' +
+  `once. An empty new removes the section or the fragment. The answer gives the new size, never the text. ${PROPOSAL_RULE}`;
 
 const READ_DESCRIPTION =
   'Read a page of a document by its number: lines from offset (1 = first), at most limit lines and one page of a ' +
@@ -135,7 +151,7 @@ function readsPast(caller: ToolCaller): boolean {
   return !caller.root && caller.run.subagent === null;
 }
 
-/** The log fields of a call's arguments, as the model wrote them: the number, the title and lengths, never texts. */
+/** The log fields of a call's arguments, as the model wrote them: the number, the title, whether a section is named and lengths, never texts. */
 function loggedNotepadArgs(
   args: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -143,6 +159,7 @@ function loggedNotepadArgs(
     typeof value === 'string' ? value.length : null;
   return {
     document: typeof args.document === 'number' ? args.document : null,
+    bySection: typeof args.section === 'string',
     title: typeof args.title === 'string' ? args.title : null,
     textLength: lengthOf(args.text),
     oldLength: lengthOf(args.old),
@@ -150,12 +167,27 @@ function loggedNotepadArgs(
   };
 }
 
+/** The change a `notepad_replace` call asks for; null — it names both a section and a fragment, or neither. */
+function replacementOf({
+  section,
+  old,
+  new: text,
+}: ReplaceArgs): DocumentEdit | null {
+  if (section !== undefined && old === undefined)
+    return { kind: 'replace_section', section, new: text };
+  if (old !== undefined && section === undefined)
+    return { kind: 'replace', old, new: text };
+  return null;
+}
+
 function refused(text: string): ToolRunResult {
   return { kind: 'refused', reason: 'invalid_arguments', text };
 }
 
 function notFound(document: number): ToolRunResult {
-  return refused(`There is no document ${document}.`);
+  return refused(
+    `There is no document ${document}; call notepad_list to see the documents and their numbers.`,
+  );
 }
 
 /** The size line of a text in a write's answer. */
@@ -280,20 +312,30 @@ export function createNotepadTools(deps: {
     description: APPEND_DESCRIPTION,
     argsSchema: AppendArgsSchema,
     run: (args, scope, caller) =>
-      edit(args.document, { kind: 'append', text: args.text }, scope, caller),
+      edit(
+        args.document,
+        args.section === undefined
+          ? { kind: 'append', text: args.text }
+          : {
+              kind: 'insert_after_section',
+              section: args.section,
+              text: args.text,
+            },
+        scope,
+        caller,
+      ),
   });
 
   const replace = notepadTool({
     name: NOTEPAD_REPLACE_TOOL,
     description: REPLACE_DESCRIPTION,
     argsSchema: ReplaceArgsSchema,
-    run: (args, scope, caller) =>
-      edit(
-        args.document,
-        { kind: 'replace', old: args.old, new: args.new },
-        scope,
-        caller,
-      ),
+    async run(args, scope, caller) {
+      const change = replacementOf(args);
+      return change === null
+        ? refused('Give exactly one of section and old.')
+        : edit(args.document, change, scope, caller);
+    },
   });
 
   const read = notepadTool({

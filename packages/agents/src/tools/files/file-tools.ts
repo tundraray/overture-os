@@ -37,8 +37,8 @@ const READ_DESCRIPTION =
   'were given; for a summary or an analysis read every page, or say which lines you read.';
 
 const SAVE_DESCRIPTION =
-  'Saves a text as a file of this conversation that the user can download, such as a table as CSV or a report ' +
-  'as Markdown. Each call saves a new file, even under a name already used. The answer names the id of the file.';
+  'Saves a text as a file of this conversation that the user can download, such as a table as CSV. Use it only when a ' +
+  'file is asked for. Each call saves a new file, even under a name already used. The answer names the id of the file.';
 
 const toolError = (text: string): ToolRunResult => ({
   kind: 'done',

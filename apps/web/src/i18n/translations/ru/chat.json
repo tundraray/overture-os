@@ -354,13 +354,15 @@
       "text": "Текст файла «{name}»",
       "enlarge": "Увеличить",
       "enlargeLabel": "Увеличить «{name}»",
-      "imageFailed": "Картинка не загрузилась"
+      "imageFailed": "Картинка не загрузилась",
+      "imageDeleted": "Картинка удалена"
     },
     "card": {
       "download": "Скачать",
       "downloadLabel": "Скачать «{name}»",
       "line": "{size} · {extension}",
-      "lineNoExtension": "{size} · файл"
+      "lineNoExtension": "{size} · файл",
+      "deleted": "Файл удалён"
     },
     "list": {
       "name": "Файлы беседы",

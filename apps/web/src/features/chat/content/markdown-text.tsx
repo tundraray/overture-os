@@ -29,16 +29,40 @@ import { useTranslations } from 'next-intl';
 
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
-import { linkPolicy } from '@/features/chat/content/markdown-policy';
+import { linkPolicy, linkProps } from '@/features/chat/content/markdown-policy';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { ACTION_BUTTON_CLASS } from '@/features/chat/thread/message-action';
 import { HighlightedCode } from './code-highlight';
+import {
+  BLOCKQUOTE_CLASS,
+  BULLET_LIST_CLASS,
+  CODE_BLOCK_CLASS,
+  HEADING_CLASSES,
+  INLINE_CODE_CLASS,
+  LINK_CLASS,
+  LIST_ITEM_CLASS,
+  ORDERED_LIST_CLASS,
+  PARAGRAPH_CLASS,
+  RULE_CLASS,
+  STRONG_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_CLASS,
+  TABLE_HEADER_CLASS,
+  TABLE_ROW_CLASS,
+  TABLE_WRAPPER_CLASS,
+  UNSAFE_LINK_CLASS,
+} from './markdown-classes';
 import { SourceMark } from './source-link';
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
   componentsByLanguage?: MarkdownTextPrimitiveProps['componentsByLanguage'];
+  /**
+   * Every new text is drawn at once: neither the smooth reveal nor the deferred drawing of an answer, which both hold
+   * back a text that a provider gives again and again.
+   */
+  atOnce?: boolean;
 };
 
 const shallowEqual = (
@@ -184,6 +208,7 @@ export function useMarkdownWriting(): boolean {
 const MarkdownTextImpl: FC<MarkdownTextProps> = ({
   components,
   componentsByLanguage,
+  atOnce = false,
 }) => {
   const stableComponents = useShallowStable(components);
   const stableComponentsByLanguage = useShallowStable(componentsByLanguage);
@@ -211,9 +236,10 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
       containerComponent={StatusContainer}
       components={markdownComponents}
       componentsByLanguage={stableComponentsByLanguage}
-      // The library's smooth reveal (on by default) evens out text still arriving: the first text shows at once, a
-      // finished answer opens whole, and reduced motion turns it off.
-      defer
+      // The smooth reveal evens out text still arriving: the first text shows at once, a finished answer opens whole,
+      // and reduced motion turns it off.
+      smooth={!atOnce}
+      defer={!atOnce}
     />
   );
 };
@@ -225,10 +251,18 @@ export const MarkdownText = memo(MarkdownTextImpl);
  * it. With the `pre` under it, it draws one recessed box with a 1 px border and radius lg (foundations, code, formulas
  * and diagrams in an answer).
  */
-const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
+export function CodeBlockHeader({
+  language,
+  readCode,
+}: {
+  language: string | undefined;
+  /** The code at the press: the block editor's code changes under the header. */
+  readCode: () => string | undefined;
+}) {
   const t = useTranslations('chat');
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const onCopy = () => {
+    const code = readCode();
     if (!code || isCopied) return;
     void copyToClipboard(code);
   };
@@ -252,7 +286,11 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
       </TooltipIconButton>
     </div>
   );
-};
+}
+
+const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => (
+  <CodeBlockHeader language={language} readCode={() => code} />
+);
 
 /** The body of a code block: the code coloured by Shiki inside the reply's `pre`. */
 const CodeBody: FC<SyntaxHighlighterProps> = ({
@@ -285,10 +323,6 @@ export function PlainCodeBlock(props: SyntaxHighlighterProps) {
   );
 }
 
-/** A link in answer text: always underlined in the accent colour; hover thickens the underline and keeps the colour, so contrast holds. */
-const MARKDOWN_LINK_CLASS =
-  'aui-md-a text-primary underline decoration-1 underline-offset-2 hover:decoration-2';
-
 const NewTabHint: FC = () => {
   const t = useTranslations('chat');
   return <span className="sr-only"> {t('newTab')}</span>;
@@ -311,12 +345,7 @@ const MarkdownImageFallback: FC<MarkdownImageFallbackProps> = ({
   const policy = linkPolicy(typeof src === 'string' ? src : undefined);
   if (policy.kind === 'new-tab') {
     return (
-      <a
-        href={policy.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={MARKDOWN_LINK_CLASS}
-      >
+      <a {...linkProps(policy)} className={LINK_CLASS}>
         {alt ? t('link', { alt }) : t('linkNoAlt')}
         <NewTabHint />
       </a>
@@ -329,149 +358,78 @@ const MarkdownImageFallback: FC<MarkdownImageFallbackProps> = ({
   );
 };
 
-/** Headings 4–6: Reading in 600, 16 px above, 4 px below (foundations, answer text). */
-const HEADING_MINOR =
-  'mt-4 mb-1 scroll-m-20 font-semibold first:mt-0 last:mb-0';
-
-/** A list: items without a gap, the marker in a 26 px indent that a nested list repeats; 16 px around a top list. */
-const LIST = 'my-4 ps-[26px] first:mt-0 last:mb-0 [li>&]:my-0';
-
 const defaultComponents = memoizeMarkdownComponents({
   h1: ({ className, ...props }) => (
-    <h1
-      className={cn(
-        'aui-md-h1 mt-6 mb-2 scroll-m-20 text-display first:mt-0 last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <h1 className={cn(HEADING_CLASSES[0], className)} {...props} />
   ),
   h2: ({ className, ...props }) => (
-    <h2
-      className={cn(
-        'aui-md-h2 mt-4 mb-1 scroll-m-20 text-title first:mt-0 last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <h2 className={cn(HEADING_CLASSES[1], className)} {...props} />
   ),
   h3: ({ className, ...props }) => (
-    <h3
-      className={cn(
-        'aui-md-h3 mt-4 mb-1 scroll-m-20 text-heading first:mt-0 last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <h3 className={cn(HEADING_CLASSES[2], className)} {...props} />
   ),
   h4: ({ className, ...props }) => (
-    <h4 className={cn(HEADING_MINOR, 'aui-md-h4', className)} {...props} />
+    <h4 className={cn(HEADING_CLASSES[3], className)} {...props} />
   ),
   h5: ({ className, ...props }) => (
-    <h5 className={cn(HEADING_MINOR, 'aui-md-h5', className)} {...props} />
+    <h5 className={cn(HEADING_CLASSES[4], className)} {...props} />
   ),
   h6: ({ className, ...props }) => (
-    <h6 className={cn(HEADING_MINOR, 'aui-md-h6', className)} {...props} />
+    <h6 className={cn(HEADING_CLASSES[5], className)} {...props} />
   ),
   p: ({ className, ...props }) => (
-    <p
-      className={cn('aui-md-p my-4 first:mt-0 last:mb-0', className)}
-      {...props}
-    />
+    <p className={cn(PARAGRAPH_CLASS, className)} {...props} />
   ),
   a: ({ className, href, children, ...props }) => {
     const policy = linkPolicy(href);
     if (policy.kind === 'unsafe') {
       return (
-        <span
-          className={cn(
-            'aui-md-a-unsafe underline decoration-dotted',
-            className,
-          )}
-        >
-          {children}
-        </span>
+        <span className={cn(UNSAFE_LINK_CLASS, className)}>{children}</span>
       );
     }
-    const newTab = policy.kind === 'new-tab';
     return (
       <a
         {...props}
-        href={policy.href}
-        target={newTab ? '_blank' : undefined}
-        rel={newTab ? 'noopener noreferrer' : undefined}
-        className={cn(MARKDOWN_LINK_CLASS, className)}
+        {...linkProps(policy)}
+        className={cn(LINK_CLASS, className)}
       >
         {children}
-        {newTab && <NewTabHint />}
+        {policy.kind === 'new-tab' && <NewTabHint />}
       </a>
     );
   },
   img: ({ src, alt }) => <MarkdownImageFallback src={src} alt={alt} />,
   blockquote: ({ className, ...props }) => (
-    <blockquote
-      className={cn(
-        'aui-md-blockquote text-muted-foreground border-border my-4 border-s-2 ps-4 first:mt-0 last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <blockquote className={cn(BLOCKQUOTE_CLASS, className)} {...props} />
   ),
   ul: ({ className, ...props }) => (
-    <ul className={cn(LIST, 'aui-md-ul list-disc', className)} {...props} />
+    <ul className={cn(BULLET_LIST_CLASS, className)} {...props} />
   ),
   ol: ({ className, ...props }) => (
-    <ol className={cn(LIST, 'aui-md-ol list-decimal', className)} {...props} />
+    <ol className={cn(ORDERED_LIST_CLASS, className)} {...props} />
   ),
   hr: ({ className, ...props }) => (
-    <hr
-      className={cn(
-        'aui-md-hr border-border my-7 first:mt-0 last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <hr className={cn(RULE_CLASS, className)} {...props} />
   ),
   table: ({ className, ...props }) => (
-    <div className="aui-md-table-wrapper my-4 max-w-full overflow-x-auto first:mt-0 last:mb-0">
-      <table className={cn('aui-md-table', className)} {...props} />
+    <div className={TABLE_WRAPPER_CLASS}>
+      <table className={cn(TABLE_CLASS, className)} {...props} />
     </div>
   ),
   th: ({ className, ...props }) => (
-    <th
-      className={cn(
-        'aui-md-th text-ui border-border border-b py-2 pr-6 pl-0 text-start font-semibold [[align=center]]:text-center [[align=right]]:text-right',
-        className,
-      )}
-      {...props}
-    />
+    <th className={cn(TABLE_HEADER_CLASS, className)} {...props} />
   ),
   td: ({ className, ...props }) => (
-    <td
-      className={cn(
-        'aui-md-td text-body py-2.5 pr-6 pl-0 text-start [[align=center]]:text-center [[align=right]]:text-right [[align=right]]:tabular-nums',
-        className,
-      )}
-      {...props}
-    />
+    <td className={cn(TABLE_CELL_CLASS, className)} {...props} />
   ),
   tr: ({ className, ...props }) => (
-    <tr
-      className={cn(
-        'aui-md-tr border-border-hairline [tbody>&]:border-b [tbody>&:last-child]:border-b-0',
-        className,
-      )}
-      {...props}
-    />
+    <tr className={cn(TABLE_ROW_CLASS, className)} {...props} />
   ),
   li: ({ className, ...props }) => (
-    <li className={cn('aui-md-li', className)} {...props} />
+    <li className={cn(LIST_ITEM_CLASS, className)} {...props} />
   ),
   strong: ({ className, ...props }) => (
-    <strong
-      className={cn('aui-md-strong font-semibold', className)}
-      {...props}
-    />
+    <strong className={cn(STRONG_CLASS, className)} {...props} />
   ),
   sup: ({ className, ...props }) => (
     <sup
@@ -483,23 +441,13 @@ const defaultComponents = memoizeMarkdownComponents({
     />
   ),
   pre: ({ className, ...props }) => (
-    <pre
-      className={cn(
-        'aui-md-pre bg-surface-recessed mb-4 overflow-x-auto rounded-b-lg border border-t-0 px-4 py-3 font-mono text-code last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <pre className={cn(CODE_BLOCK_CLASS, className)} {...props} />
   ),
   code: function Code({ className, ...props }) {
     const isCodeBlock = useIsMarkdownCodeBlock();
     return (
       <code
-        className={cn(
-          !isCodeBlock &&
-            'aui-md-inline-code bg-surface-recessed rounded-sm px-1 py-px font-mono text-code',
-          className,
-        )}
+        className={cn(!isCodeBlock && INLINE_CODE_CLASS, className)}
         {...props}
       />
     );

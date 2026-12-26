@@ -16,6 +16,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -302,6 +303,9 @@ function DeleteSelectedDialog({
           <AlertDialogTitle>
             {t('thread.selection.deleteTitle', { count })}
           </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('deleteDialog.itemsStay', { count })}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel ref={cancelRef}>

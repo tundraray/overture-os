@@ -11,12 +11,14 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle, User, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type {
-  RecordAudience,
-  RecordDetail,
-  RecordKind,
-  RecordSummary,
-  RoleList,
+import {
+  ItemLevelSchema,
+  type ItemLevel,
+  type RecordAudience,
+  type RecordDetail,
+  type RecordKind,
+  type RecordSummary,
+  type RoleList,
 } from '@overture-os/contracts';
 import { CAPTION, FormError, FormNote } from '@/components/admin-form';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -30,12 +32,19 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   USER_SEARCH_DELAY_MS,
   useDebouncedValue,
 } from '@/hooks/use-debounced-value';
-import { useResource } from '@/hooks/use-resource';
+import { useResource, type Resource } from '@/hooks/use-resource';
 import { audienceApi } from './audience-api';
 import { builtinName, builtinRoleName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
@@ -57,6 +66,10 @@ export type ShareRecord = Pick<
  * as it was read.
  */
 type ShareVariant = 'user' | 'admin';
+
+/** Below 768 px the window takes the whole screen in place of the bottom sheet. */
+export const SHARE_DIALOG =
+  'max-md:h-dvh max-md:max-h-dvh! max-md:content-start max-md:rounded-none! max-md:border-0';
 
 type ShareDialogProps = {
   record: ShareRecord;
@@ -88,17 +101,17 @@ function ShareDialog({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="wide">
+      <DialogContent size="wide" className={SHARE_DIALOG}>
         <DialogHeader>
           <DialogTitle>
             {t('share.title', { name: builtinName(record, locale) })}
           </DialogTitle>
         </DialogHeader>
-        {variant === 'admin' ? (
-          <AdminAudience record={record} onDone={done} />
-        ) : (
-          <UserAudience record={record} onDone={done} />
-        )}
+        <RecordAudienceForm
+          record={record}
+          admin={variant === 'admin'}
+          onDone={done}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -196,10 +209,16 @@ export function ShareRecordDialog({
 }
 
 /** "All users" stands among the holders as a row of its own: it is `everyone: true`, never a role id. */
-type HolderKind = 'everyone' | 'role' | 'user';
+export type HolderKind = 'everyone' | 'role' | 'user';
 
-/** A holder of the record; `email` only for a user from the search. */
-type Holder = { kind: HolderKind; id: string; name: string; email?: string };
+/** A holder; `email` only for a user from the search, `level` only where the holders have levels. */
+export type Holder = {
+  kind: HolderKind;
+  id: string;
+  name: string;
+  email?: string;
+  level?: ItemLevel;
+};
 
 const EVERYONE_ID = 'everyone';
 
@@ -210,28 +229,54 @@ const byName =
   (a: { name: string }, b: { name: string }): number =>
     a.name.localeCompare(b.name, locale);
 
-/** The holders as saved, in the order of share-dialog.md: "all" and roles, then users, each by name. */
-function holdersOf(
+type SavedHolder = { id: string; name: string; level?: ItemLevel };
+
+/** The holders in the order they are shown: "all" and roles, then users, each by name. */
+export function orderedHolders(
   t: LibraryTranslator,
-  audience: RecordAudience,
   locale: Locale,
+  saved: {
+    /** `null` — not open to everyone. */
+    everyone: { level?: ItemLevel } | null;
+    roles: readonly SavedHolder[];
+    users: readonly SavedHolder[];
+  },
 ): Holder[] {
   const everyone: Holder[] =
-    audience.everyone === true
-      ? [{ kind: 'everyone', id: EVERYONE_ID, name: t('share.everyone') }]
-      : [];
-  const roles = audience.roles
-    .map((role): Holder => ({
+    saved.everyone === null
+      ? []
+      : [
+          {
+            kind: 'everyone',
+            id: EVERYONE_ID,
+            name: t('share.everyone'),
+            level: saved.everyone.level,
+          },
+        ];
+  const roles = saved.roles
+    .map(({ id, name, level }): Holder => ({
       kind: 'role',
-      id: role.id,
-      name: builtinRoleName(role.name, locale),
+      id,
+      name: builtinRoleName(name, locale),
+      level,
     }))
     .sort(byName(locale));
-  const users = (audience.users ?? [])
-    .map((user): Holder => ({ kind: 'user', id: user.id, name: user.name }))
+  const users = saved.users
+    .map(({ id, name, level }): Holder => ({ kind: 'user', id, name, level }))
     .sort(byName(locale));
   return [...everyone, ...roles, ...users];
 }
+
+const recordHolders = (
+  t: LibraryTranslator,
+  audience: RecordAudience,
+  locale: Locale,
+): Holder[] =>
+  orderedHolders(t, locale, {
+    everyone: audience.everyone === true ? {} : null,
+    roles: audience.roles,
+    users: audience.users ?? [],
+  });
 
 /** Holders shown by name before "and {N} more" (MC-21). */
 const HOLDERS_NAMED = 3;
@@ -245,7 +290,15 @@ export function audienceText(
   audience: RecordAudience,
   locale: Locale,
 ): string | null {
-  const names = holdersOf(t, audience, locale).map((holder) => holder.name);
+  return holdersText(t, recordHolders(t, audience, locale));
+}
+
+/** Up to three holders by name, then "and {N} more"; `null` — no holders. */
+export function holdersText(
+  t: LibraryTranslator,
+  holders: readonly Holder[],
+): string | null {
+  const names = holders.map((holder) => holder.name);
   if (names.length === 0) return null;
   return t('share.holders', {
     names: names.slice(0, HOLDERS_NAMED).join(', '),
@@ -253,113 +306,198 @@ export function audienceText(
   });
 }
 
-type AudienceProps = {
-  record: ShareRecord;
-  onDone: (saved: RecordDetail) => void;
-};
-
 /** An own record's texts are MC-28's; a plugin's MC-27's. */
 const ownRecord = (record: ShareRecord): boolean => record.kind !== 'plugin';
 
-/** The save of both variants: one `recordAction` `audience`, then the toast, `libraryIndex` and `onDone`. */
-function useAudienceSave({ record, onDone }: AudienceProps) {
+/** Who can see a record: one `recordAction` `audience`, then the toast, `libraryIndex` and `onDone`. */
+function RecordAudienceForm({
+  record,
+  admin,
+  onDone,
+}: {
+  record: ShareRecord;
+  admin: boolean;
+  onDone: (saved: RecordDetail) => void;
+}) {
   const { libraryIndex } = useShellServices();
   const t = useTranslations('library');
   const tErrors = useTranslations('errors');
   const locale = useLocale();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<ReactNode>(null);
+  const own = ownRecord(record);
+  const saved = useMemo(
+    () => recordHolders(t, record.audience, locale),
+    [t, record.audience, locale],
+  );
 
   async function save(chosen: readonly Holder[]): Promise<void> {
     const idsOf = (kind: HolderKind): string[] =>
       chosen
         .filter((holder) => holder.kind === kind)
         .map((holder) => holder.id);
-    setSaving(true);
-    setError(null);
-    try {
-      // The audience body carries no version.
-      const saved: RecordDetail = await recordAction(
-        {
-          recordId: record.id,
-          kind: record.kind,
-          action: 'audience',
-          version: null,
-        },
-        () =>
-          libraryApi.saveAudience(record.id, {
-            everyone: chosen.some((holder) => holder.kind === 'everyone'),
-            roleIds: idsOf('role'),
-            userIds: idsOf('user'),
-          }),
-      );
-      const holders = audienceText(t, saved.audience, locale);
-      const nobody = ownRecord(record)
-        ? t('share.nowOnlyYou')
-        : t('share.empty');
-      toast.success(holders === null ? nobody : t('share.nowSee', { holders }));
-      void libraryIndex.refresh();
-      onDone(saved);
-    } catch (cause) {
-      // `recordAction` has logged the refusal; the choice stays as it was.
-      setError(
+    // The audience body carries no version.
+    const answer: RecordDetail = await recordAction(
+      {
+        recordId: record.id,
+        kind: record.kind,
+        action: 'audience',
+        version: null,
+      },
+      () =>
+        libraryApi.saveAudience(record.id, {
+          everyone: chosen.some((holder) => holder.kind === 'everyone'),
+          roleIds: idsOf('role'),
+          userIds: idsOf('user'),
+        }),
+    );
+    const holders = audienceText(t, answer.audience, locale);
+    const nobody = t(own ? 'share.nowOnlyYou' : 'share.empty');
+    toast.success(holders === null ? nobody : t('share.nowSee', { holders }));
+    void libraryIndex.refresh();
+    onDone(answer);
+  }
+
+  return (
+    <AudienceForm
+      admin={admin}
+      saved={saved}
+      emptyText={t(own ? 'share.emptyOwn' : 'share.empty')}
+      note={<Consequence kind={record.kind} />}
+      onSave={save}
+      // `recordAction` has logged the refusal.
+      refusalText={(cause) =>
         describeLibraryError(tErrors, cause, {
           where: 'share',
           kind: record.kind,
-        }).text,
-      );
-      setSaving(false);
-    }
-  }
-
-  return { saving, error, save };
+        }).text
+      }
+    />
+  );
 }
 
 const sameHolders = (a: readonly Holder[], b: readonly Holder[]): boolean => {
-  const keys = new Set(a.map(holderKey));
+  const levels = new Map(a.map((holder) => [holderKey(holder), holder.level]));
   return (
-    a.length === b.length && b.every((holder) => keys.has(holderKey(holder)))
+    a.length === b.length &&
+    b.every(
+      (holder) =>
+        levels.has(holderKey(holder)) &&
+        levels.get(holderKey(holder)) === holder.level,
+    )
   );
 };
 
-/** The administrator's variant: roles, "All users" and users, each row with «✕». */
-function AdminAudience({ record, onDone }: AudienceProps) {
-  const t = useTranslations('library');
-  const locale = useLocale();
-  const roles = useResource(audienceApi.roles, record.id, 'library');
-  const saved = useMemo(
-    () => holdersOf(t, record.audience, locale),
-    [t, record.audience, locale],
-  );
-  const [chosen, setChosen] = useState<Holder[]>(saved);
-  const { saving, error, save } = useAudienceSave({ record, onDone });
-  const changed = !sameHolders(chosen, saved);
+type AudienceFormProps = {
+  saved: readonly Holder[];
+  /** Each holder has a level, chosen in its row; a new one starts with the lowest. */
+  withLevels?: boolean;
+  emptyText: string;
+  /** What the holders get, under them. */
+  note: ReactNode;
+  /** Sends the chosen holders; a refusal rejects and stays in the form with the choice as it was. */
+  onSave: (chosen: readonly Holder[]) => Promise<void>;
+  refusalText: (cause: unknown) => ReactNode;
+};
 
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
+/**
+ * Who can see something. An administrator finds roles, with "All users" among them, and users; anyone else only users:
+ * the roles the administrator chose stand as rows "chosen by an administrator" and go back as they were read.
+ */
+export function AudienceForm({
+  admin,
+  ...props
+}: AudienceFormProps & { admin: boolean }) {
+  return admin ? (
+    <AdminHoldersForm {...props} />
+  ) : (
+    <HoldersForm {...props} roles={null} />
+  );
+}
+
+function AdminHoldersForm(props: AudienceFormProps) {
+  const roles = useResource(audienceApi.roles, 'roles', 'library');
+  return <HoldersForm {...props} roles={roles} />;
+}
+
+function HoldersForm({
+  roles,
+  saved,
+  withLevels = false,
+  emptyText,
+  note,
+  onSave,
+  refusalText,
+}: AudienceFormProps & {
+  /** The roles an administrator chooses from; `null` — not an administrator. */
+  roles: Resource<RoleList> | null;
+}) {
+  const t = useTranslations('library');
+  const [chosen, setChosen] = useState<readonly Holder[]>(saved);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ReactNode>(null);
+  const changed = !sameHolders(chosen, saved);
+  const ready = roles === null || roles.data !== undefined;
+  const locked = (holder: Holder): boolean =>
+    roles === null && holder.kind !== 'user';
+
+  const change = (next: readonly Holder[]): void =>
+    setChosen(
+      withLevels
+        ? next.map((holder) => ({ ...holder, level: holder.level ?? 'view' }))
+        : next,
+    );
+  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     if (saving || !changed) return;
-    void save(chosen);
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(chosen);
+    } catch (cause) {
+      setError(refusalText(cause));
+      setSaving(false);
+    }
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+    <form
+      noValidate
+      onSubmit={(event) => void submit(event)}
+      className="flex flex-col gap-4"
+    >
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-2">
         <legend className="text-foreground mb-2 text-ui font-medium">
           {t('share.who')}
         </legend>
-        {roles.status === 'loading' && <RowSkeletons />}
-        {roles.status === 'error' && <LoadFailed onRetry={roles.reload} />}
-        {roles.data !== undefined && (
+        {roles?.status === 'loading' && <RowSkeletons />}
+        {roles?.status === 'error' && (
+          <LoadFailed text={t('share.rolesFailed')} onRetry={roles.reload} />
+        )}
+        {ready && (
           <>
             <HolderSearch
-              roles={roles.data}
+              roles={roles?.data ?? null}
               chosen={chosen}
-              onChange={setChosen}
+              onChange={(next) =>
+                // The administrator's rows stay whatever the combobox hands back.
+                change([
+                  ...chosen.filter(locked),
+                  ...next.filter((holder) => !locked(holder)),
+                ])
+              }
             />
             <HolderRows
-              own={ownRecord(record)}
+              emptyText={emptyText}
               chosen={chosen}
-              locked={() => false}
+              locked={locked}
+              onLevel={(holder, level) =>
+                setChosen((current) =>
+                  current.map((item) =>
+                    holderKey(item) === holderKey(holder)
+                      ? { ...item, level }
+                      : item,
+                  ),
+                )
+              }
               onRemove={(holder) =>
                 setChosen((current) =>
                   current.filter(
@@ -370,71 +508,10 @@ function AdminAudience({ record, onDone }: AudienceProps) {
             />
           </>
         )}
-        <Consequence kind={record.kind} />
+        {note}
       </fieldset>
       {error !== null && <FormError>{error}</FormError>}
-      <ShareActions
-        saving={saving}
-        disabled={!changed || roles.status !== 'ready'}
-      />
-    </form>
-  );
-}
-
-/**
- * The lead's and the owner's variant without the administrator's right (plugins KD-6, deep-agents KD-9): the search
- * finds only users; "all" and the roles the administrator chose stand as rows "chosen by an administrator"
- * without «✕», and the body sends them as they were read.
- */
-function UserAudience({ record, onDone }: AudienceProps) {
-  const t = useTranslations('library');
-  const locale = useLocale();
-  const saved = useMemo(
-    () => holdersOf(t, record.audience, locale),
-    [t, record.audience, locale],
-  );
-  const [chosen, setChosen] = useState<Holder[]>(saved);
-  const { saving, error, save } = useAudienceSave({ record, onDone });
-  const changed = !sameHolders(chosen, saved);
-  const locked = (holder: Holder): boolean => holder.kind !== 'user';
-
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    if (saving || !changed) return;
-    void save(chosen);
-  };
-
-  return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <fieldset disabled={saving} className="flex min-w-0 flex-col gap-2">
-        <legend className="text-foreground mb-2 text-ui font-medium">
-          {t('share.who')}
-        </legend>
-        <HolderSearch
-          roles={null}
-          chosen={chosen}
-          onChange={(next) =>
-            // The administrator's rows stay whatever the combobox hands back.
-            setChosen([
-              ...chosen.filter(locked),
-              ...next.filter((holder) => !locked(holder)),
-            ])
-          }
-        />
-        <HolderRows
-          own={ownRecord(record)}
-          chosen={chosen}
-          locked={locked}
-          onRemove={(holder) =>
-            setChosen((current) =>
-              current.filter((item) => holderKey(item) !== holderKey(holder)),
-            )
-          }
-        />
-        <Consequence kind={record.kind} />
-      </fieldset>
-      {error !== null && <FormError>{error}</FormError>}
-      <ShareActions saving={saving} disabled={!changed} />
+      <ShareActions saving={saving} disabled={!changed || !ready} />
     </form>
   );
 }
@@ -449,7 +526,7 @@ function HolderSearch({
   onChange,
 }: {
   roles: RoleList | null;
-  chosen: Holder[];
+  chosen: readonly Holder[];
   onChange: (chosen: Holder[]) => void;
 }) {
   const t = useTranslations('library');
@@ -492,7 +569,7 @@ function HolderSearch({
       items={candidates}
       // The list is already narrowed: roles here, users by the server.
       filter={null}
-      value={chosen}
+      value={[...chosen]}
       onValueChange={onChange}
       isItemEqualToValue={(item: Holder, value: Holder) =>
         holderKey(item) === holderKey(value)
@@ -546,29 +623,23 @@ function HolderIcon({ kind }: { kind: HolderKind }) {
   return <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />;
 }
 
-/**
- * Part 4 of share-dialog.md: a row per holder, scrolling inside the dialog; a `locked` row — the administrator's
- * choice in the user's variant — says so and has no «✕». Empty — a plugin: only the viewer and the
- * administrators see it; an own record: only the viewer.
- */
+/** A row per holder, scrolling inside the dialog; a `locked` row says who chose it and changes nothing. */
 function HolderRows({
-  own,
+  emptyText,
   chosen,
   locked,
+  onLevel,
   onRemove,
 }: {
-  own: boolean;
-  chosen: Holder[];
+  emptyText: string;
+  chosen: readonly Holder[];
   locked: (holder: Holder) => boolean;
+  onLevel: (holder: Holder, level: ItemLevel) => void;
   onRemove: (holder: Holder) => void;
 }) {
   const t = useTranslations('library');
   if (chosen.length === 0) {
-    return (
-      <p className={cn(CAPTION, 'text-muted-foreground')}>
-        {t(own ? 'share.emptyOwn' : 'share.empty')}
-      </p>
-    );
+    return <p className={cn(CAPTION, 'text-muted-foreground')}>{emptyText}</p>;
   }
   return (
     <ul
@@ -578,7 +649,7 @@ function HolderRows({
       {chosen.map((holder) => (
         <li
           key={holderKey(holder)}
-          className="border-border flex min-h-9 items-center gap-2 border-b py-1 text-ui text-foreground last:border-b-0 touch:min-h-10"
+          className="border-border flex min-h-9 flex-wrap items-center gap-x-2 border-b py-1 text-ui text-foreground last:border-b-0 touch:min-h-10"
         >
           <HolderIcon kind={holder.kind} />
           <span className="min-w-0 flex-1 truncate">{holder.name}</span>
@@ -591,7 +662,7 @@ function HolderRows({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="shrink-0"
+              className="order-1 shrink-0"
               aria-label={t('share.remove', {
                 name: holder.name,
                 holder: holder.kind,
@@ -601,9 +672,59 @@ function HolderRows({
               <X aria-hidden />
             </Button>
           )}
+          {/* On a narrow screen the level takes a line of its own under the name. */}
+          {holder.level !== undefined && (
+            <div className="shrink-0 max-md:order-2 max-md:w-full max-md:ps-6">
+              {locked(holder) ? (
+                t(`share.level.${holder.level}`)
+              ) : (
+                <LevelSelect
+                  name={holder.name}
+                  level={holder.level}
+                  onChange={(level) => onLevel(holder, level)}
+                />
+              )}
+            </div>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+function LevelSelect({
+  name,
+  level,
+  onChange,
+}: {
+  name: string;
+  level: ItemLevel;
+  onChange: (level: ItemLevel) => void;
+}) {
+  const t = useTranslations('library.share.level');
+  return (
+    <Select
+      value={level}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next);
+      }}
+    >
+      <SelectTrigger aria-label={t('name', { name })} className="h-7 touch:h-9">
+        <SelectValue>{t(level)}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align="end" className="w-72 max-w-full">
+        {ItemLevelSchema.options.map((one) => (
+          <SelectItem key={one} value={one} label={t(one)}>
+            <span className="flex min-w-0 flex-col whitespace-normal">
+              {t(one)}
+              <span className={cn(CAPTION, 'text-muted-foreground')}>
+                {t(`${one}Hint`)}
+              </span>
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -622,7 +743,7 @@ function Consequence({ kind }: { kind: RecordKind }) {
   );
 }
 
-function RowSkeletons() {
+export function RowSkeletons() {
   return (
     <div className="flex flex-col gap-2" aria-hidden>
       <Skeleton className="h-5 w-40" />
@@ -633,11 +754,17 @@ function RowSkeletons() {
 }
 
 /** The load error: the text and "Retry" in place of the holders. */
-function LoadFailed({ onRetry }: { onRetry: () => void }) {
+export function LoadFailed({
+  text,
+  onRetry,
+}: {
+  text: string;
+  onRetry: () => void;
+}) {
   const t = useTranslations('library');
   return (
     <div className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
-      {t('share.rolesFailed')}
+      {text}
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         {t('retry')}
       </Button>

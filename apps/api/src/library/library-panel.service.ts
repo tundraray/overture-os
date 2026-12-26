@@ -6,6 +6,7 @@ import type {
   UpdateRecordBody,
 } from '@overture-os/contracts';
 import { Db } from '@overture-os/db';
+import { IdentityDirectory } from '../identity/identity-directory';
 import { LibraryRecords, notFound } from './records/library-records';
 import { LibrarySave } from './records/library-save';
 import type {
@@ -26,6 +27,7 @@ export class LibraryPanelService {
     private readonly db: Db,
     private readonly records: LibraryRecords,
     private readonly saving: LibrarySave,
+    private readonly identity: IdentityDirectory,
   ) {}
 
   /** GET /api/admin/library/system: the system records and the plugins not deleted, whole audience. */
@@ -33,7 +35,7 @@ export class LibraryPanelService {
     actor: LibraryActor,
     facts: ServerFacts,
   ): Promise<RecordSummary[]> {
-    const viewer = await this.records.viewerOf(actor.id);
+    const viewer = await this.identity.viewerOf(actor.id);
     const [records, context] = await Promise.all([
       this.records.panel('list'),
       this.records.contextOf(viewer, actor, 'panel', facts),
@@ -47,7 +49,7 @@ export class LibraryPanelService {
     id: string,
     facts: ServerFacts,
   ): Promise<RecordDetail> {
-    const viewer = await this.records.viewerOf(actor.id);
+    const viewer = await this.identity.viewerOf(actor.id);
     const record = await this.records.panelOr404(id);
     if (record.ownerId !== null) throw notFound();
     return this.records.detail(record, viewer, actor, 'panel', facts);
@@ -59,7 +61,7 @@ export class LibraryPanelService {
     body: CreateRecordBody,
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
-    const author = await this.records.viewerOf(actor.id);
+    const author = await this.identity.viewerOf(actor.id);
     const result = await this.saving.save({
       scope: 'system',
       author,
@@ -86,7 +88,7 @@ export class LibraryPanelService {
     body: UpdateRecordBody,
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
-    const author = await this.records.viewerOf(actor.id);
+    const author = await this.identity.viewerOf(actor.id);
     const result = await this.saving.save({
       scope: 'system',
       author,

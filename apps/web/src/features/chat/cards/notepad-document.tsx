@@ -1,22 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useStore } from 'zustand';
-import { TextMessagePartProvider } from '@assistant-ui/react';
 import {
+  ArrowUpRight,
   CopyIcon,
   Hand,
   History,
-  LoaderCircle,
-  Pencil,
-  PencilOff,
+  MessageSquareText,
 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import type {
-  Document,
-  DocumentSummary,
-  ThreadDocumentsView,
-} from '@overture-os/contracts';
+import type { ThreadDocumentsView } from '@overture-os/contracts';
 import {
   usePanelControls,
   type OpenCard,
@@ -25,31 +17,46 @@ import {
   ArtifactCard,
   type ArtifactCardLine,
 } from '@/components/assistant-ui/elements/artifact-card';
+import { ArrivingArea } from '@/components/arriving-area';
 import { useReloadOnChange } from '@/components/session-task-list';
-import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { ShellLink } from '@/components/shell-link';
+import { TabState } from '@/components/tab-state';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  isBeingWritten,
+  writingDirectly,
+} from '@/features/chat/cards/document-access';
+import { ROW_BUTTON } from '@/features/chat/cards/document-editor';
+import { useVersionAuthor } from '@/features/chat/cards/document-versions';
+import {
+  DocumentError,
+  useCopyText,
+  useDocumentView,
+  Writing,
+} from '@/features/chat/cards/document-view';
+import { ArrivingMarkdown } from '@/features/chat/content/document-markdown';
+import {
+  useFeedSelector,
+  useFeedStoreSelector,
+} from '@/features/chat/feed/feed-context';
+import {
+  arrivingTextOf,
   feedThreadIdOf,
   type DocumentPartData,
+  type NewDocumentData,
 } from '@/features/chat/feed/to-feed';
-import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
-import { MarkdownText } from '@/features/chat/content/markdown-text';
-import { DocumentEditor } from '@/features/chat/cards/document-editor';
-import {
-  DocumentHistory,
-  type HistoryView,
-  type VersionMode,
-} from '@/features/chat/cards/document-versions';
-import {
-  ProposalBlock,
-  ProposalView,
-} from '@/features/chat/cards/document-proposal';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { TabState } from '@/components/tab-state';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
+import { documentPath } from '@/lib/shell-route';
+import { useConversationFeed } from '@/lib/shell/main-view-state';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { cn } from '@/lib/utils';
 
 const NO_DOCUMENTS: ThreadDocumentsView = { documents: [] };
 
@@ -70,42 +77,6 @@ export function useThreadDocuments(
   return documents;
 }
 
-/**
- * One document of the conversation; null when there is no conversation or no document to read, without a request.
- * Read again on every live change of the conversation: a finished document changes too (document-coediting KD-3).
- */
-function useThreadDocument(
-  threadId: string | null,
-  documentId: number | null,
-): Resource<Document | null> {
-  const { apiClient } = useShellServices();
-  const document = useResource<Document | null>(
-    () =>
-      threadId === null || documentId === null
-        ? Promise.resolve(null)
-        : apiClient.getThreadDocument(threadId, documentId),
-    `${threadId ?? ''}|${documentId ?? ''}`,
-    'agents',
-  );
-  // A document that failed to read — deleted included — is read again only by "Try again".
-  const changing = documentId !== null && document.status !== 'error';
-  useReloadOnChange(changing ? threadId : null, document.reload);
-  return document;
-}
-
-/** MC-13 "Couldn't load the document" with "Retry", the same in the feed and in the panel. */
-function DocumentError({ onRetry }: { onRetry: () => void }) {
-  const t = useTranslations('agents.documents');
-  return (
-    <div className="flex flex-col items-center gap-3 py-6 text-center">
-      <p className="text-foreground text-ui">{t('loadError')}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        {t('retry')}
-      </Button>
-    </div>
-  );
-}
-
 function TextSkeleton() {
   return (
     <div aria-busy className="flex flex-col gap-2">
@@ -117,46 +88,17 @@ function TextSkeleton() {
 }
 
 /**
- * A notepad document's Markdown: the answer's look, the visualization code languages
- * (file-preview KD-7: a `.md` file shows through it too).
- */
-export function DocumentMarkdown({ text }: { text: string }) {
-  return (
-    <TextMessagePartProvider text={text}>
-      <MarkdownText componentsByLanguage={visualizationLanguages} />
-    </TextMessagePartProvider>
-  );
-}
-
-/**
- * The run writes the document directly: it is writing, no proposal waits and the user did not write its current
- * version (agent-report.md, part 8); after the user's edit, what the run writes comes as a proposal.
- */
-const writingDirectly = (document: DocumentSummary): boolean =>
-  document.writing && document.proposal === null && document.writer !== null;
-
-/** "Writing" beside a document the run is still writing; not announced (agent-report.md, Accessibility). */
-function Writing() {
-  const t = useTranslations('agents.documents');
-  return (
-    <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-caption">
-      <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
-      {t('writing')}
-    </span>
-  );
-}
-
-/**
- * A notepad document in the feed (artifact-card.md; chat-aui-model KD-8, MC-8): its title and "Document · v{version} ·
- * {time}", "Writing… · {N} characters" while the run writes it, the proposal's line while one waits (document-coediting
- * DE-08); the whole card opens the document's tab. A deleted document and an inherited one — which stays in the source
- * conversation and is not read (feed-widgets KD-1) — say so and do not open.
+ * A notepad document in the feed (artifact-card.md): its title and "Document · v{version} · {time}", "Writing… · {N}
+ * characters" while the run writes it, the proposal's line while one waits; the whole card opens the document's tab.
+ * While the chat agent writes a part of the document, whichever turn the card stands in, the part's text arrives under
+ * the line. A document without a number yet, a deleted one and an inherited one — which stays in the source conversation
+ * and is not read — do not open.
  */
 export function DocumentCompact({
   data,
   onOpen,
 }: {
-  data: DocumentPartData;
+  data: DocumentPartData | NewDocumentData;
   onOpen: OpenCard;
 }) {
   const t = useTranslations('chat');
@@ -164,46 +106,56 @@ export function DocumentCompact({
   const format = useFormatter();
   const controls = usePanelControls();
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
-  const documents = useThreadDocuments(data.inherited ? null : threadId);
-  const listed = documents.data?.documents;
-  const read =
-    listed?.find((document) => document.id === data.documentId) ?? null;
-  const gone = threadId !== null && listed !== undefined && read === null;
+  /** The number of a document this conversation holds. */
+  const ownId =
+    data.documentId === null || data.inherited ? null : data.documentId;
+  const added = useFeedSelector(
+    (state) =>
+      ownId !== null && state.view?.kind === 'thread'
+        ? arrivingTextOf(state.draft, ownId)
+        : null,
+    null,
+  );
+  // The list is first read once the document has its number, so a new document is never missing from an older read.
+  const listThreadId = ownId === null ? null : threadId;
+  const listed = useThreadDocuments(listThreadId).data?.documents;
+  const read = listed?.find((document) => document.id === ownId) ?? null;
+  const gone = listThreadId !== null && listed !== undefined && read === null;
   const title = read?.title ?? data.title;
-  const line: ArtifactCardLine | null = data.inherited
-    ? { kind: 'meta', text: tAgents('report.inBranch') }
-    : gone
-      ? { kind: 'meta', text: t('compactCard.documentDeleted') }
-      : read === null
-        ? null
-        : read.proposal !== null
-          ? {
-              kind: 'meta',
-              text: t('compactCard.proposal'),
-              icon: (
-                <Hand aria-hidden className="text-approval size-3.5 shrink-0" />
-              ),
-            }
-          : writingDirectly(read)
-            ? {
-                kind: 'writing',
-                label: t('artifactCard.writing'),
-                count: t('artifactCard.chars', { count: read.chars }),
-              }
-            : {
-                kind: 'meta',
-                text: t('artifactCard.meta', {
-                  version: read.version,
-                  time: formatListTime(format, read.updatedAt),
-                }),
-              };
+  const writingLine = (chars: number): ArtifactCardLine => ({
+    kind: 'writing',
+    label: t('artifactCard.writing'),
+    count: t('artifactCard.chars', { count: chars }),
+  });
+  const lineOf = (): ArtifactCardLine | null => {
+    if (data.documentId === null) return writingLine(data.text.length);
+    if (data.inherited)
+      return { kind: 'meta', text: tAgents('report.inBranch') };
+    if (gone) return { kind: 'meta', text: t('compactCard.documentDeleted') };
+    if (read === null) return null;
+    if (added !== null) return writingLine(read.chars + added.length);
+    if (read.proposal !== null)
+      return {
+        kind: 'meta',
+        text: t('compactCard.proposal'),
+        icon: <Hand aria-hidden className="text-approval size-3.5 shrink-0" />,
+      };
+    if (writingDirectly(read)) return writingLine(read.chars);
+    return {
+      kind: 'meta',
+      text: t('artifactCard.meta', {
+        version: read.version,
+        time: formatListTime(format, read.updatedAt),
+      }),
+    };
+  };
   return (
     <ArtifactCard
       title={title}
-      line={line}
+      line={lineOf()}
       muted={gone}
       open={
-        data.inherited || gone || onOpen === null
+        ownId === null || gone || onOpen === null
           ? null
           : {
               label: t('compactCard.openLabel', { name: title }),
@@ -211,7 +163,14 @@ export function DocumentCompact({
               onOpen: (button) => onOpen(button, title),
             }
       }
-    />
+    >
+      <ArrivingArea
+        content={data.documentId === null ? data.text : added}
+        className="border-border-hairline border-t px-3 py-2.5"
+      >
+        {(text) => <ArrivingMarkdown text={text} />}
+      </ArrivingArea>
+    </ArtifactCard>
   );
 }
 
@@ -258,6 +217,7 @@ function DocumentList({
 }) {
   const t = useTranslations('agents.documents');
   const format = useFormatter();
+  const authorOf = useVersionAuthor();
   return (
     <ul
       aria-label={t('listLabel')}
@@ -280,7 +240,7 @@ function DocumentList({
               {document.description}
             </span>
             <span className="text-muted-foreground text-caption tabular-nums">
-              {`${document.writer ?? t('you')} · ${formatListTime(format, document.updatedAt)}`}
+              {`${authorOf(document)} · ${formatListTime(format, document.updatedAt)}`}
             </span>
           </button>
         </li>
@@ -289,264 +249,119 @@ function DocumentList({
   );
 }
 
-/** A save's or a restore's answer, shown over the read it answered until the next read replaces it (KD-4). */
-type Answered = { over: Document | null | undefined; document: Document };
-
-/** The tab's view besides «Edit», which a draft decides (design-web.md, State Transitions). */
-type TabView = { name: 'document' } | { name: 'proposal' } | HistoryView;
-
-/**
- * The document tab (agent-report.md, «Вкладка документа»; document-coediting DE-01 – DE-09): the view «Document» —
- * title, "Writing", description, the action row, the read-only line, the proposal block and the whole text, changing
- * in place on every live change — «Edit» while the tab has a draft (KD-1, Invariant 1), «Proposal», or «Versions» and
- * «Version»; FW-03 states around it. The view lives here, above `TabState`, so a successful "Try again" comes back to
- * it.
- */
+/** The document's tab: its title, what may be done with it and the document itself, around the tab's shared states. */
 export function DocumentTab({
-  threadId,
   documentId,
   draftKey,
   onClose,
 }: {
-  threadId: string;
   documentId: number;
-  /** The panel tab's key: the draft's and the leave hold's key (KD-1, KD-2). */
+  /** The panel tab's key: the draft's and the leave hold's key. */
   draftKey: string;
   onClose: () => void;
 }) {
   const t = useTranslations('agents.documents');
-  const { editDrafts, leaveGuard, announcer } = useShellServices();
-  const document = useThreadDocument(threadId, documentId);
-  const draft = useStore(editDrafts, (state) => state.drafts[draftKey]);
-  const [answered, setAnswered] = useState<Answered | null>(null);
-  const [view, setView] = useState<TabView>({ name: 'document' });
-  // «Changes · Text» of the view «Version» holds while the tab is open (version-history.md, «Документ»).
-  const [versionMode, setVersionMode] = useState<VersionMode>('changes');
-  const shown =
-    answered !== null && answered.over === document.data
-      ? answered.document
-      : document.data;
-  const editRef = useRef<HTMLButtonElement>(null);
-  const versionsRef = useRef<HTMLButtonElement>(null);
-  const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const reviewRef = useRef<HTMLButtonElement>(null);
-  /**
-   * Where focus goes once the view it lands in is drawn (agent-report.md, «Фокус между видами»): `first` is the
-   * first button of the action row — «Edit», or «Versions» on a read-only document.
-   */
-  const focusNext = useRef<'first' | 'versions' | 'review' | 'field' | null>(
-    null,
+  const tChat = useTranslations('chat');
+  const copyText = useCopyText();
+  const {
+    resource,
+    lost,
+    onText,
+    returnRef,
+    openVersions,
+    comments,
+    commentsRef,
+    content,
+  } = useDocumentView({ documentId, draftKey });
+  // A document of a trainer's conversation is not in Space: it has no page to share or delete it on.
+  const inSpace = useFeedStoreSelector(
+    useConversationFeed(),
+    ({ view }) => view !== null && view.training === null,
+    false,
   );
-  /** Whether the last read had a proposal; undefined before the first read, which announces nothing. */
-  const hadProposal = useRef<boolean | undefined>(undefined);
-
-  // A draft without changes has nothing to keep once the tab body is gone.
-  useEffect(
-    () => () => editDrafts.dropUnchanged(draftKey),
-    [editDrafts, draftKey],
-  );
-  useEffect(() => {
-    const target =
-      focusNext.current === 'first'
-        ? (editRef.current ?? versionsRef.current)
-        : focusNext.current === 'versions'
-          ? versionsRef.current
-          : focusNext.current === 'review'
-            ? reviewRef.current
-            : fieldRef.current;
-    if (focusNext.current === null || target === null) return;
-    focusNext.current = null;
-    target.focus();
-  });
-
-  // A proposal that arrives while the tab is drawn — that is, selected — is announced (MC-10); the tab's first read
-  // is not an arrival.
-  const proposal = document.data?.proposal;
-  const title = document.data?.title;
-  useEffect(() => {
-    if (proposal === undefined) return;
-    if (hadProposal.current === false && proposal !== null)
-      announcer.getState().announce('announce.proposalArrived', {
-        agent: proposal.writer,
-        title: title ?? '',
-      });
-    hadProposal.current = proposal !== null;
-  }, [proposal, title, announcer]);
-
-  /** A decision's or a restore's answer: the view «Document» with it, focus on the first button, the next read. */
-  const showAnswer = (answer: Document): void => {
-    focusNext.current = 'first';
-    setAnswered({ over: document.data, document: answer });
-    setView({ name: 'document' });
-    document.reload();
-  };
-
-  const startEdit = (data: Document): void => {
-    focusNext.current = 'field';
-    editDrafts.start(draftKey, {
-      text: data.text,
-      version: data.version,
-      title: data.title,
-    });
-  };
-  // «Cancel»: without changes at once, with changes after «Leave without saving» (DE-03).
-  // «Leave without saving» drops the draft before the answer arrives here, so the focus target is set first; after
-  // «Stay» it waits for the next return to the view «Document».
-  const cancelEdit = async (): Promise<void> => {
-    focusNext.current = 'first';
-    if (await leaveGuard.confirmLeave(draftKey)) editDrafts.remove(draftKey);
-  };
-
   return (
-    <TabState
-      resource={{ ...document, data: shown }}
-      gone="document"
-      onClose={onClose}
-    >
-      {(data) =>
-        draft === undefined && view.name === 'proposal' ? (
-          <ProposalView
-            threadId={threadId}
-            document={data}
-            onBack={() => {
-              focusNext.current = 'review';
-              setView({ name: 'document' });
-            }}
-            onDecided={(answer, decision) => {
-              showAnswer(answer);
-              announcer
-                .getState()
-                .announce(
-                  decision === 'accept'
-                    ? 'announce.changesAccepted'
-                    : 'announce.changesRejected',
-                );
-            }}
-            onRead={(fresh) =>
-              setAnswered({ over: document.data, document: fresh })
-            }
-            onConflict={document.reload}
-          />
-        ) : draft === undefined &&
-          view.name !== 'document' &&
-          view.name !== 'proposal' ? (
-          <DocumentHistory
-            threadId={threadId}
-            document={data}
-            view={view}
-            onView={setView}
-            versionMode={versionMode}
-            onVersionMode={setVersionMode}
-            onBack={() => {
-              focusNext.current = 'versions';
-              setView({ name: 'document' });
-            }}
-            onReverted={(answer, at) => {
-              showAnswer(answer);
-              announcer.getState().announce('announce.versionRestored', { at });
-            }}
-            renderText={(text) => <DocumentMarkdown text={text} />}
-          />
-        ) : draft === undefined ? (
-          <article aria-label={data.title} className="flex flex-col gap-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="min-w-0 flex-1 text-heading font-semibold">
-                {data.title}
-              </h2>
-              {writingDirectly(data) && <Writing />}
-            </div>
-            <p className="text-muted-foreground text-caption font-medium">
-              {data.description}
-            </p>
-            <div className="flex items-center gap-1 py-2">
-              {!data.readOnly && (
+    <TabState resource={resource} gone="document" onClose={onClose}>
+      {(data) => (
+        <article
+          aria-label={data.title}
+          className="flex min-w-0 flex-1 flex-col gap-1"
+        >
+          {onText && (
+            <>
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="min-w-0 flex-1 text-heading font-semibold">
+                  {data.title}
+                </h2>
+                {isBeingWritten(data) && <Writing />}
+              </div>
+              <p className="text-muted-foreground text-caption font-medium">
+                {data.description}
+              </p>
+              <div
+                className="flex flex-wrap items-center gap-1 py-2"
+                hidden={lost}
+              >
+                {comments !== null && (
+                  <Button
+                    ref={commentsRef}
+                    variant="ghost"
+                    size="sm"
+                    className={ROW_BUTTON}
+                    onClick={comments.open}
+                  >
+                    <MessageSquareText aria-hidden className="size-3.5" />
+                    {t('comments.button', { count: comments.count })}
+                  </Button>
+                )}
                 <Button
-                  ref={editRef}
+                  ref={returnRef}
                   variant="ghost"
                   size="sm"
-                  onClick={() => startEdit(data)}
+                  className={ROW_BUTTON}
+                  onClick={openVersions}
                 >
-                  <Pencil aria-hidden className="size-3.5" />
-                  {t('edit')}
+                  <History aria-hidden className="size-3.5" />
+                  {t('versions.open')}
                 </Button>
-              )}
-              <Button
-                ref={versionsRef}
-                variant="ghost"
-                size="sm"
-                onClick={() => setView({ name: 'versions', from: null })}
-              >
-                <History aria-hidden className="size-3.5" />
-                {t('versions.open')}
-              </Button>
-              <CopyAction text={data.text} />
-            </div>
-            {data.readOnly && <ReadOnlyLine />}
-            <ProposalBlock
-              document={data}
-              reviewRef={reviewRef}
-              onReview={() => setView({ name: 'proposal' })}
-            />
-            <div className="mt-2">
-              <DocumentMarkdown text={data.text} />
-            </div>
-          </article>
-        ) : (
-          <article
-            aria-label={data.title}
-            className="flex flex-1 flex-col gap-3"
-          >
-            <h2 className="text-heading font-semibold">{data.title}</h2>
-            <DocumentEditor
-              threadId={threadId}
-              document={data}
-              draftKey={draftKey}
-              draft={draft}
-              fieldRef={fieldRef}
-              preview={<DocumentMarkdown text={draft.text} />}
-              onSaved={(answer) => {
-                focusNext.current = 'first';
-                setAnswered({ over: document.data, document: answer });
-                document.reload();
-                announcer.getState().announce('announce.saved');
-              }}
-              onConflict={document.reload}
-              onCancel={() => void cancelEdit()}
-            />
-          </article>
-        )
-      }
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={ROW_BUTTON}
+                  onClick={() => copyText(data.text)}
+                >
+                  <CopyIcon aria-hidden className="size-3.5" />
+                  {tChat('copy')}
+                </Button>
+                {inSpace && (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <ShellLink
+                          href={documentPath(data.id)}
+                          aria-label={t('openPageLabel', { name: data.title })}
+                          className={cn(
+                            buttonVariants({
+                              variant: 'ghost',
+                              size: 'icon-sm',
+                            }),
+                            'text-muted-foreground hover:text-foreground ms-auto size-7 p-0 touch:size-9',
+                          )}
+                        />
+                      }
+                    >
+                      <ArrowUpRight aria-hidden className="size-3.5" />
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      {t('openPage')}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+            </>
+          )}
+          {content}
+        </article>
+      )}
     </TabState>
-  );
-}
-
-/** MC-9 under the action row of a document the user does not write into (agent-report.md, States). */
-function ReadOnlyLine() {
-  const t = useTranslations('agents.documents');
-  return (
-    <p className="text-muted-foreground flex items-center gap-1 text-caption">
-      <PencilOff aria-hidden className="size-3.5 shrink-0" />
-      {t('readOnly')}
-    </p>
-  );
-}
-
-/** "Copy" of the action row: copies the saved text (agent-report.md, part 11). */
-function CopyAction({ text }: { text: string }) {
-  const { announcer } = useShellServices();
-  const { isCopied, copyToClipboard } = useCopyToClipboard();
-  const t = useTranslations('chat');
-  useEffect(() => {
-    if (isCopied) announcer.getState().announce('announce.copied');
-  }, [isCopied, announcer]);
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() => void copyToClipboard(text)}
-    >
-      <CopyIcon aria-hidden className="size-3.5" />
-      {t('copy')}
-    </Button>
   );
 }

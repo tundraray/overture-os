@@ -51,7 +51,7 @@ describe('DeleteThreadDialog — DLG-01 (AC-06.1)', () => {
     const { dialog } = await openDialog();
 
     expect(dialog).toHaveAccessibleDescription(
-      "Chat “Q3 report” and all its messages will be deleted. This can't be undone.",
+      "Chat “Q3 report” and all its messages will be deleted. This can't be undone. Documents, files, images and apps from this conversation stay in Space. You can delete them there.",
     );
     expect(
       within(dialog)

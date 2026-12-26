@@ -26,6 +26,17 @@ export function safeHref(url: string | undefined): string | undefined {
   return RELATIVE.test(trimmed) ? trimmed : undefined;
 }
 
+/** An address typed by hand, by the same rule; one without a scheme, as `example.com/page`, is a web page's. */
+export function typedHref(typed: string): string | undefined {
+  const address = typed.trim();
+  return (
+    safeHref(address) ??
+    (/^[^\s:/]+\.[^\s:/]+(?:[:/]\S*)?$/.test(address)
+      ? safeHref(`https://${address}`)
+      : undefined)
+  );
+}
+
 /** A web page's link and the address shown for it, both from one parse of the URL. */
 export type WebPage = {
   href: string;

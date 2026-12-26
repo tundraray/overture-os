@@ -22,7 +22,7 @@ function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
 type MenuPopupProps = MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset'
+    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'anchor'
   >;
 
 const POSITIONER = cn('isolate z-50', SHEET_POSITIONER);
@@ -45,6 +45,7 @@ function DropdownMenuContent({
   alignOffset = 0,
   side = 'bottom',
   sideOffset = 4,
+  anchor,
   className,
   children,
   ...props
@@ -58,6 +59,7 @@ function DropdownMenuContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        anchor={anchor}
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
@@ -147,7 +149,7 @@ function DropdownMenuSubContent({
   className,
   children,
   ...props
-}: MenuPopupProps) {
+}: Omit<MenuPopupProps, 'anchor'>) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner

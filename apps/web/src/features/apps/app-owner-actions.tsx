@@ -10,6 +10,9 @@ import {
 } from '@/features/library/share-dialog';
 import { useInChat } from '@/features/library/use-in-chat';
 
+/** An app as its owner's actions read it. */
+export type OwnApp = ShareRecord & Pick<RecordSummary, 'canDelete'>;
+
 export type AppOwnerActions = {
   /** A new conversation with the refine template in its message field. */
   refine: () => void;
@@ -22,16 +25,19 @@ export type AppOwnerActions = {
 
 /**
  * What the owner does to an app from its card and its page: refine it in chat, choose who sees it, delete it. The
- * page leaves to "My apps" after the delete; a card only goes, since the list is re-read.
+ * page leaves to "Space" after the delete; a card only goes.
  */
 export function useAppOwnerActions({
   record,
   onShared,
+  onDeleted,
   leaveToList = false,
 }: {
-  record: ShareRecord & Pick<RecordSummary, 'canDelete'>;
-  /** The page re-reads the app after a save of who sees it; the card's list is re-read by the save itself. */
+  record: OwnApp;
+  /** The page re-reads the app after a save of who sees it; a card shows none of it. */
   onShared?: () => void;
+  /** The card's list takes the app away. */
+  onDeleted?: () => void;
   leaveToList?: boolean;
 }): AppOwnerActions {
   const t = useTranslations('apps');
@@ -56,6 +62,7 @@ export function useAppOwnerActions({
             open={deleting}
             onOpenChange={setDeleting}
             leaveToList={leaveToList}
+            onDeleted={onDeleted}
           />
         )}
       </>

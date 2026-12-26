@@ -42,6 +42,6 @@
 - [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — KD-1, KD-3, KD-5: стор мест списка из первой страницы; стор цели ленты, вынесенный из стора поиска; стор поиска тремя экземплярами — сайдбар, палитра, экран архива
 - [attention-push/design-web.md](../../features/attention-push/design-web.md) — KD-2, KD-4: `notifications` держит подключение устройства к push; `awaitingCount` — одно число ждущих решений для заголовка и значка вкладки браузера
 - [tracker-extras/design-web.md](../../features/tracker-extras/design-web.md) — KD-2: вид «Задач» в `localStorage` под ключом сотрудника, без стора
-- [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — KD-1, KD-2: стор черновиков правки документа по ключу вкладки панели, только память вкладки; `leaveGuard` держит правки по ключу и спрашивает о закрытии вкладки
+- [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — KD-1, KD-2: стор черновиков держит живой редактор документа по ключу вкладки панели, только память вкладки; `leaveGuard` держит правки по ключу и спрашивает о закрытии вкладки
 - [attention-push/design-notification-centre.md](../../features/attention-push/design-notification-centre.md) — KD-4: стор центра уведомлений — строки и `counts` одного чтения для колокольчика и экрана
 - [chat-elements/design-web.md](../../features/chat-elements/design-web.md) — KD-5: четвёртый экземпляр стора поиска `conversationFind` с беседой поиска, которая же говорит, открыта ли строка поиска в беседе

@@ -1276,7 +1276,7 @@ export type AgentTasksView = z.infer<typeof AgentTasksViewSchema>;
 /**
  * What changed in a conversation, by what the web rereads for it (live-feed design-server.md, KD-3): an agent's
  * records (`entries`, with `agentId`), the conversation's state, its list row, its deletion, or the user's change of
- * one of its documents (`documents`, document-coediting).
+ * one of its documents or the deletion of one of its files (`documents`).
  */
 export const LiveChangeKindSchema = z.enum([
   'entries',

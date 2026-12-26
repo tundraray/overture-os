@@ -101,14 +101,20 @@ function serveThreads(
   );
 }
 
-const document = (overrides: Partial<Document> = {}): Document => ({
+type OwnDocument = Extract<Document, { access: 'owner' }>;
+
+const document = (overrides: Partial<OwnDocument> = {}): OwnDocument => ({
   id: 7,
+  access: 'owner',
+  owner: { id: '00000000-0000-4000-8000-000000000001', name: 'Anna' },
+  threadId: '00000000-0000-4000-8000-00000000000a',
   agentId: 'w1',
   title: 'Export failure report',
   description: 'Why the nightly export fails',
   report: true,
   version: 1,
   writer: 'Research',
+  person: null,
   chars: 40,
   writing: false,
   updatedAt: fixtureTime(10),
@@ -245,9 +251,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       http.get(`${API}/api/threads/a/documents`, () =>
         HttpResponse.json({ documents: [report] }),
       ),
-      http.get(`${API}/api/threads/a/documents/7`, () =>
-        HttpResponse.json(report),
-      ),
+      http.get(`${API}/api/documents/7`, () => HttpResponse.json(report)),
     );
     const live = createTestLiveSource();
     const user = userEvent.setup();

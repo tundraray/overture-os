@@ -50,6 +50,7 @@ import {
 } from '@/lib/shell-route';
 import { Announcer } from '@/components/announcer';
 import { AppSidebar } from './app-sidebar';
+import { CancelledEdits } from './cancelled-edits';
 import { ChatHeader } from './chat-header';
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { ConversationFind } from './conversation-find';
@@ -137,6 +138,7 @@ export function ChatShell({
         <GlobalShortcuts />
         <MessageLinkTarget />
         <LeaveGuard />
+        <CancelledEdits />
         <AttentionNotifications />
         <PushConnection />
         <AttentionIcon />

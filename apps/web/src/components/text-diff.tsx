@@ -73,13 +73,43 @@ export function DiffSummary({
 
 const LINE_LOOK = {
   same: { sign: '', look: '', tone: '' },
-  added: { sign: '+', look: 'bg-success-subtle', tone: 'text-success' },
+  added: {
+    sign: '+',
+    look: 'bg-success-subtle',
+    tone: 'text-success',
+    underline: 'decoration-success',
+  },
   removed: {
     sign: '−',
     look: 'bg-destructive-subtle',
     tone: 'text-destructive',
+    underline: 'decoration-destructive',
   },
 } as const;
+
+/** The changed words of a line stand out by weight and a 2 px line; in a dropped place that line is muted too. */
+function LineText({ line, dropped }: { line: DiffLine; dropped: boolean }) {
+  // An empty line keeps its height.
+  if (line.text === '') return '\u00a0';
+  if (line.kind === 'same') return line.text;
+  const Mark = line.kind === 'added' ? 'ins' : 'del';
+  const { underline } = LINE_LOOK[line.kind];
+  return line.pieces.map((piece, at) =>
+    piece.changed ? (
+      <Mark
+        key={at}
+        className={cn(
+          'font-semibold underline decoration-2 underline-offset-2',
+          dropped ? 'decoration-current' : underline,
+        )}
+      >
+        {piece.text}
+      </Mark>
+    ) : (
+      piece.text
+    ),
+  );
+}
 
 /**
  * One line of the source text: the sign hidden from a screen reader, which hears «Added:» or «Removed:» instead. A line
@@ -117,9 +147,8 @@ function Line({
       {line.kind !== 'same' && (
         <span className="sr-only">{`${t(line.kind)} `}</span>
       )}
-      {/* An empty line keeps its height. */}
       <span className="min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">
-        {line.text === '' ? ' ' : line.text}
+        <LineText line={line} dropped={dropped} />
       </span>
     </li>
   );
@@ -314,7 +343,7 @@ function DecisionRow({
     if (!busy) action();
   };
   return (
-    <div className="bg-sidebar sticky bottom-0 mt-auto flex flex-col gap-2 pt-2">
+    <div className="bg-sidebar sticky -bottom-4 mt-auto -mb-4 flex flex-col gap-2 pt-2 pb-4">
       {choosing && (
         <FormChoice question={t('choice')}>
           <Button

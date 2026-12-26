@@ -18,21 +18,15 @@ import {
   FormError,
   FormWarning,
 } from '@/components/admin-form';
-import {
-  DocumentField,
-  type DocumentVariantProps,
-} from '@/components/document-field';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useResource } from '@/hooks/use-resource';
+import { useSavedShown } from '@/hooks/use-saved-shown';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
-
-/** How long "Saved" stays in the save row (instruction-field.md, States). */
-const SAVED_SHOWN_MS = 4000;
 
 /**
  * Characters over `limit`, 0 within it. The length is the string's `length`, as the `contracts` schema's `max`
@@ -42,28 +36,17 @@ export const textOverflow = (text: string, limit: number): number =>
   Math.max(0, text.length - limit);
 
 /**
- * Part 4: the characters left, or how far over the limit in `--destructive`. It describes the field; only a crossing
- * of the limit, either way, is announced.
+ * Part 4: the characters left, or how far over the limit in `--destructive` when `left` is below zero. It describes
+ * the field; only a crossing of the limit, either way, is announced.
  */
-export function Counter({
-  id,
-  text,
-  limit,
-}: {
-  id: string;
-  text: string;
-  limit: number;
-}) {
+export function Counter({ id, left }: { id?: string; left: number }) {
   const t = useTranslations('common.instructionField');
-  const over = textOverflow(text, limit);
-  const shown =
-    over > 0
-      ? t('over', { count: over })
-      : t('left', { count: limit - text.length });
-  const [wasOver, setWasOver] = useState(over > 0);
+  const over = left < 0;
+  const shown = over ? t('over', { count: -left }) : t('left', { count: left });
+  const [wasOver, setWasOver] = useState(over);
   const [announced, setAnnounced] = useState('');
-  if (wasOver !== over > 0) {
-    setWasOver(over > 0);
+  if (wasOver !== over) {
+    setWasOver(over);
     setAnnounced(shown);
   }
   return (
@@ -73,7 +56,7 @@ export function Counter({
         className={cn(
           CAPTION,
           'self-end font-medium tabular-nums',
-          over > 0 ? 'text-destructive' : 'text-muted-foreground',
+          over ? 'text-destructive' : 'text-muted-foreground',
         )}
       >
         {shown}
@@ -86,13 +69,7 @@ export function Counter({
 }
 
 /** The field error "Shorten the text by …" under the field. */
-export function OverflowError({
-  id,
-  children,
-}: {
-  id: string;
-  children: ReactNode;
-}) {
+function OverflowError({ id, children }: { id: string; children: ReactNode }) {
   return (
     <p id={id} className={cn(CAPTION, 'text-destructive font-medium')}>
       {children}
@@ -150,7 +127,7 @@ function CardField({
             {text}
           </p>
         )}
-        <Counter id={counterId} text={text} limit={limit} />
+        <Counter id={counterId} left={limit - text.length} />
       </div>
     );
   }
@@ -167,7 +144,7 @@ function CardField({
         onChange={(event) => onDraftChange(event.target.value)}
         className="min-h-0 text-ui"
       />
-      <Counter id={counterId} text={draft} limit={limit} />
+      <Counter id={counterId} left={limit - draft.length} />
       {tooLong && (
         <OverflowError id={errorId}>
           {t('cut', { count: textOverflow(draft, limit) })}
@@ -260,6 +237,7 @@ function OrganisationEditor({
   const [tooLong, setTooLong] = useState(false);
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const savedShown = useSavedShown(justSaved);
   const [formError, setFormError] = useState<ReactNode>(null);
   const savingRef = useRef(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -271,12 +249,6 @@ function OrganisationEditor({
     else leaveGuard.release(SCREEN_EDIT);
   }, [changed, title, leaveGuard]);
   useEffect(() => () => leaveGuard.release(SCREEN_EDIT), [leaveGuard]);
-
-  useEffect(() => {
-    if (!justSaved) return;
-    const timer = setTimeout(() => setJustSaved(false), SAVED_SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [justSaved]);
 
   const change = (next: string): void => {
     setText(next);
@@ -349,7 +321,7 @@ function OrganisationEditor({
           onKeyDown={onFieldKeyDown}
           className="min-h-[calc(6*26px+18px)] text-reading md:max-h-[50vh] md:overflow-y-auto"
         />
-        <Counter id={counterId} text={text} limit={limit} />
+        <Counter id={counterId} left={limit - text.length} />
         {tooLong && (
           <OverflowError id={errorId}>
             {t('cut', { count: textOverflow(text, limit) })}
@@ -369,7 +341,7 @@ function OrganisationEditor({
             </p>
           )}
           <p aria-live="polite">
-            {justSaved && !changed && (
+            {savedShown && !changed && (
               <span className="animate-in fade-in-0 duration-(--duration-fast)">
                 {tCommon('saved')}
               </span>
@@ -406,15 +378,13 @@ function OrganisationEditor({
   );
 }
 
-export type InstructionFieldProps =
-  CardVariantProps | OrganisationVariantProps | DocumentVariantProps;
+export type InstructionFieldProps = CardVariantProps | OrganisationVariantProps;
 
 /**
  * One long text with a counter of the characters left to its limit (instruction-field.md): the organization variant
- * in the panel, the card variant in the card of a personal instruction, the document variant in a document's tab.
+ * in the panel, the card variant in the card of a personal instruction.
  */
 export function InstructionField(props: InstructionFieldProps) {
   if (props.variant === 'card') return <CardField {...props} />;
-  if (props.variant === 'document') return <DocumentField {...props} />;
   return <OrganisationField {...props} />;
 }

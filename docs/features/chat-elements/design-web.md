@@ -46,11 +46,11 @@
 
 Совпадения приходят от самого нового, и строка нумерует их в этом порядке: «↑» ведёт к следующему в списке, а у конца списка подгружает страницу `loadMore`. Пока `nextCursor` есть, у числа стоит «+». Открывающий `find` у цели ленты делает всё, что `search` — прокрутку, подгрузку окна, раскрытие цепочки, — но оставляет фокус в поле строки (conversation-find.md, Accessibility).
 
-#### KD-6: Изменённые места и сборка текста — функции `line-diff.ts`; «Принять выбранное» сохраняет собранный текст правкой сотрудника и отклоняет предложение
+#### KD-6: Изменённые места и сборка текста — функции `line-diff.ts`; «Принять выбранное» — один `PUT`: собранный текст становится правкой сотрудника, а предложение уходит той же транзакцией
 
 Изменённое место — подряд идущие строки «+» и «−» между строками без изменений (text-diff.md, часть 9). `line-diff.ts` уже строит эти строки, поэтому там же лежат номер места у каждой изменённой строки и сборка текста: строки без изменений идут как есть, оставленное место даёт свои строки «+», отброшенное — свои строки «−». Когда оставлены все места, собранный текст равен предложению, а когда ни одного — открытому тексту.
 
-Оставлены все — «Принять» зовёт существующее принятие. Отброшено хоть одно — вкладка отправляет `PUT` документа с собранным текстом и `expectedVersion` версии, от которой сотрудник открыл предложение, а затем `proposal/reject` (PRD, Constraints). Ответ 409 `DOCUMENT_VERSION_CONFLICT` открывает выбор DE-06; там «Взять выбранное» шлёт тот же собранный текст с номером текущей версии, а «Оставить текущее» отклоняет предложение (AC-21.3). Перед отправкой вкладка сравнивает `proposal.at` перечитанного документа со временем, от которого строилось сравнение: если агент дополнил предложение, запрос не уходит, места строятся заново и все снова оставлены (AC-21.4). Отдельного маршрута частичного принятия нет по PRD (Won't Have).
+Оставлены все — «Принять» зовёт существующее принятие. Отброшено хоть одно — вид документа отправляет один `PUT /api/documents/:documentId` с собранным текстом, `expectedVersion` версии, от которой сотрудник открыл предложение, и `expectedProposalAt` — временем этого предложения; сервер сохраняет правку и убирает предложение вместе (PRD, Constraints). Ответ 409 `DOCUMENT_VERSION_CONFLICT` открывает выбор DE-06; там «Взять выбранное» шлёт тот же собранный текст с номером текущей версии, а «Оставить текущее» отклоняет предложение (AC-21.3). Когда предложение уже другое — вид увидел это, перечитав документ, или сервер ответил 409 `PROPOSAL_CHANGED`, — выбор не применяется, места строятся заново и все снова оставлены (AC-21.4). Отдельного маршрута частичного принятия нет по PRD (Won't Have).
 
 #### KD-7: Визуализация узнаёт, пишется ли ответ, из `data-status` контейнера `MarkdownTextPrimitive` через свой компонент контейнера и контекст
 
@@ -457,38 +457,34 @@ config:
   flowchart:
     curve: step
   themeCSS: |
-    @keyframes lit_cew3d{0%,11.25%{stroke:#991b1b;stroke-width:6px}12.5%,100%{stroke:#f4a5a5;stroke-width:2px}}
+    @keyframes lit_cew3d{0%,15%{stroke:#991b1b;stroke-width:6px}16.67%,100%{stroke:#f4a5a5;stroke-width:2px}}
 ---
 flowchart TB
     entry(["▶ «Принять выбранное»"])
     subgraph webBox["web"]
         view["1 · вид предложения<br/>отметки «Оставить»"]
         diff["2 · line-diff<br/>места и сборка текста"]
-        client["3 · threadsApiClient<br/>правка и отклонение"]
+        client["3 · threadsApiClient<br/>правка с предложением"]
     end
     api(["api"])
     entry --> view
     view e1@-->|"места и отметки"| diff
     diff e2@-->|"собранный текст"| view
-    view e3@-->|"текст и версия"| client
+    view e3@-->|"текст, версия, предложение"| client
     client e4@-->|"PUT документа"| api
-    api e5@-->|"новая версия"| client
-    client e6@-->|"отклонить предложение"| api
-    api e7@-->|"документ"| client
-    client e8@-->|"ответ"| view
+    api e5@-->|"новая версия без предложения"| client
+    client e6@-->|"ответ"| view
     classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
     classDef frame fill:none,stroke:#4b5563,stroke-width:1px,stroke-dasharray:5 5
-    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 9.6s linear 0s infinite
-    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 9.6s linear 1.2s infinite
-    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 9.6s linear 2.4s infinite
-    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 9.6s linear 3.6s infinite
-    classDef w5 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 9.6s linear 4.8s infinite
-    classDef w6 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 9.6s linear 6s infinite
-    classDef w7 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 9.6s linear 7.2s infinite
-    classDef w8 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 9.6s linear 8.4s infinite
+    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 7.2s linear 0s infinite
+    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 7.2s linear 1.2s infinite
+    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 7.2s linear 2.4s infinite
+    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 7.2s linear 3.6s infinite
+    classDef w5 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 7.2s linear 4.8s infinite
+    classDef w6 stroke:#f4a5a5,stroke-width:2px,animation:lit_cew3d 7.2s linear 6s infinite
     class entry entry
     class view,diff changed
     class client,api unchanged
@@ -499,13 +495,11 @@ flowchart TB
     class e4 w4
     class e5 w5
     class e6 w6
-    class e7 w7
-    class e8 w8
 ```
 
 - **Вид предложения** (`ProposalView`) держит отметки мест и время `proposal.at`, от которого построено сравнение; `TextDiff` в варианте «Предложение» получает места, отметки и смену отметки и рисует части 9 и 10 text-diff.md. Отметок нет, когда место одно или сравнение упёрлось в предел. Подпись «Принять» и строка «Ничего не оставлено» идут от числа оставленных мест.
-- **Сборка текста** — чистая функция `line-diff.ts` (KD-6). Перед сохранением вид сверяет время предложения у перечитанного документа; при расхождении запрос не уходит.
-- **Сохранение** — существующие `saveThreadDocument` и `rejectThreadDocumentProposal`. Если правка прошла, а отклонение упало, новая версия уже сохранена, а вид показывает ошибку решения MC-6 document-coediting; предложение остаётся до следующего решения сотрудника.
+- **Сборка текста** — чистая функция `line-diff.ts` (KD-6).
+- **Сохранение** — существующий `saveDocument` с `expectedProposalAt`: новая версия и уход предложения приходят одним ответом. Тот же вид стоит на странице документа в Space ([document-coediting design-web.md](../document-coediting/design-web.md), KD-16).
 
 **web — версия документа**
 
@@ -742,16 +736,15 @@ config:
     primaryTextColor: "#1a1a1a"
     lineColor: "#6b7280"
   themeCSS: |
-    @keyframes lit_cewf3{0%,10%{stroke:#991b1b;stroke-width:6px}11.11%,100%{stroke:#37474f;stroke-width:2px}}
-    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_cewf3 10.8s linear 0s infinite}
-    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_cewf3 10.8s linear 1.2s infinite}
-    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:lit_cewf3 10.8s linear 2.4s infinite}
-    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_cewf3 10.8s linear 3.6s infinite}
-    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:lit_cewf3 10.8s linear 4.8s infinite}
-    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:lit_cewf3 10.8s linear 6s infinite}
-    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:lit_cewf3 10.8s linear 7.2s infinite}
-    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:lit_cewf3 10.8s linear 8.4s infinite}
-    .messageLine0[data-id='i12'],.messageLine1[data-id='i12']{animation:lit_cewf3 10.8s linear 9.6s infinite}
+    @keyframes lit_cewf3{0%,11.25%{stroke:#991b1b;stroke-width:6px}12.5%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_cewf3 9.6s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_cewf3 9.6s linear 1.2s infinite}
+    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:lit_cewf3 9.6s linear 2.4s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:lit_cewf3 9.6s linear 3.6s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_cewf3 9.6s linear 4.8s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:lit_cewf3 9.6s linear 6s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:lit_cewf3 9.6s linear 7.2s infinite}
+    .messageLine0[data-id='i10'],.messageLine1[data-id='i10']{animation:lit_cewf3 9.6s linear 8.4s infinite}
 ---
 sequenceDiagram
     actor E as сотрудник
@@ -760,23 +753,20 @@ sequenceDiagram
         participant A as api
     end
     E->>W: «Принять выбранное: k из N»
-    alt агент дополнил предложение после открытия
+    W->>A: PUT: собранный текст, expectedVersion, expectedProposalAt
+    alt версия и предложение те же
+        A-->>W: документ, новая версия от сотрудника, предложения нет
+        W-->>E: вкладка возвращается к документу
+    else 409 PROPOSAL_CHANGED
+        A-->>W: предложение уже другое
         W-->>E: выбор не применён, места заново, все оставлены
-    else предложение то же
-        W->>A: PUT документа, собранный текст и expectedVersion
-        alt версия та же
-            A-->>W: документ, новая версия от сотрудника
-            W->>A: POST proposal/reject
-            A-->>W: документ без предложения
-            W-->>E: вкладка возвращается к документу
-        else 409 DOCUMENT_VERSION_CONFLICT
-            A-->>W: текст изменился под выбором
-            W-->>E: выбор «Взять выбранное · Оставить текущее»
-        end
+    else 409 DOCUMENT_VERSION_CONFLICT
+        A-->>W: текст изменился под выбором
+        W-->>E: выбор «Взять выбранное · Оставить текущее»
     end
 ```
 
-«Взять выбранное» повторяет правку тем же собранным текстом с номером текущей версии, затем отклоняет предложение; более новый сохранённый текст остаётся в версиях. «Оставить текущее» только отклоняет предложение. Собранный текст строится на тексте, который сотрудник открыл, а не на более новом (EL-16).
+«Взять выбранное» повторяет тот же `PUT` с номером текущей версии; более новый сохранённый текст остаётся в версиях. «Оставить текущее» только отклоняет предложение. Собранный текст строится на тексте, который сотрудник открыл, а не на более новом (EL-16).
 
 #### Flow 4: «Продолжить» после прерывания
 
@@ -881,7 +871,7 @@ sequenceDiagram
 
 - Сбой `GET /api/search` в строке поиска — счётчик «Поиск не удался» (MC-7); Enter и правка текста повторяют поиск.
 - Сбой чтения версий N или N−1 — существующее состояние ошибки вида версии с «Повторить».
-- `DOCUMENT_VERSION_CONFLICT` (409) у правки собранным текстом — выбор DE-06 с «Взять выбранное» (KD-6). `PROPOSAL_NOT_FOUND` (404) у отклонения — «Этого предложения больше нет», как у целого решения; любой другой сбой правки или отклонения — ошибка решения MC-6 document-coediting, выбор сотрудника на экране остаётся.
+- `DOCUMENT_VERSION_CONFLICT` (409) у правки собранным текстом — выбор DE-06 с «Взять выбранное» (KD-6). `PROPOSAL_CHANGED` (409) — сравнение строится по нынешнему предложению, все места снова оставлены. `PROPOSAL_NOT_FOUND` (404) — «Этого предложения больше нет», как у целого решения; любой другой сбой — ошибка решения MC-6 document-coediting, выбор сотрудника на экране остаётся.
 - Сбой `GET /api/access/models` — строки квоты нет до следующего чтения; сбой чтения вида беседы — кнопка сведений показывает числа последнего чтения.
 - Сбой чтения списка задач — карточка плана в состоянии «План не загрузился», «Открыть» работает (compact-card.md).
 - Сбой `GET /api/memory` — состояние ошибки таблицы «Моей памяти» с «Повторить».
@@ -910,11 +900,11 @@ stateDiagram-v2
     [*] --> choosing : открыто, все оставлены
     choosing --> choosing : агент дополнил, все снова оставлены
     choosing --> saving : «Принять выбранное»
-    saving --> done : правка и отклонение прошли
+    saving --> done : правка прошла
     saving --> conflict : 409 версии
     conflict --> saving : «Взять выбранное»
     conflict --> done : «Оставить текущее»
-    saving --> choosing : сбой, выбор на месте
+    saving --> choosing : сбой или другое предложение
 ```
 
 **Invariants**
@@ -935,8 +925,6 @@ stateDiagram-v2
 
 - **Модель ставит номер не к тому утверждению или не ставит его** — средняя вероятность для моделей класса Haiku. Экран это не проверяет; карточка показывает название и адрес до перехода (UXRD, KD-1).
 - **Ход начался раньше загруженного окна** — бывает в ходе длиннее 100 записей и после перехода к найденному месту. Пока окно не дошло до начала хода, часть меток остаётся текстом, у хода нет времени, а карточка плана стоит у первого вызова списка задач в окне (KD-1). Когда сотрудник листает вверх и окно доходит до начала хода, лента пересчитывается и всё становится на место.
-- **Агент дополнил предложение между последним чтением и отправкой** — низкая вероятность: окно — задержка живого чтения и запроса. Тогда отклонение снимет и дополнение; правка сотрудника при этом сохранена, а дополнение агента видно в его ответе в ленте.
-- **Отклонение после правки упало** — новая версия уже есть, а предложение висит. Вид показывает ошибку решения, а сотрудник отклоняет предложение ещё раз.
 - **Ctrl/⌘+F отбирает у сотрудника браузерный поиск** — только на экране беседы, по UXRD (Accessibility); на остальных экранах сочетание браузерное.
 - **Тикающая строка рассуждения перерисовывает ленту** — хук тикает в компоненте одной строки рассуждений черновика, а не в сообщении или сторе ленты.
 
@@ -951,3 +939,4 @@ stateDiagram-v2
 | 1.4 | 2026-12-13 | По chat-aui-model 1.2 и PRD 1.5: параллельные сабагенты — блок сабагентов с доступным именем MC-10, работа сабагента — на его странице (Snapshot, KD-2, Building-block Inventory, FR-18, C3, Flow 1) |
 | 1.5 | 2026-12-23 | По коду: сборка ленты — `settledFeed` и `liveTail`; часть `file` за вызовом только у `save_file` (KD-1, KD-2, KD-4, Terms, Building-block Inventory, C3, Flow 1) |
 | 1.6 | 2026-12-26 | По коду: чат сабагента — вкладка правой панели; имя в блоке сабагентов открывает её (Snapshot, KD-3, FR-18, Contract Definitions) |
+| 1.7 | 2026-12-26 | По коду: «Принять выбранное» — один `PUT` с `expectedProposalAt` (KD-6, C3, Flow 3, Error handling, State Transitions, Risks) |

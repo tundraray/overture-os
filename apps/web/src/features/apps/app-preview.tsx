@@ -13,23 +13,13 @@ import { createCallLog } from './call-log';
 
 /**
  * The preview of a program the chat is writing: drawn as it streams in, with no call client,
- * so no Query or Mutation runs; blocks with data stand as still skeletons and controls are disabled. The last blocks
- * show, faded at the top; the screen reader reads the card's line instead.
+ * so no Query or Mutation runs; blocks with data stand as still skeletons and controls are disabled.
  */
 export function AppPreview({ source }: { source: AppPreviewSource }) {
-  return (
-    <div
-      aria-hidden
-      inert
-      className="relative mt-2 flex max-h-60 flex-col justify-end overflow-hidden md:max-h-80"
-    >
-      {'program' in source ? (
-        <PreviewScreen program={source.program} />
-      ) : (
-        <EditPreview appId={source.appId} patch={source.patch} />
-      )}
-      <div className="from-card pointer-events-none absolute inset-x-0 top-0 h-6 bg-linear-to-b to-transparent" />
-    </div>
+  return 'program' in source ? (
+    <PreviewScreen program={source.program} />
+  ) : (
+    <EditPreview appId={source.appId} patch={source.patch} />
   );
 }
 

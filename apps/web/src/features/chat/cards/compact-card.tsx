@@ -36,9 +36,6 @@ export function usePanelControls(): string | undefined {
   return useStore(panel, (s) => s.open) ? WORKSPACE_ID : undefined;
 }
 
-/** «Скачать» of a file card (conversation-files KD-5): the file and the conversation it downloads from. */
-export type DownloadCard = { file: FileSummary; threadId: string };
-
 /**
  * The card's actions: «Открыть» of an item with a tab; or «Скачать» of a file, alone, or as an icon before «Открыть»
  * of a file that opens (file-preview KD-5).
@@ -53,7 +50,8 @@ type CardAction =
       opensInPanel?: never;
     }
   | {
-      download: DownloadCard;
+      /** The file «Скачать» saves. */
+      download: FileSummary;
       onOpen?: OpenCard;
       openLabel?: string;
       /** «Открыть» of the file opens a panel tab, not a new browser tab (file-preview MC-1). */
@@ -127,7 +125,7 @@ export function CompactCard({
             aria-label={tFiles('card.downloadLabel', { name })}
             variant="ghost"
             side="top"
-            onClick={() => downloadFile(download.threadId, download.file)}
+            onClick={() => downloadFile(download)}
             className="text-muted-foreground hover:text-foreground size-7 shrink-0 p-0 touch:size-9"
           >
             <DownloadIcon aria-hidden className="size-3.5" />
@@ -139,7 +137,7 @@ export function CompactCard({
             size="sm"
             className="h-7 shrink-0 touch:h-9"
             aria-label={tFiles('card.downloadLabel', { name })}
-            onClick={() => downloadFile(download.threadId, download.file)}
+            onClick={() => downloadFile(download)}
           >
             {tFiles('card.download')}
           </Button>

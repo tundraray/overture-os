@@ -154,7 +154,7 @@ describe('web rules (design-web.md)', () => {
       true,
     ],
 
-    // The library, a plugin's own records and the panel's library list no app: apps live in "My apps"
+    // The library, a plugin's own records and the panel's library list no app: apps live in "Space"
     [
       'library lists: an app → left out',
       () => shownInLibrary({ kind: 'app' }),

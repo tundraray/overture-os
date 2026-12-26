@@ -1,3 +1,4 @@
+import { documentNumber } from '../../common/document-number';
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
@@ -28,7 +29,6 @@ import {
 import { lastTaskComments, taskText } from '../task-text';
 import {
   conversationSnapshot,
-  documentNumber,
   snapshotFileName,
   snapshotPlacement,
 } from './mention-rules';
@@ -253,13 +253,13 @@ export class MentionsService {
     threadId: string,
     documentId: string,
   ) {
-    // The rows are bound to the tree only: the root is checked first, as the document route does.
+    // The rows are bound to the tree only, so the root is checked first.
     if ((await this.conversationOps.root(threadId, ownerId)) === undefined)
       return undefined;
     const id = documentNumber(documentId);
     return id === undefined
       ? undefined
-      : this.documents.findInTree(threadId, id);
+      : this.documents.findInNotepad({ rootId: threadId }, id);
   }
 
   private async task(

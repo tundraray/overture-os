@@ -3,9 +3,9 @@ import type { PanelTabKind } from '@/lib/shell/panel-store';
 import {
   ADMIN_SECTION_IDS,
   adminPath,
-  appsPath,
   libraryPath,
   schedulesPath,
+  spacePath,
   trackerPath,
   type AdminSection,
 } from '@/lib/shell-route';
@@ -18,7 +18,7 @@ export type GoTarget =
   | 'chats'
   | 'tasks'
   | 'library'
-  | 'apps'
+  | 'space'
   | 'schedules'
   | 'account'
   | { admin: AdminSection };
@@ -116,8 +116,8 @@ export function goTargetPath(target: GoTarget): string {
       return trackerPath();
     case 'library':
       return libraryPath();
-    case 'apps':
-      return appsPath();
+    case 'space':
+      return spacePath();
     case 'schedules':
       return schedulesPath();
     case 'account':
@@ -129,7 +129,7 @@ const RAIL_TARGETS: readonly GoTarget[] = [
   'chats',
   'tasks',
   'library',
-  'apps',
+  'space',
   'schedules',
   'account',
 ];

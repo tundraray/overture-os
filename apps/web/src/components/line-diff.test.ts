@@ -111,6 +111,83 @@ describe('diffTextLines', () => {
       added: 1,
       removed: 0,
     },
+    {
+      name: 'two replaced Russian words are marked whole, spaces kept as typed',
+      before: 'Шлюз  оплаты отказал утром, склад работал.',
+      after: 'Шлюз оплаты  отказывал утром, склад стоял.',
+      rows: [
+        {
+          kind: 'removed',
+          pieces: [
+            { text: 'Шлюз  оплаты ', changed: false },
+            { text: 'отказал', changed: true },
+            { text: ' утром, склад ', changed: false },
+            { text: 'работал', changed: true },
+            { text: '.', changed: false },
+          ],
+        },
+        {
+          kind: 'added',
+          pieces: [
+            { text: 'Шлюз оплаты  ', changed: false },
+            { text: 'отказывал', changed: true },
+            { text: ' утром, склад ', changed: false },
+            { text: 'стоял', changed: true },
+            { text: '.', changed: false },
+          ],
+        },
+      ],
+      added: 1,
+      removed: 1,
+    },
+    {
+      name: 'equal runs pair in order, neighbouring changed words make one mark, a line changed by more than half has none',
+      before: 'one two three four five\nred green blue',
+      after: 'one 2 3 four five\nred black white',
+      rows: [
+        {
+          kind: 'removed',
+          pieces: [
+            { text: 'one ', changed: false },
+            { text: 'two three', changed: true },
+            { text: ' four five', changed: false },
+          ],
+        },
+        {
+          kind: 'removed',
+          pieces: [{ text: 'red green blue', changed: false }],
+        },
+        {
+          kind: 'added',
+          pieces: [
+            { text: 'one ', changed: false },
+            { text: '2 3', changed: true },
+            { text: ' four five', changed: false },
+          ],
+        },
+        {
+          kind: 'added',
+          pieces: [{ text: 'red black white', changed: false }],
+        },
+      ],
+      added: 2,
+      removed: 2,
+    },
+    {
+      name: 'unequal runs have no marks',
+      before: 'one two three',
+      after: 'one two four\nfive',
+      rows: [
+        {
+          kind: 'removed',
+          pieces: [{ text: 'one two three', changed: false }],
+        },
+        { kind: 'added', pieces: [{ text: 'one two four', changed: false }] },
+        { kind: 'added', pieces: [{ text: 'five', changed: false }] },
+      ],
+      added: 2,
+      removed: 1,
+    },
   ])('$name', ({ before, after, rows, added, removed }) => {
     expect(diffTextLines(before, after)).toMatchObject({
       rows,

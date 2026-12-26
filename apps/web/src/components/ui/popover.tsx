@@ -87,6 +87,60 @@ function PopoverContent({
   );
 }
 
+/**
+ * A layer beside a place in a text the user is writing. Focus stays in the text unless the layer takes it, so on a narrow
+ * screen it stands at the text too and never becomes a bottom sheet. The caller draws it while it is open.
+ */
+function TextPopover({
+  anchor,
+  side = 'bottom',
+  sideOffset = 4,
+  align = 'start',
+  takesFocus = false,
+  onClose,
+  className,
+  ...props
+}: PopoverPrimitive.Popup.Props &
+  Pick<
+    PopoverPrimitive.Positioner.Props,
+    'anchor' | 'side' | 'sideOffset' | 'align'
+  > & {
+    takesFocus?: boolean;
+    /** Esc, a press elsewhere or focus gone from the layer. */
+    onClose?: () => void;
+  }) {
+  return (
+    <PopoverPrimitive.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose?.();
+      }}
+    >
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Positioner
+          anchor={anchor}
+          side={side}
+          sideOffset={sideOffset}
+          align={align}
+          collisionPadding={8}
+          className="isolate z-50 data-anchor-hidden:invisible"
+        >
+          <PopoverPrimitive.Popup
+            data-slot="text-popover"
+            initialFocus={takesFocus}
+            finalFocus={false}
+            className={cn(
+              'flex max-w-(--available-width) flex-col rounded-md border bg-popover text-ui text-popover-foreground shadow-md duration-(--duration-fast) ease-out animate-in fade-in-0 motion-reduce:animate-none',
+              className,
+            )}
+            {...props}
+          />
+        </PopoverPrimitive.Positioner>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}
+
 /** Why a hover card opens or closes: Base UI's reasons, and the trigger's own focus and blur. */
 export type HoverCardReason =
   PopoverPrimitive.Root.ChangeEventReason | 'trigger-focus-in' | 'trigger-blur';
@@ -164,4 +218,4 @@ function HoverCard({
   );
 }
 
-export { HoverCard, Popover, PopoverContent };
+export { HoverCard, Popover, PopoverContent, TextPopover };

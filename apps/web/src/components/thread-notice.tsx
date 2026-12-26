@@ -13,9 +13,9 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 import {
   adminPath,
-  appsPath,
   libraryPath,
   schedulesPath,
+  spacePath,
   trackerPath,
   type AdminSection,
 } from '@/lib/shell-route';
@@ -50,7 +50,11 @@ export type ThreadNoticeProps =
   /** An app's page for a deleted, closed or missing app: one screen for all three, naming nothing of the app. */
   | { variant: 'app-not-found' }
   /** An app's page could not be read. */
-  | { variant: 'app-load-error'; onRetry: () => void };
+  | { variant: 'app-load-error'; onRetry: () => void }
+  /** The page of a deleted, closed or missing document or file: one screen for all three. */
+  | { variant: 'item-not-found' }
+  /** The page of a document or a file could not be read. */
+  | { variant: 'item-load-error'; onRetry: () => void };
 
 type ScreenVariant = Exclude<ThreadNoticeProps['variant'], 'deleted'>;
 
@@ -69,6 +73,8 @@ const COPY = {
   'task-load-error': 'taskLoadError',
   'app-not-found': 'appNotFound',
   'app-load-error': 'appLoadError',
+  'item-not-found': 'itemNotFound',
+  'item-load-error': 'libraryLoadError',
 } as const satisfies Record<ThreadNoticeProps['variant'], string>;
 
 /**
@@ -141,8 +147,20 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           Icon={SearchXIcon}
           tab={pageTitle(t('notice.appNotFound.title'))}
         >
-          <Link href={appsPath()} className={buttonVariants()}>
-            {t('notice.toApps')}
+          <Link href={spacePath()} className={buttonVariants()}>
+            {t('notice.toSpace')}
+          </Link>
+        </NoticeScreen>
+      );
+    case 'item-not-found':
+      return (
+        <NoticeScreen
+          variant={props.variant}
+          Icon={SearchXIcon}
+          tab={pageTitle(t('notice.itemNotFound.title'))}
+        >
+          <Link href={spacePath()} className={buttonVariants()}>
+            {t('notice.toSpace')}
           </Link>
         </NoticeScreen>
       );
@@ -150,6 +168,7 @@ export function ThreadNotice(props: ThreadNoticeProps) {
     case 'schedule-load-error':
     case 'task-load-error':
     case 'app-load-error':
+    case 'item-load-error':
       return (
         <NoticeScreen variant={props.variant}>
           <Button onClick={props.onRetry}>{t('notice.retry')}</Button>

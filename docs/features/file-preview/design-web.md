@@ -302,7 +302,7 @@ sequenceDiagram
     Tab->>API: GET /api/threads/:threadId/files
     alt файл в списке
         API-->>Tab: files
-        Tab->>API: GET /api/threads/:threadId/files/:fileId
+        Tab->>API: GET /api/files/:fileId/content
         API-->>Tab: поток байтов, после 204 800 байт отменён
         Tab->>E: текст и примечание MC-4, если обрезан
     else ошибка, файла нет в списке или байты не пришли
@@ -349,7 +349,7 @@ sequenceDiagram
     participant API as api
     E->>Src: нажатие на PDF
     Src->>Win: открыть пустую вкладку
-    Src->>API: GET /api/threads/:threadId/files/:fileId
+    Src->>API: GET /api/files/:fileId/content
     alt байты пришли
         API-->>Src: байты PDF
         Src->>Win: blob-адрес, ссылка на страницу снята
@@ -392,7 +392,7 @@ sequenceDiagram
 
 ## Security Considerations
 
-- **Authentication & Authorization**: новых входов нет. Вкладка и открытие PDF читают те же маршруты, что и скачивание, с cookie сеанса; чужая или удалённая беседа отвечает 404, и вкладка показывает сбой.
+- **Authentication & Authorization**: новых входов нет. Вкладка и открытие PDF читают те же маршруты, что и скачивание, с cookie сеанса; список файлов удалённой или чужой беседы и байты удалённого или закрытого файла отвечают 404, и вкладка показывает сбой.
 - **Input Validation**: содержимое файла — недоверенный ввод. Текст и HTML стоят текстовым узлом, который React экранирует. Markdown проходит `MarkdownText` без сырого HTML и с политикой ссылок и картинок ответа (KD-7). PDF открывается в отдельной вкладке браузера, у которой снята ссылка на страницу беседы (KD-2). `frame-src` не меняется.
 - **Sensitive Data Handling**: журнал пишет id файла, беседу, вид и размер, но не содержимое файла (NFR-02).
 
@@ -418,3 +418,4 @@ sequenceDiagram
 | 1.5 | 2026-12-13 | По chat-aui-model 1.2: файл сабагента открывается со страницы агента (KD-4, KD-5, Building-block Inventory, FR-01) |
 | 1.6 | 2026-12-22 | `frame-src` политики страницы пускает только оболочку рамки MCP App, `blob:` в нём нет (KD-1) |
 | 1.7 | 2026-12-26 | По коду: файл из вкладки сабагента открывается вкладкой в той же панели (KD-4, KD-5, Building-block Inventory, DC, Contract Definitions) |
+| 1.8 | 2026-12-26 | По коду: байты файла — по адресу `/api/files/:fileId/content` (Flow, Security Considerations) |

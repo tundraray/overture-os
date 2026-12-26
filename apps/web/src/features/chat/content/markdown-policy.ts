@@ -14,3 +14,12 @@ export function linkPolicy(url: string | undefined): LinkPolicy {
   if (href.toLowerCase().startsWith('mailto:')) return { kind: 'mail', href };
   return { kind: 'new-tab', href };
 }
+
+/** What an `<a>` that opens a safe link carries. */
+export const linkProps = ({
+  kind,
+  href,
+}: Exclude<LinkPolicy, { kind: 'unsafe' }>) =>
+  kind === 'new-tab'
+    ? { href, target: '_blank', rel: 'noopener noreferrer' }
+    : { href };

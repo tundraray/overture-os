@@ -145,20 +145,23 @@ export class IdentityUsersRepository {
     return row;
   }
 
-  /** Id, name and status of the users named, by name. */
+  /** Id, name, email and status of the users named, by name; one without a name stands by the email. */
   async names(
     userIds: string[],
-  ): Promise<{ id: string; name: string; status: string }[]> {
+  ): Promise<Pick<IdentityUserRow, 'id' | 'name' | 'email' | 'status'>[]> {
     if (userIds.length === 0) return [];
     return this.db.client
       .select({
         id: identityUsers.id,
         name: identityUsers.name,
+        email: identityUsers.email,
         status: identityUsers.status,
       })
       .from(identityUsers)
       .where(inArray(identityUsers.id, userIds))
-      .orderBy(asc(identityUsers.name));
+      .orderBy(
+        sql`coalesce(nullif(${identityUsers.name}, ''), ${identityUsers.email})`,
+      );
   }
 
   /** Up to `limit` users by name, then id, strictly after `after` (keyset over the pair). */

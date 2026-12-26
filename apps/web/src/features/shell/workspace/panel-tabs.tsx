@@ -53,6 +53,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import type { Resource } from '@/hooks/use-resource';
 import { agentDescription } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
@@ -258,8 +259,9 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   document: {
     Label: ItemName,
     Body: ({ tab, onClose }) => (
+      // Another document's tab starts on its text, with its own editor.
       <DocumentTab
-        threadId={tab.threadId}
+        key={tabKey(tab)}
         documentId={tab.documentId}
         draftKey={tabKey(tab)}
         onClose={onClose}
@@ -369,7 +371,7 @@ export function PanelTabs({
   onHide: () => void;
 }) {
   const t = useTranslations('shell.panel');
-  const { panel, leaveGuard } = useShellServices();
+  const { panel, leaveGuard, editDrafts } = useShellServices();
   const tabs = useStore(panel, (state) => state.tabs);
   const selected = useStore(panel, selectedTabOf);
   const focusPending = useStore(panel, (state) => state.focusPending);
@@ -398,6 +400,7 @@ export function PanelTabs({
   const closeTab = (key: string): void => {
     const close = (): void => {
       panel.close(key);
+      editDrafts.dropCancelled(key);
       requestAnimationFrame(() => selectedPillElement()?.focus());
     };
     if (!isHeld(leaveGuard.getState(), key)) close();
@@ -415,6 +418,7 @@ export function PanelTabs({
 
   const selectedKey = selected === null ? null : tabKey(selected);
   const { listRef, fade } = useSelectedInView(selectedKey, tabs);
+  const keyboardInset = useKeyboardInset();
   return (
     <PanelDataContext value={data}>
       <Tabs
@@ -423,6 +427,10 @@ export function PanelTabs({
           panel.select(value === OVERVIEW ? null : value)
         }
         className="min-h-0 flex-1 gap-0"
+        // The bottom of a tab stands above the on-screen keyboard and the device's home indicator.
+        style={{
+          paddingBottom: `max(${keyboardInset}px, env(safe-area-inset-bottom))`,
+        }}
       >
         <div className="flex h-(--chrome-height) shrink-0 items-center gap-1 px-3">
           <span id={hintId} hidden>

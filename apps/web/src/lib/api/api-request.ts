@@ -472,8 +472,12 @@ export async function downloadFile({
   path: string;
   name: string;
 }): Promise<void> {
-  const bytes = await readFileBytes({ path });
-  const url = URL.createObjectURL(new Blob([bytes]));
+  saveBlob(new Blob([await readFileBytes({ path })]), name);
+}
+
+/** Has the browser save `blob` as a file called `name`. */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

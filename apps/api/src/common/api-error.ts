@@ -126,6 +126,19 @@ const API_ERRORS: Record<
   },
   DOCUMENT_READ_ONLY: { status: 409, message: 'Document is read-only' },
   PROPOSAL_NOT_FOUND: { status: 404, message: 'Proposal not found' },
+  PROPOSAL_CHANGED: {
+    status: 409,
+    message: 'Proposal changed since it was read',
+  },
+  ITEM_FORBIDDEN: {
+    status: 403,
+    message: 'Your access does not allow this action',
+  },
+  COMMENT_NOT_FOUND: { status: 404, message: 'Comment not found' },
+  COMMENT_CLOSED: {
+    status: 409,
+    message: 'The comment does not take this action now',
+  },
   INVALID_ARGUMENTS: { status: 400, message: 'Invalid arguments' },
   NOT_FINISHED: { status: 409, message: 'Agent is not finished' },
   PARENT_FINISHED: { status: 409, message: 'Parent agent is finished' },

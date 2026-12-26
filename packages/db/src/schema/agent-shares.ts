@@ -1,19 +1,41 @@
+import { type ItemLevel, ItemLevelSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { agents } from './agents';
-import { createdAt } from './helpers';
+import { documents } from './documents';
+import { files } from './files';
+import { createdAt, isOneOf, literal } from './helpers';
 import { identityRoles } from './identity-roles';
 import { identityUsers } from './identity-users';
 
-/** A holder of an agent's audience: exactly one of a role, a user or everyone. */
+const { view } = ItemLevelSchema.enum;
+
+/**
+ * A holder of one shared subject — an agent of any kind, a document or a file: exactly one of a role, a user or
+ * everyone. Only a document is shared above the level `view`.
+ */
 export const agentShares = app.table(
   'agent_shares',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    agentId: uuid('agent_id')
-      .notNull()
-      .references(() => agents.id, { onDelete: 'cascade' }),
+    agentId: uuid('agent_id').references(() => agents.id, {
+      onDelete: 'cascade',
+    }),
+    documentId: integer('document_id').references(() => documents.id, {
+      onDelete: 'cascade',
+    }),
+    fileId: uuid('file_id').references(() => files.id, {
+      onDelete: 'cascade',
+    }),
     roleId: uuid('role_id').references(() => identityRoles.id, {
       onDelete: 'cascade',
     }),
@@ -21,17 +43,29 @@ export const agentShares = app.table(
       onDelete: 'cascade',
     }),
     everyone: boolean('everyone').notNull().default(false),
+    level: text('level').$type<ItemLevel>().notNull().default(view),
     createdAt: createdAt(),
   },
   (t) => [
-    unique('agent_shares_agent_holder_key')
-      .on(t.agentId, t.roleId, t.userId, t.everyone)
+    /** A holder stands at a subject once, whatever his level. */
+    unique('agent_shares_subject_holder_key')
+      .on(t.agentId, t.documentId, t.fileId, t.roleId, t.userId, t.everyone)
       .nullsNotDistinct(),
+    index('agent_shares_document_idx').on(t.documentId),
+    index('agent_shares_file_idx').on(t.fileId),
     index('agent_shares_role_idx').on(t.roleId),
     index('agent_shares_user_idx').on(t.userId),
     check(
+      'agent_shares_subject_check',
+      sql`num_nonnulls(${t.agentId}, ${t.documentId}, ${t.fileId}) = 1`,
+    ),
+    check(
       'agent_shares_holder_check',
       sql`num_nonnulls(${t.roleId}, ${t.userId}, nullif(${t.everyone}, false)) = 1`,
+    ),
+    check(
+      'agent_shares_level_check',
+      sql`${isOneOf(t.level, ItemLevelSchema.options)} and (${t.level} = ${literal(view)} or ${t.documentId} is not null)`,
     ),
   ],
 );

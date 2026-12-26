@@ -1,5 +1,5 @@
 {
-  "id": "36e5bd1d-42fe-4004-b1a0-51b17db6abe4",
+  "id": "2339eb76-3a98-4ddb-a325-1be63177f472",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3251,7 +3251,19 @@
           "name": "agent_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "role_id": {
           "name": "role_id",
@@ -3272,6 +3284,13 @@
           "notNull": true,
           "default": false
         },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'view'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3281,6 +3300,36 @@
         }
       },
       "indexes": {
+        "agent_shares_document_idx": {
+          "name": "agent_shares_document_idx",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_shares_file_idx": {
+          "name": "agent_shares_file_idx",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "agent_shares_role_idx": {
           "name": "agent_shares_role_idx",
           "columns": [
@@ -3327,6 +3376,34 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "agent_shares_document_id_documents_id_fk": {
+          "name": "agent_shares_document_id_documents_id_fk",
+          "tableFrom": "agent_shares",
+          "tableTo": "documents",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agent_shares_file_id_files_id_fk": {
+          "name": "agent_shares_file_id_files_id_fk",
+          "tableFrom": "agent_shares",
+          "tableTo": "files",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "file_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "agent_shares_role_id_identity_roles_id_fk": {
           "name": "agent_shares_role_id_identity_roles_id_fk",
           "tableFrom": "agent_shares",
@@ -3358,11 +3435,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "agent_shares_agent_holder_key": {
-          "name": "agent_shares_agent_holder_key",
+        "agent_shares_subject_holder_key": {
+          "name": "agent_shares_subject_holder_key",
           "nullsNotDistinct": true,
           "columns": [
             "agent_id",
+            "document_id",
+            "file_id",
             "role_id",
             "user_id",
             "everyone"
@@ -3371,9 +3450,17 @@
       },
       "policies": {},
       "checkConstraints": {
+        "agent_shares_subject_check": {
+          "name": "agent_shares_subject_check",
+          "value": "num_nonnulls(\"app\".\"agent_shares\".\"agent_id\", \"app\".\"agent_shares\".\"document_id\", \"app\".\"agent_shares\".\"file_id\") = 1"
+        },
         "agent_shares_holder_check": {
           "name": "agent_shares_holder_check",
           "value": "num_nonnulls(\"app\".\"agent_shares\".\"role_id\", \"app\".\"agent_shares\".\"user_id\", nullif(\"app\".\"agent_shares\".\"everyone\", false)) = 1"
+        },
+        "agent_shares_level_check": {
+          "name": "agent_shares_level_check",
+          "value": "\"app\".\"agent_shares\".\"level\" in ('view', 'comment', 'edit') and (\"app\".\"agent_shares\".\"level\" = 'view' or \"app\".\"agent_shares\".\"document_id\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -4156,6 +4243,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reverted_from": {
           "name": "reverted_from",
           "type": "integer",
@@ -4169,6 +4262,21 @@
           "columns": [
             {
               "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_versions_user_idx": {
+          "name": "document_versions_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4208,6 +4316,20 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "document_versions_user_id_identity_users_id_fk": {
+          "name": "document_versions_user_id_identity_users_id_fk",
+          "tableFrom": "document_versions",
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -4229,6 +4351,187 @@
         "document_versions_reverted_from_check": {
           "name": "document_versions_reverted_from_check",
           "value": "(\"app\".\"document_versions\".\"reverted_from\" is null) = (\"app\".\"document_versions\".\"kind\" <> 'reverted')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.document_comments": {
+      "name": "document_comments",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quote": {
+          "name": "quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "before": {
+          "name": "before",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "after": {
+          "name": "after",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handed_at": {
+          "name": "handed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "document_comments_document_idx": {
+          "name": "document_comments_document_idx",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_comments_parent_idx": {
+          "name": "document_comments_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_comments_author_idx": {
+          "name": "document_comments_author_idx",
+          "columns": [
+            {
+              "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_comments_document_id_documents_id_fk": {
+          "name": "document_comments_document_id_documents_id_fk",
+          "tableFrom": "document_comments",
+          "tableTo": "documents",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "document_comments_parent_id_document_comments_id_fk": {
+          "name": "document_comments_parent_id_document_comments_id_fk",
+          "tableFrom": "document_comments",
+          "tableTo": "document_comments",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "document_comments_author_id_identity_users_id_fk": {
+          "name": "document_comments_author_id_identity_users_id_fk",
+          "tableFrom": "document_comments",
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "author_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "document_comments_kind_check": {
+          "name": "document_comments_kind_check",
+          "value": "case when \"app\".\"document_comments\".\"parent_id\" is null then num_nulls(\"app\".\"document_comments\".\"quote\", \"app\".\"document_comments\".\"before\", \"app\".\"document_comments\".\"after\", \"app\".\"document_comments\".\"position\") = 0 else num_nonnulls(\"app\".\"document_comments\".\"quote\", \"app\".\"document_comments\".\"before\", \"app\".\"document_comments\".\"after\", \"app\".\"document_comments\".\"position\", \"app\".\"document_comments\".\"resolved_at\", \"app\".\"document_comments\".\"handed_at\") = 0 and \"app\".\"document_comments\".\"text\" is not null end"
         }
       },
       "isRLSEnabled": false

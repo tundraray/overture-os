@@ -14,6 +14,7 @@ import {
   type AgentRecordRow,
   AgentsRepository,
   type LibraryViewer,
+  SharesRepository,
 } from '@overture-os/db';
 import { AccessService } from '../../access/access.service';
 import { AuditLog } from '../../audit/audit-log';
@@ -158,6 +159,7 @@ function authorOf(user: UserName): RecordAuthor {
 export class LibraryRecords {
   constructor(
     private readonly repository: AgentsRepository,
+    private readonly shares: SharesRepository,
     private readonly identity: IdentityDirectory,
     private readonly access: AccessService,
     private readonly auditLog: AuditLog,
@@ -196,14 +198,6 @@ export class LibraryRecords {
     return this.named(
       await this.stored(await this.repository.findInPanel(query)),
     );
-  }
-
-  /** Who looks: enabled or not and his roles now, read at every operation (KD-2). */
-  async viewerOf(id: string): Promise<LibraryViewer> {
-    // One after another: inside a caller's transaction (a schedule's chip) every read shares one client.
-    const active = await this.identity.isActive(id);
-    const roleIds = await this.identity.rolesOf(id);
-    return { id, active, roleIds };
   }
 
   async contextOf(
@@ -266,7 +260,7 @@ export class LibraryRecords {
     activeVersionId: string,
     release: PluginContent,
   ): Promise<PluginParts> {
-    // One after another, as `viewerOf`: a lead's action reads inside its transaction.
+    // One after another, as `IdentityDirectory.viewerOf`: a lead's action reads inside its transaction.
     const rows = await this.repository.findPluginRecords(pluginId);
     const versions = await this.repository.recordVersions(pluginId);
     const releaseVersions = await this.repository.findVersions(
@@ -473,9 +467,7 @@ export class LibraryRecords {
   private async stored(
     rows: readonly AgentRecordRow[],
   ): Promise<StoredRecord[]> {
-    const shares = await this.repository.sharesOf(
-      rows.map((record) => record.id),
-    );
+    const shares = await this.shares.ofAgents(rows.map((record) => record.id));
     return toStoredRecords(rows, shares);
   }
 
@@ -483,7 +475,7 @@ export class LibraryRecords {
   private async named(
     stored: readonly StoredRecord[],
   ): Promise<LibraryRecord[]> {
-    // One after another, as `viewerOf`: a schedule's chip resolves its record inside the trigger's transaction.
+    // One after another, as `IdentityDirectory.viewerOf`: a schedule's chip resolves its record inside the trigger's transaction.
     const roles = await this.identity.roleNames(
       stored.flatMap((record) => record.holders.roleIds),
     );

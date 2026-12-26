@@ -25,7 +25,7 @@ import { useStore } from 'zustand';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { FileSummarySchema, type FileSummary } from '@overture-os/contracts';
 import type { ComposerFile } from '@/lib/shell/composer-seed';
-import { threadFileUrl } from '@/features/chat/threads-api-client';
+import { fileContentUrl } from '@/features/chat/threads-api-client';
 import { useFileDownload, useOpenFile } from '@/features/chat/open-file';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { WORKSPACE_ID } from '@/lib/shell/panel-store';
@@ -296,10 +296,9 @@ export const ComposerFileTile: FC<{
  */
 const FileDownloadLink: FC<{
   file: FileSummary;
-  threadId: string;
   className: string;
   children: ReactNode;
-}> = ({ file, threadId, className, children }) => {
+}> = ({ file, className, children }) => {
   const t = useTranslations('chat.files');
   const tFormats = useTranslations('formats');
   const download = useFileDownload();
@@ -310,11 +309,11 @@ const FileDownloadLink: FC<{
         <TooltipTrigger
           render={
             <a
-              href={threadFileUrl(threadId, file.id)}
+              href={fileContentUrl(file.id)}
               aria-label={t('download', { name: file.name, size })}
               onClick={(event) => {
                 event.preventDefault();
-                download(threadId, file);
+                download(file);
               }}
               className={className}
             />
@@ -348,7 +347,7 @@ export const FileOpenTarget: FC<{
   const route = routeOf(file);
   if (route === 'download')
     return (
-      <FileDownloadLink file={file} threadId={threadId} className={className}>
+      <FileDownloadLink file={file} className={className}>
         {children}
       </FileDownloadLink>
     );
@@ -439,7 +438,7 @@ export const FileListRow: FC<{
           // The file's address on the API: next/image cannot fetch it with the session.
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={threadFileUrl(threadId, file.id)}
+            src={fileContentUrl(file.id)}
             alt=""
             onError={() => setPreviewFailed(true)}
             className="size-8 shrink-0 rounded-md object-cover"
@@ -473,7 +472,7 @@ export const FileListRow: FC<{
         type="button"
         variant="ghost"
         side="top"
-        onClick={() => download(threadId, file)}
+        onClick={() => download(file)}
         className="text-subtle-foreground hover:text-foreground size-7 shrink-0 p-0 max-md:size-9 touch:size-9"
       >
         <DownloadIcon aria-hidden className="size-4" />

@@ -39,5 +39,11 @@
   "modelsLoaded": "Загружено моделей: {count}",
   "agentEnded": "Агент «{name}»: {status}",
   "delegationEnded": "Поручение по списку закончено: {done} готово, {failed} с ошибкой",
-  "thought": "Думает: {thought}"
+  "thought": "Думает: {thought}",
+  "commentAdded": "Комментарий добавлен",
+  "replyAdded": "Ответ добавлен",
+  "commentResolved": "Решено",
+  "commentReopened": "Открыт снова",
+  "commentHanded": "Отдано агенту",
+  "commentDeleted": "Удалено"
 }

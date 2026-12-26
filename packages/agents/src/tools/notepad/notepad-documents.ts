@@ -1,9 +1,11 @@
 import type { Logger } from '@overture-os/common';
 import {
-  DOCUMENT_MAX_CHARS,
+  type AcceptProposalBody,
   type DocumentVersionKind,
   DocumentVersionKindSchema,
+  type RejectProposalBody,
   type RevertDocumentBody,
+  type SaveDocumentBody,
 } from '@overture-os/contracts';
 import {
   DocumentsRepository,
@@ -13,61 +15,18 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../../agents.tokens';
+import { type DocumentEdit, editDocument } from './edit-document';
 
 const { created, changed, accepted, reverted } = DocumentVersionKindSchema.enum;
 
-/** A change of a document's text: add to its end, or replace a fragment that occurs exactly once. */
-export type DocumentEdit =
-  | { readonly kind: 'append'; readonly text: string }
-  | { readonly kind: 'replace'; readonly old: string; readonly new: string };
-
-type EditDecision =
-  | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'refused'; readonly text: string };
-
-/**
- * The new text of a document after an edit, or the refusal that names why (design-notepad.md KD-2, KD-5): the
- * fragment occurs 0 or several times (non-overlapping), or the result is longer than the document limit.
- */
-export function editDocument(
-  current: string,
-  edit: DocumentEdit,
-): EditDecision {
-  let text: string;
-  if (edit.kind === 'append') {
-    text = current + edit.text;
-  } else {
-    const places = current.split(edit.old).length - 1;
-    if (places === 0)
-      return {
-        kind: 'refused',
-        text: 'The fragment is not in the document; read the document again with notepad_read and copy the fragment exactly.',
-      };
-    if (places > 1)
-      return {
-        kind: 'refused',
-        text: `The fragment occurs ${places} times in the document; give a fragment that occurs exactly once.`,
-      };
-    const at = current.indexOf(edit.old);
-    text =
-      current.slice(0, at) + edit.new + current.slice(at + edit.old.length);
-  }
-  if (text.length > DOCUMENT_MAX_CHARS)
-    return {
-      kind: 'refused',
-      text: `The document would have ${text.length} characters, over the limit of ${DOCUMENT_MAX_CHARS}; it now has ${current.length}. Nothing was written.`,
-    };
-  return { kind: 'text', text };
-}
-
-/** A new document: its conversation, what lists show, its first text and who wrote it (null — the user). */
+/** A new document: its conversation, what lists show, its first text and the agent that wrote it. */
 export type NewDocument = {
   readonly conversationId: string;
   readonly title: string;
   readonly description: string;
   readonly report: boolean;
   readonly text: string;
-  readonly authorId: string | null;
+  readonly authorId: string;
   /** The times of a loaded document (history import); a new one is written now. */
   readonly at?: { readonly createdAt: Date; readonly updatedAt: Date };
 };
@@ -94,29 +53,41 @@ export type UserWrite =
 /** The outcome of a revert: a write, or its source is the current version or a number the document never had. */
 export type UserRevert = UserWrite | { readonly kind: 'invalid_source' };
 
-/** The document has no pending proposal: it was accepted or rejected already (nothing written). */
-type NoProposal = { readonly kind: 'no_proposal' };
+/**
+ * The proposal is not the one the user saw (nothing written): it was accepted or rejected already, or an agent changed
+ * it since.
+ */
+type ProposalRefusal = { readonly kind: 'no_proposal' | 'proposal_changed' };
 
-/** The outcome of accepting the proposal: a write, or there is none. */
-export type UserAccept = UserWrite | NoProposal;
+/** The outcome of accepting the proposal, or of a save that removes it: a write, or a refusal. */
+export type UserAccept = UserWrite | ProposalRefusal;
 
-/** The outcome of rejecting the proposal: it is gone, or there was none. */
-export type UserReject = { readonly kind: 'rejected' } | NoProposal;
+/** The outcome of rejecting the proposal: it is gone, or a refusal. */
+export type UserReject = { readonly kind: 'rejected' } | ProposalRefusal;
+
+/** The pending proposal as a write reads it. */
+type PendingProposal = NonNullable<
+  Awaited<ReturnType<DocumentsRepository['proposal']>>
+>;
 
 /** What a log record calls an operation: the kind of the version it writes, or a change of the proposal only. */
 type Operation = DocumentVersionKind | 'proposed' | 'rejected';
 
-/** The document as the user saw it: its number, conversation and current version. */
+/** The document as the user saw it — its number, conversation and current version — and that user. */
 export type UserRead = Pick<
   StoredDocumentRow,
   'id' | 'conversationId' | 'version'
->;
+> & { readonly userId: string };
 
-/** A new version: what it did, its whole text, its author (null — the user). */
+/**
+ * A new version: what it did, its whole text, the agent that wrote the text (null — the person did) and the person who
+ * saved, reverted or accepted it (null — the agent wrote it itself).
+ */
 type NextVersion = {
   readonly kind: DocumentVersionKind;
   readonly text: string;
   readonly authorId: string | null;
+  readonly userId: string | null;
   readonly revertedFrom?: number;
   readonly createdAt?: Date;
 };
@@ -136,7 +107,8 @@ type NextVersion = {
  * The user's save, revert and accept first move `updated_at` only while the current version is the one the
  * user saw (KD-4): that one conditional update checks and locks the row, so a version taken meanwhile is
  * `changed`, and whatever is read next (the proposal, the source version) is read under the lock. `apps/api` rolls
- * back a refusal. Saved and reverted versions have no author: that is the user's edit of the document (KD-2).
+ * back a refusal. Each of their versions names the user; saved and reverted ones have no author: that is the user's
+ * edit of the document (KD-2).
  */
 @Injectable()
 export class NotepadDocuments {
@@ -159,6 +131,7 @@ export class NotepadDocuments {
       kind: created,
       text,
       authorId,
+      userId: null,
       ...(at === undefined ? {} : { createdAt: at.updatedAt }),
     });
     this.logger.info('document change', {
@@ -228,6 +201,7 @@ export class NotepadDocuments {
       kind: changed,
       text: decision.text,
       authorId: agentId,
+      userId: null,
     });
     this.logger.info('document change', {
       ...logged,
@@ -238,19 +212,29 @@ export class NotepadDocuments {
     return { kind: 'written', text: decision.text };
   }
 
-  /** The user's text as a new version `changed`, only from `expectedVersion` (Flow 1). */
+  /**
+   * The user's text as a new version `changed`, only from `body.expectedVersion`; with `body.expectedProposalAt` it
+   * also removes that proposal, whose chosen changes the text already holds.
+   */
   async saveByUser(
     read: UserRead,
-    text: string,
-    expectedVersion: number,
-  ): Promise<UserWrite> {
-    if (!(await this.rows.touchAtVersion(read.id, expectedVersion)))
+    body: SaveDocumentBody,
+  ): Promise<UserAccept> {
+    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion)))
       return this.refused(read, changed, 'changed');
-    return this.writeByUser(read, expectedVersion, {
+    const version: NextVersion = {
       kind: changed,
-      text,
+      text: body.text,
       authorId: null,
-    });
+      userId: read.userId,
+    };
+    if (body.expectedProposalAt === undefined)
+      return this.writeByUser(read, body.expectedVersion, version);
+    const seen = await this.seenProposal(read, body.expectedProposalAt);
+    if (seen.kind !== 'seen') return this.refused(read, changed, seen.kind);
+    const write = await this.writeByUser(read, body.expectedVersion, version);
+    await this.rows.clearProposal(read.id, seen.proposal.at);
+    return write;
   }
 
   /** The text of `body.version` back as a new version `reverted`, only from `body.expectedVersion` (FR-04). */
@@ -267,49 +251,76 @@ export class NotepadDocuments {
       kind: reverted,
       text: source.text,
       authorId: null,
+      userId: read.userId,
       revertedFrom: source.version,
     });
   }
 
   /**
-   * The proposal's text as a new version `accepted` by its last author, only from `expectedVersion`; the proposal is
-   * then empty (Flow 3). It is taken as it lies under the lock (DD, Part «Out of scope»).
+   * The proposal's text as a new version `accepted` by its last author, only from `body.expectedVersion` and only the
+   * proposal last changed at `body.expectedProposalAt`; the proposal is then empty (Flow 3).
    */
   async acceptByUser(
     read: UserRead,
-    expectedVersion: number,
+    body: AcceptProposalBody,
   ): Promise<UserAccept> {
-    if (!(await this.rows.touchAtVersion(read.id, expectedVersion)))
+    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion)))
       return this.refused(read, accepted, 'changed');
-    const proposal = await this.rows.proposal(read.id);
-    if (proposal === undefined)
-      return this.refused(read, accepted, 'no_proposal');
-    const write = await this.writeByUser(read, expectedVersion, {
+    const seen = await this.seenProposal(read, body.expectedProposalAt);
+    if (seen.kind !== 'seen') return this.refused(read, accepted, seen.kind);
+    const { proposal } = seen;
+    const write = await this.writeByUser(read, body.expectedVersion, {
       kind: accepted,
       text: proposal.text,
       authorId: proposal.authorId,
+      userId: read.userId,
     });
-    await this.rows.clearProposal(read.id);
+    await this.rows.clearProposal(read.id, proposal.at);
     return write;
   }
 
   /**
-   * Empties the proposal without a version; the saved text stays (FR-03). The conditional update checks and locks
-   * together, so after a parallel accept there is no proposal to reject.
+   * Empties the proposal last changed at `expectedProposalAt` without a version; the saved text stays (FR-03). The
+   * conditional update checks and locks together, so a parallel accept or an agent's new change refuses it.
    */
-  async rejectByUser(read: UserRead): Promise<UserReject> {
-    if (!(await this.rows.clearProposal(read.id)))
-      return this.refused(read, 'rejected', 'no_proposal');
+  async rejectByUser(
+    read: UserRead,
+    { expectedProposalAt }: RejectProposalBody,
+  ): Promise<UserReject> {
+    if (!(await this.rows.clearProposal(read.id, new Date(expectedProposalAt))))
+      return this.refused(
+        read,
+        'rejected',
+        (await this.rows.proposal(read.id)) === undefined
+          ? 'no_proposal'
+          : 'proposal_changed',
+      );
     this.logger.info('document change', {
       documentId: read.id,
       conversationId: read.conversationId,
       authorId: null,
+      userId: read.userId,
       operation: 'rejected',
       version: null,
       chars: null,
       outcome: 'rejected',
     });
     return { kind: 'rejected' };
+  }
+
+  /** The pending proposal when it is still the one the user saw; the caller holds the row. */
+  private async seenProposal(
+    read: UserRead,
+    expectedAt: string,
+  ): Promise<
+    | { readonly kind: 'seen'; readonly proposal: PendingProposal }
+    | ProposalRefusal
+  > {
+    const proposal = await this.rows.proposal(read.id);
+    if (proposal === undefined) return { kind: 'no_proposal' };
+    return proposal.at.getTime() === Date.parse(expectedAt)
+      ? { kind: 'seen', proposal }
+      : { kind: 'proposal_changed' };
   }
 
   /** A version of the user from `expected`; the caller already locked the row at it. */
@@ -323,6 +334,7 @@ export class NotepadDocuments {
       documentId: read.id,
       conversationId: read.conversationId,
       authorId: next.authorId,
+      userId: read.userId,
       operation: next.kind,
       version: expected + 1,
       chars: next.text.length,
@@ -332,7 +344,9 @@ export class NotepadDocuments {
   }
 
   /** The user's operation refused with nothing written, and its log record. */
-  private refused<Outcome extends 'changed' | 'invalid_source' | 'no_proposal'>(
+  private refused<
+    Outcome extends 'changed' | 'invalid_source' | ProposalRefusal['kind'],
+  >(
     read: UserRead,
     operation: Operation,
     outcome: Outcome,
@@ -341,6 +355,7 @@ export class NotepadDocuments {
       documentId: read.id,
       conversationId: read.conversationId,
       authorId: null,
+      userId: read.userId,
       operation,
       version: null,
       chars: null,

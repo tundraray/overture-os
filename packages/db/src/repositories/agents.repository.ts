@@ -21,9 +21,9 @@ import {
   agentShares,
   agentVersions,
   agents,
-  identityRoles,
   pluginEnablements,
 } from '../schema';
+import { holdsViewer, type LibraryViewer } from './shares.repository';
 
 /** A row of `agents`. */
 export type AgentRow = typeof agents.$inferSelect;
@@ -87,19 +87,6 @@ export interface AgentVersionRow {
   readonly recordTrainingId: string | null;
 }
 
-/** A holder row of an agent's audience: exactly one of "everyone", a role and a user is set. */
-export type AgentShareRow = Pick<
-  typeof agentShares.$inferSelect,
-  'agentId' | 'everyone' | 'roleId' | 'userId'
->;
-
-/** Who looks: the user, whether they are enabled, and the roles they are in now. */
-export interface LibraryViewer {
-  readonly id: string;
-  readonly active: boolean;
-  readonly roleIds: readonly string[];
-}
-
 /** One panel agent by id, or the panel's list: the built-in records and the plugins (plugins KD-8). */
 export type AgentPanelQuery = { readonly id: string } | 'list';
 
@@ -136,13 +123,6 @@ export interface NewDraftRow {
 export type AgentInsertOutcome =
   | { readonly outcome: 'inserted'; readonly id: string }
   | { readonly outcome: 'name_taken' };
-
-/** The holders a personal record or a plugin gets (design-library KD-10). */
-export interface AgentHolderIds {
-  readonly everyone: boolean;
-  readonly roleIds: readonly string[];
-  readonly userIds: readonly string[];
-}
 
 /** SQLSTATE unique_violation. */
 const UNIQUE_VIOLATION = '23505';
@@ -201,33 +181,6 @@ function holderExists(db: Db, agentId: SQLWrapper, holder: SQL): SQL {
   );
 }
 
-/**
- * A holder row naming the viewer: himself, one of his roles, or "everyone" when his roles hold the built-in
- * "All users" (`IdentityRolesRepository.ofUser` decides who does).
- */
-function viewerHolder(db: Db, viewer: LibraryViewer): SQL {
-  if (viewer.roleIds.length === 0) return eq(agentShares.userId, viewer.id);
-  const roleIds = [...viewer.roleIds];
-  const holdsEveryone = exists(
-    db.client
-      .select({ one: sql`1` })
-      .from(identityRoles)
-      .where(
-        and(
-          eq(identityRoles.builtinKind, 'everyone'),
-          inArray(identityRoles.id, roleIds),
-        ),
-      ),
-  );
-  return (
-    or(
-      eq(agentShares.userId, viewer.id),
-      inArray(agentShares.roleId, roleIds),
-      and(eq(agentShares.everyone, true), holdsEveryone),
-    ) ?? sql`false`
-  );
-}
-
 /** Whether the viewer turned the plugin `pluginId` on (KD-5). */
 function enabledBy(db: Db, pluginId: SQLWrapper, viewer: LibraryViewer): SQL {
   return exists(
@@ -256,7 +209,7 @@ function ownSource(db: Db, viewer: LibraryViewer): SQL {
       or(
         isNull(agents.ownerId),
         eq(agents.ownerId, viewer.id),
-        holderExists(db, agents.id, viewerHolder(db, viewer)),
+        holderExists(db, agents.id, holdsViewer(db, viewer)),
       ),
     ) ?? sql`false`
   );
@@ -290,7 +243,7 @@ function pluginSource(db: Db, viewer: LibraryViewer): SQL {
       isNull(plugin.deletedAt),
       or(
         eq(plugin.ownerId, viewer.id),
-        holderExists(db, plugin.id, viewerHolder(db, viewer)),
+        holderExists(db, plugin.id, holdsViewer(db, viewer)),
       ),
       enabledBy(db, plugin.id, viewer),
       or(notDeleted, not(liveNamesake)),
@@ -366,8 +319,8 @@ function panelQueryCondition(query: AgentPanelQuery): SQL | undefined {
 }
 
 /**
- * Drizzle queries of `agents`, `agent_versions` and `agent_shares`. The only place that reads and writes
- * the catalogue tables (ADR-0016). Agents are read under the visibility procedure (design-library.md) by {@link findVisible}, and under the panel condition
+ * Drizzle queries of `agents` and `agent_versions`: the only place that reads and writes them (ADR-0016); their holders
+ * are read and written by `SharesRepository`. Agents are read under the visibility procedure (design-library.md) by {@link findVisible}, and under the panel condition
  * by {@link findInPanel}, which never finds a personal agent (KD-2); each with a version. A deleted
  * agent answers as a missing one in both, except a record of a plugin its release still names (plugins
  * KD-3, KD-4). The admin right takes
@@ -522,21 +475,6 @@ export class AgentsRepository {
   /** The agents of the admin panel, in the same order: all of them, one list, or one by id when the panel shows it. */
   findInPanel(query: AgentPanelQuery): Promise<AgentRecordRow[]> {
     return this.where(and(inPanel, panelQueryCondition(query)) ?? sql`false`);
-  }
-
-  /** The holder rows of the agents, by the id of the holder row. */
-  async sharesOf(agentIds: readonly string[]): Promise<AgentShareRow[]> {
-    if (agentIds.length === 0) return [];
-    return this.db.client
-      .select({
-        agentId: agentShares.agentId,
-        everyone: agentShares.everyone,
-        roleId: agentShares.roleId,
-        userId: agentShares.userId,
-      })
-      .from(agentShares)
-      .where(inArray(agentShares.agentId, [...agentIds]))
-      .orderBy(asc(agentShares.id));
   }
 
   /**
@@ -767,22 +705,6 @@ export class AgentsRepository {
       if (isNameCollision(error)) return 'name_taken';
       throw error;
     }
-  }
-
-  /** Replaces the agent's holders; the version stays (DC-11). */
-  async replaceHolders(
-    agentId: string,
-    holders: AgentHolderIds,
-  ): Promise<void> {
-    await this.db.client
-      .delete(agentShares)
-      .where(eq(agentShares.agentId, agentId));
-    const rows = [
-      ...(holders.everyone ? [{ agentId, everyone: true }] : []),
-      ...holders.roleIds.map((roleId) => ({ agentId, roleId })),
-      ...holders.userIds.map((userId) => ({ agentId, userId })),
-    ];
-    if (rows.length > 0) await this.db.client.insert(agentShares).values(rows);
   }
 
   /** Marks the agent deleted (KD-7); its versions, holders and memory records stay as rows. */

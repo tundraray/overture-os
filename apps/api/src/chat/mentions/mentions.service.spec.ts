@@ -67,7 +67,7 @@ function service(): MentionsService {
       ] satisfies AgentHistoryEntry[]),
   } as unknown as ViewOperations;
   const documents = {
-    findInTree: (_rootId: string, id: number) =>
+    findInNotepad: (_scope: unknown, id: number) =>
       Promise.resolve(
         id === 7 ? { title: 'Secret doc', text: SECRET } : undefined,
       ),

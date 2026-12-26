@@ -1,6 +1,5 @@
 import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
-  DocumentRefSchema,
   MENTION_INLINE_MAX_CHARS,
   type MentionKind,
 } from '@overture-os/contracts';
@@ -66,16 +65,4 @@ export function conversationSnapshot(
       return [];
     })
     .join('\n\n');
-}
-
-/**
- * The number of a document or of its version from its string form, as the document routes take it, or `undefined`:
- * the round trip rejects forms `Number()` accepts (" 12", "1e3", "012"), so a bad one never reaches Postgres.
- */
-export function documentNumber(value: string): number | undefined {
-  const number = Number(value);
-  return String(number) === value &&
-    DocumentRefSchema.shape.id.safeParse(number).success
-    ? number
-    : undefined;
 }

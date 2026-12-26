@@ -9,6 +9,7 @@ import {
   MessagesSquareIcon,
   PanelLeftIcon,
   PanelLeftOpenIcon,
+  ShapesIcon,
   ShieldCheckIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,11 +26,12 @@ import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import { focusShellTarget } from '@/lib/focus';
 import {
   adminPath,
-  appsPath,
+  isSpaceRoute,
   libraryPath,
   notificationsPath,
   parseShellRoute,
   schedulesPath,
+  spacePath,
   trackerPath,
 } from '@/lib/shell-route';
 import { useAdminRight } from '@/lib/shell/use-admin-right';
@@ -39,7 +41,6 @@ import { RailBadge } from './rail-badge';
 import { UserMenu } from './user-menu';
 import { WhatsNewButton } from './whats-new';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
-import { RECORD_KIND_ICON } from '@/features/library/record-label';
 
 /** `id` of SB-01, the card the rail's "Sidebar" button controls (rendered expanded and collapsed). */
 export const SIDEBAR_ID = 'shell-sidebar';
@@ -112,10 +113,10 @@ export function NavRail({ onMobilePick }: NavRailProps) {
             onPick={onPick}
           />
           <RailLink
-            href={appsPath()}
-            label={t('sidebar.apps')}
-            icon={RECORD_KIND_ICON.app}
-            current={route.kind === 'apps' || route.kind === 'app'}
+            href={spacePath()}
+            label={t('sidebar.space')}
+            icon={ShapesIcon}
+            current={isSpaceRoute(route)}
             onPick={onPick}
           />
           <RailLink

@@ -4,6 +4,7 @@ import type { AppContent, RecordBody } from '@overture-os/contracts';
 import type { AppConsentKey, AppConsentsRepository } from '@overture-os/db';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuditEntry, AuditLog } from '../audit/audit-log';
+import type { IdentityDirectory } from '../identity/identity-directory';
 import type { LibraryRecord } from '../library/library.types';
 import type { LibraryRecords } from '../library/records/library-records';
 import { AppsService } from './apps.service';
@@ -38,8 +39,6 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
     version,
   }));
   const records = {
-    viewerOf: (id: string) =>
-      Promise.resolve({ id, active: true, roleIds: [] }),
     visibleOne: () =>
       Promise.resolve(
         body === undefined
@@ -52,6 +51,10 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
             } as unknown as LibraryRecord),
       ),
   } as unknown as LibraryRecords;
+  const identity = {
+    viewerOf: (id: string) =>
+      Promise.resolve({ id, active: true, roleIds: [] }),
+  } as unknown as IdentityDirectory;
   const auditLog = {
     record: vi.fn((entry: AuditEntry) => {
       audit.push(entry);
@@ -80,6 +83,7 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
   return {
     service: new AppsService(
       records,
+      identity,
       auditLog,
       { run } as unknown as AppFunctions,
       { callTool } as unknown as McpApps,

@@ -10,8 +10,6 @@ import { fenceTitle } from '@/features/chat/inline-vis/fence';
 import { useFenceInText } from '@/features/chat/inline-vis/use-fence-in-text';
 import { DiagramDrawing, useDiagramDrawing } from './presentation-diagram';
 
-export const MERMAID_LANGUAGE = 'mermaid';
-
 /** A closed, non-empty `mermaid` fragment drawn: the picture across the column, the caption row with "Show code". */
 function DrawnDiagram(props: SyntaxHighlighterProps) {
   const t = useTranslations('chat.diagram');

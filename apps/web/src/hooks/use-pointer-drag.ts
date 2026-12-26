@@ -11,7 +11,8 @@ export type PointerDragMove = {
 };
 
 export type PointerDragOptions = {
-  /** The elements a drag starts from; a press on a button or a field inside one starts none. */
+  /** The elements a drag starts from; a press on a button or a field inside one starts none, and a source
+   * that is a button itself starts one. */
   sourceSelector: string;
   /** The drop targets: the closest one to the element under the pointer receives the drop. */
   targetSelector: string;
@@ -23,7 +24,7 @@ export type PointerDragOptions = {
   onEnd: (end: { source: HTMLElement; target: HTMLElement | null }) => void;
 };
 
-/** A press here belongs to the control, never to a drag of the source around it. */
+/** A press here belongs to the control, never to a drag of the source around it; a control that is the source drags. */
 const NO_DRAG_START = 'button, input, textarea, select, [contenteditable]';
 
 const blockClick = (event: MouseEvent): void => {
@@ -62,7 +63,10 @@ export function usePointerDrag(
     const pressed = event.target;
     const source = pressed.closest<HTMLElement>(latest.current.sourceSelector);
     const control = pressed.closest(NO_DRAG_START);
-    if (source === null || (control !== null && source.contains(control)))
+    if (
+      source === null ||
+      (control !== null && control !== source && source.contains(control))
+    )
       return;
 
     const { pointerId, clientX: startX, clientY: startY } = event;

@@ -12,7 +12,7 @@ import type { AgentNode } from '@overture-os/contracts';
 import { CircleXIcon } from 'lucide-react';
 import type { AgentStatusView } from '@/components/agent-status';
 import { shownStatus } from '@/features/chat/cards/agent-row';
-import { DocumentMarkdown } from '@/features/chat/cards/notepad-document';
+import { DocumentMarkdown } from '@/features/chat/content/document-markdown';
 import {
   SubagentList,
   type SubagentItem,

@@ -3,10 +3,10 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import type {
-  Document,
-  DocumentVersionSummary,
-  DocumentVersionsView,
+import {
+  ThreadsErrorCodeSchema,
+  type DocumentVersionSummary,
+  type DocumentVersionsView,
 } from '@overture-os/contracts';
 import {
   CurrentVersionBadge,
@@ -18,6 +18,11 @@ import { diffTextLines } from '@/components/line-diff';
 import { TextDiff } from '@/components/text-diff';
 import { Button } from '@/components/ui/button';
 import { useReloadOnChange } from '@/components/session-task-list';
+import {
+  isAccessLost,
+  isReadOnly,
+} from '@/features/chat/cards/document-access';
+import type { EditableDocument } from '@/features/chat/threads-api-client';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { TabError, TabLoading } from '@/components/tab-state';
 import { useResource } from '@/hooks/use-resource';
@@ -39,6 +44,17 @@ const focusOnAttach = (element: HTMLElement | null): void => {
   element?.focus();
 };
 
+/** Names who made a document's version: the agent or the person, and both for an accepted suggestion. */
+export function useVersionAuthor(): (
+  version: Pick<DocumentVersionSummary, 'writer' | 'person'>,
+) => string {
+  const t = useTranslations('agents.documents');
+  return ({ writer, person }) =>
+    writer !== null && person !== null
+      ? t('acceptedBy', { agent: writer, name: person })
+      : (writer ?? person ?? '');
+}
+
 type VersionDescription = { kind: string; who: string; at: string };
 
 /** The version line's texts (MC-7); a `reverted` version names the time of the version it brought back. */
@@ -47,13 +63,14 @@ function useDescribeVersion(
 ): (version: DocumentVersionSummary) => VersionDescription {
   const t = useTranslations('agents.documents');
   const format = useFormatter();
+  const authorOf = useVersionAuthor();
   const at = (iso: string): string => format.dateTime(new Date(iso), 'dayTime');
   return (version) => ({
     kind:
       version.kind === 'reverted'
         ? t('versions.kind.reverted', { at: at(restoredFrom(list, version)) })
         : t(`versions.kind.${version.kind}`),
-    who: version.writer ?? t('you'),
+    who: authorOf(version),
     at: at(version.at),
   });
 }
@@ -79,7 +96,7 @@ function restoredFrom(
  * the conversation, so a new version appears on top in place.
  */
 export function DocumentHistory({
-  threadId,
+  liveThreadId,
   document,
   view,
   onView,
@@ -87,11 +104,13 @@ export function DocumentHistory({
   onVersionMode,
   onBack,
   onReverted,
+  onRefused,
   renderText,
 }: {
-  threadId: string;
+  /** The conversation whose changes read the list again; null — it is read once. */
+  liveThreadId: string | null;
   /** The document as the tab shows it: its version is the one a restore expects. */
-  document: Document;
+  document: EditableDocument;
   view: HistoryView;
   onView: (view: HistoryView) => void;
   versionMode: VersionMode;
@@ -99,20 +118,22 @@ export function DocumentHistory({
   /** «Back to document». */
   onBack: () => void;
   /** The restore's answer and the restored version's time. */
-  onReverted: (answer: Document, at: string) => void;
+  onReverted: (answer: EditableDocument, at: string) => void;
+  /** The document changed since the versions were read; it is read again. */
+  onRefused: () => void;
   /** A version's text drawn as the tab draws the saved one. */
   renderText: (text: string) => ReactNode;
 }) {
   const t = useTranslations('agents.documents.versions');
   const { apiClient } = useShellServices();
   const versions = useResource(
-    () => apiClient.getThreadDocumentVersions(threadId, document.id),
-    `${threadId}|${document.id}`,
+    () => apiClient.getDocumentVersions(document.id),
+    String(document.id),
     'agents',
   );
   // A list that failed to read is read again only by "Try again".
   useReloadOnChange(
-    versions.status === 'error' ? null : threadId,
+    versions.status === 'error' ? null : liveThreadId,
     versions.reload,
   );
 
@@ -135,13 +156,16 @@ export function DocumentHistory({
           ) : (
             <VersionView
               key={view.version}
-              threadId={threadId}
               document={document}
               version={view.version}
               list={list}
               mode={versionMode}
               onMode={onVersionMode}
               onReverted={onReverted}
+              onRefused={() => {
+                versions.reload();
+                onRefused();
+              }}
               renderText={renderText}
             />
           ))}
@@ -288,22 +312,23 @@ function VersionModeSwitch({
  * failure is MC-7 under the text, the button available again.
  */
 function VersionView({
-  threadId,
   document,
   version,
   list,
   mode,
   onMode,
   onReverted,
+  onRefused,
   renderText,
 }: {
-  threadId: string;
-  document: Document;
+  document: EditableDocument;
   version: number;
   list: DocumentVersionsView;
   mode: VersionMode;
   onMode: (mode: VersionMode) => void;
-  onReverted: (answer: Document, at: string) => void;
+  onReverted: (answer: EditableDocument, at: string) => void;
+  /** Reads the document and its versions again. */
+  onRefused: () => void;
   renderText: (text: string) => ReactNode;
 }) {
   const t = useTranslations('agents.documents.versions');
@@ -312,16 +337,12 @@ function VersionView({
   const read = useResource(
     () =>
       Promise.all([
-        apiClient.getThreadDocumentVersion(threadId, document.id, version),
+        apiClient.getDocumentVersion(document.id, version),
         version > 1
-          ? apiClient.getThreadDocumentVersion(
-              threadId,
-              document.id,
-              version - 1,
-            )
+          ? apiClient.getDocumentVersion(document.id, version - 1)
           : null,
       ]),
-    `${threadId}|${document.id}|${version}`,
+    `${document.id}|${version}`,
     'agents',
   );
   const [shownRead, previousRead] = read.data ?? [];
@@ -351,7 +372,6 @@ function VersionView({
   async function restore(): Promise<void> {
     const expectedVersion = document.version;
     const fields = {
-      threadId,
       documentId: document.id,
       version,
       expectedVersion,
@@ -359,11 +379,10 @@ function VersionView({
     setReverting(true);
     setFailed(false);
     try {
-      const answer = await apiClient.revertThreadDocument(
-        threadId,
-        document.id,
-        { version, expectedVersion },
-      );
+      const answer = await apiClient.revertDocument(document.id, {
+        version,
+        expectedVersion,
+      });
       logger.info(REVERT_EVENT, { ...fields, newVersion: answer.version });
       onReverted(answer, description.at);
     } catch (cause) {
@@ -375,6 +394,12 @@ function VersionView({
       else logger.error(`${REVERT_EVENT}: failed`, { ...fields, error: cause });
       setFailed(true);
       setReverting(false);
+      if (
+        isAccessLost(cause) ||
+        (isApiRequestError(cause) &&
+          cause.code === ThreadsErrorCodeSchema.enum.DOCUMENT_VERSION_CONFLICT)
+      )
+        onRefused();
     }
   }
 
@@ -405,7 +430,7 @@ function VersionView({
           <div className="mt-2">{renderText(shown.text)}</div>
         </>
       )}
-      {!current && !document.readOnly && (
+      {!current && !isReadOnly(document) && (
         <div className="flex justify-end py-2">
           <Button
             type="button"

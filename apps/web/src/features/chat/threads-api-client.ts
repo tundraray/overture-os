@@ -16,6 +16,7 @@ import {
   type DocumentVersion,
   type DocumentVersionsView,
   type AcceptProposalBody,
+  type RejectProposalBody,
   type RevertDocumentBody,
   type SaveDocumentBody,
   InheritedHistorySchema,
@@ -396,99 +397,103 @@ async function getThreadDocuments(
   });
 }
 
-async function getThreadDocument(
-  threadId: string,
-  documentId: number,
-): Promise<Document> {
+const documentRoute = (documentId: number): string =>
+  `/api/documents/${encodeURIComponent(documentId)}`;
+
+/** A document the viewer may edit: its owner's, or one opened to him for editing. */
+const EditableDocumentSchema = z.discriminatedUnion('access', [
+  DocumentSchema.options[1],
+  DocumentSchema.options[2],
+]);
+export type EditableDocument = z.infer<typeof EditableDocumentSchema>;
+
+async function getDocument(documentId: number): Promise<Document> {
   return apiRequest({
-    path: `${threadRoute(threadId)}/documents/${documentId}`,
+    path: documentRoute(documentId),
     schema: DocumentSchema,
   });
 }
 
 /**
- * The user's text as a new version (document-coediting Flow 1); 409 DOCUMENT_VERSION_CONFLICT when the current
- * version is no longer `expectedVersion`. Answers the whole document.
+ * The user's text as a new version; 409 DOCUMENT_VERSION_CONFLICT when the current version is no longer
+ * `expectedVersion`. With `expectedProposalAt` the save also removes the proposal of that time, 409 PROPOSAL_CHANGED
+ * when it is another one now.
  */
-async function saveThreadDocument(
-  threadId: string,
+async function saveDocument(
   documentId: number,
   body: SaveDocumentBody,
-): Promise<Document> {
+): Promise<EditableDocument> {
   return apiRequest({
-    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}`,
+    path: documentRoute(documentId),
     method: 'PUT',
     body,
-    schema: DocumentSchema,
+    schema: EditableDocumentSchema,
   });
 }
 
-/** The document's versions, newest first, without texts (document-coediting Flow 4). */
-async function getThreadDocumentVersions(
-  threadId: string,
+/** The document's versions, newest first, without texts. */
+async function getDocumentVersions(
   documentId: number,
 ): Promise<DocumentVersionsView> {
   return apiRequest({
-    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/versions`,
+    path: `${documentRoute(documentId)}/versions`,
     schema: DocumentVersionsViewSchema,
   });
 }
 
-/** One version of the document with its text (document-coediting Flow 4). */
-async function getThreadDocumentVersion(
-  threadId: string,
+/** One version of the document with its text. */
+async function getDocumentVersion(
   documentId: number,
   version: number,
 ): Promise<DocumentVersion> {
   return apiRequest({
-    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(version)}`,
+    path: `${documentRoute(documentId)}/versions/${encodeURIComponent(version)}`,
     schema: DocumentVersionSchema,
   });
 }
 
 /**
- * Brings back the text of `version` as a new version (document-coediting Flow 4); 409 DOCUMENT_VERSION_CONFLICT when
- * the current version is no longer `expectedVersion`. Answers the whole document.
+ * Brings back the text of `version` as a new version; 409 DOCUMENT_VERSION_CONFLICT when the current version is no
+ * longer `expectedVersion`.
  */
-async function revertThreadDocument(
-  threadId: string,
+async function revertDocument(
   documentId: number,
   body: RevertDocumentBody,
-): Promise<Document> {
+): Promise<EditableDocument> {
   return apiRequest({
-    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/revert`,
+    path: `${documentRoute(documentId)}/revert`,
     method: 'POST',
     body,
-    schema: DocumentSchema,
+    schema: EditableDocumentSchema,
   });
 }
 
 /**
- * Makes the pending proposal's text a new version `accepted` (document-coediting Flow 3); 404 PROPOSAL_NOT_FOUND when
- * there is no proposal, 409 DOCUMENT_VERSION_CONFLICT when the current version is no longer `expectedVersion`.
+ * Makes the proposal the user saw a new version; 404 PROPOSAL_NOT_FOUND when there is none, 409 PROPOSAL_CHANGED when
+ * it is another one now, 409 DOCUMENT_VERSION_CONFLICT when the current version is no longer `expectedVersion`.
  */
-async function acceptThreadDocumentProposal(
-  threadId: string,
+async function acceptDocumentProposal(
   documentId: number,
   body: AcceptProposalBody,
-): Promise<Document> {
+): Promise<EditableDocument> {
   return apiRequest({
-    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/proposal/accept`,
+    path: `${documentRoute(documentId)}/proposal/accept`,
     method: 'POST',
     body,
-    schema: DocumentSchema,
+    schema: EditableDocumentSchema,
   });
 }
 
-/** Removes the pending proposal, the saved text stays (document-coediting FR-03); 404 PROPOSAL_NOT_FOUND when gone. */
-async function rejectThreadDocumentProposal(
-  threadId: string,
+/** Removes the proposal the user saw, the saved text stays; 404 PROPOSAL_NOT_FOUND, 409 PROPOSAL_CHANGED. */
+async function rejectDocumentProposal(
   documentId: number,
-): Promise<Document> {
+  body: RejectProposalBody,
+): Promise<EditableDocument> {
   return apiRequest({
-    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/proposal/reject`,
+    path: `${documentRoute(documentId)}/proposal/reject`,
     method: 'POST',
-    schema: DocumentSchema,
+    body,
+    schema: EditableDocumentSchema,
   });
 }
 
@@ -709,9 +714,9 @@ async function decide(
   });
 }
 
-/** The address of a conversation file: its download, and the `<img>` preview of an image (conversation-files KD-4). */
-export const threadFileUrl = (threadId: string, fileId: string): string =>
-  `${threadRoute(threadId)}/files/${encodeURIComponent(fileId)}`;
+/** The address of a file's bytes: its download, and the `<img>` of a picture. */
+export const fileContentUrl = (fileId: string): string =>
+  `/api/files/${encodeURIComponent(fileId)}/content`;
 
 /** The conversation's files, newest first (conversation-files KD-6): attachments and the files its agents saved. */
 async function listThreadFiles(threadId: string): Promise<ThreadFilesResponse> {
@@ -731,15 +736,12 @@ async function getThreadOutline(
   });
 }
 
-/** The file's bytes, saved by the browser under the file's name; 404 `THREAD_NOT_FOUND` or `FILE_NOT_FOUND` when gone. */
-function downloadThreadFile(
-  threadId: string,
-  file: FileSummary,
-): Promise<void> {
-  return downloadFile({
-    path: threadFileUrl(threadId, file.id),
-    name: file.name,
-  });
+/** The file's bytes, saved by the browser under the file's name; 404 `FILE_NOT_FOUND` when gone. */
+function saveFile({
+  id,
+  name,
+}: Pick<FileSummary, 'id' | 'name'>): Promise<void> {
+  return downloadFile({ path: fileContentUrl(id), name });
 }
 
 /** The bytes of a file's text the panel shows (file-preview AC-04.2): 200 KB. */
@@ -749,12 +751,9 @@ export const TEXT_PREVIEW_BYTES = 204_800;
  * The text of a file's first `TEXT_PREVIEW_BYTES` (file-preview KD-3): the rest is not transferred. A character cut by
  * the limit is left out rather than shown as a replacement mark.
  */
-async function readThreadFileText(
-  threadId: string,
-  fileId: string,
-): Promise<string> {
+async function readFileText(fileId: string): Promise<string> {
   const bytes = await readFileBytes({
-    path: threadFileUrl(threadId, fileId),
+    path: fileContentUrl(fileId),
     limit: TEXT_PREVIEW_BYTES,
   });
   // A streaming decode holds back an unfinished last character instead of replacing it.
@@ -762,11 +761,8 @@ async function readThreadFileText(
 }
 
 /** A file's whole bytes (file-preview KD-2: a PDF for a new browser tab). */
-function readThreadFile(
-  threadId: string,
-  fileId: string,
-): Promise<Uint8Array<ArrayBuffer>> {
-  return readFileBytes({ path: threadFileUrl(threadId, fileId) });
+function readFile(fileId: string): Promise<Uint8Array<ArrayBuffer>> {
+  return readFileBytes({ path: fileContentUrl(fileId) });
 }
 
 /**
@@ -832,13 +828,13 @@ export const threadsApiClient = {
   getThreadDocuments,
   listThreadFiles,
   getThreadOutline,
-  getThreadDocument,
-  saveThreadDocument,
-  getThreadDocumentVersions,
-  getThreadDocumentVersion,
-  revertThreadDocument,
-  acceptThreadDocumentProposal,
-  rejectThreadDocumentProposal,
+  getDocument,
+  saveDocument,
+  getDocumentVersions,
+  getDocumentVersion,
+  revertDocument,
+  acceptDocumentProposal,
+  rejectDocumentProposal,
   sendThreadMessage,
   delayMessage,
   sendDelayed,
@@ -858,9 +854,9 @@ export const threadsApiClient = {
   stopAgent,
   restartAgent,
   decide,
-  downloadThreadFile,
-  readThreadFileText,
-  readThreadFile,
+  saveFile,
+  readFileText,
+  readFile,
   getSpend,
 };
 

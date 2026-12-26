@@ -354,13 +354,15 @@
       "text": "Text of “{name}”",
       "enlarge": "Enlarge",
       "enlargeLabel": "Enlarge “{name}”",
-      "imageFailed": "Image didn't load"
+      "imageFailed": "Image didn't load",
+      "imageDeleted": "Image deleted"
     },
     "card": {
       "download": "Download",
       "downloadLabel": "Download “{name}”",
       "line": "{size} · {extension}",
-      "lineNoExtension": "{size} · file"
+      "lineNoExtension": "{size} · file",
+      "deleted": "File deleted"
     },
     "list": {
       "name": "Conversation files",

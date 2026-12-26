@@ -7,11 +7,7 @@ import {
   parseSettingsValue,
   type ThreadFile,
 } from '@overture-os/contracts';
-import {
-  type FileRow,
-  FilesRepository,
-  SettingsRepository,
-} from '@overture-os/db';
+import { FilesRepository, SettingsRepository } from '@overture-os/db';
 import { History, type NewHistoryEntry } from '../session/history';
 import { Sessions } from '../session/sessions';
 import { agentFiles, givenFiles } from './agent-files';
@@ -314,7 +310,7 @@ export class ConversationFiles {
     );
   }
 
-  /** The bytes of the owner's file for a model call (KD-4); `undefined` when it is missing or another's. */
+  /** The bytes of the owner's file for a model call (KD-4) and for a download; `undefined` when it is missing or another's. */
   async bytesOf(fileId: string, ownerId: string): Promise<Buffer | undefined> {
     return (await this.rows.find(fileId, ownerId))?.bytes;
   }
@@ -322,18 +318,5 @@ export class ConversationFiles {
   /** The files of `ownerId` the entries of the tree `rootId` refer to, newest first, with who added each (Flow 3). */
   async listInTree(rootId: string, ownerId: string): Promise<ThreadFile[]> {
     return (await this.rows.listInTree(rootId, ownerId, [])).map(threadFileOf);
-  }
-
-  /**
-   * The file with its bytes when an entry of the tree `rootId` refers to it and it belongs to `ownerId`; `undefined`
-   * otherwise — another's, a missing and an unreferenced file read alike (DC-14, Invariant 3).
-   */
-  async findInTree(
-    rootId: string,
-    fileId: string,
-    ownerId: string,
-  ): Promise<FileRow | undefined> {
-    if (!(await this.rows.inTree(rootId, fileId))) return undefined;
-    return this.rows.find(fileId, ownerId);
   }
 }

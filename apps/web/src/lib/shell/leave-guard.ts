@@ -11,7 +11,7 @@ export type LeaveSubject =
   | { kind: 'instructions'; title: string }
   | { kind: 'document'; title: string };
 
-/** The key a screen holds its one unsaved change under; a document's edit is held under its panel tab's key. */
+/** The key a screen holds its one unsaved change under; a document's edit is held under the key of its draft. */
 export const SCREEN_EDIT = 'screen';
 
 /** One unsaved change and the key it is held under. */
