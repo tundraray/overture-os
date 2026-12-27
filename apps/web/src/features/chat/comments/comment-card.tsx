@@ -1,21 +1,22 @@
 'use client';
 
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LoaderCircle, MoreHorizontalIcon, Unlink } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { CommentReply, DocumentComment } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ShellLink } from '@/components/shell-link';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+
 import { formatListTime } from '@/i18n/formats';
 import { threadPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import { CommentForm } from './comment-form';
 import type { Comments } from './use-comments';
 

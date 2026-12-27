@@ -1,0 +1,28 @@
+@import '@overture-os/ui/styles.css';
+
+@source './';
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+textarea {
+  field-sizing: content;
+}
+
+[data-slot='tabs-content'][hidden] {
+  display: none;
+}

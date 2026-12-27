@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import {
   createContext,
   forwardRef,
@@ -12,7 +13,6 @@ import {
 import { useIsomorphicLayoutEffect } from '@/hooks/useIsomorphicLayoutEffect';
 import { BrainIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { cn } from '@/lib/utils';
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,

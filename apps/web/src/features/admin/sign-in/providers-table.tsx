@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ProviderSummary, ProviderType } from '@overture-os/contracts';
-import { StateBadge } from '@/components/state-badge';
+import { StateBadge } from '@overture-os/ui';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { rereadOnNotFound } from '@/lib/admin-errors';

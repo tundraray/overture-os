@@ -246,24 +246,32 @@ CREATE TABLE "app"."identity_providers" (
 --> statement-breakpoint
 CREATE TABLE "app"."identity_login_requests" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"state" text NOT NULL,
-	"provider_id" uuid NOT NULL,
-	"nonce" text NOT NULL,
-	"code_verifier" text NOT NULL,
-	"next" text NOT NULL,
+	"state" text,
+	"provider_id" uuid,
+	"nonce" text,
+	"code_verifier" text,
+	"next" text,
+	"code_hash" text,
+	"user_id" uuid,
+	"redirect_uri" text,
+	"challenge" text,
 	"expires_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "identity_login_requests_state_key" UNIQUE("state")
+	CONSTRAINT "identity_login_requests_state_key" UNIQUE("state"),
+	CONSTRAINT "identity_login_requests_code_hash_key" UNIQUE("code_hash"),
+	CONSTRAINT "identity_login_requests_fields_check" CHECK ((row("app"."identity_login_requests"."state", "app"."identity_login_requests"."provider_id", "app"."identity_login_requests"."nonce", "app"."identity_login_requests"."code_verifier", "app"."identity_login_requests"."next") is not null and row("app"."identity_login_requests"."code_hash", "app"."identity_login_requests"."user_id", "app"."identity_login_requests"."redirect_uri", "app"."identity_login_requests"."challenge") is null) or (row("app"."identity_login_requests"."state", "app"."identity_login_requests"."provider_id", "app"."identity_login_requests"."nonce", "app"."identity_login_requests"."code_verifier", "app"."identity_login_requests"."next") is null and row("app"."identity_login_requests"."code_hash", "app"."identity_login_requests"."user_id", "app"."identity_login_requests"."redirect_uri", "app"."identity_login_requests"."challenge") is not null))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."identity_sessions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"source" text NOT NULL,
 	"token_hash" text NOT NULL,
 	"user_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"last_seen_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"ended_reason" text,
-	CONSTRAINT "identity_sessions_token_hash_key" UNIQUE("token_hash")
+	CONSTRAINT "identity_sessions_token_hash_key" UNIQUE("token_hash"),
+	CONSTRAINT "identity_sessions_source_check" CHECK ("app"."identity_sessions"."source" in ('web', 'desktop'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."models" (
@@ -680,6 +688,7 @@ ALTER TABLE "app"."mcp_accounts" ADD CONSTRAINT "mcp_accounts_server_mcp_servers
 ALTER TABLE "app"."identity_role_members" ADD CONSTRAINT "identity_role_members_role_id_identity_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "app"."identity_roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."identity_role_members" ADD CONSTRAINT "identity_role_members_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."identity_login_requests" ADD CONSTRAINT "identity_login_requests_provider_id_identity_providers_id_fk" FOREIGN KEY ("provider_id") REFERENCES "app"."identity_providers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."identity_login_requests" ADD CONSTRAINT "identity_login_requests_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."identity_sessions" ADD CONSTRAINT "identity_sessions_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."models" ADD CONSTRAINT "models_provider_model_providers_name_fk" FOREIGN KEY ("provider") REFERENCES "app"."model_providers"("name") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."access_grants" ADD CONSTRAINT "access_grants_role_id_identity_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "app"."identity_roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

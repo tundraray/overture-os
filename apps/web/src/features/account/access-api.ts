@@ -1,18 +1,12 @@
 import {
   MemoryHistoryViewSchema,
   MyMemoryViewSchema,
-  MyModelsSchema,
   type MemoryHistoryView,
   type MyMemoryView,
   type MyModels,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
-import { apiRequest } from '@/lib/api/api-request';
-
-/** The models allowed to the user now, with this month's spend, quota and remaining, by name. */
-async function models(): Promise<MyModels> {
-  return apiRequest({ path: '/api/access/models', schema: MyModelsSchema });
-}
+import { apiRequest, models } from '@/lib/api/api-request';
 
 /**
  * `models` for the quota lines of a feed: the lines shown together share one read while it is in flight;

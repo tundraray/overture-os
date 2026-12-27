@@ -33,7 +33,12 @@ const nextConfig: NextConfig = {
     ];
   },
   // The workspace packages have no build: Next compiles their TypeScript source.
-  transpilePackages: ['@overture-os/common', '@overture-os/contracts'],
+  transpilePackages: [
+    '@overture-os/common',
+    '@overture-os/contracts',
+    '@overture-os/ui',
+    '@overture-os/client',
+  ],
   cacheComponents: true,
   partialPrefetching: true,
   // Baseline hardening for every route. A script CSP is not set here: the inline theme

@@ -1,5 +1,6 @@
 'use client';
 
+import { DialogCloseLabel } from '@overture-os/ui';
 import { useEffect, type ReactNode } from 'react';
 import { NextIntlClientProvider, type IntlError } from 'next-intl';
 import { formats } from './formats';
@@ -51,7 +52,9 @@ export function IntlProvider({
       onError={onError}
       getMessageFallback={getMessageFallback}
     >
-      {children}
+      <DialogCloseLabel value={messages.common.close}>
+        {children}
+      </DialogCloseLabel>
     </NextIntlClientProvider>
   );
 }

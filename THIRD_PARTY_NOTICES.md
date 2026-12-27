@@ -105,7 +105,7 @@ Used in this repository — elements copied from the registry and adapted here; 
 - `apps/web/src/components/assistant-ui/elements/approval-card.tsx` — from `elements-approval-card`.
 - `apps/web/src/components/assistant-ui/elements/option-list.tsx` — `elements-option-list`, adapted from its Tool UI original (below).
 - `apps/web/src/components/assistant-ui/elements/question-flow.tsx` — `elements-question-flow`, adapted from its Tool UI original (below).
-- `apps/web/src/components/assistant-ui/elements/image.tsx` — from `image`.
+- `packages/ui/src/image.tsx` — from `image`.
 - `apps/web/src/components/assistant-ui/elements/file.tsx` — from `file`.
 - `apps/web/src/components/collapsible-root.tsx` — from `elements-collapsible-root`.
 - `apps/web/src/components/surfaces.tsx` — the shimmer label of `elements-surfaces`.

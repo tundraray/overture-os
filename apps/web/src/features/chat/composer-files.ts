@@ -1,4 +1,4 @@
-import { MEGABYTE, type FileSummary } from '@overture-os/contracts';
+import { selectAttachments } from '@overture-os/client';
 
 import {
   withState,
@@ -36,18 +36,9 @@ export function attachFiles({
   files,
   maxFileMb,
 }: AttachFiles): readonly ComposerFile[] {
-  const tooLarge = (file: File): boolean =>
-    maxFileMb !== undefined && file.size > maxFileMb * MEGABYTE;
-  const refused = files.filter(tooLarge);
-  composerSeed.refuse(
-    target,
-    maxFileMb === undefined || refused.length === 0
-      ? null
-      : { names: refused.map((file) => file.name), limitMb: maxFileMb },
-  );
-  const tiles = files
-    .filter((file) => !tooLarge(file))
-    .map((file) => startUpload(composerSeed, target, file));
+  const { accepted, refusal } = selectAttachments(files, maxFileMb);
+  composerSeed.refuse(target, refusal);
+  const tiles = accepted.map((file) => startUpload(composerSeed, target, file));
   composerSeed.addFiles(target, tiles);
   for (const tile of tiles) {
     report(composerSeed, target, tile);
@@ -154,10 +145,6 @@ export function tilesAsUploaded(
   });
   return () => now.filter((tile) => tile !== null);
 }
-
-/** The server's summaries of the uploaded tiles, in their order. */
-export const summariesOf = (tiles: readonly ComposerFile[]): FileSummary[] =>
-  tiles.flatMap((tile) => (tile.status === 'uploaded' ? [tile.summary] : []));
 
 /** Several 413s of one «attach» join one line, as the check before the upload does (DC-5). */
 function refuseTooLarge(

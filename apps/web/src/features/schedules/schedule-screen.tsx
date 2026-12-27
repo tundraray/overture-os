@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, StateBadge, Skeleton } from '@overture-os/ui';
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { HistoryIcon, LoaderCircle } from 'lucide-react';
@@ -22,9 +23,7 @@ import {
 import { PageHeader } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
 import {
   usePagedResource,

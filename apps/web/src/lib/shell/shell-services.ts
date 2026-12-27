@@ -10,7 +10,7 @@ import type { CurrentUserStore } from '@/features/auth/current-user';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import type { LibraryIndex } from '@/features/library/library-index';
-import type { SearchStore } from '@/features/search/search-store';
+import type { SearchStore } from '@overture-os/client';
 import type { FeedTargetStore } from '@/features/chat/feed/feed-target-store';
 import type { NotificationsStore } from '@/lib/shell/notifications-store';
 import type { createThreadListAdapter } from '@/features/shell/history/thread-list-adapter';

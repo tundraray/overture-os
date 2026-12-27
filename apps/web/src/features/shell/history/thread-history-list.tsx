@@ -1,9 +1,17 @@
 'use client';
 
 import {
+  Button,
+  cn,
+  ChatHistoryEmpty,
+  ChatHistoryError,
+  ChatHistoryGroup,
+  Skeleton,
+  useNow,
+} from '@overture-os/ui';
+import {
   useEffect,
   useEffectEvent,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -22,22 +30,17 @@ import { useStore } from 'zustand';
 import { RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-} from '@/components/ui/sidebar';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useNow } from '@/lib/shell/use-now';
+
 import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
-import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
+import {
+  createCoalescedRunner,
+  groupThreads,
+  historyGroupKey,
+} from '@overture-os/client';
 import { besideTabOf, selectedTabOf } from '@/lib/shell/panel-store';
-import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import {
-  groupThreads,
   type ThreadGroup,
   type ThreadListEntry,
 } from '@/features/shell/history/group-threads';
@@ -584,38 +587,22 @@ export function ThreadHistoryListView({
       )}
       {state.kind === 'loading' && <ListSkeleton />}
       {state.kind === 'error' && (
-        <div className="flex flex-col items-start gap-2 px-4 py-2 text-caption">
-          <p role="alert">{t('list.loadFailed')}</p>
-          <Button
-            data-list-retry=""
-            variant="outline"
-            size="sm"
-            onClick={(event) => {
-              retryHadFocus.current =
-                document.activeElement === event.currentTarget;
-              state.onRetry();
-            }}
-          >
-            <RotateCwIcon aria-hidden />
-            {t('list.retry')}
-          </Button>
-        </div>
+        <ChatHistoryError
+          message={t('list.loadFailed')}
+          retry={t('list.retry')}
+          onRetry={(event) => {
+            retryHadFocus.current =
+              document.activeElement === event.currentTarget;
+            state.onRetry();
+          }}
+        />
       )}
       {state.kind === 'ready' && state.groups.length === 0 && (
-        <div className="px-4 py-2 text-caption">
-          <p className="text-sidebar-foreground">{t('list.empty')}</p>
-          <p className="text-muted-foreground">{t('list.emptyHint')}</p>
-        </div>
+        <ChatHistoryEmpty title={t('list.empty')} hint={t('list.emptyHint')} />
       )}
       {groups.map((group, index) => (
         <ListGroup
-          key={
-            group.kind === 'section'
-              ? `section:${group.section.id}`
-              : group.kind === 'date'
-                ? `date:${group.key}`
-                : 'pinned'
-          }
+          key={historyGroupKey(group)}
           group={group}
           before={index === fieldAt ? newSectionField : null}
           renderItem={(entry) => renderRow(entry, group)}
@@ -679,7 +666,6 @@ function ListGroup({
   section: SectionControls | null;
 }) {
   const t = useTranslations('shell');
-  const headingId = useId();
   const dragProps =
     group.kind === 'section' && section !== null
       ? {
@@ -690,43 +676,39 @@ function ListGroup({
   return (
     <>
       {before}
-      <SidebarGroup
+      <ChatHistoryGroup
         {...dragProps}
         className={cn(
-          'group/section gap-1 pt-3 pb-0 first:pt-2',
           section?.dragged === true && 'opacity-50',
           section?.dropTarget === true && 'bg-state-hover',
         )}
-      >
-        {section?.insertLine === 'before' && <InsertLine edge="top" />}
-        {section?.insertLine === 'after' && <InsertLine edge="bottom" />}
-        {group.kind === 'section' && section !== null ? (
-          <SectionHeader
-            section={group.section}
-            headingId={headingId}
-            first={section.first}
-            last={section.last}
-            onRename={section.onRename}
-            onMove={section.onMove}
-            onRequestDelete={section.onRequestDelete}
-          />
-        ) : (
-          <SidebarGroupLabel id={headingId} render={<h2 />}>
-            {group.kind === 'date'
+        decoration={
+          <>
+            {section?.insertLine === 'before' && <InsertLine edge="top" />}
+            {section?.insertLine === 'after' && <InsertLine edge="bottom" />}
+          </>
+        }
+        heading={
+          group.kind === 'section' && section !== null
+            ? (headingId) => (
+                <SectionHeader
+                  section={group.section}
+                  headingId={headingId}
+                  first={section.first}
+                  last={section.last}
+                  onRename={section.onRename}
+                  onMove={section.onMove}
+                  onRequestDelete={section.onRequestDelete}
+                />
+              )
+            : group.kind === 'date'
               ? t(`dateGroup.${group.key}`)
-              : t('list.pinned')}
-          </SidebarGroupLabel>
-        )}
-        {group.entries.length === 0 ? (
-          <p className="flex h-(--sidebar-row) items-center px-2 text-caption text-subtle-foreground">
-            {t('section.empty')}
-          </p>
-        ) : (
-          <SidebarMenu aria-labelledby={headingId}>
-            {group.entries.map(renderItem)}
-          </SidebarMenu>
-        )}
-      </SidebarGroup>
+              : t('list.pinned')
+        }
+        emptyLabel={t('section.empty')}
+      >
+        {group.entries.map(renderItem)}
+      </ChatHistoryGroup>
     </>
   );
 }

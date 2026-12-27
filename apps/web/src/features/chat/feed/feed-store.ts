@@ -22,7 +22,6 @@ import {
 } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
 import type { AnnouncerStore, MessageValue } from '@/lib/live/announcer-store';
 import type { logger as appLogger } from '@/lib/logger';
 import type {
@@ -33,16 +32,19 @@ import type {
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { ComposerFile, Pill } from '@/lib/shell/composer-seed';
-import { summariesOf, tilesAsUploaded } from '@/features/chat/composer-files';
+import { tilesAsUploaded } from '@/features/chat/composer-files';
 import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 
 import {
+  summariesOf,
+  createCoalescedRunner,
+  readToEnd,
   applyDraftPart,
   draftAfterRead,
   reasoningTimesAfterRead,
   type Draft,
   type ReasoningTime,
-} from './draft';
+} from '@overture-os/client';
 import {
   drawsPending,
   feedViewOf,
@@ -387,34 +389,6 @@ export function createFeedStore({
     });
   }
 
-  /**
-   * Pages from `fromSeq` until `nextAfterSeq` is null: the last page and the entries after `fromSeq`. Without
-   * `fromSeq` the first page is the last window of the history.
-   */
-  async function readToEnd(fromSeq: number | null): Promise<{
-    page: ConversationView | AgentPageView;
-    pages: (ConversationView | AgentPageView)[];
-    added: HistoryEntry[];
-    lastSeq: number;
-  }> {
-    const added: HistoryEntry[] = [];
-    const pages: (ConversationView | AgentPageView)[] = [];
-    let lastSeq = fromSeq ?? 0;
-    let page = await readPage(fromSeq === null ? {} : { afterSeq: fromSeq });
-    for (;;) {
-      pages.push(page);
-      for (const entry of page.entries) {
-        // Invariant 2: an entry already read is never added again.
-        if (entry.seq > lastSeq) {
-          added.push(entry);
-          lastSeq = entry.seq;
-        }
-      }
-      if (page.nextAfterSeq === null) return { page, pages, added, lastSeq };
-      page = await readPage({ afterSeq: page.nextAfterSeq });
-    }
-  }
-
   /** One read: the last window until the first success, then from `lastSeq`; never rejects. */
   async function read(): Promise<void> {
     const before = get();
@@ -422,10 +396,10 @@ export function createFeedStore({
     const eligible = new Set(before.optimistic.map((entry) => entry.localId));
     if (!refreshing) setHistory('loading');
 
-    let result: Awaited<ReturnType<typeof readToEnd>>;
+    let result;
     const updated = new Map<number, HistoryEntry>();
     try {
-      result = await readToEnd(refreshing ? before.lastSeq : null);
+      result = await readToEnd(readPage, refreshing ? before.lastSeq : null);
       // A model answer stays at its original seq while its calls' records
       // change: a call gets its result and the agents it launched, a
       // procedure commits operations. Re-read the loaded answers still open.
@@ -640,7 +614,7 @@ export function createFeedStore({
     if (first === undefined) return;
     let pages: (ConversationView | AgentPageView)[];
     try {
-      ({ pages } = await readToEnd(Math.max(first.seq - 1, 0)));
+      ({ pages } = await readToEnd(readPage, Math.max(first.seq - 1, 0)));
     } catch (error) {
       logger.warn('feed stars re-read failed', {
         ...describeApiError(error),

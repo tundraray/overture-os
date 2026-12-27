@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, buttonVariants, Skeleton } from '@overture-os/ui';
 import { useEffect, useId, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -16,12 +17,12 @@ import { PageHeader } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ThreadNotice } from '@/components/thread-notice';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { accessApi } from '@/features/account/access-api';
 import { isNotFound } from '@/lib/admin-errors';
-import { formatModel, type ModelNames } from '@/lib/agent-format';
+
+import { formatModel, type ModelNames } from '@overture-os/client';
 import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
 import { libraryApi } from '@/features/library/library-api';

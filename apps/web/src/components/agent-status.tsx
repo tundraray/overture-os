@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import type {
   AgentStatus as AgentStatusValue,
@@ -22,13 +23,8 @@ import {
   LoaderCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import { formatListTime } from '@/i18n/formats';
-import { cn } from '@/lib/utils';
 
 /** One turn of a working icon (foundations, Motion: one turn per second). */
 const SPIN_PERIOD_MS = 1000;

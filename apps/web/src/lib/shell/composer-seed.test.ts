@@ -1,10 +1,10 @@
+import type { ComposerFileState } from '@overture-os/client';
 import type { ChipRecord, FileSummary } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   createComposerSeed,
   NEW_THREAD_TARGET,
   type ComposerFile,
-  type ComposerFileState,
   type ComposerSeed,
   type Pill,
 } from '@/lib/shell/composer-seed';

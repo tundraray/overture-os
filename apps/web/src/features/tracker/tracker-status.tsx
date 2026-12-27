@@ -1,6 +1,18 @@
 'use client';
 
 import {
+  buttonVariants,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
+import {
   ChartPieIcon,
   ChevronDownIcon,
   LoaderCircleIcon,
@@ -18,20 +30,6 @@ import {
   type TrackerTaskStatus,
 } from '@overture-os/contracts';
 import { FadeSlot } from '@/components/agent-status';
-import { buttonVariants } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 
 /** The statuses from the start of the work to its end: the order of the menu and of the list's filter. */
 export const TRACKER_STATUSES = TrackerTaskStatusSchema.options;

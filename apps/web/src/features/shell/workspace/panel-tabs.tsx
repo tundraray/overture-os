@@ -1,6 +1,23 @@
 'use client';
 
 import {
+  fileKindIcon,
+  buttonVariants,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  TooltipIconButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
+import {
   createContext,
   useContext,
   useEffect,
@@ -26,7 +43,6 @@ import {
   DocumentsTab,
 } from '@/features/chat/cards/notepad-document';
 import { SessionTaskList } from '@/components/session-task-list';
-import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { launchNodesOf } from '@/features/chat/feed/to-feed';
@@ -39,25 +55,11 @@ import { TaskTab } from '@/features/tracker/task-card';
 import { VisualizationTab } from '@/features/chat/inline-vis/visualization-tab';
 import { RunTab } from '@/features/training/run-tab';
 import { MyMemoryTable } from '@/features/account/my-memory-table';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { buttonVariants } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import type { Resource } from '@/hooks/use-resource';
 import { agentDescription } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
-import { cn } from '@/lib/utils';
 import { focusShellTarget } from '@/lib/focus';
 import { isHeld } from '@/lib/shell/leave-guard';
 import { useShellServices } from '@/lib/shell/shell-services';

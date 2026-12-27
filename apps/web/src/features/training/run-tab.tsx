@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -15,7 +16,6 @@ import { useLiveRecord } from '@/features/library/record-label';
 import { useConversationFeed } from '@/lib/shell/main-view-state';
 import { ShellLink } from '@/components/shell-link';
 import { TabReloadError } from '@/components/tab-state';
-import { Button } from '@/components/ui/button';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { describeApiError } from '@/lib/api/api-request';
 import { libraryApi } from '@/features/library/library-api';

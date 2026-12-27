@@ -1,8 +1,8 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
-import { quoteLines } from '@/features/chat/quote';
+import { quoteLines } from '@overture-os/client';
 import type { AppsTranslator } from '@/i18n/catalog';
 import { useAppScreen } from './app-screen-context';
 import type { CallFailure, FailureCause, PlacedFailure } from './call-outcome';

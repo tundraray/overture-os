@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, TooltipIconButton } from '@overture-os/ui';
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -9,12 +10,11 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import type { DelayedMessage } from '@overture-os/contracts';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
+
 import { formatComingTime } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { useAnnounceRefusals } from '@/lib/shell/use-announce-refusals';
-import { cn } from '@/lib/utils';
 import {
   entryText,
   MessageTray,

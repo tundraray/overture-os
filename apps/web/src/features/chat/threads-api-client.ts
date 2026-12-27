@@ -1,12 +1,10 @@
+import { fileContentUrl, historyQuery, threadRoute } from '@overture-os/client';
 import { z } from 'zod';
 import {
-  ArchiveResponseSchema,
   AgentNodeSchema,
   AgentPageViewSchema,
   AgentTasksViewSchema,
   AwaitingCountSchema,
-  ConversationSearchResponseSchema,
-  ConversationViewSchema,
   DecisionResponseSchema,
   DelayedMessageSchema,
   DeepAgentRunViewSchema,
@@ -22,7 +20,6 @@ import {
   InheritedHistorySchema,
   InterruptResponseSchema,
   MentionOptionsResponseSchema,
-  ModelChoiceSchema,
   PromptHistoryResponseSchema,
   RestartResponseSchema,
   SectionSchema,
@@ -33,28 +30,22 @@ import {
   ThreadDocumentsViewSchema,
   ThreadFilesResponseSchema,
   ThreadForksResponseSchema,
-  ThreadListResponseSchema,
   ThreadOutlineResponseSchema,
   ThreadSummarySchema,
-  type ArchiveResponse,
   type AgentNode,
   type AgentPageView,
   type AgentTasksView,
   type AwaitingCount,
-  type ConversationSearchResponse,
-  type ConversationView,
   type DecisionRequest,
   type DecisionResponse,
   type DelayedMessage,
   type DelayMessageRequest,
   type DeepAgentRunView,
   type Document,
-  type ForkRequest,
   type HistoryQuery,
   type InheritedHistory,
   type InterruptResponse,
   type MarkSeenRequest,
-  type ThreadListQuery,
   type MentionRef,
   type MentionOptionsQuery,
   type MentionOptionsResponse,
@@ -68,17 +59,13 @@ import {
   type SectionOrderRequest,
   type SendDelayedResponse,
   type SendMessageRequest,
-  type SendThreadMessageRequest,
-  type ModelChoice,
   type SendMessageResponse,
   type SpendResponse,
   type StopResponse,
   type ThreadDocumentsView,
   type ThreadFilesResponse,
   type ThreadForksResponse,
-  type ThreadListResponse,
   type ThreadOutlineResponse,
-  type ThreadArchivedRequest,
   type ThreadNotificationLevelRequest,
   type ThreadPlaceRequest,
   type ThreadSummary,
@@ -86,54 +73,16 @@ import {
   type ToolPair,
   type FileSummary,
 } from '@overture-os/contracts';
-import { apiRequest, downloadFile, readFileBytes } from '@/lib/api/api-request';
-
-const threadRoute = (threadId: string): string =>
-  `/api/threads/${encodeURIComponent(threadId)}`;
-
-/**
- * GET /api/threads: a page of the list after `cursor`; with `filter: 'attention'` a page of the notification centre
- * (attention-push KD-1).
- */
-async function listThreads({
-  cursor,
-  filter,
-}: ThreadListQuery = {}): Promise<ThreadListResponse> {
-  const params = new URLSearchParams();
-  if (filter !== undefined) params.set('filter', filter);
-  if (cursor !== undefined) params.set('cursor', cursor);
-  const query = params.size === 0 ? '' : `?${params.toString()}`;
-  return apiRequest({
-    path: `/api/threads${query}`,
-    schema: ThreadListResponseSchema,
-  });
-}
+import {
+  apiRequest,
+  downloadFile,
+  readFileBytes,
+  threadOperations,
+} from '@/lib/api/api-request';
 
 /** 204: every conversation of the user with a new answer or a failure is marked seen (attention-push KD-3). */
 async function markAllSeen(): Promise<void> {
   await apiRequest({ path: '/api/threads/seen', method: 'PUT' });
-}
-
-/**
- * GET /api/search: one page of matches for `q`; `cursor` is the previous page's `nextCursor`, `archived` — only the
- * archived conversations (history-organisation KD-5), `threadId` — only that conversation (chat-elements KD-5).
- */
-async function searchConversations(
-  q: string,
-  {
-    cursor,
-    archived = false,
-    threadId,
-  }: { cursor?: string; archived?: boolean; threadId?: string } = {},
-): Promise<ConversationSearchResponse> {
-  const params = new URLSearchParams({ q });
-  if (cursor !== undefined) params.set('cursor', cursor);
-  if (archived) params.set('archived', 'true');
-  if (threadId !== undefined) params.set('threadId', threadId);
-  return apiRequest({
-    path: `/api/search?${params.toString()}`,
-    schema: ConversationSearchResponseSchema,
-  });
 }
 
 /** GET /api/mentions: the conversations, documents and tasks a message may mention (composer-context KD-2). */
@@ -171,34 +120,6 @@ async function listPrompts({
   });
 }
 
-const starRoute = (threadId: string, seq: number): string =>
-  `${threadRoute(threadId)}/messages/${seq}/star`;
-
-/** 204: the user's message is starred; a repeat changes nothing. 404 `THREAD_NOT_FOUND` or `MESSAGE_NOT_FOUND`. */
-async function starMessage(threadId: string, seq: number): Promise<void> {
-  await apiRequest({ path: starRoute(threadId, seq), method: 'PUT' });
-}
-
-/** 204: the star is taken off every message of the user's with this one's text (design-server.md DC-12). */
-async function unstarMessage(threadId: string, seq: number): Promise<void> {
-  await apiRequest({ path: starRoute(threadId, seq), method: 'DELETE' });
-}
-
-async function getThread(threadId: string): Promise<ThreadSummary> {
-  return apiRequest({
-    path: threadRoute(threadId),
-    schema: ThreadSummarySchema,
-  });
-}
-
-async function createThread(): Promise<ThreadSummary> {
-  return apiRequest({
-    path: '/api/threads',
-    method: 'POST',
-    schema: ThreadSummarySchema,
-  });
-}
-
 async function renameThread({
   threadId,
   title,
@@ -218,22 +139,6 @@ async function renameThread({
 /** 204 on success; 404 surfaces as kind `not_found` and the caller decides what it means. */
 async function deleteThread(threadId: string): Promise<void> {
   await apiRequest({ path: threadRoute(threadId), method: 'DELETE' });
-}
-
-/**
- * 201: the fork; 409 `FORK_REFUSED` carries its `reason`. Without `body` the whole conversation is forked; `throughSeq`
- * forks it through that message, `edit` replaces a user's message (improvements design-web.md, KD-2).
- */
-async function forkThread(
-  threadId: string,
-  body?: ForkRequest,
-): Promise<ThreadSummary> {
-  return apiRequest({
-    path: `${threadRoute(threadId)}/fork`,
-    method: 'POST',
-    body,
-    schema: ThreadSummarySchema,
-  });
 }
 
 /**
@@ -291,29 +196,6 @@ async function placeThread(
   });
 }
 
-/** 204: `true` archives the conversation now, `false` takes it out of the archive; its place stays (KD-2). */
-async function setThreadArchived(
-  threadId: string,
-  archived: boolean,
-): Promise<void> {
-  const body: ThreadArchivedRequest = { archived };
-  await apiRequest({
-    path: `${threadRoute(threadId)}/archived`,
-    method: 'PUT',
-    body,
-  });
-}
-
-/** GET /api/archive: a page of the user's archived conversations, last archived first. */
-async function listArchive(cursor?: string): Promise<ArchiveResponse> {
-  const query =
-    cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
-  return apiRequest({
-    path: `/api/archive${query}`,
-    schema: ArchiveResponseSchema,
-  });
-}
-
 const sectionRoute = (sectionId: string): string =>
   `/api/sections/${encodeURIComponent(sectionId)}`;
 
@@ -361,25 +243,6 @@ async function getThreadForks(threadId: string): Promise<ThreadForksResponse> {
 
 const agentRoute = (agentId: string): string =>
   `/api/agents/${encodeURIComponent(agentId)}`;
-
-/** The query of a history route (live-feed KD-5): none — the last window, `beforeSeq` — the window before it, `afterSeq` — the entries after it. */
-function historyQuery({ beforeSeq, afterSeq }: HistoryQuery): string {
-  const params = new URLSearchParams();
-  if (beforeSeq !== undefined) params.set('beforeSeq', `${beforeSeq}`);
-  if (afterSeq !== undefined) params.set('afterSeq', `${afterSeq}`);
-  const query = params.toString();
-  return query === '' ? '' : `?${query}`;
-}
-
-async function getConversation(
-  threadId: string,
-  query: HistoryQuery,
-): Promise<ConversationView> {
-  return apiRequest({
-    path: `${threadRoute(threadId)}/history${historyQuery(query)}`,
-    schema: ConversationViewSchema,
-  });
-}
 
 async function getThreadAgents(threadId: string): Promise<AgentNode[]> {
   return apiRequest({
@@ -497,28 +360,6 @@ async function rejectDocumentProposal(
   });
 }
 
-/** What a conversation's message carries besides its text: its tools, files and mentions, and the first message's choice. */
-type ThreadMessageFields = Omit<SendThreadMessageRequest, 'text' | 'sendKey'>;
-
-/**
- * 202: the message is queued; `messageId` is null for the conversation's first message and for a repeat of
- * `sendKey`. Only the fields set in `fields` are sent (turn-context KD-1: without a choice the server picks the model).
- */
-async function sendThreadMessage(
-  threadId: string,
-  text: string,
-  sendKey: string,
-  fields: ThreadMessageFields = {},
-): Promise<SendMessageResponse> {
-  const body: SendThreadMessageRequest = { text, sendKey, ...fields };
-  return apiRequest({
-    path: `${threadRoute(threadId)}/messages`,
-    method: 'POST',
-    body,
-    schema: SendMessageResponseSchema,
-  });
-}
-
 /** A delayed message as the field holds it: no tools, files or mentions are empty lists. */
 type DelayedInput = {
   text: string;
@@ -587,18 +428,6 @@ async function revokeTool(threadId: string, pair: ToolPair): Promise<void> {
 }
 
 /** 200: the model and level of the conversation's next turn (turn-context Flow 1); 409 `MODEL_REFUSED` carries `reason`. */
-async function setThreadModel(
-  threadId: string,
-  choice: ModelChoice,
-): Promise<ModelChoice> {
-  return apiRequest({
-    path: `${threadRoute(threadId)}/model`,
-    method: 'PUT',
-    body: choice,
-    schema: ModelChoiceSchema,
-  });
-}
-
 /** 202 without a body: the root's failed turn runs again (turn-context Flow 3); 409 `RETRY_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
 async function retryThread(threadId: string): Promise<void> {
   await apiRequest({ path: `${threadRoute(threadId)}/retry`, method: 'POST' });
@@ -609,14 +438,6 @@ async function compactThread(threadId: string): Promise<void> {
   await apiRequest({
     path: `${threadRoute(threadId)}/compact`,
     method: 'POST',
-  });
-}
-
-async function interruptThread(threadId: string): Promise<InterruptResponse> {
-  return apiRequest({
-    path: `${threadRoute(threadId)}/interrupt`,
-    method: 'POST',
-    schema: InterruptResponseSchema,
   });
 }
 
@@ -714,10 +535,6 @@ async function decide(
   });
 }
 
-/** The address of a file's bytes: its download, and the `<img>` of a picture. */
-export const fileContentUrl = (fileId: string): string =>
-  `/api/files/${encodeURIComponent(fileId)}/content`;
-
 /** The conversation's files, newest first (conversation-files KD-6): attachments and the files its agents saved. */
 async function listThreadFiles(threadId: string): Promise<ThreadFilesResponse> {
   return apiRequest({
@@ -797,17 +614,11 @@ async function getSpend(): Promise<SpendResponse> {
 }
 
 export const threadsApiClient = {
-  listThreads,
-  searchConversations,
+  ...threadOperations,
   mentionOptions,
   listPrompts,
-  starMessage,
-  unstarMessage,
-  getThread,
-  createThread,
   renameThread,
   deleteThread,
-  forkThread,
   exportThread,
   importThread,
   markSeen,
@@ -816,14 +627,11 @@ export const threadsApiClient = {
   regenerateTitle,
   setNotificationLevel,
   placeThread,
-  setThreadArchived,
-  listArchive,
   createSection,
   renameSection,
   deleteSection,
   orderSections,
   getThreadForks,
-  getConversation,
   getThreadAgents,
   getThreadDocuments,
   listThreadFiles,
@@ -835,15 +643,12 @@ export const threadsApiClient = {
   revertDocument,
   acceptDocumentProposal,
   rejectDocumentProposal,
-  sendThreadMessage,
   delayMessage,
   sendDelayed,
   deleteDelayed,
   revokeTool,
-  setThreadModel,
   retryThread,
   compactThread,
-  interruptThread,
   getAwaitingCount,
   getAgentPage,
   getInherited,

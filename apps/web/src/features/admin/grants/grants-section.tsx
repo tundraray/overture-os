@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, StateBadge } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import { KeyRoundIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -8,8 +9,7 @@ import {
   type Grant,
   type GrantEffect,
 } from '@overture-os/contracts';
-import { Button } from '@/components/ui/button';
-import { StateBadge } from '@/components/state-badge';
+
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { isApiRequestError } from '@/lib/api/api-request';

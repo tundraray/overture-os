@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, StateBadge } from '@overture-os/ui';
 import { useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -19,12 +20,11 @@ import type {
   RecordSummary,
   RunOrigin,
 } from '@overture-os/contracts';
-import { StateBadge } from '@/components/state-badge';
+
 import { useShellServices } from '@/lib/shell/shell-services';
 import { builtinName, builtinRoleName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
-import { cn } from '@/lib/utils';
 import { sharedWithViewer } from './record-rules';
 
 /**

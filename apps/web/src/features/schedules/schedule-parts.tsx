@@ -9,7 +9,7 @@ import type {
   ScheduleView,
   SendRefusal,
 } from '@overture-os/contracts';
-import { StateBadge, type StateBadgeState } from '@/components/state-badge';
+import { StateBadge, type StateBadgeState } from '@overture-os/ui';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { schedulesApi } from '@/lib/api/schedules-api';
 import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';

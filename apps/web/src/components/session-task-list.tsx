@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn, Skeleton } from '@overture-os/ui';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowUpRight, ListTodo } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -12,12 +13,10 @@ import { DelegationStatusGlyph } from '@/components/agent-status';
 import { PlanCompact } from '@/components/assistant-ui/elements/plan';
 import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import type { OpenAgent } from '@/features/chat/feed/feed-context';
 import { useResource, type Resource } from '@/hooks/use-resource';
-import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
-import { cn } from '@/lib/utils';
+import { createCoalescedRunner } from '@overture-os/client';
 
 /** Skeleton rows of the loading state and their widths. */
 const SKELETON_ROWS = ['w-11/12', 'w-3/4', 'w-5/6', 'w-2/3', 'w-4/5', 'w-1/2'];

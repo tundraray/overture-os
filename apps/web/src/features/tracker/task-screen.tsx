@@ -1,6 +1,14 @@
 'use client';
 
 import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
+import {
   useEffect,
   useLayoutEffect,
   useRef,
@@ -24,21 +32,14 @@ import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ThreadNotice } from '@/components/thread-notice';
 import { ThreadTitleField } from '@/components/thread-title-field';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+
 import { useResource } from '@/hooks/use-resource';
 import { formatDay } from '@/i18n/formats';
 import { isNotFound } from '@/lib/admin-errors';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
-import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
+import { createCoalescedRunner } from '@overture-os/client';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import { trackerPath, trackerTaskPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
 import { trackerApi } from '@/features/tracker/tracker-api';

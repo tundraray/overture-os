@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn, StateBadge } from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import { useId, useRef, useState } from 'react';
 import { PlugIcon, PlusIcon } from 'lucide-react';
@@ -13,7 +14,7 @@ import {
   type ModelProviderCheck,
   type ModelProviderView,
 } from '@overture-os/contracts';
-import { StateBadge } from '@/components/state-badge';
+
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -23,9 +24,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import type { Resource } from '@/hooks/use-resource';
-import { formatModel } from '@/lib/agent-format';
+
+import { formatModel } from '@overture-os/client';
 import { adminApi } from '@/features/admin/admin-api';
 import { isNotFound, rereadOnNotFound } from '@/lib/admin-errors';
 import { providerKindText } from '@/features/admin/models/provider-kind';
@@ -33,7 +34,6 @@ import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { formatListTime } from '@/i18n/formats';
 import { logger } from '@/lib/logger';
 import { startTimer } from '@/lib/timer';
-import { cn } from '@/lib/utils';
 import { CAPTION } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modelListView, type ModelListRow } from './model-list-view';
+import { modelListView, type ModelListRow } from '@overture-os/ui';
 
 const row = (
   model: string,

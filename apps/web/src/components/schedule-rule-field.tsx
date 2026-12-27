@@ -1,12 +1,16 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
 import {
+  Input,
+  cn,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '@/components/ui/combobox';
+  useDebouncedValue,
+} from '@overture-os/ui';
+import { useId, useMemo, useState } from 'react';
+
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   SCHEDULE_EVERY_HOURS_MAX,
@@ -15,14 +19,12 @@ import {
   type ScheduleRule,
 } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
-import { Input } from '@/components/ui/input';
 import { Segments } from '@/components/segments';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+
 import { useResource } from '@/hooks/use-resource';
 import { formats, localDate, pad, type Formatter } from '@/i18n/formats';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { schedulesApi } from '@/lib/api/schedules-api';
-import { cn } from '@/lib/utils';
 
 /**
  * "When" and "Time zone" of the schedule dialog (schedule-rule.md): the kind of rule, its parameters, the

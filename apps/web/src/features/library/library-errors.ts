@@ -16,7 +16,8 @@ import {
   replyFailureText,
 } from '@/features/account/access-texts';
 import { isNotFound } from '@/lib/admin-errors';
-import { formatModel } from '@/lib/agent-format';
+
+import { formatModel } from '@overture-os/client';
 import { isApiRequestError, type ApiRequestError } from '@/lib/api/api-request';
 import { threadPath } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';

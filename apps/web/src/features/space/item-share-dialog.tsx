@@ -1,5 +1,12 @@
 'use client';
 
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@overture-os/ui';
 import { useMemo } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -7,13 +14,6 @@ import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import type { ItemAudience } from '@overture-os/contracts';
 import { FormNote } from '@/components/admin-form';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { describeLibraryError } from '@/features/library/library-errors';
 import {
   AudienceForm,

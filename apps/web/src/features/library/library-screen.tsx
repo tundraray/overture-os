@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,18 +17,11 @@ import { useStore } from 'zustand';
 import type { RecordSummary } from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+
 import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import { newRecordPath, recordPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import { LibraryCard } from './library-card';
 import { CardGrid, RecordCardSkeleton } from './record-card';
 import { sharedWithViewer, shownInLibrary } from './record-rules';

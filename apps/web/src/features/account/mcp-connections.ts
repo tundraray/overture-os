@@ -1,7 +1,7 @@
 import type { McpConnection } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { describeApiError } from '@/lib/api/api-request';
-import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
+import { createCoalescedRunner } from '@overture-os/client';
 import type { LiveStore } from '@/lib/live/live-store';
 import type { logger as appLogger } from '@/lib/logger';
 import { mcpApi } from './mcp-api';

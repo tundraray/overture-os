@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
@@ -28,10 +29,8 @@ import {
 } from '@/components/admin-form';
 import { SecretField, typedKey } from '@/components/secret-field';
 import { DataTable, resourceTableState } from '@/components/data-table';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
 
 /** The number fields of the form, in the order they stand; each also names its label and hint. */
 const NUMBER_FIELDS = [

@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  SHELF_BACKDROP,
+  SHELF_POPUP,
+  SHELF_VIEWPORT,
+  cn,
+} from '@overture-os/ui';
+import {
   useEffect,
   useRef,
   type ComponentProps,
@@ -12,12 +18,6 @@ import { useTranslations } from 'next-intl';
 import { usePanelRef, type PanelSize } from 'react-resizable-panels';
 import { useStore } from 'zustand';
 import { ResizableHandle, ResizablePanel } from '@/components/ui/resizable';
-import {
-  SHELF_BACKDROP,
-  SHELF_POPUP,
-  SHELF_VIEWPORT,
-} from '@/components/ui/sidebar';
-import { cn } from '@/lib/utils';
 import { shellTargetElement } from '@/lib/focus';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { WORKSPACE_ID, type PanelFocus } from '@/lib/shell/panel-store';

@@ -20,7 +20,7 @@ import {
   messageSeqsOf,
   type FeedView,
 } from '@/features/chat/feed/to-feed';
-import { isMobileViewport } from '@/hooks/use-mobile';
+import { isMobileViewport } from '@overture-os/ui';
 import { logger } from '@/lib/logger';
 import type { FeedTarget } from '@/features/chat/feed/feed-target-store';
 

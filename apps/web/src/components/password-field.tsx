@@ -1,12 +1,10 @@
 'use client';
 
+import { cn, Button, Input } from '@overture-os/ui';
 import { useState, type ComponentProps } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 
 /**
  * On a field where an administrator types someone else's password or a service secret: the browser's and the

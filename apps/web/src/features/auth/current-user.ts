@@ -113,20 +113,3 @@ export const effectiveTheme = ({
   organizationTheme,
 }: Pick<CurrentUser, 'theme' | 'organizationTheme'>): ThemeId =>
   theme ?? organizationTheme;
-
-/** UXRD UM-01: the name, or the email up to «@» when the name is empty (`CurrentUser` carries no login). */
-export function displayName(user: CurrentUser): string {
-  const name = user.name.trim();
-  return name === '' ? (user.email.split('@')[0] ?? user.email) : name;
-}
-
-/** Avatar letters: the first letters of the first two words, upper-cased. */
-export function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter((word) => word !== '')
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase();
-}

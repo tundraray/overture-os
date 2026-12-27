@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import type { ProcedureDefinition } from '@overture-os/contracts';
-import { StateBadge } from '@/components/state-badge';
+import { StateBadge } from '@overture-os/ui';
 
 type Binding = ProcedureDefinition['completion']['outputs'][number];
 

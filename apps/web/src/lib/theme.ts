@@ -5,10 +5,10 @@ import {
 } from '@overture-os/contracts';
 import { logger } from '@/lib/logger';
 
-/** The built-in colour themes in card order (design system, Themes); each has its block in `globals.css`. */
+/** The built-in colour themes in card order (design system, Themes); each has its block in `@overture-os/ui/styles.css`. */
 export const THEME_IDS = ThemeIdSchema.options;
 
-/** The theme of a page without the attribute or with an unknown one: `globals.css` puts it on `:root`. */
+/** The theme of a page without the attribute or with an unknown one: `@overture-os/ui/styles.css` puts it on `:root`. */
 export const DEFAULT_THEME: ThemeId = 'graphite';
 
 /** The attribute on `<html>` that selects the theme block; the head script of the root layout sets it too. */

@@ -2,7 +2,7 @@
 
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
-import { isOwnTextMessage } from '@/features/chat/feed/to-feed';
+import { isOwnTextMessage } from '@overture-os/client';
 import { useTranslations } from 'next-intl';
 import { describeLibraryError } from '@/features/library/library-errors';
 import {

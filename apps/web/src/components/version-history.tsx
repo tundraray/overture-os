@@ -1,10 +1,8 @@
 'use client';
 
+import { cn, StateBadge, Skeleton } from '@overture-os/ui';
 import type { ReactNode, Ref } from 'react';
 import { useTranslations } from 'next-intl';
-import { StateBadge } from '@/components/state-badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
 
 /**
  * The parts every version history draws the same (design-system version-history.md): the list frame, the Caption

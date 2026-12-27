@@ -1,6 +1,21 @@
 'use client';
 
 import {
+  Button,
+  buttonVariants,
+  Input,
+  cn,
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+  StateBadge,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
+import {
   useEffect,
   useId,
   useRef,
@@ -9,12 +24,7 @@ import {
   type RefObject,
 } from 'react';
 import Link from 'next/link';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '@/components/ui/combobox';
+
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle, MoreHorizontalIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -33,15 +43,7 @@ import { SavingSwitch } from '@/components/saving-switch';
 import { PageHeader } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { StateBadge } from '@/components/state-badge';
-import { Button, buttonVariants } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
+
 import { useResource } from '@/hooks/use-resource';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
@@ -55,7 +57,6 @@ import { recipientNote } from '@/features/library/record-rules';
 import { logger } from '@/lib/logger';
 import { schedulesApi } from '@/lib/api/schedules-api';
 import { libraryPath, recordPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import { validateRecordText } from '../agent-fields';
 import { DeleteRecordDialog } from '../delete-record-dialog';
 import { RecipientNoteView } from '../definition-view';

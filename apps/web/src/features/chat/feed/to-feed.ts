@@ -24,7 +24,6 @@ import {
   ProcedureCallViewSchema,
   PROPOSE_STEPS_TOOL,
   READ_FILE_TOOL,
-  SAVE_FILE_TOOL,
   SCHEDULE_ACCESS_DROPPED_LINE,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
@@ -91,7 +90,19 @@ import type {
   Announcement,
   AnnouncementValues,
 } from '@/lib/live/announcer-store';
-import type { Draft, DraftCall, ReasoningTime } from './draft';
+import {
+  canForkThread,
+  isActive,
+  isComposerMessage,
+  messageOf,
+  savesFile,
+  seqPartId,
+  turnTimes,
+  type TurnTime,
+  type Draft,
+  type DraftCall,
+  type ReasoningTime,
+} from '@overture-os/client';
 
 /**
  * The feed rule (design-web.md, KD-3, KD-4): pure functions from what the
@@ -761,9 +772,6 @@ function meta(custom: FeedMessageMeta): ThreadMessageLike['metadata'] {
   return { custom };
 }
 
-/** The `id` of a part an entry gives: its text, reasoning, event or notice line (KD-1). */
-const seqPartId = (seq: number): string => `seq-${seq}`;
-
 /**
  * The name a record tool's call reads by: the `name` it writes, or the name its record has on the feed's latest
  * record card (a delete or a read names only the id; a deleted record is in no library list).
@@ -1254,10 +1262,6 @@ function trainingCardsOf(
   };
 }
 
-/** A `save_file` call: the file it saved is a file the agent made for the user, a part of its own after the call. */
-const savesFile = (call: AnswerToolCall): boolean =>
-  call.server === null && call.tool === SAVE_FILE_TOOL;
-
 /** The file a file tool's call names: `save_file` writes `name`, `read_file` reads `fileId`; null for other calls. */
 function fileNameOf(
   call: AnswerToolCall,
@@ -1494,25 +1498,6 @@ function queuedMessage(): ThreadMessageLike {
 
 const TASK_LIST_TOOL_NAMES: ReadonlySet<string> = new Set(TASK_LIST_TOOLS);
 
-/** The events after which a turn's answer gets no time (EL-08) and «Continue» is offered (EL-06): the user cut the turn short. */
-export const STOP_EVENTS: ReadonlySet<string> = new Set([
-  'interrupted',
-  'stopped',
-]);
-
-/** When an opening entry started its turn: a message's send time; null — a report opens it without a time. */
-function turnStartOf(entry: HistoryEntry): number | null {
-  switch (entry.kind) {
-    case 'task':
-    case 'user_message':
-      return time(entry.content.sentAt ?? entry.createdAt);
-    case 'agent_message':
-      return time(entry.createdAt);
-    default:
-      return null;
-  }
-}
-
 /** A turn as the feed build gathers its message: built in entry order, then drawn by `turnMessage`. */
 type Turn = {
   /** `turn-{seq}` of the entry that opened it, or of its first entry in the window. */
@@ -1528,23 +1513,14 @@ type Turn = {
   answerSeq: number | null;
   /** The chat's failure that ended the turn (TH-08): the message's error. */
   failure: ReplyErrorData | null;
-  /** When the message that opened the turn was sent; null — a report or a start above the window opened it. */
-  startedAt: number | null;
-  /** The first piece of the turn's first model answer: undefined before that answer, null — not recorded. */
-  firstTokenAt: number | null | undefined;
-  /** The final answer's time when the turn is timed (chat-elements KD-4). */
-  endedAt: number | null;
+  timing: TurnTime | undefined;
   calls: number;
   taskListCalled: boolean;
   /** The next answer goes on from a cut-off one. */
   goesOn: boolean;
 };
 
-const newTurn = (
-  seq: number,
-  createdAt: string,
-  startedAt: number | null,
-): Turn => ({
+const newTurn = (seq: number, createdAt: string): Turn => ({
   id: `turn-${seq}`,
   createdAt,
   parts: [],
@@ -1553,9 +1529,7 @@ const newTurn = (
   seqs: [],
   answerSeq: null,
   failure: null,
-  startedAt,
-  firstTokenAt: undefined,
-  endedAt: null,
+  timing: undefined,
   calls: 0,
   taskListCalled: false,
   goesOn: false,
@@ -1745,18 +1719,9 @@ function turnMessage(
     const step = { ...part, intermediate: true as const };
     return [step];
   });
-  const timing: MessageTiming | null =
-    turn.startedAt === null || turn.endedAt === null
-      ? null
-      : {
-          streamStartTime: turn.startedAt,
-          ...(turn.firstTokenAt == null
-            ? {}
-            : { firstTokenTime: turn.firstTokenAt - turn.startedAt }),
-          totalStreamTime: turn.endedAt - turn.startedAt,
-          totalChunks: 0,
-          toolCallCount: turn.calls,
-        };
+  const timing: MessageTiming | null = turn.timing
+    ? { ...turn.timing, totalChunks: 0, toolCallCount: turn.calls }
+    : null;
   return {
     id: turn.id,
     role: 'assistant',
@@ -1788,6 +1753,7 @@ function turnMessage(
 
 /** What a call gives besides its own part, computed once per feed. */
 type CallContext = {
+  times: ReadonlyMap<number, TurnTime>;
   results: ReadonlyMap<string, ToolResult>;
   cards: readonly LibraryRecordCard[];
   /** The decision each call asked the user for, by the call's id (`decisionsByCallOf`). */
@@ -1882,10 +1848,9 @@ function addAnswer(
   next: HistoryEntry | undefined,
   context: CallContext,
 ): void {
-  const { reasoning, text, toolCalls, firstTokenAt } = entry.content;
+  const { reasoning, toolCalls } = entry.content;
+  const { id, text } = messageOf(entry);
   turn.seqs.push(entry.seq);
-  if (turn.firstTokenAt === undefined)
-    turn.firstTokenAt = firstTokenAt === null ? null : time(firstTokenAt);
   // turn-context AC-02.6: the model's reasoning stands before its answer. Only a reasoning the feed saw live has a
   // duration (chat-elements KD-4, Invariant 5).
   if (reasoning !== null) {
@@ -1905,7 +1870,7 @@ function addAnswer(
     // The model writes its text before its calls: an answer with calls has more steps after its text.
     const part: FeedTextPart = {
       type: 'text',
-      id: seqPartId(entry.seq),
+      id,
       text,
       status: { type: 'complete' },
       ...(hasCalls && !goesOn ? { intermediate: true as const } : {}),
@@ -1951,7 +1916,10 @@ function addAnswer(
     if (call === lastLaunch)
       turn.parts.push(...launchDocumentParts(stepLaunches, entry.seq, context));
   }
-  if (toolCalls.length === 0) turn.answerSeq = entry.seq;
+  if (endsTurn(entry)) {
+    turn.answerSeq = entry.seq;
+    turn.timing = context.times.get(entry.seq);
+  }
 }
 
 /** A message of the user or of an agent: the entry that opens a turn (KD-1). */
@@ -1962,7 +1930,7 @@ function openingMessage(
     { kind: 'task' | 'user_message' | 'agent_message' }
   >,
 ): ThreadMessageLike {
-  const id = seqPartId(entry.seq);
+  const { id, text } = messageOf(entry);
   const createdAt = new Date(entry.createdAt);
   if (entry.kind === 'agent_message') {
     const sender = entry.content.agentId;
@@ -1976,7 +1944,7 @@ function openingMessage(
       id,
       role: 'user',
       createdAt,
-      content: entry.content.text,
+      content: text,
       metadata: meta({
         kind: 'parent',
         fromConversation: sender === rootId,
@@ -1998,7 +1966,7 @@ function openingMessage(
     id,
     role: 'user',
     createdAt,
-    content: entry.content.text,
+    content: text,
     metadata: meta({
       kind: entry.kind === 'task' ? 'task' : 'user',
       tools: atRoot ? entry.content.tools : [],
@@ -2076,14 +2044,14 @@ function placeEntry(
   },
 ): Turn | null {
   const { view, messages, context } = feed;
-  const turnAt = (): Turn => turn ?? newTurn(entry.seq, entry.createdAt, null);
+  const turnAt = (): Turn => turn ?? newTurn(entry.seq, entry.createdAt);
   switch (entry.kind) {
     case 'task':
     case 'user_message':
     case 'agent_message':
       closeTurn(turn, feed);
       messages.push(openingMessage(view, entry));
-      return newTurn(entry.seq, entry.createdAt, turnStartOf(entry));
+      return newTurn(entry.seq, entry.createdAt);
     case 'child_report': {
       // The report wakes the agent inside its open turn: only the document it may name joins the turn.
       const current = turnAt();
@@ -2099,13 +2067,6 @@ function placeEntry(
     case 'model_answer': {
       const current = turnAt();
       addAnswer(current, entry, next, context);
-      // An answer without calls ends the agent's work so far, not the turn: a report or a notice may wake it again.
-      // EL-08: an answer an interrupt or a stop follows gets no time.
-      if (endsTurn(entry))
-        current.endedAt =
-          next?.kind === 'event' && STOP_EVENTS.has(next.content.event)
-            ? null
-            : time(entry.createdAt);
       return current;
     }
     case 'tool_result':
@@ -2196,6 +2157,7 @@ export function settledFeed(
   }
   const trainingCards = trainingCardsOf(view, entries, results);
   const context: CallContext = {
+    times: turnTimes(entries),
     results,
     cards: view.decisions.flatMap(
       (confirmation) => recordCardOf(confirmation) ?? [],
@@ -2354,47 +2316,13 @@ export const isBusy = (view: FeedView | null): boolean => {
   return status !== null && isActive(status);
 };
 
-export const isActive = (status: ChatStatus | AgentStatus): boolean =>
-  status === 'working' || status === 'awaiting_confirmation';
-
-const treeActive = (nodes: readonly AgentNode[]): boolean =>
-  nodes.some((node) => isActive(node.status) || treeActive(node.children));
-
 /**
  * The branch buttons (improvements KD-3): a conversation that is a chat, whose root and every agent of its tree
  * neither works nor waits for a decision, and that runs no background script — the facts the server refuses a fork by.
  * False for a sub-agent's chat.
  */
 export const canFork = (view: FeedView | null): boolean =>
-  view?.kind === 'thread' &&
-  view.thread.forkable &&
-  !isActive(view.chat.status) &&
-  !treeActive(view.children) &&
-  runningScripts(view).length === 0;
-
-/** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
-export function isComposerMessage(
-  custom: Record<string, unknown> | undefined,
-): boolean {
-  const kind = custom?.['kind'];
-  return (kind === 'task' || kind === 'user') && custom?.['schedule'] == null;
-}
-
-/**
- * composer-context KD-6: a message the arrow up and the star take — the user's own from the composer, with visible
- * text, and not the start message (`task`) of a conversation linked to a tracker task.
- */
-export function isOwnTextMessage(
-  message: { text: string; custom: Record<string, unknown> | undefined },
-  trackerTask: boolean,
-): boolean {
-  const { text, custom } = message;
-  return (
-    isComposerMessage(custom) &&
-    text.trim() !== '' &&
-    !(trackerTask && custom?.['kind'] === 'task')
-  );
-}
+  view?.kind === 'thread' && canForkThread(view, view.children);
 
 /** The unread range a conversation fixes when it opens (improvements KD-4): the entries after `afterSeq` through `throughSeq`. */
 export type UnreadRange = { afterSeq: number; throughSeq: number };

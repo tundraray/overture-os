@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, Input, TextPopover } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -9,9 +10,7 @@ import {
   type FormEvent,
 } from 'react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { TextPopover } from '@/components/ui/popover';
+
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import type { LinkCard as OpenLinkCard } from '@/features/chat/block-editor/text-menus';
 import { textPlace } from '@/features/chat/block-editor/text-place';

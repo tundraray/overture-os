@@ -27,9 +27,9 @@
  */
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useRef, type KeyboardEvent } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 /**
  * A step chip: a passed step with or without an answer, the current one, or one not reached yet — which no chip

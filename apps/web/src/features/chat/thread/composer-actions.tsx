@@ -1,13 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   ClockIcon,
   FlaskConicalIcon,
-  PaperclipIcon,
   PlugIcon,
-  PlusIcon,
   StarIcon,
   WandSparklesIcon,
   type LucideIcon,
@@ -19,22 +17,19 @@ import {
   type ChipRecord,
 } from '@overture-os/contracts';
 import { useStore } from 'zustand';
-import { COMPOSER_ICON_BUTTON } from '@/features/chat/thread/composer-classes';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { TourStepName } from '@/lib/shell/tour-step';
 import { ShellLink } from '@/components/shell-link';
-import { StateBadge } from '@/components/state-badge';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
+  ComposerAddMenu,
+  ComposerActionRow,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+} from '@overture-os/ui';
+
 import { builtinName } from '@/i18n/builtin-name';
 import { focusShellTarget, shellTargetElement } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
@@ -72,10 +67,7 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
   const field = useComposerFocusTarget();
   // MC-1: the hint names the limit once the user is read.
   const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
-  const picker = useRef<HTMLInputElement>(null);
   const attach = useAttachFiles(target);
-  // A chosen item sends focus to the message field when the menu closes; any other close returns it to «+».
-  const [chose, setChose] = useState(false);
   // An item that opens a dialog leaves focus to it: the dialog lives here, outside the menu that closes.
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
@@ -94,138 +86,92 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
 
   return (
     <>
-      <input
-        ref={picker}
-        type="file"
-        name="attach"
-        multiple
-        hidden
-        onChange={(event) => {
-          const input = event.currentTarget;
-          attach?.(Array.from(input.files ?? []));
+      <ComposerAddMenu
+        maxFileMb={maxFileMb}
+        attach={(files) => {
+          attach?.(files);
           focusShellTarget(field);
-          // The same file can be chosen again.
-          input.value = '';
         }}
-      />
-      <DropdownMenu
-        onOpenChange={(open, { reason }) =>
-          setChose(!open && reason === 'item-press')
+        field={
+          promptsOpen || laterOpen ? false : () => shellTargetElement(field)
         }
+        tour={'composer-add' satisfies TourStepName}
       >
-        <DropdownMenuTrigger
-          render={
-            <TooltipIconButton
-              tooltip={t('add')}
-              side="bottom"
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={COMPOSER_ICON_BUTTON}
-              aria-label={t('add')}
-              data-tour={'composer-add' satisfies TourStepName}
+        {!trainerDialog && (
+          <>
+            <ComposerActionRow
+              icon={StarIcon}
+              name={t('prompts.name')}
+              hint={t('prompts.hint')}
+              onClick={() => setPromptsOpen(true)}
             />
-          }
-        >
-          <PlusIcon className="size-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          finalFocus={
-            promptsOpen || laterOpen
-              ? false
-              : chose
-                ? () => shellTargetElement(field)
-                : true
-          }
-          className="max-h-[min(20rem,var(--available-height))] w-sm max-w-[calc(100vw-2rem)]"
-        >
-          <ActionRow
-            icon={PaperclipIcon}
-            name={t('attach.name')}
-            hint={
-              maxFileMb === undefined
-                ? t('attach.hintUnknown')
-                : t('attach.hint', { max: maxFileMb })
-            }
-            onClick={() => picker.current?.click()}
-          />
-          {!trainerDialog && (
-            <>
-              <ActionRow
-                icon={StarIcon}
-                name={t('prompts.name')}
-                hint={t('prompts.hint')}
-                onClick={() => setPromptsOpen(true)}
+            <ComposerActionRow
+              icon={ClockIcon}
+              name={t('later.name')}
+              hint={t(`later.${later}`)}
+              disabled={later !== 'hint'}
+              onClick={() => setLaterOpen(true)}
+            />
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
+              {agents.length === 0 ? (
+                <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
+              ) : (
+                agents.map((agent) => (
+                  <ComposerActionRow
+                    key={agent.chip.id}
+                    icon={agent.icon}
+                    name={agent.chip.name}
+                    source={agent.source}
+                    hint={agent.hint}
+                    onClick={() =>
+                      composerSeed.put(target, { record: agent.chip })
+                    }
+                  />
+                ))
+              )}
+            </DropdownMenuGroup>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
+              {skills.length === 0 ? (
+                <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
+              ) : (
+                skills.map((skill) => (
+                  <ComposerActionRow
+                    key={skill.chip.id}
+                    icon={skill.icon}
+                    name={skill.chip.name}
+                    source={skill.source}
+                    hint={skill.hint}
+                    // CM-01: a skill agents do not take by themselves says so.
+                    mark={skill.manual ? t('manual') : null}
+                    onClick={() =>
+                      composerSeed.put(target, { record: skill.chip })
+                    }
+                  />
+                ))
+              )}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            {commands.map((command) => (
+              <ComposerActionRow
+                key={command.key}
+                icon={command.icon}
+                name={command.name}
+                hint={command.hint}
+                onClick={command.run}
               />
-              <ActionRow
-                icon={ClockIcon}
-                name={t('later.name')}
-                hint={t(`later.${later}`)}
-                disabled={later !== 'hint'}
-                onClick={() => setLaterOpen(true)}
-              />
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
-                {agents.length === 0 ? (
-                  <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
-                ) : (
-                  agents.map((agent) => (
-                    <ActionRow
-                      key={agent.chip.id}
-                      icon={agent.icon}
-                      name={agent.chip.name}
-                      source={agent.source}
-                      hint={agent.hint}
-                      onClick={() =>
-                        composerSeed.put(target, { record: agent.chip })
-                      }
-                    />
-                  ))
-                )}
-              </DropdownMenuGroup>
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
-                {skills.length === 0 ? (
-                  <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
-                ) : (
-                  skills.map((skill) => (
-                    <ActionRow
-                      key={skill.chip.id}
-                      icon={skill.icon}
-                      name={skill.chip.name}
-                      source={skill.source}
-                      hint={skill.hint}
-                      // CM-01: a skill agents do not take by themselves says so.
-                      mark={skill.manual ? t('manual') : null}
-                      onClick={() =>
-                        composerSeed.put(target, { record: skill.chip })
-                      }
-                    />
-                  ))
-                )}
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              {commands.map((command) => (
-                <ActionRow
-                  key={command.key}
-                  icon={command.icon}
-                  name={command.name}
-                  hint={command.hint}
-                  onClick={command.run}
-                />
-              ))}
-              <ActionRow
-                icon={PlugIcon}
-                name={t('connections')}
-                hint={t('connectionsHint')}
-                render={<ShellLink href={ACCOUNT_PATH} />}
-              />
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            ))}
+            <ComposerActionRow
+              icon={PlugIcon}
+              name={t('connections')}
+              hint={t('connectionsHint')}
+              render={<ShellLink href={ACCOUNT_PATH} />}
+            />
+          </>
+        )}
+      </ComposerAddMenu>
       <MyPromptsDialog
         open={promptsOpen}
         onOpenChange={setPromptsOpen}
@@ -378,46 +324,4 @@ function useChatRecords(): ChatRecordRow[] {
         : tLibrary('label.plugin', { name: record.plugin.name }),
     manual: !record.offerInChat,
   }));
-}
-
-type ActionRowProps = Pick<
-  Parameters<typeof DropdownMenuItem>[0],
-  'onClick' | 'render' | 'disabled'
-> & {
-  icon: LucideIcon;
-  name: string;
-  /** The record's source after the name, as the record label puts it (" · plugin {name}"). */
-  source?: string | null;
-  hint: string;
-  /** A source badge to the right of the name. */
-  mark?: string | null;
-};
-
-function ActionRow({
-  icon: Icon,
-  name,
-  source = null,
-  hint,
-  mark = null,
-  ...item
-}: ActionRowProps) {
-  return (
-    <DropdownMenuItem className="items-start py-1.5" {...item}>
-      <Icon aria-hidden className="text-muted-foreground mt-0.5" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 gap-1">
-          <span className="truncate">{name}</span>
-          {source != null && (
-            <span className="text-muted-foreground max-w-1/2 shrink-0 truncate">
-              · {source}
-            </span>
-          )}
-        </span>
-        <span className="text-muted-foreground truncate text-caption">
-          {hint}
-        </span>
-      </span>
-      {mark !== null && <StateBadge variant="source">{mark}</StateBadge>}
-    </DropdownMenuItem>
-  );
 }

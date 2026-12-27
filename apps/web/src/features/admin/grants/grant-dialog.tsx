@@ -1,20 +1,22 @@
 'use client';
 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  ModelList,
+  type ModelListState,
+  type ModelListRow,
+} from '@overture-os/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type {
   CreateGrantBody,
   Grant,
   GrantEffect,
 } from '@overture-os/contracts';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { ModelList, type ModelListState } from '@/components/model-list';
-import type { ModelListRow } from '@/components/model-list-view';
+
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { grantRules, quotaUsdOf, type GrantValues } from '@/lib/form-rules';

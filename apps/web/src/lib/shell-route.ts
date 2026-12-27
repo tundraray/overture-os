@@ -5,7 +5,9 @@ import {
   type SpaceFilter,
 } from '@overture-os/contracts';
 
-const CHAT_PATH_PREFIX = '/chat/';
+import { CHAT_PATH_PREFIX, MESSAGE_PARAM } from '@overture-os/client';
+export { threadPath, MESSAGE_PARAM } from '@overture-os/client';
+
 /** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
 const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 /** The notification centre (attention-push AP-09). */
@@ -169,22 +171,11 @@ export const isSpaceRoute = (route: ShellRoute): boolean =>
   route.kind === 'file' ||
   route.kind === 'app';
 
-/** The only way a thread path is built: Link href, replaceState, pathname comparison. */
-export const threadPath = (threadId: string): string =>
-  `${CHAT_PATH_PREFIX}${encodeURIComponent(threadId)}`;
-
 /** The only way the archive screen's path is built. */
 export const archivePath = (): string => ARCHIVE_PATH;
 
 /** The only way the notification centre's path is built. */
 export const notificationsPath = (): string => NOTIFICATIONS_PATH;
-
-/** The query parameter of a message address `/chat/{threadId}?m={seq}` (history-organisation KD-3). */
-export const MESSAGE_PARAM = 'm';
-
-/** The address of a message: its conversation's path and the `seq` of its history entry. */
-export const messagePath = (threadId: string, seq: number): string =>
-  `${threadPath(threadId)}?${MESSAGE_PARAM}=${seq}`;
 
 /** The `seq` a message address names: a positive whole number only (history-organisation §Security); else null. */
 export function messageSeqOf(params: URLSearchParams): number | null {

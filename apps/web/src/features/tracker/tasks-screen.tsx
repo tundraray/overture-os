@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  Button,
+  cn,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@overture-os/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ListChecksIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -13,14 +22,7 @@ import {
 import { LoadError } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
 import { Segments } from '@/components/segments';
-import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
 import { useResource } from '@/hooks/use-resource';
@@ -28,7 +30,6 @@ import { focusShellTarget } from '@/lib/focus';
 import { logger } from '@/lib/logger';
 import { TRACKER_LABEL_PARAM } from '@/lib/shell-route';
 import { trackerApi } from '@/features/tracker/tracker-api';
-import { cn } from '@/lib/utils';
 import { TRACKER_STATUSES, TrackerStatusGlyph } from './tracker-status';
 import { PageContainer } from '@/components/page-container';
 import { BoardSkeleton, TaskBoard } from './task-board';

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
+import { createCoalescedRunner } from '@overture-os/client';
 
 /** Re-reads by live changes no more often than once a second, like the sidebar's counter. */
 const REREAD_INTERVAL_MS = 1000;

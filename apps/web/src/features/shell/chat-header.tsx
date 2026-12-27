@@ -1,5 +1,20 @@
 'use client';
 
+import {
+  useSidebar,
+  Button,
+  buttonVariants,
+  cn,
+  ShellHeader,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Skeleton,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuiState } from '@assistant-ui/react';
@@ -13,20 +28,7 @@ import {
 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ShimmerLabel } from '@/components/surfaces';
-import { Button, buttonVariants } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useSidebar } from '@/components/ui/sidebar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import type { ThreadForksResponse } from '@overture-os/contracts';
 import { useResource, type Resource } from '@/hooks/use-resource';
@@ -41,7 +43,6 @@ import {
 } from '@/lib/shell-route';
 import { selectMainItem } from '@/lib/shell/main-thread';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { cn } from '@/lib/utils';
 import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
 import {
@@ -121,12 +122,7 @@ export function ChatHeaderView({
   const findShortcut = useShortcutLabel('find-in-conversation');
 
   return (
-    <header
-      // From 768 px the header lies on the frame in the chrome row, without a background or a border, and the page
-      // container's fade marks the scroll; below it the page scrolls under the header's scrim and seam line (HD-01).
-      // The sidebar toggle is in the rail. A panel screen's actions take a second line below 768 px.
-      className="@container/header flex min-h-(--chrome-height) shrink-0 flex-wrap items-center gap-x-1 px-2 max-md:border-b max-md:border-border-seam max-md:bg-surface-scrim md:flex-nowrap md:px-4"
-    >
+    <ShellHeader>
       <WithTooltip
         label={t('header.menuTooltip', { shortcut: sidebarShortcut })}
       >
@@ -197,7 +193,7 @@ export function ChatHeaderView({
           <SquarePenIcon aria-hidden />
         </Button>
       </WithTooltip>
-    </header>
+    </ShellHeader>
   );
 }
 

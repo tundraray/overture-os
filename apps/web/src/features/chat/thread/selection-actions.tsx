@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import {
   useContext,
   useSyncExternalStore,
@@ -9,7 +10,6 @@ import {
 import { SelectionToolbarPrimitive, type QuoteInfo } from '@assistant-ui/react';
 import { Quote } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
 import { ComposerPlacementContext } from './composer-placement';
 
 /**

@@ -20,9 +20,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { SEARCH_EMPTY } from '@/components/ui/combobox';
-import { DROPDOWN_MENU_ROW } from '@/components/ui/dropdown-menu';
-import { TextPopover } from '@/components/ui/popover';
+import { SEARCH_EMPTY, DROPDOWN_MENU_ROW, TextPopover } from '@overture-os/ui';
+
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import type { InsertKind } from '@/features/chat/block-editor/insert-block';
 import type { InsertMenu as OpenInsertMenu } from '@/features/chat/block-editor/text-menus';

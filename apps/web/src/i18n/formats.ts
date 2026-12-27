@@ -1,61 +1,18 @@
-import type { createFormatter, Formats } from 'next-intl';
-import { MEGABYTE } from '@overture-os/contracts';
+import {
+  type Formatter,
+  type Moment,
+  formatDuration,
+  toDate,
+  sameDay,
+} from '@overture-os/ui';
 import type { FormatsTranslator } from './catalog';
 
-/**
- * The shared date and number formats the interface-language provider receives (design-web.md;
- * design-system foundations.md). The month is always a word and the clock 24-hour in both languages;
- * the currency is always the dollar, its sign placed where the language puts it.
- */
-export const formats = {
-  dateTime: {
-    time: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
-    day: { day: 'numeric', month: 'short' },
-    dayOtherYear: { day: 'numeric', month: 'short', year: 'numeric' },
-    dayTime: {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    },
-    // The API counts spend and quotas by the UTC month, and the server renders this name too (design Risks):
-    // in UTC the server and the browser name the same month.
-    month: { month: 'long', timeZone: 'UTC' },
-  },
-  number: {
-    /** Spend and remaining: always cents — «64,20 $», “$64.20”. */
-    usd: { style: 'currency', currency: 'USD' },
-    /** A whole quota without cents — «100 $»; `formatQuota` picks it. */
-    usdQuota: {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    },
-    /** A catalogue price per million tokens: every significant digit up to nine decimals — «0,125 $». */
-    usdPrice: {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 9,
-    },
-    /** A judge's quality on the 0–4 scale: one decimal — «3,7». */
-    quality: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
-  },
-} as const satisfies Formats;
-
-/** The formatter `useFormatter()` returns; pure functions receive it as a parameter. */
-export type Formatter = ReturnType<typeof createFormatter>;
-
-type Moment = string | Date;
-
-const toDate = (at: Moment): Date =>
-  typeof at === 'string' ? new Date(at) : at;
-
-// Compared in the formatter's own time zone, so «today» is the viewer's today wherever this runs.
-const sameDay = (format: Formatter, a: Date, b: Date): boolean =>
-  format.dateTime(a, 'dayOtherYear') === format.dateTime(b, 'dayOtherYear');
+export {
+  type Formatter,
+  formats,
+  formatListTime,
+  formatDuration,
+} from '@overture-os/ui';
 
 const sameYear = (format: Formatter, a: Date, b: Date): boolean =>
   format.dateTime(a, { year: 'numeric' }) ===
@@ -96,16 +53,6 @@ export function formatDay(
   );
 }
 
-/** The time in lists and the feed: “14:32” for today, otherwise “Nov 12, 14:32”. */
-export function formatListTime(
-  format: Formatter,
-  at: Moment,
-  now: Date = new Date(),
-): string {
-  const date = toDate(at);
-  return format.dateTime(date, sameDay(format, date, now) ? 'time' : 'dayTime');
-}
-
 /** A coming moment by its day: “today, 18:00”, “tomorrow, 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
 export function formatComingTime(
   format: Formatter,
@@ -143,19 +90,6 @@ export function formatMonth(format: Formatter, month: string): string {
   return format.dateTime(new Date(`${month}-01T00:00:00Z`), 'month');
 }
 
-const KILOBYTE = 1024;
-
-/**
- * A file's size in the megabytes the administrator sets the limit in (conversation-file.md, Content Rules): bytes
- * and kilobytes whole, megabytes with one decimal — “512 B”, “48 KB”, “8.4 MB”.
- */
-export function formatFileSize(t: FormatsTranslator, bytes: number): string {
-  if (bytes < KILOBYTE) return t('fileSize.bytes', { size: bytes });
-  if (bytes < MEGABYTE)
-    return t('fileSize.kilobytes', { size: Math.round(bytes / KILOBYTE) });
-  return t('fileSize.megabytes', { size: bytes / MEGABYTE });
-}
-
 /** A running time in whole minutes, so its text changes once a minute: "<1 min", "3 min", "2 h 14 min". */
 export function formatRunMinutes(
   t: FormatsTranslator,
@@ -165,23 +99,4 @@ export function formatRunMinutes(
   return minutes === 0
     ? t('duration.underMinute')
     : formatDuration(t, minutes * 60_000);
-}
-
-/** A duration by the foundations steps: "<1 s", "42 s", "3 min 5 s", "2 h 14 min". */
-export function formatDuration(t: FormatsTranslator, ms: number): string {
-  if (ms < 1000) return t('duration.underSecond');
-  const seconds = Math.floor(ms / 1000);
-  if (seconds < 60) return t('duration.seconds', { seconds });
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) {
-    const rest = seconds % 60;
-    return rest === 0
-      ? t('duration.minutes', { minutes })
-      : t('duration.minutesSeconds', { minutes, seconds: rest });
-  }
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest === 0
-    ? t('duration.hours', { hours })
-    : t('duration.hoursMinutes', { hours, minutes: rest });
 }

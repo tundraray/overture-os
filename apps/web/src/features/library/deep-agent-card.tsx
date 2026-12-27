@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@overture-os/ui';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -11,17 +20,9 @@ import {
 } from '@overture-os/contracts';
 import { useAdminTitles } from '@/components/admin-header';
 import { PageHeader } from '@/components/page-header';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { useShellServices } from '@/lib/shell/shell-services';
-import type { ModelNames } from '@/lib/agent-format';
+
+import { type ModelNames } from '@overture-os/client';
 import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
 import { libraryClientOf } from '@/features/library/library-api';

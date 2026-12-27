@@ -2,7 +2,7 @@ import type { RemoteThreadListAdapter } from '@assistant-ui/react';
 import type { ThreadListResponse, ThreadSummary } from '@overture-os/contracts';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
-import { startThread } from '@/features/chat/start-thread';
+import { startWebThread } from '@/features/chat/start-thread';
 import type { LiveStore } from '@/lib/live/live-store';
 import { describeApiError } from '@/lib/api/api-request';
 import type { ShellStatusStore } from '@/lib/shell/shell-status-store';
@@ -137,7 +137,7 @@ export function createThreadListAdapter({
       }
     },
     async initialize() {
-      const thread = await startThread({ api, status, live });
+      const thread = await startWebThread({ api, status, live });
       created.set(thread.id, customOf(thread));
       return { remoteId: thread.id };
     },

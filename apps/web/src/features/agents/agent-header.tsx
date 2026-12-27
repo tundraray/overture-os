@@ -1,5 +1,12 @@
 'use client';
 
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
 import { useId, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -23,13 +30,7 @@ import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import { runRecord } from '@/features/chat/cards/launch-context';
 import { useLiveRecord } from '@/features/library/record-label';
 import { useLeaveThenGo } from '@/features/library/use-in-chat';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+
 import { isApiRequestError } from '@/lib/api/api-request';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { FeedStore } from '@/features/chat/feed/feed-store';

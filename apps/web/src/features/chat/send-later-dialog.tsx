@@ -1,20 +1,20 @@
 'use client';
 
-import { useId, useRef, useState, type RefObject } from 'react';
-import { useAui } from '@assistant-ui/react';
-import { LoaderCircleIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
-import { CAPTION } from '@/components/admin-form';
-import { Button } from '@/components/ui/button';
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+  cn,
+} from '@overture-os/ui';
+import { useId, useRef, useState, type RefObject } from 'react';
+import { useAui } from '@assistant-ui/react';
+import { LoaderCircleIcon } from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
+import { CAPTION } from '@/components/admin-form';
 import { formatComingTime, formatListTime } from '@/i18n/formats';
-import { cn } from '@/lib/utils';
 import type { SeedTarget } from '@/lib/shell/composer-seed';
 import {
   delayRefusedText,

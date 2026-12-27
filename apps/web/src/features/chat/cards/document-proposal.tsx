@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import { useMemo, useState, type RefObject } from 'react';
 import { ArrowLeft, Hand } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -7,13 +8,11 @@ import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 import { diffTextLines, keptText } from '@/components/line-diff';
 import { DiffSummary, TextDiff } from '@/components/text-diff';
-import { Button } from '@/components/ui/button';
 import { isAccessLost } from '@/features/chat/cards/document-access';
 import type { EditableDocument } from '@/features/chat/threads-api-client';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 
 const DECIDE_EVENT = '[web-feed] document proposal';
 

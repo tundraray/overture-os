@@ -1,10 +1,10 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import { ArrowUpRightIcon } from 'lucide-react';
 import type { ProcedureCallView } from '@overture-os/contracts';
 import { StatusGlyph } from '@/components/agent-status';
-import { cn } from '@/lib/utils';
 import { useOpenAgent } from '@/features/chat/feed/feed-context';
 import {
   SEARCH_MARK_CLASS,

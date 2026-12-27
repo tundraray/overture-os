@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useEffect, useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import { useRouter } from 'next/navigation';
@@ -22,7 +23,6 @@ import {
   ToMainSelectionAction,
 } from '@/features/chat/thread/to-main-chat';
 import { TabClosed, TabError, type GoneItem } from '@/components/tab-state';
-import { Button } from '@/components/ui/button';
 import { focusShellTarget, isFinePointer } from '@/lib/focus';
 import { threadPath } from '@/lib/shell-route';
 import { BesideTabContext, useBesideOpener } from '@/lib/shell/beside-tab';

@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  formatFileSize,
+  ConversationMeterLine,
+  FileName,
+  fileKindIcon,
+  cn,
+} from '@overture-os/ui';
+
 import { ClockArrowUp, GitBranchIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -22,11 +30,7 @@ import { ShellLink } from '@/components/shell-link';
 import { AgentRow, shownStatus } from '@/features/chat/cards/agent-row';
 import { usePanelControls } from '@/features/chat/cards/compact-card';
 import { entryText } from '@/features/chat/cards/message-tray';
-import {
-  FileName,
-  FileOpenTarget,
-  fileKindIcon,
-} from '@/features/chat/conversation-file';
+import { FileOpenTarget } from '@/features/chat/conversation-file';
 import { useThreadFiles } from '@/features/chat/files-tab';
 import {
   useFeedRetry,
@@ -41,7 +45,6 @@ import {
   waitingTitleOf,
   withNested,
 } from '@/features/chat/feed/to-feed';
-import { ConversationMeterLine } from '@/features/chat/thread/conversation-meter';
 import {
   nextRunLine,
   useScheduleList,
@@ -50,17 +53,12 @@ import { TRACKER_ICON, useTrackerTask } from '@/features/tracker/task-card';
 import { TrackerStatusIcon } from '@/features/tracker/tracker-status';
 import { useThreadForks } from '@/features/shell/chat-header';
 import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
-import {
-  formatComingTime,
-  formatFileSize,
-  formatListTime,
-} from '@/i18n/formats';
+import { formatComingTime, formatListTime } from '@/i18n/formats';
 import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { threadPath } from '@/lib/shell-route';
 import type { Announcement } from '@/lib/live/announcer-store';
-import { cn } from '@/lib/utils';
 import { GrantedToolsWidget } from './granted-tools-widget';
 import {
   grantedToolItems,

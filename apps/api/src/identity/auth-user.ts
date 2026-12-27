@@ -1,6 +1,7 @@
 import type {
   Language,
   NotificationLevel,
+  SessionSource,
   ThemeId,
 } from '@overture-os/contracts';
 import type { Request } from 'express';
@@ -37,6 +38,7 @@ export interface AuthUser {
   /** The user finished or skipped the first-run tour. */
   tourDone: boolean;
   sessionId: string;
+  sessionSource: SessionSource;
 }
 
 export type AuthedRequest = Request & { user: AuthUser };

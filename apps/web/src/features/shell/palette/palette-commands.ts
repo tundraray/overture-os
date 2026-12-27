@@ -9,7 +9,7 @@ import {
   trackerPath,
   type AdminSection,
 } from '@/lib/shell-route';
-import { foldForMatch } from '@/lib/fold-for-match';
+import { foldForMatch } from '@overture-os/ui';
 import type { Shortcut } from '@/lib/keyboard-shortcuts';
 import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 

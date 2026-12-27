@@ -2,11 +2,15 @@
 
 import {
   FILE_LINE_CLASS,
-  type AttachAction,
-} from '@/features/chat/thread/composer-file-row';
+  ComposerToolbar,
+  ComposerInterruptButton,
+  COMPOSER_INPUT,
+  ChatComposer,
+  ComposerQuote,
+} from '@overture-os/ui';
+import { type AttachAction } from '@/features/chat/thread/composer-file-row';
 import { type AgentMention } from '@/features/chat/thread/agent-mention';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Button } from '@/components/ui/button';
+
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useTranslations } from 'next-intl';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
@@ -17,17 +21,14 @@ import {
   type SeedTarget,
 } from '@/lib/shell/composer-seed';
 import type { SendFailure } from '@/lib/shell/shell-status-store';
-import { cn } from '@/lib/utils';
 import {
   AuiIf,
   ComposerPrimitive,
   useAui,
   useAuiState,
 } from '@assistant-ui/react';
-import { CornerDownLeftIcon, SquareIcon, X } from 'lucide-react';
-import { quotedText } from '@/features/chat/quote';
+import { quotedText } from '@overture-os/client';
 import { useId, type FC, type FormEvent, type ReactNode } from 'react';
-import { COMPOSER_SEND_BUTTON } from './composer-classes';
 import {
   NO_FILES,
   lastOwnText,
@@ -168,16 +169,26 @@ export const Composer: FC<{
       {mention?.lists}
       {/* The capsule (foundations, Conversation): radius 3xl, a 1 px border, its shadow upward onto the feed. The seeded composer takes files (conversation-files KD-2).
           AC-11.1: the field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
-      <div
-        data-slot="aui_composer-shell"
-        className="bg-background shadow-lift @container focus-within:border-input has-[textarea:focus-visible]:outline-ring flex w-full cursor-text flex-col rounded-3xl border has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-1"
+      <ChatComposer
+        toolbar={
+          <ComposerToolbar
+            interrupt={<ComposerInterrupt />}
+            sendDisabled={sendDisabled}
+            sendHint={t(
+              uploadFailed ? 'composer.files.sendBlocked' : 'composer.send',
+            )}
+            sendBlockedHint={uploadFailed}
+            actions={actions}
+            picker={picker}
+          />
+        }
       >
         {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row (conversation-files,
             Accessibility); `order` keeps the chip and the tiles above it. The field draws no ring of its own: the box
             shows the focus. */}
         <ComposerPrimitive.Input
           placeholder={placeholder}
-          className="order-3 caret-primary placeholder:text-subtle-foreground max-h-[50dvh] min-h-9 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-reading outline-none"
+          className={COMPOSER_INPUT}
           rows={1}
           autoFocus={false}
           enterKeyHint="send"
@@ -240,16 +251,7 @@ export const Composer: FC<{
           </div>
         )}
         {fileRow}
-        <ComposerAction
-          sendDisabled={sendDisabled}
-          sendHint={t(
-            uploadFailed ? 'composer.files.sendBlocked' : 'composer.send',
-          )}
-          sendBlockedHint={uploadFailed}
-          actions={actions}
-          picker={picker}
-        />
-      </div>
+      </ChatComposer>
       {fileLines}
       {sendFailed && (
         <p
@@ -281,46 +283,6 @@ export const Composer: FC<{
   );
 };
 
-/** "Send" stays available while the agent works (FR-16); stopping the agent is "Interrupt". */
-const ComposerAction: FC<{
-  sendDisabled: boolean;
-  /** The send button's tooltip: MC-4 while a tile failed to upload. */
-  sendHint: string;
-  /** The tooltip explains why the button is unavailable, so it shows on the disabled button too. */
-  sendBlockedHint: boolean;
-  actions: ReactNode;
-  picker: ReactNode;
-}> = ({ sendDisabled, sendHint, sendBlockedHint, actions, picker }) => {
-  const t = useTranslations('chat');
-
-  return (
-    <div className="relative order-4 flex items-center justify-between gap-3 pt-1.5 pr-[13px] pb-2 pl-3.5">
-      <div className="flex min-w-8 shrink-0 items-center gap-1">{actions}</div>
-      <div className="flex min-w-0 items-center gap-1">
-        {picker}
-        <ComposerInterrupt />
-        {/* The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
-            text, so a message with only files could not go. */}
-        <TooltipIconButton
-          tooltip={sendHint}
-          side="bottom"
-          type="submit"
-          variant="default"
-          size="icon"
-          // Focusable while disabled it carries `aria-disabled`, not `disabled`: it must look unavailable all the same.
-          className={cn(COMPOSER_SEND_BUTTON, 'aria-disabled:opacity-50')}
-          aria-label={t('composer.send')}
-          disabled={sendDisabled}
-          // A native disabled button gets no hover: the MC-4 hint of a failed tile must still show.
-          focusableWhenDisabled={sendBlockedHint}
-        >
-          <CornerDownLeftIcon className="size-4" />
-        </TooltipIconButton>
-      </div>
-    </div>
-  );
-};
-
 /**
  * "Interrupt" next to "Send" while the feed's own agent works or waits for a decision (UXRD KD-2, CV-05, MC-13): the library's cancel, whose
  * `onCancel` interrupts this place's agent (agent-platform KD-1). The text in the field stays, and focus goes back to it.
@@ -332,45 +294,23 @@ const ComposerInterrupt: FC = () => {
     <AuiIf condition={(s) => s.thread.isRunning}>
       <ComposerPrimitive.Cancel
         onClick={() => focusShellTarget(field)}
-        render={
-          <Button
-            size="sm"
-            variant="secondary"
-            // Below 480 px the composer's full row (turn-context DD §Risks) leaves room for the icon only; the name stays.
-            className="max-[30rem]:aspect-square max-[30rem]:px-0"
-          />
-        }
-      >
-        <SquareIcon aria-hidden className="size-3.5 fill-current" />
-        <span className="max-[30rem]:sr-only">{t('interrupt')}</span>
-      </ComposerPrimitive.Cancel>
+        render={<ComposerInterruptButton label={t('interrupt')} />}
+      />
     </AuiIf>
   );
 };
 
-/**
- * The quote over the field (selection-actions.md, «Цитата над полем»; composer-context SQ-02): the capsule's first row,
- * at most three lines, the group «Quote»; «Remove quote» comes right after the field in Tab order and puts focus back in
- * it. Its leaving is not announced: focus is already in the field.
- */
 const FieldQuote: FC = () => {
-  const t = useTranslations('chat.selection');
+  const aui = useAui();
   const field = useComposerFocusTarget();
-  return (
-    <ComposerPrimitive.Quote
-      role="group"
-      aria-label={t('quoteBlock')}
-      data-slot="aui_composer-quote"
-      className="order-0 flex items-start gap-2 px-3 pt-3 duration-(--duration-fast) ease-out animate-in fade-in-0 motion-reduce:animate-none"
-    >
-      <ComposerPrimitive.QuoteText className="text-muted-foreground line-clamp-3 min-w-0 flex-1 border-s-2 ps-3 text-reading whitespace-pre-line" />
-      <ComposerPrimitive.QuoteDismiss
-        aria-label={t('removeQuote')}
-        onClick={() => focusShellTarget(field)}
-        className="text-muted-foreground hover:bg-state-hover focus-visible:bg-accent inline-flex size-5 shrink-0 items-center justify-center rounded-sm"
-      >
-        <X aria-hidden className="size-3.5" />
-      </ComposerPrimitive.QuoteDismiss>
-    </ComposerPrimitive.Quote>
-  );
+  const text = useAuiState((s) => s.composer.quote?.text);
+  return text ? (
+    <ComposerQuote
+      text={text}
+      dismiss={() => {
+        aui.composer.setQuote(undefined);
+        focusShellTarget(field);
+      }}
+    />
+  ) : null;
 };

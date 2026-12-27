@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
@@ -18,7 +19,6 @@ import {
 import { useLiveRecord } from '@/features/library/record-label';
 import { canUseInChat } from '@/features/library/record-rules';
 import { useInChat } from '@/features/library/use-in-chat';
-import { Button } from '@/components/ui/button';
 import { ShellLink } from '@/components/shell-link';
 import { RECORD_CHANGE_TOOLS } from '@/features/chat/feed/to-feed';
 import type {
@@ -31,7 +31,6 @@ import {
   type RefusalText,
 } from '@/features/library/library-errors';
 import { recordPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import {
   type CallOutcome,
   type ReasonLine,

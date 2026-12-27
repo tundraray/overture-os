@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { HistoryEntry } from '@overture-os/contracts';
 import { ChevronRightIcon } from 'lucide-react';
@@ -8,7 +9,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError } from '@/lib/api/api-request';
-import { cn } from '@/lib/utils';
 
 /** A message of the parent's history as the block shows it; `caption` is a `chat.caption` key. */
 type InheritedMessage = {

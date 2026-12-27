@@ -1,6 +1,15 @@
 'use client';
 
 import {
+  Button,
+  buttonVariants,
+  cn,
+  Skeleton,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
+import {
   ArrowUpRight,
   CopyIcon,
   Hand,
@@ -21,13 +30,7 @@ import { ArrivingArea } from '@/components/arriving-area';
 import { useReloadOnChange } from '@/components/session-task-list';
 import { ShellLink } from '@/components/shell-link';
 import { TabState } from '@/components/tab-state';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import {
   isBeingWritten,
   writingDirectly,
@@ -56,7 +59,6 @@ import { formatListTime } from '@/i18n/formats';
 import { documentPath } from '@/lib/shell-route';
 import { useConversationFeed } from '@/lib/shell/main-view-state';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { cn } from '@/lib/utils';
 
 const NO_DOCUMENTS: ThreadDocumentsView = { documents: [] };
 

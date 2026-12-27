@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import { useId } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -13,7 +14,6 @@ import {
   type SignInSettingsValues,
 } from '@/lib/form-rules';
 import type { Formatter } from '@/i18n/formats';
-import { cn } from '@/lib/utils';
 import { AdminForm, AdminTextField, CAPTION } from '@/components/admin-form';
 import { DataTable, resourceTableState } from '@/components/data-table';
 

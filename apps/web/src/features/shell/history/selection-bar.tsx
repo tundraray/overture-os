@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  Button,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ArchiveIcon,
@@ -21,12 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import { logger } from '@/lib/logger';
 import type { ThreadListEntry } from './group-threads';
 import type { Mark, MarkItems } from './mark-items';

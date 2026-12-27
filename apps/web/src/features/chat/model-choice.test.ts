@@ -5,13 +5,8 @@ import type {
 } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import { PLAIN_MY_MODEL } from '@/test/fixtures';
-import {
-  choiceFor,
-  depthItems,
-  modelMenu,
-  pickerPlace,
-  type PickerPlace,
-} from './model-choice';
+import { pickerPlace, type PickerPlace } from './model-choice';
+import { choiceFor, depthItems, modelMenu } from '@overture-os/client';
 
 const row = (model: string, reasoning: boolean): MyModel => ({
   model,

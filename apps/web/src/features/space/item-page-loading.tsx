@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { TabLoading } from '@/components/tab-state';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@overture-os/ui';
 import { useSpaceFilter } from '@/hooks/use-space-filter';
 import { spacePath } from '@/lib/shell-route';
 

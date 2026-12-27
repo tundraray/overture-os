@@ -1,8 +1,8 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { cn } from '@/lib/utils';
 
 /** A segment of a two-to-four-way choice (schedule-rule.md, part «Вид»). */
 const SEGMENT_CLASS = cn(

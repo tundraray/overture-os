@@ -1,3 +1,8 @@
+import type {
+  ComposerAttachment,
+  ComposerFileState,
+  FileRefusal,
+} from '@overture-os/client';
 import {
   ChipRecordSchema,
   FileSummarySchema,
@@ -52,17 +57,7 @@ const withChips = (
   ];
 };
 
-/** Where a composer file's upload stands (conversation-files, State Transitions). */
-export type ComposerFileState =
-  | { status: 'uploading'; progress: number }
-  | { status: 'uploaded'; summary: FileSummary }
-  | { status: 'failed'; error: unknown };
-
-/** A file of a composer before its message goes (conversation-files KD-1): a tile with its upload. */
-export type ComposerFile = ComposerFileState & {
-  /** The tile's own key: the file has no server id until it is uploaded. */
-  key: string;
-  file: File;
+export type ComposerFile = ComposerAttachment & {
   /** Cancels the upload. */
   upload: AbortController;
   /** The upload's end: the server's summary, or its failure; a message waiting for the file awaits it (KD-3). */
@@ -103,9 +98,6 @@ const withPills = (pills: readonly Pill[], added: readonly Pill[]): Pill[] =>
         : [...all, pill],
     [...pills],
   );
-
-/** Files an «attach» did not take for being larger than the limit (conversation-files CF-05): one line names them all. */
-export type FileRefusal = { names: readonly string[]; limitMb: number };
 
 export type ComposerSeedState = {
   /** The text of each target's field as the user left it (composer-context KD-1). */

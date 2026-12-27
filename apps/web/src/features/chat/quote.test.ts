@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { quotedText, quotePieces } from './quote';
+import { quotedText } from '@overture-os/client';
+import { quotePieces } from '@overture-os/ui';
 
 // chat-library AC-11.4, composer-context UXRD SQ-02: the quote goes first, every line behind «> », whole; a quote alone
 // is no message.

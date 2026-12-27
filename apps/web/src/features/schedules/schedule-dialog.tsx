@@ -1,6 +1,15 @@
 'use client';
 
 import {
+  Button,
+  Dialog,
+  DIALOG_FOOTER,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  cn,
+} from '@overture-os/ui';
+import {
   useEffect,
   useId,
   useRef,
@@ -43,15 +52,6 @@ import {
   type RuleError,
 } from '@/components/schedule-rule-field';
 import { useChatAgents } from '@/features/chat/thread/composer-actions';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DIALOG_FOOTER,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { startTimer } from '@/lib/timer';

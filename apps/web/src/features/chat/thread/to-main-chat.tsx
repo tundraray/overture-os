@@ -1,12 +1,12 @@
 'use client';
 
+import { Button, TooltipIconButton } from '@overture-os/ui';
 import { useEffect, useState, type FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Button } from '@/components/ui/button';
+
 import {
   SELECTION_ACTION_CLASS,
   useSelectedFragment,

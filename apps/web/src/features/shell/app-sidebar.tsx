@@ -1,36 +1,32 @@
 'use client';
 
-import type { TourStepName } from '@/lib/shell/tour-step';
-import { useLayoutEffect, useRef, type MouseEvent } from 'react';
-import { usePathname } from 'next/navigation';
-import { ArchiveIcon, FileUpIcon, SquarePenIcon, XIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { useStore } from 'zustand';
-import { Button } from '@/components/ui/button';
 import {
+  USER_MENU_ATTRIBUTE,
+  useSidebar,
+  Button,
+  ChatSidebar,
   Sidebar,
   SidebarContent,
-  SidebarHeader,
-  SidebarMenu,
   SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from '@/components/ui/sidebar';
-import {
+  ArchiveNavigation,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
+} from '@overture-os/ui';
+import type { TourStepName } from '@/lib/shell/tour-step';
+import { useRef, type MouseEvent } from 'react';
+import { usePathname } from 'next/navigation';
+import { FileUpIcon, XIcon } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useStore } from 'zustand';
+
 import { useAdminRight } from '@/lib/shell/use-admin-right';
 import { AdminSidebarNav } from '@/features/admin/admin-sidebar-nav';
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import { useMediaQuery } from '@/features/shell/use-media-query';
-import { isSearchActive } from '@/features/search/search-store';
 import { archivePath, parseShellRoute } from '@/lib/shell-route';
 import { focusShellTarget } from '@/lib/focus';
 import { ShellLink } from '@/components/shell-link';
-import { cn } from '@/lib/utils';
 import { ConversationSearch } from '@/features/search/conversation-search';
 import { offerShown } from '@/lib/shell/notifications-store';
 import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
@@ -39,7 +35,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { THREAD_LINK_ATTRIBUTE } from '@/components/thread-menu';
 import { ThreadHistoryList } from './history/thread-history-list';
 import { NavRail, SIDEBAR_ID } from './nav-rail';
-import { USER_MENU_ATTRIBUTE } from './user-menu';
 
 /**
  * Marks the header button that opens the mobile drawer; focus returns to it when the drawer is dismissed
@@ -63,15 +58,11 @@ export function AppSidebar() {
   const tImport = useTranslations('shell.import');
   const { newChat, importFromFile } = useShellActions();
   const { isMobile, setOpenMobile } = useSidebar();
-  const searchActive = useStore(useShellServices().search, isSearchActive);
   const route = parseShellRoute(usePathname());
   const adminRight = useAdminRight();
   const panel = route.kind === 'admin' && adminRight !== 'denied';
   const newChatRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLAnchorElement>(null);
-  const historyRef = useRef<HTMLElement>(null);
-  // The list's scroll while the matches stand in its place: clearing the field brings it back (SR-01).
-  const listScrollTop = useRef(0);
   // Set when the drawer closes because a thread or SB-03 was picked: that action focuses its own target
   // (HD-03 or the composer, UXRD 7.4), so the drawer must not pull focus back to "Menu" after its exit transition.
   const actionOwnsFocus = useRef(false);
@@ -79,19 +70,6 @@ export function AppSidebar() {
   // SB-03 shows its shortcut inline only where a keyboard is likely: ≥ 1024 px with a fine pointer.
   const showShortcutHint =
     useMediaQuery('(min-width: 1024px) and (pointer: fine)') && !isMobile;
-
-  useLayoutEffect(() => {
-    const scroller = historyRef.current?.closest<HTMLElement>(
-      '[data-sidebar="content"]',
-    );
-    if (scroller === null || scroller === undefined) return;
-    if (searchActive) {
-      listScrollTop.current = scroller.scrollTop;
-      scroller.scrollTop = 0;
-    } else {
-      scroller.scrollTop = listScrollTop.current;
-    }
-  }, [searchActive]);
 
   const finalFocus = (): HTMLElement | false | null => {
     if (!actionOwnsFocus.current) return focusMenuButton();
@@ -118,82 +96,17 @@ export function AppSidebar() {
   return (
     <Sidebar
       id={SIDEBAR_ID}
+      labels={{
+        history: tCommon('chatHistory'),
+        close: tCommon('closeMenu'),
+        resize: tCommon('resizeSidebar'),
+      }}
       rail={<NavRail onMobilePick={onMobilePick} />}
       initialFocus={panel ? backRef : newChatRef}
       finalFocus={finalFocus}
     >
-      {!panel && (
-        <SidebarHeader
-          className={cn(
-            'gap-1',
-            isMobile && 'pt-[max(0.5rem,env(safe-area-inset-top))]',
-          )}
-        >
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                ref={newChatRef}
-                data-tour={'new-chat' satisfies TourStepName}
-                aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
-                onClick={() => {
-                  if (isMobile) onMobilePick();
-                  newChat();
-                }}
-              >
-                <SquarePenIcon aria-hidden className="text-subtle-foreground" />
-                <span>{t('newChat')}</span>
-                {showShortcutHint && (
-                  <span
-                    aria-hidden
-                    className="text-subtle-foreground ml-auto text-caption"
-                  >
-                    {newChatShortcut.replaceAll('+', ' ')}
-                  </span>
-                )}
-              </SidebarMenuButton>
-              {/* HO-10: the import button at the row's right; the new conversation opens in the main area. */}
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <SidebarMenuAction
-                      aria-label={tImport('action')}
-                      onClick={() => {
-                        if (isMobile) onMobilePick();
-                        importFromFile();
-                      }}
-                    />
-                  }
-                >
-                  <FileUpIcon aria-hidden />
-                </TooltipTrigger>
-                <TooltipContent>{tImport('action')}</TooltipContent>
-              </Tooltip>
-            </SidebarMenuItem>
-            {/* HO-06: the archive screen of "Chats", selected while it is open. */}
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={route.kind === 'archive'}
-                render={
-                  <ShellLink
-                    href={archivePath()}
-                    aria-current={route.kind === 'archive' ? 'page' : undefined}
-                    onClick={() => {
-                      if (!isMobile) return;
-                      onMobilePick();
-                      focusShellTarget('page-title');
-                    }}
-                  />
-                }
-              >
-                <ArchiveIcon aria-hidden className="text-subtle-foreground" />
-                <span>{t('archive')}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-      )}
-      <SidebarContent>
-        {panel && (
+      {panel ? (
+        <SidebarContent>
           <nav aria-label={t('panel')} className="p-2">
             <AdminSidebarNav
               loading={adminRight === 'unknown'}
@@ -201,24 +114,63 @@ export function AppSidebar() {
               onMobilePick={onMobilePick}
             />
           </nav>
-        )}
-        {!panel && (
-          <nav
-            ref={historyRef}
-            aria-label={tCommon('chatHistory')}
-            className="flex min-h-0 flex-1 flex-col"
-            onClick={onHistoryClick}
-          >
-            <ConversationSearch />
-            <div
-              hidden={searchActive}
-              className={cn(!searchActive && 'flex flex-col')}
-            >
-              <ThreadHistoryList />
-            </div>
-          </nav>
-        )}
-      </SidebarContent>
+        </SidebarContent>
+      ) : (
+        <ChatSidebar
+          aria-label={tCommon('chatHistory')}
+          onClick={onHistoryClick}
+          newChat={{
+            ref: newChatRef,
+            'data-tour': 'new-chat' satisfies TourStepName,
+            'aria-keyshortcuts': 'Control+Shift+O Meta+Shift+O',
+            onClick: () => {
+              if (isMobile) onMobilePick();
+              newChat();
+            },
+            children: t('newChat'),
+          }}
+          shortcut={
+            showShortcutHint ? newChatShortcut.replaceAll('+', ' ') : undefined
+          }
+          action={
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <SidebarMenuAction
+                    aria-label={tImport('action')}
+                    onClick={() => {
+                      if (isMobile) onMobilePick();
+                      importFromFile();
+                    }}
+                  />
+                }
+              >
+                <FileUpIcon aria-hidden />
+              </TooltipTrigger>
+              <TooltipContent>{tImport('action')}</TooltipContent>
+            </Tooltip>
+          }
+          navigation={
+            <ArchiveNavigation
+              isActive={route.kind === 'archive'}
+              render={
+                <ShellLink
+                  href={archivePath()}
+                  onClick={() => {
+                    if (!isMobile) return;
+                    onMobilePick();
+                    focusShellTarget('page-title');
+                  }}
+                />
+              }
+            />
+          }
+        >
+          <ConversationSearch>
+            <ThreadHistoryList />
+          </ConversationSearch>
+        </ChatSidebar>
+      )}
       <NotificationOffer />
     </Sidebar>
   );

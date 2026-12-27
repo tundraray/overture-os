@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@overture-os/ui';
 import type { ReactNode, RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -9,12 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu';
+
 import { MenuTrigger } from '@/features/library/record-card';
 import { threadPath } from '@/lib/shell-route';
 import { leaveThenGo } from '@/lib/shell/leave-guard';

@@ -1,6 +1,20 @@
 'use client';
 
 import {
+  STAR_ICON_CLASS,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  cn,
+  Skeleton,
+  USER_SEARCH_DELAY_MS,
+  useDebouncedValue,
+  MarkedTextView,
+} from '@overture-os/ui';
+import {
   useEffect,
   useEffectEvent,
   useId,
@@ -12,28 +26,13 @@ import {
 import type { PromptHistoryRow } from '@overture-os/contracts';
 import { SearchIcon, StarIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
 import { Segments } from '@/components/segments';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  USER_SEARCH_DELAY_MS,
-  useDebouncedValue,
-} from '@/hooks/use-debounced-value';
+
 import { usePagedResource, type PagedResource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { STAR_ICON_CLASS } from '@/features/chat/thread/message-star';
-import { MarkedTextView } from '@/components/marked-text';
 
 /**
  * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the user's sent texts, starred first, searched by the

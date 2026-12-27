@@ -1,13 +1,11 @@
 'use client';
 
+import { useSidebar, Button, DialogPopup, cn } from '@overture-os/ui';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
-import { Button } from '@/components/ui/button';
-import { DialogPopup } from '@/components/ui/dialog';
-import { useSidebar } from '@/components/ui/sidebar';
 import { deviceLine, useBrowserTraits } from '@/features/account/device-line';
 import { authApi } from '@/features/auth/auth-api';
 import { describeApiError } from '@/lib/api/api-request';
@@ -15,7 +13,6 @@ import { logger } from '@/lib/logger';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { TourStepName } from '@/lib/shell/tour-step';
-import { cn } from '@/lib/utils';
 import { useShellDialog } from './shell-actions-provider';
 import { TOUR_STEPS, tourOpensItself, visibleAnchor } from './tour-steps';
 

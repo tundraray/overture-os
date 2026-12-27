@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, ShowMoreButton, Skeleton, useNow } from '@overture-os/ui';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ConversationState, ThreadListItem } from '@overture-os/contracts';
 import { BellIcon, RotateCwIcon } from 'lucide-react';
@@ -7,12 +8,10 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { PageContainer } from '@/components/page-container';
-import { ShowMoreButton } from '@/components/show-more-button';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { nearestSurvivingKey } from '@/lib/focus';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { useNow } from '@/lib/shell/use-now';
+
 import type { NotificationCentreStore } from './notification-centre-store';
 import { ATTENTION_ROW_ATTRIBUTE, AttentionRow } from './attention-row';
 

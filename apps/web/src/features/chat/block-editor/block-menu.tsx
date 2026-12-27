@@ -20,7 +20,7 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from '@/components/ui/dropdown-menu';
+} from '@overture-os/ui';
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import { useCommentAction } from '@/features/chat/block-editor/comment-action';
 import {

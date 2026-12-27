@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -15,16 +24,8 @@ import {
 } from '@overture-os/contracts';
 import { FormError } from '@/components/admin-form';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { formatModel } from '@/lib/agent-format';
+
+import { formatModel } from '@overture-os/client';
 import { describeApiError } from '@/lib/api/api-request';
 import { builtinName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';

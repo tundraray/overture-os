@@ -28,6 +28,7 @@
  */
 'use client';
 
+import { cn } from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -39,7 +40,6 @@ import {
   CollapsibleTrigger,
 } from '@/components/collapsible-root';
 import { ShimmerLabel } from '@/components/surfaces';
-import { cn } from '@/lib/utils';
 
 /** How many tasks show before the rest fold under «N more», as in the original. */
 const INITIAL_VISIBLE_TODO_COUNT = 4;

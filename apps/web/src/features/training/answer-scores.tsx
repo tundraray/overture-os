@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, StateBadge, type StateBadgeState } from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { CircleXIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -8,7 +9,7 @@ import {
   type Assessment,
 } from '@overture-os/contracts';
 import { DisclosureButton } from '@/components/script-toggle';
-import { StateBadge, type StateBadgeState } from '@/components/state-badge';
+
 import {
   Table,
   TableBody,
@@ -19,7 +20,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useOpenAgent } from '@/features/chat/feed/feed-context';
-import { cn } from '@/lib/utils';
 
 /** The outcome the caller decided for the answer; `null` — the answer still waits for its assessment. */
 export type AnswerOutcome = { state: StateBadgeState; label: string } | null;

@@ -1,0 +1,425 @@
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { useModels } from './use-models';
+import { useTranslations } from 'use-intl';
+import { ArchiveIcon, Menu, MessageSquare, Plus, X } from 'lucide-react';
+import {
+  ModelSearchAnnouncer,
+  Tooltip,
+  TooltipContent,
+  TooltipIconButton,
+  TooltipTrigger,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  NavRail,
+  RAIL_BUTTON,
+  RailUserMenu,
+  ShellHeader,
+  Sidebar,
+  SidebarInset,
+  SidebarProvider,
+  SidebarToggle,
+  useSidebar,
+  cn,
+} from '@overture-os/ui';
+import { createCoalescedRunner, createSearchStore } from '@overture-os/client';
+import type {
+  CurrentUser,
+  ThreadSummary,
+  ConversationMatch,
+} from '@overture-os/contracts';
+import { Chat } from './chat';
+import { Archive } from './archive';
+import { ChatSidebar, useThreadTitle, type ChatHistory } from './chat-sidebar';
+
+const ARCHIVE = 'archive';
+type Tab = {
+  key: string;
+  thread: ThreadSummary | null;
+  target: { seq: number } | null;
+};
+const newTab = (thread: ThreadSummary | null): Tab => ({
+  key: crypto.randomUUID(),
+  thread,
+  target: null,
+});
+
+function useHistory(connected: boolean) {
+  const [history, setHistory] = useState<ChatHistory | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [runner] = useState(() =>
+    createCoalescedRunner(
+      async () => {
+        try {
+          const first = await window.desktop.listThreads();
+          const items = [
+            ...(first.pinned ?? []),
+            ...(first.sections?.flatMap((section) => section.threads) ?? []),
+            ...first.threads,
+          ];
+          let cursor = first.nextCursor;
+          while (cursor) {
+            const page = await window.desktop.listThreads({ cursor });
+            items.push(...page.threads);
+            cursor = page.nextCursor;
+          }
+          setHistory({
+            pinned: first.pinned,
+            sections: first.sections,
+            threads: items,
+          });
+          setFailed(false);
+        } catch {
+          setFailed(true);
+        }
+      },
+      { minIntervalMs: 0 },
+    ),
+  );
+  useEffect(() => {
+    if (!connected) return;
+    void runner.request();
+    const off = window.desktop.onEvent((_, event) => {
+      if (
+        event.type === 'change' &&
+        (event.data.kind === 'summary' || event.data.kind === 'deleted')
+      )
+        void runner.request();
+    });
+    return () => {
+      off();
+      runner.cancel();
+    };
+  }, [connected, runner]);
+  return {
+    history,
+    failed,
+    reload: runner.request,
+  };
+}
+
+type WorkspaceProps = { user: CurrentUser; connected: boolean };
+
+export function Workspace(props: WorkspaceProps) {
+  const t = useTranslations('announce');
+  const [count, announce] = useState<number>();
+  return (
+    <SidebarProvider className="text-ui">
+      <ModelSearchAnnouncer value={announce}>
+        <WorkspaceTabs {...props} />
+        <div role="status" className="sr-only">
+          {count !== undefined &&
+            (count > 0 ? t('modelsFound', { count }) : t('modelsNotFound'))}
+        </div>
+      </ModelSearchAnnouncer>
+    </SidebarProvider>
+  );
+}
+
+function WorkspaceTabs({ user, connected }: WorkspaceProps) {
+  const t = useTranslations('shell');
+  const common = useTranslations('common');
+  const threadTitle = useThreadTitle();
+  const models = useModels(connected);
+  const [search] = useState(() => createSearchStore({ api: window.desktop }));
+  useEffect(() => search.clear, [search]);
+  const [archiveRevision, setArchiveRevision] = useState(0);
+  const [openFailed, setOpenFailed] = useState(false);
+  const pending = useRef<ConversationMatch | null>(null);
+  const [tabs, setTabs] = useState(() => [newTab(null)]);
+  const [active, setActive] = useState(tabs[0].key);
+  const {
+    open: expanded,
+    openMobile,
+    toggleSidebar,
+    setOpenMobile,
+  } = useSidebar();
+  const sidebarLabel = t(expanded ? 'sidebar.hide' : 'sidebar.show');
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const signOutError = signOutFailed && (
+    <p role="alert" className="px-2 text-destructive text-caption">
+      {t('userMenu.signOutFailed')}
+    </p>
+  );
+  const { history, failed, reload } = useHistory(connected);
+  const selected = tabs.find((tab) => tab.key === active);
+  const selectedRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = selectedRef.current;
+    if (!list || !tab) return;
+    const observer = new ResizeObserver(() => {
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    observer.observe(list);
+    observer.observe(tab);
+    return () => observer.disconnect();
+  }, [active]);
+
+  function select(key: string) {
+    pending.current = null;
+    setOpenFailed(false);
+    setActive(key);
+    setOpenMobile(false);
+  }
+
+  function open(thread: ThreadSummary | null, target: Tab['target'] = null) {
+    const tab = thread && tabs.find((item) => item.thread?.id === thread.id);
+    if (tab) {
+      setTabs((current) =>
+        current.map((item) =>
+          item.key === tab.key ? { ...item, thread, target } : item,
+        ),
+      );
+      select(tab.key);
+    } else {
+      const next = { ...newTab(thread), target };
+      setTabs((current) => [...current, next]);
+      select(next.key);
+    }
+  }
+
+  async function openMatch(match: ConversationMatch) {
+    pending.current = match;
+    setOpenFailed(false);
+    try {
+      const thread =
+        history?.threads.find((row) => row.id === match.threadId) ??
+        (await window.desktop.getThread(match.threadId));
+      if (pending.current !== match) return;
+      open(
+        thread,
+        match.place === 'message' && !match.agent && match.seq !== null
+          ? { seq: match.seq }
+          : null,
+      );
+    } catch {
+      if (pending.current === match) setOpenFailed(true);
+    }
+  }
+
+  function openArchive() {
+    if (!tabs.some((tab) => tab.key === ARCHIVE))
+      setTabs((current) => [
+        ...current,
+        { key: ARCHIVE, thread: null, target: null },
+      ]);
+    select(ARCHIVE);
+  }
+
+  function close(key: string) {
+    pending.current = null;
+    const others = tabs.filter((tab) => tab.key !== key);
+    if (others.length === 0) others.push(newTab(null));
+    setTabs(others);
+    if (active === key)
+      setActive(
+        others[
+          Math.min(
+            tabs.findIndex((tab) => tab.key === key),
+            others.length - 1,
+          )
+        ].key,
+      );
+  }
+
+  const update = useCallback((key: string, thread: ThreadSummary) => {
+    setTabs((current) =>
+      current.map((tab) => (tab.key === key ? { ...tab, thread } : tab)),
+    );
+  }, []);
+
+  async function setArchived(id: string, archived: boolean) {
+    await window.desktop.setThreadArchived(id, archived);
+    const archivedAt = archived ? new Date().toISOString() : null;
+    setTabs((current) =>
+      current.map((tab) =>
+        tab.thread?.id === id
+          ? { ...tab, thread: { ...tab.thread, archivedAt } }
+          : tab,
+      ),
+    );
+    // A restore from the archive itself refreshes its rows and moves focus.
+    if (archived || active !== ARCHIVE)
+      setArchiveRevision((value) => value + 1);
+    void reload();
+  }
+
+  return (
+    <>
+      <Sidebar
+        id="history-sidebar"
+        labels={{
+          history: common('chatHistory'),
+          close: common('closeMenu'),
+          resize: common('resizeSidebar'),
+        }}
+        rail={
+          <NavRail
+            label="Overture OS"
+            toggle={
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <SidebarToggle
+                      aria-label={sidebarLabel}
+                      aria-controls="history-sidebar"
+                    />
+                  }
+                />
+                <TooltipContent side="bottom">{sidebarLabel}</TooltipContent>
+              </Tooltip>
+            }
+            profile={
+              <RailUserMenu
+                user={user}
+                triggerClassName={RAIL_BUTTON}
+                onSignOut={() => {
+                  setSignOutFailed(false);
+                  void window.desktop
+                    .signOut()
+                    .catch(() => setSignOutFailed(true));
+                }}
+              />
+            }
+          >
+            <img
+              src="./assets/icon.png"
+              className="mt-2.5 size-(--rail-button) rounded-[22%]"
+              alt="Overture OS"
+            />
+          </NavRail>
+        }
+      >
+        <ChatSidebar
+          search={search}
+          openMatch={(match) => void openMatch(match)}
+          archive={active === ARCHIVE}
+          openArchive={openArchive}
+          setArchived={setArchived}
+          history={history}
+          selectedId={selected?.thread?.id}
+          failed={failed}
+          reload={reload}
+          open={open}
+        />
+        {openMobile && signOutError}
+      </Sidebar>
+      <SidebarInset>
+        {!openMobile && signOutError}
+        {openFailed && (
+          <p role="alert" className="px-4 py-2 text-destructive">
+            {t('notice.loadError.title')}. {t('notice.loadError.description')}
+          </p>
+        )}
+        <Tabs
+          value={active}
+          onValueChange={(value) => select(String(value))}
+          className="min-h-0 flex-1 gap-0 overflow-hidden"
+        >
+          <ShellHeader className="h-(--chrome-height) flex-nowrap">
+            <TooltipIconButton
+              className="size-7 touch:size-9 md:hidden"
+              tooltip={t('sidebar.show')}
+              aria-label={t('sidebar.show')}
+              aria-haspopup="dialog"
+              onClick={toggleSidebar}
+            >
+              <Menu />
+            </TooltipIconButton>
+            <TabsList
+              ref={listRef}
+              aria-label={t('tabs.label')}
+              variant="pill"
+              className="min-w-0 overflow-x-auto [scrollbar-width:none]"
+            >
+              {tabs.map((tab) => {
+                const name =
+                  tab.key === ARCHIVE
+                    ? t('page.archive')
+                    : threadTitle(tab.thread);
+                const closeLabel = t('tabs.close', { title: name });
+                return (
+                  <div
+                    key={tab.key}
+                    ref={tab.key === active ? selectedRef : null}
+                    className={cn(
+                      'flex h-7 min-w-24 max-w-full items-center rounded-md pr-0.5 hover:bg-state-hover',
+                      tab.key === active && 'bg-state-active text-foreground',
+                    )}
+                  >
+                    <TabsTrigger
+                      value={tab.key}
+                      title={name}
+                      className="min-w-0 shrink!"
+                    >
+                      {tab.key === ARCHIVE ? (
+                        <ArchiveIcon />
+                      ) : (
+                        <MessageSquare />
+                      )}
+                      <span>{name}</span>
+                    </TabsTrigger>
+                    <TooltipIconButton
+                      className="size-7 touch:size-9"
+                      tooltip={closeLabel}
+                      aria-label={closeLabel}
+                      onClick={() => close(tab.key)}
+                    >
+                      <X className="size-3.5" />
+                    </TooltipIconButton>
+                  </div>
+                );
+              })}
+            </TabsList>
+            <TooltipIconButton
+              className="size-7 touch:size-9"
+              aria-label={t('tabs.newChat')}
+              tooltip={t('sidebar.newChat')}
+              onClick={() => open(null)}
+            >
+              <Plus />
+            </TooltipIconButton>
+          </ShellHeader>
+          {tabs.map((tab) => (
+            <TabsContent
+              key={tab.key}
+              value={tab.key}
+              keepMounted
+              className="flex min-h-0 flex-col"
+            >
+              {tab.key === ARCHIVE ? (
+                active === ARCHIVE &&
+                connected && (
+                  <Archive
+                    key={archiveRevision}
+                    open={open}
+                    openMatch={(match) => void openMatch(match)}
+                    setArchived={setArchived}
+                  />
+                )
+              ) : (
+                <Chat
+                  models={models}
+                  user={user}
+                  open={open}
+                  target={tab.target}
+                  tabKey={tab.key}
+                  thread={tab.thread}
+                  history={history?.threads ?? null}
+                  update={update}
+                  reloadHistory={reload}
+                  setArchived={setArchived}
+                  active={active === tab.key && connected}
+                />
+              )}
+            </TabsContent>
+          ))}
+        </Tabs>
+      </SidebarInset>
+    </>
+  );
+}

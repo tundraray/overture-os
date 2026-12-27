@@ -18,7 +18,7 @@ import {
 } from '@/lib/shell/shell-services';
 import { NEW_THREAD_TARGET, type Pill } from '@/lib/shell/composer-seed';
 import type { SendFailure } from '@/lib/shell/shell-status-store';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@overture-os/ui';
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { conversationView, currentUser } from '@/test/fixtures';
 import { act, render, screen, waitFor } from '@/test/render';

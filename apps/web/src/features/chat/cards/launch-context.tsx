@@ -10,7 +10,7 @@ import type {
 } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { StateBadge } from '@/components/state-badge';
+import { StateBadge } from '@overture-os/ui';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { changedAfterRun, recordNamed } from '@/features/library/record-rules';
 import { NEW_THREAD_TARGET, type SeedTarget } from '@/lib/shell/composer-seed';

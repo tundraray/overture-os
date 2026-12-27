@@ -1,6 +1,6 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
 
-import type { Draft } from '@/features/chat/feed/draft';
+import type { Draft } from '@overture-os/client';
 import {
   liveTail,
   settledFeed,

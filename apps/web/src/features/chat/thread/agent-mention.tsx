@@ -35,16 +35,17 @@ import {
 } from '@/features/chat/thread/mention-pill';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { StateBadge } from '@/components/state-badge';
+import {
+  StateBadge,
+  USER_SEARCH_DELAY_MS,
+  useDebouncedValue,
+} from '@overture-os/ui';
 import {
   NEW_THREAD_TARGET,
   type Pill,
   type SeedTarget,
 } from '@/lib/shell/composer-seed';
-import {
-  USER_SEARCH_DELAY_MS,
-  useDebouncedValue,
-} from '@/hooks/use-debounced-value';
+
 import { useResource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
 

@@ -1,7 +1,7 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { Switch as SwitchPrimitive } from '@base-ui/react/switch';
-import { cn } from '@/lib/utils';
 
 function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
   return (

@@ -1,14 +1,13 @@
 'use client';
 
+import { Button, cn, Skeleton } from '@overture-os/ui';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { SKELETON_DELAY_MS } from '@/components/tab-state';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import type { Resource } from '@/hooks/use-resource';
 import { usePanelControls } from '@/features/chat/cards/compact-card';
-import { cn } from '@/lib/utils';
 
 /** How many items a widget's preview shows before «and N more». */
 export const PREVIEW_ITEMS = 3;

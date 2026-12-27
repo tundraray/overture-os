@@ -1,10 +1,10 @@
 'use client';
 
+import { Button, type StateBadgeState } from '@overture-os/ui';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { TestRunView, TestVerdict } from '@overture-os/contracts';
-import type { StateBadgeState } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
+
 import { recordPath } from '@/lib/shell-route';
 import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel } from '@/features/library/record-label';

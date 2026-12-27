@@ -1,5 +1,17 @@
 'use client';
 
+import {
+  Button,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { LoaderCircleIcon, ShieldIcon } from 'lucide-react';
@@ -11,14 +23,7 @@ import {
 } from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
 import { ThreadNotice } from '@/components/thread-notice';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { isNotFound } from '@/lib/admin-errors';
@@ -31,7 +36,6 @@ import {
   adminRecordTabPath,
   type AdminRecordTab,
 } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import { CAPTION, describeRefusal, RECORD_TABS } from '@/components/admin-form';
 import { RecordPlaceholder, useAdminTitles } from '@/components/admin-header';
 import { ConfirmDialog } from '@/components/confirm-dialog';

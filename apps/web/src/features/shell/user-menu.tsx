@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import {
   KeyboardIcon,
   KeyRoundIcon,
-  LogOutIcon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
@@ -16,25 +15,16 @@ import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { ACCOUNT_PATH } from '@overture-os/contracts';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
+  RailUserMenu,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+  Skeleton,
+} from '@overture-os/ui';
 import { describeApiError } from '@/lib/api/api-request';
-import { displayName, initialsOf } from '@/features/auth/current-user';
 import { logger } from '@/lib/logger';
 import { ACCOUNT_THEME_PATH } from '@/lib/shell-route';
 import { useCurrentTheme } from '@/features/shell/use-current-theme';
@@ -45,9 +35,6 @@ import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ShellLink } from '@/components/shell-link';
-
-/** Marks the user block's trigger (SB-11); focus lands on it once the offer LF-03 is gone (live-feed UXRD). */
-export const USER_MENU_ATTRIBUTE = 'data-shell-user-menu';
 
 /** The mode next-themes keeps (TM-01); the colour theme is chosen on "My access" (theming UXRD, TP-02). */
 const MODES = [
@@ -96,22 +83,6 @@ function useToConnectCount(): number {
   );
 }
 
-/** MC-6: the trigger's name for a screen reader. */
-function menuLabel(
-  t: ShellTranslator,
-  name: string | null,
-  toConnect: number,
-): string {
-  return t('userMenu.label', {
-    named: name === null ? 'no' : 'yes',
-    name: name ?? '',
-    toConnect,
-  });
-}
-
-/** Hover shows the name after 300 ms, as on every rail button (design system, rail-button). */
-const TOOLTIP_DELAY_MS = 300;
-
 /**
  * The signed-in user's avatar at the bottom of the rail, its name in a
  * tooltip; the menu to its right holds the name, the email and the month's spend, "My access", the mode, the line
@@ -136,7 +107,6 @@ export function UserMenu({
   const { currentUser, leaveGuard } = useShellServices();
   const { openShortcuts } = useShellActions();
   const user = useStore(currentUser, (current) => current.user);
-  const name = user === null ? null : displayName(user);
 
   useEffect(() => {
     currentUser.load();
@@ -160,113 +130,64 @@ export function UserMenu({
   };
 
   return (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger
-          delay={TOOLTIP_DELAY_MS}
-          render={
-            <DropdownMenuTrigger
-              {...{ [USER_MENU_ATTRIBUTE]: '' }}
-              aria-label={menuLabel(t, name, toConnect)}
-              className={triggerClassName}
-            />
-          }
-        >
-          <Avatar aria-hidden>
-            <AvatarFallback>
-              {name === null ? '' : initialsOf(name)}
-            </AvatarFallback>
-            {toConnect > 0 && (
-              <span className="absolute top-0 right-0 size-1.5 rounded-full bg-warning" />
-            )}
-          </Avatar>
-        </TooltipTrigger>
-        {name !== null && (
-          <TooltipContent side="right" sideOffset={8}>
-            {name}
-          </TooltipContent>
-        )}
-      </Tooltip>
-      <DropdownMenuContent
-        side="right"
-        align="end"
-        sideOffset={12}
-        className="w-auto min-w-55"
-      >
-        <div className="px-1.5 py-1">
-          {user === null ? (
-            <div aria-hidden className="flex flex-col gap-1.5 py-0.5">
-              <Skeleton className="h-3.5 w-28" />
-              <Skeleton className="h-3 w-36" />
-            </div>
-          ) : (
+    <RailUserMenu
+      user={user}
+      triggerClassName={triggerClassName}
+      toConnect={toConnect}
+      onSignOut={() => void signOut()}
+      details={
+        <p className="flex h-4 items-center text-caption text-muted-foreground tabular-nums">
+          {spend.kind === 'loading' ? (
             <>
-              <p className="truncate text-ui font-medium">
-                {displayName(user)}
-              </p>
-              <p className="truncate text-caption text-muted-foreground">
-                {user.email}
-              </p>
+              <Skeleton aria-hidden className="h-3 w-30" />
+              <span className="sr-only">{spendLine}</span>
             </>
+          ) : (
+            <span className="truncate">{spendLine}</span>
           )}
-          {/* Fixed line height: the skeleton and the text occupy the same box, so nothing shifts. */}
-          <p className="flex h-4 items-center text-caption text-muted-foreground tabular-nums">
-            {spend.kind === 'loading' ? (
-              <>
-                <Skeleton aria-hidden className="h-3 w-30" />
-                <span className="sr-only">{spendLine}</span>
-              </>
-            ) : (
-              <span className="truncate">{spendLine}</span>
-            )}
-          </p>
-        </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<ShellLink href={ACCOUNT_PATH} />}>
-          <KeyRoundIcon aria-hidden />
-          {t('userMenu.myAccess')}
-          {/* The trigger's name already tells a screen reader the count. */}
-          {toConnect > 0 && (
-            <span
-              aria-hidden
-              className="ml-auto flex items-center gap-1.5 text-warning tabular-nums"
-            >
-              <span className="size-1.5 rounded-full bg-warning" />
-              {toConnect}
-            </span>
-          )}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuRadioGroup
-          value={mode ?? 'system'}
-          onValueChange={(value: unknown) => {
-            if (isModeValue(value)) setMode(value);
-          }}
-        >
-          <DropdownMenuLabel>{t('userMenu.mode')}</DropdownMenuLabel>
-          {MODES.map(({ value, label, icon: Icon }) => (
-            <DropdownMenuRadioItem key={value} value={value} closeOnClick>
-              <Icon aria-hidden />
-              {t(label)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuItem render={<ShellLink href={ACCOUNT_THEME_PATH} />}>
-          <PaletteIcon aria-hidden />
-          {t('userMenu.theme', {
-            theme: tTheme(`names.${colourTheme}`),
-          })}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={openShortcuts}>
-          <KeyboardIcon aria-hidden />
-          {t('userMenu.shortcuts')}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void signOut()}>
-          <LogOutIcon aria-hidden />
-          {t('userMenu.signOut')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </p>
+      }
+    >
+      <DropdownMenuItem render={<ShellLink href={ACCOUNT_PATH} />}>
+        <KeyRoundIcon aria-hidden />
+        {t('userMenu.myAccess')}
+        {/* The trigger's name already tells a screen reader the count. */}
+        {toConnect > 0 && (
+          <span
+            aria-hidden
+            className="ml-auto flex items-center gap-1.5 text-warning tabular-nums"
+          >
+            <span className="size-1.5 rounded-full bg-warning" />
+            {toConnect}
+          </span>
+        )}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuRadioGroup
+        value={mode ?? 'system'}
+        onValueChange={(value: unknown) => {
+          if (isModeValue(value)) setMode(value);
+        }}
+      >
+        <DropdownMenuLabel>{t('userMenu.mode')}</DropdownMenuLabel>
+        {MODES.map(({ value, label, icon: Icon }) => (
+          <DropdownMenuRadioItem key={value} value={value} closeOnClick>
+            <Icon aria-hidden />
+            {t(label)}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+      <DropdownMenuItem render={<ShellLink href={ACCOUNT_THEME_PATH} />}>
+        <PaletteIcon aria-hidden />
+        {t('userMenu.theme', {
+          theme: tTheme(`names.${colourTheme}`),
+        })}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={openShortcuts}>
+        <KeyboardIcon aria-hidden />
+        {t('userMenu.shortcuts')}
+      </DropdownMenuItem>
+    </RailUserMenu>
   );
 }

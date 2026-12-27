@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -16,7 +17,6 @@ import {
 } from '@/components/version-history';
 import { diffTextLines } from '@/components/line-diff';
 import { TextDiff } from '@/components/text-diff';
-import { Button } from '@/components/ui/button';
 import { useReloadOnChange } from '@/components/session-task-list';
 import {
   isAccessLost,

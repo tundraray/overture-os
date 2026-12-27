@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -43,7 +44,6 @@ import {
   libraryPath,
   recordPath,
 } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import {
   AgentFields,
   SkillFields,

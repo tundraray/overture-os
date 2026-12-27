@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import {
@@ -21,7 +22,6 @@ import { Chip } from '@/features/library/record-label';
 import { useBesideTab } from '@/lib/shell/beside-tab';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { threadPath, trackerTaskPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 
 /** mention.md, Anatomy: the kind's icon of a list row and a pill. */
 export const MENTION_KIND_ICON: Record<MentionKind, LucideIcon> = {

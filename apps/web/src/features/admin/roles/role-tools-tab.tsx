@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, Input, cn } from '@overture-os/ui';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -9,8 +10,6 @@ import {
   type RoleServerLevel,
 } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Table,
   TableBody,
@@ -22,7 +21,6 @@ import {
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { adminPath, adminRecordPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import { CAPTION, FormNote, FormWarning } from '@/components/admin-form';
 import {
   DataTable,

@@ -22,8 +22,8 @@ import {
   useFeedSelector,
   useOpenAgent,
 } from '@/features/chat/feed/feed-context';
+import { isActive } from '@overture-os/client';
 import {
-  isActive,
   launchNodesOf,
   subtreeWaits,
   type LaunchData,

@@ -9,11 +9,9 @@ import { IdentityProvidersRepository } from '@overture-os/db';
 import * as client from 'openid-client';
 import { isUuid } from '../../common/is-uuid';
 import { IdentitySettings } from './identity-settings';
+import { issueLoginRequest } from './login-request';
 import { GOOGLE_ISSUER_URL } from '../identity.tokens';
 import { isComplete, toProvider } from '../providers/provider-options';
-
-/** How long a sign-in request and its `aos_login` cookie live (Runtime settings). */
-export const LOGIN_REQUEST_TTL_MS = 10 * 60 * 1000;
 
 /** Scopes the sign-in asks the provider for (ProviderView.providerData). */
 export const SIGN_IN_SCOPES = 'openid email profile';
@@ -168,19 +166,17 @@ export class OidcSignIn {
     const state = client.randomState();
     const nonce = client.randomNonce();
     const codeVerifier = client.randomPKCECodeVerifier();
-    const expired = await this.providers.deleteExpiredLoginRequests();
-    if (expired > 0)
-      this.logger.debug('expired sign-in requests deleted', {
-        count: expired,
-      });
-    const loginRequestId = await this.providers.insertLoginRequest({
-      state,
-      providerId,
-      nonce,
-      codeVerifier,
-      next,
-      expiresAt: new Date(Date.now() + LOGIN_REQUEST_TTL_MS),
-    });
+    const loginRequestId = await issueLoginRequest(
+      this.providers,
+      this.logger,
+      {
+        state,
+        providerId,
+        nonce,
+        codeVerifier,
+        next,
+      },
+    );
     const authorizationUrl = client.buildAuthorizationUrl(config, {
       redirect_uri: redirectUriOf(publicUrl, providerId),
       scope: SIGN_IN_SCOPES,
@@ -201,7 +197,7 @@ export class OidcSignIn {
     const loginRequest =
       state === null
         ? undefined
-        : await this.providers.consumeLoginRequest(state);
+        : await this.providers.consumeProviderLogin(state);
     const refuse = (
       reason: ProviderRefusal,
       detail: string,

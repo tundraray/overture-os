@@ -1,5 +1,6 @@
 'use client';
 
+import { buttonVariants, cn } from '@overture-os/ui';
 import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
 import {
   createContext,
@@ -18,7 +19,6 @@ import {
 } from '@overture-os/contracts';
 import { StatusGlyph } from '@/components/agent-status';
 import { TokenField } from '@/components/secret-field';
-import { buttonVariants } from '@/components/ui/button';
 import {
   ErrorLine,
   OriginLabel,
@@ -33,7 +33,6 @@ import {
 import { mcpApi } from '@/features/account/mcp-api';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 
 type Pressed = 'connect' | 'notNow';
 

@@ -9,8 +9,7 @@ import { startOf } from '@/lib/start-of';
 import type { Messages } from './catalog';
 import { hasMessage } from './has-message';
 import type { Locale } from './pick-locale';
-import enCommon from './translations/en/common.json';
-import ruCommon from './translations/ru/common.json';
+import { enCommon, ruCommon } from '@overture-os/ui';
 
 const BUILTIN_NAMES: Record<Locale, Messages['common']['builtinNames']> = {
   en: enCommon.builtinNames,

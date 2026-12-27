@@ -3,7 +3,7 @@
 import { LinkIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { DropdownMenuItem } from '@overture-os/ui';
 import { threadPath } from '@/lib/shell-route';
 import { copyLink } from '@/lib/shell/copy-link';
 

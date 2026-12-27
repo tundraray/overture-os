@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import {
   CircleCheckIcon,
@@ -27,7 +28,6 @@ import {
   TIMELINE_ROW_CLASS,
   TimelineChevron,
 } from '@/features/chat/thread/timeline-row';
-import { cn } from '@/lib/utils';
 import { useAnswerRows } from './form/answer-text';
 
 /**

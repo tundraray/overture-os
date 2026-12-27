@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn, TooltipIconButton } from '@overture-os/ui';
 import {
   useEffect,
   useEffectEvent,
@@ -24,8 +25,7 @@ import { CAPTION, FormChoice, FormError } from '@/components/admin-form';
 import { Counter, textOverflow } from '@/components/instruction-field';
 import { diffTextLines } from '@/components/line-diff';
 import { TextDiff } from '@/components/text-diff';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Button } from '@/components/ui/button';
+
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import { BlockEditorView } from '@/features/chat/block-editor/block-editor-view';
 import { scrollerOf } from '@/features/chat/block-editor/text-place';
@@ -46,7 +46,6 @@ import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { logger } from '@/lib/logger';
 import type { EditDraft } from '@/lib/shell/edit-drafts';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { cn } from '@/lib/utils';
 
 const SAVE_EVENT = '[web-feed] document save';
 

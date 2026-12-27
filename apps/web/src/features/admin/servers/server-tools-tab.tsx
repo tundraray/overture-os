@@ -1,6 +1,18 @@
 'use client';
 
 import {
+  Button,
+  buttonVariants,
+  Input,
+  cn,
+  StateBadge,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@overture-os/ui';
+import {
   useId,
   useLayoutEffect,
   useRef,
@@ -15,20 +27,10 @@ import type {
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { StateBadge } from '@/components/state-badge';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+
 import { Switch } from '@/components/ui/switch';
 import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import { CAPTION, describeRefusal, FormWarning } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 

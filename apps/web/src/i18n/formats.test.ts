@@ -1,3 +1,4 @@
+import { formatFileSize } from '@overture-os/ui';
 import { createFormatter, createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { testFormatter } from '@/test/intl';
@@ -6,7 +7,6 @@ import type { Locale } from './pick-locale';
 import {
   formatDay,
   formatDuration,
-  formatFileSize,
   formatListTime,
   formatMonth,
   formatQuota,

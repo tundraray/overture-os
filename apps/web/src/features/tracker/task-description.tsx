@@ -1,9 +1,9 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { TRACKER_DESCRIPTION_MAX_LENGTH } from '@overture-os/contracts';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
 /**

@@ -2,7 +2,7 @@
 
 import type { MarkdownTextPrimitiveProps } from '@assistant-ui/react-markdown';
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@overture-os/ui';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
 import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 

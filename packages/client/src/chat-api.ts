@@ -1,0 +1,279 @@
+import type { ZodType } from 'zod';
+import {
+  ArchiveResponseSchema,
+  ConversationSearchResponseSchema,
+  ConversationViewSchema,
+  FileSummarySchema,
+  InterruptResponseSchema,
+  ModelChoiceSchema,
+  MyModelsSchema,
+  SendMessageResponseSchema,
+  ThreadListResponseSchema,
+  ThreadSummarySchema,
+  type ArchiveResponse,
+  type ConversationSearchResponse,
+  type ConversationView,
+  type ForkRequest,
+  type HistoryQuery,
+  type InterruptResponse,
+  type ModelChoice,
+  type MyModels,
+  type SendMessageResponse,
+  type SendThreadMessageRequest,
+  type ThreadArchivedRequest,
+  type ThreadListQuery,
+  type ThreadListResponse,
+  type ThreadSummary,
+} from '@overture-os/contracts';
+
+export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type ApiRequestInput<T> = {
+  path: string;
+  method?: ApiMethod;
+  body?: unknown;
+  /** Response schema; without it the body is not read (204 and other bodiless answers). */
+  schema?: ZodType<T>;
+};
+
+export type JsonRequest<T> = ApiRequestInput<T> & { schema: ZodType<T> };
+export type EmptyRequest = ApiRequestInput<never> & { schema?: undefined };
+type ChatRequest = {
+  <T>(input: JsonRequest<T>): Promise<T>;
+  (input: EmptyRequest): Promise<void>;
+};
+
+export function requestBody(
+  body: unknown,
+): Pick<RequestInit, 'headers' | 'body'> {
+  if (body === undefined || body instanceof FormData) return { body };
+  return {
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
+
+export function fileUpload(file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  return {
+    method: 'POST' as const,
+    path: '/api/files',
+    body,
+    schema: FileSummarySchema,
+  };
+}
+
+/** The address of a file's bytes: its download, and the `<img>` of a picture. */
+export const fileContentUrl = (fileId: string): string =>
+  `/api/files/${encodeURIComponent(fileId)}/content`;
+
+export const threadRoute = (threadId: string): string =>
+  `/api/threads/${encodeURIComponent(threadId)}`;
+
+export function historyQuery({ beforeSeq, afterSeq }: HistoryQuery): string {
+  const params = new URLSearchParams();
+  if (beforeSeq !== undefined) params.set('beforeSeq', `${beforeSeq}`);
+  if (afterSeq !== undefined) params.set('afterSeq', `${afterSeq}`);
+  const query = params.toString();
+  return query === '' ? '' : `?${query}`;
+}
+
+export function createChatApi(apiRequest: ChatRequest) {
+  /**
+   * GET /api/threads: a page of the list after `cursor`; with `filter: 'attention'` a page of the notification centre.
+   */
+  async function listThreads({
+    cursor,
+    filter,
+  }: ThreadListQuery = {}): Promise<ThreadListResponse> {
+    const params = new URLSearchParams();
+    if (filter !== undefined) params.set('filter', filter);
+    if (cursor !== undefined) params.set('cursor', cursor);
+    const query = params.size === 0 ? '' : `?${params.toString()}`;
+    return apiRequest({
+      path: `/api/threads${query}`,
+      schema: ThreadListResponseSchema,
+    });
+  }
+
+  async function createThread(): Promise<ThreadSummary> {
+    return apiRequest({
+      path: '/api/threads',
+      method: 'POST',
+      schema: ThreadSummarySchema,
+    });
+  }
+
+  async function getConversation(
+    threadId: string,
+    query: HistoryQuery,
+  ): Promise<ConversationView> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/history${historyQuery(query)}`,
+      schema: ConversationViewSchema,
+    });
+  }
+
+  /** What a conversation's message carries besides its text: its tools, files and mentions, and the first message's choice. */
+  type ThreadMessageFields = Omit<SendThreadMessageRequest, 'text' | 'sendKey'>;
+
+  /**
+   * 202: the message is queued; `messageId` is null for the conversation's first message and for a repeat of
+   * `sendKey`. Only the fields set in `fields` are sent. The server picks the model when none is specified.
+   */
+  async function sendThreadMessage(
+    threadId: string,
+    text: string,
+    sendKey: string,
+    fields: ThreadMessageFields = {},
+  ): Promise<SendMessageResponse> {
+    const body: SendThreadMessageRequest = { text, sendKey, ...fields };
+    return apiRequest({
+      path: `${threadRoute(threadId)}/messages`,
+      method: 'POST',
+      body,
+      schema: SendMessageResponseSchema,
+    });
+  }
+
+  /**
+   * GET /api/search: one page of matches for `q`; `cursor` is the previous page's `nextCursor`, `archived` — only the
+   * archived conversations, `threadId` — only that conversation.
+   */
+  async function searchConversations(
+    q: string,
+    {
+      cursor,
+      archived = false,
+      threadId,
+    }: { cursor?: string; archived?: boolean; threadId?: string } = {},
+  ): Promise<ConversationSearchResponse> {
+    const params = new URLSearchParams({ q });
+    if (cursor !== undefined) params.set('cursor', cursor);
+    if (archived) params.set('archived', 'true');
+    if (threadId !== undefined) params.set('threadId', threadId);
+    return apiRequest({
+      path: `/api/search?${params.toString()}`,
+      schema: ConversationSearchResponseSchema,
+    });
+  }
+
+  const starRoute = (threadId: string, seq: number): string =>
+    `${threadRoute(threadId)}/messages/${seq}/star`;
+
+  /** 204: the user's message is starred; a repeat changes nothing. 404 `THREAD_NOT_FOUND` or `MESSAGE_NOT_FOUND`. */
+  async function starMessage(threadId: string, seq: number): Promise<void> {
+    await apiRequest({ path: starRoute(threadId, seq), method: 'PUT' });
+  }
+
+  /** 204: the star is taken off every message of the user's with this one's text. */
+  async function unstarMessage(threadId: string, seq: number): Promise<void> {
+    await apiRequest({ path: starRoute(threadId, seq), method: 'DELETE' });
+  }
+
+  async function getThread(threadId: string): Promise<ThreadSummary> {
+    return apiRequest({
+      path: threadRoute(threadId),
+      schema: ThreadSummarySchema,
+    });
+  }
+
+  /**
+   * 201: the fork; 409 `FORK_REFUSED` carries its `reason`. Without `body` the whole conversation is forked; `throughSeq`
+   * forks it through that message, `edit` replaces a user's message.
+   */
+  async function forkThread(
+    threadId: string,
+    body?: ForkRequest,
+  ): Promise<ThreadSummary> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/fork`,
+      method: 'POST',
+      body,
+      schema: ThreadSummarySchema,
+    });
+  }
+
+  /** 204: `true` archives the conversation now, `false` takes it out of the archive; its place stays. */
+  async function setThreadArchived(
+    threadId: string,
+    archived: boolean,
+  ): Promise<void> {
+    const body: ThreadArchivedRequest = { archived };
+    await apiRequest({
+      path: `${threadRoute(threadId)}/archived`,
+      method: 'PUT',
+      body,
+    });
+  }
+
+  /** GET /api/archive: a page of the user's archived conversations, last archived first. */
+  async function listArchive(cursor?: string): Promise<ArchiveResponse> {
+    const query =
+      cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
+    return apiRequest({
+      path: `/api/archive${query}`,
+      schema: ArchiveResponseSchema,
+    });
+  }
+
+  async function setThreadModel(
+    threadId: string,
+    choice: ModelChoice,
+  ): Promise<ModelChoice> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/model`,
+      method: 'PUT',
+      body: choice,
+      schema: ModelChoiceSchema,
+    });
+  }
+
+  async function interruptThread(threadId: string): Promise<InterruptResponse> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/interrupt`,
+      method: 'POST',
+      schema: InterruptResponseSchema,
+    });
+  }
+
+  /** The models allowed to the user now, with this month's spend, quota and remaining, by name. */
+  async function models(): Promise<MyModels> {
+    return apiRequest({ path: '/api/access/models', schema: MyModelsSchema });
+  }
+
+  return {
+    listThreads,
+    createThread,
+    getConversation,
+    sendThreadMessage,
+    searchConversations,
+    starMessage,
+    unstarMessage,
+    getThread,
+    forkThread,
+    setThreadArchived,
+    listArchive,
+    setThreadModel,
+    interruptThread,
+    models,
+  };
+}
+
+export type ChatApi = ReturnType<typeof createChatApi>;
+
+/** Only the first accepted message creates history. Subscribe before sending it. */
+export async function startThread({
+  api,
+  markReady,
+  watch,
+}: {
+  api: Pick<ChatApi, 'createThread'>;
+  markReady: (threadId: string) => void;
+  watch: (threadId: string) => Promise<void>;
+}): Promise<ThreadSummary> {
+  const thread = await api.createThread();
+  markReady(thread.id);
+  await watch(thread.id);
+  return thread;
+}

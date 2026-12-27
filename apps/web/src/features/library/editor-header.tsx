@@ -1,17 +1,19 @@
 'use client';
 
+import {
+  Button,
+  buttonVariants,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle, MoreHorizontalIcon } from 'lucide-react';
 import type { RecordAudience, RecordDetail } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
-import { Button, buttonVariants } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+
 import { builtinName } from '@/i18n/builtin-name';
 import { canUseInChat, hasHolders } from '@/features/library/record-rules';
 import { adminMemoryPath } from '@/lib/shell-route';

@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  useIsMobile,
+  Button,
+  cn,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
 import {
   useContext,
@@ -25,13 +34,7 @@ import {
 import { KeyPlate } from '@/components/key-plate';
 import { useValueText } from '@/components/announcer';
 import { agentDescription } from '@/i18n/builtin-name';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import {
   OriginLabel,
   useDecisionSend,
@@ -40,9 +43,7 @@ import {
   type WaitingCardProps,
 } from '@/features/chat/cards/card-parts';
 import { waitingTitleOf } from '@/features/chat/feed/to-feed';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import { FormBody, type FormKind } from './form/form-body';
 import {
   draftViolations,

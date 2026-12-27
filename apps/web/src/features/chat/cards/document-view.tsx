@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import {
   useEffect,
   useEffectEvent,
@@ -16,7 +17,6 @@ import { useStore } from 'zustand';
 import type { Document } from '@overture-os/contracts';
 import { useReloadOnChange } from '@/components/session-task-list';
 import { TabReloadError } from '@/components/tab-state';
-import { Button } from '@/components/ui/button';
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import { BlockEditorView } from '@/features/chat/block-editor/block-editor-view';
 import { BlockFieldRoom } from '@/features/chat/block-editor/block-field-room';

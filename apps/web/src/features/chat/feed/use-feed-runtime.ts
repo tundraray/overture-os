@@ -48,7 +48,8 @@ import type { ShellServices } from '@/lib/shell/shell-services';
 import type { SendFailure } from '@/lib/shell/shell-status-store';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 
-import { isQuoteInfo, quotedText } from '@/features/chat/quote';
+import { quotedText } from '@overture-os/client';
+import { isQuoteInfo } from '@/features/chat/quote';
 
 import type { FeedState, FeedStore } from './feed-store';
 import { isBusy, liveTail, settledFeed, type FeedView } from './to-feed';

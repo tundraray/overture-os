@@ -1,13 +1,31 @@
 'use client';
 
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { useStore } from 'zustand';
 import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  cn,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '@/components/ui/combobox';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  USER_SEARCH_DELAY_MS,
+  useDebouncedValue,
+} from '@overture-os/ui';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useStore } from 'zustand';
+
 import { useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle, User, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,28 +40,7 @@ import {
 } from '@overture-os/contracts';
 import { CAPTION, FormError, FormNote } from '@/components/admin-form';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  USER_SEARCH_DELAY_MS,
-  useDebouncedValue,
-} from '@/hooks/use-debounced-value';
+
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { audienceApi } from './audience-api';
 import { builtinName, builtinRoleName } from '@/i18n/builtin-name';
@@ -52,7 +49,6 @@ import type { Locale } from '@/i18n/pick-locale';
 import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
-import { cn } from '@/lib/utils';
 
 /** What the dialog reads of a record: a plugin, or one's own agent, skill or deep agent. */
 export type ShareRecord = Pick<

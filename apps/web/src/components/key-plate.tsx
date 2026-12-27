@@ -1,5 +1,5 @@
+import { cn } from '@overture-os/ui';
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
 
 /**
  * One key as a plaque (shortcut-keys.md, «Плашка»): not interactive and hidden from a screen reader — the caller says

@@ -25,17 +25,17 @@ import {
 
 import {
   applyDraftPart,
+  isOwnTextMessage,
   draftAfterRead,
   reasoningTimesAfterRead,
   type Draft,
   type DraftPart,
-} from './draft';
+} from '@overture-os/client';
 import {
   arrivingTextOf,
   canFork,
   documentCardOf,
   feedViewOf,
-  isOwnTextMessage,
   launchNodesOf,
   newDividerSeq,
   scheduleCardOf,

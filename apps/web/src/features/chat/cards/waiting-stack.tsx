@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -25,7 +26,6 @@ import { useValueText } from '@/components/announcer';
 import { useHeightFollow } from '@/hooks/use-height-follow';
 import { prefersReducedMotion } from '@/lib/motion';
 import { formatListTime } from '@/i18n/formats';
-import { cn } from '@/lib/utils';
 
 /** Which card is open: the cards in order, the open one, and whether the user folded the open one. */
 type Tracked = {

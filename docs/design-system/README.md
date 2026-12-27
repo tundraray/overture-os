@@ -1,6 +1,6 @@
 # Design System
 
-Визуальный язык веб-приложения `apps/web`: откуда берутся решения, какой характер у интерфейса и где лежат основы и спецификации компонентов. Кода здесь нет — только решения, которые реализация переводит в токены.
+Общий визуальный язык Web (`apps/web`) и Desktop (`apps/desktop`). Здесь описаны характер интерфейса, основы и спецификации компонентов.
 
 ## Source
 
@@ -9,10 +9,10 @@
 | shadcn/ui, стиль `base-nova`, `baseColor: neutral`, CSS-переменные (shadcn 4.23) | [ui.shadcn.com/docs/theming](https://ui.shadcn.com/docs/theming), [`apps/web/components.json`](../../apps/web/components.json) | Анатомия и поведение базовых компонентов, имена токенов нейтральных ролей |
 | assistant-ui 0.15 (лицензия MIT) | [assistant-ui.com](https://www.assistant-ui.com), [каталог элементов](https://www.assistant-ui.com/elements) | Примитивы чата: лента, сообщения, композер, вызовы инструментов, подтверждения. Элементы каталога копируются в `apps/web/src/components/assistant-ui/elements/` и оформляются ролями этой дизайн-системы; спецификация каждого элемента ленты называет элемент, на котором стоит |
 | Lucide (lucide-react 1.63) | [lucide.dev](https://lucide.dev) | Набор иконок |
-| Inter (Rasmus Andersson, лицензия OFL) и Geist Mono (Vercel, лицензия OFL) | [rsms.me/inter](https://rsms.me/inter), [vercel.com/font](https://vercel.com/font), [`apps/web/src/app/layout.tsx`](../../apps/web/src/app/layout.tsx) | Шрифты: Inter — весь текст интерфейса и сообщений, Geist Mono — код и технические значения; у обоих подключены наборы `latin` и `cyrillic` |
+| Inter (Rasmus Andersson, лицензия OFL) и Geist Mono (Vercel, лицензия OFL) | [rsms.me/inter](https://rsms.me/inter), [vercel.com/font](https://vercel.com/font), [Типографика](./foundations.md#typography) | Inter для текста интерфейса и сообщений, Geist Mono для кода и технических значений |
 | Shiki, KaTeX, Mermaid (лицензия MIT у каждой) | [shiki.style](https://shiki.style), [katex.org](https://katex.org), [mermaid.js.org](https://mermaid.js.org) | Подсветка кода, формулы и схемы в тексте ответа ([foundations → Код, формулы и схемы в ответе](./foundations.md#код-формулы-и-схемы-в-ответе)) |
 | Nord (лицензия MIT) | [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) | Палитра темы Nord ([themes.md](./themes.md#nord)) |
-| Текущие токены приложения | [`apps/web/src/app/globals.css`](../../apps/web/src/app/globals.css) | Реализация; целевые значения задают [foundations.md](./foundations.md) и [themes.md](./themes.md) |
+| Общие стили Web и Desktop | [`packages/ui/src/styles.css`](../../packages/ui/src/styles.css) | Токены, подключение шрифтов, стили беседы и размеры колонок. Значения задают [foundations.md](./foundations.md) и [themes.md](./themes.md) |
 | Оболочка чата | [`docs/features/chat-shell/uxrd.md`](../features/chat-shell/uxrd.md) | Размеры оболочки: рамка, полоса, сайдбар, шапка, колонки страниц, правая панель, узкий экран (раздел Design System, «Размеры оболочки») |
 | Определено здесь | [foundations.md](./foundations.md), [themes.md](./themes.md), [inline-visualization](./components/inline-visualization.md), [app-icon](./components/app-icon.md) | Оболочка в рамке, полоса иконок, плотность и вид набора компонентов: шкалы радиусов, размеров текста, высот и теней, проценты производных цветов от двух опорных; блок визуализации в ответе; список ролей цвета и полоса комфорта, правила акцента и статусов, палитра графиков, значения каждой темы, длина строки, характер движения, правила иконок; значок приложения |
 
@@ -121,6 +121,7 @@ shadcn/ui и assistant-ui решают анатомию и поведение к
 
 ## Update History
 
+- 2026-12-27 — общий источник стилей Web и Desktop.
 - 2026-12-26 — индекс: дерево сабагентов над полем ввода, карточка записи; редактор блоков, комментарии к документу, элементы Space.
 
 - 2026-12-23 — индекс: одна цепочка на ход, текст, результаты и блоки сабагентов под ней.

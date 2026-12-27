@@ -1,7 +1,7 @@
 'use client';
 
-import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
+import { cn, Skeleton } from '@overture-os/ui';
+
 import { TaskPropertiesSkeleton } from './task-properties';
 import { SubtasksSkeleton } from './task-subtasks';
 

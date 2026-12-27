@@ -1,21 +1,15 @@
 'use client';
 
+import { StarAction } from '@overture-os/ui';
 import { useState, type FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
-import { StarIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { cn } from '@/lib/utils';
+
 import { messageTextOf } from '@/features/chat/thread/to-main-chat';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
-import { feedSeqOf, isOwnTextMessage } from '@/features/chat/feed/to-feed';
-
-/** The star's classes (my-prompts.md, «Строка»): an outline when off, a filled star in the text colour when on. */
-export const STAR_ICON_CLASS = {
-  off: 'text-subtle-foreground',
-  on: 'fill-current text-foreground',
-} as const;
+import { feedSeqOf } from '@/features/chat/feed/to-feed';
+import { isOwnTextMessage } from '@overture-os/client';
 
 const customOf = (s: AssistantState): Record<string, unknown> =>
   s.message.metadata.custom;
@@ -56,14 +50,5 @@ export const MessageStar: FC = () => {
     setPressed(null);
   };
 
-  return (
-    <TooltipIconButton
-      tooltip={t(starred ? 'remove' : 'add')}
-      aria-label={t('name')}
-      aria-pressed={starred}
-      onClick={() => void toggle()}
-    >
-      <StarIcon className={cn(STAR_ICON_CLASS[starred ? 'on' : 'off'])} />
-    </TooltipIconButton>
-  );
+  return <StarAction starred={starred} toggle={() => void toggle()} />;
 };

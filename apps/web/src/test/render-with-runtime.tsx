@@ -1,10 +1,10 @@
+import { SIDEBAR_DEFAULT_WIDTH } from '@overture-os/ui';
 import { act, render, type RenderResult } from '@testing-library/react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import { vi, type Mock } from 'vitest';
 import { ChatShell } from '@/features/shell/chat-shell';
 import { Toaster } from '@/components/ui/sonner';
-import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
 import type { Locale } from '@/i18n/pick-locale';
 import { TestIntlProvider } from './intl';
 import { createTestLiveSource, type TestLiveSource } from './live-source';

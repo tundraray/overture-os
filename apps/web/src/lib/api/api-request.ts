@@ -1,11 +1,19 @@
-import { z, type ZodType } from 'zod';
+import { z } from 'zod';
+import {
+  createChatApi,
+  fileUpload,
+  requestBody,
+  type ApiMethod,
+  type ApiRequestInput,
+  type JsonRequest,
+  type EmptyRequest,
+} from '@overture-os/client';
 import {
   AnswersInvalidErrorSchema,
   ApiErrorSchema,
   AppFunctionFailedErrorSchema,
   AppToolRefusedErrorSchema,
   ExportTooLargeErrorSchema,
-  FileSummarySchema,
   FileTooLargeErrorSchema,
   IdentityErrorCode,
   ImportFileTooLargeErrorSchema,
@@ -16,7 +24,6 @@ import {
   type SkillUnavailableReason,
 } from '@overture-os/contracts';
 
-export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type ApiRequestErrorKind =
   'not_found' | 'invalid_response' | 'http' | 'network';
 
@@ -162,25 +169,13 @@ export function setAdminRequiredHandler(
   adminRequiredHandler = handler;
 }
 
-type ApiRequestInput<T> = {
-  path: string;
-  method?: ApiMethod;
-  body?: unknown;
-  /** Response schema; without it the body is not read (204 and other bodiless answers). */
-  schema?: ZodType<T>;
-};
-
 /**
  * The web's client of the API: session cookie, JSON body, schema-checked answer. A `FormData` body goes as it is, with
  * the part boundary from the browser (history-organisation KD-7). A conversation file's bytes go through `uploadFile`,
  * `readFileBytes` and `downloadFile` below, which share its error building.
  */
-export function apiRequest<T>(
-  input: ApiRequestInput<T> & { schema: ZodType<T> },
-): Promise<T>;
-export function apiRequest(
-  input: ApiRequestInput<never> & { schema?: undefined },
-): Promise<void>;
+export function apiRequest<T>(input: JsonRequest<T>): Promise<T>;
+export function apiRequest(input: EmptyRequest): Promise<void>;
 export async function apiRequest<T>({
   path,
   method = 'GET',
@@ -193,14 +188,7 @@ export async function apiRequest<T>({
     response = await fetch(path, {
       method,
       credentials: 'include',
-      headers:
-        body === undefined || body instanceof FormData
-          ? undefined
-          : { 'content-type': 'application/json' },
-      body:
-        body === undefined || body instanceof FormData
-          ? body
-          : JSON.stringify(body),
+      ...requestBody(body),
     });
   } catch {
     throw new ApiRequestError({ kind: 'network', ...where });
@@ -324,7 +312,7 @@ function errorDetailsOf(
   };
 }
 
-const FILES_PATH = '/api/files';
+export const { models, ...threadOperations } = createChatApi(apiRequest);
 
 type UploadFileInput = {
   file: File;
@@ -354,7 +342,7 @@ export function uploadFile({
   signal,
   onProgress,
 }: UploadFileInput): Promise<FileSummary> {
-  const where = { method: 'POST' as const, path: FILES_PATH };
+  const { body, schema, ...where } = fileUpload(file);
   return new Promise((resolve, reject) => {
     const cancelled = () =>
       reject(new DOMException('The upload was cancelled', 'AbortError'));
@@ -363,7 +351,7 @@ export function uploadFile({
       return;
     }
     const request = new XMLHttpRequest();
-    request.open('POST', FILES_PATH);
+    request.open(where.method, where.path);
     request.withCredentials = true;
     request.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable && event.total > 0)
@@ -379,7 +367,7 @@ export function uploadFile({
         reject(failureOf(status, data, where));
         return;
       }
-      const result = FileSummarySchema.safeParse(data);
+      const result = schema.safeParse(data);
       if (result.success) resolve(result.data);
       else
         reject(
@@ -394,8 +382,6 @@ export function uploadFile({
       },
       { once: true },
     );
-    const body = new FormData();
-    body.append('file', file);
     request.send(body);
   });
 }

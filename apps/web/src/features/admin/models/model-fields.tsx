@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -30,7 +31,6 @@ import {
   type ModelValues,
 } from '@/lib/form-rules';
 import type { Formatter } from '@/i18n/formats';
-import { cn } from '@/lib/utils';
 import {
   AdminTextField,
   CAPTION,

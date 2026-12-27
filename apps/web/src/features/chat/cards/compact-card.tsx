@@ -1,5 +1,12 @@
 'use client';
 
+import {
+  FileName,
+  Button,
+  cn,
+  TooltipIconButton,
+  Skeleton,
+} from '@overture-os/ui';
 import { useId, type ReactNode } from 'react';
 import {
   CircleXIcon,
@@ -10,15 +17,12 @@ import {
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type { FileSummary } from '@overture-os/contracts';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { FileName as FileNameSlot } from '@/components/assistant-ui/elements/file';
-import { FileName } from '@/features/chat/conversation-file';
+
 import { useFileDownload } from '@/features/chat/open-file';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { WORKSPACE_ID } from '@/lib/shell/panel-store';
-import { cn } from '@/lib/utils';
 
 /**
  * compact-card.md, States: the work is going on, the item is gone, the item is being read (a skeleton in place of the

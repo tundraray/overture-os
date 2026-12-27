@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn, StateBadge } from '@overture-os/ui';
 import {
   useId,
   useLayoutEffect,
@@ -20,20 +21,19 @@ import {
   type SkillContent,
   type Subagent,
 } from '@overture-os/contracts';
-import { Button } from '@/components/ui/button';
-import { StateBadge } from '@/components/state-badge';
+
 import { useShellServices } from '@/lib/shell/shell-services';
 import { RecordLabel } from '@/features/library/record-label';
 import { SkillScriptsView } from '@/features/library/agent-script';
 import { ProcedureDefinitionView } from './procedure-definition';
-import { formatRecordModel, type ModelNames } from '@/lib/agent-format';
+import { formatRecordModel } from '@/lib/agent-format';
+import { type ModelNames } from '@overture-os/client';
 import type {
   ChangedField,
   RecipientNote,
   RecordField,
   SubagentField,
 } from '@/features/library/record-rules';
-import { cn } from '@/lib/utils';
 
 /**
  * The card variant — a decision card that creates a record; the edit variant — one that edits it, with the changes marked;

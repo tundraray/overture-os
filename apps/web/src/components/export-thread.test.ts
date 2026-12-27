@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import enShell from '@/i18n/translations/en/shell.json';
-import ruShell from '@/i18n/translations/ru/shell.json';
+import { uiMessages } from '@overture-os/ui';
+
 import { exportFileName } from '@/components/export-thread';
 
 // DC-7, MC-10: the export file's name. Red when a character a file name cannot hold reaches the name, or a
@@ -34,10 +34,12 @@ describe('exportFileName — the name of the export file', () => {
     {
       // A Cyrillic title from the catalogue: lint keeps Cyrillic literals out of code.
       name: 'Cyrillic is kept',
-      title: ruShell.export.untitled,
-      expected: `${ruShell.export.untitled}.json`,
+      title: uiMessages.ru.shell.export.untitled,
+      expected: `${uiMessages.ru.shell.export.untitled}.json`,
     },
   ])('$name', ({ title, expected }) => {
-    expect(exportFileName(title, enShell.export.untitled)).toBe(expected);
+    expect(exportFileName(title, uiMessages.en.shell.export.untitled)).toBe(
+      expected,
+    );
   });
 });

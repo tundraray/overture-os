@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, HoverCard } from '@overture-os/ui';
 import {
   createContext,
   useContext,
@@ -12,10 +13,8 @@ import {
 import { useTranslations } from 'next-intl';
 import { ToolSourceSchema, type ToolSource } from '@overture-os/contracts';
 
-import { HoverCard } from '@/components/ui/popover';
 import { webPageHref } from '@/lib/href';
 import { isFinePointer } from '@/lib/focus';
-import { cn } from '@/lib/utils';
 
 /**
  * The source a `source` part of a turn's message carries (chat-aui-model KD-6): its number, title and address; null

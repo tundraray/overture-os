@@ -14,8 +14,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '@/components/ui/dropdown-menu';
-import { formatModel } from '@/lib/agent-format';
+} from '@overture-os/ui';
+
+import { formatModel } from '@overture-os/client';
 import { builtinName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
 import { canUseInChat, hasHolders } from '@/features/library/record-rules';

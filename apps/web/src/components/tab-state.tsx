@@ -1,10 +1,10 @@
 'use client';
 
+import { Button, Skeleton } from '@overture-os/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { FileX } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import type { Resource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
 

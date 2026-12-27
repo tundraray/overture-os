@@ -6,8 +6,8 @@ import {
   modelOptions,
   modelUnavailableReason,
   type ModelOptionSource,
-  type ModelPlace,
 } from '@/components/model-options';
+import { type ModelPlace } from '@overture-os/client';
 
 const providers = [
   modelProviderView({ name: 'anthropic' }),

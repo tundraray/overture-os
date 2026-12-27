@@ -1,16 +1,16 @@
 'use client';
 
-import { useRef } from 'react';
-import { useTranslations } from 'next-intl';
-import { toast } from 'sonner';
-import { PasswordField } from '@/components/password-field';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from '@overture-os/ui';
+import { useRef } from 'react';
+import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { PasswordField } from '@/components/password-field';
 import { adminApi } from '@/features/admin/admin-api';
 import { accountRules, type AccountValues } from '@/lib/form-rules';
 import { AdminForm, AdminTextField } from '@/components/admin-form';

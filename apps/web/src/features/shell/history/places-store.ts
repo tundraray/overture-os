@@ -9,7 +9,11 @@ import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { ShellStatusStore } from '@/lib/shell/shell-status-store';
 import type { logger as appLogger } from '@/lib/logger';
-import type { ListPlaces, PlacedSection } from './group-threads';
+import {
+  listPlaces,
+  type ListPlaces,
+  type PlacedSection,
+} from '@overture-os/client';
 
 /** MC-6: the failure notices of the conversation's place and the sections, one per action. */
 export type PlaceFailure =
@@ -228,12 +232,7 @@ export function createPlacesStore({
       sections: readonly ThreadListSection[];
     }): void =>
       store.setState({
-        pinned: pinned.map((thread) => thread.id),
-        sections: sections.map((section) => ({
-          id: section.id,
-          name: section.name,
-          threadIds: section.threads.map((thread) => thread.id),
-        })),
+        ...listPlaces(pinned, sections),
         nextPageLoaded: false,
       }),
     markNextPage: (): void => store.setState({ nextPageLoaded: true }),

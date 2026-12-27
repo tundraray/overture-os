@@ -16,16 +16,14 @@ import {
   focusShellTarget,
   isFinePointer,
 } from '@/lib/focus';
-import { isMobileViewport } from '@/hooks/use-mobile';
-import { startThread } from '@/features/chat/start-thread';
+import { isMobileViewport, ModelSearchAnnouncer } from '@overture-os/ui';
+import { startWebThread } from '@/features/chat/start-thread';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { mainItemOf } from '@/lib/shell/main-thread';
 import { leaveThenGo } from '@/lib/shell/leave-guard';
-import {
-  adjacentThread,
-  groupThreads,
-} from '@/features/shell/history/group-threads';
+import { groupThreads } from '@overture-os/client';
+import { adjacentThread } from '@/features/shell/history/group-threads';
 import { listEntriesOf } from '@/features/shell/history/list-entries';
 import { ThreadImportInput } from '@/features/shell/history/import-thread';
 import { selectedPillElement } from '@/features/shell/workspace/workspace-panel';
@@ -154,7 +152,7 @@ export function ShellActionsProvider({
       newChatWith: async (text, tab) => {
         let threadId: string;
         try {
-          ({ id: threadId } = await startThread({
+          ({ id: threadId } = await startWebThread({
             api: services.apiClient,
             status: services.status,
             live: services.live,
@@ -190,19 +188,30 @@ export function ShellActionsProvider({
 
   return (
     <ShellServicesContext.Provider value={services}>
-      <ShellActionsContext.Provider value={actions}>
-        <ShellDialogContext.Provider value={dialog}>
-          <ThreadImportInput
-            ref={importInput}
-            onImported={(threadId) =>
-              leaveThenGo(services.leaveGuard, () =>
-                router.push(threadPath(threadId)),
-              )
-            }
-          />
-          {children}
-        </ShellDialogContext.Provider>
-      </ShellActionsContext.Provider>
+      <ModelSearchAnnouncer
+        value={(count) =>
+          services.announcer
+            .getState()
+            .announce(
+              count > 0 ? 'announce.modelsFound' : 'announce.modelsNotFound',
+              count > 0 ? { count } : undefined,
+            )
+        }
+      >
+        <ShellActionsContext.Provider value={actions}>
+          <ShellDialogContext.Provider value={dialog}>
+            <ThreadImportInput
+              ref={importInput}
+              onImported={(threadId) =>
+                leaveThenGo(services.leaveGuard, () =>
+                  router.push(threadPath(threadId)),
+                )
+              }
+            />
+            {children}
+          </ShellDialogContext.Provider>
+        </ShellActionsContext.Provider>
+      </ModelSearchAnnouncer>
     </ShellServicesContext.Provider>
   );
 }

@@ -1,0 +1,781 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import 'tw-shimmer';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
+@import '@assistant-ui/react-markdown/styles/dot.css';
+
+@source './';
+
+@custom-variant dark (&:is(.dark *));
+
+/* A narrow window under a finger: the only place where sizes grow (design system, Spacing & Density). */
+@custom-variant touch (@media (width < 48rem) and (pointer: coarse));
+
+@custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
+
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-control-edge: var(--control-edge);
+  --color-border: var(--border);
+  --color-border-seam: var(--border-seam);
+  --color-border-hairline: var(--border-hairline);
+  --color-state-hover: var(--state-hover);
+  --color-state-active: var(--state-active);
+  --color-state-checked: var(--state-checked);
+  --color-surface-recessed: var(--surface-recessed);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-scrim: var(--surface-scrim);
+  --color-surface-selected: var(--surface-selected);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-border: var(--destructive-border);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-border: var(--info-border);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-border: var(--warning-border);
+  --color-approval: var(--approval);
+  --color-approval-subtle: var(--approval-subtle);
+  --color-approval-border: var(--approval-border);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  /* The radius scale; no other radii exist (design system, Shape & Elevation). */
+  --radius-*: initial;
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  /* The conversation's two steps: the user's bubble and the composer (foundations, Conversation). */
+  --radius-2xl: 1.375rem;
+  --radius-3xl: 1.625rem;
+  /* Shadow values change with the mode, so utilities read the mode block's variables. */
+  --shadow-2xs: var(--shadow-2xs);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow: var(--shadow);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-lift: var(--shadow-lift);
+  @keyframes collapsible-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(
+        --radix-collapsible-content-height,
+        var(--collapsible-panel-height, auto)
+      );
+    }
+  }
+  @keyframes collapsible-up {
+    from {
+      height: var(
+        --radix-collapsible-content-height,
+        var(--collapsible-panel-height, auto)
+      );
+    }
+    to {
+      height: 0;
+    }
+  }
+  /* The fill of a picked option flashes once. */
+  --animate-option-flash: option-flash 120ms var(--ease-out);
+  @keyframes option-flash {
+    from {
+      background-color: color-mix(
+        in oklab,
+        var(--state-active),
+        var(--foreground) 12%
+      );
+    }
+  }
+  /* The new step comes in from `--step-from` on the side of travel with a fade. */
+  --animate-step-in: step-in var(--duration-fast) var(--ease-out);
+  @keyframes step-in {
+    from {
+      opacity: 0;
+      translate: var(--step-from, 0) 0;
+    }
+  }
+}
+
+/*
+ * Not inline: the touch rule below overrides the sizes on :root, and utilities read them through var(). The ten text
+ * roles of the design system (foundations, Typography) are the only sizes: Tailwind's own steps are cleared.
+ */
+@theme {
+  --text-*: initial;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 0.875rem;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.25rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.375rem;
+  --text-reading: 1rem;
+  --text-reading--line-height: 1.625rem;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.75rem;
+  --text-heading--font-weight: 600;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--font-weight: 600;
+  --text-display: 1.5rem;
+  --text-display--line-height: 2rem;
+  --text-display--letter-spacing: -0.01em;
+  --text-display--font-weight: 600;
+  --text-mono: 0.8125rem;
+  --text-mono--line-height: 1.25rem;
+  --text-code: 0.875rem;
+  --text-code--line-height: 1.375rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root {
+  --radius: 0.5rem;
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-panel: 220ms;
+  /* One shimmer sweep every 2 s (design system, Motion). */
+  --shimmer-duration: 1600;
+  --shimmer-repeat-delay: 400;
+
+  /* Shell sizes. */
+  --chrome-height: 3rem;
+  --frame-edge: 0.5rem;
+  --rail-width: 3rem;
+  --rail-button: 1.5rem;
+  --sidebar-row: 2rem;
+  /* A message's action row with the 4 px above it. */
+  --message-actions-row: 2rem;
+  /* The narrow column: 768 px of text between 20 px gutters (page-container, Variants & Sizes). */
+  --column-narrow: 50.5rem;
+  --column-wide: 64rem;
+  --column-gutter: 1.25rem;
+  --drawer-left-width: min(86vw, 360px);
+  --drawer-right-width: min(76vw, 320px);
+}
+
+/* Below 768 px the panel's shelf takes the whole screen; the left shelf keeps its width. */
+@media (width < 48rem) {
+  :root {
+    --drawer-right-width: 100vw;
+    --column-gutter: 1rem;
+  }
+}
+
+/*
+ * Derived colours and references. They sit on
+ * every theme selector, not only :root, so var() resolves on the element that carries the theme and a theme
+ * sample gets its own derived colours. A theme block sets only its canvas, ink and literals.
+ */
+:root,
+[data-theme] {
+  --state-hover: color-mix(
+    in oklab,
+    var(--foreground) var(--mix-state-hover),
+    transparent
+  );
+  --state-active: color-mix(
+    in oklab,
+    var(--foreground) var(--mix-state-active),
+    transparent
+  );
+  --state-checked: color-mix(
+    in oklab,
+    var(--foreground) var(--mix-state-checked),
+    transparent
+  );
+  --surface-recessed: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --surface-raised: color-mix(in oklab, var(--foreground) 3%, transparent);
+  --surface-scrim: color-mix(in oklab, var(--background) 90%, transparent);
+  --surface-selected: color-mix(
+    in oklab,
+    var(--primary) var(--mix-surface-selected),
+    transparent
+  );
+  --border-seam: color-mix(
+    in oklch,
+    var(--foreground) var(--mix-border-seam),
+    var(--background)
+  );
+  --border-hairline: color-mix(
+    in oklch,
+    var(--foreground) var(--mix-border-hairline),
+    var(--background)
+  );
+  --input: color-mix(
+    in oklch,
+    var(--foreground) var(--mix-input),
+    var(--background)
+  );
+  --control-edge: color-mix(
+    in oklch,
+    var(--foreground) var(--mix-control-edge),
+    var(--background)
+  );
+
+  --subtle-foreground: var(--muted-foreground);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --sidebar-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --ring: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-ring: var(--primary);
+}
+
+/* Mode block: mix percentages, one per mode in every theme, and the shadows (design system, Shadows). */
+:root,
+[data-theme] {
+  --mix-state-hover: 5%;
+  --mix-state-active: 10%;
+  --mix-state-checked: 16%;
+  --mix-surface-selected: 14%;
+  --mix-border-seam: 8%;
+  --mix-border-hairline: 13%;
+  --mix-input: 28%;
+  --mix-control-edge: 48%;
+  --shadow-2xs: 0 1px 1px hsl(0 0% 10% / 0.05);
+  --shadow-xs: 0 1px 2px hsl(0 0% 10% / 0.06);
+  --shadow-sm: 0 1px 2px hsl(0 0% 10% / 0.08), 0 1px 3px hsl(0 0% 10% / 0.06);
+  --shadow: 0 2px 4px -1px hsl(0 0% 10% / 0.08), 0 1px 2px hsl(0 0% 10% / 0.06);
+  --shadow-md:
+    0 4px 8px -2px hsl(0 0% 10% / 0.1), 0 2px 4px -2px hsl(0 0% 10% / 0.06);
+  --shadow-lg:
+    0 10px 20px -6px hsl(0 0% 10% / 0.12), 0 4px 8px -4px hsl(0 0% 10% / 0.08);
+  --shadow-lift: 0 -6px 16px -8px hsl(0 0% 10% / 0.1);
+}
+
+.dark,
+[data-theme].dark {
+  --mix-state-hover: 8%;
+  --mix-state-active: 14%;
+  --mix-state-checked: 20%;
+  --mix-surface-selected: 18%;
+  --mix-border-seam: 12%;
+  --mix-border-hairline: 18%;
+  --mix-input: 30%;
+  --mix-control-edge: 49%;
+  --shadow-2xs: 0 1px 1px hsl(0 0% 0% / 0.25);
+  --shadow-xs: 0 1px 2px hsl(0 0% 0% / 0.3);
+  --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.35), 0 1px 3px hsl(0 0% 0% / 0.25);
+  --shadow: 0 2px 4px -1px hsl(0 0% 0% / 0.4), 0 1px 2px hsl(0 0% 0% / 0.3);
+  --shadow-md:
+    0 4px 8px -2px hsl(0 0% 0% / 0.45), 0 2px 4px -2px hsl(0 0% 0% / 0.3);
+  --shadow-lg:
+    0 10px 20px -6px hsl(0 0% 0% / 0.5), 0 4px 8px -4px hsl(0 0% 0% / 0.35);
+  --shadow-lift: 0 -6px 16px -8px hsl(0 0% 0% / 0.4);
+}
+
+/*
+ * Colour themes (design system, Themes), chosen by data-theme. The selectors are not tied to <html>,
+ * so a theme sample can draw another theme. «Graphite» also sits on :root: a page without the
+ * attribute, or with an unknown value, is in the default theme. A dark block carries the attribute
+ * and the dark class, so it outweighs the light block of every theme.
+ */
+
+/* «Graphite» — defined here: an achromatic ramp with the status and chart colours of «Petrol». */
+:root,
+[data-theme='graphite'] {
+  --background: oklch(0.972 0 0);
+  --foreground: oklch(0.22 0 0);
+  --card: oklch(0.985 0 0);
+  --popover: oklch(0.99 0 0);
+  --sidebar: oklch(0.955 0 0);
+  --muted: oklch(0.935 0 0);
+  --sidebar-accent: oklch(0.915 0 0);
+  --muted-foreground: oklch(0.4 0 0);
+  --border: oklch(0.885 0 0);
+  --primary: oklch(0.22 0 0);
+  --primary-foreground: oklch(0.98 0 0);
+  --destructive: oklch(0.53 0.2 27);
+  --destructive-foreground: oklch(0.985 0 0);
+  --destructive-subtle: oklch(0.95 0.015 25);
+  --destructive-border: oklch(0.84 0.06 27);
+  --info: oklch(0.51 0.15 255);
+  --info-subtle: oklch(0.95 0.014 255);
+  --info-border: oklch(0.84 0.05 255);
+  --success: oklch(0.49 0.12 150);
+  --success-subtle: oklch(0.95 0.025 150);
+  --success-border: oklch(0.84 0.06 150);
+  --warning: oklch(0.51 0.11 65);
+  --warning-subtle: oklch(0.955 0.03 85);
+  --warning-border: oklch(0.84 0.08 80);
+  --approval: oklch(0.51 0.17 300);
+  --approval-subtle: oklch(0.95 0.016 300);
+  --approval-border: oklch(0.84 0.06 300);
+  --chart-1: oklch(0.52 0.15 255);
+  --chart-2: oklch(0.62 0.15 45);
+  --chart-3: oklch(0.57 0.11 170);
+  --chart-4: oklch(0.5 0.17 330);
+  --chart-5: oklch(0.64 0.13 100);
+}
+
+.dark,
+[data-theme='graphite'].dark {
+  --background: oklch(0.215 0 0);
+  --foreground: oklch(0.91 0 0);
+  --card: oklch(0.235 0 0);
+  --popover: oklch(0.255 0 0);
+  --sidebar: oklch(0.235 0 0);
+  --muted: oklch(0.28 0 0);
+  --sidebar-accent: oklch(0.3 0 0);
+  --muted-foreground: oklch(0.82 0 0);
+  --border: oklch(0.34 0 0);
+  --primary: oklch(0.88 0 0);
+  --primary-foreground: oklch(0.2 0 0);
+  --destructive: oklch(0.72 0.14 23);
+  --destructive-foreground: oklch(0.145 0 0);
+  --destructive-subtle: oklch(0.28 0.04 25);
+  --destructive-border: oklch(0.43 0.08 25);
+  --info: oklch(0.75 0.105 250);
+  --info-subtle: oklch(0.28 0.035 255);
+  --info-border: oklch(0.43 0.07 255);
+  --success: oklch(0.76 0.115 150);
+  --success-subtle: oklch(0.28 0.035 150);
+  --success-border: oklch(0.43 0.065 150);
+  --warning: oklch(0.8 0.11 80);
+  --warning-subtle: oklch(0.28 0.03 75);
+  --warning-border: oklch(0.45 0.065 75);
+  --approval: oklch(0.76 0.105 300);
+  --approval-subtle: oklch(0.28 0.04 300);
+  --approval-border: oklch(0.43 0.08 300);
+  --chart-1: oklch(0.7 0.12 255);
+  --chart-2: oklch(0.76 0.13 48);
+  --chart-3: oklch(0.74 0.11 170);
+  --chart-4: oklch(0.68 0.14 330);
+  --chart-5: oklch(0.86 0.12 100);
+}
+
+/* «Petrol» — defined here. */
+[data-theme='petrol'] {
+  --background: oklch(0.975 0.004 85);
+  --foreground: oklch(0.23 0.004 85);
+  --card: oklch(0.99 0.004 85);
+  --popover: oklch(0.99 0.004 85);
+  --sidebar: oklch(0.962 0.004 85);
+  --muted: oklch(0.947 0.004 85);
+  --sidebar-accent: oklch(0.932 0.004 85);
+  --muted-foreground: oklch(0.4 0.004 85);
+  --border: oklch(0.9 0.004 85);
+  --primary: oklch(0.47 0.08 200);
+  --primary-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.53 0.2 27);
+  --destructive-foreground: oklch(0.985 0 0);
+  --destructive-subtle: oklch(0.95 0.015 25);
+  --destructive-border: oklch(0.84 0.06 27);
+  --info: oklch(0.51 0.15 255);
+  --info-subtle: oklch(0.95 0.014 255);
+  --info-border: oklch(0.84 0.05 255);
+  --success: oklch(0.49 0.12 150);
+  --success-subtle: oklch(0.95 0.025 150);
+  --success-border: oklch(0.84 0.06 150);
+  --warning: oklch(0.51 0.11 65);
+  --warning-subtle: oklch(0.955 0.03 85);
+  --warning-border: oklch(0.84 0.08 80);
+  --approval: oklch(0.51 0.17 300);
+  --approval-subtle: oklch(0.95 0.016 300);
+  --approval-border: oklch(0.84 0.06 300);
+  --chart-1: oklch(0.52 0.15 255);
+  --chart-2: oklch(0.62 0.15 45);
+  --chart-3: oklch(0.57 0.11 170);
+  --chart-4: oklch(0.5 0.17 330);
+  --chart-5: oklch(0.64 0.13 100);
+}
+
+[data-theme='petrol'].dark {
+  --background: oklch(0.21 0.003 85);
+  --foreground: oklch(0.91 0.003 85);
+  --card: oklch(0.235 0.003 85);
+  --popover: oklch(0.255 0.003 85);
+  --sidebar: oklch(0.235 0.003 85);
+  --muted: oklch(0.275 0.003 85);
+  --sidebar-accent: oklch(0.29 0.003 85);
+  --muted-foreground: oklch(0.82 0.003 85);
+  --border: oklch(1 0 0 / 10%);
+  --primary: oklch(0.76 0.08 200);
+  --primary-foreground: oklch(0.145 0 0);
+  --destructive: oklch(0.72 0.14 23);
+  --destructive-foreground: oklch(0.145 0 0);
+  --destructive-subtle: oklch(0.28 0.04 25);
+  --destructive-border: oklch(0.43 0.08 25);
+  --info: oklch(0.75 0.105 250);
+  --info-subtle: oklch(0.28 0.035 255);
+  --info-border: oklch(0.43 0.07 255);
+  --success: oklch(0.76 0.115 150);
+  --success-subtle: oklch(0.28 0.035 150);
+  --success-border: oklch(0.43 0.065 150);
+  --warning: oklch(0.8 0.11 80);
+  --warning-subtle: oklch(0.28 0.03 75);
+  --warning-border: oklch(0.45 0.065 75);
+  --approval: oklch(0.76 0.105 300);
+  --approval-subtle: oklch(0.28 0.04 300);
+  --approval-border: oklch(0.43 0.08 300);
+  --chart-1: oklch(0.7 0.12 255);
+  --chart-2: oklch(0.76 0.13 48);
+  --chart-3: oklch(0.74 0.11 170);
+  --chart-4: oklch(0.68 0.14 330);
+  --chart-5: oklch(0.86 0.12 100);
+}
+
+/*
+ * Nord — palette from Nord (https://www.nordtheme.com), MIT, Copyright (c) 2016-present Sven Greb;
+ * see THIRD_PARTY_NOTICES.md.
+ */
+[data-theme='nord'] {
+  /* Snow Storm canvas, Polar Night ink. Floating surfaces lift above nord6; the sidebar and fills step down to nord4. */
+  --background: #eceff4; /* nord6 */
+  --foreground: oklch(0.21 0.023 264); /* nord0 deepened for the band */
+  --card: oklch(0.964 0.006 261);
+  --popover: oklch(0.971 0.005 261);
+  --sidebar: #e5e9f0; /* nord5 */
+  --muted: oklch(0.916 0.013 262);
+  --sidebar-accent: #d8dee9; /* nord4 */
+  --muted-foreground: oklch(0.39 0.035 264); /* nord3 deepened */
+  --border: oklch(0.865 0.02 263);
+  --primary: oklch(0.48 0.077 254); /* nord10 deepened to carry nord6 text */
+  --primary-foreground: #eceff4; /* nord6 */
+  /* Status text: the Aurora hue deepened to 4.5:1 on every neutral surface and its tint; tint and border keep the hue. */
+  --destructive: oklch(0.496 0.121 15); /* nord11 */
+  --destructive-foreground: #eceff4; /* nord6 */
+  --destructive-subtle: oklch(0.928 0.022 15);
+  --destructive-border: oklch(0.83 0.05 15);
+  --info: oklch(0.485 0.062 217); /* nord8 */
+  --info-subtle: oklch(0.928 0.022 217);
+  --info-border: oklch(0.83 0.05 217);
+  --success: oklch(0.485 0.075 131); /* nord14 */
+  --success-subtle: oklch(0.928 0.022 131);
+  --success-border: oklch(0.83 0.05 131);
+  --warning: oklch(0.495 0.089 84); /* nord13 */
+  --warning-subtle: oklch(0.928 0.022 84);
+  --warning-border: oklch(0.83 0.05 84);
+  --approval: oklch(0.5 0.062 333); /* nord15 */
+  --approval-subtle: oklch(0.928 0.022 333);
+  --approval-border: oklch(0.83 0.05 333);
+  /* Charts: Frost and Aurora, deepened only as far as 3:1 to the page; chroma raised where two series sat closer than 0.1. */
+  --chart-1: #5e81ac; /* nord10 */
+  --chart-2: oklch(0.638 0.136 38); /* nord12 */
+  --chart-3: oklch(0.593 0.075 131); /* nord14 */
+  --chart-4: oklch(0.632 0.072 333); /* nord15 */
+  --chart-5: oklch(0.63 0.129 84); /* nord13 */
+}
+
+[data-theme='nord'].dark {
+  /* Polar Night deepened below nord0 for the 12:1 band; nord0 and nord1 become the lit fill and the border. */
+  --background: oklch(0.24 0.02 264);
+  --foreground: oklch(0.925 0.01 262); /* nord5 dimmed to stay under Lc 90 */
+  --card: oklch(0.252 0.021 264);
+  --popover: oklch(0.264 0.022 264);
+  --sidebar: oklch(0.252 0.021 264);
+  --muted: oklch(0.3 0.022 264);
+  --sidebar-accent: #2e3440; /* nord0 */
+  --muted-foreground: oklch(0.82 0.016 263);
+  --border: #3b4252; /* nord1 */
+  --primary: #81a1c1; /* nord9 */
+  --primary-foreground: oklch(0.24 0.02 264);
+  --destructive: oklch(
+    0.71 0.121 15
+  ); /* nord11 lifted to carry the canvas as text */
+  --destructive-foreground: oklch(0.24 0.02 264);
+  --destructive-subtle: oklch(0.315 0.03 15);
+  --destructive-border: oklch(0.45 0.05 15);
+  --info: #88c0d0; /* nord8 */
+  --info-subtle: oklch(0.315 0.03 217);
+  --info-border: oklch(0.45 0.05 217);
+  --success: #a3be8c; /* nord14 */
+  --success-subtle: oklch(0.315 0.03 131);
+  --success-border: oklch(0.45 0.05 131);
+  --warning: #ebcb8b; /* nord13 */
+  --warning-subtle: oklch(0.315 0.03 84);
+  --warning-border: oklch(0.45 0.05 84);
+  --approval: oklch(0.705 0.062 333); /* nord15 lifted to 4.5:1 on nord0 */
+  --approval-subtle: oklch(0.315 0.03 333);
+  --approval-border: oklch(0.45 0.05 333);
+  --chart-1: #5e81ac; /* nord10 */
+  --chart-2: oklch(
+    0.693 0.111 38
+  ); /* nord12, chroma raised to part from nord15 */
+  --chart-3: #a3be8c; /* nord14 */
+  --chart-4: oklch(
+    0.692 0.067 333
+  ); /* nord15, chroma raised to part from nord12 */
+  --chart-5: #ebcb8b; /* nord13 */
+}
+
+/*
+ * prefers-contrast: more — each theme changes only text, secondary text and borders; derived colours follow
+ * the new ink by themselves.
+ */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme='graphite'] {
+    --foreground: oklch(0.18 0 0);
+    --muted-foreground: oklch(0.34 0 0);
+    --border: oklch(0.62 0 0);
+  }
+
+  .dark,
+  [data-theme='graphite'].dark {
+    --foreground: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.87 0 0);
+    --border: oklch(0.56 0 0);
+  }
+
+  [data-theme='petrol'] {
+    --foreground: oklch(0.18 0.004 85);
+    --muted-foreground: oklch(0.34 0.004 85);
+    --border: oklch(0.62 0.004 85);
+  }
+
+  [data-theme='petrol'].dark {
+    --foreground: oklch(0.97 0.003 85);
+    --muted-foreground: oklch(0.87 0.003 85);
+    --border: oklch(1 0 0 / 35%);
+  }
+
+  [data-theme='nord'] {
+    --foreground: oklch(0.18 0.023 264);
+    --muted-foreground: oklch(0.33 0.035 264);
+    --border: oklch(0.625 0.03 264);
+  }
+
+  [data-theme='nord'].dark {
+    --foreground: oklch(0.975 0.008 261);
+    --muted-foreground: oklch(0.87 0.016 263);
+    --border: oklch(0.53 0.03 264);
+  }
+
+  /* After the theme blocks and on the same selectors, so it outweighs each of them. */
+  :root,
+  [data-theme],
+  .dark,
+  [data-theme].dark {
+    --mix-input: 50%;
+    --mix-control-edge: 50%;
+  }
+}
+
+/* A narrow window under a finger: text steps, shell sizes and 16 px fields (design system, Typography). */
+@media (width < 48rem) and (pointer: coarse) {
+  :root {
+    --text-micro: 0.75rem;
+    --text-micro--line-height: 1rem;
+    --text-caption: 0.875rem;
+    --text-caption--line-height: 1.25rem;
+    --text-ui: 1rem;
+    --text-ui--line-height: 1.5rem;
+    --text-body: 1rem;
+    --text-body--line-height: 1.5rem;
+    --rail-width: 3.75rem;
+    --rail-button: 2.25rem;
+    --sidebar-row: 2.5rem;
+    --message-actions-row: 2.5rem;
+  }
+
+  /* Below 16 px Safari on iPhone zooms the page when a field takes focus. */
+  input,
+  textarea,
+  select,
+  [contenteditable='true'] {
+    font-size: 1rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  /* One focus ring everywhere: opaque, 2 px, 1 px outside (design system, Focus). */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* Lucide's 2 px line looks bolder than 13 px text (design system, Iconography). */
+  .lucide {
+    stroke-width: 1.75;
+  }
+  /* Thin scrollbars under a precise pointer; under a coarse one the system shows its own. */
+  @media (hover: hover) and (pointer: fine) {
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border-radius: 9999px;
+      background: color-mix(in oklab, var(--foreground) 20%, transparent);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in oklab, var(--foreground) 40%, transparent);
+    }
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in oklab, var(--foreground) 20%, transparent)
+          transparent;
+      }
+    }
+  }
+}
+
+/*
+ * Shelves: the page and its transparent backdrop move aside by the shelf's width, less the part of it a swipe
+ * has taken back (`--drawer-swipe-progress`, written by Base UI) and the drag of the page strip (`--shelf-drag`).
+ */
+@utility shelf-push-left {
+  translate: max(
+      0px,
+      calc(
+        var(--drawer-left-width) * (1 - var(--drawer-swipe-progress, 0)) -
+          var(--shelf-drag, 0px)
+      )
+    )
+    0;
+}
+@utility shelf-push-right {
+  translate: calc(
+      var(--drawer-right-width) * (var(--drawer-swipe-progress, 0) - 1)
+    )
+    0;
+}
+@utility shelf-transition {
+  transition: translate var(--duration-panel) var(--ease-panel);
+}
+
+/* The window frame: --surface-recessed over --sidebar, as the contrast check composes it. */
+@utility bg-frame {
+  background-color: var(--sidebar);
+  background-image: linear-gradient(
+    var(--surface-recessed),
+    var(--surface-recessed)
+  );
+}
+
+/* The ring inside a row of a scrolling list, so the container edge does not cut it. */
+@utility focus-inset {
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* A control's colour answers hover at once and fades over 150 ms when the pointer leaves. */
+@utility control-transition {
+  transition-property:
+    color, background-color, border-color, outline-color, text-decoration-color,
+    fill, stroke, box-shadow;
+  transition-timing-function: var(--ease-out);
+  transition-duration: var(--duration-fast);
+  &:hover {
+    transition-duration: 0ms;
+  }
+}
+
+/*
+ * The conversation's rhythm (foundations, Conversation): rows of the feed 8 px apart; 48 px from a user's bubble to the first
+ * line of the agent's turn — the bubble's action row (`--message-actions-row`) stands between them; 56 px from an answer
+ * with its action row to the next bubble. A search target's band reaches 4 px above the message, so its margin is 4 px less.
+ */
+@utility feed {
+  display: flex;
+  flex-direction: column;
+  row-gap: 0.5rem;
+  & > [data-role='user'] + [data-role='assistant'] {
+    margin-top: calc(3rem - 0.5rem - var(--message-actions-row));
+  }
+  & > [data-role='user'] + [data-role='assistant'][data-search-target] {
+    margin-top: calc(3rem - 0.75rem - var(--message-actions-row));
+  }
+  & > [data-role='assistant'] + [data-role='user'] {
+    margin-top: 3rem;
+  }
+}
+
+/*
+ * An agent's turn (foundations, Conversation): its rows 8 px apart, and 16 px from a chain, call or reasoning row to the text, and between two pieces of the answer
+ * under it. The steps of an open chain stand together inside the chain's own row.
+ */
+@utility turn {
+  display: flex;
+  flex-direction: column;
+  row-gap: 0.5rem;
+  &
+    > :is(
+      [data-slot='run-activity'],
+      [data-slot='reasoning-root'],
+      [data-slot='tool-fallback-root']
+    )
+    + [data-slot='answer-text'],
+  & > [data-slot='answer-text'] + [data-slot='answer-text'] {
+    margin-top: 0.5rem;
+  }
+}
+
+/* A word longer than the line breaks, in the reading view and in the block editor. */
+.aui-md {
+  overflow-wrap: break-word;
+}
+
+/* A task's box stands where the marker of the other lists is, in the reading view and in the block editor. */
+.aui-md :is(.task-list-item, li[data-item-type='task']) {
+  list-style: none;
+}
+.aui-md :is(.task-list-item input, .milkdown-task-checkbox) {
+  float: inline-start;
+  margin: 0.375rem 0.5rem 0 -1.375rem;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import {
   useId,
   useRef,
@@ -26,7 +27,6 @@ import {
 import { CAPTION } from '@/components/admin-form';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { ShellLink } from '@/components/shell-link';
-import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { formatListTime } from '@/i18n/formats';
@@ -37,7 +37,6 @@ import { threadPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
 import { trackerApi } from '@/features/tracker/tracker-api';
 import { describeTrackerError } from '@/features/tracker/tracker-errors';
-import { cn } from '@/lib/utils';
 import { TrackerStatusGlyph } from './tracker-status';
 
 const LINK = 'rounded-sm underline underline-offset-2';

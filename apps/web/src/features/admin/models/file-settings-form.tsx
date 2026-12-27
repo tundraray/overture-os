@@ -1,12 +1,12 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { FileSettings } from '@overture-os/contracts';
-import { Button } from '@/components/ui/button';
 import {
   AdminTextField,
   describeRefusal,

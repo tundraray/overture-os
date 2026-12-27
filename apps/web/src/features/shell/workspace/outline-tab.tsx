@@ -1,5 +1,6 @@
 'use client';
 
+import { isMobileViewport, cn, Skeleton } from '@overture-os/ui';
 import {
   useEffect,
   useLayoutEffect,
@@ -11,14 +12,12 @@ import { PaperclipIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { OutlineRow, ThreadOutlineResponse } from '@overture-os/contracts';
 import { Segments } from '@/components/segments';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { useReloadOnChange } from '@/components/session-task-list';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { isMobileViewport } from '@/hooks/use-mobile';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
 import { plainLine } from '@/lib/plain-line';
-import { cn } from '@/lib/utils';
 import { SKELETON_DELAY_MS, TabError } from '@/components/tab-state';
 
 const NO_ROWS: ThreadOutlineResponse = { rows: [] };

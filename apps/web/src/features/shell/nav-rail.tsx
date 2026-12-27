@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  NavRail as ShellRail,
+  RAIL_BUTTON,
+  SidebarToggle,
+  useSidebar,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import {
@@ -7,21 +16,13 @@ import {
   ClockIcon,
   LibraryBigIcon,
   MessagesSquareIcon,
-  PanelLeftIcon,
-  PanelLeftOpenIcon,
   ShapesIcon,
   ShieldCheckIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ShellLink } from '@/components/shell-link';
-import { Button } from '@/components/ui/button';
-import { useSidebar } from '@/components/ui/sidebar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import { focusShellTarget } from '@/lib/focus';
 import {
@@ -47,10 +48,6 @@ export const SIDEBAR_ID = 'shell-sidebar';
 
 /** Hover shows the name after 300 ms; focus shows it at once (design system, rail-button). */
 const TOOLTIP_DELAY_MS = 300;
-
-/** Rail button (design system, rail-button): 24 px, 36 px under a finger, the current section filled. */
-const RAIL_BUTTON =
-  'relative flex size-(--rail-button) shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground aria-[current=page]:bg-state-active aria-[current=page]:text-foreground data-popup-open:bg-state-active data-popup-open:text-foreground [&_svg]:size-4 touch:[&_svg]:size-5';
 
 type NavRailProps = {
   /** A pick in the mobile drawer: the drawer closes and leaves the focus to the picked screen's `h1`. */
@@ -81,64 +78,11 @@ export function NavRail({ onMobilePick }: NavRailProps) {
     : undefined;
 
   return (
-    <div
-      data-slot="nav-rail"
-      className="flex w-(--rail-width) shrink-0 flex-col items-center"
-    >
-      {!isMobile && <SidebarToggle />}
-      <nav
-        aria-label={t('rail.label')}
-        className="flex min-h-0 w-full flex-1 flex-col items-center"
-      >
-        <div className="flex flex-col items-center gap-1.5 pt-2.5">
-          <RailLink
-            href="/"
-            label={t('sidebar.chats')}
-            icon={MessagesSquareIcon}
-            current={route.kind === 'chat' || route.kind === 'archive'}
-            onPick={onPick}
-          />
-          <RailLink
-            href={trackerPath()}
-            label={t('sidebar.tasks')}
-            icon={TRACKER_ICON}
-            current={route.kind === 'tracker' || route.kind === 'trackerTask'}
-            onPick={onPick}
-          />
-          <RailLink
-            href={libraryPath()}
-            label={t('sidebar.library')}
-            icon={LibraryBigIcon}
-            current={route.kind === 'library'}
-            onPick={onPick}
-          />
-          <RailLink
-            href={spacePath()}
-            label={t('sidebar.space')}
-            icon={ShapesIcon}
-            current={isSpaceRoute(route)}
-            onPick={onPick}
-          />
-          <RailLink
-            href={schedulesPath()}
-            label={t('sidebar.schedules')}
-            icon={ClockIcon}
-            current={route.kind === 'schedules' || route.kind === 'schedule'}
-            onPick={onPick}
-          />
-        </div>
-        {adminRight === 'admin' && (
-          <div className="mt-2 flex">
-            <RailLink
-              href={adminPath('users')}
-              label={t('rail.adminPanel')}
-              icon={ShieldCheckIcon}
-              current={route.kind === 'admin'}
-              onPick={onPick}
-            />
-          </div>
-        )}
-        <div className="mt-auto flex flex-col items-center gap-1.5">
+    <ShellRail
+      label={t('rail.label')}
+      toggle={<SidebarToggleWithTooltip />}
+      actions={
+        <>
           {/* Below 768 px the bell stands in the header, not on the shelf (attention-push AP-08). */}
           {!isMobile && (
             <RailLink
@@ -156,51 +100,83 @@ export function NavRail({ onMobilePick }: NavRailProps) {
             </RailLink>
           )}
           <WhatsNewButton triggerClassName={RAIL_BUTTON} onPick={onPick} />
-          <div className="flex h-(--chrome-height) shrink-0 items-center justify-center">
-            <UserMenu triggerClassName={RAIL_BUTTON} />
-          </div>
+        </>
+      }
+      profile={<UserMenu triggerClassName={RAIL_BUTTON} />}
+    >
+      <div className="flex flex-col items-center gap-1.5 pt-2.5">
+        <RailLink
+          href="/"
+          label={t('sidebar.chats')}
+          icon={MessagesSquareIcon}
+          current={route.kind === 'chat' || route.kind === 'archive'}
+          onPick={onPick}
+        />
+        <RailLink
+          href={trackerPath()}
+          label={t('sidebar.tasks')}
+          icon={TRACKER_ICON}
+          current={route.kind === 'tracker' || route.kind === 'trackerTask'}
+          onPick={onPick}
+        />
+        <RailLink
+          href={libraryPath()}
+          label={t('sidebar.library')}
+          icon={LibraryBigIcon}
+          current={route.kind === 'library'}
+          onPick={onPick}
+        />
+        <RailLink
+          href={spacePath()}
+          label={t('sidebar.space')}
+          icon={ShapesIcon}
+          current={isSpaceRoute(route)}
+          onPick={onPick}
+        />
+        <RailLink
+          href={schedulesPath()}
+          label={t('sidebar.schedules')}
+          icon={ClockIcon}
+          current={route.kind === 'schedules' || route.kind === 'schedule'}
+          onPick={onPick}
+        />
+      </div>
+      {adminRight === 'admin' && (
+        <div className="mt-2 flex">
+          <RailLink
+            href={adminPath('users')}
+            label={t('rail.adminPanel')}
+            icon={ShieldCheckIcon}
+            current={route.kind === 'admin'}
+            onPick={onPick}
+          />
         </div>
-      </nav>
-    </div>
+      )}
+    </ShellRail>
   );
 }
 
-/** HD-02 in the rail's chrome-row cell, centred on the rail buttons' axis (chat-shell UXRD, SB-12). */
-function SidebarToggle() {
+function SidebarToggleWithTooltip() {
   const t = useTranslations('shell.header');
   const tCommon = useTranslations('common');
-  const { open, toggleSidebar } = useSidebar();
+  const { open } = useSidebar();
   const shortcut = useShortcutLabel('toggle-sidebar');
 
   return (
-    <div className="flex h-(--chrome-height) shrink-0 items-center justify-center">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              // A disclosure, not a pressed button: the expanded state shows in its icon, not as a fill.
-              className="text-subtle-foreground hover:text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-subtle-foreground aria-expanded:hover:bg-state-hover aria-expanded:hover:text-muted-foreground"
-              aria-label={tCommon('sidebar')}
-              aria-expanded={open}
-              aria-controls={SIDEBAR_ID}
-              aria-keyshortcuts="Control+B Meta+B"
-              onClick={toggleSidebar}
-            />
-          }
-        >
-          {open ? (
-            <PanelLeftIcon aria-hidden />
-          ) : (
-            <PanelLeftOpenIcon aria-hidden />
-          )}
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {t(open ? 'sidebarHide' : 'sidebarShow', { shortcut })}
-        </TooltipContent>
-      </Tooltip>
-    </div>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <SidebarToggle
+            aria-label={tCommon('sidebar')}
+            aria-controls={SIDEBAR_ID}
+            aria-keyshortcuts="Control+B Meta+B"
+          />
+        }
+      />
+      <TooltipContent side="bottom">
+        {t(open ? 'sidebarHide' : 'sidebarShow', { shortcut })}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

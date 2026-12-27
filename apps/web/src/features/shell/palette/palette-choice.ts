@@ -1,8 +1,8 @@
 'use client';
 
+import { useSidebar } from '@overture-os/ui';
 import { usePathname } from 'next/navigation';
 import type { ConversationMatch } from '@overture-os/contracts';
-import { useSidebar } from '@/components/ui/sidebar';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import { useCopyThreadLink } from '@/components/thread-menu';
 import { useExportThread } from '@/components/export-thread';

@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { Thread } from '@/features/chat/thread/thread.aui';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { createShellServices } from '@/features/shell/create-shell-services';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@overture-os/ui';
 import { threadList, threadSummary } from '@/test/fixtures';
 import { TestIntlProvider } from '@/test/intl';
 import { server, threadListHandler } from '@/test/msw-server';

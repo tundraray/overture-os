@@ -11,7 +11,8 @@ import {
   runRecord,
 } from '@/features/chat/cards/launch-context';
 import { RecordLabel, useLiveRecord } from '@/features/library/record-label';
-import { formatModel } from '@/lib/agent-format';
+
+import { formatModel } from '@overture-os/client';
 import { agentDescription, builtinName } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
 import {

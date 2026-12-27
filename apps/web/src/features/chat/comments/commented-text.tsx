@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, TextPopover } from '@overture-os/ui';
 import {
   useEffect,
   useState,
@@ -8,8 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
-import { TextPopover } from '@/components/ui/popover';
+
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import {
   COMMENT_MARK_ATTRIBUTE,

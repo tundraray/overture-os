@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Form, FormAnswers } from '@overture-os/contracts';
@@ -9,7 +10,6 @@ import {
 } from '@/components/assistant-ui/elements/question-flow';
 import { ErrorLine } from '@/features/chat/cards/card-parts';
 import { useHeightFollow } from '@/hooks/use-height-follow';
-import { cn } from '@/lib/utils';
 import { isStepAnswered, type FieldDraft, type FormDraft } from './form-draft';
 import { FieldsStepBody } from './form-fields';
 import { ChoiceStepBody, ReviewStepBody, StepHeading } from './form-steps';

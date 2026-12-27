@@ -9,7 +9,7 @@ import {
 } from '@overture-os/contracts';
 import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel } from '@/features/library/record-label';
-import { StateBadge } from '@/components/state-badge';
+import { StateBadge } from '@overture-os/ui';
 import { recordCardOf } from '@/features/chat/feed/to-feed';
 import {
   changedFields,

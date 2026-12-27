@@ -1,6 +1,14 @@
 'use client';
 
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  pageColumn,
+} from '@overture-os/ui';
+import {
   createContext,
   useContext,
   useEffect,
@@ -22,7 +30,6 @@ import { SessionTaskList, useAgentTasks } from '@/components/session-task-list';
 import { Thread } from '@/features/chat/thread/thread.aui';
 import { type ThreadComponents } from '@/features/chat/thread/thread-context';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Resource } from '@/hooks/use-resource';
 import { BRIEF_PARTS } from '@/lib/agent-format';
 import {
@@ -35,8 +42,6 @@ import { isDeepAgentRun, selectAgent } from '@/features/chat/feed/to-feed';
 import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import { logger } from '@/lib/logger';
 import { describeApiError } from '@/lib/api/api-request';
-import { pageColumn } from '@/components/page-container';
-import { cn } from '@/lib/utils';
 
 type Brief = DeepAgentRunView['brief'];
 

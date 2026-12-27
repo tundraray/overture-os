@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { memo, useMemo } from 'react';
 import { useMessages, useTranslations } from 'next-intl';
 import { PencilOffIcon } from 'lucide-react';
@@ -27,7 +28,6 @@ import { flatRows, valueRows } from '@/features/chat/cards/value-row-format';
 import { isRecordTool } from '@/features/chat/feed/to-feed';
 import { SourceChips, toolSourceOf } from '@/features/chat/content/source-link';
 import { CallFile } from './call-file';
-import { cn } from '@/lib/utils';
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,

@@ -6,8 +6,8 @@
 // `file` part: a conversation file comes by its address on the API with a known size, and the feed formats and
 // downloads it.
 
+import { cn } from '@overture-os/ui';
 import type { ComponentProps } from 'react';
-import { cn } from '@/lib/utils';
 
 function FileName({ className, children, ...props }: ComponentProps<'span'>) {
   return (

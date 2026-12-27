@@ -1,6 +1,16 @@
 'use client';
 
 import {
+  ChatMessageRow,
+  AnswerRoot,
+  cn,
+  MessageActions,
+  AnswerFooter,
+  TurnTimeCaption,
+  QuoteAction,
+  actionVisibility,
+} from '@overture-os/ui';
+import {
   VisualizationPlaceContext,
   visualizationLanguages,
   type OpenVisualization,
@@ -30,10 +40,8 @@ import { sourceOfKey } from '@/lib/shell/feed-source';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
 import { feedFileOf, feedSeqOf } from '@/features/chat/feed/to-feed';
-import { formatDuration } from '@/i18n/formats';
 import { useSecondsSince } from '@/hooks/use-seconds-since';
 import { useTranslations } from 'next-intl';
-import { cn } from '@/lib/utils';
 import {
   ActionBarPrimitive,
   AuiIf,
@@ -53,11 +61,9 @@ import {
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { CopyTextButton } from './copy-text-button';
-import { MESSAGE_ACTIONS_CLASS } from './message-action';
 import { answerSeqProps } from './selection-actions';
 import { ComposerPlacementContext } from './composer-placement';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Quote } from 'lucide-react';
+
 import {
   ThreadComponentsContext,
   feedKindOf,
@@ -231,111 +237,107 @@ export const AssistantMessage: FC = () => {
 
   return (
     <MessagePrimitive.Root
-      data-slot="aui_assistant-message-root"
-      data-role="assistant"
+      asChild
       {...markProps}
       {...answerSeqProps(selectionTakesAnswer === undefined ? null : answerSeq)}
-      className={cn(
-        // `isolate`: the sticky headers inside a message stay under the composer docked over the feed.
-        'group/message relative isolate',
-        SEARCH_MARK_CLASS,
-        // The band reaches 4 px past the message on each side, half the feed's 8 px gap; the margin keeps the layout.
-        'data-search-target:-my-1 data-search-target:py-1',
-      )}
     >
-      {isBlank ? (
-        <MessageError />
-      ) : (
-        <>
-          {/* The answer starts at the column's text edge; its rows follow the turn's rhythm (foundations, Conversation). Rows are UI,
+      <AnswerRoot
+        className={cn(
+          SEARCH_MARK_CLASS,
+          // The band reaches 4 px past the message on each side, half the feed's 8 px gap; the margin keeps the layout.
+          'data-search-target:-my-1 data-search-target:py-1',
+        )}
+      >
+        {isBlank ? (
+          <MessageError />
+        ) : (
+          <>
+            {/* The answer starts at the column's text edge; its rows follow the turn's rhythm (foundations, Conversation). Rows are UI,
               the answer's text sets its own Reading. */}
-          <div
-            ref={contentRef}
-            onFocus={onContentFocus}
-            data-slot="aui_assistant-message-content"
-            className="turn text-foreground text-ui wrap-break-word"
-          >
-            <MessagePrimitive.GroupedParts groupBy={groupBy}>
-              {({ part, children }) => {
-                if (isLaunchGroup(part.type) && 'indices' in part)
-                  return <LaunchGroup group={part}>{children}</LaunchGroup>;
-                switch (part.type) {
-                  case 'group-chain':
-                    return (
-                      <TurnChain group={part} thought={thought}>
-                        {children}
-                      </TurnChain>
-                    );
-                  case 'group-steps':
-                    return <ChainSteps>{children}</ChainSteps>;
-                  case 'group-reasoning': {
-                    const running =
-                      part.status.type === 'running' || isDraftReasoning;
-                    const startedAt = part.timing?.startedAt;
-                    return (
-                      <ReasoningRoot streaming={running}>
-                        {running &&
-                        startedAt !== undefined &&
-                        part.timing?.completedAt === undefined ? (
-                          <LiveReasoningTrigger startedAt={startedAt} />
-                        ) : (
-                          <ReasoningTrigger
-                            active={running}
-                            duration={reasoningDuration(part.timing)}
-                          />
-                        )}
-                        <ReasoningContent aria-busy={running}>
-                          <ReasoningText>{children}</ReasoningText>
-                        </ReasoningContent>
-                      </ReasoningRoot>
-                    );
+            <ChatMessageRow
+              role="assistant"
+              ref={contentRef}
+              onFocus={onContentFocus}
+              data-slot="aui_assistant-message-content"
+            >
+              <MessagePrimitive.GroupedParts groupBy={groupBy}>
+                {({ part, children }) => {
+                  if (isLaunchGroup(part.type) && 'indices' in part)
+                    return <LaunchGroup group={part}>{children}</LaunchGroup>;
+                  switch (part.type) {
+                    case 'group-chain':
+                      return (
+                        <TurnChain group={part} thought={thought}>
+                          {children}
+                        </TurnChain>
+                      );
+                    case 'group-steps':
+                      return <ChainSteps>{children}</ChainSteps>;
+                    case 'group-reasoning': {
+                      const running =
+                        part.status.type === 'running' || isDraftReasoning;
+                      const startedAt = part.timing?.startedAt;
+                      return (
+                        <ReasoningRoot streaming={running}>
+                          {running &&
+                          startedAt !== undefined &&
+                          part.timing?.completedAt === undefined ? (
+                            <LiveReasoningTrigger startedAt={startedAt} />
+                          ) : (
+                            <ReasoningTrigger
+                              active={running}
+                              duration={reasoningDuration(part.timing)}
+                            />
+                          )}
+                          <ReasoningContent aria-busy={running}>
+                            <ReasoningText>{children}</ReasoningText>
+                          </ReasoningContent>
+                        </ReasoningRoot>
+                      );
+                    }
+                    case 'text':
+                      return <AnswerText />;
+                    case 'reasoning':
+                      return <Reasoning {...part} />;
+                    case 'tool-call':
+                      return part.toolUI ?? <ToolFallback {...part} />;
+                    case 'file':
+                      return <TurnFile />;
+                    case 'source':
+                      // A call's row draws its sources (KD-6): the part itself shows nothing.
+                      return <></>;
+                    case 'data':
+                      return <FeedDataPart name={part.name} data={part.data} />;
+                    case 'indicator':
+                      return (
+                        <span
+                          data-slot="aui_assistant-message-indicator"
+                          className="animate-pulse font-sans"
+                          aria-label={t('replying')}
+                        >
+                          {'●'}
+                        </span>
+                      );
+                    default:
+                      return null;
                   }
-                  case 'text':
-                    return <AnswerText />;
-                  case 'reasoning':
-                    return <Reasoning {...part} />;
-                  case 'tool-call':
-                    return part.toolUI ?? <ToolFallback {...part} />;
-                  case 'file':
-                    return <TurnFile />;
-                  case 'source':
-                    // A call's row draws its sources (KD-6): the part itself shows nothing.
-                    return <></>;
-                  case 'data':
-                    return <FeedDataPart name={part.name} data={part.data} />;
-                  case 'indicator':
-                    return (
-                      <span
-                        data-slot="aui_assistant-message-indicator"
-                        className="animate-pulse font-sans"
-                        aria-label={t('replying')}
-                      >
-                        {'●'}
-                      </span>
-                    );
-                  default:
-                    return null;
-                }
-              }}
-            </MessagePrimitive.GroupedParts>
-            <MessageError />
-          </div>
+                }}
+              </MessagePrimitive.GroupedParts>
+              <MessageError />
+            </ChatMessageRow>
 
-          {/* TH-10: the row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
+            {/* TH-10: the row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
               finished reply without text has no row at all («Reply without text»). Its first icon stands on the text's
               edge: the 28 px button centres a 16 px icon (36 and 20 px under a finger). */}
-          <AuiIf condition={hasActionRow}>
-            <div
-              data-slot="aui_assistant-message-footer"
-              // EL-08: the turn's time at the row's right edge; without room it goes under the buttons, at the left.
-              className="-ms-1.5 flex min-h-8 flex-wrap items-center justify-between gap-x-3 pt-1 touch:-ms-2 touch:min-h-10"
-            >
-              <AssistantActionBar />
-              <TurnTimeCaption />
-            </div>
-          </AuiIf>
-        </>
-      )}
+            <AuiIf condition={hasActionRow}>
+              <AnswerFooter>
+                <AssistantActionBar />
+                <MessageTime />
+              </AnswerFooter>
+            </AuiIf>
+          </>
+        )}
+      </AnswerRoot>
     </MessagePrimitive.Root>
   );
 };
@@ -386,12 +388,8 @@ const reasonsInDraft = (s: AssistantState) =>
  * message shows it at rest; earlier ones reveal it on hover or focus within the message, and a coarse pointer always
  * shows it. Hidden by opacity only — never display:none or visibility:hidden.
  */
-export const useActionBarVisibility = () => {
-  const isLast = useAuiState((s) => s.message.isLast);
-  return isLast
-    ? undefined
-    : 'opacity-0 transition-opacity duration-150 group-hover/message:opacity-100 group-focus-within/message:opacity-100 pointer-coarse:opacity-100';
-};
+export const useActionBarVisibility = () =>
+  actionVisibility(useAuiState((s) => s.message.isLast));
 
 export const MessageCopy: FC = () => {
   const aui = useAui();
@@ -416,100 +414,45 @@ export const toolFreeSeqOf = (s: AssistantState): number | null => {
 };
 
 /**
- * The selection when it lies whole in the message `root` (composer-context DC-16): its text as the browser copies it;
- * null without one there.
- */
-function selectionIn(root: Element | null): string | null {
-  const selection = document.getSelection();
-  if (root === null || selection === null || selection.isCollapsed) return null;
-  const inside = (node: Node | null) =>
-    node !== null &&
-    root.contains(node) &&
-    (node instanceof Element ? node : node.parentElement)?.closest(
-      '[data-message-id]',
-    ) === root;
-  const text = selection.toString().trim();
-  return text !== '' &&
-    inside(selection.anchorNode) &&
-    inside(selection.focusNode)
-    ? text
-    : null;
-}
-
-/**
  * "Quote" (composer-context KD-9, SQ-05) right after "Copy", on a message with text in a feed with a field: the
  * selection inside this message, else the whole text "Copy" takes, becomes the quote over the field — the keyboard's path
  * to what the selection panel does.
  */
 export const MessageQuote: FC = () => {
-  const t = useTranslations('chat.selection');
   const aui = useAui();
   const place = useContext(ComposerPlacementContext)?.quote ?? null;
   const messageId = useAuiState((s) => s.message.id);
   if (place === null) return null;
   return (
     <AuiIf condition={hasVisibleText}>
-      <TooltipIconButton
-        tooltip={t('quote')}
-        // A press keeps the selection until the button reads it.
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={(event) =>
-          place({
-            text:
-              selectionIn(event.currentTarget.closest('[data-message-id]')) ??
-              answerTextOf(aui.message.getState().parts),
-            messageId,
-          })
-        }
-      >
-        <Quote />
-      </TooltipIconButton>
+      <QuoteAction
+        getText={() => answerTextOf(aui.message.getState().parts)}
+        quote={(text) => place({ text, messageId })}
+      />
     </AuiIf>
   );
 };
 
-/** EL-08, MC-6: shown with the action row — at rest on the last answer, else on hover and focus, never while the agent works. */
-const TurnTimeCaption: FC = () => {
-  const t = useTranslations('chat.turnTime');
-  const tFormats = useTranslations('formats');
-  // The turn's time the feed build put on its message.
-  const time = useMessageTiming();
-  const running = useAuiState((s) => s.thread.isRunning);
-  const visibility = useActionBarVisibility();
-  if (time?.totalStreamTime === undefined || running) return null;
-  const total = formatDuration(tFormats, time.totalStreamTime);
-  return (
-    <span
-      data-slot="turn-time"
-      // The wrapped line starts at the text's edge, past the row's pull towards the icons.
-      className={cn(
-        'text-muted-foreground ps-1.5 text-caption tabular-nums touch:ps-2',
-        visibility,
-      )}
-    >
-      {time.firstTokenTime === undefined
-        ? t('total', { total })
-        : t('full', {
-            firstToken: formatDuration(tFormats, time.firstTokenTime),
-            total,
-          })}
-    </span>
-  );
-};
+const MessageTime: FC = () => (
+  <TurnTimeCaption
+    time={useMessageTiming()}
+    running={useAuiState((s) => s.thread.isRunning)}
+    last={useAuiState((s) => s.message.isLast)}
+  />
+);
 
 /** AC-07.2: no message of the feed has its actions while the feed's own agent works. */
 const AssistantActionBar: FC = () => {
   const { AssistantActions, MessageLink } = useContext(ThreadComponentsContext);
   const visibility = useActionBarVisibility();
   return (
-    <ActionBarPrimitive.Root
-      hideWhenRunning
-      className={cn(MESSAGE_ACTIONS_CLASS, visibility)}
-    >
-      <MessageCopy />
-      <MessageQuote />
-      {MessageLink !== undefined && <MessageLink />}
-      {AssistantActions !== undefined && <AssistantActions />}
+    <ActionBarPrimitive.Root hideWhenRunning asChild>
+      <MessageActions className={visibility}>
+        <MessageCopy />
+        <MessageQuote />
+        {MessageLink !== undefined && <MessageLink />}
+        {AssistantActions !== undefined && <AssistantActions />}
+      </MessageActions>
     </ActionBarPrimitive.Root>
   );
 };

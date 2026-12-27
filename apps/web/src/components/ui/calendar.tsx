@@ -1,7 +1,7 @@
 'use client';
 
+import { cn, Button, buttonVariants } from '@overture-os/ui';
 import * as React from 'react';
-import { cn } from '@/lib/utils';
 import {
   DayPicker,
   getDefaultClassNames,
@@ -9,7 +9,6 @@ import {
   type Locale,
 } from 'react-day-picker';
 
-import { Button, buttonVariants } from '@/components/ui/button';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 
 const NAV_BUTTON = cn(

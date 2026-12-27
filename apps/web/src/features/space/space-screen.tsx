@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle, PlusIcon } from 'lucide-react';
@@ -13,7 +14,6 @@ import {
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { Segments } from '@/components/segments';
-import { Button } from '@/components/ui/button';
 import { LoadingGroups, RecordGroup } from '@/features/library/library-screen';
 import { CardGrid } from '@/features/library/record-card';
 import { useInChat } from '@/features/library/use-in-chat';

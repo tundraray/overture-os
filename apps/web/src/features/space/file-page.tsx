@@ -1,5 +1,7 @@
 'use client';
 
+import { formatFileSize, Button } from '@overture-os/ui';
+
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -7,12 +9,10 @@ import type { FileItem } from '@overture-os/contracts';
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { ThreadNotice } from '@/components/thread-notice';
-import { Button } from '@/components/ui/button';
 import { FileView } from '@/features/chat/file-view';
 import { useFileDownload, useOpenPdf } from '@/features/chat/open-file';
 import { useResource } from '@/hooks/use-resource';
 import { useSpaceFilter } from '@/hooks/use-space-filter';
-import { formatFileSize } from '@/i18n/formats';
 import { isNotFound } from '@/lib/admin-errors';
 import { focusShellTarget } from '@/lib/focus';
 import { spacePath } from '@/lib/shell-route';

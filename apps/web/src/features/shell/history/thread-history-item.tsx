@@ -1,9 +1,28 @@
 'use client';
 
+import {
+  useSidebar,
+  cn,
+  ChatHistoryButton,
+  SidebarMenuItem,
+  ChatHistoryActions,
+  ArchiveThreadItem,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  ArchiveIcon,
   BellOffIcon,
   CheckIcon,
   Columns2Icon,
@@ -14,7 +33,6 @@ import {
   GitBranchIcon,
   MailIcon,
   MailOpenIcon,
-  MoreHorizontalIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -30,29 +48,7 @@ import type {
 } from '@overture-os/contracts';
 import { ConversationStateGlyph } from '@/components/agent-status';
 import { ShimmerLabel } from '@/components/surfaces';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from '@/components/ui/sidebar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import {
   focusShellTarget,
   isFinePointer,
@@ -61,7 +57,6 @@ import {
 import { threadPath } from '@/lib/shell-route';
 import type { ThreadListEntry } from '@/features/shell/history/group-threads';
 import { useMediaQuery } from '@/features/shell/use-media-query';
-import { cn } from '@/lib/utils';
 import { ShellLink } from '@/components/shell-link';
 import { selectedPillElement } from '@/features/shell/workspace/workspace-panel';
 import {
@@ -226,12 +221,11 @@ export function ThreadHistoryItem({
   // A thread promoted at the first send has no server id for a few hundred milliseconds: the row shows without a link.
   const target =
     entry.remoteId === undefined ? (
-      <div aria-current={isActive ? 'page' : undefined} />
+      <div />
     ) : (
       <ShellLink
         {...linkProps}
         href={threadPath(entry.remoteId)}
-        aria-current={isActive ? 'page' : undefined}
         onClick={onLinkClick}
         // Shift-click would select the text between the rows.
         onMouseDown={(event) => event.shiftKey && event.preventDefault()}
@@ -264,7 +258,7 @@ export function ThreadHistoryItem({
         open={tooltipOpen}
         onOpenChange={(open) => setTooltipOpen(open && isTruncated())}
       >
-        <SidebarMenuButton
+        <ChatHistoryButton
           isActive={isActive}
           // The Checked row (SB-06) keeps its fill under the pointer and over the open conversation's fill.
           className={cn(
@@ -272,77 +266,70 @@ export function ThreadHistoryItem({
               'bg-state-checked hover:bg-state-checked data-active:bg-state-checked data-active:hover:bg-state-checked',
           )}
           render={<TooltipTrigger delay={TOOLTIP_DELAY_MS} render={target} />}
-        >
-          {selection.selected ? (
-            <CheckIcon aria-hidden className="text-foreground" />
-          ) : (
-            <>
-              {entry.origin === 'fork' && (
-                <GitBranchIcon aria-hidden className="text-muted-foreground" />
-              )}
-              {entry.origin === 'import' && (
-                <FileUpIcon aria-hidden className="text-muted-foreground" />
-              )}
-            </>
-          )}
-          {/* Fills the row so the state mark sits at its end, just before «⋯» (IM-09); the mark ", notifications
-              off" follows the title, which is cut earlier by its width (live-feed LF-06). */}
-          <span className="flex min-w-0 flex-1 items-center gap-1.5">
-            <ShimmerLabel
-              ref={labelRef}
-              className="min-w-0 truncate"
-              active={entry.title === undefined && titlePending}
-            >
-              {label}
-            </ShimmerLabel>
-            {silent && (
+          leading={
+            selection.selected ? (
+              <CheckIcon aria-hidden className="text-foreground" />
+            ) : (
+              <>
+                {entry.origin === 'fork' && (
+                  <GitBranchIcon
+                    aria-hidden
+                    className="text-muted-foreground"
+                  />
+                )}
+                {entry.origin === 'import' && (
+                  <FileUpIcon aria-hidden className="text-muted-foreground" />
+                )}
+              </>
+            )
+          }
+          afterLabel={
+            silent && (
               <BellOffIcon
                 aria-hidden
                 className="size-3.5 shrink-0 text-muted-foreground"
               />
-            )}
-          </span>
-          {entry.origin !== null && (
-            <span className="sr-only">
-              {t(entry.origin === 'fork' ? 'forkMark' : 'importedMark')}
-            </span>
-          )}
-          {silent && <span className="sr-only">{t('silentMark')}</span>}
-          {state !== null && (
+            )
+          }
+          labelRef={labelRef}
+          status={
             <>
-              <span className="sr-only">{t(`stateMark.${state}`)}</span>
-              <ConversationStateGlyph
-                state={state}
-                label={t(`state.${state}`)}
-              />
+              {entry.origin !== null && (
+                <span className="sr-only">
+                  {t(entry.origin === 'fork' ? 'forkMark' : 'importedMark')}
+                </span>
+              )}
+              {silent && <span className="sr-only">{t('silentMark')}</span>}
+              {state !== null && (
+                <>
+                  <span className="sr-only">{t(`stateMark.${state}`)}</span>
+                  <ConversationStateGlyph
+                    state={state}
+                    label={t(`state.${state}`)}
+                  />
+                </>
+              )}
+              {selection.selected && (
+                <span className="sr-only">{t('selectedMark')}</span>
+              )}
             </>
-          )}
-          {selection.selected && (
-            <span className="sr-only">{t('selectedMark')}</span>
-          )}
-        </SidebarMenuButton>
+          }
+        >
+          <ShimmerLabel active={entry.title === undefined && titlePending}>
+            {label}
+          </ShimmerLabel>
+        </ChatHistoryButton>
         <TooltipContent side="right" align="center">
           {label}
         </TooltipContent>
       </Tooltip>
       <DropdownMenu onOpenChange={(open) => open && setPicked(null)}>
-        <DropdownMenuTrigger
+        <ChatHistoryActions
           ref={actionsRef}
-          render={
-            <SidebarMenuAction
-              {...actionsProps}
-              showOnHover
-              aria-label={t('actions', { title: label })}
-              aria-haspopup="menu"
-              className={cn(
-                isActive && 'md:opacity-100',
-                'pointer-coarse:opacity-100',
-              )}
-            />
-          }
-        >
-          <MoreHorizontalIcon aria-hidden />
-        </DropdownMenuTrigger>
+          title={label}
+          isActive={isActive}
+          {...actionsProps}
+        />
         {/* A fork opens in the main area: focus leaves «⋯» for the message field (FK-01); "Open beside" for the
             selected pill (UXRD KD-7). After "Rename" the menu moves no focus: with «⋯» gone it would hand it to the
             trigger of a menu opened earlier. */}
@@ -469,16 +456,12 @@ export function ThreadHistoryItem({
           <DropdownMenuSeparator />
           {/* The row leaves the list at once and takes the menu with it: the list moves focus (HO-05). */}
           {entry.remoteId !== undefined && (
-            <DropdownMenuItem
-              className={MENU_ROW}
+            <ArchiveThreadItem
               onClick={() => {
                 flushSync(() => setPicked('archive'));
                 onArchive();
               }}
-            >
-              <ArchiveIcon aria-hidden />
-              {t('archive')}
-            </DropdownMenuItem>
+            />
           )}
           {/* The dialog opens from the click, like the field above: no wait for the menu's exit animation. */}
           <DropdownMenuItem

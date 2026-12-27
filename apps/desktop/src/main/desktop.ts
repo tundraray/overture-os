@@ -1,0 +1,268 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { app, clipboard, dialog, session, type WebContents } from 'electron';
+import {
+  createChatApi,
+  fileContentUrl,
+  fileUpload,
+  messagePath,
+  requestBody,
+  type ApiMethod,
+  type ApiRequestInput,
+  type EmptyRequest,
+  type JsonRequest,
+} from '@overture-os/client';
+import type { Logger } from '@overture-os/common';
+import { CurrentUserSchema, type CurrentUser } from '@overture-os/contracts';
+import type { DesktopActions, DesktopSession } from '../shared/desktop';
+import { browserLogin } from './browser-login';
+import { watchThread } from './chat-stream';
+
+declare const __SERVER_ORIGIN__: string;
+
+/** Only messages chosen here may cross the bridge. */
+export class DesktopError extends Error {}
+
+export function createDesktop(
+  window: WebContents,
+  logger: Logger,
+): DesktopActions {
+  const api = session.fromPartition('persist:desktop-api', { cache: false });
+  api.webRequest.onBeforeSendHeaders(
+    ({ method, requestHeaders, url }, next) => {
+      if (new URL(url).origin !== __SERVER_ORIGIN__)
+        return next({ cancel: true });
+      if (method !== 'GET') requestHeaders.Origin = __SERVER_ORIGIN__;
+      next({ requestHeaders });
+    },
+  );
+
+  let profile: CurrentUser | null = null;
+  let lifetime = new AbortController();
+  let login: AbortController | undefined;
+  let stream: AbortController | undefined;
+  let reconnect: NodeJS.Timeout | undefined;
+
+  function notify(state: DesktopSession) {
+    window.send('session', state);
+  }
+
+  function unwatch() {
+    stream?.abort();
+    stream = undefined;
+  }
+
+  function closeProfile() {
+    clearTimeout(reconnect);
+    reconnect = undefined;
+    login?.abort();
+    unwatch();
+    lifetime.abort();
+    lifetime = new AbortController();
+    profile = null;
+  }
+
+  window.once('destroyed', closeProfile);
+
+  function signedOut() {
+    closeProfile();
+    notify({ status: 'signed-out' });
+  }
+
+  function disconnected() {
+    if (reconnect) return;
+    unwatch();
+    lifetime.abort();
+    lifetime = new AbortController();
+    notify({ status: 'reconnecting' });
+    logger.info('desktop disconnected', { userId: profile?.id });
+    reconnect = setTimeout(() => {
+      reconnect = undefined;
+      void currentUser().catch(() => {
+        if (!window.isDestroyed()) disconnected();
+      });
+    }, 2000);
+  }
+
+  async function request(
+    path: string,
+    method: ApiMethod,
+    signal: AbortSignal,
+    body?: unknown,
+  ): Promise<Response> {
+    const response = await api
+      .fetch(__SERVER_ORIGIN__ + path, {
+        method,
+        signal,
+        redirect: 'error',
+        credentials: 'include',
+        ...requestBody(body),
+      })
+      .catch(() => {
+        signal.throwIfAborted();
+        disconnected();
+        throw new DesktopError('The server is unavailable.');
+      });
+    signal.throwIfAborted();
+    if (response.status === 401) {
+      signedOut();
+      if (path === '/api/auth/me') return response;
+    }
+    // A failed operation can be retried in its own view while the session and event stream stay available.
+    if (
+      response.status >= 500 &&
+      (path === '/api/auth/me' || path.startsWith('/api/events?'))
+    )
+      disconnected();
+    if (!response.ok) {
+      logger.info('desktop request refused', {
+        method,
+        status: response.status,
+        userId: profile?.id,
+      });
+      throw new DesktopError(
+        response.status === 401
+          ? 'Please sign in again.'
+          : 'The server could not complete this request.',
+      );
+    }
+    return response;
+  }
+
+  async function currentUser() {
+    const { signal } = lifetime;
+    const response = await request('/api/auth/me', 'GET', signal);
+    if (response.status === 401) return null;
+    const user = CurrentUserSchema.parse(await response.json());
+    signal.throwIfAborted();
+    if (profile?.id !== user.id) {
+      if (profile) closeProfile();
+      const active = lifetime.signal;
+      await mkdir(join(app.getPath('userData'), 'profiles', user.id), {
+        recursive: true,
+      });
+      active.throwIfAborted();
+    }
+    profile = user;
+    logger.info('desktop profile opened', { userId: user.id });
+    notify({ status: 'signed-in', user });
+    return user;
+  }
+
+  async function signIn() {
+    if (profile || login) throw new DesktopError('Sign-in is already active.');
+    login = new AbortController();
+    const { signal } = login;
+    try {
+      const body = await browserLogin(__SERVER_ORIGIN__, signal, logger);
+      signal.throwIfAborted();
+      await request('/api/auth/desktop/exchange', 'POST', signal, body);
+      return await currentUser();
+    } catch (error) {
+      if (signal.aborted && !(error instanceof DesktopError)) return null;
+      throw error;
+    } finally {
+      login = undefined;
+    }
+  }
+
+  function activeSession() {
+    if (!profile || reconnect)
+      throw new DesktopError('The chat is unavailable.');
+    return lifetime.signal;
+  }
+
+  function apiRequest<T>(input: JsonRequest<T>): Promise<T>;
+  function apiRequest(input: EmptyRequest): Promise<void>;
+  async function apiRequest<T>({
+    path,
+    method = 'GET',
+    body,
+    schema,
+  }: ApiRequestInput<T>): Promise<T | void> {
+    const signal = activeSession();
+    const response = await request(path, method, signal, body);
+    if (!schema) return;
+    const data: unknown = await response.json();
+    signal.throwIfAborted();
+    return schema.parse(data);
+  }
+
+  async function copyText(text: string) {
+    activeSession();
+    await clipboard.writeText(text);
+  }
+
+  async function readAttachment(id: string) {
+    const signal = activeSession();
+    const response = await request(fileContentUrl(id), 'GET', signal);
+    const bytes = await response.arrayBuffer();
+    signal.throwIfAborted();
+    return { bytes, headers: response.headers, signal };
+  }
+
+  return {
+    ...createChatApi(apiRequest),
+    copyText,
+    copyMessageLink(threadId, seq) {
+      return copyText(
+        new URL(messagePath(threadId, seq), __SERVER_ORIGIN__).href,
+      );
+    },
+    uploadFile({ name, type, bytes }) {
+      return apiRequest(fileUpload(new File([bytes], name, { type })));
+    },
+    async readFile(id) {
+      return (await readAttachment(id)).bytes;
+    },
+    async saveFile(id) {
+      const { bytes, headers, signal } = await readAttachment(id);
+      const encoded = headers
+        .get('content-disposition')
+        ?.split("filename*=UTF-8''")[1];
+      const defaultPath =
+        encoded && decodeURIComponent(encoded).replace(/[<>:"/\\|?*]/g, '_');
+      const { canceled, filePath } = await dialog.showSaveDialog({
+        defaultPath,
+      });
+      signal.throwIfAborted();
+      if (!canceled) await writeFile(filePath, new Uint8Array(bytes));
+    },
+    currentUser,
+    signIn,
+    async cancelSignIn() {
+      login?.abort();
+    },
+    async signOut() {
+      await request('/api/auth/sign-out', 'POST', activeSession());
+      logger.info('desktop signed out', { userId: profile?.id });
+      signedOut();
+    },
+    async watch(threadId) {
+      unwatch();
+      stream = new AbortController();
+      const session = activeSession();
+      const signal = AbortSignal.any([session, stream.signal]);
+      const query = new URLSearchParams({ watch: `thread:${threadId}` });
+      let response: Response;
+      try {
+        response = await request(`/api/events?${query}`, 'GET', signal);
+      } catch (error) {
+        if (signal.aborted && !session.aborted) return;
+        throw error;
+      }
+      if (!response.body)
+        throw new DesktopError('The chat stream is unavailable.');
+      await watchThread(
+        response.body,
+        signal,
+        (event) => window.send('event', threadId, event),
+        disconnected,
+      );
+      session.throwIfAborted();
+    },
+    async unwatch() {
+      unwatch();
+    },
+  };
+}

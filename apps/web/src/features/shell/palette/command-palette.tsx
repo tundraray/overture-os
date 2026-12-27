@@ -1,6 +1,15 @@
 'use client';
 
 import {
+  useSidebar,
+  DIALOG_OVERLAY,
+  DialogPopup,
+  cn,
+  useMatchText,
+  useNow,
+  foldForMatch,
+} from '@overture-os/ui';
+import {
   useEffect,
   useRef,
   useState,
@@ -43,27 +52,23 @@ import {
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { useAdminTitles } from '@/components/admin-header';
-import { useSidebar } from '@/components/ui/sidebar';
-import { DIALOG_OVERLAY, DialogPopup } from '@/components/ui/dialog';
 import {
   FeedProvider,
   useFeedSelector,
 } from '@/features/chat/feed/feed-context';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { useThreadDocuments } from '@/features/chat/cards/notepad-document';
-import { isSearchActive } from '@/features/search/search-store';
-import { useMatchText } from '@/features/search/search-result';
-import { useNow } from '@/lib/shell/use-now';
+import { isSearchActive } from '@overture-os/client';
+
 import { menuViews } from '@/features/shell/workspace/panel-tabs';
 import type { PanelTab } from '@/lib/shell/panel-store';
 import { selectRun } from '@/features/shell/workspace/schema-panel';
 import type { ChatTasks } from '@/lib/shell/chat-tasks';
 import { matchShortcut } from '@/lib/keyboard-shortcuts';
-import { foldForMatch } from '@/lib/fold-for-match';
+
 import { plainLine } from '@/lib/plain-line';
 import { parseShellRoute } from '@/lib/shell-route';
 import { KeyPlate } from '@/components/key-plate';
-import { cn } from '@/lib/utils';
 import { useMainViewState } from '@/lib/shell/main-view-state';
 import { useShellDialog } from '@/features/shell/shell-actions-provider';
 import { useShellActions } from '@/lib/shell/shell-actions';

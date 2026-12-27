@@ -4,7 +4,7 @@ import {
   ThreadPrimitive,
   useAuiState,
 } from '@assistant-ui/react';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@overture-os/ui';
 import { FeedProvider } from '@/features/chat/feed/feed-context';
 import {
   createFeedStore,

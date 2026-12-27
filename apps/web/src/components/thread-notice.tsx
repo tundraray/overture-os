@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, buttonVariants } from '@overture-os/ui';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
@@ -9,7 +10,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { Button, buttonVariants } from '@/components/ui/button';
 import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 import {
   adminPath,

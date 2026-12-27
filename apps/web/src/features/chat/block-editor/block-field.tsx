@@ -1,6 +1,13 @@
 'use client';
 
 import {
+  Button,
+  TooltipIconButton,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
+import {
   useLayoutEffect,
   useRef,
   useState,
@@ -11,13 +18,7 @@ import { GripVertical, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import { BlockFieldRoom } from '@/features/chat/block-editor/block-field-room';
 import { BlockMenu } from '@/features/chat/block-editor/block-menu';

@@ -11,12 +11,13 @@ import {
   type GrantEffect,
 } from '@overture-os/contracts';
 import { failedText } from '@/i18n/server-text';
-import { formatModel } from '@/lib/agent-format';
+
+import { formatModel } from '@overture-os/client';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { fieldErrorText } from './form-rules';
 import type { ErrorsTranslator } from '@/i18n/catalog';
 import { hasMessage } from '@/i18n/has-message';
-import errorMessages from '@/i18n/translations/en/errors.json';
+import { enErrors as errorMessages } from '@overture-os/ui';
 
 /** A field of a panel form that a refusal can name. */
 export type AdminFieldTarget =

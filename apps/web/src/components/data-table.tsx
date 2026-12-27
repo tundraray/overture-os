@@ -1,6 +1,16 @@
 'use client';
 
 import {
+  Button,
+  cn,
+  StateBadge,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Skeleton,
+} from '@overture-os/ui';
+import {
   useEffect,
   useId,
   useLayoutEffect,
@@ -18,15 +28,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { prefersReducedMotion } from '@/lib/motion';
 import {
   Table,
@@ -39,7 +41,6 @@ import {
 } from '@/components/ui/table';
 import type { ResourceStatus } from '@/hooks/use-resource';
 import { focusShellTarget } from '@/lib/focus';
-import { cn } from '@/lib/utils';
 
 /** Matches `--duration-fast`, the collapse of a row that left. */
 const LEAVE_MS = 150;

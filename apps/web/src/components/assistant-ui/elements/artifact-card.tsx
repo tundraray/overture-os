@@ -6,10 +6,10 @@
 // does not; the count is a ready phrase (characters, not words); the line can start with a state icon; the lift and
 // scale on hover and press are our hover and press fills; the text being written can stand under the line.
 
+import { cn } from '@overture-os/ui';
 import { useId, type ReactNode } from 'react';
 import { ArrowUpRightIcon, FileTextIcon } from 'lucide-react';
 import { ShimmerLabel } from '@/components/surfaces';
-import { cn } from '@/lib/utils';
 
 /** The line under the title: the artifact's meta line, or "Writing…" with the count while it is written. */
 export type ArtifactCardLine =

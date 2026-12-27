@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, TooltipIconButton, TextPopover } from '@overture-os/ui';
 import {
   useEffect,
   useMemo,
@@ -20,8 +21,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { TextPopover } from '@/components/ui/popover';
+
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import { useCommentAction } from '@/features/chat/block-editor/comment-action';
 import type {
@@ -29,7 +29,6 @@ import type {
   SelectedText,
 } from '@/features/chat/block-editor/text-menus';
 import { textPlace } from '@/features/chat/block-editor/text-place';
-import { cn } from '@/lib/utils';
 
 const FORMATS: ReadonlyArray<{ format: Format; Icon: LucideIcon }> = [
   { format: 'strong', Icon: Bold },

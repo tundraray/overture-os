@@ -11,7 +11,7 @@ import {
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Thread } from '@/features/chat/thread/thread.aui';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@overture-os/ui';
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { welcomeSuggestions } from '@/features/shell/welcome-suggestions';

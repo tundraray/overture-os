@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, TooltipIconButton } from '@overture-os/ui';
 import {
   createContext,
   useContext,
@@ -15,8 +16,7 @@ import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { toToolChoice, type ForkRequest } from '@overture-os/contracts';
 import { LoaderCircle, PencilIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Button } from '@/components/ui/button';
+
 import { Textarea } from '@/components/ui/textarea';
 import { useMessageTools } from '@/features/chat/thread/message-tools';
 import { messageTextOf } from '@/features/chat/thread/to-main-chat';
@@ -24,10 +24,10 @@ import { useOpenBranch } from '@/features/chat/thread/use-open-branch';
 import { useMessageFiles } from '@/features/chat/conversation-file';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { FeedState } from '@/features/chat/feed/feed-store';
+import { isComposerMessage } from '@overture-os/client';
 import {
   canFork,
   feedSeqOf,
-  isComposerMessage,
   selectThreadId,
 } from '@/features/chat/feed/to-feed';
 import {

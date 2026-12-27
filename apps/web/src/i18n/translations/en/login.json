@@ -1,6 +1,15 @@
 {
   "title": "Sign in",
   "heading": "Sign in to Overture OS",
+  "desktop": {
+    "heading": "Sign in to Overture Desktop",
+    "loading": "Checking your account…",
+    "changed": "Your browser account changed. Confirm the account shown below.",
+    "confirm": "Continue with this account",
+    "pending": "Returning to Desktop…",
+    "hint": "If you didn’t start this sign-in from Desktop, close this tab.",
+    "failed": "Couldn’t confirm your account. Start sign-in again from Desktop."
+  },
   "loginLabel": "Login",
   "passwordLabel": "Password",
   "loginRequired": "Enter your login",

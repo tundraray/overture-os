@@ -27,11 +27,11 @@
  */
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useId, useState, type ReactNode } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { KeyPlate } from '@/components/key-plate';
-import { cn } from '@/lib/utils';
 
 type OptionListOption = {
   readonly label: string;

@@ -1,6 +1,21 @@
 'use client';
 
 import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  cn,
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '@overture-os/ui';
+import {
   useId,
   useMemo,
   useRef,
@@ -9,12 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '@/components/ui/combobox';
+
 import { useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,22 +37,12 @@ import {
 } from '@overture-os/contracts';
 import { CAPTION, FormError } from '@/components/admin-form';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
 } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { builtinName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
@@ -50,7 +50,6 @@ import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
 import { recordPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import { validateRecordText } from '../agent-fields';
 import { RECORD_KIND_ICON } from '../record-label';
 import { shownInLibrary } from '../record-rules';

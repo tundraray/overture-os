@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useAuiState } from '@assistant-ui/react';
 import {
   LoaderCircleIcon,
@@ -21,7 +22,6 @@ import {
   TrainingErrorCode,
 } from '@overture-os/contracts';
 
-import { Button } from '@/components/ui/button';
 import { replyFailureText } from '@/features/account/access-texts';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useShellServices } from '@/lib/shell/shell-services';

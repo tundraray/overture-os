@@ -3,7 +3,7 @@
 import { ListTodo } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { PlanCompact } from '@/components/assistant-ui/elements/plan';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@overture-os/ui';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { PlanCardData } from '@/features/chat/feed/to-feed';

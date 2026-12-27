@@ -1,36 +1,21 @@
+import { uiMessages } from '@overture-os/ui';
 import enAccount from './translations/en/account.json';
-import enAdmin from './translations/en/admin.json';
-import enAgents from './translations/en/agents.json';
 import enApps from './translations/en/apps.json';
-import enAnnounce from './translations/en/announce.json';
-import enChat from './translations/en/chat.json';
-import enCommon from './translations/en/common.json';
-import enErrors from './translations/en/errors.json';
-import enFormats from './translations/en/formats.json';
 import enLibrary from './translations/en/library.json';
 import enLogin from './translations/en/login.json';
 import enNotificationCentre from './translations/en/notification-centre.json';
 import enPages from './translations/en/pages.json';
 import enSchedules from './translations/en/schedules.json';
-import enShell from './translations/en/shell.json';
 import enSpace from './translations/en/space.json';
 import enTools from './translations/en/tools.json';
 import enTracker from './translations/en/tracker.json';
 import ruAccount from './translations/ru/account.json';
-import ruAdmin from './translations/ru/admin.json';
-import ruAgents from './translations/ru/agents.json';
 import ruApps from './translations/ru/apps.json';
-import ruAnnounce from './translations/ru/announce.json';
-import ruChat from './translations/ru/chat.json';
-import ruCommon from './translations/ru/common.json';
-import ruErrors from './translations/ru/errors.json';
-import ruFormats from './translations/ru/formats.json';
 import ruLibrary from './translations/ru/library.json';
 import ruLogin from './translations/ru/login.json';
 import ruNotificationCentre from './translations/ru/notification-centre.json';
 import ruPages from './translations/ru/pages.json';
 import ruSchedules from './translations/ru/schedules.json';
-import ruShell from './translations/ru/shell.json';
 import ruSpace from './translations/ru/space.json';
 import ruTools from './translations/ru/tools.json';
 import ruTracker from './translations/ru/tracker.json';
@@ -44,21 +29,14 @@ import type { Locale } from './pick-locale';
  * `ru/<area>.json`. A new area is registered here.
  */
 const en = {
+  ...uiMessages.en,
   account: enAccount,
-  admin: enAdmin,
-  agents: enAgents,
   apps: enApps,
-  announce: enAnnounce,
-  chat: enChat,
-  common: enCommon,
-  errors: enErrors,
-  formats: enFormats,
   library: enLibrary,
   login: enLogin,
   notificationCentre: enNotificationCentre,
   pages: enPages,
   schedules: enSchedules,
-  shell: enShell,
   space: enSpace,
   tools: enTools,
   tracker: enTracker,
@@ -89,21 +67,14 @@ export type ServersTranslator = ReturnType<
 >;
 
 const ru: Messages = {
+  ...uiMessages.ru,
   account: ruAccount,
-  admin: ruAdmin,
-  agents: ruAgents,
   apps: ruApps,
-  announce: ruAnnounce,
-  chat: ruChat,
-  common: ruCommon,
-  errors: ruErrors,
-  formats: ruFormats,
   library: ruLibrary,
   login: ruLogin,
   notificationCentre: ruNotificationCentre,
   pages: ruPages,
   schedules: ruSchedules,
-  shell: ruShell,
   space: ruSpace,
   tools: ruTools,
   tracker: ruTracker,

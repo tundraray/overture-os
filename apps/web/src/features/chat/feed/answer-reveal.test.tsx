@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { Thread } from '@/features/chat/thread/thread.aui';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@overture-os/ui';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { conversationView, historyEntry } from '@/test/fixtures';

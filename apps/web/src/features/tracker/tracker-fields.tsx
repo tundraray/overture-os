@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  Button,
+  buttonVariants,
+  Input,
+  cn,
+  Popover,
+  PopoverContent,
+} from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import {
@@ -18,11 +26,8 @@ import {
   type TrackerTaskPriority,
 } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent } from '@/components/ui/popover';
+
 import { formatDay, localDate } from '@/i18n/formats';
-import { cn } from '@/lib/utils';
 import { TrackerHint, TrackerValueMenu } from './tracker-status';
 
 /** The priorities from "None" to "Urgent": the order of the menu (tracker-fields.md, Content Rules). */

@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import { useEffect, useState } from 'react';
 import { useResource } from '@/hooks/use-resource';
 import type {
@@ -27,26 +28,22 @@ import {
 } from '@/features/account/access-texts';
 import {
   failureReasonText,
-  formatModel,
   isProviderFailureReason,
   providerFailureHint,
   providerFailureText,
-  type ModelNames,
   type ProviderFailureReason,
 } from '@/lib/agent-format';
+import { formatModel, STOP_EVENTS, type ModelNames } from '@overture-os/client';
 import { formatListTime } from '@/i18n/formats';
 import { useAuiState } from '@assistant-ui/react';
-import { Button } from '@/components/ui/button';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
-  STOP_EVENTS,
   type EventPartData,
   type AnswerRefusedPartData,
 } from '@/features/chat/feed/to-feed';
 import { useTakesMessages } from '@/features/chat/thread/thread-context';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 
 /** Events that mark a moment rather than a status. */
 type MarkEvent = 'continued' | 'compacted' | 'compaction_failed';

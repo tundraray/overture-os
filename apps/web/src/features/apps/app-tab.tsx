@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  isMobileViewport,
+  buttonVariants,
+  cn,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import { useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowUpRightIcon } from 'lucide-react';
@@ -8,13 +16,7 @@ import { useStore } from 'zustand';
 import { orOnFailure, ScreenLoadError } from '@/components/lazy-screen';
 import { ShellLink } from '@/components/shell-link';
 import { TabLoading, TabState } from '@/components/tab-state';
-import { buttonVariants } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { isMobileViewport } from '@/hooks/use-mobile';
+
 import { focusShellTarget } from '@/lib/focus';
 import { appPath } from '@/lib/shell-route';
 import { NEW_THREAD_TARGET } from '@/lib/shell/composer-seed';
@@ -22,7 +24,6 @@ import {
   useShellServices,
   type ShellServices,
 } from '@/lib/shell/shell-services';
-import { cn } from '@/lib/utils';
 import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, Button } from '@overture-os/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Share } from 'lucide-react';
@@ -9,10 +10,8 @@ import {
   type NotificationLevel,
   type PushOutcome,
 } from '@overture-os/contracts';
-import { cn } from '@/lib/utils';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { describeApiError } from '@/lib/api/api-request';

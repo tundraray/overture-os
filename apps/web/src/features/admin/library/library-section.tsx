@@ -1,5 +1,17 @@
 'use client';
 
+import {
+  Button,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  StateBadge,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { ChevronDownIcon, Package, PlusIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -16,15 +28,7 @@ import { audienceText } from '@/features/library/share-dialog';
 import { PageHeader } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { systemLibraryApi } from '@/features/library/library-api';
 import { isNotFound } from '@/lib/admin-errors';

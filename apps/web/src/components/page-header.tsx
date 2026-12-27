@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import {
   Fragment,
   createContext,
@@ -11,7 +12,6 @@ import {
 import { createPortal } from 'react-dom';
 import { ChevronRightIcon } from 'lucide-react';
 import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
-import { cn } from '@/lib/utils';
 import { ShellLink } from './shell-link';
 
 const PAGE_HEADER_SLOT_ID = 'page-header-slot';

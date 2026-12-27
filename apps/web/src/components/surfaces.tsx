@@ -1,7 +1,7 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import type { ComponentProps } from 'react';
-import { cn } from '@/lib/utils';
 
 export function ShimmerLabel({
   active = true,

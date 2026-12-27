@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import type {
   CodeHeaderProps,
   MarkdownTextPrimitiveProps,
@@ -30,14 +31,12 @@ import {
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 import { ReportFence } from '@/features/chat/presentation/report-fence';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { Button } from '@/components/ui/button';
 import { logger } from '@/lib/logger';
 import {
   AddressConfirmDialog,
   offeredAddressOf,
   type OfferedAddress,
 } from '@/features/chat/content/address-confirm';
-import { cn } from '@/lib/utils';
 import { subscribeThemeChange } from '@/lib/theme';
 
 import { FenceCaption } from '@/features/chat/content/fence-caption';

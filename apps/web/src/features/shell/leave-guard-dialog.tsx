@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
@@ -12,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import type { LeaveGuardState } from '@/lib/shell/leave-guard';
 import { useShellServices } from '@/lib/shell/shell-services';
 

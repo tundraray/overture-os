@@ -6,7 +6,7 @@
 
 | Source | Link | Covers |
 |---|---|---|
-| Выведено из кода | `packages/*`, `apps/api`, `apps/web`, прочитаны 2026-11-23 | слои, раскладка пакетов, репозиторий и сервис, модули NestJS, объект агента на один шаг |
+| Выведено из кода | `packages/*`, `apps/api`, `apps/web`, `apps/desktop` | слои, раскладка пакетов, репозиторий и сервис, модули NestJS, объект агента на один шаг |
 | Решения владельца | [agent-platform/prd.md](../features/agent-platform/prd.md), Constraints; [CLAUDE.md](../../CLAUDE.md), Code rules и Logging | слои `runtime ← agents ← приложения`, общий пакет `common`, логирование |
 | ADR | [ADR-0001](../adr/ADR-0001-durable-runtime-owner.md), [ADR-0003](../adr/ADR-0003-drizzle-data-layer.md), [ADR-0004](../adr/ADR-0004-agent-framework-packages.md), [ADR-0022](../adr/ADR-0022-one-database-and-nestjs-modules.md), [ADR-0023](../adr/ADR-0023-live-task-objects-one-stepping-process.md) | runtime — владелец состояния задач; Drizzle и миграции; правила приватных пакетов; одна база и модули NestJS; один процесс шагов, объект агента живёт один шаг |
 | Design Docs | раздел Used In каждого паттерна | паттерны каталога |
@@ -32,7 +32,10 @@ config:
     curve: step
 ---
 flowchart TB
-    web["apps/web<br/>экраны"]
+    web["apps/web<br/>маршруты Next.js"]
+    desktop["apps/desktop<br/>окно Electron"]
+    ui["ui<br/>компоненты и стили"]
+    client["client<br/>операции чата и лента"]
     api["apps/api<br/>HTTP API, точка сборки"]
     agents["agents<br/>агенты и инструменты"]
     runner["code-runner<br/>исполнитель кода"]
@@ -47,17 +50,23 @@ flowchart TB
     db --> contracts
     db --> common
     runner --> common
-    web --> contracts
-    web --> common
+    web & desktop --> ui
+    web & desktop --> client
+    web & desktop --> contracts
+    web & desktop --> common
+    ui --> client
+    ui --> contracts
+    client --> contracts
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
-    class web,api,agents,runner,runtime,db,contracts,common unchanged
+    class web,desktop,ui,client,api,agents,runner,runtime,db,contracts,common unchanged
 ```
 
-Стрелка значит «зависит от». Пакет может зависеть от любого пакета ниже себя по стрелкам; `apps/web` — только от `contracts` и `common`.
+Стрелка значит «зависит от». Пакет может зависеть от любого пакета ниже себя по стрелкам. Из пакетов монорепозитория Web и [Desktop](../features/hybrid-workspace/design-desktop.md) импортируют только `ui`, `client`, `contracts` и `common`. Общие компоненты и операции чата независимы от Next.js и Electron. В Web беседу выбирает маршрут, в Desktop — вкладка. Сеть и сессия Desktop остаются в главном процессе. Окно вызывает только именованные операции через `preload`.
 
 | Слой | Что держит | Где | NestJS |
 |---|---|---|---|
-| Приложения | HTTP API, вход, права, библиотека записей, аудит, чат; экраны | `apps/api`, `apps/web` | `apps/api` — да; `apps/web` — Next |
+| Приложения | HTTP API, вход, права, библиотека записей, аудит, чат и клиентские оболочки | `apps/api`, `apps/web`, `apps/desktop` | только `apps/api` |
+| Общий код клиентов | представления React и стили, запросы и обработка событий чата | `packages/ui`, `packages/client` | нет |
 | Агенты | агенты и глубокие агенты, инструменты, MCP, провайдеры моделей, память | `packages/agents` | да |
 | Исполнитель кода | процесс QuickJS на один скрипт | `packages/code-runner` | нет |
 | Runtime | durable-задачи шагами, сообщения, ждущие дети, вопросы человеку, крючки конца задачи, сигнал изменения дерева, журнал токенов | `packages/runtime` | да |
@@ -70,9 +79,9 @@ flowchart TB
 Здесь — правила архитектуры: слои, границы пакетов, направление зависимостей. Правила качества кода (одна концепция — один механизм, нет прокладок, которые только пересылают вызов, один источник для общего значения, одно событие — одна запись лога) записаны один раз в корневом [CLAUDE.md](../../CLAUDE.md), разделы Code rules и Logging, и в CLAUDE.md пакетов; здесь они не повторяются.
 
 1. **Зависимость идёт только вниз** и объявлена в `package.json`. Цикл отвергает turbo, необъявленный импорт отмечает knip.
-2. **У пакета один вход `.`**, а подпути закрыты; вход `./testing` допустим только для тестовых двойников. Пакеты потребляются исходным TypeScript ([ADR-0004](../adr/ADR-0004-agent-framework-packages.md), Implementation Guidance).
+2. **У кода пакета один вход `.`**. Вход `./testing` допустим только для тестовых двойников. Компоненты, Markdown, форматы и `uiMessages` обе оболочки импортируют из `@overture-os/ui`; общие стили сборщики подключают через `@overture-os/ui/styles.css`. Пакеты потребляются исходным TypeScript ([ADR-0004](../adr/ADR-0004-agent-framework-packages.md), Implementation Guidance).
 3. **Правило области живёт в одном месте** — в сервисе или чистой функции ([pure-decision.md](./patterns/pure-decision.md)). Другой код зовёт этот сервис и не повторяет его запрос с тем же условием: видимость записи, переход задачи, право сотрудника. Вызывающий берёт готовый список у сервиса и своей логики видимости не держит.
-4. **Сторонние зависимости пакетов объявляет и `apps/api`**: сборщик кладёт код пакетов workspace в бандл приложения, а их сторонние зависимости берёт при запуске из зависимостей `apps/api` ([ADR-0004](../adr/ADR-0004-agent-framework-packages.md), Implementation Guidance).
+4. **Сторонние зависимости серверных пакетов объявляет и `apps/api`**. Сборщик кладёт код этих пакетов в бандл приложения, а их сторонние зависимости берёт при запуске из зависимостей `apps/api` ([ADR-0004](../adr/ADR-0004-agent-framework-packages.md), Implementation Guidance).
 5. **Шаги задач исполняет один процесс** и между шагами ничего о задаче не держит; объект агента живёт один шаг ([ADR-0023](../adr/ADR-0023-live-task-objects-one-stepping-process.md), [step-handler.md](./patterns/step-handler.md)).
 
 ## Module Boundaries
@@ -83,9 +92,11 @@ flowchart TB
 | `runtime` | `RuntimeModule`: сервисы задач и сообщений, реестры крючков конца задачи и фоновых проходов, журнала токенов и контракт обработчика шага | `agents`, `apps/api` |
 | `agents` | `AgentsModule`: операции агентов (`StartOperations`, `ControlOperations`, `ViewOperations`) и бесед (`ConversationOperations`), реестр инструментов, сервисы MCP, провайдеров моделей, эмбеддингов и больших результатов, хранилище и функции открытых приложений; интерфейсы и токены портов, которые реализует `apps/api` | `apps/api` |
 | `code-runner` | `createCodeRunner` и операция `CodeRunner.run` | только `agents` |
-| `common` | логгер, токен `LOGGER`, маска и память секретов | все |
-| `contracts` | zod-схемы и наборы значений | все, включая `apps/web` |
-| `apps/api` | маршруты `/api/...` | `apps/web` через клиент API |
+| `common` | логгер, токен `LOGGER`, маска и память секретов | приложения и серверные пакеты |
+| `contracts` | zod-схемы и наборы значений | приложения, `client` и серверные пакеты |
+| `client` | операции чата поверх транспорта приложения, первая отправка, обновление ленты, состояние поиска и общие правила сообщений и выбора модели | Web, Desktop и `ui` |
+| `ui` | компоненты с данными и обработчиками через свойства, Markdown, переводы, форматы и общие стили | Web и Desktop |
+| `apps/api` | маршруты `/api/...` | браузер и главный процесс Desktop через пересылку Web |
 
 Как устроен каждый модуль внутри и какие правила действуют на его границе — в файле пакета.
 

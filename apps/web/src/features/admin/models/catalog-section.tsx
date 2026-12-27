@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn, StateBadge } from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import { useId, useState } from 'react';
 import { BoxIcon, PlusIcon } from 'lucide-react';
@@ -13,15 +14,13 @@ import {
   PRICE_FIELDS,
   type PriceRates,
 } from '@overture-os/contracts';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
+
 import type { Resource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { modelUnavailableReason } from '@/components/model-options';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { Formatter } from '@/i18n/formats';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import { CAPTION } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SavingSwitch } from '@/components/saving-switch';

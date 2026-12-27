@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn, Skeleton } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -18,15 +19,13 @@ import {
   FormError,
   FormWarning,
 } from '@/components/admin-form';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { Textarea } from '@/components/ui/textarea';
 import { useResource } from '@/hooks/use-resource';
 import { useSavedShown } from '@/hooks/use-saved-shown';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 
 /**
  * Characters over `limit`, 0 within it. The length is the string's `length`, as the `contracts` schema's `max`

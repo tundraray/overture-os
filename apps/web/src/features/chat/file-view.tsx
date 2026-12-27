@@ -1,5 +1,8 @@
 'use client';
 
+import { fileContentUrl } from '@overture-os/client';
+import { formatFileSize, EnlargedImage, Button } from '@overture-os/ui';
+
 import {
   useEffect,
   useRef,
@@ -11,15 +14,9 @@ import { InfoIcon, Maximize2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { FileSummary } from '@overture-os/contracts';
 import { DocumentMarkdown } from '@/features/chat/content/document-markdown';
-import { EnlargedImage } from '@/features/chat/enlarged-image';
 import { useFileDownload } from '@/features/chat/open-file';
-import {
-  fileContentUrl,
-  TEXT_PREVIEW_BYTES,
-} from '@/features/chat/threads-api-client';
+import { TEXT_PREVIEW_BYTES } from '@/features/chat/threads-api-client';
 import { TabLoading } from '@/components/tab-state';
-import { Button } from '@/components/ui/button';
-import { formatFileSize } from '@/i18n/formats';
 import { logger } from '@/lib/logger';
 
 type ImageSize = { width: number; height: number };

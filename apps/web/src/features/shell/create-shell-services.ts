@@ -1,3 +1,4 @@
+import { createThreadFeed } from '@overture-os/client';
 import { createElement } from 'react';
 import { AuiConfig, Tools } from '@assistant-ui/react';
 import { McpAppSlot } from '@/features/chat/mcp-app/mcp-app-frame';
@@ -55,10 +56,8 @@ import {
   type NotificationsStore,
 } from '@/lib/shell/notifications-store';
 import { pushApi } from '@/features/shell/notifications/push-api';
-import {
-  createSearchStore,
-  type SearchStore,
-} from '@/features/search/search-store';
+import { createSearchStore } from '@/features/search/search-store';
+import type { SearchStore } from '@overture-os/client';
 import { SHELL_SLOTS } from './shell-slots';
 import { createFeedTargetStore } from '@/features/chat/feed/feed-target-store';
 import {
@@ -201,30 +200,29 @@ function createThreadFeeds({
         onActivity: () =>
           noteThreadMessageAccepted({ status, notifications }, itemId),
       });
+      const receive = createThreadFeed(remoteId, {
+        hasHistory() {
+          const { loaded, view } = store.getState();
+          return !loaded || view !== null;
+        },
+        load: store.load,
+        deleted: () => status.getState().setHistory(remoteId, 'deleted'),
+        applyDelta: store.applyDelta,
+      });
       const unsubscribers = [
-        // The root agent's id is the conversation's, so `agentId` keeps the records of its own answer alone.
         live.onChange(
           {
             kinds: ['entries', 'state', 'summary', 'deleted'],
             threadId: remoteId,
-            agentId: remoteId,
           },
-          (change) => {
-            if (change.kind === 'deleted')
-              status.getState().setHistory(remoteId, 'deleted');
-            else void store.load();
-          },
+          (data) => receive({ type: 'change', data }),
         ),
         ...streams.flatMap((stream) => [
           stream.onReady(() => {
-            // Created in this tab and not read yet: the conversation is on the server only from its first message,
-            // and the accepted send reads the feed. A read now would be 404 and show "Not found".
-            const { loaded, view } = store.getState();
-            if (watches(stream, remoteId) && !(loaded && view === null))
-              void store.load();
+            if (watches(stream, remoteId)) receive({ type: 'ready', data: {} });
           }),
-          stream.onDelta((delta) => {
-            if (watches(stream, remoteId)) store.applyDelta(delta);
+          stream.onDelta((data) => {
+            if (watches(stream, remoteId)) receive({ type: 'delta', data });
           }),
         ]),
       ];

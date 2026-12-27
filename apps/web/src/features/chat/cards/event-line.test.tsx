@@ -10,7 +10,7 @@ import { FeedProvider } from '@/features/chat/feed/feed-context';
 import { createFeedStore } from '@/features/chat/feed/feed-store';
 import { Thread } from '@/features/chat/thread/thread.aui';
 import type { ThreadComponents } from '@/features/chat/thread/thread-context';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@overture-os/ui';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
 import { agentPageView, fixtureId, fixtureTime } from '@/test/fixtures';
 import { render, screen } from '@/test/render';

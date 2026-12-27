@@ -1,19 +1,18 @@
 'use client';
 
-import * as React from 'react';
-import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
-import { cn } from '@/lib/utils';
-
-import { Button } from '@/components/ui/button';
-import { SheetHandle } from '@/components/ui/bottom-sheet';
 import {
+  cn,
+  Button,
+  SheetHandle,
   DIALOG_DESCRIPTION,
   DIALOG_FOOTER,
   DIALOG_HEADER,
   DIALOG_OVERLAY,
   DIALOG_POPUP,
   DIALOG_TITLE,
-} from '@/components/ui/dialog';
+} from '@overture-os/ui';
+import * as React from 'react';
+import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;

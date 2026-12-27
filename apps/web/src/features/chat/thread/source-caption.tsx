@@ -1,12 +1,12 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useLocale, useTranslations } from 'next-intl';
 import { ShellLink } from '@/components/shell-link';
 import { agentDescription } from '@/i18n/builtin-name';
 import type { ChatTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
-import { cn } from '@/lib/utils';
 import { schedulePath, type ScheduleMark } from '@overture-os/contracts';
 import { useAuiState } from '@assistant-ui/react';
 import { ClockIcon } from 'lucide-react';

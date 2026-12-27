@@ -1,13 +1,12 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, ChevronsUpDown, Info, LoaderCircle } from 'lucide-react';
 import { CAPTION, FormChoice, FormError } from '@/components/admin-form';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { DiffLine, LineDiff } from '@/components/line-diff';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 /** The decision a variant «Предложение» carries (text-diff.md, part 8 and States). */
 type TextDiffDecision = {

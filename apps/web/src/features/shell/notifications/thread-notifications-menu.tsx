@@ -15,7 +15,7 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from '@/components/ui/dropdown-menu';
+} from '@overture-os/ui';
 import { useMediaQuery } from '@/features/shell/use-media-query';
 import type { NotificationPermissionState } from '@/lib/shell/notifications-store';
 import { NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';

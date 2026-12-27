@@ -1,4 +1,9 @@
 import {
+  choiceReason,
+  type ModelChoiceReason,
+  type ModelPlace,
+} from '@overture-os/client';
+import {
   modelProvider,
   providerRefusalReason,
   type CatalogModel,
@@ -8,7 +13,7 @@ import {
 } from '@overture-os/contracts';
 import type { ModelsTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
-import type { ModelListRow } from '@/components/model-list-view';
+import { type ModelListRow } from '@overture-os/ui';
 
 /**
  * Model choice (model-providers design-web.md, KD-5): readiness of a model by the list of providers, the options
@@ -28,46 +33,11 @@ export function modelUnavailableReason(
   return providerRefusalReason(provider?.state ?? 'missing');
 }
 
-/**
- * Why a place does not let a model be chosen (model-catalogue MK-07, MC-6, MC-7): its provider or its own switch, a
- * user's quota used up, or no tool calling.
- */
-export type ModelChoiceReason =
-  ModelUnavailableReason | 'quota_exhausted' | 'tools_not_supported';
-
 /** UXRD MC-6, MC-7, MC-8: the short reason on the badge of a model that cannot be chosen. */
 const unavailableShortText = (
   t: ModelsTranslator,
   reason: ModelChoiceReason,
 ): string => t(`unavailable.${reason}`);
-
-/**
- * Where a model is chosen (model-catalogue MK-07): an agent's model — the agent editor and the conversation's menu,
- * which run agents on a user's money; a grant, which gives a right to any chat model; a default model.
- */
-export type ModelPlace = 'agent' | 'grant' | 'default';
-
-/** What each place checks beyond the provider and the model's own switch. */
-const PLACE_CHECKS: Readonly<
-  Record<ModelPlace, { quota: boolean; tools: boolean }>
-> = {
-  agent: { quota: true, tools: true },
-  grant: { quota: false, tools: false },
-  default: { quota: false, tools: true },
-};
-
-/** The first reason the model cannot be chosen at `place`: the provider and the model's switch, the quota, the tools. */
-export function choiceReason(
-  model: { exhausted?: boolean; toolCalling?: boolean },
-  readiness: ModelUnavailableReason | null,
-  place: ModelPlace,
-): ModelChoiceReason | null {
-  if (readiness !== null) return readiness;
-  const checks = PLACE_CHECKS[place];
-  if (checks.quota && model.exhausted === true) return 'quota_exhausted';
-  if (checks.tools && model.toolCalling === false) return 'tools_not_supported';
-  return null;
-}
 
 /** A catalogue model's readiness: off by its own switch, else by its provider. */
 export function catalogueReadiness(

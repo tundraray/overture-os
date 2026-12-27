@@ -1,9 +1,6 @@
+import { clampSidebarWidth, sidebarRoom } from '@overture-os/ui';
 import { describe, expect, it } from 'vitest';
-import {
-  clampSidebarWidth,
-  parseSidebarWidth,
-  sidebarRoom,
-} from '@/lib/shell/sidebar-settings';
+import { parseSidebarWidth } from '@/lib/shell/sidebar-settings';
 
 // AC-05.1, AC-05.2, Security «Input Validation»: the saved width stays in 240–460, a broken cookie draws 320 px,
 // and the handle never takes the feed below 480 px.

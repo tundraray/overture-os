@@ -1,14 +1,15 @@
 'use client';
 
+import { fileExtension, fileKindIcon, formatFileSize } from '@overture-os/ui';
+
 import { useTranslations } from 'next-intl';
 import type { FileSummary } from '@overture-os/contracts';
 import { CompactCard } from '@/features/chat/cards/compact-card';
-import { fileExtension, fileKindIcon } from '@/features/chat/conversation-file';
+
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { feedThreadIdOf } from '@/features/chat/feed/to-feed';
 import { useThreadFiles } from '@/features/chat/files-tab';
 import { useOpenFile } from '@/features/chat/open-file';
-import { formatFileSize } from '@/i18n/formats';
 
 /**
  * The file an agent saved, in the feed (compact-card.md, «Файл»; conversation-files CF-07): its kind icon, name and

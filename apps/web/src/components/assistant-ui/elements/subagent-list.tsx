@@ -8,6 +8,7 @@
 // a completed agent's report handoff is an item of the list in the same frame; the summary card (`showSummary`) is
 // removed; `pct` of the registry's `range` lives here, its only caller.
 
+import { cn } from '@overture-os/ui';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { AgentStatus, type AgentStatusView } from '@/components/agent-status';
@@ -16,7 +17,6 @@ import {
   type AgentHandoffProps,
 } from '@/components/assistant-ui/elements/agent-handoff';
 import type { OpenAgent } from '@/features/chat/feed/feed-context';
-import { cn } from '@/lib/utils';
 
 /**
  * One item of the list (agent-run-card.md, Variants): an agent, an agent not created yet, a list delegation, or a

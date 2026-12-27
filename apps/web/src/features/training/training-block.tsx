@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  cn,
+} from '@overture-os/ui';
 import { useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -9,15 +19,6 @@ import { AdminTextField, CAPTION, FormError } from '@/components/admin-form';
 import { TrainingStatusLabel } from '@/components/agent-status';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellLink } from '@/components/shell-link';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { useResource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
 import { describeApiError } from '@/lib/api/api-request';
@@ -25,7 +26,6 @@ import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 
 /** Three lines of the goal at first, growing with its text up to eight. */
 const GOAL_HEIGHT = 'min-h-[calc(3lh+1rem)] max-h-[calc(8lh+1rem)]';

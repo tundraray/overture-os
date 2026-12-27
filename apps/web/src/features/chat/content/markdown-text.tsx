@@ -1,18 +1,23 @@
 'use client';
 
-import '@assistant-ui/react-markdown/styles/dot.css';
+import {
+  cn,
+  ACTION_BUTTON_CLASS,
+  CopyAction,
+  LINK_CLASS,
+  UNSAFE_LINK_CLASS,
+  MarkdownBody,
+  CodeHeading,
+} from '@overture-os/ui';
 
 import {
   type CodeHeaderProps,
   escapeCurrencyDollars,
-  MarkdownTextPrimitive,
   type MarkdownTextPrimitiveProps,
   memoizeMarkdownComponents,
   normalizeMathDelimiters,
   type SyntaxHighlighterProps,
-  useIsMarkdownCodeBlock,
 } from '@assistant-ui/react-markdown';
-import remarkGfm from 'remark-gfm';
 import {
   type ComponentProps,
   type FC,
@@ -24,35 +29,12 @@ import {
   useState,
 } from 'react';
 import { useAuiState, type TextMessagePartProps } from '@assistant-ui/react';
-import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { linkPolicy, linkProps } from '@/features/chat/content/markdown-policy';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
-import { ACTION_BUTTON_CLASS } from '@/features/chat/thread/message-action';
 import { HighlightedCode } from './code-highlight';
-import {
-  BLOCKQUOTE_CLASS,
-  BULLET_LIST_CLASS,
-  CODE_BLOCK_CLASS,
-  HEADING_CLASSES,
-  INLINE_CODE_CLASS,
-  LINK_CLASS,
-  LIST_ITEM_CLASS,
-  ORDERED_LIST_CLASS,
-  PARAGRAPH_CLASS,
-  RULE_CLASS,
-  STRONG_CLASS,
-  TABLE_CELL_CLASS,
-  TABLE_CLASS,
-  TABLE_HEADER_CLASS,
-  TABLE_ROW_CLASS,
-  TABLE_WRAPPER_CLASS,
-  UNSAFE_LINK_CLASS,
-} from './markdown-classes';
 import { SourceMark } from './source-link';
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
@@ -222,17 +204,13 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
   const math = useMathPlugins();
 
   return (
-    <MarkdownTextPrimitive
+    <MarkdownBody
       remarkPlugins={[
-        remarkGfm,
         ...(math?.MATH_REMARK_PLUGINS ?? []),
         remarkSourceNumbers,
       ]}
       rehypePlugins={math?.MATH_REHYPE_PLUGINS}
       preprocess={preprocessMath}
-      // The answer text (foundations, Typography): Reading here, so a report or a document reads like an answer whatever
-      // wraps it. Its blocks stand in normal flow, so the larger of two neighbouring gaps wins.
-      className="aui-md text-reading"
       containerComponent={StatusContainer}
       components={markdownComponents}
       componentsByLanguage={stableComponentsByLanguage}
@@ -259,7 +237,6 @@ export function CodeBlockHeader({
   /** The code at the press: the block editor's code changes under the header. */
   readCode: () => string | undefined;
 }) {
-  const t = useTranslations('chat');
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const onCopy = () => {
     const code = readCode();
@@ -268,23 +245,13 @@ export function CodeBlockHeader({
   };
 
   return (
-    <div className="aui-code-header-root bg-surface-recessed mt-4 flex h-9 items-center justify-between rounded-t-lg border border-b-0 pr-1 pl-4 first:mt-0">
-      <span className="aui-code-header-language text-muted-foreground text-caption">
-        {language}
-      </span>
-      <TooltipIconButton
-        tooltip={t('copy')}
-        onClick={onCopy}
+    <CodeHeading language={language}>
+      <CopyAction
+        onCopy={onCopy}
+        copied={isCopied}
         className={ACTION_BUTTON_CLASS}
-      >
-        {!isCopied && (
-          <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
-        )}
-        {isCopied && (
-          <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
-        )}
-      </TooltipIconButton>
-    </div>
+      />
+    </CodeHeading>
   );
 }
 
@@ -359,27 +326,6 @@ const MarkdownImageFallback: FC<MarkdownImageFallbackProps> = ({
 };
 
 const defaultComponents = memoizeMarkdownComponents({
-  h1: ({ className, ...props }) => (
-    <h1 className={cn(HEADING_CLASSES[0], className)} {...props} />
-  ),
-  h2: ({ className, ...props }) => (
-    <h2 className={cn(HEADING_CLASSES[1], className)} {...props} />
-  ),
-  h3: ({ className, ...props }) => (
-    <h3 className={cn(HEADING_CLASSES[2], className)} {...props} />
-  ),
-  h4: ({ className, ...props }) => (
-    <h4 className={cn(HEADING_CLASSES[3], className)} {...props} />
-  ),
-  h5: ({ className, ...props }) => (
-    <h5 className={cn(HEADING_CLASSES[4], className)} {...props} />
-  ),
-  h6: ({ className, ...props }) => (
-    <h6 className={cn(HEADING_CLASSES[5], className)} {...props} />
-  ),
-  p: ({ className, ...props }) => (
-    <p className={cn(PARAGRAPH_CLASS, className)} {...props} />
-  ),
   a: ({ className, href, children, ...props }) => {
     const policy = linkPolicy(href);
     if (policy.kind === 'unsafe') {
@@ -399,59 +345,6 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   img: ({ src, alt }) => <MarkdownImageFallback src={src} alt={alt} />,
-  blockquote: ({ className, ...props }) => (
-    <blockquote className={cn(BLOCKQUOTE_CLASS, className)} {...props} />
-  ),
-  ul: ({ className, ...props }) => (
-    <ul className={cn(BULLET_LIST_CLASS, className)} {...props} />
-  ),
-  ol: ({ className, ...props }) => (
-    <ol className={cn(ORDERED_LIST_CLASS, className)} {...props} />
-  ),
-  hr: ({ className, ...props }) => (
-    <hr className={cn(RULE_CLASS, className)} {...props} />
-  ),
-  table: ({ className, ...props }) => (
-    <div className={TABLE_WRAPPER_CLASS}>
-      <table className={cn(TABLE_CLASS, className)} {...props} />
-    </div>
-  ),
-  th: ({ className, ...props }) => (
-    <th className={cn(TABLE_HEADER_CLASS, className)} {...props} />
-  ),
-  td: ({ className, ...props }) => (
-    <td className={cn(TABLE_CELL_CLASS, className)} {...props} />
-  ),
-  tr: ({ className, ...props }) => (
-    <tr className={cn(TABLE_ROW_CLASS, className)} {...props} />
-  ),
-  li: ({ className, ...props }) => (
-    <li className={cn(LIST_ITEM_CLASS, className)} {...props} />
-  ),
-  strong: ({ className, ...props }) => (
-    <strong className={cn(STRONG_CLASS, className)} {...props} />
-  ),
-  sup: ({ className, ...props }) => (
-    <sup
-      className={cn(
-        'aui-md-sup [&>a]:text-caption [&>a]:no-underline',
-        className,
-      )}
-      {...props}
-    />
-  ),
-  pre: ({ className, ...props }) => (
-    <pre className={cn(CODE_BLOCK_CLASS, className)} {...props} />
-  ),
-  code: function Code({ className, ...props }) {
-    const isCodeBlock = useIsMarkdownCodeBlock();
-    return (
-      <code
-        className={cn(!isCodeBlock && INLINE_CODE_CLASS, className)}
-        {...props}
-      />
-    );
-  },
   // Only `remarkSourceNumbers` yields `data`: the markdown's own HTML is never rendered.
   data: ({ value, children }) => (
     <SourceMark number={Number(value)}>{children}</SourceMark>

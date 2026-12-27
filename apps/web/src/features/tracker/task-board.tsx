@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, Skeleton } from '@overture-os/ui';
 import {
   useId,
   useLayoutEffect,
@@ -19,7 +20,7 @@ import type {
 } from '@overture-os/contracts';
 import { ConversationStateLabel } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { useShellServices } from '@/lib/shell/shell-services';
 import { formatDay, localDate } from '@/i18n/formats';
 import { isNotFound } from '@/lib/admin-errors';
@@ -27,7 +28,6 @@ import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { trackerTaskPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
-import { cn } from '@/lib/utils';
 import { boardColumns, type PendingMove } from './board-columns';
 import { isOverdue } from './overdue';
 import { TaskParentPrefix } from './task-row-parts';

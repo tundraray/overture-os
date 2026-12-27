@@ -1,5 +1,6 @@
 'use client';
 
+import { Input, cn } from '@overture-os/ui';
 import {
   useId,
   useState,
@@ -11,12 +12,10 @@ import { LoaderCircle, PlusIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
-import { Input } from '@/components/ui/input';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { startTimer } from '@/lib/timer';
-import { cn } from '@/lib/utils';
 import { trackerApi } from './tracker-api';
 import { describeTrackerError } from './tracker-errors';
 

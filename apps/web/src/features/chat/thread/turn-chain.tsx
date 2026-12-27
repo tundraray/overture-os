@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useMemo, type FC, type ReactNode } from 'react';
 import { useMessages, useTranslations } from 'next-intl';
 import {
@@ -28,15 +29,10 @@ import {
 import { standsAlone } from '@/features/chat/feed/feed-widgets';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useOpenOnMark } from '@/features/chat/feed/search-target';
-import {
-  FEED_PART,
-  STOP_EVENTS,
-  feedSeqOf,
-  launchOf,
-} from '@/features/chat/feed/to-feed';
+import { STOP_EVENTS } from '@overture-os/client';
+import { FEED_PART, feedSeqOf, launchOf } from '@/features/chat/feed/to-feed';
 import { formatDuration } from '@/i18n/formats';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { cn } from '@/lib/utils';
 import {
   FAILED_OUTCOMES,
   OUTCOME_LOOK,

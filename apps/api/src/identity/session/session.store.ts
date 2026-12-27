@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { IdentitySessionsRepository } from '@overture-os/db';
 import {
@@ -7,14 +6,13 @@ import {
   parseSettingsValue,
   ThemeIdSchema,
   UserStatusSchema,
+  type SessionSource,
   type UserStatus,
 } from '@overture-os/contracts';
 import { SettingsService } from '../../settings/settings.service';
 import type { AuthUser } from '../auth-user';
+import { hashToken, newToken } from '../opaque-token';
 import { isSessionExpired, needsTouch } from './session-lifetime';
-
-/** Random bytes of a session token (KD-2). */
-const TOKEN_BYTES = 32;
 
 /** A session just opened: the token goes to the cookie, only its hash is stored. */
 export interface OpenedSession {
@@ -25,6 +23,7 @@ export interface OpenedSession {
 /** A session found by its token, with its user, read in one query. */
 export interface FoundSession {
   sessionId: string;
+  source: SessionSource;
   createdAt: Date;
   lastSeenAt: Date;
   /** Why the session was ended (`account_disabled`), or null while it is live. */
@@ -32,12 +31,7 @@ export interface FoundSession {
   /** Past the idle or the absolute limit of the current settings (session-lifetime.ts). */
   expired: boolean;
   userStatus: UserStatus;
-  user: Omit<AuthUser, 'sessionId'>;
-}
-
-/** SHA-256 of the token as the cookie carries it; the only form of a token in the database (Invariant 4). */
-function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
+  user: Omit<AuthUser, 'sessionId' | 'sessionSource'>;
 }
 
 /** `ended_reason` of a session ended by a block (KD-4, DC-9). */
@@ -58,11 +52,15 @@ export class SessionStore {
   ) {}
 
   /** Opens a session of the user and deletes his rows older than the absolute limit. */
-  async open(userId: string): Promise<OpenedSession> {
+  async open(userId: string, source: SessionSource): Promise<OpenedSession> {
     const { value } = await this.settings.read('sign_in_settings');
     await this.sessions.deleteOlderThan(userId, value.absoluteMinutes);
-    const token = randomBytes(TOKEN_BYTES).toString('base64url');
-    const sessionId = await this.sessions.insert(userId, hashToken(token));
+    const token = newToken();
+    const sessionId = await this.sessions.insert(
+      userId,
+      hashToken(token),
+      source,
+    );
     return { sessionId, token };
   }
 
@@ -76,6 +74,7 @@ export class SessionStore {
     const limits = parseSettingsValue('sign_in_settings', row.signInSettings);
     return {
       sessionId: row.sessionId,
+      source: row.source,
       createdAt: row.createdAt,
       lastSeenAt: row.lastSeenAt,
       endedReason: row.endedReason,

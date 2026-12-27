@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  Button,
+  buttonVariants,
+  cn,
+  StateBadge,
+  type StateBadgeState,
+  Skeleton,
+} from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import {
   useEffect,
@@ -16,9 +24,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import type { McpConnection } from '@overture-os/contracts';
-import { StateBadge, type StateBadgeState } from '@/components/state-badge';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { TokenField } from '@/components/secret-field';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
@@ -31,7 +37,6 @@ import {
 import { mcpApi } from '@/features/account/mcp-api';
 import { useResource } from '@/hooks/use-resource';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { cn } from '@/lib/utils';
 
 type Load =
   | { status: 'loading' }

@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  buttonVariants,
+  cn,
+  StateBadge,
+  type StateBadgeState,
+} from '@overture-os/ui';
 import Link from 'next/link';
 import { ServerIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -9,13 +15,11 @@ import type {
   McpServerSummary,
 } from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
-import { StateBadge, type StateBadgeState } from '@/components/state-badge';
-import { buttonVariants } from '@/components/ui/button';
+
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import type { ServersTranslator } from '@/i18n/catalog';
 import { adminNewPath, adminRecordPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import { CAPTION } from '@/components/admin-form';
 import { useAdminTitles } from '@/components/admin-header';
 import {

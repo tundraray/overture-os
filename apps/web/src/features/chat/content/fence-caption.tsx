@@ -1,12 +1,11 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { CodeXmlIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, type Ref, useId, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { PlainCodeBlock } from './markdown-text';
 
 /**

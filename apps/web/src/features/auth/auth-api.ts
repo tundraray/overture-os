@@ -1,7 +1,10 @@
 import {
   CurrentUserSchema,
+  DesktopAuthorizationSchema,
   ProviderButtonListSchema,
   type CurrentUser,
+  type DesktopAuthorization,
+  type DesktopAuthorizeBody,
   type Language,
   type LanguageBody,
   type NewsSeenBody,
@@ -19,6 +22,17 @@ import { apiRequest } from '@/lib/api/api-request';
 
 async function me(): Promise<CurrentUser> {
   return apiRequest({ path: '/api/auth/me', schema: CurrentUserSchema });
+}
+
+function authorizeDesktop(
+  body: DesktopAuthorizeBody,
+): Promise<DesktopAuthorization> {
+  return apiRequest({
+    path: '/api/auth/desktop/authorize',
+    method: 'POST',
+    body,
+    schema: DesktopAuthorizationSchema,
+  });
 }
 
 /** 204 also without a session; with `pushEndpoint` the server deletes this browser's subscription (attention-push KD-7). */
@@ -90,6 +104,7 @@ function providerSignInUrl(providerId: string, next: string): string {
 
 export const authApi = {
   me,
+  authorizeDesktop,
   signOut,
   providers,
   signInWithPassword,

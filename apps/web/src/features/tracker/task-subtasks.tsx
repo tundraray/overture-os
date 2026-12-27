@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  Button,
+  cn,
+  Skeleton,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import { useId, useRef, useState } from 'react';
 import { BotIcon, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -11,18 +19,11 @@ import type {
 } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 import { ShellLink } from '@/components/shell-link';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { trackerTaskPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
-import { cn } from '@/lib/utils';
 import { DelegateDialog } from './delegate-dialog';
 import { NewTaskField } from './new-task-field';
 import { trackerApi } from './tracker-api';

@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ClockIcon } from 'lucide-react';
@@ -13,7 +14,6 @@ import {
   type DataTableRow,
 } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
-import { Button } from '@/components/ui/button';
 import type { SchedulesTranslator } from '@/i18n/catalog';
 import type { Formatter } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';

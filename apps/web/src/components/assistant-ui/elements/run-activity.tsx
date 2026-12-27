@@ -7,9 +7,9 @@
 // activity line, the attention slot and the final-answer slot are removed — the message draws those under the chain;
 // a chain of one step hides the summary (`summaryHidden`).
 
+import { cn } from '@overture-os/ui';
 import { createContext, useContext, type ReactNode } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,

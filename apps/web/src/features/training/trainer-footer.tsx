@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import {
   useEffect,
   useLayoutEffect,
@@ -13,7 +14,6 @@ import type { ConversationTraining } from '@overture-os/contracts';
 import { useReloadOnChange } from '@/components/session-task-list';
 import type { SeedTarget } from '@/lib/shell/composer-seed';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { Button } from '@/components/ui/button';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import { libraryApi } from '@/features/library/library-api';
 import { useResource } from '@/hooks/use-resource';

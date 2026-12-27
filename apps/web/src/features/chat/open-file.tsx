@@ -99,6 +99,7 @@ export function useOpenPdf(): (file: FileSummary) => void {
  */
 export function useOpenFile(): {
   routeOf: (file: FileSummary) => FileRoute;
+  download: (file: FileSummary) => void;
   open: (threadId: string, file: FileSummary, button: HTMLElement) => void;
 } {
   const openTab = useOpenTab('file');
@@ -108,6 +109,7 @@ export function useOpenFile(): {
     fileRouteOf(file.kind, openTab !== null);
   return {
     routeOf,
+    download,
     open: (threadId, file, button) => {
       const route = routeOf(file);
       if (route === 'newTab') openPdf(file);

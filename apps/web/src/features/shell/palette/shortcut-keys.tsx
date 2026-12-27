@@ -1,19 +1,19 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+  cn,
+} from '@overture-os/ui';
+import { useTranslations } from 'next-intl';
 import {
   SHORTCUT_GROUPS,
   shortcutKeys,
   type Shortcut,
 } from '@/lib/keyboard-shortcuts';
 import { KeyPlate } from '@/components/key-plate';
-import { cn } from '@/lib/utils';
 import { useApplePlatform } from '../use-global-shortcuts';
 import { useShellDialog } from '@/features/shell/shell-actions-provider';
 import { useShellActions } from '@/lib/shell/shell-actions';

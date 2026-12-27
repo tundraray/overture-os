@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsMobile, Button, StateBadge, Skeleton } from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import { Fragment, useId } from 'react';
 import { RotateCwIcon, TriangleAlert } from 'lucide-react';
@@ -9,10 +10,7 @@ import {
   type MyModel,
   type MyModels,
 } from '@overture-os/contracts';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useIsMobile } from '@/hooks/use-mobile';
+
 import { accessApi } from '@/features/account/access-api';
 import { useResource } from '@/hooks/use-resource';
 import { formatMonth, formatQuota, utcMonthOf } from '@/i18n/formats';

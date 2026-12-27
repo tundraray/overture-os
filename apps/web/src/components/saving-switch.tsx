@@ -1,8 +1,8 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
 import { CAPTION, describeRefusal } from './admin-form';
 

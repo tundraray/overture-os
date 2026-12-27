@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, StateBadge } from '@overture-os/ui';
 import {
   useLayoutEffect,
   useRef,
@@ -11,8 +12,7 @@ import { XIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
 import { AgentStatus } from '@/components/agent-status';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
+
 import { describeLibraryError } from '@/features/library/library-errors';
 import { failedText } from '@/i18n/server-text';
 import { isApiRequestError } from '@/lib/api/api-request';

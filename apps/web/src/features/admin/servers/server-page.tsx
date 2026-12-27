@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  Button,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  StateBadge,
+} from '@overture-os/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -14,9 +23,7 @@ import {
 import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ThreadNotice } from '@/components/thread-notice';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { isNotFound, rereadOnNotFound } from '@/lib/admin-errors';
@@ -30,7 +37,6 @@ import {
   adminRecordTabPath,
   type AdminRecordTab,
 } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import {
   AdminForm,
   AdminTextField,

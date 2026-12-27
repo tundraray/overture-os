@@ -1,12 +1,12 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { ArrowRight, Info, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CAPTION } from '@/components/admin-form';
 import { ShellLink } from '@/components/shell-link';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
 
 export type SelfLearningFieldProps = {
   /** The flag of the saved record. */

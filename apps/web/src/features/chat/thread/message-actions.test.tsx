@@ -12,7 +12,7 @@ import type { ThreadComponents } from '@/features/chat/thread/thread-context';
 import { Announcer } from '@/components/announcer';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { Toaster } from '@/components/ui/sonner';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@overture-os/ui';
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { type ShellServices } from '@/lib/shell/shell-services';
 

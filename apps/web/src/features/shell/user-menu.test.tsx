@@ -1,3 +1,4 @@
+import { SIDEBAR_DEFAULT_WIDTH, TooltipProvider } from '@overture-os/ui';
 import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -5,8 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { McpConnection } from '@overture-os/contracts';
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
-import { TooltipProvider } from '@/components/ui/tooltip';
+
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { currentUser } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';

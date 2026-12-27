@@ -1,6 +1,15 @@
 'use client';
 
 import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@overture-os/ui';
+import {
   createContext,
   useContext,
   useEffect,
@@ -28,15 +37,7 @@ import {
 } from '@openuidev/react-lang';
 import type { FormField } from '@overture-os/contracts';
 import { StatusGlyph } from '@/components/agent-status';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+
 import { FieldRow } from '@/features/chat/cards/form/form-fields';
 import {
   typedNumber,

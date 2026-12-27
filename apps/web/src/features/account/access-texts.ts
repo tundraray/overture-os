@@ -8,10 +8,10 @@ import {
 } from '@overture-os/contracts';
 import {
   failureReasonText,
-  formatModel,
   isProviderFailureReason,
   PROVIDER_FAILURE_REASONS,
 } from '@/lib/agent-format';
+import { formatModel } from '@overture-os/client';
 import {
   formatMonth,
   formatQuota,
@@ -20,7 +20,7 @@ import {
 } from '@/i18n/formats';
 import type { ErrorsTranslator } from '@/i18n/catalog';
 import { hasMessage } from '@/i18n/has-message';
-import errorMessages from '@/i18n/translations/en/errors.json';
+import { enErrors as errorMessages } from '@overture-os/ui';
 import { isApiRequestError } from '@/lib/api/api-request';
 
 /**

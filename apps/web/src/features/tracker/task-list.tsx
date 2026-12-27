@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, Skeleton } from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { ListChecksIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -8,10 +9,9 @@ import type {
   TrackerTaskSummary,
 } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { formatListTime } from '@/i18n/formats';
 import { trackerTaskPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 import { TrackerStatusIcon } from './tracker-status';
 import { TaskSummaryName } from './task-summary-name';
 import {

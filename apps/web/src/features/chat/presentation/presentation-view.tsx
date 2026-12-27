@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import {
   GenerativeUIRender,
   type GenerativeUISpec,
@@ -13,7 +14,6 @@ import {
   SEARCH_MARK_CLASS,
   useCallMarkProps,
 } from '@/features/chat/feed/search-target';
-import { cn } from '@/lib/utils';
 import { PresentationChart } from './presentation-chart';
 import { PresentationDiagram } from './presentation-diagram';
 import { PresentationHeatmap } from './presentation-heatmap';

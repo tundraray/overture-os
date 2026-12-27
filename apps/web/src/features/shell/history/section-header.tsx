@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  cn,
+  SidebarGroupLabel,
+  SidebarMenuAction,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@overture-os/ui';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -10,15 +20,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { SidebarGroupLabel, SidebarMenuAction } from '@/components/ui/sidebar';
-import { cn } from '@/lib/utils';
+
 import { MENU_ROW } from '@/components/thread-menu';
 import { ThreadTitleField } from '@/components/thread-title-field';
 

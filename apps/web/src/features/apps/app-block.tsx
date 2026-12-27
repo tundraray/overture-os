@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn, Skeleton } from '@overture-os/ui';
 import {
   createContext,
   useContext,
@@ -24,10 +25,8 @@ import {
   type BindSource,
 } from '@openuidev/react-lang';
 import { StatusGlyph } from '@/components/agent-status';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { useShellServices } from '@/lib/shell/shell-services';
-import { cn } from '@/lib/utils';
 import { FixFailureButton } from './app-fix';
 import { useAppScreen } from './app-screen-context';
 import { callKey } from './call-log';

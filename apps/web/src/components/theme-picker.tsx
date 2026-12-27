@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useId, type ReactNode } from 'react';
 import { CircleCheckIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -7,7 +8,6 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import type { ThemeId } from '@overture-os/contracts';
 import { THEME_IDS, isThemeId } from '@/lib/theme';
-import { cn } from '@/lib/utils';
 
 /** The card "Same as organization" of the variant "User": the user's own theme is empty (theming KD-1). */
 export const ORGANIZATION_CHOICE = 'organization';

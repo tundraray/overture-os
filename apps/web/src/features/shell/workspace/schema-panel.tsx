@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, Skeleton } from '@overture-os/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Workflow } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -12,8 +13,7 @@ import type {
 import { useAgentTasks } from '@/components/session-task-list';
 import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel } from '@/features/library/record-label';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { useResource } from '@/hooks/use-resource';
 import type { ChatTasks } from '@/lib/shell/chat-tasks';
 import { isApiRequestError } from '@/lib/api/api-request';

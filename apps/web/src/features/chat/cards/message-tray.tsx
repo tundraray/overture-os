@@ -1,8 +1,8 @@
+import { cn } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import { ChevronDownIcon, ClockIcon } from 'lucide-react';
 
 import type { TrayEntry } from '@/features/chat/feed/to-feed';
-import { cn } from '@/lib/utils';
 
 export const VISIBLE_TRAY_ROWS = 3;
 

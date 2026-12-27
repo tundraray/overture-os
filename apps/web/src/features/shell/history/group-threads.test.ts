@@ -1,10 +1,12 @@
+import {
+  groupThreads,
+  type DateGroupKey,
+  type ListPlaces,
+} from '@overture-os/client';
 import { describe, expect, it } from 'vitest';
 import {
   adjacentThread,
   entryActivityAt,
-  groupThreads,
-  type DateGroupKey,
-  type ListPlaces,
   type ThreadGroup,
   type ThreadListEntry,
 } from './group-threads';

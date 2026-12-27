@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, ModelList, type ModelListRow } from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import { useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -9,8 +10,7 @@ import type {
   ModelProviderView,
   ModelPurpose,
 } from '@overture-os/contracts';
-import { ModelList } from '@/components/model-list';
-import type { ModelListRow } from '@/components/model-list-view';
+
 import {
   Field,
   FieldDescription,
@@ -26,7 +26,6 @@ import {
   type ModelOption,
 } from '@/components/model-options';
 import { AdminForm, CAPTION, FormWarning } from '@/components/admin-form';
-import { cn } from '@/lib/utils';
 import { DataTable, type DataTableState } from '@/components/data-table';
 import type { ModelsTranslator } from '@/i18n/catalog';
 

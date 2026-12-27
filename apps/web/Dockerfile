@@ -29,6 +29,8 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build --chown=node:node /app/apps/web/public ./apps/web/public
+COPY --from=build --chown=node:node /app/packages/ui/node_modules/@fontsource-variable/inter/LICENSE ./apps/web/public/inter-license.txt
+COPY --from=build --chown=node:node /app/packages/ui/node_modules/@fontsource-variable/geist-mono/LICENSE ./apps/web/public/geist-mono-license.txt
 USER node
 EXPOSE 3000
 ENTRYPOINT ["tini", "--"]

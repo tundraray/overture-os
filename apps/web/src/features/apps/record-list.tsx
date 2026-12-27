@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { evaluate } from '@openuidev/lang-core';
@@ -17,7 +18,6 @@ import {
   type AppStoreRecord,
 } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useAppScreen } from './app-screen-context';

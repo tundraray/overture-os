@@ -1,16 +1,16 @@
 'use client';
 
-import type { KeyboardEvent, ReactNode } from 'react';
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { SheetHandle } from '@/components/ui/bottom-sheet';
 import {
+  SheetHandle,
   DIALOG_OVERLAY,
   DIALOG_POPUP,
   DIALOG_TITLE,
   Dialog,
   DialogPopup,
-} from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
+  cn,
+} from '@overture-os/ui';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { COUNTER_ROOM, StepCounter, type StepPlace } from './form-steps';
 
 /**

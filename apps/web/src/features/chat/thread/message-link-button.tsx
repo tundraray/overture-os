@@ -1,20 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState, type FC } from 'react';
+import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
-import { CheckIcon, LinkIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
+import { MessageLinkAction } from '@overture-os/ui';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { feedSeqOf } from '@/features/chat/feed/to-feed';
 import { toolFreeSeqOf } from '@/features/chat/thread/message.aui';
 import { copyLink } from '@/lib/shell/copy-link';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { messagePath } from '@/lib/shell-route';
-
-/** The check replaces the icon this long, as "Copy" does (UXRD HO-14). */
-const COPIED_MS = 2000;
+import { messagePath } from '@overture-os/client';
 
 /**
  * The entry a message's link names: the user's message by its own `seq`, a turn by its final answer without tool calls
@@ -35,31 +31,15 @@ export const MessageLinkButton: FC = () => {
     (state) => (state.view?.kind === 'thread' ? state.view.threadId : null),
     null,
   );
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
   if (seq === null || threadId === null) return null;
 
-  const copy = async (): Promise<void> => {
+  const copy = async (): Promise<boolean> => {
     if (!(await copyLink(messagePath(threadId, seq)))) {
       toast.error(t('copyFailed'));
-      return;
+      return false;
     }
-    clearTimeout(timer.current);
-    setCopied(true);
-    timer.current = setTimeout(() => setCopied(false), COPIED_MS);
     announcer.getState().announce('announce.linkCopied');
+    return true;
   };
-
-  return (
-    <TooltipIconButton tooltip={t('toMessage')} onClick={() => void copy()}>
-      {copied ? (
-        <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
-      ) : (
-        <LinkIcon className="animate-in zoom-in-75 fade-in duration-150" />
-      )}
-    </TooltipIconButton>
-  );
+  return <MessageLinkAction copy={copy} />;
 };

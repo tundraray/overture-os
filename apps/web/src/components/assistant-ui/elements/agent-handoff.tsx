@@ -7,6 +7,7 @@
 // list is removed; the handoff is a collapsible row — collapsed it is the row and its meta line alone, open it shows the
 // whole report — and the agent's chat opens from the `from` pill and the «Open chat» button.
 
+import { cn } from '@overture-os/ui';
 import { useId, useState, type ReactNode } from 'react';
 import {
   ArrowRightIcon,
@@ -21,7 +22,6 @@ import {
   CollapsibleTrigger,
 } from '@/components/collapsible-root';
 import type { OpenAgent } from '@/features/chat/feed/feed-context';
-import { cn } from '@/lib/utils';
 
 const PILL =
   'bg-muted flex h-[22px] min-w-0 items-center gap-1.5 rounded-full px-2 text-caption';

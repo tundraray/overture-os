@@ -1,4 +1,4 @@
-import type { SettingsKey } from '@overture-os/contracts';
+import type { SessionSource, SettingsKey } from '@overture-os/contracts';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identitySessions, identityUsers, settings } from '../schema';
@@ -37,10 +37,14 @@ export class IdentitySessionsRepository {
   }
 
   /** Inserts a session of the user under the hash of its token; returns the session id. */
-  async insert(userId: string, tokenHash: string): Promise<string> {
+  async insert(
+    userId: string,
+    tokenHash: string,
+    source: SessionSource,
+  ): Promise<string> {
     const [row] = await this.db.client
       .insert(identitySessions)
-      .values({ tokenHash, userId })
+      .values({ tokenHash, userId, source })
       .returning({ id: identitySessions.id });
     if (row === undefined)
       throw new Error('identity_sessions insert returned no row');
@@ -78,6 +82,7 @@ export class IdentitySessionsRepository {
     const [row] = await this.db.client
       .select({
         sessionId: identitySessions.id,
+        source: identitySessions.source,
         createdAt: identitySessions.createdAt,
         lastSeenAt: identitySessions.lastSeenAt,
         endedReason: identitySessions.endedReason,

@@ -4,9 +4,9 @@ import {
   failureReasonText,
   formatRecordModel,
   providerFailureHint,
-  type ModelNames,
   type ProviderFailureReason,
 } from './agent-format';
+import { type ModelNames } from '@overture-os/client';
 
 const models: ModelNames['models'] = [
   { model: 'google/gemini-2.5-flash', name: 'Gemini 2.5 Flash' },

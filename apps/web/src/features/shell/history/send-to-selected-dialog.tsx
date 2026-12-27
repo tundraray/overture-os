@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  useIsMobile,
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@overture-os/ui';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -7,18 +17,8 @@ import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { CHAT_MESSAGE_MAX_LENGTH } from '@overture-os/contracts';
 import { FormError, FormNote } from '@/components/admin-form';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { SELECTED_TARGET } from '@/lib/shell/composer-seed';

@@ -1,11 +1,10 @@
 'use client';
 
+import { cn, StateBadge } from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Script, TypedField } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
-import { StateBadge } from '@/components/state-badge';
-import { cn } from '@/lib/utils';
 
 /** A schema as its field and its block show it: the list of fields in JSON. */
 export const schemaText = (fields: readonly TypedField[]): string =>

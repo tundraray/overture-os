@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  Button,
+  ChatFeed,
+  ChatFrame,
+  cn,
+  TooltipIconButton,
+  Skeleton,
+} from '@overture-os/ui';
 import { useAttachFiles } from '@/features/chat/thread/composer-file-row';
 import { FileDropZone } from '@/features/chat/thread/file-drop-zone';
 import {
@@ -10,9 +18,7 @@ import {
   type SearchMark,
 } from '@/features/chat/feed/search-target';
 import { NewDivider } from '@/features/chat/cards/event-line';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useSeenMark } from '@/features/chat/feed/use-seen-mark';
@@ -24,7 +30,6 @@ import {
 } from '@/features/chat/feed/to-feed';
 import { useTranslations } from 'next-intl';
 import { type SeedTarget } from '@/lib/shell/composer-seed';
-import { cn } from '@/lib/utils';
 import {
   AuiIf,
   type AssistantState,
@@ -43,7 +48,6 @@ import {
   type FC,
   type RefObject,
 } from 'react';
-import { PageFade, pageColumn, useScrolled } from '@/components/page-container';
 import { ShellWelcome } from '@/features/chat/thread/shell-welcome';
 import { QuoteInComposer, SelectionActions } from './selection-actions';
 import {
@@ -165,7 +169,6 @@ const ThreadRoot: FC<{
   const training = useThreadTraining();
   const t = useTranslations('chat');
   const feedRef = useRef<HTMLDivElement>(null);
-  const { scrolled, onScroll } = useScrolled();
   const mark = useFeedSearchMark(feedRef, historyPending);
   const { apiClient, slots } = useShellServices();
   const { TrainerFooter, TrainingLine } = slots;
@@ -203,76 +206,20 @@ const ThreadRoot: FC<{
       <SearchMarkProvider value={mark}>
         <NewDividerContext.Provider value={dividerSeq}>
           <FileDropZone attach={takesFiles ? attach : null}>
-            <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
-              {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
-              <PageFade visible={scrolled} />
-              <ThreadPrimitive.Viewport
-                onScroll={onScroll}
-                // A sent turn stands at the top and the answer grows under it; the feed never follows the answer down
-                // (agent-platform KD-1, AC-06.1–06.3).
-                turnAnchor="top"
-                data-slot="aui_thread-viewport"
-                // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
-                className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
-              >
-                <div
-                  ref={feedRef}
-                  className={cn(
-                    pageColumn('narrow'),
-                    'flex flex-1 flex-col pt-2',
-                    isEmpty && 'md:justify-center',
-                  )}
-                >
-                  {Feed ? (
-                    <div data-slot="aui_feed-replacement" className="mb-6 px-2">
-                      <Feed />
-                    </div>
-                  ) : historyPending ? (
-                    <ThreadHistorySkeleton />
-                  ) : (
-                    <>
-                      <AuiIf condition={isNewChatView}>
-                        <Welcome />
-                      </AuiIf>
-                      <AuiIf condition={isHistoryLoadingView}>
-                        <ThreadHistorySkeleton />
-                      </AuiIf>
-
-                      {FeedHeader && (
-                        <div
-                          data-slot="aui_feed-header"
-                          className="mb-6 flex flex-col gap-y-3 px-2"
-                        >
-                          <FeedHeader />
-                        </div>
-                      )}
-
-                      <ThreadLoadEarlier />
-
-                      <div
-                        data-slot="aui_message-group"
-                        className="feed mb-4 empty:hidden"
-                      >
-                        <ThreadPrimitive.Messages>
-                          {() => <ThreadMessage />}
-                        </ThreadPrimitive.Messages>
-                      </div>
-                      <ThoughtAnnouncer />
-                    </>
-                  )}
-
-                  <ThreadPrimitive.ViewportFooter
-                    className={cn(
-                      // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
-                      // 24 px fade above it into the feed.
-                      'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
-                      'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
-                      // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
-                      isEmpty
-                        ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
-                        : 'sticky bottom-0 mt-auto',
-                    )}
-                  >
+            <ThreadPrimitive.Root asChild>
+              <ChatFrame
+                feedRef={feedRef}
+                viewport={
+                  <ThreadPrimitive.Viewport
+                    turnAnchor="top"
+                    data-slot="aui_thread-viewport"
+                    className="overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
+                  />
+                }
+                welcome={isEmpty && <Welcome />}
+                overlay={takesQuote && <FeedSelectionActions />}
+                footer={
+                  <ThreadPrimitive.ViewportFooter>
                     <ThreadScrollToBottom />
                     {DeletedNotice ? (
                       <DeletedNotice />
@@ -333,9 +280,40 @@ const ThreadRoot: FC<{
                       </AuiIf>
                     )}
                   </ThreadPrimitive.ViewportFooter>
-                </div>
-              </ThreadPrimitive.Viewport>
-              {takesQuote && <FeedSelectionActions />}
+                }
+              >
+                {Feed ? (
+                  <div data-slot="aui_feed-replacement" className="mb-6 px-2">
+                    <Feed />
+                  </div>
+                ) : historyPending ? (
+                  <ThreadHistorySkeleton />
+                ) : (
+                  <>
+                    <AuiIf condition={isHistoryLoadingView}>
+                      <ThreadHistorySkeleton />
+                    </AuiIf>
+
+                    {FeedHeader && (
+                      <div
+                        data-slot="aui_feed-header"
+                        className="mb-6 flex flex-col gap-y-3 px-2"
+                      >
+                        <FeedHeader />
+                      </div>
+                    )}
+
+                    <ThreadLoadEarlier />
+
+                    <ChatFeed data-slot="aui_message-group">
+                      <ThreadPrimitive.Messages>
+                        {() => <ThreadMessage />}
+                      </ThreadPrimitive.Messages>
+                    </ChatFeed>
+                    <ThoughtAnnouncer />
+                  </>
+                )}
+              </ChatFrame>
             </ThreadPrimitive.Root>
           </FileDropZone>
         </NewDividerContext.Provider>

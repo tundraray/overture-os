@@ -14,10 +14,7 @@ import {
   BLOCK_KIND_NAMES,
   readVerbatim,
 } from '@/features/chat/block-editor/block-kinds';
-import {
-  CODE_BLOCK_CLASS,
-  CODE_BLOCK_WRAPPER_CLASS,
-} from '@/features/chat/content/markdown-classes';
+import { CODE_BLOCK_CLASS, CODE_BLOCK_WRAPPER_CLASS } from '@overture-os/ui';
 import { DocumentMarkdown } from '@/features/chat/content/document-markdown';
 import { CodeBlockHeader } from '@/features/chat/content/markdown-text';
 import { reportFenceTitle } from '@/features/chat/presentation/report-fence';

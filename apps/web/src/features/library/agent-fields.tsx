@@ -1,6 +1,18 @@
 'use client';
 
 import {
+  Button,
+  Input,
+  cn,
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+  StateBadge,
+  Skeleton,
+  ModelList,
+} from '@overture-os/ui';
+import {
   useEffect,
   useId,
   useMemo,
@@ -8,12 +20,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '@/components/ui/combobox';
+
 import { ChevronRightIcon, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
@@ -46,8 +53,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/collapsible-root';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
+
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Field,
@@ -57,9 +63,8 @@ import {
   FieldLegend,
   FieldSet,
 } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -67,14 +72,14 @@ import {
   modelOptions,
   type ModelOption,
 } from '@/components/model-options';
-import { ModelList } from '@/components/model-list';
-import { formatModel, formatRecordModel } from '@/lib/agent-format';
+
+import { formatRecordModel } from '@/lib/agent-format';
+import { formatModel } from '@overture-os/client';
 import type { Locale } from '@/i18n/pick-locale';
 import type {
   AgentDefinition,
   SkillDefinition,
 } from '@/features/library/record-rules';
-import { cn } from '@/lib/utils';
 import { SkillScripts } from './agent-script';
 import { Chip, RECORD_KIND_ICON, RecordLabel } from './record-label';
 

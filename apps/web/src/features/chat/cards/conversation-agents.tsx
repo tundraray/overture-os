@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  Button,
+  cn,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronDownIcon, LoaderCircleIcon, SquareIcon } from 'lucide-react';
@@ -12,18 +20,11 @@ import {
   shownStatus,
 } from '@/features/chat/cards/agent-row';
 import { prefersReducedMotion } from '@/lib/motion';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import { useSecondsSince } from '@/hooks/use-seconds-since';
 import { formatRunMinutes } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
-import { cn } from '@/lib/utils';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import { withNested, type RunningScript } from '@/features/chat/feed/to-feed';
 

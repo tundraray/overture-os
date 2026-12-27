@@ -1,8 +1,8 @@
 'use client';
 
+import { buttonVariants } from '@overture-os/ui';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { buttonVariants } from '@/components/ui/button';
 import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 
 /**

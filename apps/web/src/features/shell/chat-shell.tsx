@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  SidebarInset,
+  useSidebar,
+  FEED_MIN_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+} from '@overture-os/ui';
+import {
   useCallback,
   useEffect,
   useRef,
@@ -16,11 +22,7 @@ import { useAuiState } from '@assistant-ui/react';
 import { useStore } from 'zustand';
 import { LocaleSync } from '@/i18n/locale-sync';
 import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
-import {
-  SidebarInset,
-  SidebarProvider,
-  useSidebar,
-} from '@/components/ui/sidebar';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import { useGlobalShortcuts } from '@/features/shell/use-global-shortcuts';
 import { useLeaveGuardHistory } from '@/features/shell/use-leave-guard-history';
 import {
@@ -74,10 +76,6 @@ import { useAttentionNotifications } from './notifications/use-attention-notific
 import { PushConnection } from './notifications/push-connection';
 import { AttentionIcon } from './attention-icon';
 import { NotificationCentreWatch } from './notification-bell';
-import {
-  FEED_MIN_WIDTH,
-  SIDEBAR_MIN_WIDTH,
-} from '@/lib/shell/sidebar-settings';
 import {
   WORKSPACE_DEFAULT_SIZE,
   WORKSPACE_HANDLE_PX,
@@ -148,7 +146,6 @@ export function ChatShell({
         <PageHeaderSlotProvider>
           <ShellMain>{children}</ShellMain>
         </PageHeaderSlotProvider>
-        <CloseShelfOnDesktop />
       </ChatRuntimeProvider>
     </SidebarProvider>
   );
@@ -176,8 +173,6 @@ function ShellMain({ children }: { children: ReactNode }) {
     setOpen: setSidebarOpen,
     setWorkspaceWidth,
     roomBeside,
-    isMobile,
-    openMobile,
   } = useSidebar();
   const sidebarOpenRef = useRef(sidebarOpen);
   const sidebarFoldedRef = useRef(false);
@@ -276,13 +271,7 @@ function ShellMain({ children }: { children: ReactNode }) {
   return (
     <SidebarInset
       className="min-h-0 min-w-0"
-      shelf={
-        isMobile && openMobile
-          ? 'left'
-          : workspaceShelfOpen
-            ? 'right'
-            : undefined
-      }
+      shelf={workspaceShelfOpen ? 'right' : undefined}
     >
       <ResizablePanelGroup
         orientation="horizontal"
@@ -550,18 +539,6 @@ function PageTop({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
-}
-
-/**
- * Crossing to ≥ 768 px closes the shelf, so it does not reopen by itself when the window narrows again; the sidebar
- * stands in the frame as saved (Invariant 4).
- */
-function CloseShelfOnDesktop() {
-  const { isMobile, openMobile, setOpenMobile } = useSidebar();
-  useEffect(() => {
-    if (!isMobile && openMobile) setOpenMobile(false);
-  }, [isMobile, openMobile, setOpenMobile]);
-  return null;
 }
 
 /**

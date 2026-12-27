@@ -11,7 +11,7 @@ import {
   useWaitingStack,
   WaitingStack,
 } from '@/features/chat/cards/waiting-stack';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@overture-os/ui';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
   orderAgents,

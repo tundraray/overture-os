@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import {
   createContext,
   useContext,
@@ -15,7 +16,6 @@ import { CircleXIcon } from 'lucide-react';
 import { RecordLabel } from '@/features/library/record-label';
 import { builtinName } from '@/i18n/builtin-name';
 import { recordPath } from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
 
 /** Part 9: the line after a failed send of the decision. */
 export function ErrorLine({ children }: { children: ReactNode }) {

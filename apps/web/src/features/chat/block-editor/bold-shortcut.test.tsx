@@ -1,6 +1,7 @@
+import { useSidebar } from '@overture-os/ui';
 import { fireEvent, render, screen } from '@/test/render';
 import { expect, it } from 'vitest';
-import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import { openEditor } from '@/test/document-edits';
 import { BlockEditorView } from './block-editor-view';
 

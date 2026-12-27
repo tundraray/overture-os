@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, cn } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -25,7 +26,6 @@ import {
 } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CodeLines, DisclosureButton } from '@/components/script-toggle';
-import { Button } from '@/components/ui/button';
 import {
   Field,
   FieldDescription,
@@ -39,7 +39,6 @@ import {
   type LibraryErrorText,
 } from '@/features/library/library-errors';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import { ScriptHead, schemaText, scriptParts } from './agent-script-change';
 import { scriptSchemaReason } from './script-schema-reason';
 

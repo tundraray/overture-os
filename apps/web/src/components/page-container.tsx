@@ -1,54 +1,14 @@
 'use client';
 
 import {
-  createContext,
-  useContext,
-  useState,
-  type ReactNode,
-  type UIEvent,
-} from 'react';
+  cn,
+  pageColumn,
+  PageFade,
+  useScrolled,
+  type PageVariant,
+} from '@overture-os/ui';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { cn } from '@/lib/utils';
-
-/** `full` — the whole width of the content card: «Задачи» as a board, six columns side by side (tracker-extras KD-3). */
-export type PageVariant = 'narrow' | 'wide' | 'full';
-
-const COLUMN_WIDTH: Record<PageVariant, string> = {
-  narrow: 'max-w-(--column-narrow)',
-  wide: 'max-w-(--column-wide)',
-  full: 'max-w-none',
-};
-
-/** The screen column: centred in the content card, 20 px gutters, 16 px on a narrow screen (page-container, Anatomy 2). The feed takes it too. */
-export function pageColumn(variant: PageVariant): string {
-  return cn('mx-auto w-full px-(--column-gutter)', COLUMN_WIDTH[variant]);
-}
-
-/** Whether a scroller has left its top, for the fade under the header (page-container, States → Scrolled). */
-export function useScrolled(): {
-  scrolled: boolean;
-  onScroll: (event: UIEvent<HTMLElement>) => void;
-} {
-  const [scrolled, setScrolled] = useState(false);
-  return {
-    scrolled,
-    onScroll: (event) => setScrolled(event.currentTarget.scrollTop > 0),
-  };
-}
-
-/**
- * The 24 px fade at the top of the content card, shown once the content is scrolled. Below 768 px the header
- * draws its own line over the page instead (page-container, Variants & Sizes).
- */
-export function PageFade({ visible }: { visible: boolean }) {
-  return (
-    <div
-      aria-hidden
-      data-visible={visible ? '' : undefined}
-      className="from-background pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-linear-to-b to-transparent opacity-0 transition-opacity duration-(--duration-fast) data-visible:opacity-100 max-md:hidden"
-    />
-  );
-}
 
 const FooterSlotContext = createContext<HTMLElement | null>(null);
 

@@ -2,7 +2,7 @@ import { act, fireEvent, render, renderHook, screen } from '@/test/render';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '@/lib/api/api-request';
-import { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
+import { USER_SEARCH_DELAY_MS, useDebouncedValue } from '@overture-os/ui';
 import { usePagedResource, useResource, type Page } from './use-resource';
 
 const { logError, logWarn } = vi.hoisted(() => ({

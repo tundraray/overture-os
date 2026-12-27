@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -11,7 +12,6 @@ import {
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { COMMENT_TEXT_MAX_LENGTH } from '@overture-os/contracts';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { isFinePointer } from '@/lib/focus';
 import type { SendRefusal } from './use-comments';

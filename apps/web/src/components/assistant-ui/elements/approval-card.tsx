@@ -9,11 +9,10 @@
 // `denied`) are removed, since the outcome stands on the call's row in the feed; `command`, `description`, `icon` and
 // the `destructive` variant are removed.
 
+import { Button, cn } from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { StatusGlyph } from '@/components/agent-status';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 /** The card's head inside the stack: the action as its title, the technical name as its subtitle, then its details. */
 export function ApprovalCardSummary({

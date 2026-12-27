@@ -1,10 +1,10 @@
+import { SIDEBAR_DEFAULT_WIDTH, TooltipProvider } from '@overture-os/ui';
 import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
-import { TooltipProvider } from '@/components/ui/tooltip';
+
 import type {
   ThreadGroup,
   ThreadListEntry,

@@ -1,17 +1,18 @@
 'use client';
 
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  Skeleton,
+} from '@overture-os/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { ThreadNotice } from '@/components/thread-notice';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { MenuTrigger } from '@/features/library/record-card';
 import { RecordLabelRest } from '@/features/library/record-label';
 import { RollbackRecordDialog } from '@/features/library/rollback-record-dialog';

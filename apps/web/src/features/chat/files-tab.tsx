@@ -1,5 +1,6 @@
 'use client';
 
+import { formatFileSize } from '@overture-os/ui';
 import { useEffect, useRef, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -9,7 +10,7 @@ import { FileListRow } from '@/features/chat/conversation-file';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { TabError, TabLoading } from '@/components/tab-state';
 import { useResource, type Resource } from '@/hooks/use-resource';
-import { formatFileSize, formatListTime } from '@/i18n/formats';
+import { formatListTime } from '@/i18n/formats';
 
 const NO_FILES: ThreadFilesResponse = { files: [] };
 

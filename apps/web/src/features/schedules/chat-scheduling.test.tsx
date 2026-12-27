@@ -21,7 +21,7 @@ import {
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@overture-os/ui';
 import { FeedProvider } from '@/features/chat/feed/feed-context';
 import { createFeedStore } from '@/features/chat/feed/feed-store';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';

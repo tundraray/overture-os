@@ -1,5 +1,6 @@
 'use client';
 
+import { cn, Button, buttonVariants, Input } from '@overture-os/ui';
 import {
   useEffect,
   useRef,
@@ -10,13 +11,11 @@ import {
 import { CircleX, Info, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { noSubscription } from '@/lib/no-subscription';
-import { cn } from '@/lib/utils';
 import {
   IdentityErrorCode,
   nextPath,
   type ProviderButtonList,
 } from '@overture-os/contracts';
-import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Field,
   FieldDescription,
@@ -25,7 +24,6 @@ import {
   FieldLabel,
   FieldSeparator,
 } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { PasswordField } from '@/components/password-field';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { authApi } from '@/features/auth/auth-api';

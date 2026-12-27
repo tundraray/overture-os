@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { describeApiError } from '@/lib/api/api-request';
-import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
+import { createCoalescedRunner } from '@overture-os/client';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 

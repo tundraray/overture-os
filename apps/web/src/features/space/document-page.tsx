@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useEffect } from 'react';
 import { MessageSquareText } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -7,7 +8,6 @@ import type { Document } from '@overture-os/contracts';
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { ThreadNotice } from '@/components/thread-notice';
-import { Button } from '@/components/ui/button';
 import { BlockFieldRoom } from '@/features/chat/block-editor/block-field-room';
 import {
   isBeingWritten,

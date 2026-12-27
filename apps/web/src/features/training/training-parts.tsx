@@ -11,7 +11,7 @@ import {
 } from '@overture-os/contracts';
 import { TaskStatusGlyph } from '@/components/agent-status';
 import { DisclosureButton } from '@/components/script-toggle';
-import { StateBadge } from '@/components/state-badge';
+import { StateBadge } from '@overture-os/ui';
 import { useTaskSubject } from '@/lib/shell/chat-tasks';
 import { formatRecordModel } from '@/lib/agent-format';
 import { SkillContentView } from '@/features/library/definition-view';

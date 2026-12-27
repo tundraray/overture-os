@@ -1,6 +1,13 @@
 'use client';
 
 import {
+  Button,
+  MarkedTextView,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
+import {
   useEffect,
   useRef,
   useState,
@@ -10,19 +17,14 @@ import {
 import { ArrowDownIcon, ArrowUpIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
-import { MarkedTextView } from '@/components/marked-text';
+
 import { ShimmerLabel } from '@/components/surfaces';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import {
   matchKey,
   type SearchState,
   type SearchStore,
-} from '@/features/search/search-store';
+} from '@overture-os/client';
 import { focusShellTarget } from '@/lib/focus';
 import { useMainViewState } from '@/lib/shell/main-view-state';
 import { useShellServices } from '@/lib/shell/shell-services';

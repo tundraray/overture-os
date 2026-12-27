@@ -22,7 +22,7 @@ import {
 } from '@/features/chat/cards/card-parts';
 import { ValueRows } from '@/features/chat/cards/value-rows';
 import { Textarea } from '@/components/ui/textarea';
-import { StateBadge } from '@/components/state-badge';
+import { StateBadge } from '@overture-os/ui';
 import { BRIEF_PARTS } from '@/lib/agent-format';
 import { toolCallLabels } from '@/i18n/builtin-name';
 import { runCodeView } from '@/features/chat/cards/run-code';

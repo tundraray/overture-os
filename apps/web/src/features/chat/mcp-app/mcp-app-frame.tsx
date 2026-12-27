@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, TooltipIconButton, Skeleton } from '@overture-os/ui';
 import {
   useContext,
   useEffect,
@@ -25,9 +26,7 @@ import {
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { resource, useResource } from '@assistant-ui/tap';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import {
   AddressConfirmDialog,
   offeredAddressOf,

@@ -1,6 +1,16 @@
 'use client';
 
 import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  cn,
+} from '@overture-os/ui';
+import {
   useEffect,
   useId,
   useRef,
@@ -24,22 +34,12 @@ import {
   FormError,
   FormWarning,
 } from '@/components/admin-form';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
 import { trackerApi } from '@/features/tracker/tracker-api';
 import { describeTrackerError } from '@/features/tracker/tracker-errors';
-import { cn } from '@/lib/utils';
 
 export type DelegateDialogProps = {
   task: TrackerTaskView;

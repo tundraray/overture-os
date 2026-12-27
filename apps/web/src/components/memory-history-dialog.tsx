@@ -1,6 +1,16 @@
 'use client';
 
 import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  cn,
+} from '@overture-os/ui';
+import {
   useEffect,
   useId,
   useRef,
@@ -25,21 +35,11 @@ import {
   VersionList,
   VersionListSkeleton,
 } from '@/components/version-history';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { useResource } from '@/hooks/use-resource';
 import { failedText } from '@/i18n/server-text';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { startTimer } from '@/lib/timer';
-import { cn } from '@/lib/utils';
 
 const REVERT_EVENT = 'memory: record revert';
 

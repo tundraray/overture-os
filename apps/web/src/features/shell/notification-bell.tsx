@@ -1,21 +1,22 @@
 'use client';
 
+import {
+  buttonVariants,
+  cn,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@overture-os/ui';
 import { useEffect } from 'react';
 import { BellIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { ShellLink } from '@/components/shell-link';
-import { buttonVariants } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+
 import { attentionTotal } from '@/features/notification-centre/notification-centre-store';
 import { notificationsPath } from '@/lib/shell-route';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { TourStepName } from '@/lib/shell/tour-step';
-import { cn } from '@/lib/utils';
 import { RailBadge } from './rail-badge';
 
 /** The number on the bell: the sum of the centre's counts; `null` until the first read answered (DC-5). */

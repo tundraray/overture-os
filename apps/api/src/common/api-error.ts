@@ -68,6 +68,7 @@ const API_ERRORS: Record<
   // Identity (design-identity.md, Error handling).
   AUTH_REQUIRED: { status: 401, message: 'Authentication required' },
   ACCOUNT_DISABLED: { status: 401, message: 'Account disabled' },
+  ACCOUNT_CHANGED: { status: 409, message: 'Signed-in account changed' },
   INVALID_CREDENTIALS: { status: 401, message: 'Invalid login or password' },
   ADMIN_REQUIRED: { status: 403, message: 'Administrator right required' },
   ORIGIN_REJECTED: { status: 403, message: 'Origin rejected' },

@@ -1,12 +1,12 @@
 'use client';
 
+import { Button } from '@overture-os/ui';
 import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { CircleXIcon, TriangleAlertIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type { MyModels } from '@overture-os/contracts';
 
-import { Button } from '@/components/ui/button';
 import { quotaResetDay, quotaWarningOf } from '@/features/account/access-texts';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { formatDay, formatQuota } from '@/i18n/formats';

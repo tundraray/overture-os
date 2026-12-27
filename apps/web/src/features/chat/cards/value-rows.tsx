@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronRightIcon } from 'lucide-react';
@@ -8,7 +9,6 @@ import type {
   RowValue,
   ValueRow,
 } from '@/features/chat/cards/value-row-format';
-import { cn } from '@/lib/utils';
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';
 /** Value text: Data in the tool-call block, UI in the decision card (tool-call.md, argument rows). */
