@@ -32,6 +32,7 @@ import {
 
 import { stepsFirst, turnPathOf } from '@/features/chat/thread/turn-chain';
 import { standsAlone, type FeedWidgets } from './feed-widgets';
+import { noSubscription } from '@/lib/no-subscription';
 import { logger } from '@/lib/logger';
 import {
   isActionChip,
@@ -59,7 +60,6 @@ const NO_MESSAGES: ThreadMessageLike[] = [];
 /** One function for every render: the library translates the whole feed again when it changes. */
 const convertMessage = (message: ThreadMessageLike): ThreadMessageLike =>
   message;
-const noSubscription = (): (() => void) => () => {};
 /** One empty list, so the composer sees no change in the queue on every render. */
 const NO_QUEUE_ITEMS: readonly QueueItemState[] = [];
 

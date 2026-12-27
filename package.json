@@ -8,6 +8,7 @@
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
+    "test:duplicates": "node scripts/check-test-duplicates.mjs",
     "test:e2e": "pnpm --filter api build && pnpm -r --workspace-concurrency=1 --if-present test:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

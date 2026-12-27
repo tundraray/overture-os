@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { noSubscription } from '@/lib/no-subscription';
 import type {
   NotificationPermissionState,
   PushDeviceState,
@@ -67,7 +68,6 @@ const readTraits = (): BrowserTraits =>
     maxTouchPoints: navigator.maxTouchPoints,
     standalone: window.matchMedia('(display-mode: standalone)').matches,
   });
-const noSubscription = () => () => {};
 
 /** The traits of this browser; the server's empty ones while rendering there. */
 export function useBrowserTraits(): BrowserTraits {

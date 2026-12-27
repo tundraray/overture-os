@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { noSubscription } from '@/lib/no-subscription';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { focusShellTarget } from '@/lib/focus';
 import {
@@ -55,7 +56,6 @@ export function useGlobalShortcuts(): void {
   }, [actions]);
 }
 
-const subscribeNever = (): (() => void) => () => {};
 const getApplePlatform = (): boolean => isApplePlatform(navigator);
 // The server does not know the platform; hints render «Ctrl» until hydration.
 const getServerApplePlatform = (): boolean => false;
@@ -63,7 +63,7 @@ const getServerApplePlatform = (): boolean => false;
 /** Whether this is macOS or iOS, where shortcuts show ⌘ and ⌥. */
 export function useApplePlatform(): boolean {
   return useSyncExternalStore(
-    subscribeNever,
+    noSubscription,
     getApplePlatform,
     getServerApplePlatform,
   );

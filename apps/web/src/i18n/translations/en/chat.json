@@ -312,6 +312,7 @@
       "restarted": "The server restarted and interrupted the script"
     },
     "trigger": "{tool}: {outcome}, {time}",
+    "unknownAction": "The action may have succeeded. Check the external system before trying again.",
     "authRequired": "Connect your {server} account in “<link>My access</link>”",
     "arguments": "Arguments",
     "result": "Result",

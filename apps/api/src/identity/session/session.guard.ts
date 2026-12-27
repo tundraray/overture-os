@@ -101,41 +101,7 @@ export class SessionGuard implements CanActivate {
       );
     }
     await this.sessions.touch(session);
-    const {
-      id,
-      email,
-      name,
-      isAdmin,
-      trainOwn,
-      trainAny,
-      managePlugins,
-      hasPassword,
-      language,
-      theme,
-      notificationLevel,
-      timeZone,
-      createdAt,
-      newsSeenId,
-      tourDone,
-    } = session.user;
-    return {
-      id,
-      email,
-      name,
-      isAdmin,
-      trainOwn,
-      trainAny,
-      managePlugins,
-      hasPassword,
-      language,
-      theme,
-      notificationLevel,
-      timeZone,
-      createdAt,
-      newsSeenId,
-      tourDone,
-      sessionId: session.sessionId,
-    };
+    return { ...session.user, sessionId: session.sessionId };
   }
 
   /**
@@ -168,7 +134,7 @@ export class SessionGuard implements CanActivate {
  */
 function refusalOf(session: FoundSession): string | undefined {
   if (session.expired) return 'expired';
-  const disabled = session.user.status === UserStatusSchema.enum.disabled;
+  const disabled = session.userStatus === UserStatusSchema.enum.disabled;
   if (disabled) return ENDED_BY_BLOCK;
   if (session.endedReason !== null) return 'ended';
   return undefined;

@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
-  ChevronDownIcon,
-  ClockIcon,
   CornerDownLeftIcon,
   LoaderCircleIcon,
   Trash2Icon,
@@ -17,16 +15,18 @@ import { focusShellTarget } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { useAnnounceRefusals } from '@/lib/shell/use-announce-refusals';
 import { cn } from '@/lib/utils';
-import { entryText } from '@/features/chat/cards/queue-tray';
+import {
+  entryText,
+  MessageTray,
+  useTrayDisclosure,
+  VISIBLE_TRAY_ROWS,
+} from './message-tray';
 import {
   delayedActionErrorText,
   delayedReasonText,
 } from '@/features/chat/delayed-errors';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import { useShellServices } from '@/lib/shell/shell-services';
-
-/** message-queue.md, «Отложено»: three rows are shown, the rest open under «{N} more». */
-const VISIBLE_ROWS = 3;
 
 /** Marks a row's «Send now»: focus goes there after a delete (message-queue.md, Accessibility «Отложено»). */
 const SEND_NOW_ATTRIBUTE = 'data-delayed-send';
@@ -55,7 +55,7 @@ export function DelayedTray({
   const feed = useFeed();
   const { announcer } = useShellServices();
   const field = useComposerFocusTarget();
-  const [unfolded, setUnfolded] = useState(false);
+  const disclosure = useTrayDisclosure(folded);
   const [expanded, setExpanded] = useState(false);
   const [states, setStates] = useState<Record<string, RowState>>({});
   const [initialIds] = useState(() => new Set(delayed.map((row) => row.id)));
@@ -105,41 +105,17 @@ export function DelayedTray({
     else next.focus();
   };
 
-  const visible = expanded ? delayed : delayed.slice(0, VISIBLE_ROWS);
-  const hidden = delayed.length - VISIBLE_ROWS;
-  const heading = t('heading', { count: delayed.length });
-  const shut = folded && !unfolded;
+  const visible = expanded ? delayed : delayed.slice(0, VISIBLE_TRAY_ROWS);
+  const hidden = delayed.length - VISIBLE_TRAY_ROWS;
 
   return (
-    <section
+    <MessageTray
+      {...disclosure}
+      heading={t('heading', { count: delayed.length })}
       aria-label={t('region')}
       data-slot="delayed-tray"
-      className="bg-muted flex w-full min-w-0 shrink-0 flex-col gap-1 rounded-lg border px-3 py-2"
     >
-      {folded ? (
-        <button
-          type="button"
-          aria-expanded={!shut}
-          onClick={() => setUnfolded((value) => !value)}
-          className="text-muted-foreground flex h-4 items-center gap-1.5 rounded-sm text-caption font-medium tabular-nums touch:h-10"
-        >
-          <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 text-start">{heading}</span>
-          <ChevronDownIcon
-            aria-hidden
-            className={cn(
-              'size-3 shrink-0 transition-transform duration-(--duration-fast)',
-              !shut && 'rotate-180',
-            )}
-          />
-        </button>
-      ) : (
-        <p className="text-muted-foreground flex h-4 items-center gap-1.5 text-caption font-medium tabular-nums">
-          <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-          {heading}
-        </p>
-      )}
-      {!shut && (
+      {() => (
         <>
           <ul className="flex flex-col">
             {visible.map((row) => {
@@ -259,6 +235,6 @@ export function DelayedTray({
           )}
         </>
       )}
-    </section>
+    </MessageTray>
   );
 }

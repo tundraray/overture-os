@@ -1,3 +1,7 @@
+import {
+  AGENTS_TOOL_CONFIRMATION,
+  CODE_RUN_TASK_TYPE,
+} from '@overture-os/contracts';
 import { QUESTION_TASK_TYPE, type Task } from '@overture-os/runtime';
 
 import type { Session } from '../session/sessions';
@@ -33,13 +37,36 @@ const TASKS: readonly Task[] = [
     parentId: 'asking',
     status: 'waiting',
     waitReason: 'human',
+    input: {
+      kind: AGENTS_TOOL_CONFIRMATION,
+      payload: {
+        agentId: 'asking',
+        callId: 'write',
+        description: 'Save the report',
+        tool: 'save',
+        server: null,
+        args: {},
+        content: null,
+      },
+    },
+  }),
+  task('script', 'root', {
+    type: CODE_RUN_TASK_TYPE,
+    parentId: 'interrupted',
+    status: 'running',
+    finishedAt: null,
+    input: {
+      callId: 'compute',
+      title: 'Count rows',
+      script: null,
+      startedAt: '2026-01-01T10:00:00Z',
+    },
   }),
   task('queued', 'root', { status: 'queued' }),
 ];
 
-describe('ViewOperations.list', () => {
-  // Catches: a query per agent in a conversation's tree; a mark of one agent shown on another.
-  it('reads the agents of a conversation with one read of each kind', async () => {
+describe('ViewOperations.historyTree', () => {
+  it("reads one tree for agent states, all decisions and the selected agent's scripts", async () => {
     const reads: string[] = [];
     const read = <T>(name: string, answer: T): Promise<T> => {
       reads.push(name);
@@ -66,11 +93,15 @@ describe('ViewOperations.list', () => {
         waitingForSlot: () => read('slots', new Set(['queued'])),
       } as never,
       { withPending: () => read('interrupts', new Set(['interrupted'])) },
-      {} as never,
+      { displays: () => Promise.resolve([{}]) },
       {} as never,
     );
 
-    const agents = await views.list('root', OWNER);
+    const { agents, confirmations, scripts } = await views.historyTree(
+      'interrupted',
+      'root',
+      OWNER,
+    );
 
     expect(
       agents.map(({ agentId, status, waitReason }) => [
@@ -84,6 +115,10 @@ describe('ViewOperations.list', () => {
       ['asking', 'awaiting_confirmation', null],
       ['queued', 'working', 'agent_limit'],
     ]);
+    expect(confirmations).toMatchObject([
+      { decisionId: 'question', agentId: 'asking', status: 'open' },
+    ]);
+    expect(scripts).toMatchObject([{ id: 'script', state: 'running' }]);
     expect(reads.sort()).toEqual(['interrupts', 'sessions', 'slots', 'tree']);
   });
 });

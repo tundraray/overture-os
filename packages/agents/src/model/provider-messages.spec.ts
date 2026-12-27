@@ -430,6 +430,7 @@ describe("history becomes provider messages with every message after its answer'
         fc.array(answerShape, { minLength: 1, maxLength: 6 }),
         (answers) => {
           const entries: HistoryEntry[] = [task(1, 'task')];
+          const expectedCallIds: string[] = [];
           let messageCount = 0;
           const append = (make: (seq: number) => HistoryEntry): void => {
             entries.push(make(entries.length + 1));
@@ -453,6 +454,7 @@ describe("history becomes provider messages with every message after its answer'
               { length: callCount },
               (_, position) => `a${answerIndex}c${position}`,
             );
+            expectedCallIds.push(...callIds);
             append((seq) =>
               answer(
                 seq,
@@ -473,6 +475,7 @@ describe("history becomes provider messages with every message after its answer'
             startTools: [],
           });
 
+          const actualCallIds: string[] = [];
           messages.forEach((message, index) => {
             if (message.role !== 'assistant' || message.toolCalls.length === 0)
               return;
@@ -482,10 +485,11 @@ describe("history becomes provider messages with every message after its answer'
               next?.role === 'tool'
                 ? next.results.map((toolResult) => toolResult.toolCallId)
                 : [];
-            expect(resultIds.sort()).toEqual(
-              message.toolCalls.map((toolCall) => toolCall.toolCallId).sort(),
-            );
+            const callIds = message.toolCalls.map((call) => call.toolCallId);
+            actualCallIds.push(...callIds);
+            expect(resultIds.sort()).toEqual(callIds.sort());
           });
+          expect(actualCallIds.sort()).toEqual(expectedCallIds.sort());
           const toolMessages = messages.filter(
             (message) => message.role === 'tool',
           );

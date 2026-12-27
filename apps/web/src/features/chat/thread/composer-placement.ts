@@ -13,7 +13,7 @@ import { useShellServices } from '@/lib/shell/shell-services';
  * из виджета»): an empty field gets the text, a filled one gets it on a new line after what was typed; focus goes into
  * the field with the caret at the end.
  */
-export type ComposerPlacement = {
+type ComposerPlacement = {
   quote: (quote?: QuoteInfo) => void;
   text: (text: string) => void;
 };

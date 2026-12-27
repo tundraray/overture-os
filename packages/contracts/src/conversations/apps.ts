@@ -124,7 +124,9 @@ const RecordListProps = z.object({
     .describe('The records, usually a Query of store_list'),
   columns: z
     .array(z.string())
-    .describe('Record fields in column order; the first one names the row'),
+    .describe(
+      'Record fields in column order. The first nonempty value names the row, or its ID if all are empty.',
+    ),
   check: z
     .string()
     .optional()

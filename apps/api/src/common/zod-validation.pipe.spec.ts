@@ -17,25 +17,17 @@ const captureBadRequest = (run: () => unknown): HttpException => {
 };
 
 describe('ZodValidationPipe', () => {
-  it('returns the parsed data, not the original value', () => {
+  it('returns the trimmed title and strips undeclared keys', () => {
     const pipe = new ZodValidationPipe(
       z.object({ title: z.string().trim().min(1) }),
     );
 
     const result: unknown = pipe.transform(
-      { title: '  Trip plan  ' },
+      { title: '  Trip plan  ', extra: 1 },
       metadata,
     );
 
     expect(result).toEqual({ title: 'Trip plan' });
-  });
-
-  it('strips keys the schema does not declare', () => {
-    const pipe = new ZodValidationPipe(z.object({ title: z.string() }));
-
-    const result: unknown = pipe.transform({ title: 'x', extra: 1 }, metadata);
-
-    expect(result).toEqual({ title: 'x' });
   });
 
   it('throws 400 VALIDATION_FAILED with the path of each field error and (root) for one of the whole body', () => {

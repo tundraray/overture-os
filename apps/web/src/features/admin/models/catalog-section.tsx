@@ -233,7 +233,7 @@ export function CatalogSection({
     name: model.name,
     cells: [
       <span key="model" className="flex min-w-0 flex-col py-1">
-        <span className="truncate" title={model.name}>
+        <span className="wrap-anywhere whitespace-normal" title={model.name}>
           {model.name}
         </span>
         <span
@@ -321,7 +321,10 @@ export function CatalogSection({
   const offModel = turningOff.model;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section
+      aria-labelledby={headingId}
+      className="model-catalog @container flex flex-col gap-3"
+    >
       {/* Below 768 px the button goes on its own line under the heading. */}
       <div className="flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
         <h2

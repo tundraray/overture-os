@@ -48,10 +48,10 @@ import {
 
 type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 /** A part as the rules below read it: its type and the fields the feed build put on it. */
-export type TurnPart = { readonly type: string };
+type TurnPart = { readonly type: string };
 
 /** The group paths of a turn's message (chat-aui-model KD-2). */
-export type TurnGroupKey =
+type TurnGroupKey =
   'group-chain' | 'group-steps' | 'group-reasoning' | `group-launch-${number}`;
 
 const STEPS: readonly TurnGroupKey[] = ['group-chain', 'group-steps'];
@@ -192,7 +192,7 @@ export function useTurnGroupBy() {
 }
 
 /** What the chain's summary counts over its parts (TL-02, MC-1). */
-export type ChainCounts = {
+type ChainCounts = {
   /** Tool calls; a launch call stands in the subagent block, outside the chain. */
   calls: number;
   /** Calls that ended in a tool error or a lost server (run-activity.md, «С ошибками»). */
@@ -319,7 +319,7 @@ export function turnEndOf({
 }
 
 /** What the going turn is on (TL-02): a call by its name. */
-export type GoingStep = { toolName: string; artifact: unknown } | null;
+type GoingStep = { toolName: string; artifact: unknown } | null;
 
 /**
  * The step the going turn is on: the chain's latest running call. Agents are no

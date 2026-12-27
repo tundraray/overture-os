@@ -134,7 +134,7 @@ export const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {
   },
 };
 
-export const ArgLabelsSchema = z.record(z.string(), z.string());
+const ArgLabelsSchema = z.record(z.string(), z.string());
 export const RecordedSchema = z.array(z.string()).min(1);
 export const MemoryArgsSchema = z.object({ description: z.string() });
 const NotepadCreateArgsSchema = z.object({ title: z.string() });

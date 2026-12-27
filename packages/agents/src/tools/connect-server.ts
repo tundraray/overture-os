@@ -67,7 +67,6 @@ export function createConnectServerTool(deps: {
     mode: 'outside',
     confirmation: {
       kind: AGENTS_CONNECT_CONFIRMATION,
-      content: (args) => ({ server: args.server }),
       async review(args, caller) {
         const listed = caller.connectable.some(
           ({ server }) => server === args.server,

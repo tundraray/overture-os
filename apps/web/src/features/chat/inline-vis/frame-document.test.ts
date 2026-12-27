@@ -1,8 +1,8 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 import {
   buildFrameDocument,
-  FRAME_SANDBOX,
   readFrameMessage,
   WEBRTC_DELETE,
   type FrameMessage,
@@ -24,6 +24,12 @@ function parse(html: string): Document {
 
 // AC-10.1, AC-10.2, AC-10.5; invariants 2 and 3 (design-inline-vis.md, KD-3, KD-4, KD-8).
 describe('buildFrameDocument', () => {
+  it('disables the peer connection constructor during frame initialization', () => {
+    const frameWindow = { RTCPeerConnection: class {} };
+    runInNewContext(WEBRTC_DELETE, { window: frameWindow });
+    expect(frameWindow.RTCPeerConnection).toBeUndefined();
+  });
+
   it.each<[string, string]>([
     ['a fragment', '<p>chart</p><script>draw()</script>'],
     [
@@ -71,11 +77,6 @@ describe('buildFrameDocument', () => {
     expect(
       doc.querySelector('script[type="application/json"]')?.textContent,
     ).toBe('{"a":1}');
-  });
-
-  // Invariant 2: one more sandbox flag would give the page a way out of the frame.
-  it('gives the frame only allow-scripts', () => {
-    expect(FRAME_SANDBOX).toBe('allow-scripts');
   });
 });
 

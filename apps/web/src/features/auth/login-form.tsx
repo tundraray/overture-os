@@ -1,8 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from 'react';
 import { CircleX, Info, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { noSubscription } from '@/lib/no-subscription';
 import { cn } from '@/lib/utils';
 import {
   IdentityErrorCode,
@@ -46,6 +53,12 @@ type FieldErrors = { login?: string; password?: string };
 export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   const t = useTranslations('login');
   const returnPath = nextPath(next);
+  // Keep the password form disabled until React can handle the submission.
+  const ready = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
   const [providers, setProviders] = useState<ProviderButtonList | null>(null);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -84,7 +97,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
       ? null
       : loginReasonOf({ reason, error, providerName });
   const shownReason = formReason ?? queryReason;
-  const busy = submitting || leavingTo !== null;
+  const busy = !ready || submitting || leavingTo !== null;
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>,
@@ -122,7 +135,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   return (
     <div className="flex flex-col gap-6">
       {shownReason !== null && <ReasonBlock reason={shownReason} />}
-      <form noValidate onSubmit={handleSubmit}>
+      <form method="post" noValidate onSubmit={handleSubmit}>
         <FieldGroup className="gap-4">
           <Field data-invalid={fieldErrors.login !== undefined}>
             <FieldLabel htmlFor="login">{t('loginLabel')}</FieldLabel>

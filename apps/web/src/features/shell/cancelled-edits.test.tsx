@@ -45,10 +45,9 @@ it('a cancelled edit comes back from its own notice, and leaving the conversatio
   const { rerender } = render(tree());
 
   await editAndCancel(', first');
-  await waitFor(() => expect(notices()).toHaveLength(1));
+  const firstNotice = await screen.findByText('Changes discarded');
   await editAndCancel(', second');
-  // The first notice has gone, and the second one stands.
-  await waitFor(() => expect(notices()).toHaveLength(2));
+  await waitFor(() => expect(firstNotice).not.toBeInTheDocument());
   await waitFor(() => expect(notices()).toHaveLength(1));
 
   await user.click(screen.getByRole('button', { name: 'Bring them back' }));

@@ -25,22 +25,25 @@ import {
 
 import {
   applyDraftPart,
+  draftAfterRead,
+  reasoningTimesAfterRead,
+  type Draft,
+  type DraftPart,
+} from './draft';
+import {
   arrivingTextOf,
   canFork,
   documentCardOf,
-  draftAfterRead,
   feedViewOf,
   isOwnTextMessage,
   launchNodesOf,
   newDividerSeq,
-  reasoningTimesAfterRead,
   scheduleCardOf,
   orderAgents,
+  statusOf,
   taskCardOf,
   trayEntries,
   waitingDecisions,
-  type Draft,
-  type DraftPart,
   type FeedMessageMeta,
   type ToolCallArtifact,
   type OptimisticEntry,
@@ -1880,7 +1883,7 @@ describe('the feed build', () => {
       draftAtStart: atStart,
       draft: atEnd,
       added: [],
-      view,
+      status: statusOf(view),
     });
 
     expect(summary(feedMessages(view, draft))).toEqual(feed);
@@ -1909,7 +1912,12 @@ describe('the feed build', () => {
     });
 
     expect(
-      draftAfterRead({ draftAtStart: null, draft, added: [stored], view }),
+      draftAfterRead({
+        draftAtStart: null,
+        draft,
+        added: [stored],
+        status: statusOf(view),
+      }),
     ).toBe(kept ? draft : null);
   });
 

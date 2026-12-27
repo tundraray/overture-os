@@ -108,16 +108,6 @@ export interface InsertedMessage {
   woken: boolean;
 }
 
-interface InboxDeps {
-  db: Db;
-  repository: RuntimeInboxRepository;
-  tasks: Tasks;
-  taskRows: RuntimeTasksRepository;
-  logger: Logger;
-  /** `INBOX_PAYLOAD_MAX_BYTES`. */
-  inboxPayloadMaxBytes: number;
-}
-
 /**
  * The wake-up a message brings to its recipient (data-model/design-runtime.md): waiting for messages → `queued`; waiting for its children →
  * `queued` by the `child_finished` of an awaited child (`awaited_step` = the recipient's `step_no`)
@@ -179,24 +169,21 @@ async function wakeChange(
  */
 @Injectable()
 export class Inbox {
-  private readonly deps: InboxDeps;
+  private readonly logger: Logger;
+  private readonly inboxPayloadMaxBytes: number;
 
   constructor(
-    @Inject(Db) db: Db,
-    @Inject(RuntimeInboxRepository) repository: RuntimeInboxRepository,
-    @Inject(Tasks) tasks: Tasks,
-    @Inject(RuntimeTasksRepository) taskRows: RuntimeTasksRepository,
+    @Inject(Db) private readonly db: Db,
+    @Inject(RuntimeInboxRepository)
+    private readonly repository: RuntimeInboxRepository,
+    @Inject(Tasks) private readonly tasks: Tasks,
+    @Inject(RuntimeTasksRepository)
+    private readonly taskRows: RuntimeTasksRepository,
     @Inject(RUNTIME_LOGGER) logger: Logger,
     @Inject(RUNTIME_CONFIG) config: RuntimeConfig,
   ) {
-    this.deps = {
-      db,
-      repository,
-      tasks,
-      taskRows,
-      logger: logger.child({ service: 'inbox' }),
-      inboxPayloadMaxBytes: config.inboxPayloadMaxBytes,
-    };
+    this.logger = logger.child({ service: 'inbox' });
+    this.inboxPayloadMaxBytes = config.inboxPayloadMaxBytes;
   }
 
   /**
@@ -208,7 +195,6 @@ export class Inbox {
   async enqueue(
     message: Omit<NewMessage, 'finishedChild'>,
   ): Promise<EnqueuedMessage> {
-    const { db, logger, inboxPayloadMaxBytes } = this.deps;
     const startedAt = Date.now();
     const fields = {
       taskId: message.recipientId,
@@ -219,18 +205,21 @@ export class Inbox {
     try {
       const reserved = reservedKindProblem(message.kind);
       if (reserved !== undefined) throw new Error(reserved);
-      const tooLarge = payloadTooLarge(message.payload, inboxPayloadMaxBytes);
+      const tooLarge = payloadTooLarge(
+        message.payload,
+        this.inboxPayloadMaxBytes,
+      );
       if (tooLarge) throw tooLarge;
       const inserted = await withTxRetry(
         {
-          db,
-          logger,
+          db: this.db,
+          logger: this.logger,
           operation: 'inbox.enqueue',
           taskId: message.recipientId,
         },
         () => this.insertMessage(message),
       );
-      logger.info('message enqueued', {
+      this.logger.info('message enqueued', {
         ...fields,
         ...taskLogFields(inserted.recipient),
         messageId: inserted.messageId,
@@ -241,7 +230,7 @@ export class Inbox {
       });
       return { messageId: inserted.messageId, seq: inserted.seq };
     } catch (error) {
-      logger.warn('message not enqueued', {
+      this.logger.warn('message not enqueued', {
         ...fields,
         durationMs: Date.now() - startedAt,
         error,
@@ -252,7 +241,7 @@ export class Inbox {
 
   /** The task's pending messages by `seq`; `[]` for another owner's or a missing task. */
   async listPending(taskId: string, ownerId: string): Promise<StepMessage[]> {
-    const rows = await this.deps.repository.listPendingOwned(taskId, ownerId);
+    const rows = await this.repository.listPendingOwned(taskId, ownerId);
     return rows.map(toStepMessage);
   }
 
@@ -269,18 +258,17 @@ export class Inbox {
    * one recipient keep the order of these held writes.
    */
   async insertMessage(message: NewMessage): Promise<InsertedMessage> {
-    const { repository, tasks, taskRows } = this.deps;
     const notFound = () =>
       new RuntimeError(
         'TASK_NOT_FOUND',
         `Task ${message.recipientId} not found`,
       );
-    const found = await taskRows.findOwned(
+    const found = await this.taskRows.findOwned(
       message.recipientId,
       message.ownerId,
     );
     if (!found || found.type === QUESTION_TASK_TYPE) throw notFound();
-    const recipient = await tasks.hold({
+    const recipient = await this.tasks.hold({
       taskId: found.taskId,
       from: TaskStatusSchema.options,
     });
@@ -288,23 +276,23 @@ export class Inbox {
     if (!recipient || recipient.deletedAt !== null) throw notFound();
     const messageId = randomUUID();
     const revive = message.revive ?? false;
-    const seq = await repository.insert({
+    const seq = await this.repository.insert({
       messageId,
       recipientId: recipient.taskId,
       kind: message.kind,
       payload: message.payload,
       revive,
     });
-    await tasks.signal(recipient);
+    await this.tasks.signal(recipient);
 
-    const wake = await wakeChange(taskRows, recipient, {
+    const wake = await wakeChange(this.taskRows, recipient, {
       revive,
       wakesAwaiting: message.wakesAwaiting ?? false,
       finishedChild: message.finishedChild,
     });
     if (wake === undefined)
       return { messageId, seq, held: recipient, recipient, woken: false };
-    const woken = await writeHeld(tasks, recipient, wake);
+    const woken = await writeHeld(this.tasks, recipient, wake);
     return { messageId, seq, held: recipient, recipient: woken, woken: true };
   }
 
@@ -317,23 +305,23 @@ export class Inbox {
     messages: readonly StepMessage[],
   ): Promise<readonly StepMessage[]> {
     if (messages.length === 0) return [];
-    const rows = await this.deps.repository.markDelivered(
+    const rows = await this.repository.markDelivered(
       task.taskId,
       messages.map((message) => message.messageId),
     );
     if (rows.length === 0) return [];
-    await this.deps.tasks.signal(task);
+    await this.tasks.signal(task);
     const marked = new Set(rows.map((row) => row.messageId));
     return messages.filter((message) => marked.has(message.messageId));
   }
 
   /** The task's pending messages by `seq`. */
   loadPending(taskId: string): Promise<RuntimeInboxRow[]> {
-    return this.deps.repository.listPending(taskId);
+    return this.repository.listPending(taskId);
   }
 
   /** Whether a message with `revive` waits in the task's inbox. */
   hasPendingRevive(taskId: string): Promise<boolean> {
-    return this.deps.repository.hasPendingRevive(taskId);
+    return this.repository.hasPendingRevive(taskId);
   }
 }

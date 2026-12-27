@@ -200,7 +200,35 @@ export class ViewOperations {
   }
 
   async list(rootId: string, ownerId: string): Promise<AgentView[]> {
+    return this.agentsOf(await this.tree(rootId, ownerId), ownerId);
+  }
+
+  /** One owner's tree supplies the agents, all decisions and the selected agent's scripts for a history page. */
+  async historyTree(
+    agentId: string,
+    rootId: string,
+    ownerId: string,
+  ): Promise<{
+    agents: AgentView[];
+    confirmations: AgentConfirmation[];
+    scripts: BackgroundScript[];
+  }> {
     const tree = await this.tree(rootId, ownerId);
+    const [agents, confirmations] = await Promise.all([
+      this.agentsOf(tree, ownerId),
+      this.confirmationsOf(tree),
+    ]);
+    return {
+      agents,
+      confirmations,
+      scripts: backgroundScriptsOf(tree, agentId),
+    };
+  }
+
+  private async agentsOf(
+    tree: readonly Task[],
+    ownerId: string,
+  ): Promise<AgentView[]> {
     const agents = agentTasksOf(tree);
     const found = await this.sessions.getMany(
       agents.map((task) => task.taskId),
@@ -330,13 +358,11 @@ export class ViewOperations {
     });
   }
 
-  async confirmations(
-    rootId: string,
-    ownerId: string,
+  private async confirmationsOf(
+    tree: readonly Task[],
   ): Promise<AgentConfirmation[]> {
-    // `AGENT_NOT_FOUND` for another owner's or no tree. A confirmation is a question task of the tree
-    // (data-model/design-runtime.md, KD-3): its input is the request, its result the decision.
-    const questions = (await this.tree(rootId, ownerId)).filter(isQuestion);
+    // A question's input is the confirmation request and its result is the decision.
+    const questions = tree.filter(isQuestion);
     const requests = questions.map((question) => ({
       question,
       ...QuestionInputSchema.parse(question.input),
@@ -405,15 +431,6 @@ export class ViewOperations {
         return { ...card, kind: confirmationKind };
       },
     );
-  }
-
-  /** The background scripts the agent of the tree itself started, by start time. */
-  async scripts(
-    agentId: string,
-    rootId: string,
-    ownerId: string,
-  ): Promise<BackgroundScript[]> {
-    return backgroundScriptsOf(await this.tree(rootId, ownerId), agentId);
   }
 
   /**

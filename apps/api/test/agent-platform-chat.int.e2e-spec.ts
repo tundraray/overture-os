@@ -412,10 +412,7 @@ const AGENT_ROUTES: readonly RouteCall[] = [
   { method: 'post', path: (id) => `/agents/${id}/restart` },
 ];
 
-/**
- * The conversation routes that take an id (Contract Definitions), all but the send; a foreign or missing id
- * answers `THREAD_NOT_FOUND`.
- */
+/** These requests must give the same response for foreign, deleted and missing conversations. */
 const THREAD_ROUTES: readonly RouteCall[] = [
   { method: 'get', path: (id) => `/threads/${id}` },
   {
@@ -1476,7 +1473,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         // The helper asks only after the reader's turn ended, so the notice of its wait comes as a turn of its own
         helperHeld.open();
         const helperAsks = await waitFor(
-          () => api.agentPage(helperId),
+          () => api.agentPage(helperId.toUpperCase()),
           (page) =>
             page.decisions.some((decision) => decision.status === 'open'),
           "the helper's open request",
@@ -1871,11 +1868,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   // - Row A "list, rename, delete" (UC-3, AC-14.3): owner U has 25 conversations with distinct `updatedAt`. Then: page 1 has 20 items and a `nextCursor`, page 2 has 5 and none; the union is the 25 ids, no duplicates, in `updatedAt` descending order; a send into the oldest conversation moves it to the top of page 1; rename with `"  "` answers 400 `VALIDATION_FAILED` and with `" Report "` answers 200 with the trimmed title; a bad cursor answers 400 `INVALID_CURSOR`; delete answers 204, then `GET`, `PATCH`, `GET .../history`, `POST .../interrupt` and a second `DELETE` all answer 404 `THREAD_NOT_FOUND` with the same body as for a random id, and so does `GET .../agents`; a send to the deleted id is 404 with the constant body and creates nothing; the root's task row is `stopped` and marked deleted, its session row is marked deleted and its history entries stay; between right after the delete and after those requests the tree's rows (tasks, queues, history, decisions, session) and its ledger rows do not change; the list no longer contains it.
   // - Row B "the automatic title" (UC-3, DC-2, Invariant 2, Invariant 4; four cases): (1) the first message with a scripted title: the 202 is returned before the title is written (the title call is held on a latch), then after the release the thread's title is the scripted text (trimmed per the unit rules) and the ledger holds one extra row without a task id; (2) the user renames the conversation while the generation is held: after the release the manual title is intact; (3) a generation that fails: the title stays empty, a warning is logged without the message text, the message itself was accepted and answered; (4) the next send retries the generation and the title is then written.
   // - Row C "delete with a working agent, and the money" (UC-4, AC-14.4, Flow 6): a conversation whose child agent waits on a held read call, with ledger rows written by the chat and the child (literal costs). Record `GET /spend` and the fixture journal length. Delete the conversation -> 204. Then: `GET /agents/:childId/history` and `.../run` answer 404 `AGENT_NOT_FOUND`; after the held call is released and workers run, the fixture journal gains no entry and the scripted model's call counter for the tree is unchanged; `GET /spend` returns the same sum as before. Second case: a delete and a first send started together on an id without a first message: the send is 202 either way; the delete is 204 when it ran after the root was created (the list loses the conversation) or 404 when it found nothing (the conversation is listed).
-  // Plan Notes 5(b): the pages of 25 conversations, the renames and the bad cursor of row A are rows of
-  // the rewritten `threads.e2e-spec.ts` (T6.4); here row A asserts only the move to the top on a send and
-  // the deleted conversation: gone from the list, 404 on every route and the send, its rows kept and nothing woken.
   it(
-    'INT-3 A: a send moves a conversation to the top, and a deleted conversation leaves the list, keeps its rows and answers 404 on every route, the send included',
+    'a send moves a conversation to the top, and deletion hides it while preserving its history and refusing new messages',
     async () => {
       // Given: three conversations of one owner, each started by its first message, listed last changed first
       const api = chatApi(harness.app, INT3.a);
@@ -1933,8 +1927,6 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         (await api.listThreads()).threads.map((summary) => summary.id),
       ).toEqual([before[0], before[1]]);
 
-      // Then: every conversation route answers 404 `THREAD_NOT_FOUND` with the same body as a random id
-      expect(THREAD_ROUTES).toHaveLength(7);
       for (const route of THREAD_ROUTES)
         await expectSameAsMissing(api, route, bottom, 'THREAD_NOT_FOUND');
       // And: a send to the deleted id is 404 with the constant body — a random id would be a first message
@@ -2456,7 +2448,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         for (const stream of streams) await stream.next('ready');
         const before = await treeSnapshot(harness, aThread.id, aRoot);
 
-        // When / Then: B calls every route with A's ids — each answer equals the answer for a missing id
+        // A request from B must not reveal that A's conversation exists.
         for (const route of THREAD_ROUTES)
           await expectSameAsMissing(b, route, aThread.id, 'THREAD_NOT_FOUND');
         // A send to an id that exists for nobody is a first message; A's id is taken, and not by B's conversation

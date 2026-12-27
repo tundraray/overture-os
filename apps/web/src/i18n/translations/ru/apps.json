@@ -34,6 +34,7 @@
   "control": {
     "all": "Все",
     "delete": "Удалить",
+    "record": "Запись {id}",
     "deleteRow": "Удалить «{row}»",
     "rowAction": "{label}: {row}",
     "deleteTitle": "Удалить запись?",

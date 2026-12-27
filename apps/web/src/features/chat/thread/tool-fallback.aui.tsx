@@ -245,7 +245,7 @@ function ToolBlock({
     : reasonLine(t, tChat, tAgents, {
         outcome,
         artifact,
-        server: server ?? toolName,
+        server,
         toolName,
         result,
         tokenServer:

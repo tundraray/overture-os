@@ -81,7 +81,7 @@ export function hasHolders({
 }
 
 /** The name a list gives a plugin's record, `plugin:name` (plugins KD-3); any other record keeps its own. */
-export function listedName(record: LibraryRecord): string {
+function listedName(record: LibraryRecord): string {
   return record.plugin === null
     ? record.name
     : `${record.plugin.name}:${record.name}`;

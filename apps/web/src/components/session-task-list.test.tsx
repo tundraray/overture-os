@@ -18,6 +18,7 @@ it('useReloadOnChange reads again when the stream is ready', () => {
     ),
   });
 
+  expect(reload).not.toHaveBeenCalled();
   source.emit('ready', {});
   expect(reload).toHaveBeenCalledTimes(1);
 

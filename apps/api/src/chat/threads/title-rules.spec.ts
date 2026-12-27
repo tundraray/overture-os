@@ -49,7 +49,6 @@ describe("generated title rules trim, unquote and cap the model's text", () => {
       '  План \t отпуска   летом ',
       'План отпуска летом',
     ],
-    ['cuts 120 chars to 80', 'я'.repeat(120), 'я'.repeat(80)],
     [
       'cuts by code point, never splitting a surrogate pair',
       '𝔸'.repeat(100),

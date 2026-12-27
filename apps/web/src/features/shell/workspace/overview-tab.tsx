@@ -21,7 +21,7 @@ import { PlanCompact } from '@/components/assistant-ui/elements/plan';
 import { ShellLink } from '@/components/shell-link';
 import { AgentRow, shownStatus } from '@/features/chat/cards/agent-row';
 import { usePanelControls } from '@/features/chat/cards/compact-card';
-import { entryText } from '@/features/chat/cards/queue-tray';
+import { entryText } from '@/features/chat/cards/message-tray';
 import {
   FileName,
   FileOpenTarget,

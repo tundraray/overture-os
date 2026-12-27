@@ -154,8 +154,10 @@ function RecordRow({
   const [deleting, setDeleting] = useState(false);
   // The check mark stands in its new place from the toggle until the re-read rows say the same.
   const [toggled, setToggled] = useState<boolean | null>(null);
-  const text = columns.map((column) => cellText(row[column])).join(' · ');
-  const name = cellText(row[columns[0] ?? '']);
+  const cells = columns.map((column) => cellText(row[column]));
+  const text = cells.join(' · ');
+  const name =
+    cells.find((cell) => cell.trim() !== '') ?? t('record', { id: row.id });
   const stored = check === undefined ? false : row[check] === true;
   if (toggled !== null && toggled === stored) setToggled(null);
 

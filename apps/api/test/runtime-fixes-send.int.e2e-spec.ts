@@ -238,10 +238,9 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
           }),
         ),
       );
-      expect(sentT2.map((sent) => typeof sent.messageId)).toEqual([
-        'string',
-        'string',
-      ]);
+      const messageIds = sentT2.map((sent) => sent.messageId);
+      expect(messageIds).toEqual([expect.any(String), expect.any(String)]);
+      expect(new Set(messageIds).size).toBe(2);
       const afterT2 = await untilSettled(
         apiA,
         threadA,

@@ -417,9 +417,6 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       required: (args) =>
         args.action === 'delete' || args.action === 'delegate',
       editableArgs: false,
-      content() {
-        throw new Error(`${MANAGE_TASK_TOOL} builds its card in review`);
-      },
       review,
     },
     // Titles, descriptions, labels and comments are the user's text: only what names the call goes to the log.

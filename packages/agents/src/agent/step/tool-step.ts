@@ -848,11 +848,9 @@ export async function runToolStep(
 
       // Plan mode: a changing call waits for the approved order of steps, and the order is proposed only in it. An
       // approved `propose_steps` passes: plan mode lasts until its result is written.
-      const planRefused = planRefusal({
-        ...toolFactsOf(resolved.tool),
-        planMode,
-        needsCard: runner.needsConfirmation(resolved),
-      });
+      const facts = toolFactsOf(resolved.tool);
+      const needsCard = runner.needsConfirmation(resolved);
+      const planRefused = planRefusal({ ...facts, planMode, needsCard });
       if (planRefused !== null) {
         ctx.logger.info('tool call refused by the plan mode rule', {
           callId: call.callId,
@@ -895,11 +893,8 @@ export async function runToolStep(
       const trainingUnasked =
         caller.trainingId !== null &&
         (caller.attendance.kind === 'nobody' ||
-          !answeredByTheUser(toolFactsOf(resolved.tool).cardKind));
-      if (
-        runner.needsConfirmation(resolved) &&
-        !(trainingUnasked && isMcp(resolved.tool))
-      ) {
+          !answeredByTheUser(facts.cardKind));
+      if (needsCard && !(trainingUnasked && isMcp(resolved.tool))) {
         const callDecision =
           decision?.callId === call.callId ? decision : undefined;
         const startedAt = new Date();

@@ -1,4 +1,6 @@
 import { render, screen } from '@/test/render';
+import { TestIntlProvider } from '@/test/intl';
+import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +23,20 @@ function serveProviders(list: ProviderButtonList): void {
 }
 
 describe('login page: form only without providers, divider and buttons with them, one reason for any bad credential with the password cleared, and the reason of the query shown above the form', () => {
+  it('keeps credentials out of the URL before the login form becomes interactive', () => {
+    const page = document.createElement('div');
+    page.innerHTML = renderToString(
+      <TestIntlProvider>
+        <LoginForm />
+      </TestIntlProvider>,
+    );
+
+    expect(page.querySelector('form')?.method).toBe('post');
+    expect(page.querySelector('#login')).toBeDisabled();
+    expect(page.querySelector('#password')).toBeDisabled();
+    expect(page.querySelector('button[type="submit"]')).toBeDisabled();
+  });
+
   it('shows only the form without providers (AC-01.1, AC-32.3)', async () => {
     serveProviders([]);
     render(<LoginForm />);

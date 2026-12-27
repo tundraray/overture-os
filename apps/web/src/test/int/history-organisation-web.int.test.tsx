@@ -513,6 +513,16 @@ describe('history-organisation / web - the list, the archive, links, the outline
         answer: refusal(413, { errorCode: 'FILE_TOO_LARGE', limitMb: 25 }),
         text: /^The file is larger than 25 MB\./,
       },
+      {
+        row: 'START_REFUSED',
+        file: exportFile(),
+        answer: refusal(409, {
+          errorCode: 'START_REFUSED',
+          reason: 'model_not_configured',
+          model: null,
+        }),
+        text: /^No chat model is set up\. Contact your Overture OS administrator\.$/,
+      },
     ];
     for (const { row, file, answer: refused, text } of rows) {
       if (refused !== undefined) answer = refused;
@@ -533,8 +543,8 @@ describe('history-organisation / web - the list, the archive, links, the outline
     await waitFor(() =>
       expect(view.router.push).toHaveBeenCalledWith(`/chat/${imported.id}`),
     );
-    // Three refusals and the accepted file reached the server, each with a file part and the English title mark.
-    expect(sent).toHaveLength(4);
+    // Four refusals and the accepted file reached the server, each with a file part and the English title mark.
+    expect(sent).toHaveLength(5);
     for (const body of sent) {
       expect(body).toMatch(/name="titleSuffix"\r\n\r\n\(import\)\r\n/);
       // jsdom's File reaches the network without its name and bytes: only the part is there to see.

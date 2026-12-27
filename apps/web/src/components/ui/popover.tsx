@@ -142,7 +142,7 @@ function TextPopover({
 }
 
 /** Why a hover card opens or closes: Base UI's reasons, and the trigger's own focus and blur. */
-export type HoverCardReason =
+type HoverCardReason =
   PopoverPrimitive.Root.ChangeEventReason | 'trigger-focus-in' | 'trigger-blur';
 
 type HoverCardProps = {

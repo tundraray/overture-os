@@ -1,9 +1,9 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
 
+import type { Draft } from '@/features/chat/feed/draft';
 import {
   liveTail,
   settledFeed,
-  type Draft,
   type FeedView,
   type OptimisticEntry,
 } from '@/features/chat/feed/to-feed';

@@ -40,15 +40,18 @@ import {
   applyDraftPart,
   draftAfterRead,
   reasoningTimesAfterRead,
+  type Draft,
+  type ReasoningTime,
+} from './draft';
+import {
   drawsPending,
   feedViewOf,
   isBusy,
   joinWindowMarks,
   lacksTask,
+  statusOf,
   waitingDecisions,
   waitingTitleOf,
-  type Draft,
-  type ReasoningTime,
   type FeedView,
   type OptimisticEntry,
 } from './to-feed';
@@ -491,7 +494,7 @@ export function createFeedStore({
         draftAtStart: before.draft,
         draft: current.draft,
         added,
-        view,
+        status: statusOf(view),
       }),
       reasoningTimes: reasoningTimesAfterRead({
         times: current.reasoningTimes,

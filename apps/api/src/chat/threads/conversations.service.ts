@@ -713,7 +713,7 @@ export class ConversationsService {
     ownerId: string,
     throughSeq: number | undefined,
   ): Promise<void> {
-    await this.markWithSummary(threadId, ownerId, () =>
+    await this.updateWithSummary(threadId, ownerId, () =>
       this.conversations.markSeen(threadId, ownerId, throughSeq),
     );
   }
@@ -724,7 +724,7 @@ export class ConversationsService {
    * (KD-3). A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`.
    */
   async markUnread(threadId: string, ownerId: string): Promise<void> {
-    await this.markWithSummary(threadId, ownerId, () =>
+    await this.updateWithSummary(threadId, ownerId, () =>
       this.conversations.markUnread(threadId, ownerId),
     );
   }
@@ -761,20 +761,20 @@ export class ConversationsService {
     this.logger.info('conversations marked seen', { ownerId, marked });
   }
 
-  /** One transaction with the mark's write and the conversation's `summary`; nothing is sent for a missing root. */
-  private async markWithSummary(
+  /** Write the change and signal the conversation's summary in one transaction, only for an existing root. */
+  private async updateWithSummary(
     threadId: string,
     ownerId: string,
-    mark: () => Promise<boolean>,
+    update: () => Promise<boolean>,
   ): Promise<void> {
-    const marked =
+    const updated =
       isUuid(threadId) &&
       (await this.db.transaction(async () => {
-        if (!(await mark())) return false;
+        if (!(await update())) return false;
         await this.signalSummary(threadId, ownerId);
         return true;
       }));
-    if (!marked) throw httpError('THREAD_NOT_FOUND');
+    if (!updated) throw httpError('THREAD_NOT_FOUND');
   }
 
   /**
@@ -787,21 +787,9 @@ export class ConversationsService {
     ownerId: string,
     level: NotificationLevel | null,
   ): Promise<void> {
-    const written =
-      isUuid(threadId) &&
-      (await this.db.transaction(async () => {
-        if (
-          !(await this.conversations.setNotificationLevel(
-            threadId,
-            ownerId,
-            level,
-          ))
-        )
-          return false;
-        await this.signalSummary(threadId, ownerId);
-        return true;
-      }));
-    if (!written) throw httpError('THREAD_NOT_FOUND');
+    await this.updateWithSummary(threadId, ownerId, () =>
+      this.conversations.setNotificationLevel(threadId, ownerId, level),
+    );
   }
 
   /**
@@ -845,17 +833,9 @@ export class ConversationsService {
     ownerId: string,
     archived: boolean,
   ): Promise<void> {
-    const written =
-      isUuid(threadId) &&
-      (await this.db.transaction(async () => {
-        if (
-          !(await this.conversations.setArchived(threadId, ownerId, archived))
-        )
-          return false;
-        await this.signalSummary(threadId, ownerId);
-        return true;
-      }));
-    if (!written) throw httpError('THREAD_NOT_FOUND');
+    await this.updateWithSummary(threadId, ownerId, () =>
+      this.conversations.setArchived(threadId, ownerId, archived),
+    );
   }
 
   /**
@@ -947,19 +927,18 @@ export class ConversationsService {
    * delayed messages by term (composer-context KD-6): a deleted conversation is missing, so its rows show nowhere.
    */
   async view(
-    threadId: string,
+    requestedThreadId: string,
     ownerId: string,
     query: HistoryQuery,
   ): Promise<ConversationView> {
-    const owned = await this.owned(threadId, ownerId);
+    const owned = await this.owned(requestedThreadId, ownerId);
+    const threadId = owned.rootId;
     const thread = toThreadSummary(owned);
     const [
       task,
-      views,
+      { agents: views, confirmations, scripts },
       window,
       messages,
-      confirmations,
-      scripts,
       training,
       tracked,
       conversation,
@@ -967,7 +946,7 @@ export class ConversationsService {
       costUsd,
     ] = await Promise.all([
       this.tasks.get(threadId, ownerId),
-      this.views.list(threadId, ownerId),
+      this.views.historyTree(threadId, threadId, ownerId),
       this.views.window({
         agentId: threadId,
         ownerId,
@@ -975,8 +954,6 @@ export class ConversationsService {
         limit: HISTORY_PAGE_SIZE,
       }),
       this.inbox.listPending(threadId, ownerId),
-      this.views.confirmations(threadId, ownerId),
-      this.views.scripts(threadId, threadId, ownerId),
       this.training.ofConversation(threadId),
       this.trackerTasks.findByConversation(threadId),
       this.conversations.find(threadId),

@@ -275,7 +275,7 @@ const INPUT = {
 it("a write script's confirmation carries its description and code", () => {
   const { confirmation } = scriptRun({ ...SCRIPT, class: 'write' }, null);
 
-  expect(confirmation?.content({ input: INPUT }, [])).toEqual({
+  expect(confirmation?.content?.({ input: INPUT }, [])).toEqual({
     canCall: [],
     script: { description: 'Collect the logs.', code: 'return { count: 1 };' },
   });

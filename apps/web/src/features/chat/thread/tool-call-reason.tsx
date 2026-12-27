@@ -161,8 +161,7 @@ export function SavedRecordActions({ record }: { record: ChipRecord }) {
 }
 
 /**
- * The line under the header, shown even when collapsed: the refusal reason (MC-22), or the MC-10 way to
- * sign in to the server's account, or why a code run was interrupted; other outcomes have none. A library call's refusal is `LibraryRefusalLine`.
+ * The line under the header stays visible when collapsed. A library call's refusal is `LibraryRefusalLine`.
  * A record tool that changes a record reads its refusal as "Not saved:" and the platform's text as is (KD-4),
  * except an `unattended` one.
  */
@@ -180,13 +179,21 @@ export function reasonLine(
   }: {
     outcome: CallOutcome;
     artifact: unknown;
-    server: string;
+    server: string | null;
     toolName: string;
     result: unknown;
     /** The call's MCP server works with personal tokens: a rejected token reads MC-45 instead of MC-10. */
     tokenServer: boolean;
   },
 ): ReasonLine | null {
+  // An unrecognized value can also display as "unknown". Only a reported outcome can mean a change went through.
+  if (
+    outcome === 'unknown' &&
+    server !== null &&
+    field(artifact, 'outcome') === 'unknown'
+  ) {
+    return { content: tChat('tool.unknownAction') };
+  }
   // CC-03: a `connect_server` refusal names who could not answer, or the server the user has no access to.
   if (outcome === 'refused' && toolName === CONNECT_SERVER_TOOL) {
     const reason = refusalReasonOf(artifact);
@@ -221,7 +228,7 @@ export function reasonLine(
       content: tChat.rich(
         tokenServer ? 'tool.tokenRejected' : 'tool.authRequired',
         {
-          server,
+          server: server ?? toolName,
           link: (chunks) => (
             <Link href={ACCOUNT_PATH} className={LINK_CLASS}>
               {chunks}

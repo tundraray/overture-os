@@ -73,7 +73,7 @@ import {
 import { FeedTray } from '@/features/chat/thread/feed-tray.aui';
 import { ThoughtAnnouncer } from '@/features/chat/thread/thought-announcer';
 
-export type ThreadProps = {
+type ThreadProps = {
   components?: ThreadComponents | undefined;
   /**
    * The thread the page shows is still resolving or loading its history: the feed is only the

@@ -4,6 +4,7 @@ import { useState, type FC } from 'react';
 import { useAuiState, type QuoteInfo } from '@assistant-ui/react';
 import { LoaderCircle, MessageSquareQuote } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { canFork, selectThreadId } from '@/features/chat/feed/to-feed';
@@ -93,9 +94,8 @@ export const AskAsideButton: FC = () => {
   if (seq === null || aside === null) return null;
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
+    <TooltipIconButton
+      tooltip={t('ask')}
       disabled={aside.pending}
       onClick={(event) =>
         void aside.ask(
@@ -106,8 +106,7 @@ export const AskAsideButton: FC = () => {
       }
     >
       <AskAsideIcon pending={aside.pending} />
-      {t('ask')}
-    </Button>
+    </TooltipIconButton>
   );
 };
 

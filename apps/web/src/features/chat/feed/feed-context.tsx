@@ -12,6 +12,7 @@ import {
   AssistantRuntimeProvider,
   type AssistantRuntime,
 } from '@assistant-ui/react';
+import { noSubscription } from '@/lib/no-subscription';
 import { useBesideTab } from '@/lib/shell/beside-tab';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useStore } from 'zustand';
@@ -80,8 +81,6 @@ export function useFeedRetry(): { retrying: boolean; retry: () => void } {
     },
   };
 }
-
-const noSubscription = (): (() => void) => () => {};
 
 /**
  * A slice of the screen's feed state, or `fallback` without a store. The selector must return a value

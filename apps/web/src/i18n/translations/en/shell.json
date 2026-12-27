@@ -408,6 +408,7 @@
     "invalid": "This is not an Overture OS export file, or it is damaged. No conversation was created.",
     "tooLarge": "The file is larger than {limit} MB. No conversation was created.",
     "fileTooLarge": "File “{name}” in the export is larger than {limit} MB. No conversation was created.",
+    "startRefused": "The conversation couldn't start. Contact your Overture OS administrator.",
     "failed": "Couldn't import the conversation. Try again."
   },
   "archive": {

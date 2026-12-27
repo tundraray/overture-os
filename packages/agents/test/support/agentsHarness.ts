@@ -1,5 +1,6 @@
 import {
   AGENT_TURN_CLIENT,
+  type AgentConfirmation,
   type AgentHistoryEntry,
   AgentsProviders,
   type AgentTurnMessage,
@@ -510,14 +511,12 @@ export type HarnessSessions = Pick<StartOperations, 'start' | 'restart'> &
   > &
   Pick<
     ViewOperations,
-    | 'version'
-    | 'get'
-    | 'list'
-    | 'history'
-    | 'confirmations'
-    | 'taskList'
-    | 'run'
+    'version' | 'get' | 'list' | 'history' | 'taskList' | 'run'
   > & {
+    readonly confirmations: (
+      rootId: string,
+      ownerId: string,
+    ) => Promise<AgentConfirmation[]>;
     readonly roots: (request: {
       readonly ownerId: string;
     }) => Promise<{ readonly rootId: string }[]>;
@@ -735,7 +734,8 @@ export async function createAgentsHarness(
     get: (agentId, ownerId) => views.get(agentId, ownerId),
     list: (rootId, ownerId) => views.list(rootId, ownerId),
     history: (request) => views.history(request),
-    confirmations: (rootId, ownerId) => views.confirmations(rootId, ownerId),
+    confirmations: async (rootId, ownerId) =>
+      (await views.historyTree(rootId, rootId, ownerId)).confirmations,
     taskList: (agentId, ownerId) => views.taskList(agentId, ownerId),
     run: (agentId, ownerId) => views.run(agentId, ownerId),
     roots: ({ ownerId }) => conversations.roots(ownerId),

@@ -340,7 +340,7 @@ export interface RecordToolsOptions {
   readonly logger: Logger;
 }
 
-/** The facts of a record tool's call on behalf of the user, read outside the transaction. */
+/** The facts for a record change on behalf of the user, read outside the transaction. */
 export async function contextOf(
   options: Pick<RecordToolsOptions, 'library' | 'accounts' | 'registry'>,
   ownerId: string,
@@ -423,9 +423,6 @@ function createRecordTools(options: RecordToolsOptions) {
       confirmation: {
         kind: LIBRARY_RECORD_CONFIRMATION,
         editableArgs: false,
-        content() {
-          throw new Error(`${tool} builds its card in review`);
-        },
         review: (args, caller) => review(changeOf(args), caller.ownerId),
       },
       prepare: ({ caller }) => contextOf(options, caller.ownerId),
@@ -465,9 +462,8 @@ function createRecordTools(options: RecordToolsOptions) {
     mode: 'in_commit',
     rootOnly: true,
     async prepare({ caller }) {
-      const context = await contextOf(options, caller.ownerId);
       const [records, servers] = await Promise.all([
-        library.chatRecords(context),
+        library.chatRecords(caller.ownerId),
         accounts.usableTools(caller.ownerId),
       ]);
       return recordListText(records, servers);
@@ -489,10 +485,7 @@ function createRecordTools(options: RecordToolsOptions) {
     mode: 'in_commit',
     rootOnly: true,
     async prepare({ args, caller }) {
-      const record = await library.chatRecord(
-        await contextOf(options, caller.ownerId),
-        args.recordId,
-      );
+      const record = await library.chatRecord(caller.ownerId, args.recordId);
       return record === null ? null : recordText(record);
     },
     async execute({ caller, prepared }) {

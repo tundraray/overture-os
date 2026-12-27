@@ -2,28 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import {
-  ArrowDownIcon,
-  ChevronDownIcon,
-  ClockIcon,
-  InfoIcon,
-} from 'lucide-react';
+import { ArrowDownIcon, InfoIcon } from 'lucide-react';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { Tray, TrayEntry } from '@/features/chat/feed/to-feed';
 import { agentDescription } from '@/i18n/builtin-name';
 import { cn } from '@/lib/utils';
-
-/** message-queue.md, Variants: three entries are shown, the rest fold into "and {N} more". */
-const VISIBLE_ENTRIES = 3;
-
-/**
- * message-queue.md, Content Rules: a message with files ends with their count after « · », a message without text is
- * the count only (conversation-files MC-6).
- */
-export const entryText = (
-  { text, files }: Pick<TrayEntry, 'text' | 'files'>,
-  count: string,
-): string => (files === 0 ? text : text === '' ? count : `${text} · ${count}`);
+import {
+  entryText,
+  MessageTray,
+  useTrayDisclosure,
+  VISIBLE_TRAY_ROWS,
+} from './message-tray';
 
 const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;
@@ -61,7 +50,7 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
   const { entries, blocked } = tray;
   const t = useTranslations('agents.queue');
   const locale = useLocale();
-  const [unfolded, setUnfolded] = useState(false);
+  const disclosure = useTrayDisclosure(folded);
   useAnnounceNewEntries(entries);
   // Entries present at first render (a reload, a re-read) do not animate; only later ones open.
   const [initialIds] = useState(
@@ -70,42 +59,18 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
 
   if (entries.length === 0) return null;
 
-  const visible = entries.slice(0, VISIBLE_ENTRIES);
+  const visible = entries.slice(0, VISIBLE_TRAY_ROWS);
   const hidden = entries.length - visible.length;
-  const heading = t('heading', { count: entries.length });
-  const shut = folded && !unfolded;
 
   return (
-    <section
+    <MessageTray
+      {...disclosure}
+      heading={t('heading', { count: entries.length })}
       aria-label={t('region')}
       data-slot="queue-tray"
       data-state={blocked ? 'blocked' : 'queued'}
-      className="bg-muted flex w-full min-w-0 shrink-0 flex-col gap-1 rounded-lg border px-3 py-2"
     >
-      {folded ? (
-        <button
-          type="button"
-          aria-expanded={!shut}
-          onClick={() => setUnfolded((value) => !value)}
-          className="text-muted-foreground flex h-4 items-center gap-1.5 rounded-sm text-caption font-medium tabular-nums touch:h-10"
-        >
-          <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 text-start">{heading}</span>
-          <ChevronDownIcon
-            aria-hidden
-            className={cn(
-              'size-3 shrink-0 transition-transform duration-(--duration-fast)',
-              !shut && 'rotate-180',
-            )}
-          />
-        </button>
-      ) : (
-        <p className="text-muted-foreground flex h-4 items-center gap-1.5 text-caption font-medium tabular-nums">
-          <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-          {heading}
-        </p>
-      )}
-      {!shut && (
+      {() => (
         <>
           <ul className="flex flex-col">
             {visible.map((entry) => (
@@ -164,6 +129,6 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
           )}
         </>
       )}
-    </section>
+    </MessageTray>
   );
 }

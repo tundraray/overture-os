@@ -5,6 +5,7 @@ import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
+import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
 import {
   SELECTION_ACTION_CLASS,
@@ -27,10 +28,8 @@ type Transfer = 'idle' | 'pending' | 'sent' | 'failed';
  * in the queue tray, and a refusal never returns it to the main composer. The store logs the refusal. Null while the
  * screen has no conversation yet (`/` before its first message): there is nothing to send to, so the action is hidden.
  */
-function useSendToMain(): {
-  transfer: Transfer;
-  send: (text: string) => Promise<void>;
-} | null {
+function useSendToMain() {
+  const t = useTranslations('chat.aside');
   const { panel, feeds, announcer } = useShellServices();
   // The beside conversation stands in the panel of the conversation on screen.
   const threadId = useStore(panel, (state) => state.threadId);
@@ -57,23 +56,14 @@ function useSendToMain(): {
     announcer.getState().announce('announce.sentToMain');
   };
 
-  return { transfer, send };
+  const sent = transfer === 'sent';
+  return {
+    transfer,
+    send,
+    icon: sent ? <Check aria-hidden /> : <ArrowLeft aria-hidden />,
+    label: t(sent ? 'sent' : 'toMain'),
+  };
 }
-
-const ToMainLabel: FC<{ transfer: Transfer }> = ({ transfer }) => {
-  const t = useTranslations('chat.aside');
-  return transfer === 'sent' ? (
-    <>
-      <Check aria-hidden />
-      {t('sent')}
-    </>
-  ) : (
-    <>
-      <ArrowLeft aria-hidden />
-      {t('toMain')}
-    </>
-  );
-};
 
 /** A refusal (FW-13, MC-14): the line under the button; the same button tries again, the text stays out of the field. */
 const ToMainFailure: FC<{ transfer: Transfer }> = ({ transfer }) => {
@@ -98,18 +88,17 @@ export const ToMainChatButton: FC = () => {
   const toMain = useSendToMain();
 
   if (toMain === null || text.trim() === '') return null;
-  const { transfer, send } = toMain;
+  const { transfer, send, icon, label } = toMain;
 
   return (
     <div className="flex flex-col gap-1">
-      <Button
-        variant="ghost"
-        size="sm"
+      <TooltipIconButton
+        tooltip={label}
         disabled={transfer === 'pending'}
         onClick={() => void send(text)}
       >
-        <ToMainLabel transfer={transfer} />
-      </Button>
+        {icon}
+      </TooltipIconButton>
       <ToMainFailure transfer={transfer} />
     </div>
   );
@@ -123,7 +112,7 @@ export const ToMainSelectionAction: FC = () => {
   const { quote } = useSelectedFragment();
   const toMain = useSendToMain();
   if (toMain === null) return null;
-  const { transfer, send } = toMain;
+  const { transfer, send, icon, label } = toMain;
   return (
     <div className="flex flex-col gap-1">
       <Button
@@ -136,7 +125,8 @@ export const ToMainSelectionAction: FC = () => {
         // The selection stays where it is (UXRD Accessibility).
         onClick={() => void send(quote.text)}
       >
-        <ToMainLabel transfer={transfer} />
+        {icon}
+        {label}
       </Button>
       <ToMainFailure transfer={transfer} />
     </div>

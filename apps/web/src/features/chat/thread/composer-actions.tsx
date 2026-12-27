@@ -333,7 +333,7 @@ export function useAgentCommands(target: SeedTarget): ComposerCommand[] {
  * A library record usable in chat, as a row of "Agents" in «+» and in the `@` list (improvements KD-7). `source` —
  * "plugin {name}" of a plugin's record, the record label's source (MC-14): it tells it from a namesake of one's own.
  */
-export type ChatAgent = {
+type ChatAgent = {
   chip: ChipRecord;
   icon: LucideIcon;
   hint: string;

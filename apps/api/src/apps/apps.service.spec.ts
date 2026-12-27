@@ -167,11 +167,6 @@ describe("a call of another's app waits for the viewer's consent to the active v
       }),
   };
 
-  const sourceCalls = (sources: {
-    run: { mock: { calls: unknown[] } };
-    callTool: { mock: { calls: unknown[] } };
-  }) => sources.run.mock.calls.length + sources.callTool.mock.calls.length;
-
   it.each<[string, keyof typeof CALLS, readonly number[]]>([
     ['no consent: the function', 'function', []],
     ['no consent: the tool', 'tool', []],
@@ -188,7 +183,8 @@ describe("a call of another's app waits for the viewer's consent to the active v
       statusCode: 403,
       errorCode: 'APP_CONSENT_REQUIRED',
     });
-    expect(sourceCalls(sources)).toBe(0);
+    expect(sources.run).not.toHaveBeenCalled();
+    expect(sources.callTool).not.toHaveBeenCalled();
     expect(audit).toEqual([{ ...DENIED, reason: 'no_consent' }]);
   });
 
@@ -202,7 +198,25 @@ describe("a call of another's app waits for the viewer's consent to the active v
 
     await CALLS[call](service, viewerId);
 
-    expect(sourceCalls(sources)).toBe(1);
+    if (call === 'function') {
+      expect(sources.run).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          scope: { appId: APP_ID, viewerId },
+          fn: expect.objectContaining({ name: 'countErrors' }),
+        }),
+      );
+      expect(sources.callTool).not.toHaveBeenCalled();
+    } else {
+      expect(sources.callTool).toHaveBeenCalledExactlyOnceWith(
+        {
+          ownerId: viewerId,
+          server: 'logs',
+          source: { kind: 'app', appId: APP_ID },
+        },
+        { tool: 'search', args: {} },
+      );
+      expect(sources.run).not.toHaveBeenCalled();
+    }
     expect(audit).toEqual([]);
   });
 });

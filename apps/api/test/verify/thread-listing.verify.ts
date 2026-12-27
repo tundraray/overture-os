@@ -111,7 +111,6 @@ describe('agent-platform / chat - conversation list performance (local Postgres)
         },
       );
 
-      expect(durations).toHaveLength(TIMED_REQUESTS);
       expect(durations[P95_INDEX], 'list p95, ms').toBeLessThanOrEqual(
         LIST_P95_BUDGET_MS,
       );

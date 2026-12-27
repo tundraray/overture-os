@@ -237,8 +237,8 @@ export type ToolReview =
     }
   | { readonly kind: 'card'; readonly content: unknown };
 
-/** A tool that waits for the user's decision before it runs (KD-4). */
-export interface ToolConfirmation<Args> {
+/** A tool builds its card directly or reviews the call before asking the user. */
+export type ToolConfirmation<Args> = {
   /** Decision kind of the request. */
   readonly kind: string;
   /** Whether this call needs the decision; without it every call does (code-execution KD-4). */
@@ -250,17 +250,20 @@ export interface ToolConfirmation<Args> {
    * order of steps on every call.
    */
   readonly withoutCard?: ToolDescription<Args>;
-  /** What the user is shown; JSON. `tools` are the step's tools (code-execution KD-10). */
-  content(args: Args, tools: readonly SessionTool[]): unknown;
-  /**
-   * The check before the card (deep-agents KD-3): reads what it needs outside any transaction, after the
-   * argument schema and the repeat rule, and refuses the call or gives the card's content. A refusal closes
-   * the call `refused` with its text and asks the user nothing; without `review` the card is `content`.
-   */
-  review?(args: Args, caller: ToolCaller): Promise<ToolReview>;
   /** Whether the user may edit the arguments when confirming. */
   readonly editableArgs: boolean;
-}
+} & (
+  | {
+      /** The JSON shown to the user, built from the arguments and the step's tools. */
+      content(args: Args, tools: readonly SessionTool[]): unknown;
+      readonly review?: never;
+    }
+  | {
+      /** After argument and repeat checks, read outside the transaction and return the card or refuse the call. */
+      review(args: Args, caller: ToolCaller): Promise<ToolReview>;
+      readonly content?: never;
+    }
+);
 
 /**
  * How a tool call reads for the user: for an MCP tool the server's title of the tool and the labels of

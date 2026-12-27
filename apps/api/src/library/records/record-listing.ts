@@ -1,10 +1,11 @@
+import type { RecordHeader } from '@overture-os/agents';
 import {
   isStartable,
   type RecordBody,
   type StartableBody,
 } from '@overture-os/contracts';
 import type { LibraryRecord } from '../library.types';
-import { hasHolders, listedName } from './record-view';
+import { recordHeader } from './record-view';
 
 /**
  * The texts the main chat reads from `list_records` and `read_record` (deep-agents design-agent-types.md,
@@ -27,15 +28,9 @@ type ChatBody = StartableBody | Extract<RecordBody, { kind: 'app' }>;
  * reads no skill: its record tools answer a skill as a missing record. It reads an app,
  * so `edit_app` in another conversation finds the app and its program.
  */
-export interface ChatRecord {
-  readonly id: string;
+export interface ChatRecord extends RecordHeader {
   readonly kind: ChatBody['kind'];
-  readonly name: string;
-  readonly description: string;
-  readonly version: number;
   readonly ownership: RecordOwnership;
-  /** The record has at least one holder. */
-  readonly shared: boolean;
   readonly body: ChatBody;
 }
 
@@ -66,13 +61,9 @@ export function chatRecordOf(
   const { body } = record;
   if (!isStartable(body) && body.kind !== 'app') return null;
   return {
-    id: record.id,
+    ...recordHeader(record, viewerId),
     kind: body.kind,
-    name: listedName(record),
-    description: record.description,
-    version: record.version,
     ownership: ownershipOf(record, viewerId),
-    shared: hasHolders(record),
     body,
   };
 }

@@ -607,7 +607,7 @@ sequenceDiagram
     Note over RT,DB: запись tool_result «успех» закрывает вызов, дальше следующие вызовы ответа
 ```
 
-**Outcome:** до подтверждения MCP-сервер не получил ни одного вызова; после подтверждения он получил ровно один; агент продолжает. Беседа видит запрос агента любой глубины через `confirmations` (AC-17.3 части `chat`).
+**Outcome:** до подтверждения MCP-сервер не получил ни одного вызова; после подтверждения он получил ровно один; агент продолжает. Беседа видит запрос агента любой глубины в поле `confirmations` результата `historyTree` (AC-17.3 части `chat`).
 
 **Failure handling:**
 
@@ -762,7 +762,7 @@ sequenceDiagram
 - **`get(agentId, ownerId)`** — `AgentView`.
 - **`list(rootId, ownerId)`** — все агенты дерева как `AgentView` в порядке создания; корень дерева тоже в списке.
 - **`history({ agentId, ownerId, afterSeq?, limit })`** — записи истории с номером больше `afterSeq` по порядку, не больше `limit` (до 500); у остановленного агента — с выведенными записями остановки (Flow 7).
-- **`confirmations(rootId, ownerId)`** — запросы подтверждения дерева в любом статусе: `decisionId`, `agentId`, описание агента, вид запроса, инструмент, сервер, аргументы, содержимое карточки, статус, решение, время. Строится из задач-вопросов `runtime.question` дерева: вход — запрос, итог — решение ([design-chat.md](./design-chat.md), KD-1).
+- **`historyTree(agentId, rootId, ownerId)`** один раз читает дерево владельца и возвращает агентов дерева (`agents`), фоновые скрипты выбранного агента (`scripts`) и запросы подтверждения всего дерева в любом статусе (`confirmations`). Каждый запрос содержит `decisionId`, `agentId`, описание агента, вид запроса, инструмент, сервер, аргументы, содержимое карточки, статус, решение, время. Источником служат задачи-вопросы `runtime.question` дерева. Вход задачи хранит запрос, итог — решение ([design-chat.md](./design-chat.md), KD-1).
 - **`resolveConfirmation({ decisionId, ownerId, approve, args? })`** — решение сотрудника. `args` принимаются, только если инструмент разрешает правку. Решение — ответ на вопрос через `tasks.answer`. Возвращает `resolved` или `already_resolved`; ошибки `TASK_NOT_FOUND` runtime (вопроса нет, он чужой или удалён), `INVALID_ARGUMENTS`.
 - Операции корневой сессии `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `touchRoot`) описаны в [design-chat.md](./design-chat.md#contract-definitions) (KD-1). `deleteRoot` одной транзакцией вызывает `tasks.deleteTree` runtime в этой транзакции и помечает корневую сессию удалённой; после неё операции агентов над деревом отвечают `AGENT_NOT_FOUND`, а операции корня беседы не видят.
 

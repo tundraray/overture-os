@@ -9,7 +9,6 @@ function setup(pathname: string) {
 
 describe('features/shell/url-sync: syncUrlWithThread', () => {
   it.each([
-    { from: '/', remoteId: 't-1', to: '/chat/t-1' },
     { from: '/chat/t-old', remoteId: 't-new', to: '/chat/t-new' },
     { from: '/', remoteId: 'a/b', to: '/chat/a%2Fb' },
   ])(

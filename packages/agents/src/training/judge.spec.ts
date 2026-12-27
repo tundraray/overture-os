@@ -9,11 +9,20 @@ const ATTEMPT = { answer: 'OMEGA', calls: '[]' };
 //   named in the judge's task.
 describe('pairBrief', () => {
   it.each([
-    [true, 'OMEGA'],
-    [false, 'ALPHA'],
-  ] as const)('attempt first = %s -> run 1 is %s', (attemptFirst, first) => {
-    const brief = pairBrief(PAST, BASE, ATTEMPT, attemptFirst);
-    expect(brief.indexOf(first)).toBeLessThan(brief.indexOf('answer of run 2'));
-    expect(brief).not.toMatch(/version|hypothesis|cost|attempt|base/i);
-  });
+    [true, ['OMEGA', 'ALPHA']],
+    [false, ['ALPHA', 'OMEGA']],
+  ] as const)(
+    'keeps both answers in order with attempt first = %s',
+    (attemptFirst, [first, second]) => {
+      const brief = pairBrief(PAST, BASE, ATTEMPT, attemptFirst);
+      const answers = brief.matchAll(
+        /<data\b[^>]*\bsource="answer of run (\d+)"[^>]*>\s*([^<]+?)\s*<\/data>/g,
+      );
+      expect(Array.from(answers, ([, run, text]) => [run, text])).toEqual([
+        ['1', first],
+        ['2', second],
+      ]);
+      expect(brief).not.toMatch(/version|hypothesis|cost|attempt|base/i);
+    },
+  );
 });

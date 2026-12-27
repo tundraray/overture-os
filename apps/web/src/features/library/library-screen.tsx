@@ -379,8 +379,8 @@ export function LoadingGroups({
 }
 
 /**
- * "Create in chat", "Fill in a form" and "New skill" from 768 px; below it all three in the menu «+», with
- * "New plugin" for whom the session lets lead plugins. A deep agent has no form: it is created in the chat.
+ * On mobile or in a narrow header, the actions share the "+" menu with "New plugin" for plugin leads.
+ * A deep agent has no form: it is created in the chat.
  */
 function CreateActions({
   onCreateInChat,
@@ -395,7 +395,7 @@ function CreateActions({
   const newSkill = () => router.push(newRecordPath('skill'));
   return (
     <>
-      <div className="hidden items-center gap-2 md:flex">
+      <div className="hidden items-center gap-2 md:@lg/header:flex">
         <Button variant="outline" size="sm" onClick={onCreateInChat}>
           {t('screen.createInChat')}
         </Button>
@@ -413,7 +413,7 @@ function CreateActions({
               variant="outline"
               size="icon"
               aria-label={t('screen.create')}
-              className="md:hidden"
+              className="md:@lg/header:hidden"
             />
           }
         >

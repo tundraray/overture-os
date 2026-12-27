@@ -68,7 +68,7 @@ const agentNotFound = () => httpError('AGENT_NOT_FOUND');
 
 /**
  * The agent routes, decisions and spend (design-chat.md, Contract Definitions, KD-7,
- * DC-3). Every agent operation starts with `ViewOperations.get` (the owner check of the package) and
+ * DC-3). Each agent page checks ownership through the agents package and
  * refuses a conversation's root: for the web the root is not an agent. A malformed, missing or foreign
  * id answers as a missing one. Agents and the conversations — their root sessions — are reached only
  * through `agents` and `runtime`.
@@ -115,27 +115,33 @@ export class AgentControlService {
 
   /** `AgentPageView`: the agent with its conversation, a window of its history (live-feed KD-5), its queue, own requests, subtree and background scripts. */
   async history(
-    agentId: string,
+    requestedAgentId: string,
     ownerId: string,
     query: HistoryQuery,
   ): Promise<AgentPageView> {
-    const view = await this.agent(agentId, ownerId);
-    const conversation = await this.conversationOps.root(view.rootId, ownerId);
+    const task = await this.ownedTask(requestedAgentId, ownerId);
+    if (task.parentId === null) throw agentNotFound();
+    const agentId = task.taskId;
+    const conversation = await this.conversationOps.root(task.rootId, ownerId);
     if (conversation === undefined) throw agentNotFound();
-    const [views, window, messages, confirmations, scripts, training] =
-      await Promise.all([
-        this.views.list(view.rootId, ownerId),
-        this.views.window({
-          agentId,
-          ownerId,
-          ...query,
-          limit: HISTORY_PAGE_SIZE,
-        }),
-        this.inbox.listPending(agentId, ownerId),
-        this.views.confirmations(view.rootId, ownerId),
-        this.views.scripts(agentId, view.rootId, ownerId),
-        this.training.ofAgent(agentId, ownerId),
-      ]);
+    const [
+      { agents: views, confirmations, scripts },
+      window,
+      messages,
+      training,
+    ] = await Promise.all([
+      this.views.historyTree(agentId, task.rootId, ownerId),
+      this.views.window({
+        agentId,
+        ownerId,
+        ...query,
+        limit: HISTORY_PAGE_SIZE,
+      }),
+      this.inbox.listPending(agentId, ownerId),
+      this.training.ofAgent(agentId, ownerId),
+    ]);
+    const view = views.find((candidate) => candidate.agentId === agentId);
+    if (view === undefined) throw agentNotFound();
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
     const parent = views.find(
       (candidate) => candidate.agentId === view.parentId,
@@ -340,8 +346,7 @@ export class AgentControlService {
     ownerId: string,
     request: McpAppRequest,
   ): Promise<McpAppResponse> {
-    if (!isUuid(agentId)) throw agentNotFound();
-    await agentTask(this.taskControl, agentId, ownerId);
+    await this.ownedTask(agentId, ownerId);
     if (request.method === 'resources/list') return { resources: [] };
     const scope: McpAppScope = {
       ownerId,
@@ -368,10 +373,12 @@ export class AgentControlService {
     return { month, costUsd };
   }
 
-  /**
-   * The common step of every agent operation (DC-3): the owner's agent that is not a conversation's
-   * root; a malformed, missing, foreign or root id is `AGENT_NOT_FOUND`.
-   */
+  private ownedTask(agentId: string, ownerId: string) {
+    if (!isUuid(agentId)) throw agentNotFound();
+    return agentTask(this.taskControl, agentId, ownerId);
+  }
+
+  /** The owner's agent outside the conversation root. */
   private async agent(
     agentId: string,
     ownerId: string,

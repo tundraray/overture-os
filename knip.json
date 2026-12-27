@@ -2,11 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignore": [".codex/**"],
   "ignoreExportsUsedInFile": { "type": true, "interface": true },
-  "ignoreIssues": {
-    "apps/web/src/components/ui/**": ["exports", "types"],
-    "apps/web/src/features/chat/thread/**": ["exports", "types"],
-    "apps/web/src/components/surfaces.tsx": ["exports", "types"]
-  },
   "workspaces": {
     ".": {
       "entry": [".claude/hooks/*.mjs"],

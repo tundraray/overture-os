@@ -52,16 +52,6 @@ describe('the end of a turn waits, refuses or completes', () => {
       'final report',
     ],
     [
-      "the final subagent's failed report does not end the session",
-      {
-        ...CHILD,
-        finalSubagent: 'answer',
-        finalSubagentReport: { status: 'failed', text: null },
-      },
-      'notice',
-      null,
-    ],
-    [
       'otherwise the answer text is the report',
       CHILD,
       'complete',
@@ -143,6 +133,7 @@ it('the notice entry names the final subagent without a completed report', () =>
   });
   if (outcome.kind !== 'notice')
     throw new Error(`expected a notice, got ${outcome.kind}`);
+  expect(outcome.text).toContain('"answer"');
   expect(noticeContent(outcome)).toStrictEqual({
     text: outcome.text,
     missingReport: 'answer',

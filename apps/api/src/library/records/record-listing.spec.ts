@@ -15,6 +15,11 @@ function record(ownership: RecordOwnership, shared: boolean): ChatRecord {
     name: 'Log review',
     description: 'Collects the logs\nand answers',
     version: 1,
+    versionId: '00000000-0000-4000-8000-000000000002',
+    builtinKey: null,
+    author: null,
+    mine: ownership === 'own',
+    offerInChat: true,
     ownership,
     shared,
     body: {

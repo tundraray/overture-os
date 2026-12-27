@@ -58,8 +58,6 @@ export function createTryScriptTool(
       kind: AGENTS_TOOL_CONFIRMATION,
       required: (args) => args.class === 'write',
       editableArgs: false,
-      // Never shown: a training tree asks nobody. `review` gives the list over the owner's servers instead.
-      content: () => ({ canCall: [] }),
       async review(args, caller) {
         const servers = await ownerServers(caller, args.owner);
         if ('kind' in servers) return servers;

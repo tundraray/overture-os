@@ -162,14 +162,15 @@ describe('ToolFallback', () => {
     },
   ])(
     'a $toolName call that ended $outcome reads its outcome word',
-    ({ toolName, outcome, server, approval, trigger }) => {
+    async ({ toolName, outcome, server, approval, trigger }) => {
+      const result = 'The user approved these steps.';
       const props: ComponentProps<typeof ToolFallback> = {
         type: 'tool-call',
         toolCallId: 'c3',
         toolName,
         args: { steps: ['Create the task'] },
         argsText: '{"steps":["Create the task"]}',
-        result: 'The user approved these steps.',
+        result,
         isError: false,
         artifact: { ...AUTH_REQUIRED, outcome, server },
         ...(approval === undefined ? {} : { approval }),
@@ -180,7 +181,17 @@ describe('ToolFallback', () => {
       };
       render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider });
 
-      expect(screen.getByRole('button', { name: trigger })).toBeInTheDocument();
+      const button = screen.getByRole('button', { name: trigger });
+      expect(button).toBeInTheDocument();
+      if (outcome === 'unknown') {
+        expect(
+          screen.getByText(/Check the external system before trying again/),
+        ).toBeVisible();
+        await userEvent.setup().click(button);
+        expect(screen.getByRole('region', { name: 'Arguments' })).toBeVisible();
+        expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();
+        expect(screen.queryByText(result)).toBeNull();
+      }
     },
   );
 

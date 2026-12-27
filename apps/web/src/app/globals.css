@@ -692,6 +692,34 @@
   }
 }
 
+/* Keep model names beside the switches as the price columns scroll past. */
+.model-catalog [data-slot='table-container'] {
+  --model-width: clamp(5.25rem, 100cqw - 14rem, 11rem);
+  scroll-padding-inline-start: var(--model-width);
+
+  & tr > :first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--background);
+    box-shadow: inset -1px 0 var(--border);
+    padding-inline-end: 0.25rem;
+    min-width: var(--model-width);
+    max-width: var(--model-width);
+  }
+  & tbody tr:hover > :first-child {
+    background: var(--accent);
+  }
+  & td:first-child > div {
+    min-width: 0;
+  }
+  @container (width < 19rem) {
+    & tr > :nth-last-child(-n + 3) {
+      padding-inline: 0.25rem;
+    }
+  }
+}
+
 /* The feed's guide line: rows under a tool group, a run or reasoning stand 12 px in from a 1 px seam 6 px from the edge. */
 @utility guide-line {
   position: relative;

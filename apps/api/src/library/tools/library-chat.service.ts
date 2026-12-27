@@ -245,9 +245,9 @@ export class LibraryChatService {
     return { viewer, servers, allowedModels, isAdmin, catalogueModels };
   }
 
-  /** `list_records`: the records the user sees. */
-  async chatRecords(context: ChatContext): Promise<ChatRecord[]> {
-    const { viewer } = context;
+  /** The records the chat can read on behalf of the user. */
+  async chatRecords(userId: string): Promise<ChatRecord[]> {
+    const viewer = await this.identity.viewerOf(userId);
     return (await this.records.visible(viewer)).flatMap(
       (record) => chatRecordOf(record, viewer.id) ?? [],
     );
@@ -255,13 +255,12 @@ export class LibraryChatService {
 
   /** `read_record`: a record the chat may read — an app among them — or `null`: missing or not seen, answered alike. */
   async chatRecord(
-    context: ChatContext,
+    userId: string,
     recordId: string,
   ): Promise<ChatRecord | null> {
-    const target = await this.records.visibleOne(context.viewer, recordId);
-    return target === undefined
-      ? null
-      : chatRecordOf(target, context.viewer.id);
+    const viewer = await this.identity.viewerOf(userId);
+    const target = await this.records.visibleOne(viewer, recordId);
+    return target === undefined ? null : chatRecordOf(target, viewer.id);
   }
 
   /**

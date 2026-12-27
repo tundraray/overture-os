@@ -35,7 +35,6 @@ import {
 import type { TrainingRow } from '@overture-os/db';
 import { z } from 'zod';
 import { errorCodeOf } from '../common/api-error';
-import { LibraryService } from '../library/library.service';
 import type { ChatContext, ChatReview } from '../library/library.types';
 import { recordListText } from '../library/records/record-listing';
 import { LibraryChatService } from '../library/tools/library-chat.service';
@@ -257,7 +256,6 @@ const refused = (text: string): Refusal => ({
  */
 function createTestRunTools(deps: {
   readonly chatLibrary: LibraryChatService;
-  readonly library: LibraryService;
   readonly accounts: McpAccounts;
   readonly registry: McpRegistry;
   readonly settings: SettingsService;
@@ -299,15 +297,21 @@ function createTestRunTools(deps: {
   }
 
   /** The agents the starter's chat starts by name (`chatListing`): the ones the trainer may offer. */
-  const launchable = async (ownerId: string) =>
-    nameWinners(await deps.library.listVisible(ownerId)).flatMap((header) =>
-      inRootLaunchSet(header) && isStartableKind(header.kind)
-        ? [{ ...header, kind: header.kind }]
+  const launchable = async (ownerId: string) => {
+    const records = await deps.chatLibrary.chatRecords(ownerId);
+    // Keep each winner's own position even when an earlier record has the same name.
+    const winners = new Set(nameWinners(records));
+    return records.flatMap((record) =>
+      winners.has(record) &&
+      inRootLaunchSet(record) &&
+      isStartableKind(record.kind)
+        ? [{ ...record, kind: record.kind }]
         : [],
     );
+  };
 
   const launchableAgent = async (ownerId: string, agentId: string) =>
-    (await launchable(ownerId)).find((header) => header.id === agentId);
+    (await launchable(ownerId)).find((record) => record.id === agentId);
 
   const libraryOverview: OutsideAgentTool<Record<string, never>> = {
     name: LIBRARY_OVERVIEW_TOOL,
@@ -316,15 +320,10 @@ function createTestRunTools(deps: {
     argsSchema: NoArgsSchema,
     mode: 'outside',
     async execute({ caller }) {
-      const [context, headers, servers] = await Promise.all([
-        contextOf(contextDeps, caller.ownerId),
+      const [records, servers] = await Promise.all([
         launchable(caller.ownerId),
         deps.accounts.usableTools(caller.ownerId),
       ]);
-      const ids = new Set(headers.map((header) => header.id));
-      const records = (await deps.chatLibrary.chatRecords(context)).filter(
-        (record) => ids.has(record.id),
-      );
       return {
         kind: 'done',
         outcome: 'success',
@@ -342,9 +341,6 @@ function createTestRunTools(deps: {
     confirmation: {
       kind: TRAINER_OFFER_CONFIRMATION,
       editableArgs: false,
-      content() {
-        throw new Error(`${OFFER_AGENT_TOOL} builds its card in review`);
-      },
       async review({ agentId, why }, caller) {
         const row = await rowOf(caller);
         if (row.takenAgentId !== null || row.plan !== null)
@@ -393,9 +389,6 @@ function createTestRunTools(deps: {
     confirmation: {
       kind: TRAINER_PLAN_CONFIRMATION,
       editableArgs: false,
-      content() {
-        throw new Error(`${PROPOSE_PLAN_TOOL} builds its card in review`);
-      },
       async review(args, caller) {
         const row = await rowOf(caller);
         if (row.takenAgentId !== null || row.agentId !== null)
@@ -576,7 +569,6 @@ export class TestRunToolsRegistration implements OnModuleInit {
     @Inject(McpAccounts) private readonly accounts: McpAccounts,
     @Inject(McpRegistry) private readonly mcpRegistry: McpRegistry,
     private readonly chatLibrary: LibraryChatService,
-    private readonly library: LibraryService,
     private readonly settings: SettingsService,
     private readonly testRuns: TestRunService,
     @Inject(LOGGER) private readonly logger: Logger,
@@ -585,7 +577,6 @@ export class TestRunToolsRegistration implements OnModuleInit {
   onModuleInit(): void {
     const tools = createTestRunTools({
       chatLibrary: this.chatLibrary,
-      library: this.library,
       accounts: this.accounts,
       registry: this.mcpRegistry,
       settings: this.settings,

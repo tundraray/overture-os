@@ -50,7 +50,7 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 
 - в `packages/agents` — порт `ON_TEXT_DELTA`, ради которого `ModelClient` вызывает `Agent.stream` с `maxSteps: 1` (KD-3);
 - в `packages/agents` — `agents.completeText` для заголовка: разовый вызов модели без задачи, который пишет строку журнала токенов без `taskId` (так журнал уже допускает), поэтому Mastra не остаётся в `apps/api`;
-- в `packages/agents` — `confirmations(rootId, ownerId)`: задачи-вопросы `runtime.question` дерева с их статусом и решением. Без этого беседа после перезагрузки теряла бы решённые копии запросов фоновых агентов (AC-14.2);
+- в `packages/agents` — `historyTree(agentId, rootId, ownerId)` для страницы истории. Запросы фоновых агентов приходят со статусом и решением и после перезагрузки беседы (AC-14.2);
 - в `packages/agents` — `start` с id, который задаёт вызывающий, и операции корневой сессии `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`); запросы корней (`rootOwner`, `roots`, `touchRoot`) — в `ConversationsRepository` пакета `packages/db`: беседа — корневая сессия (KD-1).
 
 Не взято: свой вызов Mastra в `apps/api` — он нарушает правила пакетов [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md).
@@ -103,7 +103,7 @@ Follows the [code system](../../code-system/README.md).
 | `TitleService` | — | extended | вызов модели — `agents.completeText` |
 | Курсор списка (`thread-cursor.ts`) | — | reused | тот же формат; выборка страницы уходит в SQL |
 | `ModelClient` (`packages/agents`) | — | extended — KD-3, KD-6 | поток, хук `onTextDelta`, `completeText` |
-| `confirmations` | — | extended — KD-6 | — |
+| `historyTree` | — | extended — KD-6 | — |
 
 ## Acceptance Criteria
 
@@ -733,7 +733,7 @@ sequenceDiagram
 - `decisions` — `Confirmation` всего дерева, все статусы.
 - `agents` — `AgentNode` детей корня.
 
-**AgentPageView** — `agent` (`AgentView` с `threadId` и `parentDescription` — описанием родителя из списка агентов дерева `ViewOperations.list`; у ребёнка корня беседы `parentDescription` нет), `entries` и `nextAfterSeq` по тем же правилам, `pending` этого агента, `decisions` только этого агента, `children` — его поддерево `AgentNode`.
+**AgentPageView** — `agent` (`AgentView` с `threadId` и `parentDescription` — описанием родителя из поля `agents` результата `ViewOperations.historyTree`; у ребёнка корня беседы `parentDescription` нет), `entries` и `nextAfterSeq` по тем же правилам, `pending` этого агента, `decisions` только этого агента, `children` — его поддерево `AgentNode`.
 
 **AgentNode** — `AgentView` ([design-agents.md](./design-agents.md#contract-definitions)) и `children`.
 
@@ -743,7 +743,7 @@ sequenceDiagram
 
 - **Порт `ON_TEXT_DELTA`** (`OnTextDelta`) — `ModelClient` вызывает хук на каждую часть текста с `ownerId`, `rootId`, `agentId`, `offset`, `text`; ошибка хука логируется и не ломает шаг.
 - **`agents.completeText({ ownerId, system, prompt, maxOutputTokens, signal })`** — один вызов модели вне задачи; пишет строку журнала без `taskId`; возвращает текст. Отклоняется и тогда, когда провайдер закрыл поток до конца текста.
-- **`confirmations(rootId, ownerId)`** отдаёт `Confirmation` всех статусов; строится на задачах-вопросах дерева из `tasks.listTree(rootId, ownerId)`: вход вопроса — запрос, итог — решение.
+- **`historyTree(agentId, rootId, ownerId)`** один раз читает дерево владельца для истории беседы или дочернего агента. Поле `agents` содержит агентов дерева, `confirmations` — запросы всего дерева во всех статусах, `scripts` — фоновые скрипты выбранного агента. Вход задачи-вопроса хранит запрос, её итог — решение.
 - **`StartOperations.start({ agentId?, ownerId, prompt, description, record?, … })`** — создаёт задачу и корневую сессию в одной транзакции; без `agentId` id новый, а занятый id — `TASK_EXISTS` runtime.
 - **Операции корневой сессии** `ConversationOperations` и **запросы корней** `ConversationsRepository` (KD-1). Чужой корень, удалённый корень, сессия не-корень и отсутствующий id для них одинаково отсутствуют.
   - `ConversationOperations.root(rootId, ownerId)` — корневая сессия владельца: id, заголовок (пустой, пока не записан), время создания и изменения; иначе ничего.

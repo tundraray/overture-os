@@ -7,12 +7,10 @@ import {
   parseSettingsValue,
   ThemeIdSchema,
   UserStatusSchema,
-  type Language,
-  type NotificationLevel,
-  type ThemeId,
   type UserStatus,
 } from '@overture-os/contracts';
 import { SettingsService } from '../../settings/settings.service';
+import type { AuthUser } from '../auth-user';
 import { isSessionExpired, needsTouch } from './session-lifetime';
 
 /** Random bytes of a session token (KD-2). */
@@ -33,36 +31,8 @@ export interface FoundSession {
   endedReason: string | null;
   /** Past the idle or the absolute limit of the current settings (session-lifetime.ts). */
   expired: boolean;
-  user: {
-    id: string;
-    email: string;
-    name: string;
-    status: UserStatus;
-    /** The personal mark or any role with the admin right. */
-    isAdmin: boolean;
-    /** Any role with the right to train own agents (KD-8). */
-    trainOwn: boolean;
-    /** Any role with the right to train any agent (KD-8). */
-    trainAny: boolean;
-    /** Any role with the right to lead plugins (plugins KD-7). */
-    managePlugins: boolean;
-    /** A local account: it has a password. */
-    hasPassword: boolean;
-    /** The chosen interface language, or null while there is no choice. */
-    language: Language | null;
-    /** The own colour theme, or null while the user follows the organisation's. */
-    theme: ThemeId | null;
-    /** The default notification level. */
-    notificationLevel: NotificationLevel;
-    /** The browser's IANA time zone, or null until the web reports it. */
-    timeZone: string | null;
-    /** When the user was created (news-and-tour KD-2). */
-    createdAt: Date;
-    /** Id of the newest "What's new" entry the user has seen, or null. */
-    newsSeenId: string | null;
-    /** The user finished or skipped the first-run tour. */
-    tourDone: boolean;
-  };
+  userStatus: UserStatus;
+  user: Omit<AuthUser, 'sessionId'>;
 }
 
 /** SHA-256 of the token as the cookie carries it; the only form of a token in the database (Invariant 4). */
@@ -103,49 +73,30 @@ export class SessionStore {
   ): Promise<FoundSession | undefined> {
     const row = await this.sessions.findByTokenHash(hashToken(token));
     if (row === undefined) return undefined;
-    const {
-      userId,
-      email,
-      name,
-      status,
-      isAdmin,
-      trainOwn,
-      trainAny,
-      managePlugins,
-      hasPassword,
-      language,
-      theme,
-      notificationLevel,
-      timeZone,
-      userCreatedAt,
-      newsSeenId,
-      tourDoneAt,
-      signInSettings,
-    } = row;
-    const limits = parseSettingsValue('sign_in_settings', signInSettings);
+    const limits = parseSettingsValue('sign_in_settings', row.signInSettings);
     return {
       sessionId: row.sessionId,
       createdAt: row.createdAt,
       lastSeenAt: row.lastSeenAt,
       endedReason: row.endedReason,
       expired: isSessionExpired(row, limits, now),
+      userStatus: UserStatusSchema.parse(row.status),
       user: {
-        id: userId,
-        email,
-        name,
-        status: UserStatusSchema.parse(status),
-        isAdmin,
-        trainOwn,
-        trainAny,
-        managePlugins,
-        hasPassword,
-        language: LanguageSchema.nullable().parse(language),
-        theme: ThemeIdSchema.nullable().parse(theme),
-        notificationLevel: NotificationLevelSchema.parse(notificationLevel),
-        timeZone,
-        createdAt: userCreatedAt,
-        newsSeenId,
-        tourDone: tourDoneAt !== null,
+        id: row.userId,
+        email: row.email,
+        name: row.name,
+        isAdmin: row.isAdmin,
+        trainOwn: row.trainOwn,
+        trainAny: row.trainAny,
+        managePlugins: row.managePlugins,
+        hasPassword: row.hasPassword,
+        language: LanguageSchema.nullable().parse(row.language),
+        theme: ThemeIdSchema.nullable().parse(row.theme),
+        notificationLevel: NotificationLevelSchema.parse(row.notificationLevel),
+        timeZone: row.timeZone,
+        createdAt: row.userCreatedAt,
+        newsSeenId: row.newsSeenId,
+        tourDone: row.tourDoneAt !== null,
       },
     };
   }

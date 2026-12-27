@@ -1,9 +1,14 @@
 'use client';
 
-import type { Ref } from 'react';
-import { MAX_FILE_MB_MAX, MEGABYTE } from '@overture-os/contracts';
+import type { ReactNode, Ref } from 'react';
+import {
+  MAX_FILE_MB_MAX,
+  MEGABYTE,
+  ThreadsErrorCodeSchema,
+} from '@overture-os/contracts';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { describeLibraryError } from '@/features/library/library-errors';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
@@ -23,11 +28,18 @@ type ThreadImportInputProps = {
  */
 export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
   const t = useTranslations('shell.import');
+  const tErrors = useTranslations('errors');
   const { apiClient } = useShellServices();
 
-  const refusalOf = (error: unknown): string => {
-    if (!isApiRequestError(error)) return t('failed');
+  const refusalOf = (error: unknown): ReactNode => {
+    if (!isApiRequestError(error)) return null;
     const { code, limitMb, fileName } = error;
+    if (code === ThreadsErrorCodeSchema.enum.START_REFUSED) {
+      const start = describeLibraryError(tErrors, error, {
+        where: 'first_message',
+      });
+      return start?.text ?? t('startRefused');
+    }
     if (code === 'IMPORT_INVALID') return t('invalid');
     if (code === 'FILE_TOO_LARGE' && limitMb !== undefined)
       return t('tooLarge', { limit: limitMb });
@@ -37,7 +49,7 @@ export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
       fileName !== undefined
     )
       return t('fileTooLarge', { name: fileName, limit: limitMb });
-    return t('failed');
+    return null;
   };
 
   const importFile = async (file: File): Promise<void> => {
@@ -58,11 +70,11 @@ export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
       });
       onImported(thread.id);
     } catch (error) {
-      logger.error('conversation import failed', {
-        bytes: file.size,
-        ...describeApiError(error),
-      });
-      toast.error(refusalOf(error), { id: status });
+      const refusal = refusalOf(error);
+      const fields = { bytes: file.size, ...describeApiError(error) };
+      if (refusal === null) logger.error('conversation import failed', fields);
+      else logger.info('conversation import refused', fields);
+      toast.error(refusal ?? t('failed'), { id: status });
     }
   };
 

@@ -1,5 +1,6 @@
 import { useContext, useEffect, useSyncExternalStore } from 'react';
 import { awaitingLabel } from '@/lib/agent-format';
+import { noSubscription } from '@/lib/no-subscription';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
 
 export const APP_NAME = 'Overture OS';
@@ -10,8 +11,6 @@ export const pageTitle = (...parts: string[]): string =>
 
 /** The awaiting-decisions prefix MC-8 as this hook writes it: `(2) `, `(99+) `. */
 const AWAITING_PREFIX = /^\(\d+\+?\) /;
-
-const noSubscription = (): (() => void) => () => {};
 
 /** Decisions waiting for the user; 0 outside the shell, where there is no session and no count. */
 function useAwaitingCount(): number {
