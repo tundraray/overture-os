@@ -2,17 +2,24 @@ import { ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
 import type { Logger } from '@overture-os/common';
 import {
+  ConfirmationSchema,
   ConversationSearchQuerySchema,
+  DecisionRequestSchema,
   FileSummarySchema,
   ForkRequestSchema,
   HistoryQuerySchema,
+  ImportTitleSuffixSchema,
   ModelChoiceSchema,
   PageQuerySchema,
   PromptHistoryRowSchema,
+  RecordNameSchema,
+  RenameThreadRequestSchema,
   SendThreadMessageRequestSchema,
   ThreadArchivedRequestSchema,
   ThreadIdSchema,
   ThreadListQuerySchema,
+  ThreadPlaceRequestSchema,
+  ThreadSummarySchema,
 } from '@overture-os/contracts';
 import {
   FileUploadSchema,
@@ -59,7 +66,11 @@ export function registerBridge(
           return { ok: true, value };
         } catch (error) {
           if (error instanceof DesktopError)
-            return { ok: false, message: error.message };
+            return {
+              ok: false,
+              message: error.message,
+              refusal: error.refusal,
+            };
           if (error instanceof Error && error.name === 'AbortError') {
             return { ok: false, message: 'Operation cancelled.' };
           }
@@ -84,6 +95,7 @@ export function registerBridge(
   handle('signOut', empty, actions.signOut);
   handle('copyText', z.tuple([z.string()]), actions.copyText);
   handle('copyMessageLink', message, actions.copyMessageLink);
+  handle('copyThreadLink', thread, actions.copyThreadLink);
   handle('uploadFile', z.tuple([FileUploadSchema]), actions.uploadFile);
   handle('readFile', file, actions.readFile);
   handle('saveFile', file, actions.saveFile);
@@ -95,6 +107,39 @@ export function registerBridge(
   );
   handle('createThread', empty, actions.createThread);
   handle('getThread', thread, actions.getThread);
+  handle('getThreadAgents', thread, actions.getThreadAgents);
+  handle('readRecordNames', empty, actions.readRecordNames);
+  handle(
+    'readBriefLearning',
+    z.tuple([RecordNameSchema]),
+    actions.readBriefLearning,
+  );
+  handle(
+    'renameThread',
+    z.tuple([RenameThreadRequestSchema.extend({ threadId: ThreadIdSchema })]),
+    actions.renameThread,
+  );
+  handle('regenerateTitle', thread, actions.regenerateTitle);
+  handle('deleteThread', thread, actions.deleteThread);
+  handle(
+    'exportThread',
+    z.tuple([
+      ThreadIdSchema,
+      ThreadSummarySchema.shape.title,
+      z.string().min(1),
+    ]),
+    actions.exportThread,
+  );
+  handle(
+    'importThread',
+    z.tuple([ImportTitleSuffixSchema]),
+    actions.importThread,
+  );
+  handle(
+    'placeThread',
+    z.tuple([ThreadIdSchema, ThreadPlaceRequestSchema]),
+    actions.placeThread,
+  );
   handle(
     'searchConversations',
     z.tuple([
@@ -128,6 +173,15 @@ export function registerBridge(
     actions.setThreadModel,
   );
   handle('interruptThread', thread, actions.interruptThread);
+  handle('retryThread', thread, actions.retryThread);
+  handle(
+    'decide',
+    z.tuple([
+      ConfirmationSchema.options[0].shape.decisionId,
+      DecisionRequestSchema,
+    ]),
+    actions.decide,
+  );
   handle(
     'getConversation',
     z.tuple([ThreadIdSchema, HistoryQuerySchema]),

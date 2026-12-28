@@ -1,6 +1,11 @@
 'use client';
 
-import { cn, StateBadge, type StateBadgeState } from '@overture-os/ui';
+import {
+  cn,
+  StateBadge,
+  type StateBadgeState,
+  DisclosureButton,
+} from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { CircleXIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -8,7 +13,6 @@ import {
   QualityDimensionSchema,
   type Assessment,
 } from '@overture-os/contracts';
-import { DisclosureButton } from '@/components/script-toggle';
 
 import {
   Table,

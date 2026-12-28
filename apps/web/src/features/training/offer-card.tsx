@@ -1,17 +1,17 @@
 'use client';
 
-import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
+import {
+  ApprovalButton,
+  ErrorLine,
+  useDecisionSend,
+  WaitingCard,
+  type WaitingCardProps,
+} from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import {
   TrainerOfferCardSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import {
-  ErrorLine,
-  useDecisionSend,
-  WaitingCard,
-  type WaitingCardProps,
-} from '@/features/chat/cards/card-parts';
 import { RecordLabel } from '@/features/library/record-label';
 import { recordPath } from '@/lib/shell-route';
 import { logger } from '@/lib/logger';

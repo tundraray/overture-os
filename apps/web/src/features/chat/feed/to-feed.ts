@@ -1,38 +1,27 @@
 import {
-  AGENTS_ACTION_PLAN_CONFIRMATION,
-  AGENTS_BRIEF_CONFIRMATION,
-  AGENTS_CONNECT_CONFIRMATION,
-  AGENTS_ELICITATION_CONFIRMATION,
-  AGENTS_QUESTION_CONFIRMATION,
-  AGENTS_TOOL_CONFIRMATION,
+  openDecisions,
+  waitingSource,
+  askedByChat,
+  recordCardOf,
+  agentDescription,
+} from '@overture-os/ui';
+import {
   ASK_USER_TOOL,
   ChatRecordToolSchema,
-  FormSchema,
   CREATE_APP_TOOL,
-  CREATE_RECORD_TOOL,
   EDIT_APP_TOOL,
-  DELETE_RECORD_TOOL,
-  EDIT_RECORD_TOOL,
-  LIBRARY_RECORD_CONFIRMATION,
-  IDENTITY_INSTRUCTIONS_CONFIRMATION,
-  LibraryRecordCardSchema,
   MANAGE_SCHEDULE_TOOL,
   MANAGE_TASK_TOOL,
   NOTEPAD_APPEND_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
   ProcedureCallViewSchema,
-  PROPOSE_STEPS_TOOL,
-  READ_FILE_TOOL,
   SCHEDULE_ACCESS_DROPPED_LINE,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   START_TRAINER_TOOL,
   TASK_TOOL,
   ScheduleToolActionSchema,
-  TRAINER_OFFER_CONFIRMATION,
-  TRAINER_PLAN_CONFIRMATION,
-  TrainerPlanCardSchema,
   TaskToolActionSchema,
   TASK_LIST_TOOLS,
   endsTurn,
@@ -53,8 +42,6 @@ import {
   type Form,
   type HistoryEntry,
   type LibraryRecordCard,
-  type Mention,
-  type MentionRef,
   type PendingMessage,
   type ProcedureCallView,
   type ScheduleMark,
@@ -67,11 +54,9 @@ import {
   type MessageTool,
   type ToolOutcome,
   type ToolRefusalReason,
-  mentionRefOf,
   parseDocumentLine,
   parseTaskDoneLine,
   parseTaskLine,
-  sameMentionRef,
 } from '@overture-os/contracts';
 import type {
   GenerativeUISpec,
@@ -79,21 +64,23 @@ import type {
   ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { parsePartialJsonObject } from 'assistant-stream/utils';
-import { agentDescription } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import type { Pill } from '@/lib/shell/composer-seed';
+
 import {
-  isChatFailureReason,
-  type ChatFailureReason,
-} from '@/features/account/access-texts';
-import type {
-  Announcement,
-  AnnouncementValues,
-} from '@/lib/live/announcer-store';
-import {
+  windowMarks,
+  fileNamesOf,
+  stringField,
+  toolProgress,
+  toolResultsOf,
+  draftToolProgress,
+  decisionsByCallOf,
+  type ToolResult,
   canForkThread,
   isActive,
   isComposerMessage,
+  isChatFailureReason,
+  mentionsAndTiles,
   messageOf,
   savesFile,
   seqPartId,
@@ -101,6 +88,8 @@ import {
   type TurnTime,
   type Draft,
   type DraftCall,
+  type ChatFailureReason,
+  type MessageMention,
   type ReasoningTime,
 } from '@overture-os/client';
 
@@ -174,20 +163,7 @@ export function joinWindowMarks(
   pages: readonly (ConversationView | AgentPageView)[],
 ): FeedView {
   if (view.kind !== 'thread') return view;
-  const starred = new Set(view.starredSeqs);
-  const unavailable = [...view.unavailableMentions];
-  for (const page of pages) {
-    if (!('chat' in page)) continue;
-    for (const seq of page.starredSeqs) starred.add(seq);
-    for (const ref of page.unavailableMentions)
-      if (!unavailable.some((other) => sameMentionRef(other, ref)))
-        unavailable.push(ref);
-  }
-  return {
-    ...view,
-    starredSeqs: [...starred],
-    unavailableMentions: unavailable,
-  };
+  return { ...view, ...windowMarks(view, pages) };
 }
 
 /** The view of one page read, with that page's entries and its `hasOlder`. */
@@ -280,24 +256,12 @@ export const FEED_PART = {
   queued: 'queued',
 } as const;
 
-/** The record tools that change a record: their refusal reads "Not saved:" and the platform's text (KD-4). */
-export const RECORD_CHANGE_TOOLS: ReadonlySet<string> = new Set<ChatRecordTool>(
-  [CREATE_RECORD_TOOL, EDIT_RECORD_TOOL, DELETE_RECORD_TOOL],
-);
-
 /** One of the chat's record tools (deep-agents design-agent-types.md). */
 export function isRecordTool(toolName: string): toolName is ChatRecordTool {
   return ChatRecordToolSchema.safeParse(toolName).success;
 }
 
 /** The content of a `library.record` card; null for any other decision and for content outside the contract. */
-export function recordCardOf(
-  confirmation: Confirmation,
-): LibraryRecordCard | null {
-  if (confirmation.kind !== LIBRARY_RECORD_CONFIRMATION) return null;
-  const card = LibraryRecordCardSchema.safeParse(confirmation.content);
-  return card.success ? card.data : null;
-}
 
 /**
  * The notepad document a report names (feed-widgets KD-1): its card reads the document of the feed's conversation; an
@@ -595,42 +559,6 @@ export type ToolCallArtifact = {
 };
 
 /**
- * A pill on a sent message (composer-context UXRD MN-03, DC-6): `unavailable` — no link, the thing is gone or closed to
- * the user; `title` — `null` when it was unavailable already at the send, its kind's word stands in its place.
- */
-export type MessageMention = {
-  ref: MentionRef;
-  title: string | null;
-  unavailable: boolean;
-};
-
-/**
- * A message's pills and the files left as its tiles: a snapshot written as a file is no tile (DC-5); a mention without
- * a title or among `unavailable` is shown unavailable (DC-6).
- */
-function mentionsAndTiles(
-  content: { files: readonly FileSummary[]; mentions: readonly Mention[] },
-  unavailable: readonly MentionRef[],
-): Pick<Extract<FeedMessageMeta, { kind: 'user' }>, 'files' | 'mentions'> {
-  const { files, mentions } = content;
-  return {
-    files: files.filter(
-      (file) => !mentions.some((mention) => mention.fileId === file.id),
-    ),
-    mentions: mentions.map((mention) => {
-      const ref = mentionRefOf(mention);
-      return {
-        ref,
-        title: mention.title,
-        unavailable:
-          mention.title === null ||
-          unavailable.some((other) => sameMentionRef(other, ref)),
-      };
-    }),
-  };
-}
-
-/**
  * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, what
  * the user chose for his message (KD-5) and the schedule that sent it (schedules SH-07).
  */
@@ -756,10 +684,6 @@ const ERROR_OUTCOMES = new Set<ToolOutcome>([
 // ---------------------------------------------------------------------------------------------------
 // The feed build
 
-type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'] & {
-  /** The call's script still runs in the background (`withScript`). */
-  background?: true;
-};
 type NoticeContent = Extract<HistoryEntry, { kind: 'notice' }>['content'];
 
 const time = (iso: string): number => Date.parse(iso);
@@ -817,13 +741,6 @@ const launchedIdsOf = (
  * The result of a call whose script went to the background: nothing to show while the script runs, then its real end.
  * The recorded text is written for the model. The call's own times stay, so the chain's time does not change.
  */
-function withScript(result: ToolResult, script: BackgroundScript): ToolResult {
-  if (script.state === 'running')
-    return { ...result, text: null, output: null, background: true };
-  const { outcome, text, output, interruption } = script;
-  return { ...result, outcome, text, output, interruption };
-}
-
 function toolCallPart(
   call: AnswerToolCall,
   result: ToolResult | undefined,
@@ -831,7 +748,7 @@ function toolCallPart(
     answeredAt,
     recordName,
     savedRecord,
-    fileName,
+    fileNames,
     reports = [],
     decision,
     inherited,
@@ -839,8 +756,9 @@ function toolCallPart(
     stepSeq,
   }: Pick<
     ToolCallArtifact,
-    'recordName' | 'savedRecord' | 'fileName' | 'reports' | 'stepSeq'
+    'recordName' | 'savedRecord' | 'reports' | 'stepSeq'
   > & {
+    fileNames: ReadonlyMap<string, string>;
     /** When the answer that made the call was written. */
     answeredAt: string;
     /** The decision the call asked the user for; absent for a call that asked nothing. */
@@ -849,59 +767,32 @@ function toolCallPart(
     firstTaskListCall: boolean;
   },
 ): ToolCallLikePart {
-  const outcome = result?.outcome ?? null;
-  // The arguments the call ran with — an approved request's, the user's edit included — else the model's (FR-11,
-  // AC-12.1).
-  const approvedAnswer =
-    decision?.resolution?.approve === true ? decision.resolution : null;
-  const ranArgs = approvedAnswer === null ? call.args : approvedAnswer.args;
+  const progress = toolProgress(call, result, decision, fileNames);
   const agentIds = launchedIdsOf(call, inherited);
-  const file = result?.file ?? null;
   const artifact: ToolCallArtifact = {
-    // The answer entry may mark a call done before the feed has read its result: until then the call still runs.
-    state:
-      result !== undefined
-        ? 'done'
-        : call.state === 'done'
-          ? 'sending'
-          : call.state,
-    outcome,
-    server: call.server,
-    toolTitle: call.toolTitle,
-    argLabels: call.argLabels,
-    scriptCode: call.scriptCode,
-    ...(call.procedure === undefined ? {} : { procedure: call.procedure }),
+    ...progress.artifact,
     ...(agentIds.length === 0 ? {} : { agentIds }),
     ...(reports.length === 0 ? {} : { reports }),
     stepSeq,
-    ...(inherited ? { inherited: true as const } : {}),
-    refusalReason: result?.refusalReason ?? null,
-    refusalDetail: result?.refusalDetail ?? null,
-    output: result?.output ?? null,
-    recorded: result?.recorded,
-    background: result?.background,
-    interruption: result?.interruption,
     recordName,
     savedRecord,
-    fileName,
-    ...(file === null || savesFile(call) ? {} : { file }),
-    ...(firstTaskListCall ? { firstTaskListCall: true as const } : {}),
-    ...(result?.app === undefined ? {} : { app: result.app }),
-    startedAt: result?.startedAt ?? null,
-    finishedAt: result?.finishedAt ?? null,
+    ...(inherited && { inherited: true }),
+    ...(firstTaskListCall && { firstTaskListCall: true }),
   };
   return {
     type: 'tool-call',
     toolCallId: call.callId,
     // A procedure's own name stays in its projection (agent-procedures KD-2).
     toolName: call.procedure === undefined ? call.tool : PROCEDURE_TOOL,
-    args: isJsonObject(ranArgs) ? ranArgs : {},
-    argsText: JSON.stringify(ranArgs ?? null),
-    result: result?.text ?? undefined,
-    isError: outcome !== null && ERROR_OUTCOMES.has(outcome),
+    args: isJsonObject(progress.args) ? progress.args : {},
+    argsText: progress.argsText,
+    result: progress.result,
+    isError:
+      progress.artifact.outcome !== null &&
+      ERROR_OUTCOMES.has(progress.artifact.outcome),
     artifact,
     ...mcpAppOf(call, result),
-    ...(decision === undefined ? {} : { approval: approvalOf(decision) }),
+    ...(progress.approval === undefined ? {} : { approval: progress.approval }),
     timing: callTimingOf(result, answeredAt),
   };
 }
@@ -949,6 +840,7 @@ export function mcpAppCallOf(
   if (call === undefined || result === undefined) return null;
   const part = toolCallPart(call, result, {
     answeredAt: answer.createdAt,
+    fileNames: fileNamesOf(entries),
     stepSeq: answer.seq,
     inherited: false,
     firstTaskListCall: false,
@@ -1143,13 +1035,6 @@ function noticeLineOf(
     : { name: FEED_PART.answerRefused, data: refused };
 }
 
-/** A string field of an unknown value. */
-function stringField(value: unknown, key: string): string | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const field: unknown = Reflect.get(value, key);
-  return typeof field === 'string' && field !== '' ? field : undefined;
-}
-
 /** A test run card as `testRunCardsOf` places it; the answer of its call gives its time. */
 type TestRunCard = Omit<TestRunCardPartData, 'createdAt'> & { key: string };
 
@@ -1260,60 +1145,6 @@ function trainingCardsOf(
       ),
     ),
   };
-}
-
-/** The file a file tool's call names: `save_file` writes `name`, `read_file` reads `fileId`; null for other calls. */
-function fileNameOf(
-  call: AnswerToolCall,
-  fileNames: ReadonlyMap<string, string>,
-): string | null {
-  if (savesFile(call)) return stringField(call.args, 'name') ?? null;
-  if (call.server !== null || call.tool !== READ_FILE_TOOL) return null;
-  const fileId = stringField(call.args, 'fileId');
-  return fileId === undefined ? null : (fileNames.get(fileId) ?? null);
-}
-
-/** The names of the files the entries carry, by id: message and task files and the files agents saved. */
-function fileNamesOf(entries: readonly HistoryEntry[]): Map<string, string> {
-  const names = new Map<string, string>();
-  for (const entry of entries) {
-    const files =
-      entry.kind === 'task' || entry.kind === 'user_message'
-        ? entry.content.files
-        : entry.kind === 'tool_result' && entry.content.file !== null
-          ? [entry.content.file]
-          : [];
-    for (const file of files) names.set(file.id, file.name);
-  }
-  return names;
-}
-
-/**
- * The decision of each call of the feed's own agent that asked the user, by the call's id (chat-aui-model FR-10): the
- * call's request state; the decisions of the agents under it belong to their own calls. A call that asked more than
- * once (an MCP server's second request) is read by its open decision, else by its last one.
- */
-function decisionsByCallOf(view: FeedView): Map<string, Confirmation> {
-  const ownerId = feedAgentIdOf(view);
-  const byCall = new Map<string, Confirmation>();
-  for (const decision of view.decisions)
-    if (
-      decision.agentId === ownerId &&
-      byCall.get(decision.callId)?.status !== 'open'
-    )
-      byCall.set(decision.callId, decision);
-  return byCall;
-}
-
-/**
- * The library's approval gate of a call that asked the user (chat-aui-model FR-10, FR-12): pending while the decision
- * is open, approved or not once answered, `cancelled` once the call ended without an answer.
- */
-function approvalOf(decision: Confirmation): ToolCallLikePart['approval'] {
-  const id = decision.decisionId;
-  if (decision.status === 'open') return { id };
-  if (decision.status === 'cancelled') return { id, resolution: 'cancelled' };
-  return { id, approved: decision.resolution?.approve === true };
 }
 
 /**
@@ -1438,31 +1269,16 @@ function draftParts(draft: Draft): LikePart[] {
  * A call the model is writing: a running call with the raw text of its arguments and what of them already
  * parses; its id is the call's, so the answer's stored call takes its place.
  */
-function draftCallPart({
-  callId,
-  tool,
-  args,
-  at,
-}: DraftCall): ToolCallLikePart {
-  const artifact: ToolCallArtifact = {
-    state: 'requested',
-    outcome: null,
-    server: null,
-    // The step is not stored yet; its launches still group together.
-    stepSeq: 0,
-    refusalReason: null,
-    output: null,
-    startedAt: null,
-    finishedAt: null,
-  };
+function draftCallPart(call: DraftCall): ToolCallLikePart {
+  const progress = draftToolProgress(call);
   return {
     type: 'tool-call',
-    toolCallId: callId,
-    toolName: tool,
-    args: parsePartialJsonObject(args) ?? {},
-    argsText: args,
-    artifact,
-    timing: { startedAt: at },
+    toolCallId: progress.callId,
+    toolName: progress.toolName,
+    args: parsePartialJsonObject(progress.argsText) ?? {},
+    argsText: progress.argsText,
+    artifact: { ...progress.artifact, stepSeq: 0 } satisfies ToolCallArtifact,
+    timing: { startedAt: call.at },
   };
 }
 
@@ -1900,7 +1716,7 @@ function addAnswer(
       answeredAt: entry.createdAt,
       recordName: recordNameOf(call, context.cards),
       savedRecord: savedRecordOf(decision, result),
-      fileName: fileNameOf(call, context.fileNames),
+      fileNames: context.fileNames,
       reports: launchedIdsOf(call, inherited).flatMap(
         (agentId) => context.agentReports.get(agentId)?.last ?? [],
       ),
@@ -2132,7 +1948,7 @@ export function settledFeed(
   reasoningTimes: ReadonlyMap<number, ReasoningTime>,
 ): SettledFeed {
   const entries = [...view.entries].sort((a, b) => a.seq - b.seq);
-  const results = new Map<string, ToolResult>();
+  const results = toolResultsOf(entries, view.scripts);
   /** The call that launched each agent, by the agent's id. */
   const launched = new Map<string, string>();
   const inheritedThrough =
@@ -2147,13 +1963,6 @@ export function settledFeed(
           launched.set(agentId, call.callId);
       }
     }
-    if (entry.kind === 'tool_result')
-      results.set(entry.content.callId, entry.content);
-  }
-  for (const script of view.scripts) {
-    const result = results.get(script.callId);
-    if (result !== undefined)
-      results.set(script.callId, withScript(result, script));
   }
   const trainingCards = trainingCardsOf(view, entries, results);
   const context: CallContext = {
@@ -2162,7 +1971,7 @@ export function settledFeed(
     cards: view.decisions.flatMap(
       (confirmation) => recordCardOf(confirmation) ?? [],
     ),
-    decisions: decisionsByCallOf(view),
+    decisions: decisionsByCallOf(view.decisions, feedAgentIdOf(view)),
     fileNames: fileNamesOf(entries),
     inheritedThrough,
     testRunCards: testRunCardsOf(view, launched),
@@ -2412,161 +2221,27 @@ export const runningScripts = (view: FeedView | null): RunningScript[] =>
     ? []
     : view.scripts.filter((script) => script.state === 'running');
 
-/** The conversation's root asks (MC-19): "Chat wants to run:", "Chat asks:". False for a sub-agent's chat. */
-export const askedByChat = (view: FeedView, decision: Confirmation): boolean =>
-  view.kind === 'thread' && decision.agentId === view.chat.rootAgentId;
-
 /**
  * The waiting stack (feed-widgets KD-5, AC-05.2, AC-05.5): the open decisions of the whole run tree, which the read
  * view already holds, in the order they were made; equal times keep the API's list order. Empty before the first read.
  */
-export function waitingDecisions(view: FeedView | null): Confirmation[] {
-  if (view === null) return [];
-  // Array.prototype.sort is stable: ties keep the API order.
-  return view.decisions
-    .filter((decision) => decision.status === 'open')
-    .sort((a, b) => time(a.createdAt) - time(b.createdAt));
+export function waitingDecisions(view: FeedView | null) {
+  return view === null ? [] : openDecisions(view.decisions);
 }
 
-/** A card's title as a value of a phrase: the tool, the question as asked, or a catalogue phrase. */
-export type WaitingTitle = AnnouncementValues[string];
-
-const RECORD_HEADING = {
-  create: 'agents.recordCard.create',
-  edit: 'agents.recordCard.edit',
-  delete: 'agents.recordCard.delete',
-} as const;
-
-/**
- * The title of a waiting card (message-queue.md, part 4): an action's tool, a brief's "Brief · {name}", a record
- * card's action, the first question asked, the personal instruction card's title. The stack's head and MC-7 read it.
- */
-export function waitingTitleOf(decision: Confirmation): WaitingTitle {
-  const tool =
-    decision.server === null
-      ? { builtinTool: decision.tool }
-      : (decision.toolTitle ?? decision.tool);
-  switch (decision.kind) {
-    case AGENTS_TOOL_CONFIRMATION:
-      return tool;
-    // KD-3: the head, the call row and the group name read the one label of `propose_steps` in `tools.json`.
-    case AGENTS_ACTION_PLAN_CONFIRMATION:
-      return { builtinTool: PROPOSE_STEPS_TOOL };
-    case AGENTS_BRIEF_CONFIRMATION: {
-      const name = stringField(decision.args, 'deepAgent');
-      return name === undefined
-        ? { message: 'library.brief.title' }
-        : { message: 'library.brief.titleNamed', values: { name } };
-    }
-    case LIBRARY_RECORD_CONFIRMATION: {
-      const card = recordCardOf(decision);
-      if (card === null) return tool;
-      if (card.action === 'create')
-        return { message: RECORD_HEADING.create, values: { kind: card.kind } };
-      const name = card.previous?.name;
-      return name === undefined
-        ? tool
-        : { message: RECORD_HEADING[card.action], values: { name } };
-    }
-    case AGENTS_QUESTION_CONFIRMATION: {
-      // question-card.md, part 3: the form's title, else the question or the title of its first step.
-      const asked = FormSchema.safeParse(decision.content);
-      if (!asked.success) return tool;
-      const [first] = asked.data.steps;
-      return (
-        asked.data.title ??
-        (first.kind === 'choice' ? first.question : first.title)
-      );
-    }
-    // question-card.md, part 3: a server's request is titled by the called tool.
-    case AGENTS_ELICITATION_CONFIRMATION:
-      return tool;
-    case IDENTITY_INSTRUCTIONS_CONFIRMATION:
-      return { message: 'agents.instructions.title' };
-    // MC-44: "Connect {server}"; the card's `server` is the server it asks for.
-    case AGENTS_CONNECT_CONFIRMATION:
-      return decision.server === null
-        ? tool
-        : {
-            message: 'agents.connect.title',
-            values: { server: decision.server },
-          };
-    // create-and-test CT-08: "Plan · {name}" of the trainer's plan.
-    case TRAINER_PLAN_CONFIRMATION: {
-      const plan = TrainerPlanCardSchema.safeParse(decision.content);
-      return plan.success
-        ? {
-            message: 'chat.testRun.plan.title',
-            values: { name: plan.data.name },
-          }
-        : tool;
-    }
-    case TRAINER_OFFER_CONFIRMATION:
-      return { message: 'chat.testRun.offer.title' };
-  }
-}
-
-/**
- * Who asks, in the head of a waiting card (message-queue.md, part 4), the agent named in `locale`; null for a brief and a
- * personal instruction.
- */
 export function waitingSourceOf(
   view: FeedView,
   decision: Confirmation,
   locale: Locale,
-): Announcement | null {
-  const byChat = askedByChat(view, decision);
-  const description = agentDescription(decision, locale);
-  switch (decision.kind) {
-    case AGENTS_TOOL_CONFIRMATION:
-    case LIBRARY_RECORD_CONFIRMATION:
-      return byChat
-        ? { key: 'agents.decision.byChat' }
-        : {
-            key: 'agents.decision.byAgent',
-            values: { description },
-          };
-    // MC-5: "Chat proposes:", "Agent “{name}” proposes:".
-    case AGENTS_ACTION_PLAN_CONFIRMATION:
-      return {
-        key: 'agents.actionPlan.source',
-        values: {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        },
-      };
-    // MC-44: "The chat asks you to connect:", "Agent “{description}” asks you to connect:".
-    case AGENTS_CONNECT_CONFIRMATION:
-      return {
-        key: 'agents.connect.source',
-        values: {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        },
-      };
-    // The trainer asks as the chat's sub-agent does (create-and-test KD-3).
-    case AGENTS_QUESTION_CONFIRMATION:
-    case TRAINER_PLAN_CONFIRMATION:
-    case TRAINER_OFFER_CONFIRMATION:
-      return {
-        key: 'agents.question.source',
-        values: {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        },
-      };
-    // question-card.md, part 3: the server asks, not the agent — "Server {name} asks for data:".
-    case AGENTS_ELICITATION_CONFIRMATION:
-      return decision.server === null
-        ? null
-        : {
-            key: 'agents.elicitation.source',
-            values: { server: decision.server },
-          };
-    case AGENTS_BRIEF_CONFIRMATION:
-    case IDENTITY_INSTRUCTIONS_CONFIRMATION:
-      return null;
-  }
+) {
+  return waitingSource(
+    askedByChat(
+      decision,
+      view.kind === 'thread' ? view.chat.rootAgentId : null,
+    ),
+    decision,
+    agentDescription(decision, locale),
+  );
 }
 
 export type TrayEntry = {

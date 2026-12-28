@@ -1,6 +1,6 @@
 'use client';
 
-import { cn, Skeleton } from '@overture-os/ui';
+import { cn, Skeleton, localDate } from '@overture-os/ui';
 import {
   useId,
   useLayoutEffect,
@@ -22,7 +22,7 @@ import { ConversationStateLabel } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
 
 import { useShellServices } from '@/lib/shell/shell-services';
-import { formatDay, localDate } from '@/i18n/formats';
+import { formatDay } from '@/i18n/formats';
 import { isNotFound } from '@/lib/admin-errors';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';

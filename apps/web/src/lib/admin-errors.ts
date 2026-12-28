@@ -16,8 +16,7 @@ import { formatModel } from '@overture-os/client';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { fieldErrorText } from './form-rules';
 import type { ErrorsTranslator } from '@/i18n/catalog';
-import { hasMessage } from '@/i18n/has-message';
-import { enErrors as errorMessages } from '@overture-os/ui';
+import { hasMessage, enErrors as errorMessages } from '@overture-os/ui';
 
 /** A field of a panel form that a refusal can name. */
 export type AdminFieldTarget =

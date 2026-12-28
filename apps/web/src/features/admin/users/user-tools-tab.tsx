@@ -1,6 +1,12 @@
 'use client';
 
-import { Button, Input, cn, StateBadge } from '@overture-os/ui';
+import {
+  Button,
+  Input,
+  cn,
+  StateBadge,
+  builtinRoleName,
+} from '@overture-os/ui';
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -23,7 +29,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useResource, type Resource } from '@/hooks/use-resource';
-import { builtinRoleName } from '@/i18n/builtin-name';
 import { adminApi } from '@/features/admin/admin-api';
 import { adminPath } from '@/lib/shell-route';
 import { CAPTION, FormNote } from '@/components/admin-form';

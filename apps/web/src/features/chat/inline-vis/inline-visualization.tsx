@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, cn } from '@overture-os/ui';
+import { Button, cn, StatusGlyph } from '@overture-os/ui';
 import type {
   CodeHeaderProps,
   MarkdownTextPrimitiveProps,
@@ -23,7 +23,6 @@ import {
   type RefObject,
 } from 'react';
 
-import { StatusGlyph } from '@/components/agent-status';
 import {
   PlainCodeBlock,
   useMarkdownWriting,

@@ -1,10 +1,12 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { toast } from 'sonner';
 import { useModels } from './use-models';
 import { useTranslations } from 'use-intl';
 import { ArchiveIcon, Menu, MessageSquare, Plus, X } from 'lucide-react';
 import {
   ModelSearchAnnouncer,
   Tooltip,
+  Toaster,
   TooltipContent,
   TooltipIconButton,
   TooltipTrigger,
@@ -23,7 +25,13 @@ import {
   useSidebar,
   cn,
 } from '@overture-os/ui';
-import { createCoalescedRunner, createSearchStore } from '@overture-os/client';
+import {
+  createCoalescedRunner,
+  createSearchStore,
+  isSearchActive,
+  threadRefusal,
+  type SearchStore,
+} from '@overture-os/client';
 import type {
   CurrentUser,
   ThreadSummary,
@@ -32,20 +40,29 @@ import type {
 import { Chat } from './chat';
 import { Archive } from './archive';
 import { ChatSidebar, useThreadTitle, type ChatHistory } from './chat-sidebar';
+import { useHistoryActions } from './history-actions';
+import type { ChatTarget } from './search';
 
 const ARCHIVE = 'archive';
 type Tab = {
   key: string;
-  thread: ThreadSummary | null;
-  target: { seq: number } | null;
-};
+  target: ChatTarget;
+} & (
+  | { kind: 'chat'; thread: ThreadSummary | null }
+  | { kind: 'archive' | 'deleted'; thread: null }
+);
 const newTab = (thread: ThreadSummary | null): Tab => ({
   key: crypto.randomUUID(),
+  kind: 'chat',
   thread,
   target: null,
 });
 
-function useHistory(connected: boolean) {
+function useHistory(
+  connected: boolean,
+  deleted: (id: string) => void,
+  search: SearchStore,
+) {
   const [history, setHistory] = useState<ChatHistory | null>(null);
   const [failed, setFailed] = useState(false);
   const [runner] = useState(() =>
@@ -70,6 +87,7 @@ function useHistory(connected: boolean) {
             threads: items,
           });
           setFailed(false);
+          if (isSearchActive(search.getState())) search.retry();
         } catch {
           setFailed(true);
         }
@@ -80,7 +98,14 @@ function useHistory(connected: boolean) {
   useEffect(() => {
     if (!connected) return;
     void runner.request();
-    const off = window.desktop.onEvent((_, event) => {
+    const off = window.desktop.onEvent((watchedId, event) => {
+      if (
+        event.type === 'change' &&
+        event.data.kind === 'deleted' &&
+        event.data.threadId !== watchedId
+      ) {
+        deleted(event.data.threadId);
+      }
       if (
         event.type === 'change' &&
         (event.data.kind === 'summary' || event.data.kind === 'deleted')
@@ -91,7 +116,7 @@ function useHistory(connected: boolean) {
       off();
       runner.cancel();
     };
-  }, [connected, runner]);
+  }, [connected, deleted, runner]);
   return {
     history,
     failed,
@@ -126,7 +151,7 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
   useEffect(() => search.clear, [search]);
   const [archiveRevision, setArchiveRevision] = useState(0);
   const [openFailed, setOpenFailed] = useState(false);
-  const pending = useRef<ConversationMatch | null>(null);
+  const pending = useRef<{ threadId: string } | null>(null);
   const [tabs, setTabs] = useState(() => [newTab(null)]);
   const [active, setActive] = useState(tabs[0].key);
   const {
@@ -142,7 +167,18 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
       {t('userMenu.signOutFailed')}
     </p>
   );
-  const { history, failed, reload } = useHistory(connected);
+  const deleted = useCallback((id: string) => {
+    if (pending.current?.threadId === id) pending.current = null;
+    setTabs((current) =>
+      current.map((tab) =>
+        tab.thread?.id === id
+          ? { key: tab.key, kind: 'deleted', thread: null, target: null }
+          : tab,
+      ),
+    );
+  }, []);
+  const { history, failed, reload } = useHistory(connected, deleted, search);
+  const listed = new Map(history?.threads.map((thread) => [thread.id, thread]));
   const selected = tabs.find((tab) => tab.key === active);
   const selectedRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -171,7 +207,9 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
     if (tab) {
       setTabs((current) =>
         current.map((item) =>
-          item.key === tab.key ? { ...item, thread, target } : item,
+          item.key === tab.key && item.kind === 'chat'
+            ? { ...item, thread, target }
+            : item,
         ),
       );
       select(tab.key);
@@ -182,30 +220,44 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
     }
   }
 
-  async function openMatch(match: ConversationMatch) {
-    pending.current = match;
+  async function openById(
+    threadId: string,
+    target: Tab['target'] = null,
+    onMissing?: () => void,
+  ) {
+    const request = { threadId };
+    pending.current = request;
     setOpenFailed(false);
     try {
       const thread =
-        history?.threads.find((row) => row.id === match.threadId) ??
-        (await window.desktop.getThread(match.threadId));
-      if (pending.current !== match) return;
-      open(
-        thread,
-        match.place === 'message' && !match.agent && match.seq !== null
-          ? { seq: match.seq }
-          : null,
-      );
-    } catch {
-      if (pending.current === match) setOpenFailed(true);
+        listed.get(threadId) ?? (await window.desktop.getThread(threadId));
+      if (pending.current === request) open(thread, target);
+    } catch (error) {
+      if (pending.current !== request) return;
+      if (threadRefusal(error)?.code === 'THREAD_NOT_FOUND') {
+        deleted(threadId);
+        onMissing?.();
+        void reload();
+        toast(t('thread.deleted'), { toasterId });
+      } else setOpenFailed(true);
     }
+  }
+
+  function openMatch(match: ConversationMatch, onMissing?: () => void) {
+    return openById(
+      match.threadId,
+      match.place === 'message' && !match.agent && match.seq !== null
+        ? { seq: match.seq }
+        : null,
+      onMissing,
+    );
   }
 
   function openArchive() {
     if (!tabs.some((tab) => tab.key === ARCHIVE))
       setTabs((current) => [
         ...current,
-        { key: ARCHIVE, thread: null, target: null },
+        { key: ARCHIVE, kind: 'archive', thread: null, target: null },
       ]);
     select(ARCHIVE);
   }
@@ -228,16 +280,32 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
 
   const update = useCallback((key: string, thread: ThreadSummary) => {
     setTabs((current) =>
-      current.map((tab) => (tab.key === key ? { ...tab, thread } : tab)),
+      current.map((tab) =>
+        tab.key === key && tab.kind === 'chat' ? { ...tab, thread } : tab,
+      ),
     );
   }, []);
+
+  const [toasterId] = useState(() => crypto.randomUUID());
+  useEffect(
+    () => () => {
+      toast.dismiss();
+    },
+    [],
+  );
+  const actions = useHistoryActions(
+    toasterId,
+    reload,
+    (thread) => open(thread, 'composer'),
+    deleted,
+  );
 
   async function setArchived(id: string, archived: boolean) {
     await window.desktop.setThreadArchived(id, archived);
     const archivedAt = archived ? new Date().toISOString() : null;
     setTabs((current) =>
       current.map((tab) =>
-        tab.thread?.id === id
+        tab.kind === 'chat' && tab.thread?.id === id
           ? { ...tab, thread: { ...tab.thread, archivedAt } }
           : tab,
       ),
@@ -294,18 +362,21 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
           </NavRail>
         }
       >
-        <ChatSidebar
-          search={search}
-          openMatch={(match) => void openMatch(match)}
-          archive={active === ARCHIVE}
-          openArchive={openArchive}
-          setArchived={setArchived}
-          history={history}
-          selectedId={selected?.thread?.id}
-          failed={failed}
-          reload={reload}
-          open={open}
-        />
+        {connected && (
+          <ChatSidebar
+            actions={actions}
+            search={search}
+            openMatch={(match) => void openMatch(match)}
+            archive={active === ARCHIVE}
+            openArchive={openArchive}
+            setArchived={setArchived}
+            history={history}
+            selectedId={selected?.thread?.id}
+            failed={failed}
+            reload={reload}
+            open={open}
+          />
+        )}
         {openMobile && signOutError}
       </Sidebar>
       <SidebarInset>
@@ -338,9 +409,14 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
             >
               {tabs.map((tab) => {
                 const name =
-                  tab.key === ARCHIVE
+                  tab.kind === 'archive'
                     ? t('page.archive')
-                    : threadTitle(tab.thread);
+                    : tab.kind === 'deleted'
+                      ? t('thread.deleted')
+                      : threadTitle(
+                          tab.thread &&
+                            (listed.get(tab.thread.id) ?? tab.thread),
+                        );
                 const closeLabel = t('tabs.close', { title: name });
                 return (
                   <div
@@ -391,21 +467,28 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
               keepMounted
               className="flex min-h-0 flex-col"
             >
-              {tab.key === ARCHIVE ? (
+              {tab.kind === 'archive' ? (
                 active === ARCHIVE &&
                 connected && (
                   <Archive
                     key={archiveRevision}
+                    actions={actions}
                     open={open}
-                    openMatch={(match) => void openMatch(match)}
+                    openMatch={openMatch}
                     setArchived={setArchived}
                   />
                 )
+              ) : tab.kind === 'deleted' ? (
+                <p role="status" className="p-4 text-muted-foreground">
+                  {t('thread.deleted')}
+                </p>
               ) : (
                 <Chat
                   models={models}
                   user={user}
-                  open={open}
+                  fork={actions.fork}
+                  openThread={openById}
+                  deleted={deleted}
                   target={tab.target}
                   tabKey={tab.key}
                   thread={tab.thread}
@@ -420,6 +503,7 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
           ))}
         </Tabs>
       </SidebarInset>
+      <Toaster id={toasterId} />
     </>
   );
 }

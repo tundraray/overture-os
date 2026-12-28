@@ -1,12 +1,11 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import { cn, agentDescription } from '@overture-os/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowDownIcon, InfoIcon } from 'lucide-react';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { Tray, TrayEntry } from '@/features/chat/feed/to-feed';
-import { agentDescription } from '@/i18n/builtin-name';
 import {
   entryText,
   MessageTray,

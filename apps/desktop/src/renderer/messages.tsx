@@ -1,13 +1,14 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import {
   canForkThread,
   chatMessages,
   isActive,
+  isComposerMessage,
   isOwnTextMessage,
   turnTimes,
 } from '@overture-os/client';
-import type { FileSummary, ThreadSummary } from '@overture-os/contracts';
+import type { FileSummary } from '@overture-os/contracts';
 import {
   ACTION_BUTTON_CLASS,
   TurnTimeCaption,
@@ -16,6 +17,11 @@ import {
   UserMessageRoot,
   UserMessageContent,
   BranchAction,
+  EditableUserMessage,
+  EditMessageButton,
+  MessageEditField,
+  ReplyError,
+  ToolProgressRow,
   ChatMessageRow,
   CopyAction,
   MessageActions,
@@ -31,11 +37,13 @@ import {
 
 import { MessageAttachments } from './attachments';
 import type { createConversation, Feed } from './conversation';
+import type { HistoryActions } from './history-actions';
 
 type MessagesProps = Pick<Feed, 'view' | 'draft'> & {
   quote: (text: string) => void;
-  open: (thread: ThreadSummary) => void;
-  reloadHistory: () => Promise<void>;
+  fork: HistoryActions['fork'];
+  retry: (id: string) => Promise<void>;
+  openThread: (id: string) => Promise<void>;
   setStar: ReturnType<typeof createConversation>['setStar'];
 };
 
@@ -87,15 +95,18 @@ function Actions({
   forkable,
   message,
   quote,
-  open,
-  reloadHistory,
+  fork,
   setStar,
   last,
-}: Omit<MessagesProps, 'view' | 'draft'> & {
+  editableSeq,
+  own,
+}: Pick<MessagesProps, 'fork' | 'setStar' | 'quote'> & {
   view: NonNullable<Feed['view']>;
   forkable: boolean;
   message: ReturnType<typeof chatMessages>[number];
   last: boolean;
+  editableSeq: number | null;
+  own: boolean;
 }) {
   const t = useTranslations();
   const [error, setError] = useState<string>();
@@ -105,18 +116,6 @@ function Actions({
   const { id } = view.thread;
   const boundary =
     entry.kind !== 'model_answer' || entry.content.toolCalls.length === 0;
-  const own =
-    (entry.kind === 'task' || entry.kind === 'user_message') &&
-    isOwnTextMessage(
-      {
-        text,
-        custom: {
-          kind: entry.kind === 'task' ? 'task' : 'user',
-          schedule: entry.content.schedule,
-        },
-      },
-      view.trackerTask !== null,
-    );
   const starred = view.starredSeqs.includes(seq);
   async function copyLink() {
     setError(undefined);
@@ -126,16 +125,6 @@ function Actions({
     } catch {
       setError('shell.link.copyFailed');
       return false;
-    }
-  }
-  async function branch() {
-    setError(undefined);
-    try {
-      const next = await window.desktop.forkThread(id, { throughSeq: seq });
-      open(next);
-      void reloadHistory();
-    } catch {
-      setError('errors.fork.failed');
     }
   }
   async function toggle() {
@@ -156,8 +145,11 @@ function Actions({
           </>
         )}
         {boundary && <MessageLinkAction copy={copyLink} />}
+        <EditMessageButton seq={editableSeq} forkable={forkable} />
         {own && <StarAction starred={starred} toggle={() => void toggle()} />}
-        {boundary && forkable && <BranchAction branch={branch} />}
+        {boundary && forkable && (
+          <BranchAction branch={() => fork(id, { throughSeq: seq })} />
+        )}
       </MessageActions>
       {error && (
         <span role="alert" className="text-caption text-destructive">
@@ -173,22 +165,31 @@ export function UserMessage({
   files,
   text,
   actions,
+  edit,
 }: {
   id: string;
   files: readonly FileSummary[];
   text: string;
   actions: ReactNode;
+  edit?: Pick<ComponentProps<typeof EditableUserMessage>, 'seq' | 'field'>;
 }) {
+  const content = (
+    <UserMessageContent actions={actions}>
+      {text && (
+        <ChatMessageRow role="user">
+          <UserText text={text} />
+        </ChatMessageRow>
+      )}
+    </UserMessageContent>
+  );
   return (
     <UserMessageRoot data-message-id={id}>
       <MessageAttachments files={files} size="small" />
-      <UserMessageContent actions={actions}>
-        {text && (
-          <ChatMessageRow role="user">
-            <UserText text={text} />
-          </ChatMessageRow>
-        )}
-      </UserMessageContent>
+      {edit ? (
+        <EditableUserMessage {...edit}>{content}</EditableUserMessage>
+      ) : (
+        content
+      )}
     </UserMessageRoot>
   );
 }
@@ -201,6 +202,56 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
   return messages.map((message, index) => {
     const { id, entry, text, role, files } = message;
     const last = index === messages.length - 1;
+    if (role === 'tool') {
+      return (
+        <AnswerRoot key={id} data-call-id={id}>
+          <ToolProgressRow
+            {...message.progress}
+            createdAt={message.createdAt}
+            renderFile={(file) => (
+              <MessageAttachments files={[file]} size="small" />
+            )}
+          />
+          {files.length > 0 && (
+            <MessageAttachments files={files} size="large" />
+          )}
+        </AnswerRoot>
+      );
+    }
+    if (role === 'failure') {
+      return (
+        view && (
+          <AnswerRoot key={id} data-message-id={id}>
+            <ReplyError
+              reason={entry.content.reason}
+              model={entry.content.model}
+              isLast={last && !view.pending.length}
+              retryable={view.chat.retryable}
+              agentName={view.training?.agentName ?? null}
+              onRetry={() => props.retry(view.thread.id)}
+              runningLink={(id, children) => (
+                <button
+                  type="button"
+                  className="underline underline-offset-2"
+                  onClick={() => void props.openThread(id)}
+                >
+                  {children}
+                </button>
+              )}
+            />
+          </AnswerRoot>
+        )
+      );
+    }
+    const user =
+      entry?.kind === 'task' || entry?.kind === 'user_message' ? entry : null;
+    const custom = user
+      ? {
+          kind: user.kind === 'task' ? 'task' : 'user',
+          schedule: user.content.schedule,
+        }
+      : undefined;
+    const editable = isComposerMessage(custom) ? user : null;
     const actions = view && (
       <Actions
         {...props}
@@ -208,6 +259,8 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
         forkable={forkable}
         message={message}
         last={last}
+        editableSeq={editable?.seq ?? null}
+        own={isOwnTextMessage({ text, custom }, view.trackerTask !== null)}
       />
     );
     if (role === 'user')
@@ -216,8 +269,25 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
           key={id}
           id={id}
           text={text}
-          files={files}
+          files={user?.content.files ?? files}
           actions={actions}
+          edit={
+            editable && view
+              ? {
+                  seq: editable.seq,
+                  field: (seq) => (
+                    <MessageEditField
+                      seq={seq}
+                      initialText={text}
+                      hasFiles={files.length > 0}
+                      tools={editable.content.tools}
+                      mentions={message.mentions}
+                      onSubmit={(body) => props.fork(view.thread.id, body)}
+                    />
+                  ),
+                }
+              : undefined
+          }
         />
       );
     return (
@@ -229,13 +299,6 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
               running={entry === null}
               CodeHeader={CodeHeader}
             />
-          )}
-          {files.length > 0 && (
-            <div className="flex flex-col items-start gap-2">
-              {files.map((file) => (
-                <MessageAttachments key={file.id} files={[file]} size="large" />
-              ))}
-            </div>
           )}
         </ChatMessageRow>
         {text && (

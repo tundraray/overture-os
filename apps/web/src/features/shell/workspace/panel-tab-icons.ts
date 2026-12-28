@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AGENT_ICON } from '@/features/chat/cards/agent-row';
-import { MENTION_KIND_ICON } from '@/features/chat/thread/mention-pill';
+import { MENTION_KIND_ICON } from '@overture-os/ui';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
 import type { PanelTabKind } from '@/lib/shell/panel-store';

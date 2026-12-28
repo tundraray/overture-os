@@ -1,6 +1,17 @@
 'use client';
 
-import { Button, cn, StateBadge } from '@overture-os/ui';
+import {
+  Button,
+  cn,
+  StateBadge,
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@overture-os/ui';
 import { settingsHeading } from '@/lib/focus';
 import { useId, useRef, useState } from 'react';
 import { PlugIcon, PlusIcon } from 'lucide-react';
@@ -15,15 +26,6 @@ import {
   type ModelProviderView,
 } from '@overture-os/contracts';
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import type { Resource } from '@/hooks/use-resource';
 
 import { formatModel } from '@overture-os/client';

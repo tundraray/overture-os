@@ -9,7 +9,7 @@ import type {
   Toolkit,
 } from '@assistant-ui/react';
 import type { ConfirmationKind } from '@overture-os/contracts';
-import type { WaitingCardProps } from '@/features/chat/cards/card-parts';
+import type { WaitingCardProps } from '@overture-os/ui';
 import type { OpenCard } from '@/features/chat/cards/compact-card';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { outcomeOf } from '@/features/chat/thread/tool-call-outcome';

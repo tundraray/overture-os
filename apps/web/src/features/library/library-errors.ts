@@ -3,7 +3,6 @@ import {
   LibraryErrorCode,
   LibraryRejectReasonSchema,
   ModelUnavailableReasonSchema,
-  ForkRefusalReasonSchema,
   RecordNameTakenReasonSchema,
   ThreadsErrorCodeSchema,
   TrainingErrorCode,
@@ -11,12 +10,10 @@ import {
   type ToolRefusalReason,
 } from '@overture-os/contracts';
 import { failedText } from '@/i18n/server-text';
-import {
-  modelRefusedReasonText,
-  replyFailureText,
-} from '@/features/account/access-texts';
+import { modelRefusedReasonText } from '@/features/account/access-texts';
 import { isNotFound } from '@/lib/admin-errors';
 
+import { firstMessageRefusal, trainerRefusal } from '@overture-os/ui';
 import { formatModel } from '@overture-os/client';
 import { isApiRequestError, type ApiRequestError } from '@/lib/api/api-request';
 import { threadPath } from '@/lib/shell-route';
@@ -54,7 +51,7 @@ export type LibraryErrorWhere =
   | 'panel'
   | 'message'
   | 'first_message'
-  /** Under «Try again» of a failed reply (trainer-continue TN-02). */
+  /** Under Â«Try againÂ» of a failed reply (trainer-continue TN-02). */
   | 'retry'
   | 'restart'
   /** The script form on the deep agent's card (self-learning MC-15). */
@@ -91,7 +88,7 @@ export type LibraryErrorContext = {
   changedFields?: readonly string[];
 };
 
-/** `choice` — the one chooser of AP-01: "Record" or "Plugin". */
+/** `choice` â€” the one chooser of AP-01: "Record" or "Plugin". */
 export type LibraryErrorField =
   'name' | 'servers' | 'model' | 'agents' | 'skills' | 'choice';
 
@@ -105,10 +102,10 @@ export type LibraryErrorPlace =
   | { at: 'notice' }
   /** The notice under the message field. */
   | { at: 'composer' }
-  /** The line under «Try again» of a failed reply. */
+  /** The line under Â«Try againÂ» of a failed reply. */
   | { at: 'retry' };
 
-/** `open` — the notice carries "Open" to the record (MC-16). */
+/** `open` â€” the notice carries "Open" to the record (MC-16). */
 export type LibraryErrorText = {
   place: LibraryErrorPlace;
   text: ReactNode;
@@ -156,8 +153,8 @@ const refusedModel = (error: ApiRequestError): string | null =>
   error.model ?? null;
 
 /**
- * model-providers MC-12 of a refused start: "{Reason} — the {kind} didn't start" for a start refused for the
- * model's provider, a disabled model, a model without tools or no default chat model; `null` — another reason. `model` is null only on
+ * model-providers MC-12 of a refused start: "{Reason} â€” the {kind} didn't start" for a start refused for the
+ * model's provider, a disabled model, a model without tools or no default chat model; `null` â€” another reason. `model` is null only on
  * `model_not_configured`, or when the refusal names no model.
  */
 function providerNotStarted(
@@ -199,41 +196,16 @@ function modelNotStarted(
   });
 }
 
-/** The first message of a new conversation, refused at start: model-providers MC-11, or MC-16 for the chat. */
-function firstMessageRefused(
-  t: ErrorsTranslator,
-  error: ApiRequestError,
-): LibraryErrorText | null {
-  const model = refusedModel(error);
-  if (error.reason === 'model_not_configured')
-    return at({ at: 'composer' }, t('library.chatModelNotConfigured'));
-  if (
-    ModelUnavailableReasonSchema.safeParse(error.reason).success ||
-    error.reason === 'tools_not_supported'
-  ) {
-    return at(
-      { at: 'composer' },
-      replyFailureText(t, error.reason ?? null, model),
-    );
-  }
-  const byModel =
-    error.reason === 'model_not_allowed' ||
-    error.reason === 'model_not_connected';
-  return byModel && model !== null
-    ? at(
-        { at: 'composer' },
-        t('library.chatNotStarted', { model: formatModel(model) }),
-      )
-    : null;
-}
-
 /** 409 `START_REFUSED`: MC-16 (or MC-12 for a provider reason) at "Start over" and on a message. */
 function startRefused(
   t: ErrorsTranslator,
   error: ApiRequestError,
   context: LibraryErrorContext,
 ): LibraryErrorText | null {
-  if (context.where === 'first_message') return firstMessageRefused(t, error);
+  if (context.where === 'first_message') {
+    const text = firstMessageRefusal(t, error);
+    return text === null ? null : at({ at: 'composer' }, text);
+  }
   const place = placeOf(context.where);
   const kind = context.kind ?? 'agent';
   const model = refusedModel(error);
@@ -363,37 +335,16 @@ function conflict(
   return at({ at: 'conflict' }, text);
 }
 
-/** MC-18: the reason a conversation cannot be forked now; `null` — another refusal or one without a text. */
-function forkReason(t: ErrorsTranslator, error: unknown): string | null {
-  if (
-    !isApiRequestError(error) ||
-    error.code !== ThreadsErrorCodeSchema.enum.FORK_REFUSED
-  )
-    return null;
-  const reason = ForkRefusalReasonSchema.exclude(['not_a_chat']).safeParse(
-    error.reason,
-  );
-  return reason.success ? t(`fork.reason.${reason.data}`) : null;
-}
-
-/** MC-18: the notice of a refused "Fork chat". */
-export function forkRefusalText(t: ErrorsTranslator, error: unknown): string {
-  const reason = forkReason(t, error);
-  return reason === null ? t('fork.failed') : t('fork.refused', { reason });
-}
-
 /** A link to the conversation a running test run is in, for a `t.rich` text's `<link>` (create-and-test KD-8). */
-function runningLink(running: { id: string }) {
-  return function RunningLink(chunks: ReactNode): ReactNode {
-    return createElement(
-      ShellLink,
-      {
-        href: threadPath(running.id),
-        className: 'underline underline-offset-2',
-      },
-      chunks,
-    );
-  };
+export function runningLink(id: string, chunks: ReactNode): ReactNode {
+  return createElement(
+    ShellLink,
+    {
+      href: threadPath(id),
+      className: 'underline underline-offset-2',
+    },
+    chunks,
+  );
 }
 
 /** MC-3 of a message for the trainer the server refused: a running test run is named by a link to its conversation. */
@@ -404,56 +355,19 @@ function testRunRefused(t: ErrorsTranslator, error: unknown): ReactNode {
   if (
     error.code === TrainingErrorCode.TEST_RUN_RUNNING &&
     error.testRun !== undefined
-  )
+  ) {
+    const running = error.testRun;
     return t.rich('library.testRun.running', {
       title: error.testRun.title,
-      link: runningLink(error.testRun),
+      link: (children) => runningLink(running.id, children),
     });
+  }
   return failedText(t, 'test_run', error);
 }
 
 /**
- * trainer-continue MC-3: why a trainer's conversation refused a message (`send`) or a retry (`retry`); `null` — no reason
- * of its own: the place's general failure text. `name` — the agent being trained. A running test run is named by a link
- * to its conversation. A closed conversation names only a deleted agent, and only for a message: a retry it refuses
- * leaves with the re-read view.
- */
-function trainerRefusal(
-  t: ErrorsTranslator,
-  error: ApiRequestError,
-  action: 'send' | 'retry',
-  name: string | undefined,
-): ReactNode {
-  switch (error.code) {
-    case TrainingErrorCode.TRAINING_FORBIDDEN:
-      return t('library.trainer.forbidden', { action });
-    case TrainingErrorCode.SELF_LEARNING_OFF:
-      return t('library.trainer.selfLearningOff', { action });
-    case TrainingErrorCode.TRAINING_RUNNING:
-      return name === undefined
-        ? null
-        : t('library.trainer.trainingRunning', { action, name });
-    case TrainingErrorCode.TEST_RUN_RUNNING: {
-      const running = error.testRun;
-      if (running === undefined) return null;
-      return t.rich('library.trainer.testRunRunning', {
-        action,
-        title: running.title,
-        link: runningLink(running),
-      });
-    }
-    case TrainingErrorCode.TRAINER_NOT_ACCEPTING:
-      return action === 'send' && error.reason === 'agent_deleted'
-        ? t('library.trainer.agentDeleted')
-        : null;
-    default:
-      return null;
-  }
-}
-
-/**
- * A refused library request as its place and text. `null` — no text of its own, only in a message's field or under
- * «Try again»: the field shows the failed send line of chat-shell MC-27 (network, 5xx, a refused first message without
+ * A refused library request as its place and text. `null` â€” no text of its own, only in a message's field or under
+ * Â«Try againÂ»: the field shows the failed send line of chat-shell MC-27 (network, 5xx, a refused first message without
  * a model), the retry its turn-context MC-7 state.
  * An unknown code reads "Couldn't save: {reason}" with the server's message marked English.
  */
@@ -493,17 +407,26 @@ export function describeLibraryError(
   }
   if (context.where === 'test_run')
     return at({ at: 'composer' }, testRunRefused(t, error));
-  if (context.where === 'retry') {
-    if (!isApiRequestError(error)) return null;
-    const text = trainerRefusal(t, error, 'retry', context.name);
-    return text === null ? null : at({ at: 'retry' }, text);
-  }
   const inMessage =
     context.where === 'message' || context.where === 'first_message';
   if (!isApiRequestError(error) || error.kind === 'network') {
-    return inMessage
+    return inMessage || context.where === 'retry'
       ? null
       : at(placeOf(context.where), failedText(t, 'save', error));
+  }
+  if (context.where === 'message' || context.where === 'retry') {
+    const retry = context.where === 'retry';
+    if (error.code !== undefined) {
+      const text = trainerRefusal(
+        t,
+        { code: error.code, reason: error.reason, testRun: error.testRun },
+        retry ? 'retry' : 'send',
+        context.name,
+        runningLink,
+      );
+      if (text !== null) return at({ at: retry ? 'retry' : 'composer' }, text);
+    }
+    if (retry) return null;
   }
 
   switch (error.code) {
@@ -543,15 +466,6 @@ export function describeLibraryError(
         );
       break;
     }
-    case TrainingErrorCode.TRAINING_FORBIDDEN:
-    case TrainingErrorCode.SELF_LEARNING_OFF:
-    case TrainingErrorCode.TRAINING_RUNNING:
-    case TrainingErrorCode.TEST_RUN_RUNNING:
-    case TrainingErrorCode.TRAINER_NOT_ACCEPTING: {
-      if (context.where !== 'message') break;
-      const text = trainerRefusal(t, error, 'send', context.name);
-      return text === null ? null : at({ at: 'composer' }, text);
-    }
   }
   return inMessage
     ? null
@@ -577,7 +491,7 @@ export type RefusalText = {
 };
 
 /**
- * The text and action of a refused library call (MC-16, MC-17; model-providers MC-12). `null` — not the library's refusal,
+ * The text and action of a refused library call (MC-16, MC-17; model-providers MC-12). `null` â€” not the library's refusal,
  * or one without a UXRD text: the block shows the platform's general refusal text.
  */
 export function describeRefusal(

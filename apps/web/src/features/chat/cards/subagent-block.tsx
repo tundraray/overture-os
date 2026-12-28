@@ -29,7 +29,7 @@ import {
   type LaunchData,
   type LaunchReport,
 } from '@/features/chat/feed/to-feed';
-import { agentDescription } from '@/i18n/builtin-name';
+import { agentDescription } from '@overture-os/ui';
 import { formatDuration, formatListTime } from '@/i18n/formats';
 import type { Announcement } from '@/lib/live/announcer-store';
 

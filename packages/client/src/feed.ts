@@ -1,8 +1,7 @@
-import { endsTurn, SAVE_FILE_TOOL } from '@overture-os/contracts';
+import { endsTurn, mentionRefOf, sameMentionRef } from '@overture-os/contracts';
 import type {
   AgentNode,
   AgentStatus,
-  AnswerToolCall,
   ChatStatus,
   BackgroundScript,
   ConversationView,
@@ -10,8 +9,50 @@ import type {
   HistoryEntry,
   LiveDelta,
   LiveEvent,
+  Mention,
+  MentionRef,
 } from '@overture-os/contracts';
 import type { Draft } from './draft';
+import { isChatFailureReason } from './chat-failure-reason';
+import {
+  decisionsByCallOf,
+  draftToolProgress,
+  fileNamesOf,
+  savesFile,
+  toolProgress,
+  toolResultsOf,
+} from './tool-progress';
+
+export type MessageMention = {
+  ref: MentionRef;
+  title: string | null;
+  unavailable: boolean;
+};
+
+/** Snapshot files belong to their mention. Only independent attachments get a file tile. */
+export function mentionsAndTiles(
+  {
+    files,
+    mentions,
+  }: { files: readonly FileSummary[]; mentions: readonly Mention[] },
+  unavailable: readonly MentionRef[],
+): { files: FileSummary[]; mentions: MessageMention[] } {
+  return {
+    files: files.filter(
+      (file) => !mentions.some((mention) => mention.fileId === file.id),
+    ),
+    mentions: mentions.map((mention) => {
+      const ref = mentionRefOf(mention);
+      return {
+        ref,
+        title: mention.title,
+        unavailable:
+          mention.title === null ||
+          unavailable.some((other) => sameMentionRef(other, ref)),
+      };
+    }),
+  };
+}
 
 /** An identifier is reserved before the first send. A ready event at that point has no history to read. */
 export function createThreadFeed(
@@ -43,10 +84,6 @@ export function createThreadFeed(
 }
 
 export const seqPartId = (seq: number): string => `seq-${seq}`;
-
-/** A saved file belongs immediately after its call in the answer. */
-export const savesFile = (call: AnswerToolCall): boolean =>
-  call.server === null && call.tool === SAVE_FILE_TOOL;
 
 type TextEntry = Extract<
   HistoryEntry,
@@ -124,30 +161,59 @@ export function chatMessages(
 ) {
   const messages = [];
   const entries = view?.entries ?? [];
-  const saved = new Map<string, FileSummary>();
+  const fileNames = fileNamesOf(entries);
+  const results = toolResultsOf(entries, view?.scripts ?? []);
+  const decisions =
+    view && decisionsByCallOf(view.decisions, view.chat.rootAgentId);
   for (const entry of entries) {
-    if (entry.kind === 'tool_result' && entry.content.file)
-      saved.set(entry.content.callId, entry.content.file);
-  }
-  for (const entry of entries) {
-    if (
-      entry.kind === 'task' ||
-      entry.kind === 'user_message' ||
+    if (entry.kind === 'task' || entry.kind === 'user_message') {
+      const tiles = mentionsAndTiles(
+        entry.content,
+        view?.unavailableMentions ?? [],
+      );
+      if (entry.content.text || tiles.files.length || tiles.mentions.length)
+        messages.push({
+          ...messageOf(entry),
+          ...tiles,
+          role: 'user' as const,
+          entry,
+        });
+    } else if (
       entry.kind === 'agent_message' ||
       entry.kind === 'model_answer'
     ) {
-      const message = messageOf(entry);
-      const files =
-        entry.kind === 'model_answer'
-          ? entry.content.toolCalls.flatMap((call) => {
-              const file = savesFile(call) && saved.get(call.callId);
-              return file ? [file] : [];
-            })
-          : 'files' in entry.content
-            ? entry.content.files
-            : [];
-      if (message.text || files.length > 0)
-        messages.push({ ...message, text: message.text ?? '', files, entry });
+      if (entry.content.text)
+        messages.push({ ...messageOf(entry), files: [], mentions: [], entry });
+      if (entry.kind !== 'model_answer') continue;
+      for (const call of entry.content.toolCalls) {
+        const result = results.get(call.callId);
+        messages.push({
+          id: call.callId,
+          role: 'tool' as const,
+          text: '',
+          entry,
+          files: savesFile(call) && result?.file ? [result.file] : [],
+          progress: toolProgress(
+            call,
+            result,
+            decisions?.get(call.callId),
+            fileNames,
+          ),
+          createdAt: entry.createdAt,
+        });
+      }
+    } else if (
+      entry.kind === 'event' &&
+      entry.content.event === 'failed' &&
+      isChatFailureReason(entry.content.reason)
+    ) {
+      messages.push({
+        id: seqPartId(entry.seq),
+        role: 'failure' as const,
+        text: '',
+        files: [],
+        entry,
+      });
     }
   }
   if (draft?.text)
@@ -158,6 +224,17 @@ export function chatMessages(
       text: draft.text,
       files: [],
     });
+  for (const call of draft?.calls ?? []) {
+    messages.push({
+      id: call.callId,
+      role: 'tool' as const,
+      text: '',
+      files: [],
+      entry: null,
+      progress: draftToolProgress(call),
+      createdAt: new Date(call.at).toISOString(),
+    });
+  }
   return messages;
 }
 

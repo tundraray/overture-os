@@ -14,6 +14,8 @@ import {
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
+  Textarea,
+  builtinName,
 } from '@overture-os/ui';
 import {
   useId,
@@ -43,8 +45,6 @@ import {
   FieldError,
   FieldLabel,
 } from '@/components/ui/field';
-import { Textarea } from '@/components/ui/textarea';
-import { builtinName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';

@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, TooltipIconButton } from '@overture-os/ui';
+import { Button, TooltipIconButton, startOf } from '@overture-os/ui';
 import { useState, type FC } from 'react';
 import { useAuiState, type QuoteInfo } from '@assistant-ui/react';
 import { LoaderCircle, MessageSquareQuote } from 'lucide-react';
@@ -16,7 +16,6 @@ import {
 import { messageTextOf } from '@/features/chat/thread/to-main-chat';
 import { useForkThread } from '@/features/chat/thread/use-open-branch';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { startOf } from '@/lib/start-of';
 
 /**
  * "Ask aside" (improvements IM-05; composer-context SQ-03): a branch of the conversation on screen, cut after an

@@ -8,6 +8,10 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  FieldRow,
+  typedNumber,
+  type FieldDraft,
+  StatusGlyph,
 } from '@overture-os/ui';
 import {
   createContext,
@@ -36,13 +40,7 @@ import {
   type StateField,
 } from '@openuidev/react-lang';
 import type { FormField } from '@overture-os/contracts';
-import { StatusGlyph } from '@/components/agent-status';
 
-import { FieldRow } from '@/features/chat/cards/form/form-fields';
-import {
-  typedNumber,
-  type FieldDraft,
-} from '@/features/chat/cards/form/form-draft';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { FixFailureButton } from './app-fix';
 import { useAppScreen, type ChatMessage } from './app-screen-context';

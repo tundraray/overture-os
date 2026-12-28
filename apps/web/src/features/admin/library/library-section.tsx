@@ -11,6 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  builtinName,
 } from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { ChevronDownIcon, Package, PlusIcon } from 'lucide-react';
@@ -32,7 +33,6 @@ import { ThreadNotice } from '@/components/thread-notice';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { systemLibraryApi } from '@/features/library/library-api';
 import { isNotFound } from '@/lib/admin-errors';
-import { builtinName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
 import {

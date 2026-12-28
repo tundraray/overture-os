@@ -39,10 +39,8 @@ import {
 import { InstructionsCard } from '@/features/chat/cards/instructions-card';
 import { DocumentCompact } from '@/features/chat/cards/notepad-document';
 import { PlanCard } from '@/features/chat/cards/plan-card';
-import {
-  ElicitationCard,
-  QuestionCard,
-} from '@/features/chat/cards/question-card';
+import { QuestionCard } from '@/features/chat/cards/question-card';
+import { ElicitationCard } from '@overture-os/ui';
 import { QuestionReceipt } from '@/features/chat/cards/question-receipt';
 import {
   feedPartComponents,

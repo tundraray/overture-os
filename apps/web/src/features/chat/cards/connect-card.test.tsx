@@ -13,7 +13,7 @@ import {
 } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import { confirmation } from '@/test/fixtures';
-import { WaitingFrameContext } from './card-parts';
+import { WaitingFrameContext } from '@overture-os/ui';
 import { ConnectCard } from './connect-card';
 import { ShellServicesProvider } from '@/test/shell-services';
 

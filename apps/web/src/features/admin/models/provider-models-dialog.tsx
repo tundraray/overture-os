@@ -19,6 +19,7 @@ import {
   Skeleton,
   useFoundAnnouncement,
   foldForMatch,
+  Checkbox,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -52,8 +53,6 @@ import {
   FormError,
   type AdminFormApi,
 } from '@/components/admin-form';
-
-import { Checkbox } from '@/components/ui/checkbox';
 
 import {
   Table,

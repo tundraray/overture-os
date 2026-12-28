@@ -1,10 +1,12 @@
 import { z } from 'zod';
-import type { ChatApi } from '@overture-os/client';
+import type { ChatApi, ThreadRefusal } from '@overture-os/client';
 import {
   FileSummarySchema,
   type CurrentUser,
   type FileSummary,
   type LiveEvent,
+  type RecordSummary,
+  type ThreadSummary,
 } from '@overture-os/contracts';
 
 export const FileUploadSchema = z.object({
@@ -18,6 +20,10 @@ export type DesktopSession =
   | { status: 'signed-out' }
   | { status: 'reconnecting' };
 
+type RecordName = Pick<RecordSummary, 'id' | 'name' | 'builtinKey'> & {
+  plugin: Pick<NonNullable<RecordSummary['plugin']>, 'name'> | null;
+};
+
 export type DesktopActions = ChatApi & {
   currentUser: () => Promise<CurrentUser | null>;
   signIn: () => Promise<CurrentUser | null>;
@@ -28,6 +34,15 @@ export type DesktopActions = ChatApi & {
   saveFile: (fileId: string) => Promise<void>;
   copyText: (text: string) => Promise<void>;
   copyMessageLink: (threadId: string, seq: number) => Promise<void>;
+  copyThreadLink: (threadId: string) => Promise<void>;
+  exportThread: (
+    threadId: string,
+    title: string | null,
+    untitled: string,
+  ) => Promise<void>;
+  importThread: (titleSuffix: string) => Promise<ThreadSummary | null>;
+  readBriefLearning: (deepAgentName: string) => Promise<boolean>;
+  readRecordNames: () => Promise<RecordName[]>;
   watch: (threadId: string) => Promise<void>;
   unwatch: () => Promise<void>;
 };
@@ -37,7 +52,9 @@ export type Desktop = DesktopActions & {
   onEvent(listener: (threadId: string, event: LiveEvent) => void): () => void;
 };
 
-export type Reply<T> = { ok: true; value: T } | { ok: false; message: string };
+export type Reply<T> =
+  | { ok: true; value: T }
+  | { ok: false; message: string; refusal?: ThreadRefusal };
 
 declare global {
   interface Window {

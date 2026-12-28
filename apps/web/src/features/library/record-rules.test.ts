@@ -4,18 +4,18 @@ import type {
   RecordSummary,
 } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
-import { fixtureId, recordSummary } from '@/test/fixtures';
+import { fixtureId, deepAgentContent, recordSummary } from '@/test/fixtures';
 import { testTranslator } from '@/test/intl';
 import {
   canUseInChat,
   changedAfterRun,
   changedFieldLabel,
-  changedFields,
   recipientNote,
   recordNamed,
   shownInLibrary,
   type AgentDefinition,
 } from './record-rules';
+import { changedFields } from '@overture-os/ui';
 
 const t = testTranslator('library');
 /** Changed fields as the form names them, from the English catalogue. */
@@ -211,6 +211,28 @@ describe('web rules (design-web.md)', () => {
         changedFields(agent(), agent({ servers: ['jira', 'sentry'] })),
       ],
       [[], []],
+    ],
+    [
+      'a change to list delegation marks the capabilities of the deep agent',
+      () => {
+        const before = {
+          kind: 'deep_agent' as const,
+          name: 'Research',
+          description: '',
+          content: {
+            ...deepAgentContent({ listDelegation: false }),
+            skills: [],
+          },
+        };
+        const after = {
+          ...before,
+          content: { ...before.content, listDelegation: true },
+        };
+        return changedFields(before, after).map((change) =>
+          changedFieldLabel(t, change),
+        );
+      },
+      ['Capabilities'],
     ],
     [
       'changed fields: agent name and instruction',

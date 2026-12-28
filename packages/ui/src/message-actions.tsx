@@ -211,7 +211,7 @@ export function ComposerQuote({
   );
 }
 
-export function BranchAction({ branch }: { branch: () => Promise<void> }) {
+export function BranchAction({ branch }: { branch: () => Promise<unknown> }) {
   const t = useTranslations('chat.branch');
   const [pending, setPending] = useState(false);
   async function run() {

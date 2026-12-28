@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, cn } from '@overture-os/ui';
+import { Button, cn, Textarea } from '@overture-os/ui';
 import {
   useId,
   useRef,
@@ -28,7 +28,6 @@ import { CAPTION } from '@/components/admin-form';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { ShellLink } from '@/components/shell-link';
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import { formatListTime } from '@/i18n/formats';
 import { isNotFound } from '@/lib/admin-errors';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';

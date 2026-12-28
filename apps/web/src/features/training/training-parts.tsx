@@ -10,13 +10,12 @@ import {
   type VersionSkill,
 } from '@overture-os/contracts';
 import { TaskStatusGlyph } from '@/components/agent-status';
-import { DisclosureButton } from '@/components/script-toggle';
-import { StateBadge } from '@overture-os/ui';
+import { DisclosureButton, StateBadge } from '@overture-os/ui';
 import { useTaskSubject } from '@/lib/shell/chat-tasks';
-import { formatRecordModel } from '@/lib/agent-format';
+import { formatRecordModel } from '@overture-os/ui';
 import { SkillContentView } from '@/features/library/definition-view';
 import { AgentScriptChange } from '@/features/library/agent-script-change';
-import { ProcedureDefinitionView } from '@/features/library/procedure-definition';
+import { ProcedureDefinitionView } from '@overture-os/ui';
 
 export const HEADING = 'text-foreground text-heading font-semibold';
 

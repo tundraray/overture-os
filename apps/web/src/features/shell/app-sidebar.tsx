@@ -7,16 +7,14 @@ import {
   ChatSidebar,
   Sidebar,
   SidebarContent,
-  SidebarMenuAction,
+  ImportThreadAction,
   ArchiveNavigation,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  THREAD_LINK_ATTRIBUTE,
 } from '@overture-os/ui';
 import type { TourStepName } from '@/lib/shell/tour-step';
 import { useRef, type MouseEvent } from 'react';
 import { usePathname } from 'next/navigation';
-import { FileUpIcon, XIcon } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 
@@ -32,7 +30,6 @@ import { offerShown } from '@/lib/shell/notifications-store';
 import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { THREAD_LINK_ATTRIBUTE } from '@/components/thread-menu';
 import { ThreadHistoryList } from './history/thread-history-list';
 import { NavRail, SIDEBAR_ID } from './nav-rail';
 
@@ -55,7 +52,6 @@ const focusMenuButton = (): HTMLElement | null =>
 export function AppSidebar() {
   const t = useTranslations('shell.sidebar');
   const tCommon = useTranslations('common');
-  const tImport = useTranslations('shell.import');
   const { newChat, importFromFile } = useShellActions();
   const { isMobile, setOpenMobile } = useSidebar();
   const route = parseShellRoute(usePathname());
@@ -133,22 +129,12 @@ export function AppSidebar() {
             showShortcutHint ? newChatShortcut.replaceAll('+', ' ') : undefined
           }
           action={
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <SidebarMenuAction
-                    aria-label={tImport('action')}
-                    onClick={() => {
-                      if (isMobile) onMobilePick();
-                      importFromFile();
-                    }}
-                  />
-                }
-              >
-                <FileUpIcon aria-hidden />
-              </TooltipTrigger>
-              <TooltipContent>{tImport('action')}</TooltipContent>
-            </Tooltip>
+            <ImportThreadAction
+              onClick={() => {
+                if (isMobile) onMobilePick();
+                importFromFile();
+              }}
+            />
           }
           navigation={
             <ArchiveNavigation

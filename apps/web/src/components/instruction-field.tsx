@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, cn, Skeleton } from '@overture-os/ui';
+import { Button, cn, Skeleton, Textarea } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -20,7 +20,6 @@ import {
   FormWarning,
 } from '@/components/admin-form';
 
-import { Textarea } from '@/components/ui/textarea';
 import { useResource } from '@/hooks/use-resource';
 import { useSavedShown } from '@/hooks/use-saved-shown';
 import { useShellServices } from '@/lib/shell/shell-services';

@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import {
+  apiErrorFields,
   createChatApi,
   fileUpload,
   requestBody,
@@ -9,15 +9,9 @@ import {
   type EmptyRequest,
 } from '@overture-os/client';
 import {
-  AnswersInvalidErrorSchema,
-  ApiErrorSchema,
   AppFunctionFailedErrorSchema,
   AppToolRefusedErrorSchema,
-  ExportTooLargeErrorSchema,
-  FileTooLargeErrorSchema,
   IdentityErrorCode,
-  ImportFileTooLargeErrorSchema,
-  TestRunRunningErrorSchema,
   TrainingSkillUnavailableErrorSchema,
   type FileSummary,
   type FormViolation,
@@ -238,9 +232,6 @@ function failureOf(
   });
 }
 
-/** `model` of an error body: START_REFUSED (`null` when not by model) and MODEL_DEFAULT_INVALID carry it. */
-const ErrorModelSchema = z.object({ model: z.string().nullable() });
-
 /** The parsed JSON body of an error answer; `undefined` when it is not JSON, and the status alone classifies it. */
 async function bodyOf(response: Response): Promise<unknown> {
   try {
@@ -258,42 +249,13 @@ async function bodyOf(response: Response): Promise<unknown> {
 function errorDetailsOf(
   data: unknown,
 ): Omit<ApiRequestErrorInit, 'kind' | 'method' | 'path' | 'status'> {
-  const result = ApiErrorSchema.safeParse(data);
-  if (!result.success) return {};
-  const { errorCode, reason, message } = result.data;
-  const model = ErrorModelSchema.safeParse(data);
-  const running = TestRunRunningErrorSchema.safeParse(data);
-  const answersInvalid = AnswersInvalidErrorSchema.safeParse(data);
+  const fields = apiErrorFields(data);
+  if (!fields) return {};
   const toolRefused = AppToolRefusedErrorSchema.safeParse(data);
   const functionFailed = AppFunctionFailedErrorSchema.safeParse(data);
   const skillUnavailable = TrainingSkillUnavailableErrorSchema.safeParse(data);
-  const tooLarge = z
-    .union([
-      FileTooLargeErrorSchema,
-      ExportTooLargeErrorSchema,
-      ImportFileTooLargeErrorSchema,
-    ])
-    .safeParse(data);
   return {
-    code: errorCode,
-    reason,
-    bodyMessage: Array.isArray(message) ? message.join('; ') : message,
-    ...(model.success ? { model: model.data.model } : {}),
-    ...(running.success
-      ? {
-          testRun: {
-            id: running.data.threadId,
-            title: running.data.threadTitle,
-          },
-        }
-      : {}),
-    ...(tooLarge.success ? { limitMb: tooLarge.data.limitMb } : {}),
-    ...(tooLarge.success && 'fileName' in tooLarge.data
-      ? { fileName: tooLarge.data.fileName }
-      : {}),
-    ...(answersInvalid.success
-      ? { violations: answersInvalid.data.violations }
-      : {}),
+    ...fields,
     ...(toolRefused.success ? { tool: toolRefused.data.tool } : {}),
     ...(functionFailed.success
       ? {

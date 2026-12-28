@@ -10,7 +10,8 @@ import {
 import { useTranslations } from 'next-intl';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { ThreadGroup } from './group-threads';
-import { linkOfRow, sectionActionsOf, THREAD_LINK_SELECTOR } from './list-rows';
+import { sectionActionsOf } from './list-rows';
+import { linkOfRow, THREAD_LINK_SELECTOR } from '@overture-os/ui';
 import { SECTION_ACTIONS_ATTRIBUTE } from './section-header';
 import type { ListPlaceActions } from './thread-history-list';
 

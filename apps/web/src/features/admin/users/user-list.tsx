@@ -6,6 +6,7 @@ import {
   StateBadge,
   USER_SEARCH_DELAY_MS,
   useDebouncedValue,
+  builtinRoleName,
 } from '@overture-os/ui';
 import { useState } from 'react';
 import { SearchXIcon } from 'lucide-react';
@@ -22,7 +23,6 @@ import { PageHeader } from '@/components/page-header';
 
 import { usePagedResource, type Page } from '@/hooks/use-resource';
 import { isListChanged } from '@/lib/admin-errors';
-import { builtinRoleName } from '@/i18n/builtin-name';
 import { formatListTime, type Formatter } from '@/i18n/formats';
 import type { Locale } from '@/i18n/pick-locale';
 import { adminRecordPath } from '@/lib/shell-route';

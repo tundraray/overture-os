@@ -1,6 +1,12 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import {
+  cn,
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+  useAnswerRows,
+  StatusGlyph,
+} from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import {
   CircleCheckIcon,
@@ -10,7 +16,6 @@ import {
 } from 'lucide-react';
 import type { ToolCallMessagePartProps } from '@assistant-ui/react';
 import type { Form, FormAnswers } from '@overture-os/contracts';
-import { StatusGlyph } from '@/components/agent-status';
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
@@ -24,11 +29,6 @@ import {
 } from '@/features/chat/feed/search-target';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { useCallTime } from '@/features/chat/thread/tool-call-outcome';
-import {
-  TIMELINE_ROW_CLASS,
-  TimelineChevron,
-} from '@/features/chat/thread/timeline-row';
-import { useAnswerRows } from './form/answer-text';
 
 /**
  * The row of an `ask_user` call once its question closed (question-card.md, «Квитанция в ленте»; chat-forms C3 web,

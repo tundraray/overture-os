@@ -1,12 +1,11 @@
+import {
+  type ProviderFailureReason,
+  type ModelNames,
+} from '@overture-os/client';
 import { describe, expect, it } from 'vitest';
 import { testTranslator } from '@/test/intl';
-import {
-  failureReasonText,
-  formatRecordModel,
-  providerFailureHint,
-  type ProviderFailureReason,
-} from './agent-format';
-import { type ModelNames } from '@overture-os/client';
+import { failureReasonText, providerFailureHint } from './agent-format';
+import { formatRecordModel } from '@overture-os/ui';
 
 const models: ModelNames['models'] = [
   { model: 'google/gemini-2.5-flash', name: 'Gemini 2.5 Flash' },

@@ -1,3 +1,4 @@
+import { formatModel, type ModelNames } from '@overture-os/client';
 import { MEGABYTE } from '@overture-os/contracts';
 import type { createFormatter, Formats, useTranslations } from 'use-intl';
 
@@ -102,4 +103,24 @@ export function formatDuration(
   return rest === 0
     ? t('duration.hours', { hours })
     : t('duration.hoursMinutes', { hours, minutes: rest });
+}
+
+/** A number as two digits: `5` → `05`. */
+export const pad = (value: number): string => String(value).padStart(2, '0');
+
+/** The browser's calendar day of a moment as `YYYY-MM-DD`, the form of the API's days. */
+export const localDate = (at: Date): string =>
+  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+
+/** The model a record runs on: `null` is the default chat model, named when `names` knows it. */
+export function formatRecordModel(
+  t: ReturnType<typeof useTranslations<'formats'>>,
+  modelId: string | null,
+  names?: ModelNames,
+): string {
+  if (modelId !== null) return formatModel(modelId, names);
+  const defaultModel = names?.defaultModel;
+  if (defaultModel === undefined) return t('defaultModel');
+  if (defaultModel === null) return t('defaultModelUnset');
+  return t('defaultModelNamed', { model: formatModel(defaultModel, names) });
 }

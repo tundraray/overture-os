@@ -9,6 +9,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  MENU_ROW,
+  ThreadTitleField,
 } from '@overture-os/ui';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -20,9 +22,6 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-
-import { MENU_ROW } from '@/components/thread-menu';
-import { ThreadTitleField } from '@/components/thread-title-field';
 
 /** Holds the section id on its «⋯»: the list finds the button by it. */
 export const SECTION_ACTIONS_ATTRIBUTE = 'data-section-actions';

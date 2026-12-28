@@ -7,6 +7,7 @@ import {
   cn,
   Popover,
   PopoverContent,
+  localDate,
 } from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
@@ -27,7 +28,7 @@ import {
 } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 
-import { formatDay, localDate } from '@/i18n/formats';
+import { formatDay } from '@/i18n/formats';
 import { TrackerHint, TrackerValueMenu } from './tracker-status';
 
 /** The priorities from "None" to "Urgent": the order of the menu (tracker-fields.md, Content Rules). */

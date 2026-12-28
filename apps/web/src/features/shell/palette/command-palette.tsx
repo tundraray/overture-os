@@ -8,6 +8,7 @@ import {
   useMatchText,
   useNow,
   foldForMatch,
+  KeyPlate,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -68,7 +69,6 @@ import { matchShortcut } from '@/lib/keyboard-shortcuts';
 
 import { plainLine } from '@/lib/plain-line';
 import { parseShellRoute } from '@/lib/shell-route';
-import { KeyPlate } from '@/components/key-plate';
 import { useMainViewState } from '@/lib/shell/main-view-state';
 import { useShellDialog } from '@/features/shell/shell-actions-provider';
 import { useShellActions } from '@/lib/shell/shell-actions';

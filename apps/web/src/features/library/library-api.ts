@@ -1,4 +1,8 @@
-import { z } from 'zod';
+import {
+  createLibraryReads,
+  recordRoute,
+  RecordSummaryListSchema,
+} from '@overture-os/client';
 import {
   AgentMemoryViewSchema,
   CopyResultSchema,
@@ -7,7 +11,6 @@ import {
   MemoryHistoryViewSchema,
   PluginEnabledSchema,
   RecordDetailSchema,
-  RecordSummarySchema,
   TestRunViewSchema,
   TrainingActivatedSchema,
   TrainingStartedSchema,
@@ -48,20 +51,11 @@ import type { EditorMode } from './agent-fields';
  * the server takes them from the session (ADR-0012).
  */
 
-const recordRoute = (id: string): string =>
-  `/api/library/${encodeURIComponent(id)}`;
-
 const testRunRoute = (id: string): string =>
   `/api/test-runs/${encodeURIComponent(id)}`;
 
-const RecordSummaryListSchema = z.array(RecordSummarySchema);
-
 export const libraryApi = {
-  /** The records the viewer sees, by name. */
-  list: (): Promise<RecordSummary[]> =>
-    apiRequest({ path: '/api/library', schema: RecordSummaryListSchema }),
-  get: (id: string): Promise<RecordDetail> =>
-    apiRequest({ path: recordRoute(id), schema: RecordDetailSchema }),
+  ...createLibraryReads(apiRequest),
   /** A record with content, or a plugin: its name and description, its first version empty. */
   create: (body: CreateLibraryBody): Promise<RecordDetail> =>
     apiRequest({

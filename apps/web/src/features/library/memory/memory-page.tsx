@@ -1,6 +1,6 @@
 'use client';
 
-import { buttonVariants } from '@overture-os/ui';
+import { buttonVariants, builtinName } from '@overture-os/ui';
 import { useEffect, useState } from 'react';
 import { Info } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -11,7 +11,6 @@ import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
 import { useResource } from '@/hooks/use-resource';
 import { focusShellTarget } from '@/lib/focus';
-import { builtinName } from '@/i18n/builtin-name';
 import { libraryApi, systemLibraryApi } from '@/features/library/library-api';
 import { isHiddenFromViewer } from '@/features/library/library-errors';
 import { adminRecordPath, libraryPath, recordPath } from '@/lib/shell-route';

@@ -13,7 +13,7 @@ import {
 import { RecordLabel, useLiveRecord } from '@/features/library/record-label';
 
 import { formatModel } from '@overture-os/client';
-import { agentDescription, builtinName } from '@/i18n/builtin-name';
+import { agentDescription, builtinName } from '@overture-os/ui';
 import { formatListTime } from '@/i18n/formats';
 import {
   useFeedSelector,

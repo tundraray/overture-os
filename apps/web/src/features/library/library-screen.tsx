@@ -7,6 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  builtinName,
 } from '@overture-os/ui';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -19,7 +20,6 @@ import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
 
 import { focusShellTarget } from '@/lib/focus';
-import { builtinName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import { newRecordPath, recordPath } from '@/lib/shell-route';
 import { LibraryCard } from './library-card';

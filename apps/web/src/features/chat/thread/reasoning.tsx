@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import { cn, TIMELINE_ROW_CLASS, TimelineChevron } from '@overture-os/ui';
 import {
   createContext,
   forwardRef,
@@ -18,7 +18,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/collapsible-root';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from './timeline-row';
 
 /** The row disclosure (foundations, Motion: 200 ms). */
 export const ANIMATION_DURATION = 200;

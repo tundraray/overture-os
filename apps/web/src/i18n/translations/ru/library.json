@@ -38,25 +38,6 @@
   },
   "droppedServers": "Не вошли системы, к которым у вас нет доступа: {servers}",
   "subagentLine": "{subagent}: {text}",
-  "fields": {
-    "name": "Имя",
-    "description": "Описание",
-    "prompt": "Инструкция",
-    "servers": "Системы",
-    "model": "Модель",
-    "maxTurns": "Максимум шагов",
-    "agents": "Может запускать",
-    "selfLearning": "Самообучение",
-    "whenToUse": "Когда применять",
-    "skills": "Скиллы",
-    "parts": "Части",
-    "scripts": "Скрипты",
-    "offerInChat": "Агенты подключают сами"
-  },
-  "brief": {
-    "title": "Задание",
-    "titleNamed": "Задание · {name}"
-  },
   "editor": {
     "newTitle": "{kind, select, agent {Новый агент} skill {Новый скилл} other {Новый глубокий агент}}",
     "systemNewTitle": "Новая системная запись · {kind, select, agent {агент} skill {скилл} other {глубокий агент}}",
@@ -87,67 +68,6 @@
     "pluginHint": "Это копия в плагине «{plugin}». Имя, описание и автовызов коллеги видят сразу, остальное — после выпуска.",
     "toPlugin": "К плагину «{plugin}»"
   },
-  "agentFields": {
-    "descriptionHint": "По описанию чат решает, когда звать агента.",
-    "promptHint": "Что агент делает и как. Он видит только этот текст и своё поручение.",
-    "serversHint": "Агент получит инструменты только тех систем, к которым есть доступ у запустившего.",
-    "unavailable": "у вас недоступна",
-    "lostServerRest": "— останется и будет работать у тех, у кого есть доступ",
-    "allServers": "Все системы",
-    "allServersHint": "Агент получит все системы, в том числе подключённые позже.",
-    "advanced": "Дополнительно: модель, максимум шагов, кого может запускать",
-    "modelHint": "Сильнее модель — дольше и дороже. Для большинства задач хватит модели по умолчанию.",
-    "maxTurnsHint": "Сколько шагов агент делает за один запуск. Дойдя до предела, он останавливается и отдаёт то, что успел.",
-    "findAgent": "Найти агента…",
-    "noAgents": "Агентов не нашли",
-    "modelGone": "Модель {model} вам больше недоступна — агент не запустится",
-    "noModels": "Модель {model} вам недоступна, а других моделей у вас нет — агент не запустится",
-    "replaceModel": "Заменить на {model}",
-    "checks": {
-      "enterName": "Введите имя",
-      "oneLineName": "Имя — одной строкой, без управляющих символов",
-      "enterDescription": "Введите описание",
-      "descriptionTooLong": "Описание длиннее {max} знаков",
-      "enterPrompt": "Введите инструкцию",
-      "wholeNumber": "Нужно целое число от {min} до {max}",
-      "instructionTooLong": "Инструкция длиннее {max} знаков",
-      "skillTextTooLong": "Инструкция и части вместе длиннее {max} знаков",
-      "enterPartName": "Введите имя части",
-      "partNameTooLong": "Имя части — до {max} знаков одной строкой",
-      "partNameTaken": "Такая часть в скилле уже есть",
-      "enterPartDescription": "Напишите, когда читать часть",
-      "partDescriptionTooLong": "«Когда читать» — до {max} знаков одной строкой",
-      "enterPartText": "Введите текст части",
-      "partTextTooLong": "Текст части длиннее {max} знаков",
-      "scriptsInvalid": "Скрипт не проходит проверку — откройте его и исправьте"
-    }
-  },
-  "team": {
-    "title": "Сабагенты · {count}",
-    "hint": "кого и когда звать, решает агент",
-    "listLabel": "Сабагенты, кого и когда звать, решает агент",
-    "final": "пишет ответ",
-    "noServers": "без систем",
-    "allServers": "все системы",
-    "maxRuns": "Сколько раз можно звать",
-    "upTo": "{count, plural, one {до # раза} few {до # раз} many {до # раз} other {до # раза}}",
-    "details": "Подробнее"
-  },
-  "definition": {
-    "recipient": "Плагин «{plugin}» ведёт {lead}. Агенты и скиллы работают с вашими правами и подключёнными аккаунтами. Изменения в системах — только после вашего подтверждения. Новые версии приходят сами, когда ведущий их выпускает.",
-    "brief": "Глубокий агент получает только задание, которое вы подтверждаете перед запуском: вопрос, границы и результат. Беседу он не видит.",
-    "deepAgent": "Агент",
-    "deepAgentSummary": "{model} · {maxTurns, plural, one {до # шага} few {до # шагов} many {до # шагов} other {до # шага}}",
-    "finalSubagent": "Кто пишет ответ",
-    "agentItself": "Сам агент",
-    "capabilities": "Способности",
-    "capability": {
-      "listDelegation": "поручение по списку",
-      "none": "нет"
-    },
-    "expand": "Показать целиком",
-    "collapse": "Свернуть"
-  },
   "recordPage": {
     "colleagueHint": "Или назовите {kind, select, agent {агента} other {глубокого агента}} в чате — чат запустит его сам.",
     "ownNamesake": "У вас есть свой {kind, select, agent {агент} other {глубокий агент}} с таким именем: назовёте в чате — запустится ваш. Чтобы запустить этот, нажмите «Использовать в чате».",
@@ -155,25 +75,6 @@
     "readOnly": "Автор открыл {kind, select, agent {агента} other {глубокого агента}} только для чтения: ваш чат его не запускает. Чтобы пользоваться, скопируйте себе.",
     "modelMissing": "Модель {model} вам недоступна — у вас {kind, select, agent {агент} other {глубокий агент}} не запустится. Копия получит вашу модель.",
     "noModels": "Модель {model} вам недоступна, а других моделей у вас нет — не запустится ни {kind, select, agent {агент} other {глубокий агент}}, ни его копия."
-  },
-  "label": {
-    "mine": "{kind, select, app {моё} other {моя}}",
-    "unavailable": "{kind, select, agent {агент недоступен} skill {скилл недоступен} plugin {плагин недоступен} app {приложение недоступно} other {глубокий агент недоступен}}",
-    "version": "· версия {version}",
-    "remove": "Убрать: {name}",
-    "spoken": {
-      "mine": "{kind, select, agent {мой агент} skill {мой скилл} app {моё приложение} other {мой глубокий агент}}",
-      "version": "версия {version}",
-      "shared": "{kind, select, app {открыто вам, автор {name}} other {открыта вам, автор {name}}}",
-      "sharedRole": "{kind, select, app {открыто роли {role}, автор {name}} other {открыта роли {role}, автор {name}}}"
-    },
-    "builtin": "встроенная",
-    "system": "системная",
-    "plugin": "плагин {name}",
-    "lead": "ведёт {name}",
-    "leadYou": "ведёте вы",
-    "shared": "{kind, select, app {Открыто вам · автор {name}} other {Открыта вам · автор {name}}}",
-    "sharedRole": "{kind, select, app {Открыто роли {role} · автор {name}} other {Открыта роли {role} · автор {name}}}"
   },
   "copy": {
     "title": "Скопировать «{name}» себе?",
@@ -679,17 +580,6 @@
     "versionLineAnon": "Версия {version} · {date}",
     "activeBadge": "Активна",
     "showAll": "Показать все"
-  },
-  "procedures": {
-    "title": "Процедуры",
-    "operationCount": "{count, plural, one {# операция} few {# операции} many {# операций} other {# операции}}",
-    "inputs": "Входные параметры",
-    "operations": "Операции",
-    "completion": "Условия завершения",
-    "script": "Скрипт: {name}",
-    "task": "Агент: {name}",
-    "operationEvidence": "Доказательство: {name}",
-    "childEvidence": "Доказательство: {name}.{field}"
   },
   "round": {
     "running": "Идёт попытка {number} из {limit}.",

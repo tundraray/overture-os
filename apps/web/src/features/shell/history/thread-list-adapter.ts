@@ -1,4 +1,5 @@
 import type { RemoteThreadListAdapter } from '@assistant-ui/react';
+import { threadOrigin } from '@overture-os/client';
 import type { ThreadListResponse, ThreadSummary } from '@overture-os/contracts';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
@@ -43,13 +44,7 @@ type ReadThread = ThreadSummary | ThreadListResponse['threads'][number];
 
 const customOf = (thread: ReadThread) => ({
   forkable: thread.forkable,
-  /** `forkedFrom` without a source conversation: the history came from an export file (KD-7). */
-  origin:
-    thread.forkedFrom === null
-      ? null
-      : thread.forkedFrom.threadId === null
-        ? 'import'
-        : 'fork',
+  origin: threadOrigin(thread.forkedFrom),
   state: 'state' in thread ? thread.state : null,
   /** The main agent has answered: the row may offer "Mark as unread" (read-marks KD-4). */
   answered: 'answered' in thread && thread.answered,

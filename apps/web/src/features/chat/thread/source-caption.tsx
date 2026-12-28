@@ -1,10 +1,9 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import { cn, agentDescription } from '@overture-os/ui';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useLocale, useTranslations } from 'next-intl';
 import { ShellLink } from '@/components/shell-link';
-import { agentDescription } from '@/i18n/builtin-name';
 import type { ChatTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
 import { schedulePath, type ScheduleMark } from '@overture-os/contracts';

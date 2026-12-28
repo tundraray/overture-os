@@ -4,10 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DecisionCard } from '@/features/chat/cards/decision/decision-card';
-import {
-  WaitingFrameContext,
-  type WaitingCardProps,
-} from '@/features/chat/cards/card-parts';
+import { WaitingFrameContext, type WaitingCardProps } from '@overture-os/ui';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { feedViewOf } from '@/features/chat/feed/to-feed';
 import { feedMessages } from '@/test/feed-messages';

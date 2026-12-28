@@ -1,3 +1,7 @@
+import ruLibrary from './translations/ru/library.json';
+import enLibrary from './translations/en/library.json';
+import ruTools from './translations/ru/tools.json';
+import enTools from './translations/en/tools.json';
 import enAdmin from './translations/en/admin.json';
 import enAgents from './translations/en/agents.json';
 import enAnnounce from './translations/en/announce.json';
@@ -22,6 +26,8 @@ const en = {
   chat: enChat,
   common: enCommon,
   errors: enErrors,
+  tools: enTools,
+  library: enLibrary,
   formats: enFormats,
   shell: enShell,
 };
@@ -32,6 +38,8 @@ const ru: typeof en = {
   chat: ruChat,
   common: ruCommon,
   errors: ruErrors,
+  tools: ruTools,
+  library: ruLibrary,
   formats: ruFormats,
   shell: ruShell,
 };

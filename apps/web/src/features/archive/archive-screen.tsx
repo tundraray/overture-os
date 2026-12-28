@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  ArchiveView,
-  useArchiveRows,
-  ARCHIVE_ROW_ATTRIBUTE,
-} from '@overture-os/ui';
+import { ArchiveView, useArchiveRows, ArchiveMenu } from '@overture-os/ui';
 import { useCallback, useRef, useState, type MouseEvent } from 'react';
 import type { ThreadSummary } from '@overture-os/contracts';
 import { useTranslations } from 'next-intl';
@@ -19,7 +15,8 @@ import { logger } from '@/lib/logger';
 import { DeleteThreadDialog } from '@/components/delete-thread-dialog';
 import { useRestoreFromArchive } from '@/lib/shell/use-restore-from-archive';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { ArchiveMenu } from './archive-menu';
+import { useCopyThreadLink } from '@/components/thread-menu';
+import { useExportThread } from '@/components/export-thread';
 
 /** A conversation asked to be deleted from the archive. */
 type PendingDelete = { threadId: string; title: string | null };
@@ -39,6 +36,8 @@ function focusAfterOpen(event: MouseEvent<HTMLAnchorElement>): void {
  */
 export function ArchiveScreen() {
   const services = useShellServices();
+  const copy = useCopyThreadLink();
+  const exportThread = useExportThread();
   const search = services.archiveSearch;
   const restoreFromArchive = useRestoreFromArchive();
   const tThread = useTranslations('shell.thread');
@@ -68,11 +67,12 @@ export function ArchiveScreen() {
       return true;
     });
 
-  const requestDelete = (threadId: string, title: string | null): void => {
-    deleteFinalFocus.current =
-      rootRef.current?.querySelector<HTMLElement>(
-        `[${ARCHIVE_ROW_ATTRIBUTE}="${CSS.escape(threadId)}"] button[aria-haspopup]`,
-      ) ?? null;
+  const requestDelete = (
+    threadId: string,
+    title: string | null,
+    opener: HTMLButtonElement | null,
+  ): void => {
+    deleteFinalFocus.current = opener;
     setPendingDelete({ threadId, title });
     setDeleteOpen(true);
   };
@@ -117,9 +117,12 @@ export function ArchiveScreen() {
           )}
           menu={(threadId, title) => (
             <ArchiveMenu
-              threadId={threadId}
               title={title}
-              onRequestDelete={() => requestDelete(threadId, title)}
+              onCopyLink={() => void copy(threadId)}
+              onExport={() => void exportThread(threadId, title)}
+              onRequestDelete={(opener) =>
+                requestDelete(threadId, title, opener)
+              }
             />
           )}
         />

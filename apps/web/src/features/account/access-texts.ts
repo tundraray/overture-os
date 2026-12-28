@@ -4,14 +4,8 @@ import {
   type ModelRefusedReason,
   type MyModel,
   type MyModels,
-  type ToolRefusalReason,
 } from '@overture-os/contracts';
-import {
-  failureReasonText,
-  isProviderFailureReason,
-  PROVIDER_FAILURE_REASONS,
-} from '@/lib/agent-format';
-import { formatModel } from '@overture-os/client';
+import { failureReasonText } from '@/lib/agent-format';
 import {
   formatMonth,
   formatQuota,
@@ -19,7 +13,6 @@ import {
   type Formatter,
 } from '@/i18n/formats';
 import type { ErrorsTranslator } from '@/i18n/catalog';
-import { hasMessage } from '@/i18n/has-message';
 import { enErrors as errorMessages } from '@overture-os/ui';
 import { isApiRequestError } from '@/lib/api/api-request';
 
@@ -28,82 +21,6 @@ import { isApiRequestError } from '@/lib/api/api-request';
  * message for each, picked by the reason. Model IDs read as `formatModel` gives them, the quota line names
  * the model by its catalogue name.
  */
-
-/**
- * MC-10 and MC-22: the refusal line of a tool-call block; `model` is the refused model, absent when the child
- * runs on its definition's or the default model (plan Notes 10). `null` — a reason without a message here.
- */
-export function refusalText(
-  t: ErrorsTranslator,
-  reason: ToolRefusalReason,
-  model: string | null,
-): string | null {
-  if (model !== null && hasMessage(errorMessages.refusalWithModel, reason)) {
-    return t(`refusalWithModel.${reason}`, { model: formatModel(model) });
-  }
-  return hasMessage(errorMessages.refusal, reason)
-    ? t(`refusal.${reason}`)
-    : null;
-}
-
-/** Failure reasons of the conversation's root that read as the reply error block TH-08. */
-export const CHAT_FAILURE_REASONS = [
-  'model_error',
-  'model_refused',
-  'empty_answer',
-  'answer_limit',
-  'model_not_allowed',
-  'model_not_connected',
-  'no_models_allowed',
-  'model_disabled',
-  'tools_not_supported',
-  'turn_limit',
-  ...PROVIDER_FAILURE_REASONS,
-] as const;
-export type ChatFailureReason = (typeof CHAT_FAILURE_REASONS)[number];
-
-export const isChatFailureReason = (
-  reason: string | null,
-): reason is ChatFailureReason =>
-  CHAT_FAILURE_REASONS.some((known) => known === reason);
-
-/**
- * MC-11 by the reason, "Couldn't get a reply." for a model error (chat-shell TH-08) and for any
- * other error of a reply; `model` is the model ID of the failed call, null when none is known (the reply error
- * block of a `failed` event with `model: null`, turn-context KD-8).
- * A provider reason names the model by its ID label (model-providers design-web.md).
- */
-export function replyFailureText(
-  t: ErrorsTranslator,
-  reason: string | null,
-  model: string | null,
-): string {
-  if (reason === 'no_models_allowed') return t('noModelsAllowed');
-  if (isProviderFailureReason(reason)) {
-    return model === null
-      ? t(`replyFailure.provider.unnamed.${reason}`)
-      : t(`replyFailure.provider.named.${reason}`, {
-          model: formatModel(model),
-        });
-  }
-  if (reason === 'model_disabled' || reason === 'tools_not_supported') {
-    return model === null
-      ? t(`replyFailure.unnamed.${reason}`)
-      : t(`replyFailure.${reason}`, { model: formatModel(model) });
-  }
-  if (
-    reason === 'turn_limit' ||
-    reason === 'model_refused' ||
-    reason === 'empty_answer' ||
-    reason === 'answer_limit'
-  )
-    return t(`replyFailure.${reason}`);
-  if (model === null) return t('replyFailed');
-  if (reason === 'model_not_allowed' || reason === 'model_not_connected') {
-    return t(`replyFailure.${reason}`, { model: formatModel(model) });
-  }
-  return t('replyFailed');
-}
 
 /**
  * The row whose amounts a quota failure at `at` shows: the event's model, while the answer is for the

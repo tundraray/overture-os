@@ -1,7 +1,15 @@
 'use client';
 
-import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@overture-os/ui';
-import { useState, type ReactNode } from 'react';
+import {
+  cn,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  FadeSlot,
+  StatusGlyph,
+  WORKING_GLYPH,
+  WAITING_GLYPH,
+} from '@overture-os/ui';
 import type {
   AgentStatus as AgentStatusValue,
   AgentWaitReason,
@@ -18,16 +26,12 @@ import {
   CirclePauseIcon,
   CircleStopIcon,
   CircleXIcon,
-  HandIcon,
   HourglassIcon,
-  LoaderCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
 
 import { formatListTime } from '@/i18n/formats';
 
-/** One turn of a working icon (foundations, Motion: one turn per second). */
-const SPIN_PERIOD_MS = 1000;
 /** Hover time before the icon variant shows its label (agent-status.md, States). */
 const ICON_HINT_DELAY_MS = 500;
 
@@ -51,8 +55,8 @@ export function agentStatusView(agent: {
 
 /** Icons and colour roles (agent-status.md, States); the labels are `agents.status.{status}` (MC-3, turn-context MC-8). */
 const STATUS_LOOK: Record<AgentStatusView, StatusLook> = {
-  working: { Icon: LoaderCircleIcon, tone: 'text-info' },
-  awaiting_confirmation: { Icon: HandIcon, tone: 'text-approval' },
+  working: WORKING_GLYPH,
+  awaiting_confirmation: WAITING_GLYPH,
   interrupted: { Icon: CirclePauseIcon, tone: 'text-muted-foreground' },
   completed: { Icon: CircleCheckIcon, tone: 'text-success' },
   failed: { Icon: CircleXIcon, tone: 'text-destructive' },
@@ -100,71 +104,6 @@ const CONVERSATION_STATE_LOOK: Record<
 /** The icon and colour role of a status, for blocks that show the same state (a running or waiting tool call). */
 export function agentStatusGlyph(status: AgentStatusValue): StatusLook {
   return STATUS_LOOK[status];
-}
-
-/**
- * Starts every spinner at the phase the page clock is in, so all working icons on screen turn together
- * whenever each of them mounted. A ref callback, not a style prop: the server has another clock.
- */
-function alignSpinPhase(element: SVGSVGElement | null): void {
-  if (element === null) return;
-  element.style.animationDelay = `-${Math.round(performance.now() % SPIN_PERIOD_MS)}ms`;
-}
-
-/**
- * The status icon in its fixed 16 px slot. Spinning icons share one phase; under reduced motion a static
- * `CircleDashed` replaces the spin. Exported for the tool-call block, which spins the same way.
- */
-export function StatusGlyph({
-  Icon,
-  spinning,
-}: {
-  Icon: LucideIcon;
-  spinning: boolean;
-}) {
-  if (!spinning) return <Icon aria-hidden className="size-3.5" />;
-  return (
-    <>
-      <Icon
-        aria-hidden
-        ref={alignSpinPhase}
-        className="size-3.5 animate-spin motion-reduce:hidden"
-      />
-      <CircleDashedIcon
-        aria-hidden
-        className="hidden size-3.5 motion-reduce:block"
-      />
-    </>
-  );
-}
-
-/**
- * Cross-fades the slot content when the key changes after mount (150 ms, foundations: status change);
- * the first render does not fade, and reduced motion swaps at once.
- */
-export function FadeSlot({
-  swapKey,
-  className,
-  children,
-}: {
-  swapKey: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  const [shown, setShown] = useState({ key: swapKey, changed: false });
-  if (shown.key !== swapKey) setShown({ key: swapKey, changed: true });
-  return (
-    <span
-      key={swapKey}
-      className={cn(
-        'inline-flex size-4 shrink-0 items-center justify-center',
-        shown.changed && 'animate-in fade-in-0 duration-(--duration-fast)',
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
 }
 
 type AgentStatusBaseProps = { status: AgentStatusView; className?: string };

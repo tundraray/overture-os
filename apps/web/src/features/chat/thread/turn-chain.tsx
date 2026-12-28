@@ -1,6 +1,14 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import {
+  cn,
+  FAILED_OUTCOMES,
+  OUTCOME_LOOK,
+  field,
+  toolCallNaming,
+  type CallOutcome,
+  StatusGlyph,
+} from '@overture-os/ui';
 import { useMemo, type FC, type ReactNode } from 'react';
 import { useMessages, useTranslations } from 'next-intl';
 import {
@@ -17,7 +25,6 @@ import {
   HistoryEventSchema,
   type HistoryEvent,
 } from '@overture-os/contracts';
-import { StatusGlyph } from '@/components/agent-status';
 import {
   RunActivity,
   RunActivitySteps,
@@ -33,14 +40,7 @@ import { STOP_EVENTS } from '@overture-os/client';
 import { FEED_PART, feedSeqOf, launchOf } from '@/features/chat/feed/to-feed';
 import { formatDuration } from '@/i18n/formats';
 import { useShellServices } from '@/lib/shell/shell-services';
-import {
-  FAILED_OUTCOMES,
-  OUTCOME_LOOK,
-  field,
-  outcomeOf,
-  toolCallNaming,
-  type CallOutcome,
-} from './tool-call-outcome';
+import { outcomeOf } from './tool-call-outcome';
 
 type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 /** A part as the rules below read it: its type and the fields the feed build put on it. */

@@ -1,3 +1,4 @@
+import { sameMentionRef } from '@overture-os/contracts';
 import type {
   AgentPageView,
   ConversationView,
@@ -34,4 +35,49 @@ export async function readToEnd<Page extends ConversationView | AgentPageView>(
     if (page.nextAfterSeq === null) return { page, pages, added, lastSeq };
     page = await readPage({ afterSeq: page.nextAfterSeq });
   }
+}
+
+/** Tool results, launched agents and procedure progress update the answer at its existing sequence number. */
+export async function readOpenToolEntries(
+  readPage: (query: HistoryQuery) => Promise<ConversationView | AgentPageView>,
+  entries: readonly HistoryEntry[],
+) {
+  const updated = new Map<number, HistoryEntry>();
+  const parents = entries.filter(
+    (entry) =>
+      entry.kind === 'model_answer' &&
+      entry.content.toolCalls.some(
+        ({ state, procedure }) =>
+          state !== 'done' ||
+          procedure?.status === 'pending' ||
+          procedure?.status === 'running',
+      ),
+  );
+  await Promise.all(
+    parents.map(async ({ seq }) => {
+      const page = await readPage({ afterSeq: seq - 1 });
+      const entry = page.entries.find((candidate) => candidate.seq === seq);
+      if (entry !== undefined) updated.set(seq, entry);
+    }),
+  );
+  return updated;
+}
+
+export function windowMarks(
+  initial: Pick<ConversationView, 'starredSeqs' | 'unavailableMentions'>,
+  pages: readonly (ConversationView | AgentPageView)[],
+) {
+  const starred = new Set(initial.starredSeqs);
+  const unavailable = [...initial.unavailableMentions];
+  for (const page of pages) {
+    if (!('chat' in page)) continue;
+    for (const seq of page.starredSeqs) starred.add(seq);
+    for (const ref of page.unavailableMentions)
+      if (!unavailable.some((other) => sameMentionRef(other, ref)))
+        unavailable.push(ref);
+  }
+  return {
+    starredSeqs: [...starred],
+    unavailableMentions: unavailable,
+  };
 }

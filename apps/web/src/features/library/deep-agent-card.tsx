@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  builtinName,
 } from '@overture-os/ui';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
@@ -24,7 +25,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
 
 import { type ModelNames } from '@overture-os/client';
 import { focusShellTarget } from '@/lib/focus';
-import { builtinName } from '@/i18n/builtin-name';
 import { libraryClientOf } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';

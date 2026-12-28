@@ -13,6 +13,7 @@ import {
   USER_SEARCH_DELAY_MS,
   useDebouncedValue,
   MarkedTextView,
+  Segments,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -26,7 +27,6 @@ import {
 import type { PromptHistoryRow } from '@overture-os/contracts';
 import { SearchIcon, StarIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Segments } from '@/components/segments';
 
 import { usePagedResource, type PagedResource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';

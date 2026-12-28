@@ -22,6 +22,8 @@ import {
   Skeleton,
   USER_SEARCH_DELAY_MS,
   useDebouncedValue,
+  builtinName,
+  builtinRoleName,
 } from '@overture-os/ui';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useStore } from 'zustand';
@@ -43,7 +45,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
 
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { audienceApi } from './audience-api';
-import { builtinName, builtinRoleName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
 import { libraryApi } from '@/features/library/library-api';

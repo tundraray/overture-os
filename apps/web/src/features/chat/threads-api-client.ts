@@ -1,11 +1,15 @@
-import { fileContentUrl, historyQuery, threadRoute } from '@overture-os/client';
+import {
+  fileContentUrl,
+  historyQuery,
+  threadExportPath,
+  threadImport,
+  threadRoute,
+} from '@overture-os/client';
 import { z } from 'zod';
 import {
-  AgentNodeSchema,
   AgentPageViewSchema,
   AgentTasksViewSchema,
   AwaitingCountSchema,
-  DecisionResponseSchema,
   DelayedMessageSchema,
   DeepAgentRunViewSchema,
   DocumentSchema,
@@ -31,13 +35,9 @@ import {
   ThreadFilesResponseSchema,
   ThreadForksResponseSchema,
   ThreadOutlineResponseSchema,
-  ThreadSummarySchema,
-  type AgentNode,
   type AgentPageView,
   type AgentTasksView,
   type AwaitingCount,
-  type DecisionRequest,
-  type DecisionResponse,
   type DelayedMessage,
   type DelayMessageRequest,
   type DeepAgentRunView,
@@ -52,7 +52,6 @@ import {
   type NotificationLevel,
   type PromptHistoryQuery,
   type PromptHistoryResponse,
-  type RenameThreadRequest,
   type RestartResponse,
   type Section,
   type SectionNameRequest,
@@ -67,7 +66,6 @@ import {
   type ThreadForksResponse,
   type ThreadOutlineResponse,
   type ThreadNotificationLevelRequest,
-  type ThreadPlaceRequest,
   type ThreadSummary,
   type ToolChoice,
   type ToolPair,
@@ -120,27 +118,6 @@ async function listPrompts({
   });
 }
 
-async function renameThread({
-  threadId,
-  title,
-}: {
-  threadId: string;
-  title: string;
-}): Promise<ThreadSummary> {
-  const body: RenameThreadRequest = { title };
-  return apiRequest({
-    path: threadRoute(threadId),
-    method: 'PATCH',
-    body,
-    schema: ThreadSummarySchema,
-  });
-}
-
-/** 204 on success; 404 surfaces as kind `not_found` and the caller decides what it means. */
-async function deleteThread(threadId: string): Promise<void> {
-  await apiRequest({ path: threadRoute(threadId), method: 'DELETE' });
-}
-
 /**
  * 204: the conversation's «seen through» mark rose to `throughSeq` (improvements KD-4), or without it to the root's last
  * entry (read-marks KD-1); it never goes down.
@@ -159,18 +136,6 @@ async function markUnread(threadId: string): Promise<void> {
   await apiRequest({ path: `${threadRoute(threadId)}/unread`, method: 'PUT' });
 }
 
-/**
- * 200: the conversation with a title the model made from the user's last messages (read-marks KD-5). 409
- * `TITLE_SET_BY_HAND`, 502 `TITLE_NOT_GENERATED`; the title stays as it was.
- */
-async function regenerateTitle(threadId: string): Promise<ThreadSummary> {
-  return apiRequest({
-    path: `${threadRoute(threadId)}/title`,
-    method: 'POST',
-    schema: ThreadSummarySchema,
-  });
-}
-
 /** 204: the conversation's own notification level, `null` — as the user's default (live-feed KD-7). */
 async function setNotificationLevel(
   threadId: string,
@@ -179,18 +144,6 @@ async function setNotificationLevel(
   const body: ThreadNotificationLevelRequest = { level };
   await apiRequest({
     path: `${threadRoute(threadId)}/notification-level`,
-    method: 'PUT',
-    body,
-  });
-}
-
-/** 204: the conversation is pinned, in a section of the user's or in the dates groups (history-organisation KD-1). */
-async function placeThread(
-  threadId: string,
-  body: ThreadPlaceRequest,
-): Promise<void> {
-  await apiRequest({
-    path: `${threadRoute(threadId)}/place`,
     method: 'PUT',
     body,
   });
@@ -243,13 +196,6 @@ async function getThreadForks(threadId: string): Promise<ThreadForksResponse> {
 
 const agentRoute = (agentId: string): string =>
   `/api/agents/${encodeURIComponent(agentId)}`;
-
-async function getThreadAgents(threadId: string): Promise<AgentNode[]> {
-  return apiRequest({
-    path: `${threadRoute(threadId)}/agents`,
-    schema: z.array(AgentNodeSchema),
-  });
-}
 
 async function getThreadDocuments(
   threadId: string,
@@ -427,12 +373,6 @@ async function revokeTool(threadId: string, pair: ToolPair): Promise<void> {
   });
 }
 
-/** 200: the model and level of the conversation's next turn (turn-context Flow 1); 409 `MODEL_REFUSED` carries `reason`. */
-/** 202 without a body: the root's failed turn runs again (turn-context Flow 3); 409 `RETRY_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
-async function retryThread(threadId: string): Promise<void> {
-  await apiRequest({ path: `${threadRoute(threadId)}/retry`, method: 'POST' });
-}
-
 /** 202 without a body: the root compacts its history (context-compaction Flow 4); 409 `COMPACT_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
 async function compactThread(threadId: string): Promise<void> {
   await apiRequest({
@@ -522,19 +462,6 @@ async function restartAgent(agentId: string): Promise<RestartResponse> {
   });
 }
 
-/** `args` are the tool's full arguments when the brief or call was edited. */
-async function decide(
-  decisionId: string,
-  decision: DecisionRequest,
-): Promise<DecisionResponse> {
-  return apiRequest({
-    path: `/api/decisions/${encodeURIComponent(decisionId)}`,
-    method: 'POST',
-    body: decision,
-    schema: DecisionResponseSchema,
-  });
-}
-
 /** The conversation's files, newest first (conversation-files KD-6): attachments and the files its agents saved. */
 async function listThreadFiles(threadId: string): Promise<ThreadFilesResponse> {
   return apiRequest({
@@ -587,7 +514,7 @@ function readFile(fileId: string): Promise<Uint8Array<ArrayBuffer>> {
  * without a name. 422 `EXPORT_TOO_LARGE` carries the limit.
  */
 function exportThread(threadId: string, name: string): Promise<void> {
-  return downloadFile({ path: `${threadRoute(threadId)}/export`, name });
+  return downloadFile({ path: threadExportPath(threadId), name });
 }
 
 /**
@@ -598,15 +525,7 @@ async function importThread(
   file: File,
   titleSuffix: string,
 ): Promise<ThreadSummary> {
-  const body = new FormData();
-  body.append('titleSuffix', titleSuffix);
-  body.append('file', file);
-  return apiRequest({
-    path: '/api/threads/import',
-    method: 'POST',
-    body,
-    schema: ThreadSummarySchema,
-  });
+  return apiRequest(threadImport(file, titleSuffix));
 }
 
 async function getSpend(): Promise<SpendResponse> {
@@ -617,22 +536,17 @@ export const threadsApiClient = {
   ...threadOperations,
   mentionOptions,
   listPrompts,
-  renameThread,
-  deleteThread,
   exportThread,
   importThread,
   markSeen,
   markAllSeen,
   markUnread,
-  regenerateTitle,
   setNotificationLevel,
-  placeThread,
   createSection,
   renameSection,
   deleteSection,
   orderSections,
   getThreadForks,
-  getThreadAgents,
   getThreadDocuments,
   listThreadFiles,
   getThreadOutline,
@@ -647,7 +561,6 @@ export const threadsApiClient = {
   sendDelayed,
   deleteDelayed,
   revokeTool,
-  retryThread,
   compactThread,
   getAwaitingCount,
   getAgentPage,
@@ -658,7 +571,6 @@ export const threadsApiClient = {
   interruptAgent,
   stopAgent,
   restartAgent,
-  decide,
   saveFile,
   readFileText,
   readFile,

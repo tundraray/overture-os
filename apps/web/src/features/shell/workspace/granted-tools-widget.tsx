@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import { LockOpen } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { GrantedTool, ToolPair } from '@overture-os/contracts';
-import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
+import { ApprovalButton } from '@overture-os/ui';
 import { MoreRows } from '@/components/assistant-ui/elements/plan';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import { nearestSurvivingKey } from '@/lib/focus';

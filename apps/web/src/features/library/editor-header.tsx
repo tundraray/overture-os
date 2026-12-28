@@ -7,6 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  builtinName,
 } from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -14,7 +15,6 @@ import { LoaderCircle, MoreHorizontalIcon } from 'lucide-react';
 import type { RecordAudience, RecordDetail } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
 
-import { builtinName } from '@/i18n/builtin-name';
 import { canUseInChat, hasHolders } from '@/features/library/record-rules';
 import { adminMemoryPath } from '@/lib/shell-route';
 import type { EditorMode } from './agent-fields';

@@ -1,6 +1,11 @@
 'use client';
 
-import { Button, StateBadge, type StateBadgeState } from '@overture-os/ui';
+import {
+  Button,
+  StateBadge,
+  type StateBadgeState,
+  DisclosureButton,
+} from '@overture-os/ui';
 import { useId } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -9,7 +14,6 @@ import {
   type TrainingView,
 } from '@overture-os/contracts';
 import { TrainingStatusLabel } from '@/components/agent-status';
-import { DisclosureButton } from '@/components/script-toggle';
 
 import { formatDuration } from '@/i18n/formats';
 import { PairScores, type AnswerOutcome } from './answer-scores';

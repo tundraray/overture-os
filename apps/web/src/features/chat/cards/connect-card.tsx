@@ -1,7 +1,15 @@
 'use client';
 
-import { buttonVariants, cn } from '@overture-os/ui';
-import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
+import {
+  buttonVariants,
+  cn,
+  ApprovalButton,
+  ErrorLine,
+  useDecisionSend,
+  WaitingCard,
+  type WaitingCardProps,
+  StatusGlyph,
+} from '@overture-os/ui';
 import {
   createContext,
   useContext,
@@ -17,15 +25,8 @@ import {
   McpConnectCardSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import { StatusGlyph } from '@/components/agent-status';
 import { TokenField } from '@/components/secret-field';
-import {
-  ErrorLine,
-  OriginLabel,
-  useDecisionSend,
-  WaitingCard,
-  type WaitingCardProps,
-} from '@/features/chat/cards/card-parts';
+import { OriginLabel } from '@/features/chat/cards/origin-label';
 import {
   takeConnectReturn,
   type ConnectReturn,

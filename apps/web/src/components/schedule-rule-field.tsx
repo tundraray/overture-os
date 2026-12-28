@@ -8,6 +8,9 @@ import {
   ComboboxInput,
   ComboboxOption,
   useDebouncedValue,
+  Segments,
+  localDate,
+  pad,
 } from '@overture-os/ui';
 import { useId, useMemo, useState } from 'react';
 
@@ -19,10 +22,9 @@ import {
   type ScheduleRule,
 } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
-import { Segments } from '@/components/segments';
 
 import { useResource } from '@/hooks/use-resource';
-import { formats, localDate, pad, type Formatter } from '@/i18n/formats';
+import { formats, type Formatter } from '@/i18n/formats';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { schedulesApi } from '@/lib/api/schedules-api';
 

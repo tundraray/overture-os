@@ -8,12 +8,13 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  RadioGroup,
+  RadioGroupItem,
 } from '@overture-os/ui';
 import { ChevronDownIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { McpServerStatus, UserLevel } from '@overture-os/contracts';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 import { CAPTION } from '@/components/admin-form';
 import { ServerStatusBadge } from '../servers/server-list';

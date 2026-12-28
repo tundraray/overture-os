@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
   cn,
+  KeyPlate,
 } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import {
@@ -13,7 +14,6 @@ import {
   shortcutKeys,
   type Shortcut,
 } from '@/lib/keyboard-shortcuts';
-import { KeyPlate } from '@/components/key-plate';
 import { useApplePlatform } from '../use-global-shortcuts';
 import { useShellDialog } from '@/features/shell/shell-actions-provider';
 import { useShellActions } from '@/lib/shell/shell-actions';

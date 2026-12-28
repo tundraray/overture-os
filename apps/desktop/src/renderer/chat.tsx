@@ -1,4 +1,6 @@
 import {
+  Activity,
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -8,7 +10,12 @@ import {
 import { useTranslations } from 'use-intl';
 import { LoaderCircle } from 'lucide-react';
 import { useAttachments } from './attachments';
-import { isActive, quotedText, type ChatApi } from '@overture-os/client';
+import {
+  isActive,
+  isChatFailureReason,
+  quotedText,
+  type ChatApi,
+} from '@overture-os/client';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   type CurrentUser,
@@ -30,11 +37,15 @@ import {
   MODEL_PICKER_SKELETON,
   type ModelListResource,
   ComposerQuote,
+  MessageEditProvider,
+  ConversationWaitingStack,
+  builtinName,
 } from '@overture-os/ui';
 import { createConversation, emptyFeed } from './conversation';
 import { Messages, UserMessage } from './messages';
-import { useSearchTarget } from './search';
+import { useSearchTarget, type ChatTarget } from './search';
 import { useRestoreThread } from './archive';
+import type { HistoryActions } from './history-actions';
 
 type ChatProps = {
   user: CurrentUser;
@@ -43,8 +54,10 @@ type ChatProps = {
   thread: ThreadSummary | null;
   history: readonly ThreadSummary[] | null;
   active: boolean;
-  open: (thread: ThreadSummary) => void;
-  target: { seq: number } | null;
+  fork: HistoryActions['fork'];
+  openThread: (id: string) => Promise<void>;
+  deleted: (id: string) => void;
+  target: ChatTarget;
   update: (key: string, thread: ThreadSummary) => void;
   reloadHistory: () => Promise<void>;
   setArchived: ChatApi['setThreadArchived'];
@@ -57,13 +70,24 @@ export function Chat({
   thread,
   history,
   active,
-  open,
+  fork,
+  openThread,
+  deleted,
   target,
   update,
   reloadHistory,
   setArchived,
 }: ChatProps) {
   const t = useTranslations();
+  const readRecordNames = useCallback(async () => {
+    const records = await window.desktop.readRecordNames();
+    return Object.fromEntries(
+      records.map((record) => [
+        record.id,
+        builtinName(record, user.language ?? 'en'),
+      ]),
+    );
+  }, [user.language]);
   const { restore, error: restoreError } = useRestoreThread(setArchived);
   const [choice, setChoice] = useState<ModelChoice | null>(null);
   const [stopFailed, setStopFailed] = useState(false);
@@ -73,6 +97,7 @@ export function Chat({
       thread,
       setFeed,
       (summary) => update(tabKey, summary),
+      deleted,
       reloadHistory,
     ),
   );
@@ -88,6 +113,7 @@ export function Chat({
   const [earlier, setEarlier] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const attachments = useAttachments(user.maxFileMb, field, sending);
   const message = {
     text,
@@ -195,122 +221,142 @@ export function Chat({
         )
       }
       footer={
-        <form
-          onDragOver={(event) => {
-            if (event.dataTransfer.types.includes('Files'))
-              event.preventDefault();
-          }}
-          onDrop={(event) => {
-            if (!event.dataTransfer.files.length) return;
-            event.preventDefault();
-            attachments.attach([...event.dataTransfer.files]);
-          }}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send();
-          }}
-        >
-          {thread?.archivedAt && error !== 'shell.thread.deleted' && (
-            <>
-              <ArchivedStrip
-                threadId={thread.id}
-                restore={restore}
-                focusComposer={() => field.current?.focus()}
+        <div ref={dock}>
+          {view && (
+            <Activity mode={active ? 'visible' : 'hidden'}>
+              <ConversationWaitingStack
+                area={dock}
+                readBriefLearning={window.desktop.readBriefLearning}
+                readRecordNames={readRecordNames}
+                decisions={view.decisions}
+                rootAgentId={view.chat.rootAgentId}
+                onDecide={conversation.decide}
               />
-              {restoreError}
-            </>
+            </Activity>
           )}
-          <ChatComposer
-            toolbar={
-              <ComposerToolbar
-                actions={attachments.actions}
-                picker={
-                  <>
-                    {view && <ChatMeter chat={view.chat} />}
-                    {sending && !thread ? (
-                      MODEL_PICKER_SKELETON
-                    ) : (
-                      <ChatModelMenu
-                        list={models}
-                        fresh={!thread}
-                        value={thread ? (view?.chat ?? null) : choice}
-                        running={busy}
-                        trainer={view?.training?.isRoot === true}
-                        onChoose={choose}
-                        failureText={() => t('errors.modelChoice.failed')}
-                      />
-                    )}
-                  </>
-                }
-                interrupt={
-                  busy && (
-                    <ComposerInterruptButton
-                      type="button"
-                      label={t('agents.interrupt')}
-                      onClick={() => void interrupt()}
-                    />
-                  )
-                }
-                sendDisabled={disabled}
-                sendHint={t(
-                  attachments.uploadFailed
-                    ? 'chat.composer.files.sendBlocked'
-                    : 'chat.composer.send',
-                )}
-                sendBlockedHint={attachments.uploadFailed}
-              />
-            }
-          >
-            <textarea
-              ref={field}
-              rows={1}
-              value={input}
-              readOnly={sending}
-              className={COMPOSER_INPUT}
-              maxLength={Math.max(
-                0,
-                CHAT_MESSAGE_MAX_LENGTH - (text.length - input.trim().length),
-              )}
-              placeholder={t('chat.placeholder')}
-              aria-label={t('chat.composer.message')}
-              enterKeyHint="send"
-              name="message"
-              onPaste={(event) => {
-                const data = event.clipboardData;
-                if (!data.files.length || data.getData('text/plain')) return;
+          <form
+            className="flex flex-col gap-2"
+            onDragOver={(event) => {
+              if (event.dataTransfer.types.includes('Files'))
                 event.preventDefault();
-                attachments.attach([...data.files]);
-              }}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'Enter' &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }
-              }}
-            />
-            {quote && (
-              <ComposerQuote text={quote} dismiss={() => placeQuote()} />
+            }}
+            onDrop={(event) => {
+              if (!event.dataTransfer.files.length) return;
+              event.preventDefault();
+              attachments.attach([...event.dataTransfer.files]);
+            }}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void send();
+            }}
+          >
+            {thread?.archivedAt && (
+              <>
+                <ArchivedStrip
+                  threadId={thread.id}
+                  restore={restore}
+                  focusComposer={() => field.current?.focus()}
+                />
+                {restoreError}
+              </>
             )}
-            {attachments.row}
-          </ChatComposer>
-          {attachments.lines}
-          {busy && stopFailed && (
-            <p role="alert" className="text-caption text-destructive">
-              {t('agents.header.stopFailed')}
-            </p>
-          )}
+            <ChatComposer
+              toolbar={
+                <ComposerToolbar
+                  actions={attachments.actions}
+                  picker={
+                    <>
+                      {view && <ChatMeter chat={view.chat} />}
+                      {sending && !thread ? (
+                        MODEL_PICKER_SKELETON
+                      ) : (
+                        <ChatModelMenu
+                          list={models}
+                          fresh={!thread}
+                          value={thread ? (view?.chat ?? null) : choice}
+                          running={busy}
+                          trainer={view?.training?.isRoot === true}
+                          onChoose={choose}
+                          failureText={() => t('errors.modelChoice.failed')}
+                        />
+                      )}
+                    </>
+                  }
+                  interrupt={
+                    busy && (
+                      <ComposerInterruptButton
+                        type="button"
+                        label={t('agents.interrupt')}
+                        onClick={() => void interrupt()}
+                      />
+                    )
+                  }
+                  sendDisabled={disabled}
+                  sendHint={t(
+                    attachments.uploadFailed
+                      ? 'chat.composer.files.sendBlocked'
+                      : 'chat.composer.send',
+                  )}
+                  sendBlockedHint={attachments.uploadFailed}
+                />
+              }
+            >
+              <textarea
+                ref={field}
+                data-shell-focus="composer"
+                autoFocus={target === 'composer'}
+                rows={1}
+                value={input}
+                readOnly={sending}
+                className={COMPOSER_INPUT}
+                maxLength={Math.max(
+                  0,
+                  CHAT_MESSAGE_MAX_LENGTH - (text.length - input.trim().length),
+                )}
+                placeholder={t('chat.placeholder')}
+                aria-label={t('chat.composer.message')}
+                enterKeyHint="send"
+                name="message"
+                onPaste={(event) => {
+                  const data = event.clipboardData;
+                  if (!data.files.length || data.getData('text/plain')) return;
+                  event.preventDefault();
+                  attachments.attach([...data.files]);
+                }}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+              {quote && (
+                <ComposerQuote text={quote} dismiss={() => placeQuote()} />
+              )}
+              {attachments.row}
+            </ChatComposer>
+            {attachments.lines}
+            {busy && stopFailed && (
+              <p role="alert" className="text-caption text-destructive">
+                {t('agents.header.stopFailed')}
+              </p>
+            )}
 
-          {failed && (
-            <p role="alert" className="mt-2 px-2 text-caption text-destructive">
-              {t('chat.sendFailed')}
-            </p>
-          )}
-        </form>
+            {failed && (
+              <p
+                role="alert"
+                className="mt-2 px-2 text-caption text-destructive"
+              >
+                {t('chat.sendFailed')}
+              </p>
+            )}
+          </form>
+        </div>
       }
     >
       {view?.hasOlder && (
@@ -325,14 +371,17 @@ export function Chat({
         </Button>
       )}
       <ChatFeed>
-        <Messages
-          view={view}
-          draft={draft}
-          quote={placeQuote}
-          setStar={conversation.setStar}
-          open={open}
-          reloadHistory={reloadHistory}
-        />
+        <MessageEditProvider threadId={thread?.id ?? null}>
+          <Messages
+            view={view}
+            draft={draft}
+            quote={placeQuote}
+            setStar={conversation.setStar}
+            fork={fork}
+            retry={conversation.retry}
+            openThread={openThread}
+          />
+        </MessageEditProvider>
         {view?.pending.map(
           (item) =>
             item.source === 'user' && (
@@ -361,32 +410,27 @@ export function Chat({
               {t(working ? 'chat.replying' : 'chat.historyLoading')}
             </p>
           )}
-        {view?.chat.status === 'failed' && (
-          <p role="alert" className="text-destructive">
-            {t('errors.replyFailed')}
-          </p>
-        )}
-        {view?.chat.status === 'awaiting_confirmation' && (
-          <p className="text-muted-foreground">{t('chat.confirmInWeb')}</p>
-        )}
+        {view?.chat.status === 'failed' &&
+          !isChatFailureReason(view.chat.failureReason) && (
+            <p role="alert" className="text-destructive">
+              {t('errors.replyFailed')}
+            </p>
+          )}
         {error && (
           <div role="alert" className="text-destructive">
             {t(error)}{' '}
-            {error !== 'shell.thread.deleted' && (
-              <Button
-                size="sm"
-                variant="link"
-                disabled={earlier}
-                onClick={() => {
-                  if (error === 'chat.loadEarlierFailed') void loadEarlier();
-                  else if (error === 'chat.connectFailed')
-                    conversation.connect();
-                  else void conversation.reload();
-                }}
-              >
-                {t('chat.loadEarlierRetry')}
-              </Button>
-            )}
+            <Button
+              size="sm"
+              variant="link"
+              disabled={earlier}
+              onClick={() => {
+                if (error === 'chat.loadEarlierFailed') void loadEarlier();
+                else if (error === 'chat.connectFailed') conversation.connect();
+                else void conversation.reload();
+              }}
+            >
+              {t('chat.loadEarlierRetry')}
+            </Button>
           </div>
         )}
       </ChatFeed>

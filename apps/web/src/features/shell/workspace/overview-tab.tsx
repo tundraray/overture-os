@@ -6,6 +6,8 @@ import {
   FileName,
   fileKindIcon,
   cn,
+  ApprovalCardSummary,
+  waitingTitleOf,
 } from '@overture-os/ui';
 
 import { ClockArrowUp, GitBranchIcon } from 'lucide-react';
@@ -23,7 +25,6 @@ import type {
 } from '@overture-os/contracts';
 import { agentStatusGlyph } from '@/components/agent-status';
 import { useValueText } from '@/components/announcer';
-import { ApprovalCardSummary } from '@/components/assistant-ui/elements/approval-card';
 import { FileName as FileNameSlot } from '@/components/assistant-ui/elements/file';
 import { PlanCompact } from '@/components/assistant-ui/elements/plan';
 import { ShellLink } from '@/components/shell-link';
@@ -42,7 +43,6 @@ import {
   orderAgents,
   waitingDecisions,
   waitingSourceOf,
-  waitingTitleOf,
   withNested,
 } from '@/features/chat/feed/to-feed';
 import {

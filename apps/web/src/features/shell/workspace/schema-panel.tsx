@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Skeleton } from '@overture-os/ui';
+import { Button, Skeleton, recordCardOf } from '@overture-os/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Workflow } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -22,7 +22,7 @@ import {
   useFeedStoreSelector,
 } from '@/features/chat/feed/feed-context';
 import type { FeedState, FeedStore } from '@/features/chat/feed/feed-store';
-import { recordCardOf, selectThreadId } from '@/features/chat/feed/to-feed';
+import { selectThreadId } from '@/features/chat/feed/to-feed';
 import { formatListTime } from '@/i18n/formats';
 import { libraryApi } from '@/features/library/library-api';
 import { recordPath } from '@/lib/shell-route';

@@ -1,6 +1,14 @@
 'use client';
 
-import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
+import {
+  ApprovalButton,
+  ErrorLine,
+  useCardEdit,
+  useDecisionSend,
+  WaitingCard,
+  type WaitingCardProps,
+  Textarea,
+} from '@overture-os/ui';
 import { useId, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
@@ -8,14 +16,6 @@ import {
   TrainerPlanCardSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import {
-  ErrorLine,
-  useCardEdit,
-  useDecisionSend,
-  WaitingCard,
-  type WaitingCardProps,
-} from '@/features/chat/cards/card-parts';
-import { Textarea } from '@/components/ui/textarea';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { logger } from '@/lib/logger';
 

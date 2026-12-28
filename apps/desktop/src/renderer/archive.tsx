@@ -3,11 +3,13 @@ import { useTranslations } from 'use-intl';
 import { createSearchStore, type ChatApi } from '@overture-os/client';
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 import {
+  ArchiveMenu,
   ArchiveView,
   useArchiveRows,
   type ArchivePages,
   pageColumn,
 } from '@overture-os/ui';
+import { useDeleteThreadDialog, type HistoryActions } from './history-actions';
 
 type Page = Omit<ArchivePages, 'loadMore' | 'reload'>;
 
@@ -41,12 +43,14 @@ export function useRestoreThread(setArchived: ChatApi['setThreadArchived']) {
 }
 
 export function Archive({
+  actions,
   open,
   openMatch,
   setArchived,
 }: {
+  actions: HistoryActions;
   open: (thread: ThreadSummary) => void;
-  openMatch: (match: ConversationMatch) => void;
+  openMatch: (match: ConversationMatch, onMissing: () => void) => void;
   setArchived: ChatApi['setThreadArchived'];
 }) {
   const { restore, error } = useRestoreThread(setArchived);
@@ -91,6 +95,9 @@ export function Archive({
     loadMore: () => void load(page.nextCursor ?? undefined),
   };
   const { rootRef, leaving, removeRow } = useArchiveRows(archive, search);
+  const { dialog, requestDelete } = useDeleteThreadDialog(
+    (id) => void removeRow(id, () => actions.remove(id)),
+  );
   return (
     <div
       data-slot="page-scroller"
@@ -109,18 +116,27 @@ export function Archive({
           archive={archive}
           leaving={leaving}
           onRestore={(id) => void removeRow(id, () => restore(id))}
+          menu={(id, title) => (
+            <ArchiveMenu
+              title={title}
+              onCopyLink={() => void actions.copyLink(id)}
+              onExport={() => void actions.exportFile(id, title)}
+              onRequestDelete={(trigger) => requestDelete(id, title, trigger)}
+            />
+          )}
           link={(entry, mark) => (
             <button
               type="button"
               onClick={() => {
                 mark();
                 if ('id' in entry) open(entry);
-                else openMatch(entry);
+                else openMatch(entry, search.retry);
               }}
             />
           )}
         />
       </div>
+      {dialog}
     </div>
   );
 }

@@ -2,23 +2,24 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { seqPartId } from '@overture-os/client';
 import type { createConversation, Feed } from './conversation';
 
-type Target = { seq: number };
+export type ChatTarget = { seq: number } | 'composer' | null;
 
 export function useSearchTarget(
-  target: Target | null,
+  target: ChatTarget,
   active: boolean,
   { view, error }: Feed,
   scroller: RefObject<HTMLDivElement | null>,
   follow: RefObject<boolean>,
   conversation: ReturnType<typeof createConversation>,
 ) {
-  const visited = useRef<Target | null>(null);
+  const visited = useRef<ChatTarget>(null);
   const first = view?.entries[0]?.seq;
   const hasOlder = view?.hasOlder;
   useLayoutEffect(() => {
     if (
       !active ||
       !target ||
+      target === 'composer' ||
       visited.current === target ||
       first === undefined ||
       error

@@ -6,6 +6,7 @@ import {
   TabsList,
   TabsTrigger,
   StateBadge,
+  builtinRoleName,
 } from '@overture-os/ui';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -25,7 +26,6 @@ import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { isNotFound, rereadOnNotFound } from '@/lib/admin-errors';
 import { isApiRequestError } from '@/lib/api/api-request';
-import { builtinRoleName } from '@/i18n/builtin-name';
 import {
   adminPath,
   adminRecordPath,

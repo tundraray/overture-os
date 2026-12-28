@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, buttonVariants, Skeleton } from '@overture-os/ui';
+import { Button, buttonVariants, Skeleton, builtinName } from '@overture-os/ui';
 import { useEffect, useId, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -24,7 +24,6 @@ import { isNotFound } from '@/lib/admin-errors';
 
 import { formatModel, type ModelNames } from '@overture-os/client';
 import { focusShellTarget } from '@/lib/focus';
-import { builtinName } from '@/i18n/builtin-name';
 import { libraryApi } from '@/features/library/library-api';
 import {
   canUseInChat,

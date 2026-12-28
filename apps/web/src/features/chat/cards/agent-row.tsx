@@ -11,7 +11,7 @@ import { SubagentRow } from '@/components/assistant-ui/elements/subagent-list';
 import { useOpenAgent } from '@/features/chat/feed/feed-context';
 import { subtreeWaits } from '@/features/chat/feed/to-feed';
 import { useSecondsSince } from '@/hooks/use-seconds-since';
-import { agentDescription } from '@/i18n/builtin-name';
+import { agentDescription } from '@overture-os/ui';
 import { formatRunMinutes } from '@/i18n/formats';
 
 /** The icon of a conversation's sub-agents: their tree, their panel tab and the Overview's widget. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { uiMessages } from '@overture-os/ui';
 
-import { exportFileName } from '@/components/export-thread';
+import { exportFileName } from '@overture-os/client';
 
 // DC-7, MC-10: the export file's name. Red when a character a file name cannot hold reaches the name, or a
 // conversation without a title gives ".json".

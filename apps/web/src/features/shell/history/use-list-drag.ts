@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { usePointerDrag, type PointerDragMove } from '@/hooks/use-pointer-drag';
 import type { ThreadGroup } from './group-threads';
 import { SECTION_HEADER_ATTRIBUTE } from './section-header';
-import { THREAD_ROW_ATTRIBUTE } from './thread-history-item';
+import { THREAD_ROW_ATTRIBUTE } from '@overture-os/ui';
 import type { ListPlaceActions } from './thread-history-list';
 
 /** Holds the section id on a section's group: the drop target of a drag (HO-04). */

@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import { cn, builtinName } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -23,7 +23,6 @@ import { ThreadNotice } from '@/components/thread-notice';
 import { focusShellTarget } from '@/lib/focus';
 import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { libraryClientOf } from '@/features/library/library-api';
-import { builtinName } from '@/i18n/builtin-name';
 import {
   describeLibraryError,
   type LibraryErrorText,

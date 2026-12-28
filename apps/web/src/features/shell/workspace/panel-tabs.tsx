@@ -16,6 +16,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  agentDescription,
 } from '@overture-os/ui';
 import {
   createContext,
@@ -58,7 +59,6 @@ import { MyMemoryTable } from '@/features/account/my-memory-table';
 
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import type { Resource } from '@/hooks/use-resource';
-import { agentDescription } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
 import { isHeld } from '@/lib/shell/leave-guard';

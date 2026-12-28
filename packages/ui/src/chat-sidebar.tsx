@@ -5,6 +5,8 @@ import { useTranslations } from 'use-intl';
 import { DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import {
   ArchiveIcon,
+  FileUpIcon,
+  GitBranchIcon,
   MoreHorizontalIcon,
   RotateCwIcon,
   SquarePenIcon,
@@ -20,6 +22,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from './sidebar-menu';
+import { THREAD_LINK_ATTRIBUTE } from './history-focus';
 import { cn } from './utils';
 
 export function ChatSidebar({
@@ -40,7 +43,7 @@ export function ChatSidebar({
       <SidebarHeader className="gap-1 max-md:pt-[max(0.5rem,env(safe-area-inset-top))]">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton {...newChat}>
+            <SidebarMenuButton data-new-chat="" {...newChat}>
               <SquarePenIcon aria-hidden className="text-subtle-foreground" />
               <span>{newChat.children}</span>
               {shortcut && (
@@ -107,6 +110,7 @@ export function ChatHistoryGroup({
 export function ChatHistoryButton({
   isActive,
   leading,
+  origin,
   labelRef,
   afterLabel,
   children,
@@ -114,23 +118,33 @@ export function ChatHistoryButton({
   ...props
 }: ComponentProps<typeof SidebarMenuButton> & {
   leading?: ReactNode;
+  origin?: 'fork' | 'import' | null;
   labelRef?: Ref<HTMLSpanElement>;
   afterLabel?: ReactNode;
   status?: ReactNode;
 }) {
+  const t = useTranslations('shell.thread');
+  const Icon = origin === 'fork' ? GitBranchIcon : FileUpIcon;
   return (
     <SidebarMenuButton
       isActive={isActive}
+      {...{ [THREAD_LINK_ATTRIBUTE]: '' }}
       aria-current={isActive ? 'page' : undefined}
       {...props}
     >
-      {leading}
+      {leading ??
+        (origin && <Icon aria-hidden className="text-muted-foreground" />)}
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
         <span ref={labelRef} className="min-w-0 truncate">
           {children}
         </span>
         {afterLabel}
       </span>
+      {origin && (
+        <span className="sr-only">
+          {t(origin === 'fork' ? 'forkMark' : 'importedMark')}
+        </span>
+      )}
       {status}
     </SidebarMenuButton>
   );

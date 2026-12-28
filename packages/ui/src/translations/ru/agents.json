@@ -11,6 +11,8 @@
   "queuedNote": "начнёт, когда закончит один из ваших агентов",
   "composerPlaceholder": "{status, select, working {Сообщение агенту — получит после текущего шага} awaiting_confirmation {Сообщение агенту — получит после текущего шага} interrupted {Напишите, что делать дальше} other {Напишите, чтобы продолжить с прежней историей}}",
   "brief": {
+    "title": "Задание",
+    "titleNamed": "Задание · {name}",
     "question": "Вопрос",
     "boundaries": "Границы",
     "result": "Результат"

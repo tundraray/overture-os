@@ -28,9 +28,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  builtinName,
 } from '@overture-os/ui';
 
-import { builtinName } from '@/i18n/builtin-name';
 import { focusShellTarget, shellTargetElement } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { canUseInChat } from '@/features/library/record-rules';

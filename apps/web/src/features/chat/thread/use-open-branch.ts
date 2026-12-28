@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import type { ForkRequest, ThreadSummary } from '@overture-os/contracts';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
-import { forkRefusalText } from '@/features/library/library-errors';
+import { useThreadTransferErrors } from '@overture-os/ui';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
 import { useBesideTab } from '@/lib/shell/beside-tab';
@@ -20,7 +20,7 @@ export function useForkThread(): (
   threadId: string,
   body?: ForkRequest,
 ) => Promise<ThreadSummary | null> {
-  const tErrors = useTranslations('errors');
+  const { forkFailure } = useThreadTransferErrors();
   const { apiClient } = useShellServices();
   return async (threadId, body) => {
     try {
@@ -33,7 +33,7 @@ export function useForkThread(): (
         editSeq: body?.edit?.seq,
         ...describeApiError(error),
       });
-      toast.error(forkRefusalText(tErrors, error));
+      toast.error(forkFailure(error));
       return null;
     }
   };

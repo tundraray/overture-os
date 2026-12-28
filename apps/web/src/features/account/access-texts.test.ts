@@ -1,3 +1,4 @@
+import { replyFailureText, refusalText } from '@overture-os/ui';
 import { describe, expect, it } from 'vitest';
 import type { MyModel, MyModels } from '@overture-os/contracts';
 import { PLAIN_MY_MODEL } from '@/test/fixtures';
@@ -9,8 +10,6 @@ import {
   quotaResetDay,
   quotaRowOf,
   quotaWarningOf,
-  refusalText,
-  replyFailureText,
 } from '@/features/account/access-texts';
 
 const t = testTranslator('errors');

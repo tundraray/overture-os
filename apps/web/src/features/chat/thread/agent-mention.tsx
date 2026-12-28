@@ -32,14 +32,12 @@ import {
 import {
   MENTION_KIND_ICON,
   mentionKey,
-} from '@/features/chat/thread/mention-pill';
-import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
-import { useShellServices } from '@/lib/shell/shell-services';
-import {
   StateBadge,
   USER_SEARCH_DELAY_MS,
   useDebouncedValue,
 } from '@overture-os/ui';
+import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
+import { useShellServices } from '@/lib/shell/shell-services';
 import {
   NEW_THREAD_TARGET,
   type Pill,

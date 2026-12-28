@@ -1,6 +1,14 @@
 'use client';
 
-import { Button, Input, cn, Popover, PopoverContent } from '@overture-os/ui';
+import {
+  Button,
+  Input,
+  cn,
+  Popover,
+  PopoverContent,
+  Checkbox,
+  builtinRoleName,
+} from '@overture-os/ui';
 import { useId, useRef, useState } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { PlusIcon } from 'lucide-react';
@@ -12,7 +20,6 @@ import type {
   ServerAccess,
 } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 
 import {
@@ -24,7 +31,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useResource, type Resource } from '@/hooks/use-resource';
-import { builtinRoleName } from '@/i18n/builtin-name';
 import { adminApi } from '@/features/admin/admin-api';
 import { CAPTION } from '@/components/admin-form';
 import { DataTable, LoadError } from '@/components/data-table';

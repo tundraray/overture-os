@@ -8,6 +8,14 @@ import {
   ChatHistoryGroup,
   Skeleton,
   useNow,
+  actionsButtonOf,
+  focusTargetAmong,
+  focusTargetAfterRemoval,
+  linkOfRow,
+  rowsOf,
+  THREAD_ROW_ATTRIBUTE,
+  THREAD_LINK_SELECTOR,
+  ThreadTitleField,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -45,19 +53,10 @@ import {
   type ThreadListEntry,
 } from '@/features/shell/history/group-threads';
 import { listEntriesOf } from './list-entries';
-import {
-  actionsButtonOf,
-  focusTargetAmong,
-  focusTargetAfterRemoval,
-  linkOfRow,
-  rowsOf,
-  THREAD_LINK_SELECTOR,
-} from './list-rows';
 import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
 import { type SectionGroup, useSectionDeletion } from './use-section-deletion';
 import { DeleteThreadDialog } from '@/components/delete-thread-dialog';
 import {
-  THREAD_ROW_ATTRIBUTE,
   ThreadHistoryItem,
   type RowPlace,
   type RowSelection,
@@ -72,7 +71,6 @@ import {
   SectionHeader,
   type SectionHeaderProps,
 } from './section-header';
-import { ThreadTitleField } from '@/components/thread-title-field';
 import { SELECTED_TARGET } from '@/lib/shell/composer-seed';
 import { useShellServices, useShellStatus } from '@/lib/shell/shell-services';
 import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';

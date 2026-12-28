@@ -1,8 +1,7 @@
 'use client';
 
-import { Button, Skeleton } from '@overture-os/ui';
+import { Button, Skeleton, Segments } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
-import { Segments } from '@/components/segments';
 
 import { CommentCard, Quote } from './comment-card';
 import { CommentForm } from './comment-form';

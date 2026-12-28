@@ -17,7 +17,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { ApiRequestError } from '@/lib/api/api-request';
 import { confirmation } from '@/test/fixtures';
-import { WaitingFrameContext } from './card-parts';
+import { WaitingFrameContext } from '@overture-os/ui';
 import { InstructionsCard } from './instructions-card';
 import { QuestionCard } from './question-card';
 

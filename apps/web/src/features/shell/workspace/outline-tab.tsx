@@ -1,6 +1,6 @@
 'use client';
 
-import { isMobileViewport, cn, Skeleton } from '@overture-os/ui';
+import { isMobileViewport, cn, Skeleton, Segments } from '@overture-os/ui';
 import {
   useEffect,
   useLayoutEffect,
@@ -11,7 +11,6 @@ import {
 import { PaperclipIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { OutlineRow, ThreadOutlineResponse } from '@overture-os/contracts';
-import { Segments } from '@/components/segments';
 
 import { useReloadOnChange } from '@/components/session-task-list';
 import { useShellServices } from '@/lib/shell/shell-services';

@@ -1,10 +1,7 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'next-intl';
 import {
+  Button,
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -12,7 +9,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+} from '@overture-os/ui';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { describeRefusal, FormError } from './admin-form';
 
 export type ConfirmDialogProps = {

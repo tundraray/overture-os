@@ -1,4 +1,13 @@
-import type { ThreadListItem, ThreadListSection } from '@overture-os/contracts';
+import type {
+  ThreadListItem,
+  ThreadListSection,
+  ThreadSummary,
+} from '@overture-os/contracts';
+
+export function threadOrigin(forkedFrom: ThreadSummary['forkedFrom']) {
+  if (forkedFrom === null) return null;
+  return forkedFrom.threadId === null ? 'import' : 'fork';
+}
 
 export type DateGroupKey =
   'today' | 'yesterday' | 'previous7' | 'previous30' | 'older';

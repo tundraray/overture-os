@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { RecordSummary } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { builtinName } from '@/i18n/builtin-name';
+import { builtinName } from '@overture-os/ui';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { libraryApi } from './library-api';
 import { describeLibraryError } from './library-errors';

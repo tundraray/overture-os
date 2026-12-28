@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  agentDescription,
 } from '@overture-os/ui';
 import { useId, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
@@ -38,7 +39,6 @@ import { selectAgent } from '@/features/chat/feed/to-feed';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { recordPath } from '@/lib/shell-route';
-import { agentDescription } from '@/i18n/builtin-name';
 import type { AgentsTranslator } from '@/i18n/catalog';
 
 /**

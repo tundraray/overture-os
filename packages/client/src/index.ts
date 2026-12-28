@@ -1,4 +1,6 @@
 export * from './chat-api';
+export * from './thread-transfer';
+export * from './api-error';
 export * from './draft';
 export * from './feed';
 export * from './history';
@@ -9,3 +11,6 @@ export * from './quote';
 export * from './search';
 export * from './composer-files';
 export * from './model-choice';
+export * from './chat-failure-reason';
+export * from './tool-progress';
+export * from './library-reads';

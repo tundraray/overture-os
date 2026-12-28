@@ -1,9 +1,12 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ConversationSearch as Search, useSidebar } from '@overture-os/ui';
+import {
+  ConversationSearch as Search,
+  useSidebar,
+  THREAD_LINK_ATTRIBUTE,
+} from '@overture-os/ui';
 import { ShellLink } from '@/components/shell-link';
-import { THREAD_LINK_ATTRIBUTE } from '@/components/thread-menu';
 import { threadPath } from '@/lib/shell-route';
 import { focusShellTarget, isFinePointer } from '@/lib/focus';
 import { useShellServices } from '@/lib/shell/shell-services';

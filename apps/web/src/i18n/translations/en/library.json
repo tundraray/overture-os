@@ -38,25 +38,6 @@
   },
   "droppedServers": "Systems you have no access to weren't included: {servers}",
   "subagentLine": "{subagent}: {text}",
-  "fields": {
-    "name": "Name",
-    "description": "Description",
-    "prompt": "Instructions",
-    "servers": "Systems",
-    "model": "Model",
-    "maxTurns": "Maximum steps",
-    "agents": "Can start",
-    "selfLearning": "Self-learning",
-    "whenToUse": "When to use",
-    "skills": "Skills",
-    "parts": "Parts",
-    "scripts": "Scripts",
-    "offerInChat": "Agents pick it up themselves"
-  },
-  "brief": {
-    "title": "Brief",
-    "titleNamed": "Brief · {name}"
-  },
   "editor": {
     "newTitle": "{kind, select, agent {New agent} skill {New skill} other {New deep agent}}",
     "systemNewTitle": "New system record · {kind, select, agent {agent} skill {skill} other {deep agent}}",
@@ -87,67 +68,6 @@
     "pluginHint": "This is a copy in the plugin “{plugin}”. Colleagues see the name, the description and auto-invocation at once, the rest after a release.",
     "toPlugin": "To the plugin “{plugin}”"
   },
-  "agentFields": {
-    "descriptionHint": "The chat decides when to call the agent from its description.",
-    "promptHint": "What the agent does and how. It sees only this text and its assignment.",
-    "serversHint": "The agent gets tools only from the systems the person who starts it has access to.",
-    "unavailable": "not available to you",
-    "lostServerRest": "— stays and works for those who have access",
-    "allServers": "All systems",
-    "allServersHint": "The agent gets every system, including ones connected later.",
-    "advanced": "More: model, maximum steps, who it can start",
-    "modelHint": "A stronger model is slower and costs more. The default model is enough for most tasks.",
-    "maxTurnsHint": "How many steps the agent takes in one run. When it reaches the limit, it stops and returns what it has done.",
-    "findAgent": "Find an agent…",
-    "noAgents": "No agents found",
-    "modelGone": "The {model} model is no longer available to you — the agent won't run",
-    "noModels": "The {model} model isn't available to you, and you have no other models — the agent won't run",
-    "replaceModel": "Replace with {model}",
-    "checks": {
-      "enterName": "Enter a name",
-      "oneLineName": "A name is one line, without control characters",
-      "enterDescription": "Enter a description",
-      "descriptionTooLong": "The description is longer than {max} characters",
-      "enterPrompt": "Enter instructions",
-      "wholeNumber": "Enter a whole number from {min} to {max}",
-      "instructionTooLong": "The instructions are longer than {max} characters",
-      "skillTextTooLong": "The instructions and parts together are longer than {max} characters",
-      "enterPartName": "Enter the part’s name",
-      "partNameTooLong": "A part’s name is up to {max} characters on one line",
-      "partNameTaken": "The skill already has such a part",
-      "enterPartDescription": "Write when to read the part",
-      "partDescriptionTooLong": "“When to read” is up to {max} characters on one line",
-      "enterPartText": "Enter the part’s text",
-      "partTextTooLong": "The part’s text is longer than {max} characters",
-      "scriptsInvalid": "A script does not pass the check — open it and fix it"
-    }
-  },
-  "team": {
-    "title": "Subagents · {count}",
-    "hint": "the agent decides whom to call and when",
-    "listLabel": "Subagents, the agent decides whom to call and when",
-    "final": "writes the answer",
-    "noServers": "no systems",
-    "allServers": "all systems",
-    "maxRuns": "How many times it can be called",
-    "upTo": "{count, plural, one {up to # time} other {up to # times}}",
-    "details": "Details"
-  },
-  "definition": {
-    "recipient": "The “{plugin}” plugin is led by {lead}. Its agents and skills work with your permissions and connected accounts. Changes in systems happen only after you confirm them. New versions arrive by themselves when the lead releases them.",
-    "brief": "The deep agent gets only the brief you approve before the run: the question, scope and result. It doesn't see the chat.",
-    "deepAgent": "Agent",
-    "deepAgentSummary": "{model} · {maxTurns, plural, one {up to # step} other {up to # steps}}",
-    "finalSubagent": "Who writes the answer",
-    "agentItself": "The agent itself",
-    "capabilities": "Capabilities",
-    "capability": {
-      "listDelegation": "list delegation",
-      "none": "none"
-    },
-    "expand": "Show all",
-    "collapse": "Collapse"
-  },
   "recordPage": {
     "colleagueHint": "Or name the {kind, select, agent {agent} other {deep agent}} in chat — the chat will start it itself.",
     "ownNamesake": "You have your own {kind, select, agent {agent} other {deep agent}} with this name: name it in chat and yours will start. To start this one, press “Use in chat”.",
@@ -155,25 +75,6 @@
     "readOnly": "The author opened the {kind, select, agent {agent} other {deep agent}} read-only: your chat doesn't start it. To use it, copy it to yourself.",
     "modelMissing": "The {model} model isn't available to you — the {kind, select, agent {agent} other {deep agent}} won't run for you. The copy gets your model.",
     "noModels": "The {model} model isn't available to you, and you have no other models — neither the {kind, select, agent {agent} other {deep agent}} nor its copy will run."
-  },
-  "label": {
-    "mine": "{kind, select, other {yours}}",
-    "unavailable": "{kind, select, agent {agent} skill {skill} plugin {plugin} app {app} other {deep agent}} unavailable",
-    "version": "· version {version}",
-    "remove": "Remove: {name}",
-    "spoken": {
-      "mine": "{kind, select, agent {your agent} skill {your skill} app {your app} other {your deep agent}}",
-      "version": "version {version}",
-      "shared": "{kind, select, app {shared with you, by {name}} other {open to you, by {name}}}",
-      "sharedRole": "{kind, select, app {shared with role {role}, by {name}} other {open to role {role}, by {name}}}"
-    },
-    "builtin": "built-in",
-    "system": "system",
-    "plugin": "plugin {name}",
-    "lead": "led by {name}",
-    "leadYou": "led by you",
-    "shared": "{kind, select, app {Shared with you · by {name}} other {Open to you · by {name}}}",
-    "sharedRole": "{kind, select, app {Shared with role {role} · by {name}} other {Open to role {role} · by {name}}}"
   },
   "copy": {
     "title": "Copy “{name}” to yourself?",
@@ -679,17 +580,6 @@
     "versionLineAnon": "Version {version} · {date}",
     "activeBadge": "Active",
     "showAll": "Show all"
-  },
-  "procedures": {
-    "title": "Procedures",
-    "operationCount": "{count, plural, one {# operation} other {# operations}}",
-    "inputs": "Inputs",
-    "operations": "Operations",
-    "completion": "Completion",
-    "script": "Script: {name}",
-    "task": "Agent: {name}",
-    "operationEvidence": "Evidence: {name}",
-    "childEvidence": "Evidence: {name}.{field}"
   },
   "round": {
     "running": "Attempt {number} of {limit} is running.",

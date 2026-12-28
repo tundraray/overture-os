@@ -8,6 +8,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Segments,
 } from '@overture-os/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ListChecksIcon } from 'lucide-react';
@@ -21,7 +22,6 @@ import {
 } from '@overture-os/contracts';
 import { LoadError } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
-import { Segments } from '@/components/segments';
 
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';

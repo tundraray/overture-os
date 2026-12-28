@@ -1,13 +1,12 @@
 'use client';
 
-import { Button, Input, StateBadge } from '@overture-os/ui';
+import { Button, Input, StateBadge, builtinRoleName } from '@overture-os/ui';
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
 
 import { useResource } from '@/hooks/use-resource';
-import { builtinRoleName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import { adminRecordPath } from '@/lib/shell-route';
 import { useAdminTitles } from '@/components/admin-header';

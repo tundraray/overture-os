@@ -1,6 +1,12 @@
 'use client';
 
-import { Button, cn } from '@overture-os/ui';
+import {
+  Button,
+  cn,
+  CodeLines,
+  DisclosureButton,
+  Textarea,
+} from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -25,14 +31,12 @@ import {
   FormError,
 } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { CodeLines, DisclosureButton } from '@/components/script-toggle';
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
 } from '@/components/ui/field';
-import { Textarea } from '@/components/ui/textarea';
 import { describeApiError } from '@/lib/api/api-request';
 import {
   describeLibraryError,

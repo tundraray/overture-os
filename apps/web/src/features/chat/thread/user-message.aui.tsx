@@ -6,6 +6,7 @@ import {
   UserMessageContent,
   UserText,
   MessageActions,
+  Chip,
 } from '@overture-os/ui';
 import { TEST_RUN_ICON } from '@/features/chat/thread/composer-actions';
 import {
@@ -13,7 +14,7 @@ import {
   UPPER_THIRD_CLASS,
   useMessageMarkProps,
 } from '@/features/chat/feed/search-target';
-import { Chip, RecordLabel } from '@/features/library/record-label';
+import { RecordLabel } from '@/features/library/record-label';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { feedThreadIdOf } from '@/features/chat/feed/to-feed';
 import { useTranslations } from 'next-intl';

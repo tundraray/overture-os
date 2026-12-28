@@ -3,8 +3,11 @@ import {
   createCoalescedRunner,
   createThreadFeed,
   draftAfterRead,
+  readOpenToolEntries,
   readToEnd,
   startThread,
+  threadRefusal,
+  windowMarks,
   type Draft,
 } from '@overture-os/client';
 import type {
@@ -12,6 +15,8 @@ import type {
   ThreadSummary,
   SendThreadMessageRequest,
   LiveEvent,
+  DecisionRequest,
+  HistoryQuery,
 } from '@overture-os/contracts';
 
 export type Feed = {
@@ -19,7 +24,6 @@ export type Feed = {
   draft: Draft | null;
   error:
     | 'shell.notice.loadError.title'
-    | 'shell.thread.deleted'
     | 'chat.connectFailed'
     | 'chat.loadEarlierFailed'
     | null;
@@ -31,6 +35,7 @@ export function createConversation(
   initial: ThreadSummary | null,
   publish: (feed: Feed) => void,
   identify: (thread: ThreadSummary) => void,
+  deleted: (id: string) => void,
   reloadHistory: () => Promise<void>,
 ) {
   const api = window.desktop;
@@ -45,26 +50,38 @@ export function createConversation(
     feed = { ...feed, ...changes };
     publish(feed);
   }
+  function missing(id: string) {
+    deleted(id);
+    void reloadHistory();
+  }
   const reads = createCoalescedRunner(
     async () => {
       if (!thread) return;
       const { id } = thread;
       const { draft: draftAtStart, view } = feed;
       try {
+        const readPage = (query: HistoryQuery) =>
+          api.getConversation(id, query);
         const { page, pages, added } = await readToEnd(
-          (query) => api.getConversation(id, query),
+          readPage,
           view?.entries.at(-1)?.seq ?? null,
+        );
+        const updated = await readOpenToolEntries(
+          readPage,
+          view?.entries ?? [],
         );
         if (closed) return;
         const previous = feed.view;
         patch({
           view: {
             ...page,
-            starredSeqs: [
-              ...(previous?.starredSeqs ?? []),
-              ...pages.flatMap((part) => part.starredSeqs),
+            ...windowMarks(previous ?? page, pages),
+            entries: [
+              ...(previous?.entries ?? []).map(
+                (entry) => updated.get(entry.seq) ?? entry,
+              ),
+              ...added,
             ],
-            entries: [...(previous?.entries ?? []), ...added],
             hasOlder: previous?.hasOlder ?? page.hasOlder,
           },
           draft: draftAfterRead({
@@ -82,8 +99,10 @@ export function createConversation(
           thread = page.thread;
           identify(thread);
         }
-      } catch {
-        patch({ error: 'shell.notice.loadError.title' });
+      } catch (error) {
+        if (saved && threadRefusal(error)?.code === 'THREAD_NOT_FOUND')
+          missing(id);
+        else patch({ error: 'shell.notice.loadError.title' });
       }
     },
     { minIntervalMs: 0 },
@@ -97,12 +116,7 @@ export function createConversation(
         patch({
           draft: applyDraftPart(feed.draft, { ...delta, at: Date.now() }),
         }),
-      deleted: () =>
-        patch({
-          error: 'shell.thread.deleted',
-          view: null,
-          draft: null,
-        }),
+      deleted: () => deleted(threadId),
     });
     return (id: string, event: LiveEvent) => {
       if (id === threadId) accept(event);
@@ -142,7 +156,7 @@ export function createConversation(
           view: {
             ...feed.view,
             hasOlder: older.hasOlder,
-            starredSeqs: [...older.starredSeqs, ...feed.view.starredSeqs],
+            ...windowMarks(feed.view, [older]),
             entries: [...older.entries, ...feed.view.entries],
           },
           error: null,
@@ -196,12 +210,34 @@ export function createConversation(
       throw error;
     }
   }
+
+  async function change(operation: () => Promise<unknown>) {
+    try {
+      await operation();
+    } catch (error) {
+      const code = threadRefusal(error)?.code;
+      if (code === 'THREAD_NOT_FOUND' && thread) missing(thread.id);
+      if (
+        code === 'TRAINER_NOT_ACCEPTING' ||
+        code === 'RETRY_NOT_AVAILABLE' ||
+        code === 'DECISION_NOT_FOUND'
+      ) {
+        await reads.request();
+      }
+      throw error;
+    }
+    await reads.request();
+  }
+
   return {
     activate,
     connect,
     reconcile,
     send,
     earlier,
+    retry: (id: string) => change(() => api.retryThread(id)),
+    decide: (id: string, answer: DecisionRequest) =>
+      change(() => api.decide(id, answer)),
     setStar: async (seq: number, text: string, starred: boolean) => {
       if (!thread) return;
       if (starred) await api.starMessage(thread.id, seq);

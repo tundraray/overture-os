@@ -4,11 +4,9 @@ import {
   useSidebar,
   cn,
   ChatHistoryButton,
-  SidebarMenuItem,
-  ChatHistoryActions,
-  ArchiveThreadItem,
-  DropdownMenu,
-  DropdownMenuContent,
+  ThreadHistoryRow,
+  MENU_ROW,
+  THREAD_LINK_ATTRIBUTE,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -20,26 +18,18 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@overture-os/ui';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { flushSync } from 'react-dom';
+import { useRef, useState, type MouseEvent } from 'react';
 import {
   BellOffIcon,
   CheckIcon,
   Columns2Icon,
-  FileUpIcon,
   FolderInputIcon,
   FolderMinusIcon,
   FolderPlusIcon,
-  GitBranchIcon,
   MailIcon,
   MailOpenIcon,
-  PencilIcon,
-  PinIcon,
-  PinOffIcon,
-  SparklesIcon,
   SquareCheckIcon,
   SquareMinusIcon,
-  Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type {
@@ -64,20 +54,9 @@ import {
   ThreadNotificationsMenu,
   type RowNotifications,
 } from '../notifications/thread-notifications-menu';
-import { ThreadTitleField } from '@/components/thread-title-field';
-import {
-  CopyThreadLinkItem,
-  MENU_ROW,
-  THREAD_LINK_ATTRIBUTE,
-} from '@/components/thread-menu';
-import { ExportThreadItem } from '@/components/export-thread';
+import { useCopyThreadLink } from '@/components/thread-menu';
+import { useExportThread } from '@/components/export-thread';
 import type { Mark, MarkItems } from './mark-items';
-
-/** Holds the thread id on a row (`li`): the list finds a row's link and «⋯» by it. */
-export const THREAD_ROW_ATTRIBUTE = 'data-thread-row';
-
-/** Marks the SB-07 «⋯» button of a row. */
-export const THREAD_ACTIONS_ATTRIBUTE = 'data-thread-actions';
 
 /** The row's place in the list and what its menu does with it (history-organisation HO-03). */
 export type RowPlace = {
@@ -164,37 +143,15 @@ export function ThreadHistoryItem({
 }: ThreadHistoryItemProps) {
   const t = useTranslations('shell.thread');
   const { isMobile, setOpenMobile } = useSidebar();
-  const rowRef = useRef<HTMLLIElement>(null);
+  const copy = useCopyThreadLink();
+  const exportThread = useExportThread();
+  const remoteId = entry.remoteId;
   const labelRef = useRef<HTMLSpanElement>(null);
   const [tooltipOpen, setTooltipOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
-  // The menu item that takes focus away from «⋯»: the menu reads it when it closes.
-  const [picked, setPicked] = useState<
-    'rename' | 'fork' | 'newSection' | 'archive' | 'beside' | null
-  >(null);
-  const actionsRef = useRef<HTMLButtonElement>(null);
   // FW-12: not for the conversation in the main area, which is already on screen (AC-11.5, Invariant 2).
   const opensBeside = !isActive && entry.remoteId !== undefined;
-  const focusLinkAfterEdit = useRef(false);
   const label = entry.title ?? t('untitled');
   const silent = isSilent(entry.notificationLevel, notifications.defaultLevel);
-  const linkProps = { [THREAD_LINK_ATTRIBUTE]: '' };
-  const rowProps = { [THREAD_ROW_ATTRIBUTE]: entry.id };
-  const actionsProps = { [THREAD_ACTIONS_ATTRIBUTE]: '' };
-
-  useEffect(() => {
-    if (editing || !focusLinkAfterEdit.current) return;
-    focusLinkAfterEdit.current = false;
-    rowRef.current
-      ?.querySelector<HTMLElement>(`[${THREAD_LINK_ATTRIBUTE}]`)
-      ?.focus();
-  }, [editing]);
-
-  const closeField = (): void => {
-    focusLinkAfterEdit.current = true;
-    setEditing(false);
-  };
-
   const isTruncated = (): boolean => {
     const element = labelRef.current;
     return element !== null && element.scrollWidth > element.clientWidth;
@@ -224,7 +181,6 @@ export function ThreadHistoryItem({
       <div />
     ) : (
       <ShellLink
-        {...linkProps}
         href={threadPath(entry.remoteId)}
         onClick={onLinkClick}
         // Shift-click would select the text between the rows.
@@ -232,186 +188,57 @@ export function ThreadHistoryItem({
       />
     );
 
-  if (editing) {
-    return (
-      <SidebarMenuItem ref={rowRef} {...rowProps}>
-        <ThreadTitleField
-          label={t('titleLabel')}
-          initialTitle={label}
-          onSave={(title) => {
-            onRename(title);
-            closeField();
-          }}
-          onCancel={closeField}
-        />
-      </SidebarMenuItem>
-    );
-  }
-
   return (
-    <SidebarMenuItem
-      ref={rowRef}
-      {...rowProps}
+    <ThreadHistoryRow
+      threadId={entry.id}
+      title={label}
+      isActive={isActive}
       className={cn(dragged && 'opacity-50')}
-    >
-      <Tooltip
-        open={tooltipOpen}
-        onOpenChange={(open) => setTooltipOpen(open && isTruncated())}
-      >
-        <ChatHistoryButton
-          isActive={isActive}
-          // The Checked row (SB-06) keeps its fill under the pointer and over the open conversation's fill.
-          className={cn(
-            selection.selected &&
-              'bg-state-checked hover:bg-state-checked data-active:bg-state-checked data-active:hover:bg-state-checked',
-          )}
-          render={<TooltipTrigger delay={TOOLTIP_DELAY_MS} render={target} />}
-          leading={
-            selection.selected ? (
-              <CheckIcon aria-hidden className="text-foreground" />
-            ) : (
-              <>
-                {entry.origin === 'fork' && (
-                  <GitBranchIcon
-                    aria-hidden
-                    className="text-muted-foreground"
-                  />
-                )}
-                {entry.origin === 'import' && (
-                  <FileUpIcon aria-hidden className="text-muted-foreground" />
-                )}
-              </>
-            )
-          }
-          afterLabel={
-            silent && (
-              <BellOffIcon
-                aria-hidden
-                className="size-3.5 shrink-0 text-muted-foreground"
-              />
-            )
-          }
-          labelRef={labelRef}
-          status={
-            <>
-              {entry.origin !== null && (
-                <span className="sr-only">
-                  {t(entry.origin === 'fork' ? 'forkMark' : 'importedMark')}
-                </span>
-              )}
-              {silent && <span className="sr-only">{t('silentMark')}</span>}
-              {state !== null && (
-                <>
-                  <span className="sr-only">{t(`stateMark.${state}`)}</span>
-                  <ConversationStateGlyph
-                    state={state}
-                    label={t(`state.${state}`)}
-                  />
-                </>
-              )}
-              {selection.selected && (
-                <span className="sr-only">{t('selectedMark')}</span>
-              )}
-            </>
-          }
-        >
-          <ShimmerLabel active={entry.title === undefined && titlePending}>
-            {label}
-          </ShimmerLabel>
-        </ChatHistoryButton>
-        <TooltipContent side="right" align="center">
-          {label}
-        </TooltipContent>
-      </Tooltip>
-      <DropdownMenu onOpenChange={(open) => open && setPicked(null)}>
-        <ChatHistoryActions
-          ref={actionsRef}
-          title={label}
-          isActive={isActive}
-          {...actionsProps}
-        />
-        {/* A fork opens in the main area: focus leaves «⋯» for the message field (FK-01); "Open beside" for the
-            selected pill (UXRD KD-7). After "Rename" the menu moves no focus: with «⋯» gone it would hand it to the
-            trigger of a menu opened earlier. */}
-        <DropdownMenuContent
-          align="end"
-          finalFocus={
-            picked === 'fork'
-              ? () => shellTargetElement('composer')
-              : picked === 'beside'
-                ? () => selectedPillElement() ?? false
-                : picked === null
-          }
-          className="w-auto min-w-45"
-        >
-          {opensBeside && (
-            <>
-              <DropdownMenuItem
-                className={MENU_ROW}
-                onClick={() => {
-                  setPicked('beside');
-                  // Below 768 px the menu's sheet and the list's drawer close; the panel opens as its shelf.
-                  if (isMobile) setOpenMobile(false);
-                  onOpenBeside(actionsRef.current);
-                }}
-              >
-                <Columns2Icon aria-hidden />
-                {t('openBeside')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {/* The row swaps to the field at once and takes the menu with it: waiting for the popup's exit
-              animation delays the field's focus. The menu must render the pick before it leaves. */}
-          <DropdownMenuItem
-            onClick={() => {
-              flushSync(() => setPicked('rename'));
-              setEditing(true);
-            }}
-            className={MENU_ROW}
-          >
-            <PencilIcon aria-hidden />
-            {t('rename')}
-          </DropdownMenuItem>
-          {entry.remoteId !== undefined && !entry.titleSetByHand && (
-            <DropdownMenuItem className={MENU_ROW} onClick={onUpdateTitle}>
-              <SparklesIcon aria-hidden />
-              {t('updateTitle')}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem
-            className={MENU_ROW}
-            onClick={() =>
-              place.onPlace({ place: place.pinned ? 'dates' : 'pinned' })
-            }
-          >
-            {place.pinned ? (
-              <PinOffIcon aria-hidden />
-            ) : (
-              <PinIcon aria-hidden />
-            )}
-            {place.pinned ? t('unpin') : t('pin')}
-          </DropdownMenuItem>
-          <MoveToSectionMenu
-            place={place}
-            onNewSection={() => {
-              // The list's field takes focus: the closing menu must not hand it back to «⋯».
-              flushSync(() => setPicked('newSection'));
-              place.onNewSection();
-            }}
-          />
-          {entry.forkable && (
+      pinned={place.pinned}
+      onRename={onRename}
+      onUpdateTitle={
+        remoteId && !entry.titleSetByHand ? onUpdateTitle : undefined
+      }
+      onTogglePin={place.onPlace}
+      onFork={entry.forkable ? onFork : undefined}
+      forkFocus={() => shellTargetElement('composer')}
+      onArchive={remoteId ? onArchive : undefined}
+      onCopyLink={remoteId ? () => void copy(remoteId) : undefined}
+      onExport={
+        remoteId ? () => void exportThread(remoteId, entry.title) : undefined
+      }
+      onRequestDelete={onRequestDelete}
+      beforeRename={(takeFocus, actionsRef) =>
+        opensBeside && (
+          <>
             <DropdownMenuItem
               className={MENU_ROW}
               onClick={() => {
-                setPicked('fork');
-                onFork();
+                takeFocus(() => selectedPillElement() ?? false);
+                // Below 768 px the menu's sheet and the list's drawer close; the panel opens as its shelf.
+                if (isMobile) setOpenMobile(false);
+                onOpenBeside(actionsRef.current);
               }}
             >
-              <GitBranchIcon aria-hidden />
-              {t('fork')}
+              <Columns2Icon aria-hidden />
+              {t('openBeside')}
             </DropdownMenuItem>
-          )}
+            <DropdownMenuSeparator />
+          </>
+        )
+      }
+      sectionMenu={(takeFocus) => (
+        <MoveToSectionMenu
+          place={place}
+          onNewSection={() => {
+            // The list's field takes focus: the closing menu must not hand it back to «⋯».
+            takeFocus();
+            place.onNewSection();
+          }}
+        />
+      )}
+      afterFork={
+        <>
           <ThreadNotificationsMenu
             level={entry.notificationLevel}
             notifications={notifications}
@@ -447,37 +274,66 @@ export function ThreadHistoryItem({
               {selection.selected ? t('deselect') : t('select')}
             </DropdownMenuItem>
           )}
-          {entry.remoteId !== undefined && (
+        </>
+      }
+    >
+      <Tooltip
+        open={tooltipOpen}
+        onOpenChange={(open) => setTooltipOpen(open && isTruncated())}
+      >
+        <ChatHistoryButton
+          {...{
+            [THREAD_LINK_ATTRIBUTE]: remoteId === undefined ? undefined : '',
+          }}
+          isActive={isActive}
+          // The Checked row (SB-06) keeps its fill under the pointer and over the open conversation's fill.
+          className={cn(
+            selection.selected &&
+              'bg-state-checked hover:bg-state-checked data-active:bg-state-checked data-active:hover:bg-state-checked',
+          )}
+          render={<TooltipTrigger delay={TOOLTIP_DELAY_MS} render={target} />}
+          origin={entry.origin}
+          leading={
+            selection.selected ? (
+              <CheckIcon aria-hidden className="text-foreground" />
+            ) : undefined
+          }
+          afterLabel={
+            silent && (
+              <BellOffIcon
+                aria-hidden
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+            )
+          }
+          labelRef={labelRef}
+          status={
             <>
-              <CopyThreadLinkItem threadId={entry.remoteId} />
-              <ExportThreadItem threadId={entry.remoteId} title={entry.title} />
+              {silent && <span className="sr-only">{t('silentMark')}</span>}
+              {state !== null && (
+                <>
+                  <span className="sr-only">{t(`stateMark.${state}`)}</span>
+                  <ConversationStateGlyph
+                    state={state}
+                    label={t(`state.${state}`)}
+                  />
+                </>
+              )}
+              {selection.selected && (
+                <span className="sr-only">{t('selectedMark')}</span>
+              )}
             </>
-          )}
-          <DropdownMenuSeparator />
-          {/* The row leaves the list at once and takes the menu with it: the list moves focus (HO-05). */}
-          {entry.remoteId !== undefined && (
-            <ArchiveThreadItem
-              onClick={() => {
-                flushSync(() => setPicked('archive'));
-                onArchive();
-              }}
-            />
-          )}
-          {/* The dialog opens from the click, like the field above: no wait for the menu's exit animation. */}
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={onRequestDelete}
-            className={cn(
-              MENU_ROW,
-              'data-highlighted:bg-destructive data-highlighted:text-destructive-foreground data-highlighted:*:[svg]:text-destructive-foreground',
-            )}
-          >
-            <Trash2Icon aria-hidden />
-            {t('delete')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </SidebarMenuItem>
+          }
+        >
+          <ShimmerLabel active={entry.title === undefined && titlePending}>
+            {label}
+          </ShimmerLabel>
+        </ChatHistoryButton>
+        <TooltipContent side="right" align="center">
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    </ThreadHistoryRow>
   );
 }
 

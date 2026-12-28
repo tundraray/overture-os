@@ -3,7 +3,11 @@ import {
   trainerRunDescription,
 } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
-import { agentDescription, builtinName, builtinRoleName } from './builtin-name';
+import {
+  agentDescription,
+  builtinName,
+  builtinRoleName,
+} from '@overture-os/ui';
 import { catalogOf } from './catalog';
 
 // The seeded names are English; a Russian page shows the `ru` catalogue's names.

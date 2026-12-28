@@ -9,6 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Textarea,
 } from '@overture-os/ui';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -18,7 +19,6 @@ import { useStore } from 'zustand';
 import { CHAT_MESSAGE_MAX_LENGTH } from '@overture-os/contracts';
 import { FormError, FormNote } from '@/components/admin-form';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
-import { Textarea } from '@/components/ui/textarea';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { SELECTED_TARGET } from '@/lib/shell/composer-seed';

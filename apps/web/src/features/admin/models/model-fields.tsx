@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import { cn, Checkbox } from '@overture-os/ui';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -17,7 +17,6 @@ import {
   type PriceField,
   type PriceRates,
 } from '@overture-os/contracts';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Field,
   FieldDescription,

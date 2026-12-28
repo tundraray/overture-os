@@ -7,6 +7,7 @@ import {
   TabsTrigger,
   cn,
   pageColumn,
+  BRIEF_PARTS,
 } from '@overture-os/ui';
 import {
   createContext,
@@ -31,7 +32,6 @@ import { Thread } from '@/features/chat/thread/thread.aui';
 import { type ThreadComponents } from '@/features/chat/thread/thread-context';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { Resource } from '@/hooks/use-resource';
-import { BRIEF_PARTS } from '@/lib/agent-format';
 import {
   FeedRuntimeProvider,
   useFeed,

@@ -11,6 +11,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  FadeSlot,
 } from '@overture-os/ui';
 import {
   ChartPieIcon,
@@ -29,7 +30,6 @@ import {
   TrackerTaskStatusSchema,
   type TrackerTaskStatus,
 } from '@overture-os/contracts';
-import { FadeSlot } from '@/components/agent-status';
 
 /** The statuses from the start of the work to its end: the order of the menu and of the list's filter. */
 export const TRACKER_STATUSES = TrackerTaskStatusSchema.options;

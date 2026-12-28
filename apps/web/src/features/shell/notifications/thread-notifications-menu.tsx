@@ -15,12 +15,12 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
+  MENU_ROW,
 } from '@overture-os/ui';
 import { useMediaQuery } from '@/features/shell/use-media-query';
 import type { NotificationPermissionState } from '@/lib/shell/notifications-store';
 import { NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
-import { MENU_ROW } from '@/components/thread-menu';
 
 /** What a row's submenu needs from the shell: the user's default, the browser's state and the two actions. */
 export type RowNotifications = {

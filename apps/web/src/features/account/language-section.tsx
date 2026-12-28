@@ -8,7 +8,7 @@ import { useStore } from 'zustand';
 import { LanguageSchema, type Language } from '@overture-os/contracts';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { RadioGroup, RadioGroupItem } from '@overture-os/ui';
 import { describeApiError } from '@/lib/api/api-request';
 import { authApi } from '@/features/auth/auth-api';
 import type { CurrentUserStore } from '@/features/auth/current-user';

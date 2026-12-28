@@ -12,7 +12,8 @@ import {
   ComposerActions,
   TEST_RUN_ICON,
 } from '@/features/chat/thread/composer-actions';
-import { Chip, RecordLabel } from '@/features/library/record-label';
+import { Chip, FieldPill, mentionKey } from '@overture-os/ui';
+import { RecordLabel } from '@/features/library/record-label';
 import { selectMainItem } from '@/lib/shell/main-thread';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useBesideTab, useComposerFocusTarget } from '@/lib/shell/beside-tab';
@@ -26,7 +27,6 @@ import {
   type SeedChip,
   type SeedTarget,
 } from '@/lib/shell/composer-seed';
-import { FieldPill, mentionKey } from '@/features/chat/thread/mention-pill';
 import { useStore } from 'zustand';
 import { useAuiState } from '@assistant-ui/react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';

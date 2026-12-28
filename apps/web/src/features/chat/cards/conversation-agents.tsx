@@ -7,19 +7,20 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  prefersReducedMotion,
+  StatusGlyph,
 } from '@overture-os/ui';
 import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronDownIcon, LoaderCircleIcon, SquareIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { AgentNode } from '@overture-os/contracts';
-import { agentStatusGlyph, StatusGlyph } from '@/components/agent-status';
+import { agentStatusGlyph } from '@/components/agent-status';
 import {
   AGENT_ICON,
   AgentRow,
   shownStatus,
 } from '@/features/chat/cards/agent-row';
-import { prefersReducedMotion } from '@/lib/motion';
 
 import { useSecondsSince } from '@/hooks/use-seconds-since';
 import { formatRunMinutes } from '@/i18n/formats';

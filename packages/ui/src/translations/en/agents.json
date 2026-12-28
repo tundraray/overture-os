@@ -11,6 +11,8 @@
   "queuedNote": "starts when one of your agents finishes",
   "composerPlaceholder": "{status, select, working {Message the agent — it gets it after the current step} awaiting_confirmation {Message the agent — it gets it after the current step} interrupted {Write what to do next} other {Write to continue with the same history}}",
   "brief": {
+    "title": "Brief",
+    "titleNamed": "Brief · {name}",
     "question": "Question",
     "boundaries": "Scope",
     "result": "Result"

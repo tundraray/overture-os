@@ -7,7 +7,6 @@ import enNotificationCentre from './translations/en/notification-centre.json';
 import enPages from './translations/en/pages.json';
 import enSchedules from './translations/en/schedules.json';
 import enSpace from './translations/en/space.json';
-import enTools from './translations/en/tools.json';
 import enTracker from './translations/en/tracker.json';
 import ruAccount from './translations/ru/account.json';
 import ruApps from './translations/ru/apps.json';
@@ -17,7 +16,6 @@ import ruNotificationCentre from './translations/ru/notification-centre.json';
 import ruPages from './translations/ru/pages.json';
 import ruSchedules from './translations/ru/schedules.json';
 import ruSpace from './translations/ru/space.json';
-import ruTools from './translations/ru/tools.json';
 import ruTracker from './translations/ru/tracker.json';
 import type { useTranslations } from 'next-intl';
 import type { Locale } from './pick-locale';
@@ -32,13 +30,12 @@ const en = {
   ...uiMessages.en,
   account: enAccount,
   apps: enApps,
-  library: enLibrary,
+  library: { ...uiMessages.en.library, ...enLibrary },
   login: enLogin,
   notificationCentre: enNotificationCentre,
   pages: enPages,
   schedules: enSchedules,
   space: enSpace,
-  tools: enTools,
   tracker: enTracker,
 };
 
@@ -70,13 +67,12 @@ const ru: Messages = {
   ...uiMessages.ru,
   account: ruAccount,
   apps: ruApps,
-  library: ruLibrary,
+  library: { ...uiMessages.ru.library, ...ruLibrary },
   login: ruLogin,
   notificationCentre: ruNotificationCentre,
   pages: ruPages,
   schedules: ruSchedules,
   space: ruSpace,
-  tools: ruTools,
   tracker: ruTracker,
 };
 

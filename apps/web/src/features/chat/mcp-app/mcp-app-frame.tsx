@@ -1,6 +1,11 @@
 'use client';
 
-import { Button, TooltipIconButton, Skeleton } from '@overture-os/ui';
+import {
+  Button,
+  TooltipIconButton,
+  Skeleton,
+  toolCallNaming,
+} from '@overture-os/ui';
 import {
   useContext,
   useEffect,
@@ -40,7 +45,7 @@ import {
   useThreadComposerPlacement,
 } from '@/features/chat/thread/composer-placement';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
-import { toolCallNaming } from '@/features/chat/thread/tool-call-outcome';
+
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { sourceOfKey } from '@/lib/shell/feed-source';

@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  builtinRoleName,
 } from '@overture-os/ui';
 import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -14,7 +15,6 @@ import { ROLE_NAME_MAX_LENGTH } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { roleNameRules } from '@/lib/form-rules';
-import { builtinRoleName } from '@/i18n/builtin-name';
 import { adminRecordPath } from '@/lib/shell-route';
 import {
   AdminForm,

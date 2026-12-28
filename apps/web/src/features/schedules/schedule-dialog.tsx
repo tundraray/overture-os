@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   cn,
+  Checkbox,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -39,7 +40,6 @@ import {
   CAPTION,
   FormError,
 } from '@/components/admin-form';
-import { Checkbox } from '@/components/ui/checkbox';
 import { FieldError } from '@/components/ui/field';
 import {
   checkRule,

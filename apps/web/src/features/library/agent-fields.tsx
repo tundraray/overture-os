@@ -11,6 +11,9 @@ import {
   StateBadge,
   Skeleton,
   ModelList,
+  Checkbox,
+  Textarea,
+  Chip,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -54,7 +57,6 @@ import {
 } from '@/components/collapsible-root';
 import { useShellServices } from '@/lib/shell/shell-services';
 
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Field,
   FieldDescription,
@@ -66,14 +68,13 @@ import {
 import { Label } from '@/components/ui/label';
 
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import {
   modelListRow,
   modelOptions,
   type ModelOption,
 } from '@/components/model-options';
 
-import { formatRecordModel } from '@/lib/agent-format';
+import { formatRecordModel } from '@overture-os/ui';
 import { formatModel } from '@overture-os/client';
 import type { Locale } from '@/i18n/pick-locale';
 import type {
@@ -81,7 +82,7 @@ import type {
   SkillDefinition,
 } from '@/features/library/record-rules';
 import { SkillScripts } from './agent-script';
-import { Chip, RECORD_KIND_ICON, RecordLabel } from './record-label';
+import { RECORD_KIND_ICON, RecordLabel } from './record-label';
 
 /**
  * A failed check before sending (MC-8). `oneLineName` is not in MC-8: the contract's name rule refuses control
@@ -1384,6 +1385,7 @@ function GoneChip({
   onRemove: () => void;
 }): ReactNode {
   const t = useTranslations('library.label');
+  const common = useTranslations('common');
   if (loading) return <Skeleton aria-hidden className="h-7 w-28" />;
   const gone = t('unavailable', { kind });
   return (
@@ -1397,7 +1399,7 @@ function GoneChip({
         type="button"
         variant="ghost"
         size="icon-sm"
-        aria-label={t('remove', { name: gone })}
+        aria-label={common('removeNamed', { name: gone })}
         onClick={onRemove}
       >
         <X aria-hidden />

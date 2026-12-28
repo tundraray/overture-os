@@ -7,7 +7,7 @@ import {
 } from 'next-intl';
 import { useStore } from 'zustand';
 
-import { builtinToolLabels } from '@/i18n/builtin-name';
+import { builtinToolLabels } from '@overture-os/ui';
 import type {
   AnnouncementValues,
   AnnouncerStore,

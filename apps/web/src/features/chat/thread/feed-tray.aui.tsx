@@ -7,11 +7,8 @@ import {
   ConnectReturnProvider,
   useChatConnectReturn,
 } from '@/features/chat/cards/connect-card';
-import {
-  useWaitingStack,
-  WaitingStack,
-} from '@/features/chat/cards/waiting-stack';
-import { useIsMobile } from '@overture-os/ui';
+import { WaitingStack } from '@/features/chat/cards/waiting-stack';
+import { useWaitingStack, useIsMobile } from '@overture-os/ui';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
   orderAgents,

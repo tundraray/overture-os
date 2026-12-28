@@ -1,6 +1,6 @@
 'use client';
+import { Button, cn, StatusGlyph } from '@overture-os/ui';
 
-import { Button, cn } from '@overture-os/ui';
 import { useEffect, useState } from 'react';
 import { useResource } from '@/hooks/use-resource';
 import type {
@@ -18,7 +18,7 @@ import {
   PlayIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { AgentStatus, StatusGlyph } from '@/components/agent-status';
+import { AgentStatus } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
 import { useShellServices } from '@/lib/shell/shell-services';
 import {
@@ -28,12 +28,16 @@ import {
 } from '@/features/account/access-texts';
 import {
   failureReasonText,
-  isProviderFailureReason,
   providerFailureHint,
   providerFailureText,
-  type ProviderFailureReason,
 } from '@/lib/agent-format';
-import { formatModel, STOP_EVENTS, type ModelNames } from '@overture-os/client';
+import {
+  type ProviderFailureReason,
+  isProviderFailureReason,
+  formatModel,
+  STOP_EVENTS,
+  type ModelNames,
+} from '@overture-os/client';
 import { formatListTime } from '@/i18n/formats';
 import { useAuiState } from '@assistant-ui/react';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';

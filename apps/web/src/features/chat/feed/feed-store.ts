@@ -38,6 +38,7 @@ import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 import {
   summariesOf,
   createCoalescedRunner,
+  readOpenToolEntries,
   readToEnd,
   applyDraftPart,
   draftAfterRead,
@@ -53,10 +54,10 @@ import {
   lacksTask,
   statusOf,
   waitingDecisions,
-  waitingTitleOf,
   type FeedView,
   type OptimisticEntry,
 } from './to-feed';
+import { waitingTitleOf } from '@overture-os/ui';
 
 /** What the user wrote and chose for a message. */
 type MessageContent = {
@@ -397,29 +398,10 @@ export function createFeedStore({
     if (!refreshing) setHistory('loading');
 
     let result;
-    const updated = new Map<number, HistoryEntry>();
+    let updated: Map<number, HistoryEntry>;
     try {
       result = await readToEnd(readPage, refreshing ? before.lastSeq : null);
-      // A model answer stays at its original seq while its calls' records
-      // change: a call gets its result and the agents it launched, a
-      // procedure commits operations. Re-read the loaded answers still open.
-      const parents = (before.view?.entries ?? []).filter(
-        (entry) =>
-          entry.kind === 'model_answer' &&
-          entry.content.toolCalls.some(
-            ({ state, procedure }) =>
-              state !== 'done' ||
-              procedure?.status === 'pending' ||
-              procedure?.status === 'running',
-          ),
-      );
-      await Promise.all(
-        parents.map(async ({ seq }) => {
-          const page = await readPage({ afterSeq: seq - 1 });
-          const entry = page.entries.find((candidate) => candidate.seq === seq);
-          if (entry !== undefined) updated.set(seq, entry);
-        }),
-      );
+      updated = await readOpenToolEntries(readPage, before.view?.entries ?? []);
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === 'not_found') {

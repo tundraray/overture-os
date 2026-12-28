@@ -14,6 +14,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  builtinName,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -47,7 +48,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { useResource } from '@/hooks/use-resource';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
-import { builtinName } from '@/i18n/builtin-name';
 import { formatDay } from '@/i18n/formats';
 import { failedText } from '@/i18n/server-text';
 import { libraryApi } from '@/features/library/library-api';

@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  builtinName,
 } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -27,7 +28,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
 
 import { formatModel } from '@overture-os/client';
 import { describeApiError } from '@/lib/api/api-request';
-import { builtinName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
 import { libraryApi } from '@/features/library/library-api';
 import { copyFailed } from '@/features/library/library-errors';

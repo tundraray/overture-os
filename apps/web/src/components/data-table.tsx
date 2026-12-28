@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Skeleton,
+  prefersReducedMotion,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -29,7 +30,6 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-import { prefersReducedMotion } from '@/lib/motion';
 import {
   Table,
   TableBody,

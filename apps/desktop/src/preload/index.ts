@@ -6,7 +6,8 @@ async function invoke<T>(
   ...args: unknown[]
 ): Promise<T> {
   const reply: Reply<T> = await ipcRenderer.invoke(name, ...args);
-  if (!reply.ok) throw new Error(reply.message);
+  // Electron copies plain data between worlds but drops extra fields on Error.
+  if (!reply.ok) throw reply.refusal ?? new Error(reply.message);
   return reply.value;
 }
 
@@ -28,6 +29,7 @@ const desktop: Desktop = {
   signOut: () => invoke('signOut'),
   copyText: (text) => invoke('copyText', text),
   copyMessageLink: (threadId, seq) => invoke('copyMessageLink', threadId, seq),
+  copyThreadLink: (threadId) => invoke('copyThreadLink', threadId),
   uploadFile: (file) => invoke('uploadFile', file),
   readFile: (fileId) => invoke('readFile', fileId),
   saveFile: (fileId) => invoke('saveFile', fileId),
@@ -35,6 +37,17 @@ const desktop: Desktop = {
   listThreads: (query) => invoke('listThreads', query),
   createThread: () => invoke('createThread'),
   getThread: (threadId) => invoke('getThread', threadId),
+  getThreadAgents: (threadId) => invoke('getThreadAgents', threadId),
+  renameThread: (input) => invoke('renameThread', input),
+  regenerateTitle: (threadId) => invoke('regenerateTitle', threadId),
+  deleteThread: (threadId) => invoke('deleteThread', threadId),
+  exportThread: (threadId, title, untitled) =>
+    invoke('exportThread', threadId, title, untitled),
+  importThread: (titleSuffix) => invoke('importThread', titleSuffix),
+  readRecordNames: () => invoke('readRecordNames'),
+  readBriefLearning: (deepAgentName) =>
+    invoke('readBriefLearning', deepAgentName),
+  placeThread: (threadId, place) => invoke('placeThread', threadId, place),
   searchConversations: (q, options) =>
     invoke('searchConversations', q, options),
   listArchive: (cursor) => invoke('listArchive', cursor),
@@ -46,6 +59,8 @@ const desktop: Desktop = {
   setThreadModel: (threadId, choice) =>
     invoke('setThreadModel', threadId, choice),
   interruptThread: (threadId) => invoke('interruptThread', threadId),
+  retryThread: (threadId) => invoke('retryThread', threadId),
+  decide: (decisionId, decision) => invoke('decide', decisionId, decision),
   getConversation: (threadId, query) =>
     invoke('getConversation', threadId, query),
   sendThreadMessage: (threadId, text, sendKey, fields) =>

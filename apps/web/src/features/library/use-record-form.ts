@@ -4,10 +4,10 @@ import type { LibraryErrorText } from '@/features/library/library-errors';
 import {
   definitionOf,
   editorChanges,
-  type ChangedField,
   type EditorDefinition,
   type EditorRecord,
 } from '@/features/library/record-rules';
+import { type ChangedField } from '@overture-os/ui';
 
 /**
  * State of the record editor's form (an agent or a skill) (design-web.md, KD-3, «State Transitions and Invariants»). The

@@ -7,8 +7,7 @@ import type {
   TrackerTaskView,
 } from '@overture-os/contracts';
 import { ShellLink } from '@/components/shell-link';
-import { Skeleton } from '@overture-os/ui';
-import { localDate } from '@/i18n/formats';
+import { Skeleton, localDate } from '@overture-os/ui';
 import { trackerTaskPath } from '@/lib/shell-route';
 import { isOverdue } from './overdue';
 import { TrackerDueSelect, TrackerPrioritySelect } from './tracker-fields';

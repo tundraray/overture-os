@@ -1,8 +1,10 @@
 import type { ZodType } from 'zod';
 import {
+  AgentNodeSchema,
   ArchiveResponseSchema,
   ConversationSearchResponseSchema,
   ConversationViewSchema,
+  DecisionResponseSchema,
   FileSummarySchema,
   InterruptResponseSchema,
   ModelChoiceSchema,
@@ -10,19 +12,24 @@ import {
   SendMessageResponseSchema,
   ThreadListResponseSchema,
   ThreadSummarySchema,
+  type AgentNode,
   type ArchiveResponse,
   type ConversationSearchResponse,
   type ConversationView,
+  type DecisionRequest,
+  type DecisionResponse,
   type ForkRequest,
   type HistoryQuery,
   type InterruptResponse,
   type ModelChoice,
   type MyModels,
+  type RenameThreadRequest,
   type SendMessageResponse,
   type SendThreadMessageRequest,
   type ThreadArchivedRequest,
   type ThreadListQuery,
   type ThreadListResponse,
+  type ThreadPlaceRequest,
   type ThreadSummary,
 } from '@overture-os/contracts';
 
@@ -178,6 +185,48 @@ export function createChatApi(apiRequest: ChatRequest) {
     });
   }
 
+  function renameThread({
+    threadId,
+    title,
+  }: RenameThreadRequest & { threadId: string }): Promise<ThreadSummary> {
+    return apiRequest({
+      path: threadRoute(threadId),
+      method: 'PATCH',
+      body: { title },
+      schema: ThreadSummarySchema,
+    });
+  }
+
+  function regenerateTitle(threadId: string): Promise<ThreadSummary> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/title`,
+      method: 'POST',
+      schema: ThreadSummarySchema,
+    });
+  }
+
+  function deleteThread(threadId: string): Promise<void> {
+    return apiRequest({ path: threadRoute(threadId), method: 'DELETE' });
+  }
+
+  function getThreadAgents(threadId: string): Promise<AgentNode[]> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/agents`,
+      schema: AgentNodeSchema.array(),
+    });
+  }
+
+  function placeThread(
+    threadId: string,
+    body: ThreadPlaceRequest,
+  ): Promise<void> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/place`,
+      method: 'PUT',
+      body,
+    });
+  }
+
   /**
    * 201: the fork; 409 `FORK_REFUSED` carries its `reason`. Without `body` the whole conversation is forked; `throughSeq`
    * forks it through that message, `edit` replaces a user's message.
@@ -237,6 +286,25 @@ export function createChatApi(apiRequest: ChatRequest) {
     });
   }
 
+  function retryThread(threadId: string): Promise<void> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/retry`,
+      method: 'POST',
+    });
+  }
+
+  function decide(
+    decisionId: string,
+    decision: DecisionRequest,
+  ): Promise<DecisionResponse> {
+    return apiRequest({
+      path: `/api/decisions/${encodeURIComponent(decisionId)}`,
+      method: 'POST',
+      body: decision,
+      schema: DecisionResponseSchema,
+    });
+  }
+
   /** The models allowed to the user now, with this month's spend, quota and remaining, by name. */
   async function models(): Promise<MyModels> {
     return apiRequest({ path: '/api/access/models', schema: MyModelsSchema });
@@ -251,11 +319,18 @@ export function createChatApi(apiRequest: ChatRequest) {
     starMessage,
     unstarMessage,
     getThread,
+    renameThread,
+    regenerateTitle,
+    deleteThread,
+    getThreadAgents,
+    placeThread,
     forkThread,
     setThreadArchived,
     listArchive,
     setThreadModel,
     interruptThread,
+    retryThread,
+    decide,
     models,
   };
 }

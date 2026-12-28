@@ -2,8 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
-import { ErrorLine } from '@/features/chat/cards/card-parts';
+import { ApprovalButton, ErrorLine } from '@overture-os/ui';
 import {
   RECORD_KIND_ICON,
   RecordSource,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { valueRows } from './value-row-format';
+import { valueRows } from '@overture-os/ui';
 
 describe('valueRows value formatting', () => {
   it.each([

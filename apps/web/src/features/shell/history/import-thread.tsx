@@ -1,16 +1,12 @@
 'use client';
 
-import type { ReactNode, Ref } from 'react';
-import {
-  MAX_FILE_MB_MAX,
-  MEGABYTE,
-  ThreadsErrorCodeSchema,
-} from '@overture-os/contracts';
+import type { Ref } from 'react';
+import { threadImportSizeRefusal } from '@overture-os/client';
+import { useThreadTransferErrors } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { describeLibraryError } from '@/features/library/library-errors';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
+import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 
 type ThreadImportInputProps = {
@@ -28,36 +24,16 @@ type ThreadImportInputProps = {
  */
 export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
   const t = useTranslations('shell.import');
-  const tErrors = useTranslations('errors');
+  const { importRefusal } = useThreadTransferErrors();
   const { apiClient } = useShellServices();
 
-  const refusalOf = (error: unknown): ReactNode => {
-    if (!isApiRequestError(error)) return null;
-    const { code, limitMb, fileName } = error;
-    if (code === ThreadsErrorCodeSchema.enum.START_REFUSED) {
-      const start = describeLibraryError(tErrors, error, {
-        where: 'first_message',
-      });
-      return start?.text ?? t('startRefused');
-    }
-    if (code === 'IMPORT_INVALID') return t('invalid');
-    if (code === 'FILE_TOO_LARGE' && limitMb !== undefined)
-      return t('tooLarge', { limit: limitMb });
-    if (
-      code === 'IMPORT_FILE_TOO_LARGE' &&
-      limitMb !== undefined &&
-      fileName !== undefined
-    )
-      return t('fileTooLarge', { name: fileName, limit: limitMb });
-    return null;
-  };
-
   const importFile = async (file: File): Promise<void> => {
-    if (file.size > MAX_FILE_MB_MAX * MEGABYTE) {
+    const oversized = threadImportSizeRefusal(file.size);
+    if (oversized) {
       logger.info('conversation import refused before sending', {
         bytes: file.size,
       });
-      toast.error(t('tooLarge', { limit: MAX_FILE_MB_MAX }));
+      toast.error(importRefusal(oversized));
       return;
     }
     const status = toast.loading(t('status'));
@@ -70,7 +46,7 @@ export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
       });
       onImported(thread.id);
     } catch (error) {
-      const refusal = refusalOf(error);
+      const refusal = importRefusal(error);
       const fields = { bytes: file.size, ...describeApiError(error) };
       if (refusal === null) logger.error('conversation import failed', fields);
       else logger.info('conversation import refused', fields);

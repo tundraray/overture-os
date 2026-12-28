@@ -1,19 +1,33 @@
+import { openAsBlob } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { app, clipboard, dialog, session, type WebContents } from 'electron';
 import {
+  apiErrorFields,
   createChatApi,
+  createLibraryReads,
+  exportFileName,
   fileContentUrl,
   fileUpload,
   messagePath,
   requestBody,
+  threadExportPath,
+  threadImport,
+  threadImportSizeRefusal,
+  threadPath,
+  threadRefusal,
   type ApiMethod,
   type ApiRequestInput,
   type EmptyRequest,
   type JsonRequest,
+  type ThreadRefusal,
 } from '@overture-os/client';
 import type { Logger } from '@overture-os/common';
-import { CurrentUserSchema, type CurrentUser } from '@overture-os/contracts';
+import {
+  CurrentUserSchema,
+  nameWinner,
+  type CurrentUser,
+} from '@overture-os/contracts';
 import type { DesktopActions, DesktopSession } from '../shared/desktop';
 import { browserLogin } from './browser-login';
 import { watchThread } from './chat-stream';
@@ -21,7 +35,14 @@ import { watchThread } from './chat-stream';
 declare const __SERVER_ORIGIN__: string;
 
 /** Only messages chosen here may cross the bridge. */
-export class DesktopError extends Error {}
+export class DesktopError extends Error {
+  constructor(
+    message: string,
+    readonly refusal?: ThreadRefusal,
+  ) {
+    super(message);
+  }
+}
 
 export function createDesktop(
   window: WebContents,
@@ -104,26 +125,33 @@ export function createDesktop(
         throw new DesktopError('The server is unavailable.');
       });
     signal.throwIfAborted();
-    if (response.status === 401) {
-      signedOut();
-      if (path === '/api/auth/me') return response;
-    }
-    // A failed operation can be retried in its own view while the session and event stream stay available.
-    if (
-      response.status >= 500 &&
-      (path === '/api/auth/me' || path.startsWith('/api/events?'))
-    )
-      disconnected();
     if (!response.ok) {
+      let refusal: ThreadRefusal | undefined;
+      if (response.status === 401) {
+        signedOut();
+        if (path === '/api/auth/me') return response;
+      } else if (
+        response.status >= 500 &&
+        (path === '/api/auth/me' || path.startsWith('/api/events?'))
+      ) {
+        disconnected();
+      } else {
+        const body: unknown = await response.json().catch(() => undefined);
+        signal.throwIfAborted();
+        refusal = threadRefusal(apiErrorFields(body));
+      }
       logger.info('desktop request refused', {
         method,
         status: response.status,
+        code: refusal?.code,
+        reason: refusal?.reason,
         userId: profile?.id,
       });
       throw new DesktopError(
         response.status === 401
           ? 'Please sign in again.'
           : 'The server could not complete this request.',
+        refusal,
       );
     }
     return response;
@@ -193,17 +221,49 @@ export function createDesktop(
     await clipboard.writeText(text);
   }
 
-  async function readAttachment(id: string) {
+  async function readBytes(path: string) {
     const signal = activeSession();
-    const response = await request(fileContentUrl(id), 'GET', signal);
+    const response = await request(path, 'GET', signal);
     const bytes = await response.arrayBuffer();
     signal.throwIfAborted();
     return { bytes, headers: response.headers, signal };
   }
 
+  async function saveBytes(
+    bytes: ArrayBuffer,
+    defaultPath: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath });
+    signal.throwIfAborted();
+    if (!canceled) await writeFile(filePath, new Uint8Array(bytes));
+  }
+
+  const library = createLibraryReads(apiRequest);
   return {
     ...createChatApi(apiRequest),
+    async readRecordNames() {
+      const records = await library.list();
+      return records.map(({ id, name, builtinKey, plugin }) => ({
+        id,
+        name,
+        builtinKey,
+        plugin: plugin && { name: plugin.name },
+      }));
+    },
+    async readBriefLearning(deepAgentName) {
+      const signal = activeSession();
+      const records = await library.list();
+      signal.throwIfAborted();
+      const match = nameWinner(records, 'deep_agent', deepAgentName);
+      if (!match) return false;
+      const detail = await library.get(match.id);
+      return detail.kind === 'deep_agent' && detail.content.selfLearning;
+    },
     copyText,
+    copyThreadLink(threadId) {
+      return copyText(new URL(threadPath(threadId), __SERVER_ORIGIN__).href);
+    },
     copyMessageLink(threadId, seq) {
       return copyText(
         new URL(messagePath(threadId, seq), __SERVER_ORIGIN__).href,
@@ -213,20 +273,43 @@ export function createDesktop(
       return apiRequest(fileUpload(new File([bytes], name, { type })));
     },
     async readFile(id) {
-      return (await readAttachment(id)).bytes;
+      return (await readBytes(fileContentUrl(id))).bytes;
     },
     async saveFile(id) {
-      const { bytes, headers, signal } = await readAttachment(id);
+      const { bytes, headers, signal } = await readBytes(fileContentUrl(id));
       const encoded = headers
         .get('content-disposition')
         ?.split("filename*=UTF-8''")[1];
       const defaultPath =
         encoded && decodeURIComponent(encoded).replace(/[<>:"/\\|?*]/g, '_');
-      const { canceled, filePath } = await dialog.showSaveDialog({
-        defaultPath,
+      await saveBytes(bytes, defaultPath, signal);
+    },
+    async exportThread(threadId, title, untitled) {
+      const { bytes, signal } = await readBytes(threadExportPath(threadId));
+      await saveBytes(bytes, exportFileName(title, untitled), signal);
+    },
+    async importThread(titleSuffix) {
+      const signal = activeSession();
+      const choice = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [{ name: 'JSON', extensions: ['json'] }],
       });
       signal.throwIfAborted();
-      if (!canceled) await writeFile(filePath, new Uint8Array(bytes));
+      if (choice.canceled) return null;
+      const path = choice.filePaths[0];
+      const blob = await openAsBlob(path, { type: 'application/json' });
+      signal.throwIfAborted();
+      const refusal = threadImportSizeRefusal(blob.size);
+      if (refusal) {
+        logger.info('desktop import refused', {
+          bytes: blob.size,
+          code: refusal.code,
+          userId: profile?.id,
+        });
+        throw new DesktopError('The export file is too large.', refusal);
+      }
+      const file = new File([blob], basename(path), { type: blob.type });
+      return apiRequest(threadImport(file, titleSuffix));
     },
     currentUser,
     signIn,

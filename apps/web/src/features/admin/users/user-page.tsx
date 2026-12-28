@@ -11,6 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  builtinRoleName,
 } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -28,7 +29,6 @@ import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { isNotFound } from '@/lib/admin-errors';
 import { isApiRequestError } from '@/lib/api/api-request';
-import { builtinRoleName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import { logger } from '@/lib/logger';
 import {

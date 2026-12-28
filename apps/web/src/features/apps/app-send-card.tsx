@@ -3,8 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { AgentStatus } from '@/components/agent-status';
-import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
-import { ErrorLine, useDecisionSend } from '@/features/chat/cards/card-parts';
+import { ApprovalButton, ErrorLine, useDecisionSend } from '@overture-os/ui';
 import { RecordSource } from '@/features/library/record-label';
 import { formatListTime } from '@/i18n/formats';
 import { useShellServices } from '@/lib/shell/shell-services';

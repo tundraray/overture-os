@@ -7,6 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  ThreadTitleField,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -31,7 +32,6 @@ import { useChatAgents } from '@/features/chat/thread/composer-actions';
 import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ThreadNotice } from '@/components/thread-notice';
-import { ThreadTitleField } from '@/components/thread-title-field';
 
 import { useResource } from '@/hooks/use-resource';
 import { formatDay } from '@/i18n/formats';

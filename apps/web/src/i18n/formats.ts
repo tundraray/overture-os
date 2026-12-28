@@ -18,13 +18,6 @@ const sameYear = (format: Formatter, a: Date, b: Date): boolean =>
   format.dateTime(a, { year: 'numeric' }) ===
   format.dateTime(b, { year: 'numeric' });
 
-/** A number as two digits: `5` → `05`. */
-export const pad = (value: number): string => String(value).padStart(2, '0');
-
-/** The browser's calendar day of a moment as `YYYY-MM-DD`, the form of the API's days. */
-export const localDate = (at: Date): string =>
-  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-
 /** A calendar day without time, `YYYY-MM-DD` (a task's due date). */
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
