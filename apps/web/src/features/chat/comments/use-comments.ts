@@ -5,13 +5,12 @@ import {
   type DocumentComment,
 } from '@overture-os/contracts';
 import { useReloadOnChange } from '@/components/session-task-list';
-import type { CommentPhrase } from '@/features/chat/block-editor/comment-marks';
+import type { CommentPhrase, CommentPlace } from '@overture-os/ui';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { AnnouncementKey } from '@/lib/live/announcer-store';
 import { logger } from '@/lib/logger';
 import { useShellServices } from '@/lib/shell/shell-services';
-import type { CommentPlace } from './comment-place';
 import { commentsApi } from './comments-api';
 
 export type CommentsFilter = 'open' | 'resolved';

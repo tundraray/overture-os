@@ -25,10 +25,10 @@ export function OfferCard({
   confirmation,
   onDecide,
   renderAgent,
-  logger = console,
+  logger,
 }: WaitingCardProps & {
   renderAgent: (agent: TrainerOfferCard['agent']) => ReactNode;
-  logger?: Pick<Console, 'info' | 'error'>;
+  logger: Pick<Console, 'info' | 'error'>;
 }) {
   const t = useTranslations('chat.testRun.offer');
   const tAgents = useTranslations('agents');

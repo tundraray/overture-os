@@ -76,7 +76,7 @@ import {
   TrainingCompact,
   TrainingRoundLine,
 } from '@/features/training/training-card';
-import type { PanelTab } from '@/lib/shell/panel-store';
+import type { PanelTab } from '@overture-os/client';
 import type { ShellSlots } from '@/lib/shell/shell-slots';
 
 /** A document card's tab; none for a document without a number yet and for an inherited one, which stays with the source conversation. */

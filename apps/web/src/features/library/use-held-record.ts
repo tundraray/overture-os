@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
+import { SCREEN_EDIT } from '@overture-os/ui';
 import { useShellServices } from '@/lib/shell/shell-services';
 
 /** Leaving the screen asks about the record's unsaved changes, naming it, while `held`. */

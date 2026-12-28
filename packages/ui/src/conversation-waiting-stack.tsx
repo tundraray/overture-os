@@ -45,7 +45,9 @@ export function ConversationWaitingStack({
   readRecordNames,
   trainingCapUsd,
   renderOfferedRecord,
+  logger,
 }: {
+  logger: Pick<Console, 'info' | 'error'>;
   renderConnect: (props: WaitingCardProps) => ReactNode;
   trainingCapUsd: number | null;
   renderOfferedRecord: (agent: TrainerOfferCard['agent']) => ReactNode;
@@ -77,11 +79,23 @@ export function ConversationWaitingStack({
           case AGENTS_CONNECT_CONFIRMATION:
             return renderConnect(props);
           case IDENTITY_INSTRUCTIONS_CONFIRMATION:
-            return <InstructionsCard {...props} />;
+            return <InstructionsCard {...props} logger={logger} />;
           case TRAINER_PLAN_CONFIRMATION:
-            return <TrainerPlanCard {...props} capUsd={trainingCapUsd} />;
+            return (
+              <TrainerPlanCard
+                {...props}
+                capUsd={trainingCapUsd}
+                logger={logger}
+              />
+            );
           case TRAINER_OFFER_CONFIRMATION:
-            return <OfferCard {...props} renderAgent={renderOfferedRecord} />;
+            return (
+              <OfferCard
+                {...props}
+                renderAgent={renderOfferedRecord}
+                logger={logger}
+              />
+            );
           case AGENTS_TOOL_CONFIRMATION:
           case AGENTS_BRIEF_CONFIRMATION:
           case AGENTS_ACTION_PLAN_CONFIRMATION:

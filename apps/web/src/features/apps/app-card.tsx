@@ -10,7 +10,7 @@ import {
   type OpenCard,
 } from '@/features/chat/cards/compact-card';
 import type { AppBuildData } from '@/features/chat/feed/to-feed';
-import { ArrivingArea } from '@/components/arriving-area';
+import { ArrivingArea } from '@overture-os/ui';
 import { orOnFailure } from '@/components/lazy-screen';
 import {
   RECORD_KIND_ICON,

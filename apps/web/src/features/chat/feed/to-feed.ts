@@ -247,8 +247,6 @@ export function isRecordTool(toolName: string): toolName is ChatRecordTool {
   return ChatRecordToolSchema.safeParse(toolName).success;
 }
 
-/** The content of a `library.record` card; null for any other decision and for content outside the contract. */
-
 /**
  * The notepad document a report names (feed-widgets KD-1): its card reads the document of the feed's conversation; an
  * inherited one stays with the source conversation and is not read.
@@ -449,11 +447,6 @@ export function launchOf({
       }
     : null;
 }
-
-/**
- * The nodes of a launch call's agents in the tree of its feed (KD-3, DC-3): each id in `agentIds` order, found at any
- * depth; null for an agent the tree does not hold yet.
- */
 
 /**
  * `error` of the reply error block TH-08: the root's failure reason (MC-11) and the model of the failed call from
@@ -2122,8 +2115,6 @@ export function newDividerSeq(
   }
   return null;
 }
-
-/** The agent or an agent under it waits for the user. */
 
 export { orderAgents } from '@overture-os/ui';
 

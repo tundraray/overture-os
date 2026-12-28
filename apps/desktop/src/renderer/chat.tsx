@@ -8,7 +8,6 @@ import {
   useState,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import { toast } from 'sonner';
 import { LoaderCircle } from 'lucide-react';
 import { useDesktopChoices } from './choices';
 import { ClockIcon } from 'lucide-react';
@@ -66,12 +65,12 @@ import {
 import { createConversation, emptyFeed } from './conversation';
 import { AgentTreeSection, orderAgents } from '@overture-os/ui';
 import { DesktopConnectCard } from './connect-card';
-import { useToastScope } from './toast-scope';
+import { logger } from './logger';
 import { FilePanelContext, type OpenPanelTab } from './conversation-files';
 import type { OverviewRead } from './conversation-overview';
 import { SelectionAside, type AskAside } from './ask-aside';
 import { Messages, UserMessage } from './messages';
-import { followAnswerLink, type OpenThreadById } from './visualization';
+import { useAnswerLinkOpener, type OpenThreadById } from './visualization';
 import { useSearchTarget, type FeedTarget } from './search';
 import { useRestoreThread } from './archive';
 import type { HistoryActions } from './history-actions';
@@ -124,7 +123,6 @@ export function Chat({
   setArchived,
 }: ChatProps) {
   const t = useTranslations();
-  const toasterId = useToastScope();
   const readRecordNames = useCallback(async () => {
     const list = records.data ?? (await window.desktop.listRecords());
     return Object.fromEntries(
@@ -261,14 +259,10 @@ export function Chat({
   }, [active, feed, sending]);
   useSearchTarget(target, active, feed, scroller, follow, conversation);
 
+  const openLink = useAnswerLinkOpener(openThread);
   async function openAnswerLink(href: string) {
     const threadId = view?.thread.id ?? thread?.id;
-    if (!threadId) return;
-    try {
-      await followAnswerLink(href, threadId, openThread);
-    } catch {
-      toast.error(t('chat.linkOpenFailed'), { toasterId });
-    }
+    if (threadId) await openLink(href, threadId);
   }
   const later = !view?.entries.length
     ? 'noMessages'
@@ -363,6 +357,7 @@ export function Chat({
             {view && (
               <Activity mode={active ? 'visible' : 'hidden'}>
                 <ConversationWaitingStack
+                  logger={logger}
                   renderConnect={(props) => (
                     <DesktopConnectCard {...props} threadId={view.thread.id} />
                   )}

@@ -17,9 +17,10 @@ import {
 } from '@overture-os/ui';
 import { useToastScope } from './toast-scope';
 import { CodeHeader } from './copy-text';
+import { useRetryOnReady } from './retry-on-ready';
 import {
   desktopVisualizationLanguage,
-  followAnswerLink,
+  useAnswerLinkOpener,
   type OpenThreadById,
 } from './visualization';
 
@@ -67,7 +68,7 @@ export function useDownloadFile() {
 }
 
 export function useFileImage(file: FileSummary) {
-  const { data, status } = useResource(
+  const image = useResource(
     async () =>
       file.kind === 'image'
         ? new Blob([await window.desktop.readFile(file.id)], {
@@ -77,7 +78,11 @@ export function useFileImage(file: FileSummary) {
     file.id,
     'files',
   );
-  return { src: useObjectUrl(data ?? undefined), failed: status === 'error' };
+  useRetryOnReady(image);
+  return {
+    src: useObjectUrl(image.data ?? undefined),
+    failed: image.status === 'error',
+  };
 }
 
 export function FileTarget({
@@ -178,16 +183,9 @@ export function FileTab({
   onClose: () => void;
   openThread: OpenThreadById;
 }) {
-  const t = useTranslations('chat');
-  const toasterId = useToastScope();
+  const openLink = useAnswerLinkOpener(openThread);
   return (
-    <AnswerLinkContext
-      value={(href) =>
-        followAnswerLink(href, tab.threadId, openThread).catch(() => {
-          toast.error(t('linkOpenFailed'), { toasterId });
-        })
-      }
-    >
+    <AnswerLinkContext value={(href) => openLink(href, tab.threadId)}>
       <ConversationFileTab
         tab={tab}
         onClose={onClose}

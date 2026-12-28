@@ -77,13 +77,13 @@ import {
   trackRequests,
   type TrackedRequests,
 } from '@/test/admin-support';
+import { historyEntry } from '@overture-os/contracts/testing';
 import {
   agentContent,
   catalogModel,
   conversationView,
   currentUser,
   fixtureId,
-  historyEntry,
   modelDefaults,
   modelProviderView,
   PLAIN_MY_MODEL,

@@ -16,7 +16,7 @@ import { noSubscription } from '@/lib/no-subscription';
 import { useBesideTab } from '@/lib/shell/beside-tab';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useStore } from 'zustand';
-import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
+import type { PanelTab, PanelTabKind } from '@overture-os/client';
 import { parseShellRoute } from '@/lib/shell-route';
 import type { FeedState, FeedStore } from './feed-store';
 import { feedThreadIdOf } from './to-feed';

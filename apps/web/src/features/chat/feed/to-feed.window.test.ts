@@ -8,7 +8,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { feedMessages } from '@/test/feed-messages';
-import { conversationView, historyEntry } from '@/test/fixtures';
+import { historyEntry } from '@overture-os/contracts/testing';
+import { conversationView } from '@/test/fixtures';
 
 import { feedViewOf, lacksTask, newDividerSeq, windowStartOf } from './to-feed';
 

@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   cn,
+  TrainingStatusLabel,
 } from '@overture-os/ui';
 import { useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
@@ -16,7 +17,6 @@ import { useRouter } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { TRAINING_GOAL_MAX } from '@overture-os/contracts';
 import { AdminTextField, CAPTION, FormError } from '@/components/admin-form';
-import { TrainingStatusLabel } from '@/components/agent-status';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellLink } from '@/components/shell-link';
 import { useResource } from '@/hooks/use-resource';

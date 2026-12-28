@@ -6,7 +6,7 @@ import { FeedProvider } from '@/features/chat/feed/feed-context';
 import { createFeedStore } from '@/features/chat/feed/feed-store';
 import { announcerWhile } from '@/lib/live/announcer-store';
 import { logger } from '@/lib/logger';
-import { isFocusInPanel } from '@/lib/shell/panel-store';
+import { isFocusInPanel } from '@overture-os/client';
 
 /**
  * The feed store of an agent's chat (design-web.md, KD-1, KD-2), handed to its parts through `FeedProvider`. It reads on mount and follows the live stream: the agent's records, the state,

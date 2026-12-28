@@ -22,7 +22,7 @@ import { FileName as FileNameSlot } from '@/components/assistant-ui/elements/fil
 
 import { useFileDownload } from '@/features/chat/open-file';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { WORKSPACE_ID } from '@/lib/shell/panel-store';
+import { WORKSPACE_ID } from '@overture-os/client';
 
 /**
  * compact-card.md, States: the work is going on, the item is gone, the item is being read (a skeleton in place of the

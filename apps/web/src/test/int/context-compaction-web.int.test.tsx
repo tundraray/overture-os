@@ -12,12 +12,8 @@ import userEvent from '@testing-library/user-event';
 import type { ConversationView } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import {
-  conversationView,
-  historyEntry,
-  threadList,
-  threadSummary,
-} from '@/test/fixtures';
+import { historyEntry } from '@overture-os/contracts/testing';
+import { conversationView, threadList, threadSummary } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

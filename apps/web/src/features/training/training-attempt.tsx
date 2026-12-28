@@ -5,6 +5,7 @@ import {
   StateBadge,
   type StateBadgeState,
   DisclosureButton,
+  TrainingStatusLabel,
 } from '@overture-os/ui';
 import { useId } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -13,7 +14,6 @@ import {
   type AttemptOutcome,
   type TrainingView,
 } from '@overture-os/contracts';
-import { TrainingStatusLabel } from '@/components/agent-status';
 
 import { formatDuration } from '@/i18n/formats';
 import { PairScores, type AnswerOutcome } from './answer-scores';

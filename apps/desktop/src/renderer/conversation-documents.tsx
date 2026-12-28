@@ -38,11 +38,13 @@ import {
   useDocumentPlatform,
   type DocumentAnnounce,
 } from '@overture-os/ui';
+import { logger } from './logger';
+import { onStreamReady } from './retry-on-ready';
 import { useToastScope } from './toast-scope';
 import { CodeHeader } from './copy-text';
 import {
   desktopVisualizationLanguage,
-  followAnswerLink,
+  useAnswerLinkOpener,
   type OpenThreadById,
 } from './visualization';
 
@@ -50,7 +52,11 @@ const readErrors = {
   isNotFound: (error: unknown) =>
     threadRefusal(error)?.code === 'DOCUMENT_NOT_FOUND',
   report: (label: string, error: unknown) =>
-    console.warn(label, threadRefusal(error)?.code),
+    logger.warn('desktop read failed', {
+      label,
+      code: threadRefusal(error)?.code,
+      error,
+    }),
 };
 function useDocumentReload(threadId: string | null, reload: () => void) {
   useEffect(() => {
@@ -162,7 +168,7 @@ export function DocumentProvider({ children }: { children: ReactNode }) {
   const toasterId = useToastScope();
   const [message, setMessage] = useState<{ text: string } | null>(null);
   const [leaveGuard] = useState(createLeaveGuard);
-  const [editDrafts] = useState(() => createEditDrafts({ leaveGuard }));
+  const [editDrafts] = useState(() => createEditDrafts({ leaveGuard, logger }));
   const announcer = useMemo(() => {
     const announce: DocumentAnnounce = (key, values) => {
       const translated: TranslationValues = Object.fromEntries(
@@ -185,7 +191,9 @@ export function DocumentProvider({ children }: { children: ReactNode }) {
         stay: t('shell.leaveGuard.stay'),
         leave: t('shell.leaveGuard.leaveDocument'),
       })
-      .catch((error: unknown) => console.warn('Unsaved changes prompt', error));
+      .catch((error: unknown) =>
+        logger.warn('desktop unsaved changes prompt not set', { error }),
+      );
   }, [t]);
   useEffect(() => {
     const prevent = (e: BeforeUnloadEvent) => {
@@ -208,9 +216,10 @@ export function DocumentProvider({ children }: { children: ReactNode }) {
           leaveGuard,
           announcer,
           toasterId,
-          logger: console,
+          logger,
           readErrors,
           useReload: useDocumentReload,
+          onReady: onStreamReady,
           useCommentsUI: () => null,
           useCopy: useDocumentCopy,
           leave: () => {},
@@ -253,10 +262,9 @@ export function DocumentTab({
   onClose: () => void;
 }) {
   const platform = useDocumentPlatform();
+  const openLink = useAnswerLinkOpener(openThread);
   return (
-    <AnswerLinkContext
-      value={(href) => followAnswerLink(href, threadId, openThread)}
-    >
+    <AnswerLinkContext value={(href) => openLink(href, threadId)}>
       <DocumentContext
         value={{
           ...platform,

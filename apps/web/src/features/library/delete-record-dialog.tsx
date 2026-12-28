@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import type { RecordKind, RecordSummary } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
+import { SCREEN_EDIT } from '@overture-os/ui';
 import { libraryClientOf } from '@/features/library/library-api';
 import { failedText } from '@/i18n/server-text';
 import { recordAction } from '@/features/library/record-action';

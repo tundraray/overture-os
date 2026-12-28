@@ -1,10 +1,7 @@
 import type { Node } from '@milkdown/kit/prose/model';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import {
-  createBlockEditor,
-  type BlockEditor,
-} from '@/features/chat/block-editor/block-editor';
+import { createBlockEditor, type BlockEditor } from '@overture-os/ui';
 
 /** A live editor of the text, off the page. */
 export const openEditor = (
@@ -12,6 +9,7 @@ export const openEditor = (
   onPictureLeftOut: () => void = () => {},
 ): Promise<BlockEditor> =>
   createBlockEditor({
+    logger: console,
     markdown,
     texts: {
       label: 'Text',

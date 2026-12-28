@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPlace, placeAt } from './comment-place';
+import { findPlace, placeAt } from '@overture-os/ui';
 
 const TEXT = 'The queue grew.\nThe team slept.\nThe queue grew.\nThe end.';
 

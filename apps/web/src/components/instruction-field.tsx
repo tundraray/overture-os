@@ -6,6 +6,11 @@ import {
   Skeleton,
   Textarea,
   isSaveShortcut,
+  useSavedShown,
+  SCREEN_EDIT,
+  Counter,
+  textOverflow,
+  InstructionOverflowError,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -25,16 +30,8 @@ import {
 } from '@/components/admin-form';
 
 import { useResource } from '@/hooks/use-resource';
-import { useSavedShown } from '@/hooks/use-saved-shown';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { logger } from '@/lib/logger';
-
-import {
-  Counter,
-  textOverflow,
-  InstructionOverflowError,
-} from '@overture-os/ui';
 
 type OrganisationVariantProps = {
   variant: 'organisation';

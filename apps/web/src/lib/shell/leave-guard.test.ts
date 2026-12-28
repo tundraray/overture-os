@@ -4,7 +4,7 @@ import {
   SCREEN_EDIT,
   type LeaveGuard,
   type LeaveSubject,
-} from '@/lib/shell/leave-guard';
+} from '@overture-os/ui';
 
 type Outcome = {
   leave: boolean;

@@ -8,12 +8,8 @@ import { WaitingFrameContext, type WaitingCardProps } from '@overture-os/ui';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { feedViewOf } from '@/features/chat/feed/to-feed';
 import { feedMessages } from '@/test/feed-messages';
-import {
-  confirmation,
-  conversationView,
-  fixtureTime,
-  historyEntry,
-} from '@/test/fixtures';
+import { fixtureTime, historyEntry } from '@overture-os/contracts/testing';
+import { confirmation, conversationView } from '@/test/fixtures';
 import { ShellServicesProvider } from '@/test/shell-services';
 
 // The block reads only the message time and the message's parts from the assistant-ui store.

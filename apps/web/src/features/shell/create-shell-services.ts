@@ -1,4 +1,12 @@
-import { createThreadFeed } from '@overture-os/client';
+import {
+  createThreadFeed,
+  sourceOfKey,
+  type SearchStore,
+  besideTabOf,
+  createPanelStore,
+  isFocusInPanel,
+  type PanelStore,
+} from '@overture-os/client';
 import { createElement } from 'react';
 import { AuiConfig, Tools } from '@assistant-ui/react';
 import { McpAppSlot } from '@/features/chat/mcp-app/mcp-app-frame';
@@ -29,9 +37,7 @@ import {
   type FeedStore,
 } from '@/features/chat/feed/feed-store';
 import { launchNodesOf, statusOf } from '@/features/chat/feed/to-feed';
-import { sourceOfKey } from '@/lib/shell/feed-source';
-import { createLeaveGuard } from '@/lib/shell/leave-guard';
-import { createEditDrafts } from '@/lib/shell/edit-drafts';
+import { createLeaveGuard, createEditDrafts } from '@overture-os/ui';
 import { libraryApi } from '@/features/library/library-api';
 import { createSpendStore } from './spend';
 import {
@@ -57,15 +63,8 @@ import {
 } from '@/lib/shell/notifications-store';
 import { pushApi } from '@/features/shell/notifications/push-api';
 import { createSearchStore } from '@/features/search/search-store';
-import type { SearchStore } from '@overture-os/client';
 import { SHELL_SLOTS } from './shell-slots';
 import { createFeedTargetStore } from '@/features/chat/feed/feed-target-store';
-import {
-  besideTabOf,
-  createPanelStore,
-  isFocusInPanel,
-  type PanelStore,
-} from '@/lib/shell/panel-store';
 import { createComposerSeed } from '@/lib/shell/composer-seed';
 import {
   createShellStatusStore,
@@ -308,7 +307,10 @@ export function createShellServices({
     logger,
     isAnswering: (target) => feeds.isAnswering(target),
   });
-  const panel = createPanelStore({ logger });
+  const panel = createPanelStore({
+    logger,
+    storage: () => window.localStorage,
+  });
   const feeds = createThreadFeeds({
     api: apiClient,
     status,

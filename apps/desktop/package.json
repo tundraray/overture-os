@@ -12,7 +12,8 @@
     "start": "electron .",
     "package": "node build.ts --package",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --type-aware --deny-warnings"
+    "lint": "oxlint --type-aware --deny-warnings",
+    "test": "vitest run"
   },
   "build": {
     "appId": "os.overture.desktop",
@@ -36,6 +37,10 @@
     "@overture-os/contracts": "workspace:*",
     "@overture-os/ui": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -43,6 +48,7 @@
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "eventsource-parser": "^3.1.1",
+    "jsdom": "^29.1.1",
     "lucide-react": "^1.77.0",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2007",
@@ -52,6 +58,7 @@
     "typescript": "^6.0.3",
     "use-intl": "4.15.1",
     "vite": "8.3.8",
+    "vitest": "^4.1.12",
     "zod": "^4.6.7"
   }
 }

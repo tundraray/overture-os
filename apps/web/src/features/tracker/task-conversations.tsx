@@ -7,7 +7,7 @@ import type {
   ChipRecord,
   TrackerTaskConversation,
 } from '@overture-os/contracts';
-import { ConversationStateLabel } from '@/components/agent-status';
+import { ConversationStateLabel } from '@overture-os/ui';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { ShellLink } from '@/components/shell-link';
 import { formatListTime } from '@/i18n/formats';

@@ -9,15 +9,17 @@ import { describe, expect, it } from 'vitest';
 
 import { feedMessages } from '@/test/feed-messages';
 import {
-  agentContent,
   agentPageView,
+  fixtureTime,
+  historyEntry,
+} from '@overture-os/contracts/testing';
+import {
+  agentContent,
   agentNode,
   backgroundScript,
   confirmation,
   conversationView,
   fixtureId,
-  fixtureTime,
-  historyEntry,
   pendingMessage,
   recordConfirmation,
   threadSummary,

@@ -10,7 +10,7 @@ import {
 } from '@/features/chat/feed/to-feed';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { useResource } from '@/hooks/use-resource';
-import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
+import { sourceKeyOf, type FeedSource } from '@overture-os/client';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { McpAppTabBody } from './mcp-app-frame';
 

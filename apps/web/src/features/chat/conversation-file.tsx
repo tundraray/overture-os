@@ -1,6 +1,6 @@
 'use client';
 
-import { fileContentUrl } from '@overture-os/client';
+import { fileContentUrl, WORKSPACE_ID } from '@overture-os/client';
 import {
   FileDownload,
   ConversationFileRow,
@@ -19,7 +19,6 @@ import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { FileSummarySchema, type FileSummary } from '@overture-os/contracts';
 import { useOpenFile } from '@/features/chat/open-file';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 
 /**
  * What a press on a file's tile or row does (file-preview FP-01, FP-03; MC-1): an image or a text opens its panel tab,

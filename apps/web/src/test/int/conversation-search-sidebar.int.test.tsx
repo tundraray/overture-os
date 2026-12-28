@@ -16,8 +16,8 @@ import userEvent from '@testing-library/user-event';
 import type { ConversationSearchResponse } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { conversationMatch } from '@overture-os/contracts/testing';
 import {
-  conversationMatch,
   deferred,
   searchResponse,
   threadList,

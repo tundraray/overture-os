@@ -131,11 +131,7 @@ export function DocumentHistory({
     String(document.id),
     'agents',
   );
-  // A list that failed to read is read again only by "Try again".
-  useReloadOnChange(
-    versions.status === 'error' ? null : liveThreadId,
-    versions.reload,
-  );
+  useReloadOnChange(liveThreadId, versions);
 
   const list = versions.data;
   const failed =
@@ -345,6 +341,8 @@ function VersionView({
     `${document.id}|${version}`,
     'agents',
   );
+  // A version never changes, so only a failed read of it is repeated.
+  useReloadOnChange(null, read);
   const [shownRead, previousRead] = read.data ?? [];
   const shownText = shownRead?.text;
   const previousText = previousRead?.text;

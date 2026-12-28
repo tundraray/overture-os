@@ -38,14 +38,16 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
-  agentNode,
   agentPageView,
+  fixtureTime,
+  historyEntry,
+} from '@overture-os/contracts/testing';
+import {
+  agentNode,
   confirmation,
   conversationView,
   deferred,
   fixtureId,
-  fixtureTime,
-  historyEntry,
   pendingMessage,
   threadList,
   threadSummary,

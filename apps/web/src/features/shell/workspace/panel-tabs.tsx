@@ -5,6 +5,7 @@ import {
   agentDescription,
   WorkspaceTabs,
   selectedPillElement,
+  isHeld,
 } from '@overture-os/ui';
 import { createContext, useContext, type FC } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -35,17 +36,12 @@ import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import type { Resource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
-import { isHeld } from '@/lib/shell/leave-guard';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { BesideName, BesideTabBody } from './beside-tab';
 import { OutlineTab } from './outline-tab';
 import { OverviewTab } from './overview-tab';
 import { PANEL_TAB_ICON } from './panel-tab-icons';
-import {
-  tabKey,
-  type PanelTab,
-  type PanelTabKind,
-} from '@/lib/shell/panel-store';
+import { tabKey, type PanelTab, type PanelTabKind } from '@overture-os/client';
 import type { ChatTasks } from '@/lib/shell/chat-tasks';
 import { FocusSchema } from './schema-panel';
 

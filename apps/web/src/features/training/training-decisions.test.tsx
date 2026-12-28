@@ -18,6 +18,7 @@ function show(
 ) {
   return render(
     <ConversationWaitingStack
+      logger={console}
       rootAgentId="root"
       area={createRef()}
       decisions={[card]}

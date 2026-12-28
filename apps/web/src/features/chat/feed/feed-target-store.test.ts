@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FeedSource } from '@/lib/shell/feed-source';
+import type { FeedSource } from '@overture-os/client';
 import {
   createFeedTargetStore,
   type FeedTarget,

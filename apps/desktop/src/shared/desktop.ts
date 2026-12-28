@@ -31,7 +31,7 @@ export type DesktopSession =
   | { status: 'signed-out' }
   | { status: 'reconnecting' };
 
-export type DesktopActions = ChatApi & {
+export type DesktopActions = Omit<ChatApi, 'getAgentTasks' | 'getRun'> & {
   setUnsavedChangesPrompt: (
     prompt: z.infer<typeof UnsavedChangesPromptSchema>,
   ) => Promise<void>;

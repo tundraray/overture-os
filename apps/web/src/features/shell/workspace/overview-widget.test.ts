@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grantedToolItems, widgetHidden } from './overview-widget';
+import { grantedToolItems, widgetHidden } from '@overture-os/ui';
 
 const TOOL = { server: 'tracker', tool: 'create_ticket', title: null };
 const UNREAD = null;

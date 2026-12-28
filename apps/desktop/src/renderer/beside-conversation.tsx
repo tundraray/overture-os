@@ -11,6 +11,7 @@ import { threadRefusal } from '@overture-os/client';
 import type { ThreadSummary } from '@overture-os/contracts';
 import type { BesideDraft } from './chat';
 import { ThreadDocumentsScope } from './conversation-documents';
+import { useRetryOnReady } from './retry-on-ready';
 
 export function BesideConversation({
   id,
@@ -46,6 +47,7 @@ export function BesideConversation({
     id,
     'beside conversation',
   );
+  useRetryOnReady(read);
   const thread = changed ?? known ?? read.data;
   useEffect(() => {
     if (thread && thread !== known) remember(thread);

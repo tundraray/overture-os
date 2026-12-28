@@ -38,7 +38,8 @@ import {
   type ScheduleCardData,
 } from '@/features/chat/feed/to-feed';
 import { createShellServices } from '@/features/shell/create-shell-services';
-import { conversationView, historyEntry } from '@/test/fixtures';
+import { historyEntry } from '@overture-os/contracts/testing';
+import { conversationView } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
 import { ScheduleCard, ScheduleTab } from './schedule-card';
 import { ScheduleDialog, type ScheduleDialogMode } from './schedule-dialog';

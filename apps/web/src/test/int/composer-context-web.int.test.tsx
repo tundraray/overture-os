@@ -31,11 +31,10 @@ import type {
 } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { fixtureTime, historyEntry } from '@overture-os/contracts/testing';
 import {
   conversationView,
   fixtureId,
-  fixtureTime,
-  historyEntry,
   threadList,
   threadSummary,
 } from '@/test/fixtures';

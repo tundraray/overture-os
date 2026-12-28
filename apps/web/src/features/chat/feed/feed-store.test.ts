@@ -15,7 +15,7 @@ import { ApiRequestError } from '@/lib/api/api-request';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
 import { conversationView, fixtureId } from '@/test/fixtures';
 import { createFeedStore } from './feed-store';
-import { type FeedSource } from '@/lib/shell/feed-source';
+import type { FeedSource } from '@overture-os/client';
 
 /** One send of a row: from the composer or quiet, accepted or not. */
 type Step = {

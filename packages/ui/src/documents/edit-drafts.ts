@@ -64,10 +64,10 @@ const without = (
 
 export function createEditDrafts({
   leaveGuard,
-  logger = console,
+  logger,
 }: {
   leaveGuard: LeaveGuard;
-  logger?: DocumentLogger;
+  logger: DocumentLogger;
 }): EditDrafts {
   const store = createStore<EditDraftsState>()(() => ({
     drafts: {},

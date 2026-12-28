@@ -557,6 +557,20 @@
       }
     }
   },
+  "desktop": {
+    "opening": "Opening workspace…",
+    "openFailed": "Couldn't open your workspace.",
+    "retry": "Try again",
+    "signIn": {
+      "title": "Sign in to your workspace",
+      "hint": "Continue with your company account in your default browser.",
+      "submit": "Sign in with browser",
+      "waitingTitle": "Check your browser",
+      "waitingHint": "Confirm your account in the browser to open your chats here.",
+      "cancel": "Cancel",
+      "failed": "Sign-in failed. Try again."
+    }
+  },
   "tour": {
     "counter": "{n} of {total}",
     "skip": "Skip",

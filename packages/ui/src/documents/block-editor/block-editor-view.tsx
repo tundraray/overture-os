@@ -1,9 +1,10 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useContext, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+import { AnswerLinkContext } from '../../answer-link';
 import { BlockField } from './block-field';
 import type { BlockEditor, Drawn } from './block-editor';
 import { TextMenusView } from './text-menus-view';
@@ -30,6 +31,11 @@ export function BlockEditorView({ editor }: { editor: BlockEditor }) {
     host.current?.append(editor.element);
     return () => editor.element.remove();
   }, [editor]);
+  const openLink = useContext(AnswerLinkContext);
+  useLayoutEffect(() => {
+    editor.menus.setLinkOpener(openLink);
+    return () => editor.menus.setLinkOpener(null);
+  }, [editor, openLink]);
   const text = (
     <>
       <div ref={host} />

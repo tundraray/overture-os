@@ -8,6 +8,18 @@ import {
   FilesWidget,
   DelayedWidget,
   ConversationMeterLine,
+  PANEL_BESIDE_QUERY,
+  grantedToolItems,
+  itemsOfResource,
+  itemsOfView,
+  OverviewList,
+  OverviewWidget,
+  PREVIEW_ITEMS,
+  ROW_BUTTON,
+  RowLine,
+  rowName,
+  widgetHidden,
+  type WidgetItems,
 } from '@overture-os/ui';
 
 import type { ReactNode } from 'react';
@@ -41,25 +53,11 @@ import {
 import { TRACKER_ICON, useTrackerTask } from '@/features/tracker/task-card';
 import { TrackerStatusIcon } from '@/features/tracker/tracker-status';
 import { useThreadForks } from '@/features/shell/chat-header';
-import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
 import { usePlanTodos } from '@/lib/shell/chat-tasks';
-import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
+import type { PanelTab, PanelTabKind } from '@overture-os/client';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { threadPath } from '@/lib/shell-route';
 import { GrantedToolsWidget } from './granted-tools-widget';
-import {
-  grantedToolItems,
-  itemsOfResource,
-  itemsOfView,
-  OverviewList,
-  OverviewWidget,
-  PREVIEW_ITEMS,
-  ROW_BUTTON,
-  RowLine,
-  rowName,
-  widgetHidden,
-  type WidgetItems,
-} from './overview-widget';
 import { PANEL_TAB_ICON } from './panel-tab-icons';
 import type { PanelData } from './panel-tabs';
 

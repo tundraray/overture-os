@@ -96,7 +96,7 @@ export function registerBridge(
           logger.error('desktop operation failed', {
             operation,
             durationMs: Date.now() - start,
-            errorType: error instanceof Error ? error.name : typeof error,
+            error,
           });
           return { ok: false, message: 'Unable to complete the operation.' };
         }
@@ -163,8 +163,6 @@ export function registerBridge(
     z.tuple([agentId, z.number().int().nonnegative()]),
     actions.getInherited,
   );
-  handle('getAgentTasks', agent, actions.getAgentTasks);
-  handle('getRun', agent, actions.getRun);
   handle(
     'sendAgentMessage',
     z.tuple([

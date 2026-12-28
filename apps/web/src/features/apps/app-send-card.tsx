@@ -2,8 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { AgentStatus } from '@/components/agent-status';
-import { ApprovalButton, ErrorLine, useDecisionSend } from '@overture-os/ui';
+import {
+  AgentStatus,
+  ApprovalButton,
+  ErrorLine,
+  useDecisionSend,
+} from '@overture-os/ui';
 import { RecordSource } from '@/features/library/record-label';
 import { formatListTime } from '@/i18n/formats';
 import { useShellServices } from '@/lib/shell/shell-services';

@@ -4,7 +4,7 @@ import { useContext, type ComponentProps } from 'react';
 import Link from 'next/link';
 import { parseShellRoute } from '@/lib/shell-route';
 import { useBesideTab } from '@/lib/shell/beside-tab';
-import { isHeld } from '@/lib/shell/leave-guard';
+import { isHeld } from '@overture-os/ui';
 import { ShellActionsContext } from '@/lib/shell/shell-actions';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
 

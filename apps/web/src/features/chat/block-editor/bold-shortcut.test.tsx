@@ -1,12 +1,14 @@
-import { DocumentMarkupContext } from '@overture-os/ui';
+import {
+  DocumentMarkupContext,
+  useSidebar,
+  BlockEditorView,
+} from '@overture-os/ui';
 import { DocumentMarkdown } from '@/features/chat/content/document-markdown';
 import { CodeBlockHeader } from '@/features/chat/content/markdown-text';
-import { useSidebar } from '@overture-os/ui';
 import { fireEvent, render, screen } from '@/test/render';
 import { expect, it } from 'vitest';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { openEditor } from '@/test/document-edits';
-import { BlockEditorView } from './block-editor-view';
 
 function SidebarState() {
   return <output>{useSidebar().state}</output>;

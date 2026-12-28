@@ -30,8 +30,8 @@ const REJECT: DecisionRequest = { approve: false };
 export function InstructionsCard({
   confirmation,
   onDecide,
-  logger = console,
-}: WaitingCardProps & { logger?: Pick<Console, 'info' | 'error'> }) {
+  logger,
+}: WaitingCardProps & { logger: Pick<Console, 'info' | 'error'> }) {
   const t = useTranslations('agents.instructions');
   const tAgents = useTranslations('agents');
   const titleId = useId();

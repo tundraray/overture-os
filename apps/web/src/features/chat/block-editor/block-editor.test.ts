@@ -7,8 +7,7 @@ import {
   removeNode,
   typeAfter,
 } from '@/test/document-edits';
-import { chooseBlock, moveBlock } from './block-edits';
-import type { BlockEditor } from './block-editor';
+import { chooseBlock, moveBlock, type BlockEditor } from '@overture-os/ui';
 
 const TABLE = `| Hour | Errors |
 |:--|--:|

@@ -1,6 +1,13 @@
 'use client';
 
-import { Button, TextPopover } from '@overture-os/ui';
+import {
+  Button,
+  TextPopover,
+  type BlockEditor,
+  COMMENT_MARK_ATTRIBUTE,
+  CommentActionContext,
+  textPlace,
+} from '@overture-os/ui';
 import {
   useEffect,
   useState,
@@ -10,12 +17,6 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 
-import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
-import {
-  COMMENT_MARK_ATTRIBUTE,
-  CommentActionContext,
-} from '@/features/chat/block-editor/comment-action';
-import { textPlace } from '@/features/chat/block-editor/text-place';
 import type { Comments } from './use-comments';
 
 /** The comments of the text and where they are read. */

@@ -33,10 +33,12 @@ import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   conversationMatch,
+  historyEntry,
+} from '@overture-os/contracts/testing';
+import {
   conversationView,
   conversationWithTurns,
   fixtureId,
-  historyEntry,
   searchResponse,
   threadSummary,
 } from '@/test/fixtures';

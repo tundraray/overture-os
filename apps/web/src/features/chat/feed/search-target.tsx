@@ -14,7 +14,7 @@ import { useStore } from 'zustand';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
-import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
+import { sourceKeyOf, type FeedSource } from '@overture-os/client';
 import {
   feedSeqOf,
   messageSeqsOf,

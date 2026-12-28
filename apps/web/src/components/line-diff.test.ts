@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffTextLines, keptText, type DiffRow } from '@/components/line-diff';
+import { diffTextLines, keptText, type DiffRow } from '@overture-os/ui';
 
 const lines = (from: number, to: number): string[] =>
   Array.from({ length: to - from + 1 }, (_, index) => `line ${from + index}`);

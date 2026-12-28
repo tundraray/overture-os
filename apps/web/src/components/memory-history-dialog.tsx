@@ -9,6 +9,10 @@ import {
   DialogHeader,
   DialogTitle,
   cn,
+  CurrentVersionBadge,
+  VersionLine,
+  VersionList,
+  VersionListSkeleton,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -29,12 +33,6 @@ import {
 } from '@overture-os/contracts';
 import { FormWarning } from '@/components/admin-form';
 import { LoadError } from '@/components/data-table';
-import {
-  CurrentVersionBadge,
-  VersionLine,
-  VersionList,
-  VersionListSkeleton,
-} from '@/components/version-history';
 import { useResource } from '@/hooks/use-resource';
 import { failedText } from '@/i18n/server-text';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';

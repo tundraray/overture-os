@@ -1,8 +1,4 @@
-import {
-  panelStorageKey,
-  tabKey,
-  type PanelTab,
-} from '@/lib/shell/panel-store';
+import { panelStorageKey, tabKey, type PanelTab } from '@overture-os/client';
 
 /** Given: the conversation's panel was left open on a sub-agent's tab, as a reload finds it. */
 export function saveAgentTab(

@@ -18,10 +18,9 @@ import {
 } from '@/features/chat/feed/feed-context';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { useThreadDocuments } from '@/features/chat/cards/notepad-document';
-import { isSearchActive } from '@overture-os/client';
+import { isSearchActive, type PanelTab } from '@overture-os/client';
 
 import { menuViews } from '@/features/shell/workspace/panel-tabs';
-import type { PanelTab } from '@/lib/shell/panel-store';
 import { selectRun } from '@/features/shell/workspace/schema-panel';
 import type { ChatTasks } from '@/lib/shell/chat-tasks';
 

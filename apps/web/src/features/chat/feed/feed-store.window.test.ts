@@ -17,7 +17,8 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
-import { conversationView, historyEntry, threadSummary } from '@/test/fixtures';
+import { historyEntry } from '@overture-os/contracts/testing';
+import { conversationView, threadSummary } from '@/test/fixtures';
 import { createFeedStore, type FeedStore } from './feed-store';
 
 const THREAD = 't1';

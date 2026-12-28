@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, cn } from '@overture-os/ui';
+import { Button, cn, useSavedShown } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -12,7 +12,6 @@ import {
 import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CAPTION } from '@/components/admin-form';
-import { useSavedShown } from '@/hooks/use-saved-shown';
 import type { RecordFormStatus } from './use-record-form';
 
 /** A control that stays in the Tab order while unavailable (`aria-disabled`, record-editor.md, States). */

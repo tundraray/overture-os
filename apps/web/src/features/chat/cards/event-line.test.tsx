@@ -12,7 +12,8 @@ import { Thread } from '@/features/chat/thread/thread.aui';
 import type { ThreadComponents } from '@/features/chat/thread/thread-context';
 import { TooltipProvider } from '@overture-os/ui';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
-import { agentPageView, fixtureId, fixtureTime } from '@/test/fixtures';
+import { agentPageView, fixtureTime } from '@overture-os/contracts/testing';
+import { fixtureId } from '@/test/fixtures';
 import { render, screen } from '@/test/render';
 import { ShellServicesProvider } from '@/test/shell-services';
 

@@ -13,10 +13,13 @@ import type { WaitingCardProps } from '@overture-os/ui';
 import type { OpenCard } from '@/features/chat/cards/compact-card';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { outcomeOf } from '@/features/chat/thread/tool-call-outcome';
-import type { PanelTab } from '@/lib/shell/panel-store';
+import {
+  type PanelTab,
+  sourceOfKey,
+  type FeedSource,
+} from '@overture-os/client';
 import { useFeedSelector, useOpenTab } from './feed-context';
 import { viewSourceKeyOf } from './feed-store';
-import { sourceOfKey, type FeedSource } from '@/lib/shell/feed-source';
 import {
   FEED_PART,
   feedThreadIdOf,

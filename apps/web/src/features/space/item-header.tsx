@@ -5,6 +5,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  leaveThenGo,
 } from '@overture-os/ui';
 import type { ReactNode, RefObject } from 'react';
 import { useRouter } from 'next/navigation';
@@ -18,7 +19,6 @@ import { useTranslations } from 'next-intl';
 
 import { MenuTrigger } from '@/features/library/record-card';
 import { threadPath } from '@/lib/shell-route';
-import { leaveThenGo } from '@/lib/shell/leave-guard';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useOwnerActions, type OwnItem } from './item-actions';
 

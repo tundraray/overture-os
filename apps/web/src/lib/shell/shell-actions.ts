@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { PanelTab } from './panel-store';
+import type { PanelTab } from '@overture-os/client';
 
 export type ShellActions = {
   /** Asks MC-11 first while unsaved changes are held (KD-4); the shortcut calls it too. */

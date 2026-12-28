@@ -31,6 +31,7 @@ import {
 import { $prose } from '@milkdown/kit/utils';
 import { shallow } from 'zustand/shallow';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import { followLink, type LinkOpener } from '../../answer-link';
 import { linkPolicy } from '../../markdown-policy';
 import { emptyParagraphAt, insertBlock, type InsertKind } from './insert-block';
 
@@ -82,6 +83,8 @@ export type TextMenus = {
   /** Gives the text of the open card the address. */
   setLink: (href: string) => void;
   removeLink: () => void;
+  /** Who opens the links of the text while it is on the page; null leaves them to the browser. */
+  setLinkOpener: (open: LinkOpener | null) => void;
 };
 
 const TOGGLES = {
@@ -156,11 +159,17 @@ function selectedText({ doc, selection }: EditorState): SelectedText | null {
   return doc.textBetween(from, to).trim() === '' ? null : { from, to };
 }
 
-function openAddress(href: string): void {
+function openAddress(
+  href: string,
+  place: Element,
+  open: LinkOpener | null,
+): void {
   const policy = linkPolicy(href);
-  if (policy.kind === 'new-tab')
+  if (policy.kind === 'unsafe') return;
+  if (open !== null) followLink(policy, place, open);
+  else if (policy.kind === 'new-tab')
     window.open(policy.href, '_blank', 'noopener,noreferrer');
-  else if (policy.kind !== 'unsafe') window.location.assign(policy.href);
+  else window.location.assign(policy.href);
 }
 
 /** The link around or right at a place of the document. */
@@ -187,6 +196,8 @@ export function createTextMenus(hint: string) {
     selected: null,
     formats: null,
   }));
+
+  let linkOpener: LinkOpener | null = null;
 
   const show = (view: EditorView, menu: TextMenusState['menu']): void =>
     view.dispatch(view.state.tr.setMeta(openMenu, menu));
@@ -260,7 +271,7 @@ export function createTextMenus(hint: string) {
               if (link === null) return;
               if (event.ctrlKey || event.metaKey || !view.editable) {
                 event.preventDefault();
-                openAddress(link.href ?? '');
+                openAddress(link.href ?? '', place, linkOpener);
               } else if (document.getSelection()?.isCollapsed !== false)
                 show(view, { ...link, takesFocus: false });
             },
@@ -342,6 +353,9 @@ export function createTextMenus(hint: string) {
         const { from, to } = openCard();
         view.dispatch(view.state.tr.removeMark(from, to, link));
         view.focus();
+      },
+      setLinkOpener: (open) => {
+        linkOpener = open;
       },
     };
   };

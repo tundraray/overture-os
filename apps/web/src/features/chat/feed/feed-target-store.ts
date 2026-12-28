@@ -1,7 +1,7 @@
 import type { ConversationMatch } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
+import { sourceKeyOf, type FeedSource } from '@overture-os/client';
 
 /** Where a feed target was opened from, written to the open log (history-organisation KD-3). */
 export type FeedTargetOpener =

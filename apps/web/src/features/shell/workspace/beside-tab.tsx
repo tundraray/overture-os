@@ -1,6 +1,6 @@
 'use client';
 
-import { BesideHeading } from '@overture-os/ui';
+import { BesideHeading, leaveThenGo } from '@overture-os/ui';
 import { useEffect, useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import { useRouter } from 'next/navigation';
@@ -27,7 +27,6 @@ import { focusShellTarget, isFinePointer } from '@/lib/focus';
 import { threadPath } from '@/lib/shell-route';
 import { BesideTabContext, useBesideOpener } from '@/lib/shell/beside-tab';
 import { ChatTasksContext } from '@/lib/shell/chat-tasks';
-import { leaveThenGo } from '@/lib/shell/leave-guard';
 import { useShellServices, useShellStatus } from '@/lib/shell/shell-services';
 import { THREAD_COMPONENTS } from '../main-view';
 import { BranchFromAnswerButton } from './branch-from-here';

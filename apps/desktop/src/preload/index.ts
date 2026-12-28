@@ -55,8 +55,6 @@ const desktop: Desktop = {
   getAgentPage: (agentId, query) => invoke('getAgentPage', agentId, query),
   getInherited: (agentId, afterSeq) =>
     invoke('getInherited', agentId, afterSeq),
-  getAgentTasks: (agentId) => invoke('getAgentTasks', agentId),
-  getRun: (agentId) => invoke('getRun', agentId),
   sendAgentMessage: (agentId, text, sendKey) =>
     invoke('sendAgentMessage', agentId, text, sendKey),
   interruptAgent: (agentId) => invoke('interruptAgent', agentId),

@@ -21,11 +21,13 @@ import {
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  agentNode,
   agentPageView,
   conversationMatch,
-  conversationView,
   historyEntry,
+} from '@overture-os/contracts/testing';
+import {
+  agentNode,
+  conversationView,
   searchResponse,
   threadList,
   threadSummary,

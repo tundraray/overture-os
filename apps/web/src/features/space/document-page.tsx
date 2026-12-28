@@ -1,6 +1,16 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
+import {
+  Button,
+  BlockFieldRoom,
+  isBeingWritten,
+  isEditable,
+  takesComments,
+  useCopyText,
+  useDocumentView,
+  Writing,
+  type DocumentView,
+} from '@overture-os/ui';
 import { useEffect } from 'react';
 import { MessageSquareText } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -9,18 +19,6 @@ import { WebDocumentPlatform } from '@/features/chat/cards/web-document-platform
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { ThreadNotice } from '@/components/thread-notice';
-import { BlockFieldRoom } from '@/features/chat/block-editor/block-field-room';
-import {
-  isBeingWritten,
-  isEditable,
-  takesComments,
-} from '@/features/chat/cards/document-access';
-import {
-  useCopyText,
-  useDocumentView,
-  Writing,
-  type DocumentView,
-} from '@/features/chat/cards/document-view';
 import { useSpaceFilter } from '@/hooks/use-space-filter';
 import { isNotFound } from '@/lib/admin-errors';
 import { focusShellTarget } from '@/lib/focus';

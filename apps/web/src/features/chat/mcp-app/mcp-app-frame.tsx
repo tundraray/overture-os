@@ -48,7 +48,7 @@ import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
-import { sourceOfKey } from '@/lib/shell/feed-source';
+import { sourceOfKey } from '@overture-os/client';
 import { useShellServices } from '@/lib/shell/shell-services';
 import {
   fetchThroughApi,

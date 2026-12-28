@@ -11,13 +11,13 @@ import {
   prefersReducedMotion,
   StatusGlyph,
   useSecondsSince,
+  agentStatusGlyph,
 } from '@overture-os/ui';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { LoaderCircleIcon, SquareIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { AgentNode } from '@overture-os/contracts';
-import { agentStatusGlyph } from '@/components/agent-status';
 
 import { formatRunMinutes } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';

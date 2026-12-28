@@ -1,6 +1,6 @@
 'use client';
 
-import { cn, builtinName, isSaveShortcut } from '@overture-os/ui';
+import { cn, builtinName, isSaveShortcut, SCREEN_EDIT } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -18,7 +18,6 @@ import { FormError, FormNote } from '@/components/admin-form';
 import { useAdminTitles } from '@/components/admin-header';
 import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ThreadNotice } from '@/components/thread-notice';
 import { focusShellTarget } from '@/lib/focus';
 import { libraryClientOf } from '@/features/library/library-api';

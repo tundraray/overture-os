@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { WORKSPACE_ID } from '@/lib/shell/panel-store';
+import { WORKSPACE_ID } from '@overture-os/client';
 /**
  * "Progress and outcome" (self-learning UXRD TR-01, create-and-test UXRD CT-06) of the header and of every test run card:
  * opens the conversation's tab «Test» or «Training» and leaves focus on the button (KD-6); a press on an open panel

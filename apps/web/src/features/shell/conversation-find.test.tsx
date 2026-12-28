@@ -6,7 +6,8 @@ import {
 } from '@overture-os/ui';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import { conversationMatch, searchResponse } from '@/test/fixtures';
+import { conversationMatch } from '@overture-os/contracts/testing';
+import { searchResponse } from '@/test/fixtures';
 import { render, screen, waitFor } from '@/test/render';
 
 it('keeps focus in the field at the earliest match and restores the opener on Escape', async () => {

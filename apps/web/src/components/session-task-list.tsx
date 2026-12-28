@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, cn, Skeleton } from '@overture-os/ui';
+import { Button, cn, Skeleton, DelegationStatusGlyph } from '@overture-os/ui';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowUpRight, ListTodo } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -9,7 +9,6 @@ import type {
   DelegationStatus,
   DelegationView,
 } from '@overture-os/contracts';
-import { DelegationStatusGlyph } from '@/components/agent-status';
 import { PlanCompact } from '@/components/assistant-ui/elements/plan';
 import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import { useShellServices } from '@/lib/shell/shell-services';

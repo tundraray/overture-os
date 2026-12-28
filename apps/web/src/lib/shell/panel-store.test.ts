@@ -6,7 +6,7 @@ import {
   tabKey,
   type PanelStore,
   type PanelTab,
-} from '@/lib/shell/panel-store';
+} from '@overture-os/client';
 
 const A = 'thread-a';
 const B = 'thread-b';
@@ -29,11 +29,14 @@ const AGENT_1: PanelTab = { kind: 'agent', agentId: 'a1', name: 'Research' };
 const AGENT_2: PanelTab = { kind: 'agent', agentId: 'a2', name: 'Log reader' };
 
 const noLog = { warn: () => undefined };
+const storage = () => window.localStorage;
 
 /** A fresh store, as after a reload, with conversation A on screen. */
-function storeOnA(): PanelStore {
-  const store = createPanelStore({ logger: noLog });
-  store.showThread(A, 'item-a');
+const storeOnA = (): PanelStore => storeOnThread(A);
+
+function storeOnThread(threadId: string): PanelStore {
+  const store = createPanelStore({ logger: noLog, storage });
+  store.showThread(threadId, 'item-a');
   return store;
 }
 
@@ -213,7 +216,7 @@ describe('panel store', () => {
     {
       name: 'a conversation started on `/` keeps its tabs under the id it gets',
       act: () => {
-        const store = createPanelStore({ logger: noLog });
+        const store = createPanelStore({ logger: noLog, storage });
         store.showThread(null, 'item-new');
         store.open(null, { kind: 'schema' });
         store.showThread(A, 'item-new');
@@ -346,4 +349,23 @@ describe('panel store', () => {
   ])('$name', ({ act, panel }) => {
     expect(panelOf(act(storeOnA()))).toEqual(panel);
   });
+});
+
+// Catches: tabs written past the given storage, where the next employee of the same window would read them.
+it('keeps the tabs only in the storage it was given', () => {
+  const saved = new Map<string, string>();
+  const store = createPanelStore({
+    logger: noLog,
+    storage: () => ({
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => void saved.set(key, value),
+    }),
+  });
+  store.showThread('private', 'item');
+  store.open('private', DOC_1);
+
+  store.showThread(B, 'other');
+  store.showThread('private', 'item');
+  expect(panelOf(store).tabs).toEqual(['document:thread-a:1']);
+  expect(panelOf(storeOnThread('private')).tabs).toEqual([]);
 });

@@ -4,7 +4,7 @@ import { VisualizationTabBody, visualizationText } from '@overture-os/ui';
 
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
-import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
+import { sourceKeyOf, type FeedSource } from '@overture-os/client';
 import { readEntry } from '@/features/chat/feed/read-entry';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';

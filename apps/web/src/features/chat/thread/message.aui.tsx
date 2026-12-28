@@ -28,7 +28,7 @@ import {
 } from '@/features/chat/feed/search-target';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
-import { sourceOfKey } from '@/lib/shell/feed-source';
+import { sourceOfKey } from '@overture-os/client';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
 import { feedFileOf, feedSeqOf } from '@/features/chat/feed/to-feed';

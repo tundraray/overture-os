@@ -44,8 +44,9 @@ import {
   type ListPlaceActions,
   markItemsOf,
   type Mark,
+  besideTabOf,
+  selectedTabOf,
 } from '@overture-os/client';
-import { besideTabOf, selectedTabOf } from '@/lib/shell/panel-store';
 import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import {

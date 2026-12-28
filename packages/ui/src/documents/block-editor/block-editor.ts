@@ -153,7 +153,7 @@ function setMarkdownStyle(ctx: Ctx): void {
 }
 
 type BlockEditorOptions = {
-  logger?: DocumentLogger;
+  logger: DocumentLogger;
   markdown: string;
   texts: {
     /** Names the text for a screen reader, and `description` tells it the keys. */
@@ -175,7 +175,7 @@ type BlockEditorOptions = {
 /** Creates the editor off the page. */
 export async function createBlockEditor({
   markdown,
-  logger = console,
+  logger,
   texts,
   editable,
   onPictureLeftOut,

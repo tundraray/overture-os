@@ -16,7 +16,7 @@ import { AGENT_ICON } from '@overture-os/ui';
 import { MENTION_KIND_ICON } from '@overture-os/ui';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
-import type { PanelTabKind } from '@/lib/shell/panel-store';
+import type { PanelTabKind } from '@overture-os/client';
 
 /** The icon of each kind of panel tab: its pill shows it, and an Overview widget of the same thing reuses it. */
 export const PANEL_TAB_ICON: Record<PanelTabKind, LucideIcon> = {

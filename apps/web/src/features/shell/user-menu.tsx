@@ -23,6 +23,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   Skeleton,
+  SCREEN_EDIT,
 } from '@overture-os/ui';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
@@ -33,7 +34,6 @@ import { formatMonth, type Formatter } from '@/i18n/formats';
 import { useSpend, type SpendState } from '@/features/shell/spend';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ShellLink } from '@/components/shell-link';
 
 /** The mode next-themes keeps (TM-01); the colour theme is chosen on "My access" (theming UXRD, TP-02). */

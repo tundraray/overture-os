@@ -28,10 +28,10 @@ export function TrainerPlanCard({
   confirmation,
   onDecide,
   capUsd,
-  logger = console,
+  logger,
 }: WaitingCardProps & {
   capUsd: number | null;
-  logger?: Pick<Console, 'info' | 'error'>;
+  logger: Pick<Console, 'info' | 'error'>;
 }) {
   const t = useTranslations('chat.testRun.plan');
   const tAgents = useTranslations('agents');

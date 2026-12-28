@@ -71,16 +71,18 @@ import {
   type RecordedRequest,
 } from '@/test/admin-support';
 import {
+  agentPageView,
+  fixtureTime,
+  historyEntry,
+} from '@overture-os/contracts/testing';
+import {
   agentContent,
   agentNode,
-  agentPageView,
   confirmation,
   conversationView,
   copyResult,
   currentUser,
   fixtureId,
-  fixtureTime,
-  historyEntry,
   recordDetail,
   recordSummary,
   threadList,

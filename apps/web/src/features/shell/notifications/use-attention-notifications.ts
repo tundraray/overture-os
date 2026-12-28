@@ -27,7 +27,7 @@ import {
   parseShellRoute,
   threadPath,
 } from '@/lib/shell-route';
-import { leaveThenGo } from '@/lib/shell/leave-guard';
+import { leaveThenGo } from '@overture-os/ui';
 import { useShellServices } from '@/lib/shell/shell-services';
 
 /** The message `/sw.js` posts to a window when its notification is clicked. */

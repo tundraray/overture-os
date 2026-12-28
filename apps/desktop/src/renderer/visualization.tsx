@@ -1,4 +1,6 @@
 import { useContext } from 'react';
+import { useTranslations } from 'use-intl';
+import { toast } from 'sonner';
 import { type PanelTab, tabKey, threadRefusal } from '@overture-os/client';
 import {
   AnswerLinkContext,
@@ -12,6 +14,8 @@ import {
   type SyntaxHighlighterProps,
 } from '@overture-os/ui';
 import { CodeHeader } from './copy-text';
+import { useRetryOnReady } from './retry-on-ready';
+import { useToastScope } from './toast-scope';
 
 export type VisualizationTab = Extract<PanelTab, { kind: 'visualization' }>;
 export type OpenThreadById = (
@@ -19,17 +23,22 @@ export type OpenThreadById = (
   target?: { seq: number },
 ) => Promise<void>;
 
-export async function followAnswerLink(
-  href: string,
-  threadId: string,
-  openThread: OpenThreadById,
-) {
-  const target = await window.desktop.openAnswerLink(href, threadId);
-  if (target)
-    await openThread(
-      target.threadId,
-      target.seq === undefined ? undefined : { seq: target.seq },
-    );
+/** Opens a link of a conversation's text: a conversation in the app, any other address outside it. */
+export function useAnswerLinkOpener(openThread: OpenThreadById) {
+  const t = useTranslations('chat');
+  const toasterId = useToastScope();
+  return async (href: string, threadId: string) => {
+    try {
+      const target = await window.desktop.openAnswerLink(href, threadId);
+      if (target)
+        await openThread(
+          target.threadId,
+          target.seq === undefined ? undefined : { seq: target.seq },
+        );
+    } catch {
+      toast.error(t('linkOpenFailed'), { toasterId });
+    }
+  };
 }
 
 function DesktopVisualization(props: SyntaxHighlighterProps) {
@@ -56,6 +65,7 @@ export function PanelVisualization({
   onClose: () => void;
   openThread: OpenThreadById;
 }) {
+  const openLink = useAnswerLinkOpener(openThread);
   const source = tab.source;
   const block = useResource(
     async () => {
@@ -79,6 +89,7 @@ export function PanelVisualization({
     tabKey(tab),
     'visualization',
   );
+  useRetryOnReady(block);
   return (
     <TabState
       resource={block}
@@ -87,9 +98,7 @@ export function PanelVisualization({
       onClose={onClose}
     >
       {({ text, threadId }) => (
-        <AnswerLinkContext
-          value={(href) => followAnswerLink(href, threadId, openThread)}
-        >
+        <AnswerLinkContext value={(href) => openLink(href, threadId)}>
           <VisualizationTabBody>
             <MarkdownAnswer
               text={text}

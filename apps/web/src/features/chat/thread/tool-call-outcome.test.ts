@@ -5,12 +5,8 @@ import {
   type ToolCallArtifact,
 } from '@/features/chat/feed/to-feed';
 import { feedMessages } from '@/test/feed-messages';
-import {
-  backgroundScript,
-  conversationView,
-  fixtureTime,
-  historyEntry,
-} from '@/test/fixtures';
+import { fixtureTime, historyEntry } from '@overture-os/contracts/testing';
+import { backgroundScript, conversationView } from '@/test/fixtures';
 import { outcomeOf } from './tool-call-outcome';
 
 type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];

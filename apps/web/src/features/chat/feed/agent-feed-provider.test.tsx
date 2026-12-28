@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
-import { agentPageView } from '@/test/fixtures';
+import { agentPageView } from '@overture-os/contracts/testing';
 import { createTestLiveSource } from '@/test/live-source';
 import { server } from '@/test/msw-server';
 import { render, screen } from '@/test/render';

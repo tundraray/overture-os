@@ -44,7 +44,8 @@ function useWebComments(options: CommentOptions): DocumentComments {
   };
 }
 export function WebDocumentPlatform({ children }: { children: ReactNode }) {
-  const { apiClient, announcer, editDrafts, leaveGuard } = useShellServices();
+  const { apiClient, announcer, editDrafts, leaveGuard, live } =
+    useShellServices();
   const router = useRouter();
   return (
     <DocumentMarkupContext
@@ -62,6 +63,7 @@ export function WebDocumentPlatform({ children }: { children: ReactNode }) {
           useCommentsUI: useWebComments,
           useCopy: useCopyToClipboard,
           useReload: useReloadOnChange,
+          onReady: live.onReady,
         }}
       >
         {children}

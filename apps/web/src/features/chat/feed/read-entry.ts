@@ -1,6 +1,6 @@
 import type { HistoryEntry } from '@overture-os/contracts';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
-import type { FeedSource } from '@/lib/shell/feed-source';
+import type { FeedSource } from '@overture-os/client';
 
 /** One history entry and whether a fork copied it from its source (KD-9 of create-and-test). */
 type ReadEntry = { entry: HistoryEntry; inherited: boolean };

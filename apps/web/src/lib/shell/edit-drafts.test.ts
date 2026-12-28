@@ -1,7 +1,11 @@
 import { undo } from '@milkdown/kit/prose/history';
 import { describe, expect, it, vi } from 'vitest';
-import { createEditDrafts, type EditDrafts } from '@/lib/shell/edit-drafts';
-import { createLeaveGuard, type LeaveGuard } from '@/lib/shell/leave-guard';
+import {
+  createEditDrafts,
+  type EditDrafts,
+  createLeaveGuard,
+  type LeaveGuard,
+} from '@overture-os/ui';
 import { openEditor, typeAfter } from '@/test/document-edits';
 
 const PLAN = 'document:t1:1';
@@ -285,7 +289,7 @@ const cases: Array<
 describe('editDrafts', () => {
   it.each(cases)('%s', async (_title, run, expected) => {
     const guard = createLeaveGuard();
-    const drafts = createEditDrafts({ leaveGuard: guard });
+    const drafts = createEditDrafts({ leaveGuard: guard, logger: console });
     await start(drafts, PLAN);
     await start(drafts, NOTES);
     drafts.show(PLAN);

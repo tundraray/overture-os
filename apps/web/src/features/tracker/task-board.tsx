@@ -1,6 +1,11 @@
 'use client';
 
-import { cn, Skeleton, localDate } from '@overture-os/ui';
+import {
+  cn,
+  Skeleton,
+  localDate,
+  ConversationStateLabel,
+} from '@overture-os/ui';
 import {
   useId,
   useLayoutEffect,
@@ -18,7 +23,6 @@ import type {
   TrackerTaskStatus,
   TrackerTaskSummary,
 } from '@overture-os/contracts';
-import { ConversationStateLabel } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
 
 import { useShellServices } from '@/lib/shell/shell-services';

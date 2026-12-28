@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { isHeld } from '@/lib/shell/leave-guard';
+import { isHeld } from '@overture-os/ui';
 
 /** Marks the spare history entry pushed while unsaved changes are held. */
 const GUARD_KEY = '__leaveGuard';

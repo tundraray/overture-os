@@ -1,6 +1,5 @@
 import { DesktopPalette } from './palette';
 import {
-  Activity,
   useEffect,
   useState,
   useCallback,
@@ -59,7 +58,7 @@ import {
   threadRefusal,
   type PanelStore,
 } from '@overture-os/client';
-import { createLogger, consoleSink } from '@overture-os/common';
+import { logger } from './logger';
 import { ConversationPanel, ThreadForksMenu } from './conversation-panel';
 import type {
   CurrentUser,
@@ -104,15 +103,17 @@ type Tab = {
   | { kind: 'notifications'; thread: null }
   | { kind: 'deleted'; thread: null }
 );
-const logger = createLogger({ sinks: [consoleSink()], minLevel: 'warn' });
-const newTab = (thread: ThreadSummary | null): Tab => ({
-  key: crypto.randomUUID(),
-  kind: 'chat',
-  panel: createPanelStore({ logger }),
-  besideDrafts: new Map(),
-  thread,
-  target: null,
-});
+/** Panel tabs live in this workspace's memory only, so they are gone with the employee's session. */
+function createPanels() {
+  const saved = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      saved.set(key, value);
+    },
+  };
+  return () => createPanelStore({ logger, storage: () => storage });
+}
 
 type WorkspaceProps = { user: CurrentUser; connected: boolean };
 
@@ -164,7 +165,21 @@ function WorkspaceTabs({
   const [selectionDraft, setSelectionDraft] = useState('');
   const [openFailed, setOpenFailed] = useState(false);
   const pending = useRef<{ threadId: string } | null>(null);
+  const [createPanel] = useState(createPanels);
+  const newTab = (thread: ThreadSummary | null): Tab => ({
+    key: crypto.randomUUID(),
+    kind: 'chat',
+    panel: createPanel(),
+    besideDrafts: new Map(),
+    thread,
+    target: null,
+  });
   const [tabs, setTabs] = useState(() => [newTab(null)]);
+  // Opening and closing finish after a request or a question, when the tabs may have changed.
+  const latestTabs = useRef(tabs);
+  useLayoutEffect(() => {
+    latestTabs.current = tabs;
+  }, [tabs]);
   const [active, setActive] = useState(tabs[0].key);
   const records = useResource(
     () => (connected ? window.desktop.listRecords() : Promise.resolve([])),
@@ -205,7 +220,7 @@ function WorkspaceTabs({
   const isChat = selected?.kind === 'chat';
   const threadId = connected ? (selected?.thread?.id ?? null) : null;
   const find = useConversationFind(threadId);
-  const [closedPanel] = useState(() => createPanelStore({ logger }));
+  const [closedPanel] = useState(createPanel);
   const panel = selected?.kind === 'chat' ? selected.panel : closedPanel;
   const panelThread =
     selected?.thread && (listed.get(selected.thread.id) ?? selected.thread);
@@ -268,7 +283,9 @@ function WorkspaceTabs({
   }
 
   function open(thread: ThreadSummary | null, target: Tab['target'] = null) {
-    const tab = thread && tabs.find((item) => item.thread?.id === thread.id);
+    const tab =
+      thread &&
+      latestTabs.current.find((item) => item.thread?.id === thread.id);
     if (tab) {
       setTabs((current) =>
         current.map((item) =>
@@ -352,21 +369,21 @@ function WorkspaceTabs({
   }
 
   function closeTab(key: string) {
-    const closed = tabs.find((tab) => tab.key === key);
-    if (closed?.thread) desktopConnect.cancelThread(closed.thread.id);
-    pending.current = null;
-    const others = tabs.filter((tab) => tab.key !== key);
-    if (others.length === 0) others.push(newTab(null));
-    setTabs(others);
-    if (active === key)
-      setActive(
-        others[
-          Math.min(
-            tabs.findIndex((tab) => tab.key === key),
-            others.length - 1,
-          )
-        ].key,
-      );
+    const before = latestTabs.current;
+    const index = before.findIndex((tab) => tab.key === key);
+    const closed = before[index];
+    if (closed?.thread) {
+      desktopConnect.cancelThread(closed.thread.id);
+      if (pending.current?.threadId === closed.thread.id)
+        pending.current = null;
+    }
+    const blank = newTab(null);
+    setTabs((current) => {
+      const others = current.filter((tab) => tab.key !== key);
+      return others.length > 0 ? others : [blank];
+    });
+    const next = before[index + 1] ?? before[index - 1] ?? blank;
+    setActive((current) => (current === key ? next.key : current));
   }
 
   const update = useCallback((key: string, thread: ThreadSummary) => {
@@ -449,111 +466,108 @@ function WorkspaceTabs({
 
   const workspace = (
     <DesktopConnectContext value={desktopConnect}>
-      <Activity mode={connected ? 'visible' : 'hidden'}>
-        <HistorySelectionProvider
-          focusFallback={() =>
-            mobileMenuRef.current?.getClientRects().length
-              ? mobileMenuRef.current
-              : sidebarToggleRef.current
-          }
-          renderMessage={(props) => (
-            <SelectedMessageDialog
-              {...props}
-              draft={selectionDraft}
-              onDraftChange={setSelectionDraft}
-              toasterId={toasterId}
-              reload={reload}
-            />
-          )}
-        >
-          <Sidebar
-            id="history-sidebar"
-            labels={{
-              history: common('chatHistory'),
-              close: common('closeMenu'),
-              resize: common('resizeSidebar'),
-            }}
-            rail={
-              <NavRail
-                label="Overture OS"
-                actions={
-                  <NotificationBell
-                    store={notifications}
-                    current={active === NOTIFICATIONS}
-                    variant="rail"
-                    onOpen={() => openPage(NOTIFICATIONS)}
-                  />
-                }
-                toggle={
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <SidebarToggle
-                          ref={sidebarToggleRef}
-                          aria-label={sidebarLabel}
-                          aria-controls="history-sidebar"
-                        />
-                      }
-                    />
-                    <TooltipContent side="bottom">
-                      {sidebarLabel}
-                    </TooltipContent>
-                  </Tooltip>
-                }
-                profile={
-                  <RailUserMenu
-                    user={user}
-                    triggerClassName={RAIL_BUTTON}
-                    onSignOut={() =>
-                      leaveThenGo(leaveGuard, () => {
-                        setSignOutFailed(false);
-                        void window.desktop
-                          .signOut()
-                          .catch(() => setSignOutFailed(true));
-                      })
+      <HistorySelectionProvider
+        focusFallback={() =>
+          mobileMenuRef.current?.getClientRects().length
+            ? mobileMenuRef.current
+            : sidebarToggleRef.current
+        }
+        renderMessage={(props) => (
+          <SelectedMessageDialog
+            {...props}
+            draft={selectionDraft}
+            onDraftChange={setSelectionDraft}
+            toasterId={toasterId}
+            reload={reload}
+          />
+        )}
+      >
+        <Sidebar
+          id="history-sidebar"
+          labels={{
+            history: common('chatHistory'),
+            close: common('closeMenu'),
+            resize: common('resizeSidebar'),
+          }}
+          rail={
+            <NavRail
+              label="Overture OS"
+              actions={
+                <NotificationBell
+                  store={notifications}
+                  current={active === NOTIFICATIONS}
+                  variant="rail"
+                  onOpen={() => openPage(NOTIFICATIONS)}
+                />
+              }
+              toggle={
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <SidebarToggle
+                        ref={sidebarToggleRef}
+                        aria-label={sidebarLabel}
+                        aria-controls="history-sidebar"
+                      />
                     }
                   />
-                }
-              >
-                <img
-                  src="./assets/icon.png"
-                  className="mt-2.5 size-(--rail-button) rounded-[22%]"
-                  alt="Overture OS"
-                />
-              </NavRail>
-            }
-          >
-            <ChatSidebar
-              actions={actions}
-              search={search}
-              openMatch={(match) => void openMatch(match)}
-              archive={active === ARCHIVE}
-              openArchive={() => openPage(ARCHIVE)}
-              setArchived={setArchived}
-              history={history}
-              places={places}
-              toasterId={toasterId}
-              defaultLevel={user.notificationLevel}
-              focusConversation={focusConversation}
-              openBeside={
-                selected?.kind === 'chat'
-                  ? (id, opener) => beside(selected, id, opener, 'pill')
-                  : undefined
+                  <TooltipContent side="bottom">{sidebarLabel}</TooltipContent>
+                </Tooltip>
               }
-              selectedId={selected?.thread?.id}
-              failed={failed}
-              reload={reload}
-              open={open}
-            />
-            {openMobile && signOutError}
-          </Sidebar>
-        </HistorySelectionProvider>
-      </Activity>
+              profile={
+                <RailUserMenu
+                  user={user}
+                  triggerClassName={RAIL_BUTTON}
+                  onSignOut={() =>
+                    leaveThenGo(leaveGuard, () => {
+                      setSignOutFailed(false);
+                      void window.desktop
+                        .signOut()
+                        .catch(() => setSignOutFailed(true));
+                    })
+                  }
+                />
+              }
+            >
+              <img
+                src="./assets/icon.png"
+                className="mt-2.5 size-(--rail-button) rounded-[22%]"
+                alt="Overture OS"
+              />
+            </NavRail>
+          }
+        >
+          <ChatSidebar
+            actions={actions}
+            search={search}
+            openMatch={(match) => void openMatch(match)}
+            archive={active === ARCHIVE}
+            openArchive={() => openPage(ARCHIVE)}
+            setArchived={setArchived}
+            history={history}
+            places={places}
+            toasterId={toasterId}
+            defaultLevel={user.notificationLevel}
+            focusConversation={focusConversation}
+            openBeside={
+              selected?.kind === 'chat'
+                ? (id, opener) => beside(selected, id, opener, 'pill')
+                : undefined
+            }
+            selectedId={selected?.thread?.id}
+            failed={failed}
+            reload={reload}
+            open={open}
+          />
+          {openMobile && signOutError}
+        </Sidebar>
+      </HistorySelectionProvider>
       <WorkspaceLayout
-        workspaceAllowed={isChat && connected}
+        workspaceAllowed={isChat}
         panel={panel}
         renderPanel={(hide) => (
           <ConversationPanel
+            connected={connected}
             agentTarget={agentMatch}
             overview={overview?.threadId === panelThread?.id ? overview : null}
             openById={openById}

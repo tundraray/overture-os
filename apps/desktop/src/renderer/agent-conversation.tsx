@@ -40,10 +40,11 @@ import { createAgentFeed, initialAgentFeed } from './agent-feed';
 import { FilePanelContext, type OpenPanelTab } from './conversation-files';
 import { Messages, UserMessage } from './messages';
 import { useSearchTarget, type FeedTarget } from './search';
-import { followAnswerLink, type OpenThreadById } from './visualization';
+import { useAnswerLinkOpener, type OpenThreadById } from './visualization';
 
 export function AgentConversation({
   tab,
+  connected,
   panel,
   owner,
   openThread,
@@ -51,6 +52,7 @@ export function AgentConversation({
   onClose,
 }: {
   tab: Extract<PanelTab, { kind: 'agent' }>;
+  connected: boolean;
   panel: PanelStore;
   owner: string | null;
   openThread: OpenThreadById;
@@ -79,12 +81,15 @@ export function AgentConversation({
     target.agent?.agentId === id
       ? target
       : null;
-  useEffect(() => conversation.activate(), [conversation]);
+  useEffect(() => {
+    if (connected) return conversation.activate();
+  }, [connected, conversation]);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && follow.current && !found) el.scrollTop = el.scrollHeight;
   }, [feed, found]);
   useSearchTarget(found, true, feed, scroller, follow, conversation);
+  const openLink = useAnswerLinkOpener(openThread);
   const open: OpenPanelTab = (item, opener) => panel.open(owner, item, opener);
   const openAgent: OpenAgent = (item, el) =>
     open({ kind: 'agent', ...item }, el);
@@ -93,8 +98,9 @@ export function AgentConversation({
     agent && view ? agentControlOf(agent.status, view.training) : null;
   const record = agent?.origin?.subagent === null ? agent.origin : null;
   const records = useResource(
-    () => (record ? window.desktop.listRecords() : Promise.resolve([])),
-    record?.recordId ?? '',
+    () =>
+      record && connected ? window.desktop.listRecords() : Promise.resolve([]),
+    `${record?.recordId ?? ''}:${connected}`,
     'agent-restart',
   );
   const live = records.data?.find((row) => row.id === record?.recordId);
@@ -194,13 +200,7 @@ export function AgentConversation({
       ) : (
         <FilePanelContext value={{ threadId: view.agent.threadId, open }}>
           <AnswerLinkContext
-            value={(href) =>
-              followAnswerLink(href, view.agent.threadId, openThread).catch(
-                () => {
-                  toast.error(t('chat.linkOpenFailed'), { toasterId });
-                },
-              )
-            }
+            value={(href) => openLink(href, view.agent.threadId)}
           >
             <ChatFrame
               className="min-h-0 flex-1"
@@ -281,7 +281,7 @@ export function AgentConversation({
                 trainerId={view.training?.trainingId ?? null}
                 openAgent={openAgent}
               />
-              {view.agent.forkedFrom && (
+              {view.agent.forkedFrom && connected && (
                 <InheritedHistory agentId={id} apiClient={window.desktop} />
               )}
               {view.hasOlder && (

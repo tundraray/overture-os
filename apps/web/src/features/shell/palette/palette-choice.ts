@@ -14,7 +14,7 @@ import {
   useArchiveThread,
 } from '@/features/shell/history/use-archive-thread';
 import { useRestoreFromArchive } from '@/lib/shell/use-restore-from-archive';
-import type { PanelTab } from '@/lib/shell/panel-store';
+import type { PanelTab } from '@overture-os/client';
 import { anchorFocusTarget, focusShellTarget } from '@/lib/focus';
 import { archivePath, threadPath } from '@/lib/shell-route';
 import { useShellActions } from '@/lib/shell/shell-actions';

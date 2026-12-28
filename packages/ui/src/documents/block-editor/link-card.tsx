@@ -62,7 +62,7 @@ export function LinkCard({
                 variant="ghost"
                 size="sm"
                 nativeButton={false}
-                render={<AnswerLink policy={policy} />}
+                render={<AnswerLink policy={policy} body={view.dom} />}
               >
                 {t('open')}
               </Button>

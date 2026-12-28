@@ -5,16 +5,10 @@ import {
   agentPageView,
   conversationMatch,
   historyEntry,
-} from '@/test/fixtures';
-import { render, waitFor } from '@/test/render';
-import {
-  createAgentFeed,
-  initialAgentFeed,
-} from '../../../../../desktop/src/renderer/agent-feed';
-import {
-  useSearchTarget,
-  isMessageMatch,
-} from '../../../../../desktop/src/renderer/search';
+} from '@overture-os/contracts/testing';
+import { render, waitFor } from '@testing-library/react';
+import { createAgentFeed, initialAgentFeed } from './agent-feed';
+import { useSearchTarget, isMessageMatch } from './search';
 
 it('keeps agent deltas and history independent of the root with the same sequence numbers', async () => {
   let feed = initialAgentFeed;

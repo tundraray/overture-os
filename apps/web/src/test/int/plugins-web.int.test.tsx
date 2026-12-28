@@ -34,6 +34,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { trackRequests, type RecordedRequest } from '@/test/admin-support';
+import { fixtureTime } from '@overture-os/contracts/testing';
 import {
   adminUserPage,
   adminUserSummary,
@@ -41,7 +42,6 @@ import {
   copyResult,
   currentUser,
   fixtureId,
-  fixtureTime,
   recordDetail,
   recordSummary,
   roleSummary,

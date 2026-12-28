@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFeedTargetStore } from '@/features/chat/feed/feed-target-store';
-import { conversationMatch, searchResponse } from '@/test/fixtures';
+import { conversationMatch } from '@overture-os/contracts/testing';
+import { searchResponse } from '@/test/fixtures';
 import { createSearchStore } from './search-store';
 
 const logger = { info: vi.fn(), warn: vi.fn() };

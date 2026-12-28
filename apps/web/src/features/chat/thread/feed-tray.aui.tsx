@@ -18,7 +18,7 @@ import {
   type OptimisticEntry,
 } from '@/features/chat/feed/to-feed';
 import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
-import { sourceOfKey } from '@/lib/shell/feed-source';
+import { sourceOfKey } from '@overture-os/client';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { type Confirmation, type DelayedMessage } from '@overture-os/contracts';
 import { useEffect, useEffectEvent, useMemo, useRef, type FC } from 'react';

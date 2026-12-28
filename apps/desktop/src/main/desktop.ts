@@ -61,6 +61,13 @@ export class DesktopError extends Error {
   }
 }
 
+/** The original message holds the file's path, which must not reach the log. */
+export function withoutPath(operation: string) {
+  return (error: NodeJS.ErrnoException): never => {
+    throw new Error(`${operation}: ${error.code}`);
+  };
+}
+
 export function createDesktop(
   window: WebContents,
   logger: Logger,
@@ -80,6 +87,7 @@ export function createDesktop(
   let login: AbortController | undefined;
   const streams = new Map<string | null, AbortController>();
   let reconnect: NodeJS.Timeout | undefined;
+  let offlineReason: string | undefined;
 
   function notify(state: DesktopSession) {
     window.send('session', state);
@@ -124,17 +132,21 @@ export function createDesktop(
     notify({ status: 'signed-out' });
   }
 
-  function disconnected() {
+  /** Attempts repeat every two seconds; only a new reason is worth a record. */
+  function disconnected(error: unknown) {
     if (reconnect) return;
     closeStreams();
     lifetime.abort();
     lifetime = new AbortController();
     notify({ status: 'reconnecting' });
-    logger.info('desktop disconnected', { userId: profile?.id });
+    const reason = String(error);
+    if (reason !== offlineReason)
+      logger.info('desktop disconnected', { userId: profile?.id, error });
+    offlineReason = reason;
     reconnect = setTimeout(() => {
       reconnect = undefined;
-      void currentUser().catch(() => {
-        if (!window.isDestroyed()) disconnected();
+      void currentUser().catch((error: unknown) => {
+        if (!window.isDestroyed()) disconnected(error);
       });
     }, 2000);
   }
@@ -153,9 +165,9 @@ export function createDesktop(
         credentials: 'include',
         ...requestBody(body),
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         signal.throwIfAborted();
-        disconnected();
+        disconnected(error);
         throw new DesktopError('The server is unavailable.');
       });
     signal.throwIfAborted();
@@ -170,7 +182,8 @@ export function createDesktop(
           path === '/api/events' ||
           path.startsWith('/api/events?'))
       ) {
-        disconnected();
+        disconnected(new Error(`The server answered ${response.status}`));
+        throw new DesktopError('The server is unavailable.');
       } else {
         const body: unknown = await response.json().catch(() => undefined);
         signal.throwIfAborted();
@@ -196,7 +209,10 @@ export function createDesktop(
   async function currentUser() {
     const { signal } = lifetime;
     const response = await request('/api/auth/me', 'GET', signal);
-    if (response.status === 401) return null;
+    if (response.status === 401) {
+      offlineReason = undefined;
+      return null;
+    }
     const user = CurrentUserSchema.parse(await response.json());
     signal.throwIfAborted();
     if (profile?.id !== user.id) {
@@ -204,10 +220,11 @@ export function createDesktop(
       const active = lifetime.signal;
       await mkdir(join(app.getPath('userData'), 'profiles', user.id), {
         recursive: true,
-      });
+      }).catch(withoutPath('Profile folder not created'));
       active.throwIfAborted();
     }
     profile = user;
+    offlineReason = undefined;
     logger.info('desktop profile opened', { userId: user.id });
     notify({ status: 'signed-in', user });
     return user;
@@ -272,7 +289,10 @@ export function createDesktop(
   ) {
     const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath });
     signal.throwIfAborted();
-    if (!canceled) await writeFile(filePath, new Uint8Array(bytes));
+    if (!canceled)
+      await writeFile(filePath, new Uint8Array(bytes)).catch(
+        withoutPath('File not saved'),
+      );
   }
 
   const connections = new Map<string, AbortController>();
@@ -324,6 +344,7 @@ export function createDesktop(
         else window.send('event', threadId, event);
       },
       disconnected,
+      logger.child({ source: key }),
     );
     session.throwIfAborted();
   }
@@ -348,6 +369,7 @@ export function createDesktop(
           __SERVER_ORIGIN__,
           target,
           signal,
+          logger,
         );
         if (signal.aborted) return 'cancelled';
         const owner = BrowserWindow.fromWebContents(window);
@@ -439,7 +461,9 @@ export function createDesktop(
       signal.throwIfAborted();
       if (choice.canceled) return null;
       const path = choice.filePaths[0];
-      const blob = await openAsBlob(path, { type: 'application/json' });
+      const blob = await openAsBlob(path, {
+        type: 'application/json',
+      }).catch(withoutPath('Import file not opened'));
       signal.throwIfAborted();
       const refusal = threadImportSizeRefusal(blob.size);
       if (refusal) {

@@ -267,13 +267,16 @@ type PanelLogger = {
 
 /**
  * The panel of the conversation on screen (feed-widgets KD-2, KD-3; shell-store pattern, «Исключение»): its tabs, the
- * selected one and whether it is open, written whole to the conversation's `localStorage` key after every change and
+ * selected one and whether it is open, written whole to the conversation's key of `storage` after every change and
  * read when the conversation on screen changes. The Next server never reads it: the state starts empty.
  */
 export function createPanelStore({
   logger,
+  storage,
 }: {
   logger: PanelLogger;
+  /** Read at each use: the browser may refuse access, and the Next server has none. */
+  storage: () => Pick<Storage, 'getItem' | 'setItem'>;
 }): PanelStore {
   const store = createStore<PanelState>()(() => ({
     ...EMPTY,
@@ -287,9 +290,7 @@ export function createPanelStore({
 
   const read = (threadId: string): SavedPanel => {
     try {
-      return parseSavedPanel(
-        window.localStorage.getItem(panelStorageKey(threadId)),
-      );
+      return parseSavedPanel(storage().getItem(panelStorageKey(threadId)));
     } catch (error) {
       logger.warn('[shell] panel tabs unreadable', {
         threadId,
@@ -306,10 +307,7 @@ export function createPanelStore({
       open: panel.open,
     };
     try {
-      window.localStorage.setItem(
-        panelStorageKey(threadId),
-        JSON.stringify(value),
-      );
+      storage().setItem(panelStorageKey(threadId), JSON.stringify(value));
     } catch (error) {
       // A full or blocked storage: the panel keeps working for this tab session.
       logger.warn('[shell] panel tabs not saved', {

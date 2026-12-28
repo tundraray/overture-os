@@ -14,6 +14,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  ShimmerLabel,
 } from '@overture-os/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
@@ -25,7 +26,6 @@ import {
   WorkflowIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { ShimmerLabel } from '@/components/surfaces';
 
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import type { ThreadForksResponse } from '@overture-os/contracts';
@@ -55,7 +55,7 @@ import { HeaderBell } from './notification-bell';
 import { NewsDot, useHasNews } from './whats-new';
 import type { TourStepName } from '@/lib/shell/tour-step';
 import { RunButton } from './workspace/workspace-panel';
-import { WORKSPACE_ID } from '@/lib/shell/panel-store';
+import { WORKSPACE_ID } from '@overture-os/client';
 
 /**
  * HD-03 content: `hidden` on `/`, `loading` until the open thread's metadata is known, `empty` on TH-06 / TH-07

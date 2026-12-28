@@ -28,17 +28,18 @@
  */
 'use client';
 
-import { cn, MoreRows } from '@overture-os/ui';
-import { ChevronRight } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import type { SessionTaskStatus } from '@overture-os/contracts';
-import { TaskStatusGlyph } from '@/components/agent-status';
 import {
+  cn,
+  MoreRows,
+  TaskStatusGlyph,
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
+  ShimmerLabel,
 } from '@overture-os/ui';
-import { ShimmerLabel } from '@/components/surfaces';
+import { ChevronRight } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import type { SessionTaskStatus } from '@overture-os/contracts';
 
 /** How many tasks show before the rest fold under «N more», as in the original. */
 const INITIAL_VISIBLE_TODO_COUNT = 4;

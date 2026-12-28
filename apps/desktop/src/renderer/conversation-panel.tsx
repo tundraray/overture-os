@@ -39,6 +39,7 @@ import {
 import { FilePanelContext, FilesTab, FileTab } from './conversation-files';
 import { AgentConversation } from './agent-conversation';
 import { AGENT_ICON } from '@overture-os/ui';
+import { useRetryOnReady } from './retry-on-ready';
 import type { FeedTarget } from './search';
 import { PanelVisualization, type OpenThreadById } from './visualization';
 
@@ -90,6 +91,7 @@ function Branches({
     thread.forkCount,
     window.desktop.getThreadForks,
   );
+  useRetryOnReady(forks);
   return (
     <ForksOverview
       widget={itemsOfResource(forks, (list) => list.threads)}
@@ -131,6 +133,7 @@ function Outline({
 }
 
 export function ConversationPanel({
+  connected,
   thread,
   panel,
   openById,
@@ -142,6 +145,7 @@ export function ConversationPanel({
   agentTarget,
   overview,
 }: {
+  connected: boolean;
   agentTarget: FeedTarget;
   overview: OverviewRead | null;
   besideTitle: (id: string) => string;
@@ -251,12 +255,15 @@ export function ConversationPanel({
               }
             />
           ) : tab?.kind === 'file' ? (
-            <FileTab
-              key={tab.fileId}
-              tab={tab}
-              onClose={close}
-              openThread={openById}
-            />
+            // Read once on opening, so a reconnect opens it anew.
+            connected && (
+              <FileTab
+                key={tab.fileId}
+                tab={tab}
+                onClose={close}
+                openThread={openById}
+              />
+            )
           ) : tab?.kind === 'files' ? (
             <FilesTab threadId={threadId} />
           ) : tab?.kind === 'agent' ? (
@@ -264,6 +271,7 @@ export function ConversationPanel({
               onClose={close}
               key={tab.agentId}
               tab={tab}
+              connected={connected}
               panel={panel}
               owner={thread?.id ?? null}
               target={agentTarget}

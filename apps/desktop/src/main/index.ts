@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow } from 'electron';
 import { consoleSink, createLogger } from '@overture-os/common';
 import { registerBridge } from './bridge';
-import { createDesktop } from './desktop';
+import { createDesktop, withoutPath } from './desktop';
 
 const logger = createLogger({ sinks: [consoleSink()], minLevel: 'debug' });
 
@@ -60,14 +60,12 @@ async function openWindow() {
     },
   );
   registerBridge(contents, entry, createDesktop(contents, logger), logger);
-  await window.loadFile(renderer);
+  await window.loadFile(renderer).catch(withoutPath('Window page not loaded'));
   logger.info('desktop window opened', { version: app.getVersion() });
 }
 
 app.on('window-all-closed', () => app.quit());
 void openWindow().catch((error: unknown) => {
-  logger.error('desktop startup failed', {
-    errorType: error instanceof Error ? error.name : typeof error,
-  });
+  logger.error('desktop startup failed', { error });
   app.quit();
 });

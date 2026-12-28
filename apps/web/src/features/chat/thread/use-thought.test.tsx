@@ -18,7 +18,8 @@ import {
   ShellServicesContext,
   type ShellServices,
 } from '@/lib/shell/shell-services';
-import { conversationView, historyEntry } from '@/test/fixtures';
+import { historyEntry } from '@overture-os/contracts/testing';
+import { conversationView } from '@/test/fixtures';
 import { act, render, renderHook, waitFor } from '@/test/render';
 import { AssistantMessage } from './message.aui';
 import { ThoughtAnnouncer } from './thought-announcer';

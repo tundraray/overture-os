@@ -20,17 +20,17 @@ import {
   isMobileViewport,
   ModelSearchAnnouncer,
   openConversationFind,
+  leaveThenGo,
+  selectedPillElement,
 } from '@overture-os/ui';
 import { startWebThread } from '@/features/chat/start-thread';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { mainItemOf } from '@/lib/shell/main-thread';
-import { leaveThenGo } from '@/lib/shell/leave-guard';
 import { groupThreads } from '@overture-os/client';
 import { adjacentThread } from '@/features/shell/history/group-threads';
 import { listEntriesOf } from '@/features/shell/history/list-entries';
 import { ThreadImportInput } from '@/features/shell/history/import-thread';
-import { selectedPillElement } from '@overture-os/ui';
 import { parseShellRoute, threadPath } from '@/lib/shell-route';
 import {
   ShellActionsContext,

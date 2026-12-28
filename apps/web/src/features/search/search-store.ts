@@ -1,11 +1,11 @@
 import {
   createSearchStore as createSearch,
   type SearchStore,
+  type PanelStore,
 } from '@overture-os/client';
 import { describeApiError } from '@/lib/api/api-request';
 import type { FeedTargetStore } from '@/features/chat/feed/feed-target-store';
 import type { logger as appLogger } from '@/lib/logger';
-import type { PanelStore } from '@/lib/shell/panel-store';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 
 type SearchLogger = Pick<typeof appLogger, 'info' | 'warn'>;

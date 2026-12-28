@@ -5,6 +5,7 @@ import {
   MarkLine,
   HistoryMark,
   type MarkEvent,
+  AgentStatus,
 } from '@overture-os/ui';
 
 import { useEffect, useState } from 'react';
@@ -20,7 +21,6 @@ import {
   GitBranchIcon,
   PlayIcon,
 } from 'lucide-react';
-import { AgentStatus } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
 import { useShellServices } from '@/lib/shell/shell-services';
 import {

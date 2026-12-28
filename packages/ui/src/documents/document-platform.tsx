@@ -2,6 +2,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   type ComponentType,
   type ReactNode,
 } from 'react';
@@ -10,6 +11,7 @@ import type { TranslationValues } from 'use-intl';
 import {
   useResource as useSharedResource,
   type ReadErrors,
+  type Resource,
 } from '../use-resource';
 import type { BlockEditor } from './block-editor/block-editor';
 import type { BLOCK_KIND_NAMES } from './block-editor/block-kinds';
@@ -71,6 +73,8 @@ export type DocumentPlatform = {
   toasterId?: string;
   useCommentsUI: (options: CommentOptions) => DocumentComments | null;
   useReload: (threadId: string | null, reload: () => void) => void;
+  /** Tells that the live stream opened, also after a lost connection; the function stays the same between renders. */
+  onReady: (listener: () => void) => () => void;
   useCopy: () => {
     isCopied: boolean;
     copyToClipboard: (text: string) => Promise<void>;
@@ -103,9 +107,26 @@ export function useDocumentResource<T>(
 ) {
   return useSharedResource(load, key, label, useDocumentPlatform().readErrors);
 }
-export function useReloadOnChange(threadId: string | null, reload: () => void) {
-  const { useReload } = useDocumentPlatform();
-  useReload(threadId, reload);
+/**
+ * Reads again on the changes of the conversation `threadId`. A failed read that follows no conversation is repeated
+ * once the live stream opens, unless what it read is gone.
+ */
+export function useReloadOnChange(
+  threadId: string | null,
+  { status, error, reload }: Resource<unknown>,
+) {
+  const {
+    useReload,
+    onReady,
+    readErrors: { isNotFound },
+  } = useDocumentPlatform();
+  const liveThreadId = status === 'error' ? null : threadId;
+  useReload(liveThreadId, reload);
+  const retried =
+    liveThreadId === null && error !== undefined && !isNotFound(error);
+  useEffect(() => {
+    if (retried) return onReady(reload);
+  }, [retried, onReady, reload]);
 }
 export function DocumentMarkdown({ text }: { text: string }) {
   const { Markdown } = useDocumentMarkup();

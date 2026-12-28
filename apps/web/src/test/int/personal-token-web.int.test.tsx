@@ -16,10 +16,10 @@ import {
 } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
+import { historyEntry } from '@overture-os/contracts/testing';
 import {
   confirmation,
   conversationView,
-  historyEntry,
   threadList,
   threadSummary,
 } from '@/test/fixtures';

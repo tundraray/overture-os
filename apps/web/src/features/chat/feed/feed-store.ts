@@ -33,9 +33,9 @@ import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { ComposerFile, Pill } from '@/lib/shell/composer-seed';
 import { tilesAsUploaded } from '@/features/chat/composer-files';
-import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
-
 import {
+  sourceKeyOf,
+  type FeedSource,
   summariesOf,
   createCoalescedRunner,
   readOpenToolEntries,
@@ -46,6 +46,7 @@ import {
   type Draft,
   type ReasoningTime,
 } from '@overture-os/client';
+
 import {
   drawsPending,
   feedViewOf,

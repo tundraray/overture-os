@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
+import { Button, TrainingStatusLabel } from '@overture-os/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -10,7 +10,6 @@ import type {
   TrainingView,
 } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { TrainingStatusLabel } from '@/components/agent-status';
 import { useReloadOnChange } from '@/components/session-task-list';
 import { useLiveRecord } from '@/features/library/record-label';
 import { useConversationFeed } from '@/lib/shell/main-view-state';

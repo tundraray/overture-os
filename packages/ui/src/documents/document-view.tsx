@@ -142,15 +142,13 @@ export function useDocumentView({
   const data = lost !== null && edited !== null ? edited : current;
   const view: View = lost === null ? chosenView : { name: 'document' };
   const threadId = data?.access === 'owner' ? data.threadId : null;
-  // A document that failed to read — deleted included — is read again only by "Try again".
-  const liveThreadId = read.status === 'error' ? null : threadId;
-  useReloadOnChange(liveThreadId, read.reload);
+  useReloadOnChange(threadId, read);
   const commented = lost === null && data !== undefined && takesComments(data);
   const comments = useCommentsUI({
     documentId,
     updatedAt: data?.updatedAt,
     enabled: commented,
-    liveThreadId,
+    liveThreadId: threadId,
     onTextChanged: read.reload,
   });
 
@@ -321,7 +319,7 @@ export function useDocumentView({
     if (view.name === 'versions' || view.name === 'version')
       return (
         <DocumentHistory
-          liveThreadId={liveThreadId}
+          liveThreadId={threadId}
           document={document}
           view={view}
           onView={setView}
