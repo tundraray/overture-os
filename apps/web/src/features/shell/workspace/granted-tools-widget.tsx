@@ -15,7 +15,7 @@ import {
   rowName,
   type WidgetItems,
 } from './overview-widget';
-import { selectedPillElement } from './workspace-panel';
+import { selectedPillElement } from '@overture-os/ui';
 
 /** A row's own state while its revocation is on its way or after it failed. */
 type RowState = 'busy' | 'failed' | undefined;

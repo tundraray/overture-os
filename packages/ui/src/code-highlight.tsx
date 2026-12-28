@@ -3,6 +3,8 @@
 import {
   type CSSProperties,
   Fragment,
+  createContext,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -14,7 +16,13 @@ import type {
   ThemedToken,
 } from 'shiki';
 
-import { logger } from '@/lib/logger';
+export type MarkdownWarning = (
+  message: string,
+  fields: Record<string, unknown>,
+) => void;
+export const MarkdownWarningContext = createContext<
+  MarkdownWarning | undefined
+>(undefined);
 
 const LIGHT_THEME = 'answer-light';
 const DARK_THEME = 'answer-dark';
@@ -104,14 +112,19 @@ export function readyFor(language: string): HighlighterCore | null {
 }
 
 /** The block stays uncoloured text; nothing the reader needs is lost. */
-export function logNotColoured(language: string, error: unknown): void {
-  logger.warn('chat answer: code highlighting not loaded', {
+export function logNotColoured(
+  language: string,
+  error: unknown,
+  warn: MarkdownWarning | undefined,
+): void {
+  warn?.('chat answer: code highlighting not loaded', {
     language,
     error: error instanceof Error ? error.message : String(error),
   });
 }
 
 function useHighlighter(language: string): HighlighterCore | null {
+  const warn = useContext(MarkdownWarningContext);
   const [loaded, setLoaded] = useState<{
     language: string;
     highlighter: HighlighterCore | null;
@@ -125,13 +138,13 @@ function useHighlighter(language: string): HighlighterCore | null {
         if (current) setLoaded({ language, highlighter });
       },
       (error: unknown) => {
-        logNotColoured(language, error);
+        logNotColoured(language, error, warn);
       },
     );
     return () => {
       current = false;
     };
-  }, [language]);
+  }, [language, warn]);
 
   return loaded?.language === language
     ? loaded.highlighter

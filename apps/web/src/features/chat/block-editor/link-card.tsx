@@ -1,6 +1,12 @@
 'use client';
 
-import { Button, Input, TextPopover } from '@overture-os/ui';
+import {
+  Button,
+  Input,
+  TextPopover,
+  linkPolicy,
+  linkProps,
+} from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -14,8 +20,7 @@ import { useTranslations } from 'next-intl';
 import type { BlockEditor } from '@/features/chat/block-editor/block-editor';
 import type { LinkCard as OpenLinkCard } from '@/features/chat/block-editor/text-menus';
 import { textPlace } from '@/features/chat/block-editor/text-place';
-import { linkPolicy, linkProps } from '@/features/chat/content/markdown-policy';
-import { typedHref } from '@/lib/href';
+import { typedHref } from '@overture-os/client';
 
 /** The card under a link: its address to open, change or take away; for a text not a link yet, the address field. */
 export function LinkCard({

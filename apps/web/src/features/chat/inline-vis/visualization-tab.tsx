@@ -1,11 +1,10 @@
 'use client';
 
+import { preprocessMath } from '@overture-os/ui';
+
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import {
-  MarkdownText,
-  preprocessMath,
-} from '@/features/chat/content/markdown-text';
+import { MarkdownText } from '@/features/chat/content/markdown-text';
 import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 import { readEntry } from '@/features/chat/feed/read-entry';
 import { useShellServices } from '@/lib/shell/shell-services';

@@ -43,6 +43,10 @@ export * from './state-badge';
 export * from './use-debounced-value';
 export * from './fold-for-match';
 export * from './composer-add-menu';
+export * from './my-prompts';
+export * from './history-mark';
+export * from './plan-toggle';
+export * from './use-resource';
 export * from './conversation-file';
 export * from './attachment-row';
 export * from './model-picker';
@@ -187,3 +191,37 @@ export {
   type SelectedDialogProps,
   type SendToSelectedDialogProps,
 } from './send-to-selected-dialog';
+export {
+  WorkspaceLayout,
+  PANEL_BESIDE_QUERY,
+  selectedPillElement,
+} from './workspace-panel';
+export { WorkspaceTabs } from './workspace-tabs';
+export * from './markdown-policy';
+export {
+  MarkdownText,
+  MarkdownAnswer,
+  CodeBody,
+  preprocessMath,
+  useMarkdownWriting,
+} from './markdown-text';
+export { AnswerLinkContext, AnswerLink } from './answer-link';
+export { AnswerSourcesContext } from './source-link';
+export {
+  colouredLines,
+  readyFor,
+  highlighterFor,
+  logNotColoured,
+} from './code-highlight';
+export { isFinePointer } from './use-media-query';
+export * from './panel-read';
+export * from './overview-widget';
+export * from './conversation-forks';
+export {
+  sourceCaption,
+  SourceCaption,
+  ScheduleCaption,
+} from './source-caption';
+export { plainLine } from './plain-line';
+export * from './conversation-outline';
+export { FenceCaption } from './fence-caption';

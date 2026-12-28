@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkPolicy, type LinkPolicy } from './markdown-policy';
+import { linkPolicy, type LinkPolicy } from '@overture-os/ui';
 
 describe('linkPolicy', () => {
   it.each<[string | undefined, LinkPolicy]>([

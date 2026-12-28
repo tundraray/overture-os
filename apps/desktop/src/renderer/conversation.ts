@@ -239,6 +239,10 @@ export function createConversation(
       await operation();
     } catch (error) {
       const code = threadRefusal(error)?.code;
+      if (code === 'COMPACT_NOT_AVAILABLE') {
+        await reads.request();
+        return;
+      }
       if (code === 'THREAD_NOT_FOUND' && thread) missing(thread.id);
       if (
         code === 'TRAINER_NOT_ACCEPTING' ||
@@ -258,6 +262,7 @@ export function createConversation(
     reconcile,
     send,
     earlier,
+    compact: (id: string) => change(() => api.compactThread(id)),
     retry: (id: string) => change(() => api.retryThread(id)),
     decide: (id: string, answer: DecisionRequest) =>
       change(() => api.decide(id, answer)),

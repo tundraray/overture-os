@@ -1,4 +1,11 @@
-import { Activity, useEffect, useState, useCallback, useRef } from 'react';
+import {
+  Activity,
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  useLayoutEffect,
+} from 'react';
 import { toast } from 'sonner';
 import { useModels } from './use-models';
 import { useHistory } from './use-history';
@@ -9,6 +16,7 @@ import {
   Menu,
   MessageSquare,
   Plus,
+  PanelRightIcon,
   X,
 } from 'lucide-react';
 import {
@@ -36,13 +44,21 @@ import {
   RailUserMenu,
   ShellHeader,
   Sidebar,
-  SidebarInset,
+  WorkspaceLayout,
   SidebarProvider,
   SidebarToggle,
   useSidebar,
   cn,
 } from '@overture-os/ui';
-import { createSearchStore, threadRefusal } from '@overture-os/client';
+import {
+  createSearchStore,
+  createPanelStore,
+  WORKSPACE_ID,
+  threadRefusal,
+  type PanelStore,
+} from '@overture-os/client';
+import { createLogger, consoleSink } from '@overture-os/common';
+import { ConversationPanel, ThreadForksMenu } from './conversation-panel';
 import type {
   CurrentUser,
   ThreadSummary,
@@ -61,12 +77,14 @@ type Tab = {
   key: string;
   target: ChatTarget;
 } & (
-  | { kind: 'chat'; thread: ThreadSummary | null }
+  | { kind: 'chat'; thread: ThreadSummary | null; panel: PanelStore }
   | { kind: 'archive' | 'notifications' | 'deleted'; thread: null }
 );
+const logger = createLogger({ sinks: [consoleSink()], minLevel: 'warn' });
 const newTab = (thread: ThreadSummary | null): Tab => ({
   key: crypto.randomUUID(),
   kind: 'chat',
+  panel: createPanelStore({ logger }),
   thread,
   target: null,
 });
@@ -138,6 +156,14 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
   const isChat = selected?.kind === 'chat';
   const threadId = connected ? (selected?.thread?.id ?? null) : null;
   const find = useConversationFind(threadId);
+  const [closedPanel] = useState(() => createPanelStore({ logger }));
+  const panel = selected?.kind === 'chat' ? selected.panel : closedPanel;
+  const panelThread =
+    selected?.thread && (listed.get(selected.thread.id) ?? selected.thread);
+  const panelThreadId = selected?.thread?.id ?? null;
+  useLayoutEffect(() => {
+    if (isChat) panel.showThread(panelThreadId, active);
+  }, [panel, panelThreadId, active, isChat]);
   useEffect(() => {
     if (!connected || isChat) return;
     void window.desktop.watch(null).catch(() => void reload());
@@ -391,187 +417,228 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
           </Sidebar>
         </HistorySelectionProvider>
       </Activity>
-      <SidebarInset>
-        {!openMobile && signOutError}
-        {openFailed && (
-          <p role="alert" className="px-4 py-2 text-destructive">
-            {t('notice.loadError.title')}. {t('notice.loadError.description')}
-          </p>
-        )}
-        <Tabs
-          value={active}
-          onValueChange={(value) => select(String(value))}
-          className="min-h-0 flex-1 gap-0 overflow-hidden"
-        >
-          <ShellHeader className="h-(--chrome-height) flex-nowrap">
-            <TooltipIconButton
-              className="size-7 touch:size-9 md:hidden"
-              tooltip={t('sidebar.show')}
-              aria-label={t('sidebar.show')}
-              ref={mobileMenuRef}
-              aria-controls="history-sidebar"
-              aria-haspopup="dialog"
-              onClick={toggleSidebar}
-            >
-              <Menu />
-            </TooltipIconButton>
-            <TabsList
-              ref={listRef}
-              aria-label={t('tabs.label')}
-              variant="pill"
-              className="min-w-0 overflow-x-auto [scrollbar-width:none]"
-            >
-              {tabs.map((tab) => {
-                const name =
-                  tab.kind === 'archive'
-                    ? t('page.archive')
-                    : tab.kind === 'notifications'
-                      ? notificationText('title')
-                      : tab.kind === 'deleted'
-                        ? t('thread.deleted')
-                        : threadTitle(
-                            tab.thread &&
-                              (listed.get(tab.thread.id) ?? tab.thread),
-                          );
-                const closeLabel = t('tabs.close', { title: name });
-                return (
-                  <div
-                    key={tab.key}
-                    ref={tab.key === active ? selectedRef : null}
-                    className={cn(
-                      'flex h-7 min-w-24 max-w-full items-center rounded-md pr-0.5 hover:bg-state-hover',
-                      tab.key === active && 'bg-state-active text-foreground',
-                    )}
-                  >
-                    <TabsTrigger
-                      value={tab.key}
-                      title={name}
-                      className="min-w-0 shrink!"
-                    >
-                      {tab.key === ARCHIVE ? (
-                        <ArchiveIcon />
-                      ) : tab.kind === 'notifications' ? (
-                        <BellIcon />
-                      ) : (
-                        <MessageSquare />
-                      )}
-                      <span>{name}</span>
-                    </TabsTrigger>
-                    <TooltipIconButton
-                      className="size-7 touch:size-9"
-                      tooltip={closeLabel}
-                      aria-label={closeLabel}
-                      onClick={() => close(tab.key)}
-                    >
-                      <X className="size-3.5" />
-                    </TooltipIconButton>
-                  </div>
-                );
-              })}
-            </TabsList>
-            {threadId && (
-              <ConversationFindButton
-                shortcut={shortcutLabel(
-                  'find-in-conversation',
-                  isApplePlatform(navigator),
-                )}
-                onClick={() => openConversationFind(find.store, threadId)}
-              />
-            )}
-            <NotificationBell
-              store={notifications}
-              current={active === NOTIFICATIONS}
-              variant="header"
-              onOpen={() => openPage(NOTIFICATIONS)}
-            />
-            <TooltipIconButton
-              className="size-7 touch:size-9"
-              aria-label={t('tabs.newChat')}
-              tooltip={t('sidebar.newChat')}
-              onClick={() => open(null)}
-            >
-              <Plus />
-            </TooltipIconButton>
-          </ShellHeader>
-          <ConversationFind
-            store={find.store}
-            threadId={threadId}
-            focusFallback={focusConversation}
+      <WorkspaceLayout
+        workspaceAllowed={isChat && connected}
+        panel={panel}
+        renderPanel={(hide) => (
+          <ConversationPanel
+            panel={panel}
+            thread={panelThread ?? null}
+            hide={hide}
+            openThread={(thread) => open(thread)}
+            showMessage={(seq, focus) => {
+              if (find.store.getState().threadId !== null)
+                find.store.scope(null);
+              setTabs((current) =>
+                current.map((tab) =>
+                  tab.key === active ? { ...tab, target: { seq, focus } } : tab,
+                ),
+              );
+            }}
           />
-          {tabs.map((tab) => (
-            <TabsContent
-              key={tab.key}
-              value={tab.key}
-              keepMounted
-              className="flex min-h-0 flex-col"
+        )}
+      >
+        {(panelOpen, togglePanel) => (
+          <>
+            {!openMobile && signOutError}
+            {openFailed && (
+              <p role="alert" className="px-4 py-2 text-destructive">
+                {t('notice.loadError.title')}.{' '}
+                {t('notice.loadError.description')}
+              </p>
+            )}
+            <Tabs
+              value={active}
+              onValueChange={(value) => select(String(value))}
+              className="min-h-0 flex-1 gap-0 overflow-hidden"
             >
-              {tab.kind === 'archive' ? (
-                active === ARCHIVE &&
-                connected && (
-                  <Archive
-                    revision={archiveRevision}
-                    actions={actions}
-                    open={open}
-                    openMatch={openMatch}
-                    setArchived={setArchived}
-                  />
-                )
-              ) : tab.kind === 'notifications' ? (
-                active === NOTIFICATIONS &&
-                connected && (
-                  <div
-                    data-slot="page-scroller"
-                    className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
-                  >
-                    <div
-                      className={
-                        pageColumn('wide') +
-                        ' flex min-h-full flex-col pt-2 pb-8'
-                      }
-                    >
-                      <NotificationCentreView
-                        store={notifications}
-                        toasterId={toasterId}
-                        renderThreadLink={(thread, props) => (
-                          <button
-                            type="button"
-                            {...props}
-                            onClick={() => open(thread)}
-                          />
+              <ShellHeader className="h-(--chrome-height) flex-nowrap">
+                <TooltipIconButton
+                  className="size-7 touch:size-9 md:hidden"
+                  tooltip={t('sidebar.show')}
+                  aria-label={t('sidebar.show')}
+                  ref={mobileMenuRef}
+                  aria-controls="history-sidebar"
+                  aria-haspopup="dialog"
+                  onClick={toggleSidebar}
+                >
+                  <Menu />
+                </TooltipIconButton>
+                <TabsList
+                  ref={listRef}
+                  aria-label={t('tabs.label')}
+                  variant="pill"
+                  className="min-w-0 overflow-x-auto [scrollbar-width:none]"
+                >
+                  {tabs.map((tab) => {
+                    const name =
+                      tab.kind === 'archive'
+                        ? t('page.archive')
+                        : tab.kind === 'notifications'
+                          ? notificationText('title')
+                          : tab.kind === 'deleted'
+                            ? t('thread.deleted')
+                            : threadTitle(
+                                tab.thread &&
+                                  (listed.get(tab.thread.id) ?? tab.thread),
+                              );
+                    const closeLabel = t('tabs.close', { title: name });
+                    return (
+                      <div
+                        key={tab.key}
+                        ref={tab.key === active ? selectedRef : null}
+                        className={cn(
+                          'flex h-7 min-w-24 max-w-full items-center rounded-md pr-0.5 hover:bg-state-hover',
+                          tab.key === active &&
+                            'bg-state-active text-foreground',
                         )}
-                      />
-                    </div>
-                  </div>
-                )
-              ) : tab.kind === 'deleted' ? (
-                <p role="status" className="p-4 text-muted-foreground">
-                  {t('thread.deleted')}
-                </p>
-              ) : (
-                <Chat
-                  models={models}
-                  user={user}
-                  fork={actions.fork}
-                  openThread={openById}
-                  deleted={deleted}
-                  target={
-                    tab.key === active && find.target !== undefined
-                      ? find.target
-                      : tab.target
-                  }
-                  tabKey={tab.key}
-                  thread={tab.thread}
-                  history={history}
-                  update={update}
-                  reloadHistory={reload}
-                  setArchived={setArchived}
-                  active={active === tab.key && connected}
+                      >
+                        <TabsTrigger
+                          value={tab.key}
+                          title={name}
+                          className="min-w-0 shrink!"
+                        >
+                          {tab.key === ARCHIVE ? (
+                            <ArchiveIcon />
+                          ) : tab.kind === 'notifications' ? (
+                            <BellIcon />
+                          ) : (
+                            <MessageSquare />
+                          )}
+                          <span>{name}</span>
+                        </TabsTrigger>
+                        <TooltipIconButton
+                          className="size-7 touch:size-9"
+                          tooltip={closeLabel}
+                          aria-label={closeLabel}
+                          onClick={() => close(tab.key)}
+                        >
+                          <X className="size-3.5" />
+                        </TooltipIconButton>
+                      </div>
+                    );
+                  })}
+                </TabsList>
+                {panelThread && connected && panelThread.forkCount > 0 && (
+                  <ThreadForksMenu thread={panelThread} openThread={open} />
+                )}
+                {threadId && (
+                  <ConversationFindButton
+                    shortcut={shortcutLabel(
+                      'find-in-conversation',
+                      isApplePlatform(navigator),
+                    )}
+                    onClick={() => openConversationFind(find.store, threadId)}
+                  />
+                )}
+                {isChat && connected && (
+                  <TooltipIconButton
+                    tooltip={t(panelOpen ? 'panel.hide' : 'panel.open')}
+                    aria-expanded={panelOpen}
+                    aria-controls={panelOpen ? WORKSPACE_ID : undefined}
+                    data-shell-focus="workspace-toggle"
+                    className="size-7 touch:size-9"
+                    onClick={togglePanel}
+                  >
+                    <PanelRightIcon aria-hidden />
+                  </TooltipIconButton>
+                )}
+                <NotificationBell
+                  store={notifications}
+                  current={active === NOTIFICATIONS}
+                  variant="header"
+                  onOpen={() => openPage(NOTIFICATIONS)}
                 />
-              )}
-            </TabsContent>
-          ))}
-        </Tabs>
-      </SidebarInset>
+                <TooltipIconButton
+                  className="size-7 touch:size-9"
+                  aria-label={t('tabs.newChat')}
+                  tooltip={t('sidebar.newChat')}
+                  onClick={() => open(null)}
+                >
+                  <Plus />
+                </TooltipIconButton>
+              </ShellHeader>
+              <ConversationFind
+                store={find.store}
+                threadId={threadId}
+                focusFallback={focusConversation}
+              />
+              {tabs.map((tab) => (
+                <TabsContent
+                  key={tab.key}
+                  value={tab.key}
+                  keepMounted
+                  className="flex min-h-0 flex-col"
+                >
+                  {tab.kind === 'archive' ? (
+                    active === ARCHIVE &&
+                    connected && (
+                      <Archive
+                        revision={archiveRevision}
+                        actions={actions}
+                        open={open}
+                        openMatch={openMatch}
+                        setArchived={setArchived}
+                      />
+                    )
+                  ) : tab.kind === 'notifications' ? (
+                    active === NOTIFICATIONS &&
+                    connected && (
+                      <div
+                        data-slot="page-scroller"
+                        className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+                      >
+                        <div
+                          className={
+                            pageColumn('wide') +
+                            ' flex min-h-full flex-col pt-2 pb-8'
+                          }
+                        >
+                          <NotificationCentreView
+                            store={notifications}
+                            toasterId={toasterId}
+                            renderThreadLink={(thread, props) => (
+                              <button
+                                type="button"
+                                {...props}
+                                onClick={() => open(thread)}
+                              />
+                            )}
+                          />
+                        </div>
+                      </div>
+                    )
+                  ) : tab.kind === 'deleted' ? (
+                    <p role="status" className="p-4 text-muted-foreground">
+                      {t('thread.deleted')}
+                    </p>
+                  ) : (
+                    <Chat
+                      models={models}
+                      user={user}
+                      fork={actions.fork}
+                      openThread={openById}
+                      deleted={deleted}
+                      target={
+                        tab.key === active && find.target !== undefined
+                          ? find.target
+                          : tab.target
+                      }
+                      tabKey={tab.key}
+                      thread={tab.thread}
+                      history={history}
+                      update={update}
+                      reloadHistory={reload}
+                      setArchived={setArchived}
+                      active={active === tab.key && connected}
+                    />
+                  )}
+                </TabsContent>
+              ))}
+            </Tabs>
+          </>
+        )}
+      </WorkspaceLayout>
       <Toaster id={toasterId} />
     </>
   );

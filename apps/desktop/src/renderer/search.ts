@@ -20,7 +20,7 @@ import {
 } from '@overture-os/ui';
 import type { createConversation, Feed } from './conversation';
 
-export type ChatTarget = { seq: number } | 'composer' | null;
+export type ChatTarget = { seq: number; focus?: boolean } | 'composer' | null;
 
 type MessageMatch = ConversationMatch & { seq: number };
 export type FeedTarget = ChatTarget | MessageMatch;
@@ -125,8 +125,10 @@ export function useSearchTarget(
       };
     }
     visited.current = target;
-    message.tabIndex = -1;
-    message.focus({ preventScroll: true });
+    if (target.focus !== false) {
+      message.tabIndex = -1;
+      message.focus({ preventScroll: true });
+    }
     message.scrollIntoView({ block: 'center' });
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
       message.animate(

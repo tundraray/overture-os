@@ -7,10 +7,9 @@ import {
   buttonVariants,
   cn,
   ShellHeader,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  ForksMenu,
+  useConversationForks,
+  ForksMenuItems,
   Skeleton,
   Tooltip,
   TooltipContent,
@@ -20,18 +19,17 @@ import type { ReactElement, ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuiState } from '@assistant-ui/react';
 import {
-  GitBranchIcon,
   MenuIcon,
   PanelRightIcon,
   SquarePenIcon,
   WorkflowIcon,
 } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { ShimmerLabel } from '@/components/surfaces';
 
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import type { ThreadForksResponse } from '@overture-os/contracts';
-import { useResource, type Resource } from '@/hooks/use-resource';
+import { readErrors, type Resource } from '@/hooks/use-resource';
 import { useFeedStoreSelector } from '@/features/chat/feed/feed-context';
 import {
   isPageRoute,
@@ -370,37 +368,18 @@ function TrackerTaskCaption() {
   );
 }
 
-const MENU_LINE = 'text-muted-foreground px-1.5 py-1 text-caption';
-
 /** FK-04: the source conversation's forks, while it has one (KD-10); the menu reads the list at every open. */
 function ForksButton() {
-  const t = useTranslations('shell.forks');
   const thread = useFeedStoreSelector(
     useConversationFeed(),
     (state) => (state.view?.kind === 'thread' ? state.view.thread : null),
     null,
   );
   if (thread === null || thread.forkCount === 0) return null;
-  const count = thread.forkCount;
   return (
-    <DropdownMenu>
-      <WithTooltip label={t('tooltip', { count })}>
-        <DropdownMenuTrigger
-          className={buttonVariants({
-            variant: 'ghost',
-            size: 'sm',
-            className: 'shrink-0 tabular-nums',
-          })}
-          aria-label={t('label', { count })}
-        >
-          <GitBranchIcon aria-hidden />
-          {count}
-        </DropdownMenuTrigger>
-      </WithTooltip>
-      <DropdownMenuContent align="end" className="w-auto min-w-56">
-        <ForksList threadId={thread.id} forkCount={count} />
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ForksMenu count={thread.forkCount}>
+      <ForksList threadId={thread.id} forkCount={thread.forkCount} />
+    </ForksMenu>
   );
 }
 
@@ -413,10 +392,11 @@ export function useThreadForks(
   forkCount: number,
 ): Resource<ThreadForksResponse> {
   const { apiClient } = useShellServices();
-  return useResource(
-    () => apiClient.getThreadForks(threadId),
-    `${threadId}:${forkCount}`,
-    'web-shell forks',
+  return useConversationForks(
+    threadId,
+    forkCount,
+    apiClient.getThreadForks,
+    readErrors,
   );
 }
 
@@ -428,33 +408,13 @@ function ForksList({
   threadId: string;
   forkCount: number;
 }) {
-  const t = useTranslations('shell.forks');
-  const tThread = useTranslations('shell.thread');
-  const format = useFormatter();
   const forks = useThreadForks(threadId, forkCount);
-  if (forks.status === 'loading')
-    return <p className={MENU_LINE}>{t('loading')}</p>;
-  if (forks.status === 'error')
-    return (
-      <>
-        <p className={MENU_LINE}>{t('loadFailed')}</p>
-        <DropdownMenuItem closeOnClick={false} onClick={forks.reload}>
-          {t('retry')}
-        </DropdownMenuItem>
-      </>
-    );
-  return forks.data?.threads.map((fork) => (
-    <DropdownMenuItem
-      key={fork.id}
-      render={<ShellLink href={threadPath(fork.id)} />}
-      className="flex-col items-start gap-0"
-    >
-      <span>{fork.title ?? tThread('untitled')}</span>
-      <span className="text-muted-foreground text-caption">
-        {format.dateTime(new Date(fork.createdAt), 'dayTime')}
-      </span>
-    </DropdownMenuItem>
-  ));
+  return (
+    <ForksMenuItems
+      forks={forks}
+      link={(fork) => <ShellLink href={threadPath(fork.id)} />}
+    />
+  );
 }
 
 /** Fixed page headings: "My access" (enterprise-access MC-7), "Archive" (HO-07). */

@@ -1,7 +1,14 @@
 import { openAsBlob } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { app, clipboard, dialog, session, type WebContents } from 'electron';
+import {
+  app,
+  clipboard,
+  dialog,
+  session,
+  shell,
+  type WebContents,
+} from 'electron';
 import {
   apiErrorFields,
   createChatApi,
@@ -10,6 +17,9 @@ import {
   fileContentUrl,
   fileUpload,
   messagePath,
+  messageSeqOf,
+  safeHref,
+  threadIdOf,
   requestBody,
   threadExportPath,
   threadImport,
@@ -264,6 +274,22 @@ export function createDesktop(
       return detail.kind === 'deep_agent' && detail.content.selfLearning;
     },
     copyText,
+    async openAnswerLink(href, threadId) {
+      const safe = safeHref(href);
+      if (!safe || safe.startsWith('#'))
+        throw new DesktopError('Invalid link.');
+      const base = new URL(threadPath(threadId), __SERVER_ORIGIN__);
+      const url = URL.parse(safe, base);
+      if (!url || !safeHref(url.href)) throw new DesktopError('Invalid link.');
+      const id =
+        url.origin === base.origin ? threadIdOf(url.pathname) : undefined;
+      if (id !== undefined) {
+        const seq = messageSeqOf(url.searchParams);
+        return seq === null ? { threadId: id } : { threadId: id, seq };
+      }
+      await shell.openExternal(url.href);
+      return null;
+    },
     copyThreadLink(threadId) {
       return copyText(new URL(threadPath(threadId), __SERVER_ORIGIN__).href);
     },

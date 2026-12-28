@@ -31,7 +31,7 @@ import {
 import { $prose } from '@milkdown/kit/utils';
 import { shallow } from 'zustand/shallow';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { linkPolicy } from '@/features/chat/content/markdown-policy';
+import { linkPolicy } from '@overture-os/ui';
 import { emptyParagraphAt, insertBlock, type InsertKind } from './insert-block';
 
 export type InsertMenu = {

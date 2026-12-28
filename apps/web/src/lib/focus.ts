@@ -1,3 +1,5 @@
+import { isFinePointer } from '@overture-os/ui';
+export { isFinePointer };
 import { logger } from '@/lib/logger';
 import {
   SETTINGS_ANCHORS,
@@ -21,10 +23,6 @@ const MAX_FRAMES = 30;
 
 /** Frames the focused target is watched (about five seconds): long enough for a route's server round trip. */
 const SETTLE_FRAMES = 300;
-
-/** A fine pointer (mouse, trackpad) gets the composer focused; a coarse one must not raise the on-screen keyboard. */
-export const isFinePointer = (): boolean =>
-  window.matchMedia('(pointer: fine)').matches;
 
 /** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'beside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access", 'heading:<anchor>' → the heading of a setting group (`settingsHeading`). */
 export const shellTargetElement = (target: FocusTarget): HTMLElement | null =>

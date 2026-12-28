@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ForksOverview,
   formatFileSize,
   ConversationMeterLine,
   FileName,
@@ -10,7 +11,7 @@ import {
   waitingTitleOf,
 } from '@overture-os/ui';
 
-import { ClockArrowUp, GitBranchIcon } from 'lucide-react';
+import { ClockArrowUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type {
@@ -660,46 +661,14 @@ function ForksRead({
   return <ForksFrame widget={itemsOfResource(forks, (list) => list.threads)} />;
 }
 
-/** The forks newest first; a row opens the fork in the centre, closing the shelf below 1024 px first. */
 function ForksFrame({ widget }: { widget: WidgetItems<ThreadSummary> }) {
-  const t = useTranslations('shell.panel.overview');
-  const tThread = useTranslations('shell.thread');
-  const format = useFormatter();
   const closeShelf = useCloseShelf();
   return (
-    <OverviewWidget
-      Icon={GitBranchIcon}
-      heading={t('forks')}
+    <ForksOverview
       widget={widget}
-      count={(forks) => String(forks.length)}
-    >
-      {(forks) => (
-        <OverviewList items={forks} keyOf={(fork) => fork.id}>
-          {(fork) => {
-            const title = fork.title ?? tThread('untitled');
-            const at = formatListTime(format, fork.createdAt);
-            return (
-              <ShellLink
-                href={threadPath(fork.id)}
-                aria-label={rowName(title, at)}
-                onClick={closeShelf}
-                className={ROW_BUTTON}
-              >
-                <RowLine
-                  icon={
-                    <GitBranchIcon
-                      aria-hidden
-                      className="text-muted-foreground size-3.5"
-                    />
-                  }
-                  text={title}
-                  aside={at}
-                />
-              </ShellLink>
-            );
-          }}
-        </OverviewList>
+      renderLink={(fork, props) => (
+        <ShellLink {...props} href={threadPath(fork.id)} onClick={closeShelf} />
       )}
-    </OverviewWidget>
+    />
   );
 }

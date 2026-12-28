@@ -30,7 +30,7 @@ import { groupThreads } from '@overture-os/client';
 import { adjacentThread } from '@/features/shell/history/group-threads';
 import { listEntriesOf } from '@/features/shell/history/list-entries';
 import { ThreadImportInput } from '@/features/shell/history/import-thread';
-import { selectedPillElement } from '@/features/shell/workspace/workspace-panel';
+import { selectedPillElement } from '@overture-os/ui';
 import { parseShellRoute, threadPath } from '@/lib/shell-route';
 import {
   ShellActionsContext,

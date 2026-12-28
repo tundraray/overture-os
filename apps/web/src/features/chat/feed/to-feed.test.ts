@@ -25,6 +25,7 @@ import {
 
 import {
   applyDraftPart,
+  chatMessages,
   isOwnTextMessage,
   draftAfterRead,
   reasoningTimesAfterRead,
@@ -168,6 +169,25 @@ function sourced(
     },
   });
 }
+
+it('binds a reply in the desktop feed to the latest preceding source in its turn', () => {
+  const view = conversationView({
+    entries: [
+      task,
+      turnAnswer(2, ['first']),
+      sourced(3, 'first', [[1, 'Old handbook']]),
+      turnAnswer(4, ['second']),
+      sourced(5, 'second', [[1, 'Updated handbook']]),
+      turnAnswer(6),
+      message('user_message', 7, 7),
+      turnAnswer(8),
+    ],
+  });
+  const titles = chatMessages(view, null).flatMap((row) =>
+    row.role === 'assistant' ? [row.sources.map((source) => source.title)] : [],
+  );
+  expect(titles).toEqual([[], ['Old handbook'], ['Updated handbook'], []]);
+});
 
 const seconds = (ms: number): number =>
   (ms - Date.parse(fixtureTime(0))) / 1000;

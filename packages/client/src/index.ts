@@ -18,3 +18,6 @@ export * from './history-places';
 export * from './seen-marker';
 export * from './notification-centre';
 export * from './history-selection';
+export * from './href';
+export * from './panel-store';
+export * from './feed-source';

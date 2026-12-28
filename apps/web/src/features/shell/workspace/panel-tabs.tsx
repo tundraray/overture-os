@@ -2,38 +2,12 @@
 
 import {
   fileKindIcon,
-  buttonVariants,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  cn,
-  TooltipIconButton,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   agentDescription,
+  WorkspaceTabs,
+  selectedPillElement,
 } from '@overture-os/ui';
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type FC,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react';
-import { LayoutGrid, PlusIcon, XIcon } from 'lucide-react';
+import { createContext, useContext, type FC } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { useStore } from 'zustand';
 import type {
   AgentNode,
   ConversationTraining,
@@ -68,14 +42,12 @@ import { OutlineTab } from './outline-tab';
 import { OverviewTab } from './overview-tab';
 import { PANEL_TAB_ICON } from './panel-tab-icons';
 import {
-  selectedTabOf,
   tabKey,
   type PanelTab,
   type PanelTabKind,
 } from '@/lib/shell/panel-store';
 import type { ChatTasks } from '@/lib/shell/chat-tasks';
 import { FocusSchema } from './schema-panel';
-import { selectedPillElement, toggleElement } from './workspace-panel';
 
 /** What the tabs of the conversation on screen read besides their params. */
 export type PanelData = {
@@ -354,51 +326,27 @@ export function menuViews({
   return views;
 }
 
-const pillSelector = (key: string): string =>
-  `[data-panel-pill="${CSS.escape(key)}"]`;
+function tabPresentation(tab: PanelTab) {
+  const { Label, Hint } = viewOf(tab);
+  return {
+    label: <Label tab={tab} />,
+    hint: Hint && <Hint tab={tab} />,
+    icon: <PillIcon tab={tab} />,
+  };
+}
 
-/** The pinned Overview's value in the row: no tab key is a bare `overview`, and the store holds it as null. */
-const OVERVIEW = 'overview';
+const focusBeside = () => focusShellTarget('beside-composer');
 
-/**
- * The panel's content: the row of pills — the pinned Overview first, then the tabs — with «+» and «×» in the chrome
- * row, and the selected tab's body, Overview's while no tab is selected.
- */
 export function PanelTabs({
   data,
   onHide,
 }: {
   data: PanelData;
-  /** «×» of the panel and Esc below 1024 px. */
   onHide: () => void;
 }) {
-  const t = useTranslations('shell.panel');
   const { panel, leaveGuard, editDrafts } = useShellServices();
-  const tabs = useStore(panel, (state) => state.tabs);
-  const selected = useStore(panel, selectedTabOf);
-  const focusPending = useStore(panel, (state) => state.focusPending);
-  const hintId = useId();
-
-  // An open from the feed or the menu puts focus on the selected pill (UXRD KD-7); "Ask aside" in the beside
-  // conversation's field, which appears with its tab's body (design-beside.md, KD-4).
-  useEffect(() => {
-    if (focusPending === null) return;
-    panel.setState({ focusPending: null });
-    if (focusPending === 'beside-composer') focusShellTarget('beside-composer');
-    else selectedPillElement()?.focus();
-  }, [focusPending, panel, selected]);
-
-  // Esc on the row goes back to the button that opened the selected tab, else to the panel button (Accessibility).
-  const backFromRow = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'Escape') return;
-    const key = panel.getState().selected;
-    const target =
-      (key === null ? null : panel.openerOf(key)) ?? toggleElement();
-    target?.focus();
-  };
-
-  // «×», Delete on a pill and "Close tab" of a gone item: a tab with an unsaved edit asks first; focus goes to the pill
-  // now selected, Overview's after the last tab.
+  const keyboardInset = useKeyboardInset();
+  const views = menuViews(data);
   const closeTab = (key: string): void => {
     const close = (): void => {
       panel.close(key);
@@ -412,311 +360,23 @@ export function PanelTabs({
       });
   };
 
-  const closeByKey = (event: KeyboardEvent<HTMLElement>, key: string): void => {
-    if (event.key !== 'Delete') return;
-    event.preventDefault();
-    closeTab(key);
-  };
-
-  const selectedKey = selected === null ? null : tabKey(selected);
-  const { listRef, fade } = useSelectedInView(selectedKey, tabs);
-  const keyboardInset = useKeyboardInset();
   return (
     <PanelDataContext value={data}>
-      <Tabs
-        value={selectedKey ?? OVERVIEW}
-        onValueChange={(value: string) =>
-          panel.select(value === OVERVIEW ? null : value)
-        }
-        className="min-h-0 flex-1 gap-0"
-        // The bottom of a tab stands above the on-screen keyboard and the device's home indicator.
-        style={{
-          paddingBottom: `max(${keyboardInset}px, env(safe-area-inset-bottom))`,
+      <WorkspaceTabs
+        panel={panel}
+        views={views}
+        presentation={tabPresentation}
+        onHide={onHide}
+        close={closeTab}
+        keyboardInset={keyboardInset}
+        focusBeside={focusBeside}
+      >
+        {(tab, onClose) => {
+          if (tab === null) return <OverviewTab data={data} views={views} />;
+          const { Body } = viewOf(tab);
+          return <Body tab={tab} onClose={onClose} />;
         }}
-      >
-        <div className="flex h-(--chrome-height) shrink-0 items-center gap-1 px-3">
-          <span id={hintId} hidden>
-            {t('tabHint')}
-          </span>
-          <TabsList
-            variant="pill"
-            aria-label={t('tabList')}
-            onKeyDown={backFromRow}
-            className="min-w-0 flex-1"
-          >
-            <OverviewPill />
-            {/* Only the tabs scroll and fade; Overview and its line stay at the left edge, in the same tab list. */}
-            <div
-              ref={listRef}
-              className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto"
-              style={fadeStyle(fade)}
-            >
-              {tabs.map((tab) => {
-                const key = tabKey(tab);
-                return (
-                  <Pill
-                    key={key}
-                    tab={tab}
-                    tabKeyValue={key}
-                    hintId={hintId}
-                    onKeyDown={(event) => closeByKey(event, key)}
-                    onClose={() => closeTab(key)}
-                  />
-                );
-              })}
-            </div>
-          </TabsList>
-          <ViewMenu data={data} />
-          <TooltipIconButton
-            tooltip={t('hide')}
-            size="icon-sm"
-            className="text-subtle-foreground hover:text-muted-foreground size-7 p-0 touch:size-7"
-            onClick={onHide}
-          >
-            <XIcon aria-hidden />
-          </TooltipIconButton>
-        </div>
-        <TabsContent
-          value={selectedKey ?? OVERVIEW}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4"
-        >
-          {selected === null || selectedKey === null ? (
-            <OverviewTab data={data} views={menuViews(data)} />
-          ) : (
-            <SelectedBody
-              tab={selected}
-              onClose={() => closeTab(selectedKey)}
-            />
-          )}
-        </TabsContent>
-      </Tabs>
+      </WorkspaceTabs>
     </PanelDataContext>
-  );
-}
-
-/** A pill's wrapper around its tab: hover and the selected fill cover the tab and anything beside it. */
-const PILL_WRAPPER =
-  'text-muted-foreground hover:bg-state-hover has-data-active:bg-state-active has-data-active:text-foreground flex h-7 shrink-0 items-center rounded-md';
-
-/**
- * The pinned Overview pill (tab-pill, «Закреплённая таблетка»): first, without «×» or the Delete description, and a
- * hairline after it before the scrolling tabs.
- */
-function OverviewPill() {
-  const t = useTranslations('shell.panel.views');
-  return (
-    <div className="flex shrink-0 items-center gap-1">
-      <div className={PILL_WRAPPER}>
-        <TabsTrigger
-          value={OVERVIEW}
-          data-panel-pill={OVERVIEW}
-          className="group-data-[variant=pill]/tabs-list:pr-1.5"
-        >
-          <LayoutGrid aria-hidden />
-          <span>{t('overview')}</span>
-        </TabsTrigger>
-      </div>
-      <span aria-hidden className="bg-border-hairline h-4 w-px" />
-    </div>
-  );
-}
-
-/** The width of the fade at a clipped edge of the row (tab-pill, «Ряд»). */
-const FADE_PX = 24;
-
-type Fade = { start: boolean; end: boolean };
-
-/** Fades the clipped edges only: a row that fits, or its scrolled-to end, stays sharp. */
-function fadeStyle({ start, end }: Fade): CSSProperties | undefined {
-  if (!start && !end) return undefined;
-  const from = start ? 'transparent' : 'black';
-  const to = end ? 'transparent' : 'black';
-  const mask = `linear-gradient(to right, ${from} 0, black ${start ? FADE_PX : 0}px, black calc(100% - ${end ? FADE_PX : 0}px), ${to} 100%)`;
-  return { maskImage: mask, WebkitMaskImage: mask };
-}
-
-/**
- * Keeps the selected pill whole in view of the row (tab-pill: the selected pill is always scrolled fully into view)
- * whenever the selection or a width changes — a pill's name arriving after a reload widens it — and says which
- * edges are clipped.
- */
-function useSelectedInView(
-  selectedKey: string | null,
-  tabs: readonly PanelTab[],
-): { listRef: RefObject<HTMLDivElement | null>; fade: Fade } {
-  const listRef = useRef<HTMLDivElement>(null);
-  const [fade, setFade] = useState<Fade>({ start: false, end: false });
-
-  useEffect(() => {
-    const list = listRef.current;
-    if (list === null) return;
-    const measureFade = (): void => {
-      const start = list.scrollLeft > 0;
-      const end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
-      setFade((current) =>
-        current.start === start && current.end === end
-          ? current
-          : { start, end },
-      );
-    };
-    const reveal = (): void => {
-      const pill =
-        selectedKey === null
-          ? null
-          : list
-              .querySelector<HTMLElement>(pillSelector(selectedKey))
-              ?.closest<HTMLElement>('[data-pill-wrapper]');
-      if (pill != null) {
-        const row = list.getBoundingClientRect();
-        const box = pill.getBoundingClientRect();
-        // Clear of the fade; at the row's own ends the scroll stops by itself.
-        const left = row.left + FADE_PX;
-        const right = row.right - FADE_PX;
-        if (box.left < left) list.scrollLeft -= left - box.left;
-        else if (box.right > right) list.scrollLeft += box.right - right;
-      }
-      measureFade();
-    };
-    reveal();
-    const observer = new ResizeObserver(reveal);
-    observer.observe(list);
-    for (const child of Array.from(list.children)) observer.observe(child);
-    list.addEventListener('scroll', measureFade, { passive: true });
-    return () => {
-      observer.disconnect();
-      list.removeEventListener('scroll', measureFade);
-    };
-  }, [selectedKey, tabs]);
-
-  return { listRef, fade };
-}
-
-/**
- * One pill (tab-pill, Anatomy): the tab with the view's icon and name, and the pointer-only «×» beside it in a shared
- * wrapper, since a button cannot hold a button. A cut name shows whole in a tooltip below.
- */
-function Pill({
-  tab,
-  tabKeyValue,
-  hintId,
-  onKeyDown,
-  onClose,
-}: {
-  tab: PanelTab;
-  tabKeyValue: string;
-  hintId: string;
-  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-  onClose: () => void;
-}) {
-  const { Label, Hint } = viewOf(tab);
-  const nameRef = useRef<HTMLSpanElement>(null);
-  const [truncated, setTruncated] = useState(false);
-  // The name arrives after its first read and may cross the 160 px limit: measured on every change of its text or size.
-  useLayoutEffect(() => {
-    const name = nameRef.current;
-    if (name === null) return;
-    const measure = (): void =>
-      setTruncated(name.scrollWidth > name.clientWidth);
-    measure();
-    const resized = new ResizeObserver(measure);
-    resized.observe(name);
-    const rewritten = new MutationObserver(measure);
-    rewritten.observe(name, {
-      characterData: true,
-      childList: true,
-      subtree: true,
-    });
-    return () => {
-      resized.disconnect();
-      rewritten.disconnect();
-    };
-  }, []);
-  return (
-    <div data-pill-wrapper="" className={cn(PILL_WRAPPER, 'group/pill pr-1')}>
-      <Tooltip disabled={!truncated && Hint === undefined}>
-        <TooltipTrigger
-          render={
-            <TabsTrigger
-              value={tabKeyValue}
-              data-panel-pill={tabKeyValue}
-              aria-describedby={hintId}
-              onKeyDown={onKeyDown}
-            />
-          }
-        >
-          <PillIcon tab={tab} />
-          <span ref={nameRef}>
-            <Label tab={tab} />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {Hint === undefined ? <Label tab={tab} /> : <Hint tab={tab} />}
-        </TooltipContent>
-      </Tooltip>
-      {/* Pointer only: the keyboard closes a tab with Delete (tab-pill, Accessibility). */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden
-        onClick={onClose}
-        className="text-subtle-foreground hover:bg-state-hover hover:text-foreground flex size-4 shrink-0 items-center justify-center rounded-sm"
-      >
-        <XIcon className="size-3" />
-      </button>
-    </div>
-  );
-}
-
-function SelectedBody({ tab, onClose }: BodyProps<PanelTab>) {
-  const { Body } = viewOf(tab);
-  return <Body tab={tab} onClose={onClose} />;
-}
-
-/** «+» (MC-3): the conversation's views; an open view is selected, another opens at the end of the row. */
-function ViewMenu({ data }: { data: PanelData }) {
-  const t = useTranslations('shell.panel');
-  const { panel } = useShellServices();
-  const chosen = useRef(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <DropdownMenu onOpenChange={(open) => open && (chosen.current = false)}>
-      <DropdownMenuTrigger
-        ref={trigger}
-        aria-label={t('addView')}
-        className={cn(
-          buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-          // One size on any pointer (tab-pill, Variants & Sizes): over the button's own touch size.
-          'text-subtle-foreground hover:text-muted-foreground data-popup-open:bg-state-active size-7 shrink-0 p-0 touch:size-7',
-        )}
-      >
-        <PlusIcon aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        aria-label={t('addView')}
-        // After a choice focus goes to the selected pill; Esc returns it to «+».
-        finalFocus={() =>
-          chosen.current ? (selectedPillElement() ?? true) : true
-        }
-      >
-        {menuViews(data).map((view) => {
-          const { Label } = viewOf(view);
-          const Icon = PANEL_TAB_ICON[view.kind];
-          return (
-            <DropdownMenuItem
-              key={view.kind}
-              onClick={() => {
-                chosen.current = true;
-                // «+» is the opener Esc on the row goes back to: the item leaves with the menu.
-                panel.open(data.threadId, view, trigger.current);
-              }}
-            >
-              <Icon aria-hidden className="size-3.5" />
-              <Label tab={view} />
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

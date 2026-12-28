@@ -17,7 +17,7 @@ import {
 } from '@/lib/focus';
 import { threadPath } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
-import { selectedPillElement } from '@/features/shell/workspace/workspace-panel';
+import { selectedPillElement } from '@overture-os/ui';
 import {
   BrowserNotificationAction,
   type RowNotifications,

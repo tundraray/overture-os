@@ -11,7 +11,8 @@ import {
   highlighterFor,
   logNotColoured,
   readyFor,
-} from '@/features/chat/content/code-highlight';
+} from '@overture-os/ui';
+import { logger } from '@/lib/logger';
 
 const key = new PluginKey<DecorationSet>('codeColours');
 
@@ -84,7 +85,7 @@ export const codeColours = $prose(() => {
           if (highlighter !== null && !view.isDestroyed)
             view.dispatch(view.state.tr.setMeta(key, true));
         },
-        (error: unknown) => logNotColoured(language, error),
+        (error: unknown) => logNotColoured(language, error, logger.warn),
       );
     });
 

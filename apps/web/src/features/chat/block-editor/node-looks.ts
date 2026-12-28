@@ -37,8 +37,8 @@ import {
   TABLE_ROW_CLASS,
   TABLE_WRAPPER_CLASS,
   UNSAFE_LINK_CLASS,
+  linkPolicy,
 } from '@overture-os/ui';
-import { linkPolicy } from '@/features/chat/content/markdown-policy';
 
 const withClass = (value: string) => () => ({ class: value });
 

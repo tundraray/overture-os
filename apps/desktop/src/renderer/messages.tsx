@@ -1,5 +1,5 @@
 import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import {
   canForkThread,
   chatMessages,
@@ -8,7 +8,7 @@ import {
   isOwnTextMessage,
   turnTimes,
 } from '@overture-os/client';
-import type { FileSummary } from '@overture-os/contracts';
+import { LanguageSchema, type FileSummary } from '@overture-os/contracts';
 import {
   ACTION_BUTTON_CLASS,
   SEARCH_MARK_CLASS,
@@ -16,6 +16,11 @@ import {
   UPPER_THIRD_CLASS,
   TurnTimeCaption,
   AnswerFooter,
+  AnswerSourcesContext,
+  AnswerLink,
+  ScheduleCaption,
+  SourceCaption,
+  sourceCaption,
   AnswerRoot,
   UserMessageRoot,
   UserMessageContent,
@@ -24,6 +29,7 @@ import {
   EditMessageButton,
   MessageEditField,
   ReplyError,
+  HistoryMark,
   ToolProgressRow,
   ChatMessageRow,
   CopyAction,
@@ -46,7 +52,7 @@ type MessagesProps = Pick<Feed, 'view' | 'draft'> & {
   quote: (text: string) => void;
   fork: HistoryActions['fork'];
   retry: (id: string) => Promise<void>;
-  openThread: (id: string) => Promise<void>;
+  openThread: (id: string, target?: { seq: number }) => Promise<void>;
   setStar: ReturnType<typeof createConversation>['setStar'];
 };
 
@@ -168,12 +174,14 @@ export function UserMessage({
   files,
   text,
   actions,
+  caption,
   edit,
 }: {
   id: string;
   files: readonly FileSummary[];
   text: string;
   actions: ReactNode;
+  caption?: ReactNode;
   edit?: Pick<ComponentProps<typeof EditableUserMessage>, 'seq' | 'field'>;
 }) {
   const content = (
@@ -187,6 +195,7 @@ export function UserMessage({
   );
   return (
     <UserMessageRoot data-message-id={id} className={UPPER_THIRD_CLASS}>
+      {caption}
       <MessageAttachments files={files} size="small" />
       {edit ? (
         <EditableUserMessage {...edit}>{content}</EditableUserMessage>
@@ -198,6 +207,8 @@ export function UserMessage({
 }
 
 export function Messages({ view, draft, ...props }: MessagesProps) {
+  const t = useTranslations('chat');
+  const locale = LanguageSchema.parse(useLocale());
   const entries = view?.entries;
   const times = useMemo(() => turnTimes(entries ?? []), [entries]);
   const messages = chatMessages(view, draft);
@@ -211,6 +222,7 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
           <ToolProgressRow
             {...message.progress}
             createdAt={message.createdAt}
+            sources={message.sources}
             renderFile={(file) => (
               <MessageAttachments files={[file]} size="small" />
             )}
@@ -221,6 +233,12 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
         </AnswerRoot>
       );
     }
+    if (role === 'compaction')
+      return (
+        <div key={id} data-message-id={id}>
+          <HistoryMark event={message.event} at={entry.createdAt} />
+        </div>
+      );
     if (role === 'failure') {
       return (
         view && (
@@ -266,7 +284,20 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
         own={isOwnTextMessage({ text, custom }, view.trackerTask !== null)}
       />
     );
-    if (role === 'user')
+    if (role === 'user') {
+      const caption =
+        entry?.kind === 'agent_message'
+          ? sourceCaption(
+              t,
+              locale,
+              {
+                kind: 'parent',
+                fromConversation:
+                  entry.content.agentId === view?.chat.rootAgentId,
+              },
+              false,
+            )
+          : null;
       return (
         <UserMessage
           key={id}
@@ -274,6 +305,18 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
           text={text}
           files={user?.content.files ?? files}
           actions={actions}
+          caption={
+            user?.content.schedule ? (
+              <ScheduleCaption
+                mark={user.content.schedule}
+                link={({ href, ...link }) => (
+                  <AnswerLink policy={{ kind: 'new-tab', href }} {...link} />
+                )}
+              />
+            ) : (
+              caption && <SourceCaption text={caption} />
+            )
+          }
           edit={
             editable && view
               ? {
@@ -293,15 +336,18 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
           }
         />
       );
+    }
     return (
       <AnswerRoot key={id} data-message-id={id} className={SEARCH_MARK_CLASS}>
         <ChatMessageRow role={role}>
           {text && (
-            <MarkdownAnswer
-              text={text}
-              running={entry === null}
-              CodeHeader={CodeHeader}
-            />
+            <AnswerSourcesContext value={message.sources}>
+              <MarkdownAnswer
+                text={text}
+                running={entry === null}
+                CodeHeader={CodeHeader}
+              />
+            </AnswerSourcesContext>
           )}
         </ChatMessageRow>
         {text && (

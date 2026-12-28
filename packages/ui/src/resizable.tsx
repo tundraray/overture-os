@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import { cn } from './utils';
 import * as ResizablePrimitive from 'react-resizable-panels';
 
 function ResizablePanelGroup({

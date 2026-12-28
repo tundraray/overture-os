@@ -450,7 +450,7 @@ flowchart TD
 | Какая беседа открыта | адрес → controlled `threadId` | `parseShellRoute(usePathname())` |
 | Сайдбар развёрнут, шторка открыта | `SidebarProvider` + cookie `sidebar_state` | `useSidebar()` |
 | Тема | next-themes (`localStorage['theme']`) | `useTheme()` |
-| Правая панель открыта, её вкладки и выбранная | `PanelStore` (`services.panel`, [panel-store.ts](../../../apps/web/src/lib/shell/panel-store.ts)), у каждой беседы в `localStorage`; ширина — `useState` в `ShellMain` | `useStore(services.panel)` |
+| Правая панель открыта, её вкладки и выбранная | `PanelStore` (`services.panel`, [panel-store.ts](../../../packages/client/src/panel-store.ts)), у каждой беседы в `localStorage`; ширина хранится в `WorkspaceLayout` на время сеанса вкладки | `useStore(services.panel)` |
 | Статус истории, `loadMoreFailed`, `titleWaiting`, `activityAt`, отказ первого сообщения | `ShellStatus` (KD-2) | `useShellStatus(selector)` |
 
 `ChatRuntimeProvider` один раз на монтирование создаёт `ShellServices` ([`shell-services.ts`](../../../apps/web/src/lib/shell/shell-services.ts)): клиент API, `ShellStatus`, поток событий, хранилища лент, адаптер списка и сторы других фич. `ShellActionsProvider` раздаёт компонентам `newChat`, `leaveTo`, `retryHistory` и `retrySwitch`.
@@ -821,7 +821,7 @@ L1-сценарии в браузере (production-сборка против р
 Текст ответа модели — недоверенный ввод: его может задать пользователь, документ из инструмента или prompt injection.
 
 - Сырой HTML не исполняется: `rehype-raw` не подключён, штатный `urlTransform` react-markdown сохранён; политика ниже — второй слой поверх него.
-- **Ссылки** (`linkPolicy` в `features/chat/content/markdown-policy.ts` поверх `safeHref()`): опасная схема или не-URL → текст без `href`; `#фрагмент` → переход внутри документа; `mailto:` → без `target`; остальные, включая пути того же origin, → новая вкладка с `rel="noopener noreferrer"`. Переход в той же вкладке выгрузил бы оболочку с открытой беседой, а путь из ответа модели может вести за пределы группы `(chat)`.
+- **Ссылки** (`linkPolicy` из `@overture-os/ui` поверх `safeHref()` из `@overture-os/client`): опасная схема или не-URL → текст без `href`; `#фрагмент` → переход внутри документа; `mailto:` → без `target`; остальные, включая пути того же origin, → новая вкладка с `rel="noopener noreferrer"`. Переход в той же вкладке выгрузил бы оболочку с открытой беседой, а путь из ответа модели может вести за пределы группы `(chat)`.
 - **Картинки** из текста ответа, отчёта и документа не загружаются: адрес выбирает модель, и запрос по нему мог бы унести данные беседы. На месте каждой картинки — ссылка «Изображение: {alt}» в новой вкладке, когда `linkPolicy` открывает такой адрес в новой вкладке, иначе заглушка.
 - **Текст ответа** `MarkdownText` выводит плавным показом `MarkdownTextPrimitive`, пока ответ пишется.
 - **Код** подсвечивает Shiki в цветах текущей темы через слот подсветки синтаксиса `@assistant-ui/react-markdown`. Подсветка строит разметку из токенов кода и не вставляет код как HTML.

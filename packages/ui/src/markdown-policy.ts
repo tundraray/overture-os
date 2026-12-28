@@ -1,4 +1,4 @@
-import { safeHref } from '@/lib/href';
+import { safeHref } from '@overture-os/client';
 
 /** How a link from untrusted model markdown is rendered. */
 export type LinkPolicy =

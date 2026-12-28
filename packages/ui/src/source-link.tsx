@@ -1,6 +1,8 @@
 'use client';
 
-import { cn, HoverCard } from '@overture-os/ui';
+import { cn } from './utils';
+import { HoverCard } from './popover';
+import { AnswerLink, AnswerLinkContext } from './answer-link';
 import {
   createContext,
   useContext,
@@ -10,45 +12,11 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { useTranslations } from 'next-intl';
-import { ToolSourceSchema, type ToolSource } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+import { type ToolSource } from '@overture-os/contracts';
 
-import { webPageHref } from '@/lib/href';
-import { isFinePointer } from '@/lib/focus';
-
-/**
- * The source a `source` part of a turn's message carries (chat-aui-model KD-6): its number, title and address; null
- * for any other part.
- */
-export function toolSourceOf(part: {
-  readonly type: string;
-}): ToolSource | null {
-  if (part.type !== 'source') return null;
-  return (
-    ToolSourceSchema.safeParse({
-      number: Reflect.get(part, 'number'),
-      title: Reflect.get(part, 'title'),
-      url: Reflect.get(part, 'url'),
-    }).data ?? null
-  );
-}
-
-/**
- * The sources a text's `[n]` marks lead to (chat-aui-model KD-6, DC-4): the `source` parts that stand before the text
- * `textId` in its turn's message, the nearest one with a number replacing an earlier one; sorted by number.
- */
-export function sourcesBefore(
-  parts: readonly { readonly type: string; readonly id?: unknown }[],
-  textId: string | null,
-): readonly ToolSource[] {
-  const sources = new Map<number, ToolSource>();
-  for (const part of parts) {
-    if (part.type === 'text' && part.id === textId) break;
-    const source = toolSourceOf(part);
-    if (source !== null) sources.set(source.number, source);
-  }
-  return [...sources.values()].sort((a, b) => a.number - b.number);
-}
+import { webPageHref } from '@overture-os/client';
+import { isFinePointer } from './use-media-query';
 
 /**
  * The turn's sources an answer's `[n]` marks lead to (chat-elements KD-1). Only the answer's text provides it, so
@@ -75,6 +43,7 @@ type SourceLinkProps = {
  */
 const SourceLink: FC<SourceLinkProps> = ({ source, className, children }) => {
   const t = useTranslations('chat.source');
+  const desktopLink = useContext(AnswerLinkContext);
   const [open, setOpen] = useState(false);
   const page = webPageHref(source.url);
   const title = source.title === '' ? source.url : source.title;
@@ -100,10 +69,8 @@ const SourceLink: FC<SourceLinkProps> = ({ source, className, children }) => {
         page === null ? (
           <button type="button" {...triggerProps} />
         ) : (
-          <a
-            href={page.href}
-            target="_blank"
-            rel="noopener noreferrer"
+          <AnswerLink
+            policy={{ kind: 'new-tab', href: page.href }}
             {...triggerProps}
           />
         )
@@ -120,15 +87,15 @@ const SourceLink: FC<SourceLinkProps> = ({ source, className, children }) => {
                 {title}
               </span>
             ) : (
-              <a
-                href={page.href}
-                target="_blank"
-                rel="noopener noreferrer"
+              <AnswerLink
+                policy={{ kind: 'new-tab', href: page.href }}
                 className="text-foreground line-clamp-2 min-w-0 font-medium break-words hover:underline"
               >
                 {title}
-                <span className="sr-only"> {t('newTab')}</span>
-              </a>
+                {!desktopLink && (
+                  <span className="sr-only"> {t('newTab')}</span>
+                )}
+              </AnswerLink>
             )}
           </p>
           <p className="text-muted-foreground truncate text-caption">
@@ -145,7 +112,7 @@ const SourceLink: FC<SourceLinkProps> = ({ source, className, children }) => {
       </span>
       <span className="sr-only">
         {label}
-        {page !== null && ` ${t('newTab')}`}
+        {page !== null && !desktopLink && ` ${t('newTab')}`}
       </span>
     </HoverCard>
   );

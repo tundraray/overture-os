@@ -1,4 +1,5 @@
 'use client';
+
 import { memo, useMemo } from 'react';
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
@@ -19,7 +20,7 @@ import {
 } from '@overture-os/ui';
 import { ProcedureProgress } from './procedure-progress';
 import { isRecordTool } from '@/features/chat/feed/to-feed';
-import { SourceChips, toolSourceOf } from '@/features/chat/content/source-link';
+import { toolSourceOf } from '@/features/chat/content/source-link';
 import { CallFile } from './call-file';
 import {
   useCallMarkProps,
@@ -117,10 +118,7 @@ function ToolBlock(props: ToolBlockProps) {
         onOpenChange: setOpen,
         className: SEARCH_MARK_CLASS,
       }}
-      sources={{
-        count: sources.length,
-        chips: <SourceChips sources={sources} />,
-      }}
+      sources={sources}
       renderFile={(file) => <CallFile file={file} size="small" />}
       renderProcedure={(data) => <ProcedureProgress procedure={data} />}
       renderSavedRecord={(record) => <SavedRecordActions record={record} />}

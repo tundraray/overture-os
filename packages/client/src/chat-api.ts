@@ -9,6 +9,9 @@ import {
   InterruptResponseSchema,
   ModelChoiceSchema,
   MyModelsSchema,
+  PromptHistoryResponseSchema,
+  ThreadOutlineResponseSchema,
+  ThreadForksResponseSchema,
   SectionSchema,
   SendMessageResponseSchema,
   ThreadListResponseSchema,
@@ -27,6 +30,10 @@ import {
   type MyModels,
   type NotificationLevel,
   type RenameThreadRequest,
+  type PromptHistoryResponse,
+  type ThreadOutlineResponse,
+  type ThreadForksResponse,
+  type PromptHistoryQuery,
   type Section,
   type SectionNameRequest,
   type SectionOrderRequest,
@@ -107,6 +114,53 @@ export function createChatApi(apiRequest: ChatRequest) {
     return apiRequest({
       path: `/api/threads${query}`,
       schema: ThreadListResponseSchema,
+    });
+  }
+
+  /**
+   * GET /api/prompts: one page of the user's sent texts, starred first (composer-context KD-7); `threadId` — only that
+   * conversation, `cursor` — the previous page's `nextCursor`.
+   */
+  async function listPrompts({
+    q,
+    threadId,
+    cursor,
+  }: PromptHistoryQuery): Promise<PromptHistoryResponse> {
+    const params = new URLSearchParams();
+    if (q !== undefined && q !== '') params.set('q', q);
+    if (threadId !== undefined) params.set('threadId', threadId);
+    if (cursor !== undefined) params.set('cursor', cursor);
+    const query = params.toString();
+    return apiRequest({
+      path: `/api/prompts${query === '' ? '' : `?${query}`}`,
+      schema: PromptHistoryResponseSchema,
+    });
+  }
+
+  async function getThreadForks(
+    threadId: string,
+  ): Promise<ThreadForksResponse> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/forks`,
+      schema: ThreadForksResponseSchema,
+    });
+  }
+
+  /** The conversation's outline (history-organisation FR-13): every user message and main-agent answer, by `seq`. */
+  async function getThreadOutline(
+    threadId: string,
+  ): Promise<ThreadOutlineResponse> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/outline`,
+      schema: ThreadOutlineResponseSchema,
+    });
+  }
+
+  /** 202 without a body: the root compacts its history (context-compaction Flow 4); 409 `COMPACT_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
+  async function compactThread(threadId: string): Promise<void> {
+    await apiRequest({
+      path: `${threadRoute(threadId)}/compact`,
+      method: 'POST',
     });
   }
 
@@ -400,6 +454,10 @@ export function createChatApi(apiRequest: ChatRequest) {
 
   return {
     listThreads,
+    listPrompts,
+    getThreadForks,
+    getThreadOutline,
+    compactThread,
     createThread,
     getConversation,
     sendThreadMessage,

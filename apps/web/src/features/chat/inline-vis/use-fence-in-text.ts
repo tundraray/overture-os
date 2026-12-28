@@ -2,7 +2,7 @@ import { useAuiState } from '@assistant-ui/react';
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useMemo } from 'react';
 
-import { preprocessMath } from '@/features/chat/content/markdown-text';
+import { preprocessMath } from '@overture-os/ui';
 import { isClosedFence } from './fence';
 
 /**

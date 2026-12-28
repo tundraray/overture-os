@@ -18,7 +18,6 @@ import {
 import {
   AttachmentLines,
   AttachmentRow,
-  ComposerAddMenu,
   FeedImage,
   FileDownload,
   MessageAttachments as AttachmentList,
@@ -88,14 +87,6 @@ export function useAttachments(
       setFiles([]);
       setRefusal(undefined);
     },
-    actions: (
-      <ComposerAddMenu
-        maxFileMb={maxFileMb}
-        attach={attach}
-        field={() => field.current}
-        disabled={sending}
-      />
-    ),
     row: (
       <AttachmentRow
         files={files}

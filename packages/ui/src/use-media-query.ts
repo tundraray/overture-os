@@ -21,3 +21,7 @@ export function useMediaQuery(query: string): boolean {
   );
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
+
+/** A fine pointer (mouse, trackpad) gets the composer focused; a coarse one must not raise the on-screen keyboard. */
+export const isFinePointer = (): boolean =>
+  window.matchMedia('(pointer: fine)').matches;

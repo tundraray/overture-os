@@ -11,6 +11,7 @@ import type {
   LiveEvent,
   Mention,
   MentionRef,
+  ToolSource,
 } from '@overture-os/contracts';
 import type { Draft } from './draft';
 import { isChatFailureReason } from './chat-failure-reason';
@@ -155,11 +156,17 @@ export function turnTimes(
   return times;
 }
 
+export function sourcesByNumber(sources: readonly ToolSource[]): ToolSource[] {
+  const latest = new Map(sources.map((source) => [source.number, source]));
+  return [...latest.values()].sort((a, b) => a.number - b.number);
+}
+
 export function chatMessages(
   view: ConversationView | null,
   draft: Draft | null,
 ) {
   const messages = [];
+  let turnSources: ToolSource[] = [];
   const entries = view?.entries ?? [];
   const fileNames = fileNamesOf(entries);
   const results = toolResultsOf(entries, view?.scripts ?? []);
@@ -167,6 +174,7 @@ export function chatMessages(
     view && decisionsByCallOf(view.decisions, view.chat.rootAgentId);
   for (const entry of entries) {
     if (entry.kind === 'task' || entry.kind === 'user_message') {
+      turnSources = [];
       const tiles = mentionsAndTiles(
         entry.content,
         view?.unavailableMentions ?? [],
@@ -182,17 +190,28 @@ export function chatMessages(
       entry.kind === 'agent_message' ||
       entry.kind === 'model_answer'
     ) {
+      if (entry.kind === 'agent_message') turnSources = [];
       if (entry.content.text)
-        messages.push({ ...messageOf(entry), files: [], mentions: [], entry });
+        messages.push({
+          ...messageOf(entry),
+          files: [],
+          mentions: [],
+          sources: turnSources,
+          entry,
+        });
       if (entry.kind !== 'model_answer') continue;
       for (const call of entry.content.toolCalls) {
         const result = results.get(call.callId);
+        const sources = result?.sources ?? [];
+        if (sources.length)
+          turnSources = sourcesByNumber([...turnSources, ...sources]);
         messages.push({
           id: call.callId,
           role: 'tool' as const,
           text: '',
           entry,
           files: savesFile(call) && result?.file ? [result.file] : [],
+          sources,
           progress: toolProgress(
             call,
             result,
@@ -202,6 +221,19 @@ export function chatMessages(
           createdAt: entry.createdAt,
         });
       }
+    } else if (
+      entry.kind === 'event' &&
+      (entry.content.event === 'compacted' ||
+        entry.content.event === 'compaction_failed')
+    ) {
+      messages.push({
+        id: seqPartId(entry.seq),
+        role: 'compaction' as const,
+        event: entry.content.event,
+        text: '',
+        files: [],
+        entry,
+      });
     } else if (
       entry.kind === 'event' &&
       entry.content.event === 'failed' &&
@@ -215,6 +247,8 @@ export function chatMessages(
         entry,
       });
     }
+    if (endsTurn(entry) && (entry.kind === 'event' || entry === entries.at(-1)))
+      turnSources = [];
   }
   if (draft?.text)
     messages.push({
@@ -222,6 +256,7 @@ export function chatMessages(
       id: draft.generationId,
       role: 'assistant' as const,
       text: draft.text,
+      sources: turnSources,
       files: [],
     });
   for (const call of draft?.calls ?? []) {
@@ -231,6 +266,7 @@ export function chatMessages(
       text: '',
       files: [],
       entry: null,
+      sources: [],
       progress: draftToolProgress(call),
       createdAt: new Date(call.at).toISOString(),
     });

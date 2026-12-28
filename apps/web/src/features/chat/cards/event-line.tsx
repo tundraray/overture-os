@@ -1,5 +1,11 @@
 'use client';
-import { Button, cn, StatusGlyph } from '@overture-os/ui';
+import {
+  Button,
+  cn,
+  MarkLine,
+  HistoryMark,
+  type MarkEvent,
+} from '@overture-os/ui';
 
 import { useEffect, useState } from 'react';
 import { useResource } from '@/hooks/use-resource';
@@ -9,14 +15,10 @@ import type {
 } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
-  ArchiveXIcon,
   FileTextIcon,
   FileUpIcon,
-  FoldVerticalIcon,
   GitBranchIcon,
-  HistoryIcon,
   PlayIcon,
-  type LucideIcon,
 } from 'lucide-react';
 import { AgentStatus } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
@@ -50,7 +52,6 @@ import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
 
 /** Events that mark a moment rather than a status. */
-type MarkEvent = 'continued' | 'compacted' | 'compaction_failed';
 type StatusEvent = Exclude<HistoryEvent, MarkEvent | 'forked'>;
 
 /** The status an event leaves the agent in: the icon and colour of its line. */
@@ -59,16 +60,6 @@ const EVENT_STATUS: Record<StatusEvent, AgentStatusValue> = {
   stopped: 'stopped',
   stopped_with_parent: 'stopped',
   failed: 'failed',
-};
-
-/**
- * Lines that mark a moment rather than a status: a static muted icon, so a past "Continued with history"
- * does not spin in the feed after the agent has finished.
- */
-const MARK_ICON: Record<MarkEvent, LucideIcon> = {
-  continued: HistoryIcon,
-  compacted: FoldVerticalIcon,
-  compaction_failed: ArchiveXIcon,
 };
 
 /**
@@ -87,13 +78,7 @@ export function EventLine({ data }: { data: EventPartData }) {
     event === 'compacted' ||
     event === 'compaction_failed'
   ) {
-    return (
-      <MarkLine
-        Icon={MARK_ICON[event]}
-        text={tAgents(`event.${event}`)}
-        at={createdAt}
-      />
-    );
+    return <HistoryMark event={event} at={createdAt} />;
   }
 
   if (event === 'failed' && reason === 'quota_exhausted')
@@ -238,36 +223,6 @@ export function NewDivider({ className }: { className?: string }) {
       </p>
       <span aria-hidden className="bg-border h-px min-w-4 flex-1" />
     </div>
-  );
-}
-
-/** A line that marks a moment, not a status: a static muted icon, the text and the time. */
-export function MarkLine({
-  Icon,
-  text,
-  at,
-}: {
-  Icon: LucideIcon;
-  text: string;
-  at: string;
-}) {
-  const format = useFormatter();
-  return (
-    <p
-      data-slot="agent-status-event"
-      className="text-muted-foreground flex h-5 min-w-0 items-center gap-1 text-caption"
-    >
-      <span className="inline-flex size-4 shrink-0 items-center justify-center">
-        <StatusGlyph Icon={Icon} spinning={false} />
-      </span>
-      <span className="min-w-0 truncate">{text}</span>
-      <span aria-hidden className="shrink-0">
-        ·
-      </span>
-      <time dateTime={at} className="shrink-0 tabular-nums">
-        {formatListTime(format, at)}
-      </time>
-    </p>
   );
 }
 

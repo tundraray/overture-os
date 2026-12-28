@@ -1,33 +1,16 @@
 'use client';
 
-import {
-  SidebarInset,
-  ConversationFind,
-  useSidebar,
-  FEED_MIN_WIDTH,
-  SIDEBAR_MIN_WIDTH,
-  useMediaQuery,
-} from '@overture-os/ui';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+import { WorkspaceLayout, ConversationFind } from '@overture-os/ui';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { CloudOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { Layout, LayoutChangedMeta } from 'react-resizable-panels';
 import { useAuiState } from '@assistant-ui/react';
 import { useStore } from 'zustand';
 import { LocaleSync } from '@/i18n/locale-sync';
-import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useGlobalShortcuts } from '@/features/shell/use-global-shortcuts';
 import { useLeaveGuardHistory } from '@/features/shell/use-leave-guard-history';
-import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
 import {
   setAdminRequiredHandler,
   setUnauthorizedHandler,
@@ -74,16 +57,6 @@ import { useAttentionNotifications } from './notifications/use-attention-notific
 import { PushConnection } from './notifications/push-connection';
 import { AttentionIcon } from './attention-icon';
 import { NotificationCentreWatch } from './notification-bell';
-import {
-  WORKSPACE_DEFAULT_SIZE,
-  WORKSPACE_HANDLE_PX,
-  WORKSPACE_MIN_WIDTH_PX,
-  WORKSPACE_PANEL_ID,
-  WorkspaceDrawer,
-  WorkspacePanel,
-  toggleElement,
-} from './workspace/workspace-panel';
-import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 import { PageHeaderSlotProvider } from '@/components/page-header';
 
 type ChatShellProps = {
@@ -161,19 +134,6 @@ function ShellMain({ children }: { children: ReactNode }) {
   // Panel and library routes have no panel (feed-widgets UXRD FW-09): its button is hidden.
   const workspaceAllowed = route.kind === 'chat';
   const { conversationFind, feedTargets, live, panel } = useShellServices();
-  const workspaceOpen = useStore(panel, (state) => state.open);
-  // The dragged width lives for the tab session only.
-  const [workspaceSize, setWorkspaceSize] = useState<number>();
-  const desktop = useMediaQuery(PANEL_BESIDE_QUERY);
-  const workspaceVisible = workspaceOpen && desktop && workspaceAllowed;
-  const {
-    open: sidebarOpen,
-    setOpen: setSidebarOpen,
-    setWorkspaceWidth,
-    roomBeside,
-  } = useSidebar();
-  const sidebarOpenRef = useRef(sidebarOpen);
-  const sidebarFoldedRef = useRef(false);
   const feed = useConversationFeed();
   // Every conversation's plan cards read its list; the tab «Plan» is left out of a run's conversation (KD-6).
   const chatTasks = useChatTasks(workspaceAllowed ? feed : null);
@@ -185,102 +145,24 @@ function ShellMain({ children }: { children: ReactNode }) {
     panel.showThread(mainRemoteId ?? null, mainItemId);
   }, [panel, mainRemoteId, mainItemId]);
 
-  const hidePanel = useCallback((): void => {
-    if (panel.getState().open) panel.toggle();
-  }, [panel]);
-
-  // Even a 240 px sidebar leaves the panel less than its minimum beside the feed.
-  const noRoomForBoth = useCallback(
-    (): boolean =>
-      roomBeside(WORKSPACE_MIN_WIDTH_PX + WORKSPACE_HANDLE_PX) <
-      SIDEBAR_MIN_WIDTH,
-    [roomBeside],
-  );
-
-  // The user expanding the sidebar while the panel folded it takes the fold over; with no room for both the panel
-  // closes, since the user chose the sidebar (SB-12).
-  useEffect(() => {
-    sidebarOpenRef.current = sidebarOpen;
-    if (!sidebarOpen || !sidebarFoldedRef.current) return;
-    sidebarFoldedRef.current = false;
-    if (noRoomForBoth()) hidePanel();
-  }, [sidebarOpen, noRoomForBoth, hidePanel]);
-
-  // Whoever opened the panel (the header, a card, the menu «+»), and however narrow the window gets
-  // while it stays open, it folds a sidebar that leaves no room.
-  useEffect(() => {
-    if (!workspaceVisible) {
-      if (sidebarFoldedRef.current) {
-        sidebarFoldedRef.current = false;
-        setSidebarOpen(true, { persist: false });
-      }
-      return;
-    }
-    const foldWithoutRoom = (): void => {
-      if (sidebarOpenRef.current && noRoomForBoth()) {
-        setSidebarOpen(false, { persist: false });
-        sidebarFoldedRef.current = true;
-      }
-    };
-    foldWithoutRoom();
-    window.addEventListener('resize', foldWithoutRoom);
-    return () => window.removeEventListener('resize', foldWithoutRoom);
-  }, [workspaceVisible, setSidebarOpen, noRoomForBoth]);
-
-  const workspaceShelfOpen = workspaceOpen && workspaceAllowed && !desktop;
-
-  // Esc on the shelf: back to the button that opened the selected tab while it is on screen, else the panel button.
-  const returnFocusElement = (): HTMLElement | false | null => {
-    // An outline row closed the shelf and put focus on its message in the feed: it stays there (DC-13). The shelf may
-    // already be out of the page when this is asked; focus still on an element then is outside it.
-    const active = document.activeElement;
-    const shelf = document.getElementById(WORKSPACE_ID);
-    if (
-      active !== null &&
-      active !== document.body &&
-      !(shelf?.contains(active) ?? false)
-    )
-      return false;
-    const key = panel.getState().selected;
-    return (key === null ? null : panel.openerOf(key)) ?? toggleElement();
-  };
-
-  // «×» or the panel button hides the panel: focus goes to the panel button (chat-shell, «Порядок фокуса»);
-  // the resize library moves focus to its handle while the panel goes, so it is put back explicitly.
-  const closeWorkspace = (): void => {
-    hidePanel();
-    toggleElement()?.focus();
-  };
-
-  const toggleWorkspace = (): void => {
-    if (workspaceOpen) closeWorkspace();
-    else panel.toggle();
-  };
-
-  const rememberWorkspaceSize = (
-    layout: Layout,
-    meta: LayoutChangedMeta,
-  ): void => {
-    const size = layout[WORKSPACE_PANEL_ID];
-    if (meta.isUserInteraction && size !== undefined && size > 0)
-      setWorkspaceSize(size);
-  };
-
   return (
-    <SidebarInset
-      className="min-h-0 min-w-0"
-      shelf={workspaceShelfOpen ? 'right' : undefined}
+    <WorkspaceLayout
+      workspaceAllowed={workspaceAllowed}
+      panel={panel}
+      renderPanel={(onHide) => (
+        <PanelContent feed={feed} chatTasks={chatTasks} onHide={onHide} />
+      )}
+      after={
+        <>
+          <CommandPalette feed={feed} chatTasks={chatTasks} />
+          <ShortcutsDialog />
+          <Tour />
+          {children}
+        </>
+      }
     >
-      <ResizablePanelGroup
-        orientation="horizontal"
-        onLayoutChanged={rememberWorkspaceSize}
-      >
-        <ResizablePanel
-          id="chat"
-          minSize={`${FEED_MIN_WIDTH}px`}
-          className="flex flex-col"
-          style={{ overflow: 'hidden' }}
-        >
+      {(workspaceOpen, toggleWorkspace) => (
+        <>
           <DocumentTitle />
           <div className="relative flex min-h-0 flex-1 flex-col">
             <PageTop>
@@ -303,39 +185,9 @@ function ShellMain({ children }: { children: ReactNode }) {
               </ChatTasksContext>
             </div>
           </div>
-        </ResizablePanel>
-        {workspaceVisible && (
-          <WorkspacePanel
-            defaultSize={
-              workspaceSize === undefined
-                ? WORKSPACE_DEFAULT_SIZE
-                : `${workspaceSize}%`
-            }
-            onClose={closeWorkspace}
-            onWidthChange={setWorkspaceWidth}
-          >
-            <PanelContent
-              feed={feed}
-              chatTasks={chatTasks}
-              onHide={closeWorkspace}
-            />
-          </WorkspacePanel>
-        )}
-      </ResizablePanelGroup>
-      {workspaceAllowed && !desktop && (
-        <WorkspaceDrawer
-          open={workspaceOpen}
-          onClose={hidePanel}
-          returnFocus={returnFocusElement}
-        >
-          <PanelContent feed={feed} chatTasks={chatTasks} onHide={hidePanel} />
-        </WorkspaceDrawer>
+        </>
       )}
-      <CommandPalette feed={feed} chatTasks={chatTasks} />
-      <ShortcutsDialog />
-      <Tour />
-      {children}
-    </SidebarInset>
+    </WorkspaceLayout>
   );
 }
 

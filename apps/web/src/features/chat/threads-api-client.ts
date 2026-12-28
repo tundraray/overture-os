@@ -24,7 +24,6 @@ import {
   InheritedHistorySchema,
   InterruptResponseSchema,
   MentionOptionsResponseSchema,
-  PromptHistoryResponseSchema,
   RestartResponseSchema,
   SendDelayedResponseSchema,
   SendMessageResponseSchema,
@@ -32,8 +31,6 @@ import {
   StopResponseSchema,
   ThreadDocumentsViewSchema,
   ThreadFilesResponseSchema,
-  ThreadForksResponseSchema,
-  ThreadOutlineResponseSchema,
   type AgentPageView,
   type AgentTasksView,
   type AwaitingCount,
@@ -47,8 +44,6 @@ import {
   type MentionRef,
   type MentionOptionsQuery,
   type MentionOptionsResponse,
-  type PromptHistoryQuery,
-  type PromptHistoryResponse,
   type RestartResponse,
   type SendDelayedResponse,
   type SendMessageRequest,
@@ -57,8 +52,6 @@ import {
   type StopResponse,
   type ThreadDocumentsView,
   type ThreadFilesResponse,
-  type ThreadForksResponse,
-  type ThreadOutlineResponse,
   type ThreadSummary,
   type ToolChoice,
   type ToolPair,
@@ -83,33 +76,6 @@ async function mentionOptions({
   return apiRequest({
     path: `/api/mentions${query === '' ? '' : `?${query}`}`,
     schema: MentionOptionsResponseSchema,
-  });
-}
-
-/**
- * GET /api/prompts: one page of the user's sent texts, starred first (composer-context KD-7); `threadId` — only that
- * conversation, `cursor` — the previous page's `nextCursor`.
- */
-async function listPrompts({
-  q,
-  threadId,
-  cursor,
-}: PromptHistoryQuery): Promise<PromptHistoryResponse> {
-  const params = new URLSearchParams();
-  if (q !== undefined && q !== '') params.set('q', q);
-  if (threadId !== undefined) params.set('threadId', threadId);
-  if (cursor !== undefined) params.set('cursor', cursor);
-  const query = params.toString();
-  return apiRequest({
-    path: `/api/prompts${query === '' ? '' : `?${query}`}`,
-    schema: PromptHistoryResponseSchema,
-  });
-}
-
-async function getThreadForks(threadId: string): Promise<ThreadForksResponse> {
-  return apiRequest({
-    path: `${threadRoute(threadId)}/forks`,
-    schema: ThreadForksResponseSchema,
   });
 }
 
@@ -292,14 +258,6 @@ async function revokeTool(threadId: string, pair: ToolPair): Promise<void> {
   });
 }
 
-/** 202 without a body: the root compacts its history (context-compaction Flow 4); 409 `COMPACT_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
-async function compactThread(threadId: string): Promise<void> {
-  await apiRequest({
-    path: `${threadRoute(threadId)}/compact`,
-    method: 'POST',
-  });
-}
-
 async function getAwaitingCount(): Promise<AwaitingCount> {
   return apiRequest({
     path: '/api/agents/awaiting',
@@ -389,16 +347,6 @@ async function listThreadFiles(threadId: string): Promise<ThreadFilesResponse> {
   });
 }
 
-/** The conversation's outline (history-organisation FR-13): every user message and main-agent answer, by `seq`. */
-async function getThreadOutline(
-  threadId: string,
-): Promise<ThreadOutlineResponse> {
-  return apiRequest({
-    path: `${threadRoute(threadId)}/outline`,
-    schema: ThreadOutlineResponseSchema,
-  });
-}
-
 /** The file's bytes, saved by the browser under the file's name; 404 `FILE_NOT_FOUND` when gone. */
 function saveFile({
   id,
@@ -454,13 +402,10 @@ async function getSpend(): Promise<SpendResponse> {
 export const threadsApiClient = {
   ...threadOperations,
   mentionOptions,
-  listPrompts,
   exportThread,
   importThread,
-  getThreadForks,
   getThreadDocuments,
   listThreadFiles,
-  getThreadOutline,
   getDocument,
   saveDocument,
   getDocumentVersions,
@@ -472,7 +417,6 @@ export const threadsApiClient = {
   sendDelayed,
   deleteDelayed,
   revokeTool,
-  compactThread,
   getAwaitingCount,
   getAgentPage,
   getInherited,

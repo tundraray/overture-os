@@ -1,9 +1,10 @@
+import { AnswerSourcesContext } from '@overture-os/ui';
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import type { ToolSource } from '@overture-os/contracts';
 import { render, screen } from '@/test/render';
 import { describe, expect, it } from 'vitest';
 import { MarkdownText } from './markdown-text';
-import { AnswerSourcesContext, sourcesBefore } from './source-link';
+import { sourcesBefore } from './source-link';
 
 const source = (url: string): ToolSource => ({
   number: 2,

@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { logger } from '@/lib/logger';
-import { linkPolicy, type LinkPolicy } from './markdown-policy';
+import { linkPolicy, type LinkPolicy } from '@overture-os/ui';
 
 /** An address an isolated page offers that a link of the same kind in the reply would open (inline-vis KD-9). */
 export type OfferedAddress = Extract<LinkPolicy, { kind: 'new-tab' | 'mail' }>;

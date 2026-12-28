@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, type ReactNode } from 'react';
-import { TextMessagePartProvider } from '@assistant-ui/react';
 import {
   MarkdownTextPrimitive,
   type MarkdownTextPrimitiveProps,
@@ -135,33 +134,5 @@ export function CodeHeading({
       </span>
       {children}
     </div>
-  );
-}
-
-// Locally rendered answers expose no remote navigation or image requests.
-const localComponents = memoizeMarkdownComponents({
-  a: ({ children }) => <span>{children}</span>,
-  img: ({ alt }) => <span>{alt}</span>,
-});
-
-export function MarkdownAnswer({
-  text,
-  running,
-  CodeHeader,
-}: {
-  text: string;
-  running: boolean;
-  CodeHeader: NonNullable<
-    MarkdownTextPrimitiveProps['components']
-  >['CodeHeader'];
-}) {
-  const components = useMemo(
-    () => ({ ...localComponents, CodeHeader }),
-    [CodeHeader],
-  );
-  return (
-    <TextMessagePartProvider text={text} isRunning={running}>
-      <MarkdownBody components={components} smooth={false} defer={false} />
-    </TextMessagePartProvider>
   );
 }

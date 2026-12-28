@@ -1,12 +1,10 @@
 'use client';
 
-import { Button, cn } from '@overture-os/ui';
-import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
+import { Button } from './button';
+import { cn } from './utils';
 import { CodeXmlIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { type ReactNode, type Ref, useId, useState } from 'react';
-
-import { PlainCodeBlock } from './markdown-text';
 
 /**
  * The caption row under a fragment the answer draws itself — a visualization, a diagram — and its code on request
@@ -17,8 +15,9 @@ export function FenceCaption({
   ref,
   label,
   actions,
-  ...codeBlock
-}: SyntaxHighlighterProps & {
+  children,
+}: {
+  children: ReactNode;
   ref?: Ref<HTMLDivElement>;
   label: string;
   actions?: ReactNode;
@@ -60,9 +59,7 @@ export function FenceCaption({
           codeShown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
         )}
       >
-        <div className="min-h-0 overflow-hidden">
-          <PlainCodeBlock {...codeBlock} />
-        </div>
+        <div className="min-h-0 overflow-hidden">{children}</div>
       </div>
     </>
   );

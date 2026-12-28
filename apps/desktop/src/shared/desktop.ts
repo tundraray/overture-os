@@ -34,6 +34,10 @@ export type DesktopActions = ChatApi & {
   saveFile: (fileId: string) => Promise<void>;
   copyText: (text: string) => Promise<void>;
   copyMessageLink: (threadId: string, seq: number) => Promise<void>;
+  openAnswerLink: (
+    href: string,
+    threadId: string,
+  ) => Promise<{ threadId: string; seq?: number } | null>;
   copyThreadLink: (threadId: string) => Promise<void>;
   exportThread: (
     threadId: string,

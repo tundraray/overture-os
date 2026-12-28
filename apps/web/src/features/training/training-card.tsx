@@ -5,7 +5,7 @@ import { FlaskConical } from 'lucide-react';
 import { useReloadOnChange } from '@/components/session-task-list';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
-import { MarkLine } from '@/features/chat/cards/event-line';
+import { MarkLine } from '@overture-os/ui';
 import type {
   TrainingCardPartData,
   TrainingRoundPartData,

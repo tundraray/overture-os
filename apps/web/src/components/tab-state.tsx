@@ -8,8 +8,8 @@ import { useTranslations } from 'next-intl';
 import type { Resource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
 
-/** The skeleton waits this long, so a quick read does not flash (UXRD FW-03). */
-export const SKELETON_DELAY_MS = 150;
+export { TabError } from '@overture-os/ui';
+import { SKELETON_DELAY_MS, TabError } from '@overture-os/ui';
 
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 
@@ -66,28 +66,6 @@ export function TabClosed({
       <p className="text-foreground text-ui">{text}</p>
       <Button variant="outline" size="sm" onClick={onClose}>
         {t('closeTab')}
-      </Button>
-    </div>
-  );
-}
-
-/** A tab's read failed: `text` and "Try again", which reads it again. */
-export function TabError({
-  text,
-  onRetry,
-}: {
-  text: string;
-  onRetry: () => void;
-}) {
-  const t = useTranslations('shell.panel');
-  return (
-    <div
-      role="status"
-      className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
-    >
-      <p className="text-foreground text-ui">{text}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        {t('retry')}
       </Button>
     </div>
   );

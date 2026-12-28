@@ -380,6 +380,7 @@
     }
   },
   "newTab": "(opens in a new tab)",
+  "linkOpenFailed": "Couldn't open the link.",
   "markdownImage": {
     "link": "Image: {alt}",
     "linkNoAlt": "Image: no description",

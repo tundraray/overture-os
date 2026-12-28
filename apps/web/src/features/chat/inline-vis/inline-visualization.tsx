@@ -1,6 +1,13 @@
 'use client';
 
-import { Button, cn, StatusGlyph } from '@overture-os/ui';
+import {
+  useMarkdownWriting,
+  Button,
+  cn,
+  StatusGlyph,
+  FenceCaption,
+} from '@overture-os/ui';
+
 import type {
   CodeHeaderProps,
   MarkdownTextPrimitiveProps,
@@ -23,10 +30,7 @@ import {
   type RefObject,
 } from 'react';
 
-import {
-  PlainCodeBlock,
-  useMarkdownWriting,
-} from '@/features/chat/content/markdown-text';
+import { PlainCodeBlock } from '@/features/chat/content/markdown-text';
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 import { ReportFence } from '@/features/chat/presentation/report-fence';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -38,7 +42,6 @@ import {
 } from '@/features/chat/content/address-confirm';
 import { subscribeThemeChange } from '@/lib/theme';
 
-import { FenceCaption } from '@/features/chat/content/fence-caption';
 import { MermaidFence } from '@/features/chat/presentation/mermaid-fence';
 import { fenceTitle, INLINE_VIS_LANGUAGE, MERMAID_LANGUAGE } from './fence';
 import { useFenceInText } from './use-fence-in-text';
@@ -339,8 +342,7 @@ function VisualizationBlock({
           <FenceCaption
             ref={captionRef}
             label={title ?? t('untitled')}
-            {...codeBlock}
-            language={INLINE_VIS_LANGUAGE}
+
             actions={
               openInPanel !== null &&
               offsets !== null && (
@@ -366,7 +368,9 @@ function VisualizationBlock({
                 </Button>
               )
             }
-          />
+          >
+            <PlainCodeBlock {...codeBlock} language={INLINE_VIS_LANGUAGE} />
+          </FenceCaption>
         </>
       )}
       <AddressConfirmDialog

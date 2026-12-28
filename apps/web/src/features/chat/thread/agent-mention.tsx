@@ -21,7 +21,7 @@ import {
   type TriggerItem,
   type TriggerMatcher,
 } from '@assistant-ui/react';
-import { ClockIcon, FoldVerticalIcon } from 'lucide-react';
+import { ClockIcon } from 'lucide-react';
 import type { MentionOptionsResponse } from '@overture-os/contracts';
 import {
   useAgentCommands,
@@ -30,6 +30,7 @@ import {
   type ComposerCommand,
 } from '@/features/chat/thread/composer-actions';
 import {
+  useCompactCommand,
   MENTION_KIND_ICON,
   mentionKey,
   StateBadge,
@@ -144,6 +145,7 @@ export function useAgentMention(target: SeedTarget): AgentMention {
   const { composerSeed, announcer } = useShellServices();
   const agents = useChatAgents();
   const agentCommands = useAgentCommands(target);
+  const compactCommand = useCompactCommand();
   const skills = useChatSkills();
   const feed = useFeed();
   const compactable = useFeedSelector(
@@ -179,10 +181,7 @@ export function useAgentMention(target: SeedTarget): AgentMention {
     ...(feed !== null && compactable
       ? [
           {
-            key: 'compact',
-            icon: FoldVerticalIcon,
-            name: t('commands.compact'),
-            hint: t('commands.compactHint'),
+            ...compactCommand,
             group: 'commands' as const,
             run: () => {
               // A failure is logged by the store; 409 re-reads the view and the row goes.

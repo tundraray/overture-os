@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { useTranslations } from 'use-intl';
+import { toast } from 'sonner';
 import { LoaderCircle } from 'lucide-react';
 import { useAttachments } from './attachments';
 import {
@@ -24,6 +25,7 @@ import {
 } from '@overture-os/contracts';
 import {
   ArchivedStrip,
+  AnswerLinkContext,
   Button,
   ChatFeed,
   ChatFrame,
@@ -31,6 +33,13 @@ import {
   ChatWelcome,
   COMPOSER_INPUT,
   ComposerToolbar,
+  ComposerAddMenu,
+  ComposerActionRow,
+  PlanToggle,
+  MyPromptsAction,
+  MyPromptsDialog,
+  insertPrompt,
+  useCompactCommand,
   ComposerInterruptButton,
   ChatMeter,
   ChatModelMenu,
@@ -55,7 +64,7 @@ type ChatProps = {
   history: readonly ThreadSummary[] | null;
   active: boolean;
   fork: HistoryActions['fork'];
-  openThread: (id: string) => Promise<void>;
+  openThread: (id: string, target?: { seq: number }) => Promise<void>;
   deleted: (id: string) => void;
   target: FeedTarget;
   update: (key: string, thread: ThreadSummary) => void;
@@ -102,6 +111,12 @@ export function Chat({
     ),
   );
   const [input, setInput] = useState('');
+  const [promptsOpen, setPromptsOpen] = useState(false);
+  const [plan, setPlan] = useState(false);
+  const [compacting, setCompacting] = useState(false);
+  const [compactFailed, setCompactFailed] = useState(false);
+  const compactCommand = useCompactCommand();
+  const trainer = feed.view?.training?.isRoot === true;
   const [quote, setQuote] = useState<string>();
   const text = quotedText(quote, input.trim()) ?? input.trim();
   function placeQuote(value?: string) {
@@ -118,10 +133,12 @@ export function Chat({
   const message = {
     text,
     ...(!thread && choice),
+    ...(plan && !trainer && { tools: [{ kind: 'plan' as const }] }),
     ...(attachments.fileIds.length > 0 && { files: attachments.fileIds }),
   };
   function clearSentMessage() {
     attachments.clear();
+    setPlan(false);
     setInput('');
     if (text) setQuote(undefined);
   }
@@ -148,6 +165,21 @@ export function Chat({
   useSearchTarget(target, active, feed, scroller, follow, conversation);
 
   const { view, draft, error } = feed;
+  async function openAnswerLink(href: string) {
+    const threadId = view?.thread.id ?? thread?.id;
+    if (!threadId) return;
+    try {
+      const target = await window.desktop.openAnswerLink(href, threadId);
+      if (target) {
+        await openThread(
+          target.threadId,
+          target.seq === undefined ? undefined : { seq: target.seq },
+        );
+      }
+    } catch {
+      toast.error(t('chat.linkOpenFailed'));
+    }
+  }
   const welcome = !thread && !sending && !view && !draft;
   const working = view?.chat.status === 'working';
   const busy = !!view && isActive(view.chat.status);
@@ -175,6 +207,19 @@ export function Chat({
       setStopFailed(true);
     }
     field.current?.focus();
+  }
+
+  async function compact() {
+    if (!view?.chat.compactable || compacting) return;
+    setCompacting(true);
+    setCompactFailed(false);
+    try {
+      await conversation.compact(view.thread.id);
+    } catch {
+      setCompactFailed(true);
+    } finally {
+      setCompacting(false);
+    }
   }
 
   async function send() {
@@ -263,7 +308,38 @@ export function Chat({
             <ChatComposer
               toolbar={
                 <ComposerToolbar
-                  actions={attachments.actions}
+                  actions={
+                    <>
+                      <ComposerAddMenu
+                        maxFileMb={user.maxFileMb}
+                        attach={attachments.attach}
+                        field={promptsOpen ? false : () => field.current}
+                        disabled={sending}
+                      >
+                        {!trainer && (
+                          <MyPromptsAction
+                            onClick={() => setPromptsOpen(true)}
+                          />
+                        )}
+                        {view?.chat.compactable && (
+                          <ComposerActionRow
+                            icon={compactCommand.icon}
+                            name={compactCommand.name}
+                            hint={compactCommand.hint}
+                            disabled={compacting}
+                            onClick={() => void compact()}
+                          />
+                        )}
+                      </ComposerAddMenu>
+                      {!trainer && (
+                        <PlanToggle
+                          on={plan}
+                          onChange={setPlan}
+                          disabled={sending}
+                        />
+                      )}
+                    </>
+                  }
                   picker={
                     <>
                       {view && <ChatMeter chat={view.chat} />}
@@ -313,7 +389,11 @@ export function Chat({
                   0,
                   CHAT_MESSAGE_MAX_LENGTH - (text.length - input.trim().length),
                 )}
-                placeholder={t('chat.placeholder')}
+                placeholder={t(
+                  plan && !trainer
+                    ? 'chat.composer.plan.placeholder'
+                    : 'chat.placeholder',
+                )}
                 aria-label={t('chat.composer.message')}
                 enterKeyHint="send"
                 name="message"
@@ -340,7 +420,33 @@ export function Chat({
               )}
               {attachments.row}
             </ChatComposer>
+            <MyPromptsDialog
+              open={promptsOpen}
+              onOpenChange={setPromptsOpen}
+              threadId={view?.entries.length ? view.thread.id : null}
+              finalFocus={() => field.current}
+              listPrompts={window.desktop.listPrompts}
+              setStar={async (row, starred) => {
+                if (row.threadId === thread?.id) {
+                  await conversation.setStar(row.seq, row.text, starred);
+                } else {
+                  await (
+                    starred
+                      ? window.desktop.starMessage
+                      : window.desktop.unstarMessage
+                  )(row.threadId, row.seq);
+                }
+              }}
+              onChoose={(prompt) =>
+                insertPrompt(field.current, input, prompt, setInput)
+              }
+            />
             {attachments.lines}
+            {compactFailed && (
+              <p role="alert" className="text-caption text-destructive">
+                {t('agents.event.compaction_failed')}
+              </p>
+            )}
             {busy && stopFailed && (
               <p role="alert" className="text-caption text-destructive">
                 {t('agents.header.stopFailed')}
@@ -372,15 +478,17 @@ export function Chat({
       )}
       <ChatFeed>
         <MessageEditProvider threadId={thread?.id ?? null}>
-          <Messages
-            view={view}
-            draft={draft}
-            quote={placeQuote}
-            setStar={conversation.setStar}
-            fork={fork}
-            retry={conversation.retry}
-            openThread={openThread}
-          />
+          <AnswerLinkContext value={openAnswerLink}>
+            <Messages
+              view={view}
+              draft={draft}
+              quote={placeQuote}
+              setStar={conversation.setStar}
+              fork={fork}
+              retry={conversation.retry}
+              openThread={openThread}
+            />
+          </AnswerLinkContext>
         </MessageEditProvider>
         {view?.pending.map(
           (item) =>

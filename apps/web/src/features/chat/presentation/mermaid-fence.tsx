@@ -4,7 +4,7 @@ import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useTranslations } from 'next-intl';
 import type { FC } from 'react';
 
-import { FenceCaption } from '@/features/chat/content/fence-caption';
+import { FenceCaption } from '@overture-os/ui';
 import { PlainCodeBlock } from '@/features/chat/content/markdown-text';
 import { fenceTitle } from '@/features/chat/inline-vis/fence';
 import { useFenceInText } from '@/features/chat/inline-vis/use-fence-in-text';
@@ -24,7 +24,9 @@ function DrawnDiagram(props: SyntaxHighlighterProps) {
         svg={svg}
         label={title === null ? label : t('named', { title })}
       />
-      <FenceCaption label={label} {...props} />
+      <FenceCaption label={label}>
+        <PlainCodeBlock {...props} />
+      </FenceCaption>
     </div>
   );
 }

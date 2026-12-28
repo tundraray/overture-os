@@ -14,9 +14,11 @@ import {
   ProcedureCallViewSchema,
   type ChipRecord,
   type FileSummary,
+  type ToolSource,
   type McpConnection,
   type ProcedureCallView,
 } from '@overture-os/contracts';
+import { SourceChips } from './source-link';
 import { FadeSlot, StatusGlyph } from './status-glyph';
 import { cn } from './utils';
 import { ValueRows } from './value-rows';
@@ -61,7 +63,7 @@ type ToolProgressProps = ToolBlockProps & {
   renderFile: (file: FileSummary) => ReactNode;
   connections?: readonly McpConnection[];
   root?: Collapsible.Root.Props;
-  sources?: { count: number; chips: ReactNode };
+  sources: readonly ToolSource[];
   renderProcedure?: (procedure: ProcedureCallView) => ReactNode;
   renderSavedRecord?: (record: ChipRecord) => ReactNode;
   libraryRefusal?: ReactNode;
@@ -208,8 +210,8 @@ export function ToolProgressRow({
   const file =
     FileSummarySchema.safeParse(field(artifact, 'file')).data ?? null;
   const sourceCount =
-    sources && sources.count > 0
-      ? tFormats('sourceCount', { count: sources.count })
+    sources.length > 0
+      ? tFormats('sourceCount', { count: sources.length })
       : null;
 
   return (
@@ -306,7 +308,7 @@ export function ToolProgressRow({
         )}
       >
         <div className={DETAIL_BLOCK_CLASS}>
-          {sources?.chips}
+          <SourceChips sources={sources} />
           {file !== null && renderFile(file)}
           {procedure !== undefined && renderProcedure?.(procedure)}
           <ValueRows

@@ -2,6 +2,7 @@
 
 import {
   ChatMessageRow,
+  AnswerSourcesContext,
   AnswerRoot,
   cn,
   MessageActions,
@@ -10,6 +11,7 @@ import {
   QuoteAction,
   actionVisibility,
   SEARCH_MARK_CLASS,
+  SourceCaption,
 } from '@overture-os/ui';
 import {
   VisualizationPlaceContext,
@@ -17,10 +19,7 @@ import {
   type OpenVisualization,
 } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
-import {
-  AnswerSourcesContext,
-  sourcesBefore,
-} from '@/features/chat/content/source-link';
+import { sourcesBefore } from '@/features/chat/content/source-link';
 import { CallFile } from '@/features/chat/thread/call-file';
 import { ReplyErrorBlock } from '@/features/chat/thread/reply-error';
 import {
@@ -78,7 +77,7 @@ import {
 } from './turn-chain';
 import { outcomeOf } from './tool-call-outcome';
 import { thinkingOf, useHeldThought, useThought } from './use-thought';
-import { SourceCaption, useSourceCaption } from './source-caption';
+import { useSourceCaption } from './source-caption';
 
 /**
  * A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row (TH-01);

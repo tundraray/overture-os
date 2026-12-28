@@ -9,7 +9,10 @@ import {
   Chip,
   SEARCH_MARK_USER_BUBBLE_CLASS,
   UPPER_THIRD_CLASS,
+  SourceCaption,
+  ScheduleCaption,
 } from '@overture-os/ui';
+import { ShellLink } from '@/components/shell-link';
 import { TEST_RUN_ICON } from '@/features/chat/thread/composer-actions';
 import { useMessageMarkProps } from '@/features/chat/feed/search-target';
 import { RecordLabel } from '@/features/library/record-label';
@@ -47,11 +50,7 @@ import {
   hasVisibleText,
   useActionBarVisibility,
 } from './message.aui';
-import {
-  ScheduleCaption,
-  SourceCaption,
-  useSourceCaption,
-} from './source-caption';
+import { useSourceCaption } from './source-caption';
 
 function isScheduleMark(value: unknown): value is ScheduleMark {
   return ScheduleMarkSchema.safeParse(value).success;
@@ -94,7 +93,10 @@ export const UserMessage: FC = () => {
     <MessagePrimitive.Root asChild {...markProps}>
       <UserMessageRoot className={UPPER_THIRD_CLASS}>
         {schedule !== null && Brief === undefined ? (
-          <ScheduleCaption mark={schedule} />
+          <ScheduleCaption
+            mark={schedule}
+            link={(props) => <ShellLink {...props} />}
+          />
         ) : (
           caption !== null && <SourceCaption text={caption} />
         )}

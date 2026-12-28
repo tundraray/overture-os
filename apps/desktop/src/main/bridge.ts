@@ -12,6 +12,7 @@ import {
   MarkSeenRequestSchema,
   ModelChoiceSchema,
   PageQuerySchema,
+  PromptHistoryQuerySchema,
   PromptHistoryRowSchema,
   RecordNameSchema,
   RenameThreadRequestSchema,
@@ -101,6 +102,11 @@ export function registerBridge(
   handle('signOut', empty, actions.signOut);
   handle('copyText', z.tuple([z.string()]), actions.copyText);
   handle('copyMessageLink', message, actions.copyMessageLink);
+  handle(
+    'openAnswerLink',
+    z.tuple([z.string(), ThreadIdSchema]),
+    actions.openAnswerLink,
+  );
   handle('copyThreadLink', thread, actions.copyThreadLink);
   handle('uploadFile', z.tuple([FileUploadSchema]), actions.uploadFile);
   handle('readFile', file, actions.readFile);
@@ -113,6 +119,14 @@ export function registerBridge(
   );
   handle('createThread', empty, actions.createThread);
   handle('getThread', thread, actions.getThread);
+  handle('getThreadForks', thread, actions.getThreadForks);
+  handle('getThreadOutline', thread, actions.getThreadOutline);
+  handle(
+    'listPrompts',
+    z.tuple([PromptHistoryQuerySchema]),
+    actions.listPrompts,
+  );
+  handle('compactThread', thread, actions.compactThread);
   handle('getThreadAgents', thread, actions.getThreadAgents);
   handle('readRecordNames', empty, actions.readRecordNames);
   handle(

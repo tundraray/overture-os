@@ -6,7 +6,6 @@ import {
   ClockIcon,
   FlaskConicalIcon,
   PlugIcon,
-  StarIcon,
   WandSparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -23,6 +22,8 @@ import type { TourStepName } from '@/lib/shell/tour-step';
 import { ShellLink } from '@/components/shell-link';
 import {
   ComposerAddMenu,
+  MyPromptsAction,
+  insertPrompt,
   ComposerActionRow,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -99,12 +100,7 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
       >
         {!trainerDialog && (
           <>
-            <ComposerActionRow
-              icon={StarIcon}
-              name={t('prompts.name')}
-              hint={t('prompts.hint')}
-              onClick={() => setPromptsOpen(true)}
-            />
+            <MyPromptsAction onClick={() => setPromptsOpen(true)} />
             <ComposerActionRow
               icon={ClockIcon}
               name={t('later.name')}
@@ -219,17 +215,7 @@ function useInsertAtSelection(): (text: string) => void {
   return (text) => {
     const field = shellTargetElement(target);
     const current = aui.composer.getState().text;
-    const [start, end] =
-      field instanceof HTMLTextAreaElement
-        ? [field.selectionStart, field.selectionEnd]
-        : [current.length, current.length];
-    aui.composer.setText(current.slice(0, start) + text + current.slice(end));
-    // After the next paint the field holds the new text.
-    requestAnimationFrame(() => {
-      if (!(field instanceof HTMLTextAreaElement)) return;
-      field.focus();
-      field.setSelectionRange(start + text.length, start + text.length);
-    });
+    insertPrompt(field, current, text, (next) => aui.composer.setText(next));
     announcer.getState().announce('announce.promptInserted');
   };
 }

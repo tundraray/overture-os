@@ -5,11 +5,9 @@ import {
   type SpaceFilter,
 } from '@overture-os/contracts';
 
-import { CHAT_PATH_PREFIX, MESSAGE_PARAM } from '@overture-os/client';
-export { threadPath, MESSAGE_PARAM } from '@overture-os/client';
+import { ARCHIVE_PATH, singleSegment, threadIdOf } from '@overture-os/client';
+export { threadPath, messageSeqOf, MESSAGE_PARAM } from '@overture-os/client';
 
-/** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
-const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 /** The notification centre (attention-push AP-09). */
 const NOTIFICATIONS_PATH = '/notifications';
 /**
@@ -177,14 +175,6 @@ export const archivePath = (): string => ARCHIVE_PATH;
 /** The only way the notification centre's path is built. */
 export const notificationsPath = (): string => NOTIFICATIONS_PATH;
 
-/** The `seq` a message address names: a positive whole number only (history-organisation §Security); else null. */
-export function messageSeqOf(params: URLSearchParams): number | null {
-  const value = params.get(MESSAGE_PARAM);
-  if (value === null || !/^[1-9]\d*$/.test(value)) return null;
-  const seq = Number(value);
-  return Number.isSafeInteger(seq) ? seq : null;
-}
-
 /** The only way the library list path is built. */
 export const libraryPath = (): string => LIBRARY_PATH;
 
@@ -275,27 +265,6 @@ export function adminNewPath(
 /** The only way a tab of the panel's agents and deep agents section is addressed. */
 export const adminLibraryTabPath = (tab: LibraryTab): string =>
   tab === 'system' ? adminPath('library') : `${adminPath('library')}/${tab}`;
-
-/** One non-empty segment between `prefix` and `suffix`, decoded; undefined when the path has none or more. */
-function singleSegment(
-  pathname: string,
-  prefix: string,
-  suffix = '',
-): string | undefined {
-  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix))
-    return undefined;
-  const segment = pathname.slice(
-    prefix.length,
-    pathname.length - suffix.length,
-  );
-  if (segment === '' || segment.includes('/')) return undefined;
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    // Malformed percent-encoding: keep the raw segment so the API answers 404 and the user sees "not found".
-    return segment;
-  }
-}
 
 /** A tab, a new record or a memory address of the library section; checked before a record id, which is a UUID. */
 function libraryAdminPage(pathname: string): AdminPage | undefined {
@@ -407,6 +376,6 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
   if (pathname === ADMIN_PATH || pathname.startsWith(ADMIN_PATH_PREFIX)) {
     return { kind: 'admin', ...parseAdminPage(pathname) };
   }
-  const threadId = singleSegment(pathname, CHAT_PATH_PREFIX);
+  const threadId = threadIdOf(pathname);
   return threadId === undefined ? { kind: 'chat' } : { kind: 'chat', threadId };
 }
