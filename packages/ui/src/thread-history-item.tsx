@@ -1,0 +1,237 @@
+'use client';
+
+import {
+  useRef,
+  useState,
+  type ReactElement,
+  type MouseEvent,
+  type ComponentProps,
+} from 'react';
+import {
+  BellOffIcon,
+  CheckIcon,
+  MailIcon,
+  MailOpenIcon,
+  SquareCheckIcon,
+  SquareMinusIcon,
+} from 'lucide-react';
+import { useTranslations } from 'use-intl';
+import type { ConversationState } from '@overture-os/contracts';
+import type { ThreadListEntry, Mark, MarkItems } from '@overture-os/client';
+import { cn } from './utils';
+import { ChatHistoryButton } from './chat-sidebar';
+import { ThreadHistoryRow } from './thread-history-row';
+import { THREAD_LINK_ATTRIBUTE } from './history-focus';
+import { DropdownMenuItem, MENU_ROW } from './dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import { ConversationStateGlyph } from './conversation-state';
+import {
+  isSilent,
+  ThreadNotificationsMenu,
+  type RowNotifications,
+} from './thread-notifications-menu';
+import type { RowPlace } from './move-to-section-menu';
+import type { RowSelection } from './history-selection';
+
+const TOOLTIP_DELAY_MS = 500;
+
+export type ThreadHistoryItemProps = {
+  entry: ThreadListEntry;
+  /** The state mark the row shows (IM-09): the list hides "new answer" and "failed" of a conversation on screen. */
+  state: ConversationState | null;
+  /** The thread open in the main area: the `--state-active` fill and `aria-current="page"`. */
+  isActive: boolean;
+  /** The title is still awaited (reply running or title poll pending): "New chat" shimmers. */
+  titlePending?: boolean;
+  /** A trimmed, non-empty, changed title from SB-08; failures are reported and rolled back by the list adapter. */
+  onRename: (title: string) => void;
+  /** "Delete" in the «⋯» menu: the list opens DLG-01 for this thread. */
+  onRequestDelete: () => void;
+  /** "Fork chat" in the «⋯» menu (create-and-test FK-01): the list forks the thread and opens the fork. */
+  onFork: () => void;
+  target?: ReactElement;
+  onOpen: (event: MouseEvent<HTMLElement>) => void;
+  beforeRename?: ComponentProps<typeof ThreadHistoryRow>['beforeRename'];
+  forkFocus?: () => HTMLElement | null | false;
+  onCopyLink: () => void;
+  onExport: () => void;
+  /** "Archive" in the «⋯» menu (HO-05): the list hides the row, moves focus and offers "Restore". */
+  onArchive: () => void;
+  /** The submenu "Notifications" (live-feed LF-05) and the mark ", notifications off" (LF-06). */
+  notifications: RowNotifications;
+  place: RowPlace;
+  /** The row is being dragged onto a section (HO-04): it fades to 50 %. */
+  dragged?: boolean;
+  /** The mark items the menu offers (read-marks KD-7); a pick does not open the conversation. */
+  marks: MarkItems;
+  onMark: (mark: Mark) => void;
+  /** "Update title": the list asks the server for a title from the last messages (read-marks KD-5). */
+  onUpdateTitle: () => void;
+  selection: RowSelection;
+};
+
+export function ThreadHistoryItem({
+  entry,
+  state,
+  isActive,
+  titlePending,
+  onRename,
+  onRequestDelete,
+  onFork,
+  target = <button type="button" />,
+  onOpen,
+  beforeRename,
+  forkFocus,
+  onCopyLink,
+  onExport,
+  onArchive,
+  notifications,
+  place,
+  dragged = false,
+  marks,
+  onMark,
+  onUpdateTitle,
+  selection,
+}: ThreadHistoryItemProps) {
+  const t = useTranslations('shell.thread');
+  const remoteId = entry.remoteId;
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const [tooltipOpen, setTooltipOpen] = useState(false);
+  const label = entry.title ?? t('untitled');
+  const silent = isSilent(entry.notificationLevel, notifications.defaultLevel);
+  const isTruncated = (): boolean => {
+    const element = labelRef.current;
+    return element !== null && element.scrollWidth > element.clientWidth;
+  };
+
+  return (
+    <ThreadHistoryRow
+      threadId={entry.id}
+      title={label}
+      isActive={isActive}
+      className={cn(dragged && 'opacity-50')}
+      place={place}
+      onRename={onRename}
+      onUpdateTitle={
+        remoteId && !entry.titleSetByHand ? onUpdateTitle : undefined
+      }
+      onFork={entry.forkable ? onFork : undefined}
+      forkFocus={forkFocus}
+      onArchive={remoteId ? onArchive : undefined}
+      onCopyLink={remoteId ? onCopyLink : undefined}
+      onExport={remoteId ? onExport : undefined}
+      onRequestDelete={onRequestDelete}
+      beforeRename={beforeRename}
+      afterFork={
+        <>
+          <ThreadNotificationsMenu
+            level={entry.notificationLevel}
+            notifications={notifications}
+          />
+          {marks.read && (
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => onMark('read')}
+            >
+              <MailOpenIcon aria-hidden />
+              {t('markRead')}
+            </DropdownMenuItem>
+          )}
+          {marks.unread && (
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => onMark('unread')}
+            >
+              <MailIcon aria-hidden />
+              {t('markUnread')}
+            </DropdownMenuItem>
+          )}
+          {entry.remoteId !== undefined && (
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => selection.onSelect('toggle')}
+            >
+              {selection.selected ? (
+                <SquareMinusIcon aria-hidden />
+              ) : (
+                <SquareCheckIcon aria-hidden />
+              )}
+              {selection.selected ? t('deselect') : t('select')}
+            </DropdownMenuItem>
+          )}
+        </>
+      }
+    >
+      <Tooltip
+        open={tooltipOpen}
+        onOpenChange={(open) => setTooltipOpen(open && isTruncated())}
+      >
+        <ChatHistoryButton
+          {...{
+            [THREAD_LINK_ATTRIBUTE]: remoteId === undefined ? undefined : '',
+          }}
+          isActive={isActive}
+          onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey) {
+              event.preventDefault();
+              selection.onSelect(event.shiftKey ? 'range' : 'toggle');
+            } else onOpen(event);
+          }}
+          onMouseDown={(event) => {
+            if (event.shiftKey) event.preventDefault();
+          }}
+
+          // The Checked row (SB-06) keeps its fill under the pointer and over the open conversation's fill.
+          className={cn(
+            selection.selected &&
+              'bg-state-checked hover:bg-state-checked data-active:bg-state-checked data-active:hover:bg-state-checked',
+          )}
+          render={<TooltipTrigger delay={TOOLTIP_DELAY_MS} render={target} />}
+          origin={entry.origin}
+          leading={
+            selection.selected ? (
+              <CheckIcon aria-hidden className="text-foreground" />
+            ) : undefined
+          }
+          afterLabel={
+            silent && (
+              <BellOffIcon
+                aria-hidden
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+            )
+          }
+          labelRef={labelRef}
+          status={
+            <>
+              {silent && <span className="sr-only">{t('silentMark')}</span>}
+              {state !== null && (
+                <>
+                  <span className="sr-only">{t(`stateMark.${state}`)}</span>
+                  <ConversationStateGlyph
+                    state={state}
+                    label={t(`state.${state}`)}
+                  />
+                </>
+              )}
+              {selection.selected && (
+                <span className="sr-only">{t('selectedMark')}</span>
+              )}
+            </>
+          }
+        >
+          <span
+            className={cn(
+              entry.title === undefined && titlePending && 'shimmer',
+            )}
+          >
+            {label}
+          </span>
+        </ChatHistoryButton>
+        <TooltipContent side="right" align="center">
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    </ThreadHistoryRow>
+  );
+}

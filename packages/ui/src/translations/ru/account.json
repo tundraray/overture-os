@@ -1,0 +1,9 @@
+{
+  "notifications": {
+    "level": {
+      "all": "Все события",
+      "decisions_and_failures": "Решения и сбои",
+      "off": "Без уведомлений"
+    }
+  }
+}

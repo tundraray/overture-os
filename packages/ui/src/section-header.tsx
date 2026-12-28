@@ -1,17 +1,16 @@
 'use client';
 
+import { cn } from './utils';
+import { SidebarGroupLabel, SidebarMenuAction } from './sidebar-menu';
 import {
-  cn,
-  SidebarGroupLabel,
-  SidebarMenuAction,
+  MENU_ROW,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  MENU_ROW,
-  ThreadTitleField,
-} from '@overture-os/ui';
+} from './dropdown-menu';
+import { ThreadTitleField } from './thread-title-field';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -21,7 +20,7 @@ import {
   PencilIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 
 /** Holds the section id on its «⋯»: the list finds the button by it. */
 export const SECTION_ACTIONS_ATTRIBUTE = 'data-section-actions';

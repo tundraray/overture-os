@@ -2,6 +2,7 @@
 
 import {
   cn,
+  FormError,
   Button,
   DialogClose,
   DialogFooter,
@@ -23,7 +24,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { CircleX, Info, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
@@ -47,6 +48,8 @@ import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
 import { logger } from '@/lib/logger';
 import type { ErrorsTranslator } from '@/i18n/catalog';
+
+export { FormError, FormNote } from '@overture-os/ui';
 
 /**
  * The tabs of a record page (a role, a user, a server): at a narrow width the list scrolls sideways without a
@@ -75,46 +78,6 @@ export function describeRefusal(
     logger.warn(`${logEvent}: refused`, describeApiError(error));
   else logger.error(`${logEvent}: failed`, { error });
   return describeAdminError(t, error, context);
-}
-
-/**
- * settings-form, form error: the refusal above the actions; takes focus when it appears and when its text
- * changes. Keyed by the rendered text, not by `children`: a refusal quoting the server is a node, and a node
- * built anew on each render must not pull focus back on every render.
- */
-export function FormError({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const focusedText = useRef<string | null>(null);
-  useEffect(() => {
-    const text = ref.current?.textContent ?? null;
-    if (text === focusedText.current) return;
-    focusedText.current = text;
-    ref.current?.focus();
-  });
-  return (
-    <div
-      ref={ref}
-      role="alert"
-      tabIndex={-1}
-      className="flex items-start gap-2 rounded-md border border-destructive-border bg-destructive-subtle px-3 py-2 text-ui text-foreground outline-none"
-    >
-      <CircleX
-        className="mt-0.5 size-4 shrink-0 text-destructive"
-        aria-hidden
-      />
-      <p>{children}</p>
-    </div>
-  );
-}
-
-/** A quiet explanation in a form: what will happen, or why something is left out. */
-export function FormNote({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 text-caption text-muted-foreground">
-      <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      {children}
-    </p>
-  );
 }
 
 /** settings-form, warning: the consequence of a setting, placed at its field; it does not block saving. */

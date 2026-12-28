@@ -7,15 +7,30 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useTranslations } from 'next-intl';
-import { ConfirmDialog } from '@/components/confirm-dialog';
-import type { ThreadGroup } from './group-threads';
-import { sectionActionsOf } from './list-rows';
-import { linkOfRow, THREAD_LINK_SELECTOR } from '@overture-os/ui';
+import { useTranslations } from 'use-intl';
+import { ConfirmDialog } from './confirm-dialog';
+import type { HistoryGroup, ListPlaceActions } from '@overture-os/client';
+import { linkOfRow, THREAD_LINK_SELECTOR } from './history-focus';
 import { SECTION_ACTIONS_ATTRIBUTE } from './section-header';
-import type { ListPlaceActions } from './thread-history-list';
+import type { HistoryEntry } from './history-groups';
 
-export type SectionGroup = Extract<ThreadGroup, { kind: 'section' }>;
+export type SectionGroup = Extract<
+  HistoryGroup<HistoryEntry>,
+  { kind: 'section' }
+>;
+
+function sectionActionsOf(
+  root: HTMLElement,
+  sectionId: string,
+): HTMLElement | null {
+  return (
+    Array.from(
+      root.querySelectorAll<HTMLElement>(`[${SECTION_ACTIONS_ATTRIBUTE}]`),
+    ).find(
+      (button) => button.getAttribute(SECTION_ACTIONS_ATTRIBUTE) === sectionId,
+    ) ?? null
+  );
+}
 
 /** The stops of the list in focus order that the section deletion's focus may land on. */
 const LIST_STOP_SELECTOR = `${THREAD_LINK_SELECTOR}, [${SECTION_ACTIONS_ATTRIBUTE}]`;
@@ -103,7 +118,9 @@ export function useSectionDeletion({
           const deleted = await deleteSection(sectionDeletion.section.id);
           sectionDeletionRef.current = { ...sectionDeletion, deleted };
         }}
-        logEvent="history: section delete"
+        renderError={() => (
+          <p role="alert">{t('thread.sectionDeleteFailed')}</p>
+        )}
         returnFocus={sectionDeleteFocus}
       />
     );

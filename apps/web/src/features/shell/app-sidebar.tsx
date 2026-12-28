@@ -5,11 +5,13 @@ import {
   useSidebar,
   Button,
   ChatSidebar,
+  HistorySelectionProvider,
   Sidebar,
   SidebarContent,
   ImportThreadAction,
   ArchiveNavigation,
   THREAD_LINK_ATTRIBUTE,
+  useMediaQuery,
 } from '@overture-os/ui';
 import type { TourStepName } from '@/lib/shell/tour-step';
 import { useRef, type MouseEvent } from 'react';
@@ -21,7 +23,6 @@ import { useStore } from 'zustand';
 import { useAdminRight } from '@/lib/shell/use-admin-right';
 import { AdminSidebarNav } from '@/features/admin/admin-sidebar-nav';
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
-import { useMediaQuery } from '@/features/shell/use-media-query';
 import { archivePath, parseShellRoute } from '@/lib/shell-route';
 import { focusShellTarget } from '@/lib/focus';
 import { ShellLink } from '@/components/shell-link';
@@ -30,6 +31,7 @@ import { offerShown } from '@/lib/shell/notifications-store';
 import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
+import { SendToSelectedDialog } from './history/send-to-selected-dialog';
 import { ThreadHistoryList } from './history/thread-history-list';
 import { NavRail, SIDEBAR_ID } from './nav-rail';
 
@@ -90,75 +92,82 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar
-      id={SIDEBAR_ID}
-      labels={{
-        history: tCommon('chatHistory'),
-        close: tCommon('closeMenu'),
-        resize: tCommon('resizeSidebar'),
-      }}
-      rail={<NavRail onMobilePick={onMobilePick} />}
-      initialFocus={panel ? backRef : newChatRef}
-      finalFocus={finalFocus}
+    <HistorySelectionProvider
+      renderMessage={(props) => <SendToSelectedDialog {...props} />}
+      focusFallback={focusMenuButton}
     >
-      {panel ? (
-        <SidebarContent>
-          <nav aria-label={t('panel')} className="p-2">
-            <AdminSidebarNav
-              loading={adminRight === 'unknown'}
-              backRef={backRef}
-              onMobilePick={onMobilePick}
-            />
-          </nav>
-        </SidebarContent>
-      ) : (
-        <ChatSidebar
-          aria-label={tCommon('chatHistory')}
-          onClick={onHistoryClick}
-          newChat={{
-            ref: newChatRef,
-            'data-tour': 'new-chat' satisfies TourStepName,
-            'aria-keyshortcuts': 'Control+Shift+O Meta+Shift+O',
-            onClick: () => {
-              if (isMobile) onMobilePick();
-              newChat();
-            },
-            children: t('newChat'),
-          }}
-          shortcut={
-            showShortcutHint ? newChatShortcut.replaceAll('+', ' ') : undefined
-          }
-          action={
-            <ImportThreadAction
-              onClick={() => {
+      <Sidebar
+        id={SIDEBAR_ID}
+        labels={{
+          history: tCommon('chatHistory'),
+          close: tCommon('closeMenu'),
+          resize: tCommon('resizeSidebar'),
+        }}
+        rail={<NavRail onMobilePick={onMobilePick} />}
+        initialFocus={panel ? backRef : newChatRef}
+        finalFocus={finalFocus}
+      >
+        {panel ? (
+          <SidebarContent>
+            <nav aria-label={t('panel')} className="p-2">
+              <AdminSidebarNav
+                loading={adminRight === 'unknown'}
+                backRef={backRef}
+                onMobilePick={onMobilePick}
+              />
+            </nav>
+          </SidebarContent>
+        ) : (
+          <ChatSidebar
+            aria-label={tCommon('chatHistory')}
+            onClick={onHistoryClick}
+            newChat={{
+              ref: newChatRef,
+              'data-tour': 'new-chat' satisfies TourStepName,
+              'aria-keyshortcuts': 'Control+Shift+O Meta+Shift+O',
+              onClick: () => {
                 if (isMobile) onMobilePick();
-                importFromFile();
-              }}
-            />
-          }
-          navigation={
-            <ArchiveNavigation
-              isActive={route.kind === 'archive'}
-              render={
-                <ShellLink
-                  href={archivePath()}
-                  onClick={() => {
-                    if (!isMobile) return;
-                    onMobilePick();
-                    focusShellTarget('page-title');
-                  }}
-                />
-              }
-            />
-          }
-        >
-          <ConversationSearch>
-            <ThreadHistoryList />
-          </ConversationSearch>
-        </ChatSidebar>
-      )}
-      <NotificationOffer />
-    </Sidebar>
+                newChat();
+              },
+              children: t('newChat'),
+            }}
+            shortcut={
+              showShortcutHint
+                ? newChatShortcut.replaceAll('+', ' ')
+                : undefined
+            }
+            action={
+              <ImportThreadAction
+                onClick={() => {
+                  if (isMobile) onMobilePick();
+                  importFromFile();
+                }}
+              />
+            }
+            navigation={
+              <ArchiveNavigation
+                isActive={route.kind === 'archive'}
+                render={
+                  <ShellLink
+                    href={archivePath()}
+                    onClick={() => {
+                      if (!isMobile) return;
+                      onMobilePick();
+                      focusShellTarget('page-title');
+                    }}
+                  />
+                }
+              />
+            }
+          >
+            <ConversationSearch>
+              <ThreadHistoryList />
+            </ConversationSearch>
+          </ChatSidebar>
+        )}
+        <NotificationOffer />
+      </Sidebar>
+    </HistorySelectionProvider>
   );
 }
 

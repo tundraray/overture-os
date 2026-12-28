@@ -13,7 +13,6 @@ import {
 import type {
   AgentStatus as AgentStatusValue,
   AgentWaitReason,
-  ConversationState,
   DelegationStatus,
   SessionTaskStatus,
   TrainingStatus,
@@ -22,7 +21,6 @@ import { useFormatter, useTranslations } from 'next-intl';
 import {
   CircleCheckIcon,
   CircleIcon,
-  CircleDashedIcon,
   CirclePauseIcon,
   CircleStopIcon,
   CircleXIcon,
@@ -85,19 +83,6 @@ const TRAINING_STATUS_LOOK: Record<TrainingStatus, StatusLook> = {
   running: STATUS_LOOK.working,
   done: STATUS_LOOK.completed,
   stopped: STATUS_LOOK.stopped,
-  failed: STATUS_LOOK.failed,
-};
-
-/**
- * Conversation states of the thread list (agent-status.md); "New answer" is an 8 px dot, not an
- * icon. Nothing here spins: the list stays open for hours.
- */
-const CONVERSATION_STATE_LOOK: Record<
-  Exclude<ConversationState, 'new_answer'>,
-  StatusLook
-> = {
-  working: { Icon: CircleDashedIcon, tone: 'text-info' },
-  waiting_for_you: STATUS_LOOK.awaiting_confirmation,
   failed: STATUS_LOOK.failed,
 };
 
@@ -253,82 +238,6 @@ export function DelegationStatusGlyph({
   );
 }
 
-/**
- * A conversation's state in the thread list row (agent-status.md): static, in the 16 px slot,
- * decorative — the row's link says the state in hidden text — with `label` as the delayed hover hint. A change
- * cross-fades in 150 ms; reduced motion swaps at once.
- */
-export function ConversationStateGlyph({
-  state,
-  label,
-}: {
-  state: ConversationState;
-  /** The MC-10 label of the state. */
-  label: string;
-}) {
-  const look = state === 'new_answer' ? null : CONVERSATION_STATE_LOOK[state];
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={ICON_HINT_DELAY_MS}
-        render={
-          <span
-            aria-hidden
-            data-conversation-state={state}
-            className="inline-flex h-5 shrink-0 items-center"
-          />
-        }
-      >
-        <FadeSlot
-          swapKey={state}
-          className={cn(look?.tone ?? 'text-foreground', toneTransition)}
-        >
-          {look === null ? (
-            <span className="size-2 rounded-full bg-current" />
-          ) : (
-            <look.Icon aria-hidden className="size-3.5" />
-          )}
-        </FadeSlot>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
- * A conversation's state as an icon with its label beside it in the state's colour (agent-status.md):
- * a tracker task's row and its conversations (task-tracker TT-03, TT-08). Decorative — the row says the
- * state in its own name.
- */
-export function ConversationStateLabel({
-  state,
-  label,
-}: {
-  state: ConversationState;
-  label: string;
-}) {
-  const look = state === 'new_answer' ? null : CONVERSATION_STATE_LOOK[state];
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'inline-flex min-w-0 items-center gap-1 text-caption',
-        look?.tone ?? 'text-foreground',
-        toneTransition,
-      )}
-    >
-      <FadeSlot swapKey={state}>
-        {look === null ? (
-          <span className="size-2 rounded-full bg-current" />
-        ) : (
-          <look.Icon aria-hidden className="size-3.5" />
-        )}
-      </FadeSlot>
-      <span className="truncate">{label}</span>
-    </span>
-  );
-}
-
 const toneTransition = 'transition-colors duration-(--duration-fast)';
 
 function ToneGlyph({
@@ -411,3 +320,5 @@ function StatusView({
     </span>
   );
 }
+
+export { ConversationStateLabel } from '@overture-os/ui';

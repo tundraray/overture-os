@@ -8,6 +8,7 @@ export function watchThread(
   deliver: (event: LiveEvent) => void,
   disconnected: () => void,
 ): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
   async function read(ready: () => void) {
     const parser = createParser({
       onEvent({ event, data }) {

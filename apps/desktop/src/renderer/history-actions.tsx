@@ -1,10 +1,15 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { threadRefusal } from '@overture-os/client';
+import {
+  eachOf,
+  threadRefusal,
+  type Mark,
+  type ThreadListEntry,
+} from '@overture-os/client';
 import type {
   ForkRequest,
-  ThreadPlaceRequest,
+  NotificationLevel,
   ThreadSummary,
 } from '@overture-os/contracts';
 import { DeleteThreadDialog, useThreadTransferErrors } from '@overture-os/ui';
@@ -14,6 +19,8 @@ export function useHistoryActions(
   refresh: () => Promise<void>,
   openCreated: (thread: ThreadSummary) => void,
   deleted: (id: string) => void,
+  changeArchive: (id: string, archived: boolean) => Promise<void>,
+  archiveChanged: () => void,
 ) {
   const t = useTranslations('shell');
   const announce = useTranslations('announce');
@@ -51,26 +58,63 @@ export function useHistoryActions(
     }
   }
 
-  function place(id: string, request: ThreadPlaceRequest) {
-    return save(
-      () => window.desktop.placeThread(id, request),
-      t(request.place === 'pinned' ? 'thread.pinFailed' : 'thread.unpinFailed'),
-    );
-  }
-
-  async function remove(id: string) {
+  async function remove(id: string, quiet = false) {
     try {
       await window.desktop.deleteThread(id);
     } catch (error) {
       if (threadRefusal(error)?.code !== 'THREAD_NOT_FOUND') {
-        toast.error(t('thread.deleteFailed'), options);
+        if (!quiet) toast.error(t('thread.deleteFailed'), options);
         return false;
       }
     }
     deleted(id);
-    toast(t('thread.deleted'), options);
-    await refresh();
+    if (!quiet) {
+      toast(t('thread.deleted'), options);
+      await refresh();
+    }
     return true;
+  }
+
+  function setMark(id: string, mark: Mark) {
+    return mark === 'read'
+      ? window.desktop.markSeen(id)
+      : window.desktop.markUnread(id);
+  }
+
+  function mark(id: string, value: Mark) {
+    return save(() => setMark(id, value), t('thread.markFailed'));
+  }
+
+  function notifyLevel(id: string, level: NotificationLevel | null) {
+    return save(
+      () => window.desktop.setNotificationLevel(id, level),
+      t('thread.notificationsFailed'),
+    );
+  }
+
+  async function selected<Entry extends ThreadListEntry>(
+    entries: readonly Entry[],
+    change: (id: string) => Promise<boolean | void>,
+  ) {
+    const done = await eachOf(entries, async (entry) => {
+      if (entry.remoteId === undefined) return false;
+      try {
+        return (await change(entry.remoteId)) !== false;
+      } catch {
+        return false;
+      }
+    });
+    if (done.length) await refresh();
+    return done;
+  }
+
+  async function archiveSelected<Entry extends ThreadListEntry>(
+    entries: readonly Entry[],
+    archived: boolean,
+  ) {
+    const done = await selected(entries, (id) => changeArchive(id, archived));
+    if (done.length) archiveChanged();
+    return done;
   }
 
   async function copyLink(id: string) {
@@ -124,9 +168,22 @@ export function useHistoryActions(
   }
 
   return {
+    mark,
+    notifyLevel,
+    selection: {
+      archive: <Entry extends ThreadListEntry>(entries: readonly Entry[]) =>
+        archiveSelected(entries, true),
+      restore: <Entry extends ThreadListEntry>(entries: readonly Entry[]) =>
+        archiveSelected(entries, false),
+      delete: async (entries: readonly ThreadListEntry[]) =>
+        entries.length -
+        (await selected(entries, (id) => remove(id, true))).length,
+      mark: async (entries: readonly ThreadListEntry[], value: Mark) =>
+        entries.length -
+        (await selected(entries, (id) => setMark(id, value))).length,
+    },
     rename,
     regenerate,
-    place,
     remove,
     copyLink,
     exportFile,

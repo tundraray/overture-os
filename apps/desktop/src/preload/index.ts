@@ -47,6 +47,15 @@ const desktop: Desktop = {
   readRecordNames: () => invoke('readRecordNames'),
   readBriefLearning: (deepAgentName) =>
     invoke('readBriefLearning', deepAgentName),
+  markSeen: (threadId, throughSeq) => invoke('markSeen', threadId, throughSeq),
+  markUnread: (threadId) => invoke('markUnread', threadId),
+  markAllSeen: () => invoke('markAllSeen'),
+  setNotificationLevel: (threadId, level) =>
+    invoke('setNotificationLevel', threadId, level),
+  createSection: (name) => invoke('createSection', name),
+  renameSection: (sectionId, name) => invoke('renameSection', sectionId, name),
+  deleteSection: (sectionId) => invoke('deleteSection', sectionId),
+  orderSections: (sectionIds) => invoke('orderSections', sectionIds),
   placeThread: (threadId, place) => invoke('placeThread', threadId, place),
   searchConversations: (q, options) =>
     invoke('searchConversations', q, options),
@@ -66,7 +75,7 @@ const desktop: Desktop = {
   sendThreadMessage: (threadId, text, sendKey, fields) =>
     invoke('sendThreadMessage', threadId, { ...fields, text, sendKey }),
   watch: (threadId) => invoke('watch', threadId),
-  unwatch: () => invoke('unwatch'),
+  unwatch: (threadId) => invoke('unwatch', threadId),
   onSession: (listener) => subscribe('session', listener),
   onEvent: (listener) => subscribe('event', listener),
 };

@@ -1,33 +1,5 @@
-import type { HistoryGroup } from '@overture-os/client';
-import type {
-  ConversationState,
-  NotificationLevel,
-} from '@overture-os/contracts';
-
-/** A conversation's history taken from another one: a fork, or an export file (history-organisation KD-7). */
-export type ThreadOrigin = 'fork' | 'import';
-
-export type ThreadListEntry = {
-  id: string;
-  remoteId: string | undefined;
-  title: string | undefined;
-  activityAt: number;
-  /** The row's menu offers "Fork chat" (create-and-test FK-01). */
-  forkable: boolean;
-  /**
-   * Where the history came from: a fork shows the branch icon (FK-02), a conversation imported from an export file the
-   * import icon (history-organisation MC-17); `null` — its own history.
-   */
-  origin: ThreadOrigin | null;
-  /** What the conversation is doing (improvements IM-09); `null` — read and idle, no mark. */
-  state: ConversationState | null;
-  /** The main agent has answered in it (read-marks KD-4). */
-  answered: boolean;
-  /** The user titled it by hand: no "Update title" (read-marks KD-5). */
-  titleSetByHand: boolean;
-  /** The conversation's own notification level; `null` — as the user's default (live-feed KD-7). */
-  notificationLevel: NotificationLevel | null;
-};
+import { type HistoryGroup, type ThreadListEntry } from '@overture-os/client';
+export type { ThreadListEntry, ThreadOrigin } from '@overture-os/client';
 
 export type ThreadGroup = HistoryGroup<ThreadListEntry>;
 

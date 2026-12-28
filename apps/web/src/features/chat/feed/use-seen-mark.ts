@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { describeApiError } from '@/lib/api/api-request';
-import { createCoalescedRunner } from '@overture-os/client';
+import { createSeenMarker } from '@overture-os/client';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 
@@ -39,30 +39,7 @@ export function useSeenMark(
 
     let disposed = false;
     let fixed = false;
-    let sent = 0;
-    let requested = 0;
-    const marks = createCoalescedRunner(
-      async () => {
-        const { view, lastSeq } = feed.getState();
-        if (
-          view?.kind !== 'thread' ||
-          lastSeq <= Math.max(sent, view.seenThroughSeq)
-        )
-          return;
-        try {
-          await api.markSeen(view.threadId, lastSeq);
-          sent = Math.max(sent, lastSeq);
-        } catch (error) {
-          logger.warn('thread seen mark failed', {
-            ...describeApiError(error),
-            threadId: view.threadId,
-            throughSeq: lastSeq,
-          });
-        }
-      },
-      { minIntervalMs: 0 },
-    );
-
+    let marker: ReturnType<typeof createSeenMarker> | undefined;
     const follow = (state: FeedState): void => {
       if (disposed || state.view?.kind !== 'thread') return;
       if (!fixed) {
@@ -75,10 +52,18 @@ export function useSeenMark(
           },
         });
       }
-      if (state.lastSeq > requested) {
-        requested = state.lastSeq;
-        void marks.request();
-      }
+      const { threadId, seenThroughSeq } = state.view;
+      marker ??= createSeenMarker({
+        api,
+        threadId,
+        onError: (throughSeq, error) =>
+          logger.warn('thread seen mark failed', {
+            ...describeApiError(error),
+            threadId,
+            throughSeq,
+          }),
+      });
+      marker.observe(state.lastSeq, seenThroughSeq);
     };
 
     let afterOpening = !returning || held === null;
@@ -94,7 +79,7 @@ export function useSeenMark(
     return () => {
       disposed = true;
       unsubscribe();
-      marks.cancel();
+      marker?.cancel();
     };
   }, [feed, api]);
 

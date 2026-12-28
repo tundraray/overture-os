@@ -6,8 +6,7 @@ import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { useShellServices } from '@/lib/shell/shell-services';
 
-/** How long the archive notice with "Restore" stays (HO-05: as long as an error notice). */
-export const ARCHIVE_NOTICE_MS = 6000;
+import { ARCHIVE_NOTICE_MS } from '@overture-os/ui';
 
 /** A list row as the archive needs it: the library's item id and the server id. */
 export type ArchivedRow = { id: string; remoteId: string | undefined };

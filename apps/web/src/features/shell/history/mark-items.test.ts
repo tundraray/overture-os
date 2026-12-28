@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markItemsOf } from './mark-items';
+import { markItemsOf } from '@overture-os/client';
 
 // AC-15.3, AC-15.7: the mark items a row's menu shows, and so the rows a mark of the selection panel applies to.
 describe('markItemsOf', () => {

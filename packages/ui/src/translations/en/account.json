@@ -1,0 +1,9 @@
+{
+  "notifications": {
+    "level": {
+      "all": "All events",
+      "decisions_and_failures": "Decisions and failures",
+      "off": "Off"
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import {
   applyDraftPart,
   createCoalescedRunner,
+  createSeenMarker,
   createThreadFeed,
   draftAfterRead,
   readOpenToolEntries,
@@ -42,6 +43,9 @@ export function createConversation(
   let thread = initial;
   let saved = thread !== null;
   let active = false;
+  // The reserved id is known before the first send puts the conversation in history.
+  let subscriptionId = initial?.id ?? null;
+  let seen: ReturnType<typeof createSeenMarker> | null = null;
   let closed = false;
   let failed: { payload: string; sendKey: string } | null = null;
   let feed = emptyFeed;
@@ -58,11 +62,12 @@ export function createConversation(
     async () => {
       if (!thread) return;
       const { id } = thread;
+      const marker = seen;
       const { draft: draftAtStart, view } = feed;
       try {
         const readPage = (query: HistoryQuery) =>
           api.getConversation(id, query);
-        const { page, pages, added } = await readToEnd(
+        const { page, pages, added, lastSeq } = await readToEnd(
           readPage,
           view?.entries.at(-1)?.seq ?? null,
         );
@@ -92,6 +97,7 @@ export function createConversation(
           }),
           error: null,
         });
+        if (marker === seen) marker?.observe(lastSeq, page.seenThroughSeq);
         if (
           thread.title !== page.thread.title ||
           thread.archivedAt !== page.thread.archivedAt
@@ -118,19 +124,30 @@ export function createConversation(
         }),
       deleted: () => deleted(threadId),
     });
-    return (id: string, event: LiveEvent) => {
+    return (id: string | null, event: LiveEvent) => {
       if (id === threadId) accept(event);
     };
   }
   let receive = initial ? receiver(initial.id) : null;
-  async function watch(id: string) {
-    if (active) await api.watch(id);
+  async function watch() {
+    if (!active) return;
+    if (subscriptionId !== null) {
+      seen ??= createSeenMarker({
+        threadId: subscriptionId,
+        api: {
+          markSeen: async (threadId, throughSeq) => {
+            await api.markSeen(threadId, throughSeq);
+            void reloadHistory();
+          },
+        },
+      });
+    }
+    await api.watch(subscriptionId);
   }
   function connect() {
-    if (thread)
-      void watch(thread.id).catch(() => {
-        if (active) patch({ error: 'chat.connectFailed' });
-      });
+    void watch().catch(() => {
+      if (active) patch({ error: 'chat.connectFailed' });
+    });
   }
   function activate() {
     active = true;
@@ -138,9 +155,10 @@ export function createConversation(
     connect();
     return () => {
       active = false;
+      seen?.cancel();
+      seen = null;
       unsubscribe();
-      // The subscription starts before startThread resolves with the new conversation.
-      if (receive) void api.unwatch();
+      void api.unwatch(subscriptionId);
     };
   }
 
@@ -191,6 +209,7 @@ export function createConversation(
         thread = await startThread({
           api,
           markReady: (id) => {
+            subscriptionId = id;
             receive = receiver(id);
           },
           watch,

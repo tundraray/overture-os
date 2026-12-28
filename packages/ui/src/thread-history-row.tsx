@@ -21,10 +21,11 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from 'lucide-react';
-import type { ThreadPlaceRequest } from '@overture-os/contracts';
+import { MoveToSectionMenu, type RowPlace } from './move-to-section-menu';
 import { Button } from './button';
 import { ArchiveThreadItem, ChatHistoryActions } from './chat-sidebar';
 import {
+  MENU_ROW,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -41,8 +42,6 @@ import { ThreadTitleField } from './thread-title-field';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 import { cn } from './utils';
 
-export const MENU_ROW = 'touch:min-h-10';
-
 type Action = () => void;
 type FocusTarget = () => HTMLElement | null | false;
 type TakeFocus = (target?: FocusTarget) => void;
@@ -51,12 +50,11 @@ type ThreadHistoryRowProps = {
   threadId: string;
   title: string;
   isActive: boolean;
-  pinned: boolean;
+  place: RowPlace;
   children: ReactNode;
   className?: string;
   onRename: (title: string) => void;
   onUpdateTitle?: Action;
-  onTogglePin: (request: ThreadPlaceRequest) => void;
   onFork?: Action;
   forkFocus?: FocusTarget;
   onArchive?: Action;
@@ -67,7 +65,6 @@ type ThreadHistoryRowProps = {
     takeFocus: TakeFocus,
     opener: RefObject<HTMLButtonElement | null>,
   ) => ReactNode;
-  sectionMenu?: (takeFocus: TakeFocus) => ReactNode;
   afterFork?: ReactNode;
 };
 
@@ -75,12 +72,11 @@ export function ThreadHistoryRow({
   threadId,
   title,
   isActive,
-  pinned,
+  place,
   children,
   className,
   onRename,
   onUpdateTitle,
-  onTogglePin,
   onFork,
   forkFocus,
   onArchive,
@@ -88,7 +84,6 @@ export function ThreadHistoryRow({
   onExport,
   onRequestDelete,
   beforeRename,
-  sectionMenu,
   afterFork,
 }: ThreadHistoryRowProps) {
   const t = useTranslations('shell.thread');
@@ -165,13 +160,23 @@ export function ThreadHistoryRow({
               <DropdownMenuItem
                 className={MENU_ROW}
                 onClick={() =>
-                  onTogglePin({ place: pinned ? 'dates' : 'pinned' })
+                  place.onPlace({ place: place.pinned ? 'dates' : 'pinned' })
                 }
               >
-                {pinned ? <PinOffIcon aria-hidden /> : <PinIcon aria-hidden />}
-                {t(pinned ? 'unpin' : 'pin')}
+                {place.pinned ? (
+                  <PinOffIcon aria-hidden />
+                ) : (
+                  <PinIcon aria-hidden />
+                )}
+                {t(place.pinned ? 'unpin' : 'pin')}
               </DropdownMenuItem>
-              {sectionMenu?.(takeFocus)}
+              <MoveToSectionMenu
+                place={place}
+                onNewSection={() => {
+                  takeFocus();
+                  place.onNewSection();
+                }}
+              />
               {onFork && (
                 <DropdownMenuItem
                   className={MENU_ROW}

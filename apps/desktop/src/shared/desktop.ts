@@ -43,13 +43,15 @@ export type DesktopActions = ChatApi & {
   importThread: (titleSuffix: string) => Promise<ThreadSummary | null>;
   readBriefLearning: (deepAgentName: string) => Promise<boolean>;
   readRecordNames: () => Promise<RecordName[]>;
-  watch: (threadId: string) => Promise<void>;
-  unwatch: () => Promise<void>;
+  watch: (threadId: string | null) => Promise<void>;
+  unwatch: (threadId: string | null) => Promise<void>;
 };
 
 export type Desktop = DesktopActions & {
   onSession(listener: (state: DesktopSession) => void): () => void;
-  onEvent(listener: (threadId: string, event: LiveEvent) => void): () => void;
+  onEvent(
+    listener: (threadId: string | null, event: LiveEvent) => void,
+  ): () => void;
 };
 
 export type Reply<T> =

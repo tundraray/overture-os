@@ -1,4 +1,8 @@
-import { SIDEBAR_DEFAULT_WIDTH, TooltipProvider } from '@overture-os/ui';
+import {
+  SIDEBAR_DEFAULT_WIDTH,
+  TooltipProvider,
+  type RowPlace,
+} from '@overture-os/ui';
 import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -7,7 +11,7 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 
 import { ShellServicesProvider } from '@/test/shell-services';
 import type { ThreadListEntry } from '@/features/shell/history/group-threads';
-import { ThreadHistoryItem, type RowPlace } from './thread-history-item';
+import { ThreadHistoryItem } from './thread-history-item';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
 
 type User = ReturnType<typeof userEvent.setup>;

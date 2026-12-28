@@ -2,20 +2,21 @@
 
 import {
   Button,
-  cn,
   ChatHistoryEmpty,
   ChatHistoryError,
-  ChatHistoryGroup,
+  HistoryGroups,
+  type RowPlace,
+  type RowSelection,
   Skeleton,
   useNow,
   actionsButtonOf,
   focusTargetAmong,
   focusTargetAfterRemoval,
-  linkOfRow,
   rowsOf,
   THREAD_ROW_ATTRIBUTE,
   THREAD_LINK_SELECTOR,
-  ThreadTitleField,
+  HistorySelection,
+  type SelectionActions,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -23,17 +24,12 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAui, useAuiState } from '@assistant-ui/react';
-import type {
-  ConversationState,
-  NotificationLevel,
-  ThreadPlaceRequest,
-} from '@overture-os/contracts';
+import type { NotificationLevel } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import { RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -43,7 +39,11 @@ import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import {
   createCoalescedRunner,
   groupThreads,
-  historyGroupKey,
+  shownState,
+  eachOf,
+  type ListPlaceActions,
+  markItemsOf,
+  type Mark,
 } from '@overture-os/client';
 import { besideTabOf, selectedTabOf } from '@/lib/shell/panel-store';
 import { logger } from '@/lib/logger';
@@ -53,24 +53,8 @@ import {
   type ThreadListEntry,
 } from '@/features/shell/history/group-threads';
 import { listEntriesOf } from './list-entries';
-import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
-import { type SectionGroup, useSectionDeletion } from './use-section-deletion';
 import { DeleteThreadDialog } from '@/components/delete-thread-dialog';
-import {
-  ThreadHistoryItem,
-  type RowPlace,
-  type RowSelection,
-} from './thread-history-item';
-import { SelectionBar, type SelectionActions } from './selection-bar';
-import type { MessageRecipients } from './message-recipients';
-import { SendToSelectedDialog } from './send-to-selected-dialog';
-import { markItemsOf, type Mark } from './mark-items';
-import type { PlacesStore } from './places-store';
-import {
-  SECTION_DROP_TARGET_ATTRIBUTE,
-  SectionHeader,
-  type SectionHeaderProps,
-} from './section-header';
+import { ThreadHistoryItem } from './thread-history-item';
 import { SELECTED_TARGET } from '@/lib/shell/composer-seed';
 import { useShellServices, useShellStatus } from '@/lib/shell/shell-services';
 import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
@@ -117,18 +101,6 @@ export type ListArchiving = {
   restore: (remoteId: string) => Promise<boolean>;
 };
 
-/** The places store's actions as the list calls them; moving a section also announces MC-3. */
-export type ListPlaceActions = Pick<
-  PlacesStore,
-  'place' | 'createSectionWith' | 'renameSection' | 'deleteSection'
-> & {
-  /** Puts the section at index `to` of the new order: a step from its menu or a drop (HO-04). */
-  moveSection: (
-    section: { id: string; name: string },
-    to: number,
-  ) => Promise<boolean>;
-};
-
 export type ThreadHistoryListViewProps = {
   state: ThreadHistoryListState;
   pagination: ThreadListPagination;
@@ -142,49 +114,6 @@ export type ThreadHistoryListViewProps = {
   onDelete: (entry: ThreadListEntry) => void;
   /** The selection panel's actions (read-marks KD-7). */
   selectionActions: SelectionActions;
-};
-
-/** The selection of rows (read-marks KD-6): entry ids, and the last selected row where a Shift range starts. */
-type Selection = { ids: ReadonlySet<string>; anchor: string | null };
-
-const NO_SELECTION: Selection = { ids: new Set(), anchor: null };
-
-/**
- * Ctrl/⌘-click or "Select" toggles the row; Shift-click adds the rows from the anchor to it in the list's order — the
- * order on screen — or toggles it when no anchor is left. A selected row becomes the anchor.
- */
-function nextSelection(
-  { ids, anchor }: Selection,
-  entryId: string,
-  mode: 'toggle' | 'range',
-  order: readonly string[],
-): Selection {
-  const from = anchor === null ? -1 : order.indexOf(anchor);
-  const to = order.indexOf(entryId);
-  if (mode === 'range' && from !== -1 && to !== -1) {
-    const range = order.slice(Math.min(from, to), Math.max(from, to) + 1);
-    return { ids: new Set([...ids, ...range]), anchor: entryId };
-  }
-  const next = new Set(ids);
-  if (next.delete(entryId))
-    return { ids: next, anchor: anchor === entryId ? null : anchor };
-  next.add(entryId);
-  return { ids: next, anchor: entryId };
-}
-
-/** Whether a group is where a place request puts the conversation. */
-const isPlaceOf =
-  (request: ThreadPlaceRequest) =>
-  (group: ThreadGroup): boolean => {
-    if (request.place === 'pinned') return group.kind === 'pinned';
-    if (request.place === 'dates') return group.kind === 'date';
-    return group.kind === 'section' && group.section.id === request.sectionId;
-  };
-
-/** A conversation whose link takes focus once it is drawn in a group `into` accepts (UXRD, «Фокус после действий»). */
-type FocusWhenPlaced = {
-  entryId: string;
-  into: (group: ThreadGroup) => boolean;
 };
 
 /** Widths of the seven loading rows (UXRD 6.4 Loading). */
@@ -222,44 +151,6 @@ const entryIdsOf = (state: ThreadHistoryListState): ReadonlySet<string> =>
   );
 
 /**
- * The mark a row shows (improvements KD-5): a conversation on screen — the open one or the beside conversation —
- * never lights "new answer" or "failed", since the user sees that answer as it comes.
- */
-function shownState(
-  state: ConversationState | null,
-  { onScreen }: { onScreen: boolean },
-): ConversationState | null {
-  if (onScreen && (state === 'new_answer' || state === 'failed')) return null;
-  return state;
-}
-
-/** ↑/↓ — previous/next thread link across group boundaries, Home/End — first/last; other keys are left alone. */
-function moveFocusBetweenLinks(event: KeyboardEvent<HTMLElement>): void {
-  const target = event.target;
-  if (
-    !(target instanceof HTMLAnchorElement) ||
-    !target.matches(THREAD_LINK_SELECTOR)
-  )
-    return;
-  const links = Array.from(
-    event.currentTarget.querySelectorAll<HTMLAnchorElement>(
-      THREAD_LINK_SELECTOR,
-    ),
-  );
-  const index = links.indexOf(target);
-  const last = links.length - 1;
-  const nextIndex = {
-    ArrowDown: Math.min(index + 1, last),
-    ArrowUp: Math.max(index - 1, 0),
-    Home: 0,
-    End: last,
-  }[event.key];
-  if (nextIndex === undefined) return;
-  event.preventDefault();
-  links[nextIndex]?.focus();
-}
-
-/**
  * SB-04/05/09/10, HO-01, HO-02: the thread list — the pinned ones, the sections and the date groups — its loading
  * skeleton, empty text, load error and next page; DLG-01 for its rows, MC-4 for its sections, the new section's field.
  */
@@ -288,16 +179,6 @@ export function ThreadHistoryListView({
   // Threads on screen when a keyboard-started next-page load began; null for pointer and viewport starts.
   const idsBeforeKeyboardLoad = useRef<ReadonlySet<string> | null>(null);
   const { isLoadingMore, loadMoreFailed } = pagination;
-  // HO-02 "New section": the conversation the field's section is made for.
-  const [newSectionFor, setNewSectionFor] = useState<ThreadListEntry | null>(
-    null,
-  );
-  const focusWhenPlaced = useRef<FocusWhenPlaced | null>(null);
-  const { requestSectionDelete, sectionDeleteDialog } = useSectionDeletion({
-    rootRef,
-    deleteSection: places.deleteSection,
-  });
-
   // An archived or deleted conversation's neighbour (or the composer) takes focus once their rows have left the list
   // (HO-05, read-marks KD-7).
   const focusWhenRemoved = useRef<{
@@ -323,19 +204,6 @@ export function ThreadHistoryListView({
     setRestoredEntry(null);
     focusTargetAmong(root, [restoredEntry])?.focus();
   }, [restoredEntry, state]);
-
-  // A conversation placed from its menu: its link takes focus once it is drawn at its new place.
-  useEffect(() => {
-    const pending = focusWhenPlaced.current;
-    const root = rootRef.current;
-    if (pending === null || state.kind !== 'ready' || root === null) return;
-    const group = state.groups.find((candidate) =>
-      candidate.entries.some((entry) => entry.id === pending.entryId),
-    );
-    if (group === undefined || !pending.into(group)) return;
-    focusWhenPlaced.current = null;
-    linkOfRow(root, pending.entryId)?.focus();
-  }, [state]);
 
   useEffect(() => {
     if (!retryHadFocus.current || state.kind === 'loading') return;
@@ -394,45 +262,6 @@ export function ThreadHistoryListView({
           .flatMap((group) => group.entries)
           .find((entry) => entry.id === pendingDelete.id) ?? pendingDelete)
       : pendingDelete;
-  const sections =
-    state.kind === 'ready'
-      ? state.groups.flatMap((group) =>
-          group.kind === 'section' ? [group.section] : [],
-        )
-      : [];
-
-  const placeWithFocus = async (
-    entry: ThreadListEntry,
-    request: ThreadPlaceRequest,
-  ): Promise<void> => {
-    if (entry.remoteId === undefined) return;
-    focusWhenPlaced.current = { entryId: entry.id, into: isPlaceOf(request) };
-    if (!(await places.place(entry.remoteId, request)))
-      focusWhenPlaced.current = null;
-  };
-
-  const createSectionWith = async (
-    entry: ThreadListEntry,
-    name: string,
-  ): Promise<void> => {
-    setNewSectionFor(null);
-    if (entry.remoteId === undefined) return;
-    const before = new Set(sections.map((section) => section.id));
-    focusWhenPlaced.current = {
-      entryId: entry.id,
-      into: (group) =>
-        group.kind === 'section' && !before.has(group.section.id),
-    };
-    if (!(await places.createSectionWith(entry.remoteId, name)))
-      focusWhenPlaced.current = null;
-  };
-
-  const cancelNewSection = (entry: ThreadListEntry): void => {
-    setNewSectionFor(null);
-    const root = rootRef.current;
-    if (root !== null) actionsButtonOf(root, entry.id)?.focus();
-  };
-
   const restore = async (entry: ThreadListEntry): Promise<void> => {
     if (entry.remoteId === undefined) return;
     if (await archiving.restore(entry.remoteId)) setRestoredEntry(entry.id);
@@ -463,267 +292,71 @@ export function ThreadHistoryListView({
 
   const groups = state.kind === 'ready' ? state.groups : [];
 
-  const [selection, setSelection] = useState(NO_SELECTION);
-  const listed = groups.flatMap((group) => group.entries);
-  // A row gone from the list — deleted, or archived on another device — leaves the selection.
-  const selectedEntries = listed.filter((entry) => selection.ids.has(entry.id));
-  if (state.kind === 'ready' && selectedEntries.length < selection.ids.size)
-    setSelection({
-      ids: new Set(selectedEntries.map((entry) => entry.id)),
-      anchor: selectedEntries.some((entry) => entry.id === selection.anchor)
-        ? selection.anchor
-        : null,
-    });
-  const select = (entryId: string, mode: 'toggle' | 'range'): void =>
-    setSelection((current) =>
-      nextSelection(
-        current,
-        entryId,
-        mode,
-        listed.map((entry) => entry.id),
-      ),
-    );
-
-  // The recipients of the open "Send message" dialog as they were at the press. Held here because the panel leaves with
-  // the selection, while the dialog stays until it is closed.
-  const [messaging, setMessaging] = useState<MessageRecipients | null>(null);
-  const sendButtonRef = useRef<HTMLButtonElement>(null);
-  const openMessageDialog = (selected: MessageRecipients): void => {
-    composerSeed.open(SELECTED_TARGET);
-    setMessaging(selected);
-  };
-  // The panel's button while the panel is there: a send takes the selection off and the panel with it.
-  const focusAfterMessaging = (
-    recipientIds: readonly string[],
-  ): HTMLElement | null => {
-    const root = rootRef.current;
-    if (root === null) return null;
-    return sendButtonRef.current ?? focusTargetAmong(root, recipientIds);
-  };
-
-  const { drag, onPointerDown } = useListDrag({ groups, sections, places });
-
-  const sectionControls = (group: SectionGroup): SectionControls => {
-    const index = sections.findIndex(
-      (section) => section.id === group.section.id,
-    );
-    const insert =
-      drag?.kind === 'section' && drag.gap !== null ? drag.gap : null;
-    return {
-      first: index === 0,
-      last: index === sections.length - 1,
-      onRename: (name) => places.renameSection(group.section.id, name),
-      onMove: (move) =>
-        places.moveSection(
-          group.section,
-          move === 'up' ? index - 1 : index + 1,
-        ),
-      onRequestDelete: () => requestSectionDelete(group),
-      dragged: drag?.kind === 'section' && drag.sectionId === group.section.id,
-      dropTarget:
-        drag?.kind === 'thread' && drag.sectionId === group.section.id,
-      insertLine:
-        insert === index
-          ? 'before'
-          : insert === sections.length && index === sections.length - 1
-            ? 'after'
-            : null,
-    };
-  };
-
-  const renderRow = (entry: ThreadListEntry, group: ThreadGroup): ReactNode =>
-    renderItem(entry, {
-      dragged: drag?.kind === 'thread' && drag.entryId === entry.id,
-      selection: {
-        selected: selection.ids.has(entry.id),
-        onSelect: (mode) => select(entry.id, mode),
-      },
-      onRequestDelete: () => requestDelete(entry),
-      onArchive: () => void archive(entry),
-      place: {
-        pinned: group.kind === 'pinned',
-        sectionId: group.kind === 'section' ? group.section.id : null,
-        sections,
-        onPlace: (request) => void placeWithFocus(entry, request),
-        onNewSection: () => setNewSectionFor(entry),
-      },
-    });
-
-  // The new section's field closes the block of sections, before the date groups.
-  const fieldAt = groups.findIndex((group) => group.kind === 'date');
-  const newSectionField =
-    newSectionFor === null ? null : (
-      <div className="px-2 pt-3">
-        <ThreadTitleField
-          label={t('section.nameLabel')}
-          initialTitle={t('section.newName')}
-          requiredText={t('section.nameRequired')}
-          creating
-          onSave={(name) => void createSectionWith(newSectionFor, name)}
-          onCancel={() => cancelNewSection(newSectionFor)}
-        />
-      </div>
-    );
-
   return (
-    <div
-      ref={rootRef}
-      className="flex flex-col"
-      onKeyDown={moveFocusBetweenLinks}
-      onPointerDown={onPointerDown}
-    >
-      {selectedEntries.length > 0 && (
-        <SelectionBar
-          entries={selectedEntries}
-          actions={selectionActions}
-          onSendMessage={openMessageDialog}
-          sendButtonRef={sendButtonRef}
-          onClear={() => setSelection(NO_SELECTION)}
-          onRemoving={focusAfterRemoval}
-          onRestored={(entry) => setRestoredEntry(entry.id)}
-        />
-      )}
-      {state.kind === 'loading' && <ListSkeleton />}
-      {state.kind === 'error' && (
-        <ChatHistoryError
-          message={t('list.loadFailed')}
-          retry={t('list.retry')}
-          onRetry={(event) => {
-            retryHadFocus.current =
-              document.activeElement === event.currentTarget;
-            state.onRetry();
-          }}
-        />
-      )}
-      {state.kind === 'ready' && state.groups.length === 0 && (
-        <ChatHistoryEmpty title={t('list.empty')} hint={t('list.emptyHint')} />
-      )}
-      {groups.map((group, index) => (
-        <ListGroup
-          key={historyGroupKey(group)}
-          group={group}
-          before={index === fieldAt ? newSectionField : null}
-          renderItem={(entry) => renderRow(entry, group)}
-          section={group.kind === 'section' ? sectionControls(group) : null}
-        />
-      ))}
-      {fieldAt === -1 && newSectionField}
-      {state.kind === 'ready' && pagination.hasMore && (
-        <NextPage
-          isLoadingMore={isLoadingMore}
-          loadMoreFailed={loadMoreFailed}
-          onLoadMore={loadMore}
-        />
-      )}
-      {liveDeleteEntry !== null && (
-        <DeleteThreadDialog
-          open={deleteOpen}
-          threadId={liveDeleteEntry.remoteId}
-          threadTitle={liveDeleteEntry.title ?? t('thread.untitled')}
-          onConfirm={confirmDelete}
-          onOpenChange={setDeleteOpen}
-          finalFocus={deleteFinalFocus}
-        />
-      )}
-      {sectionDeleteDialog}
-      {messaging !== null && (
-        <SendToSelectedDialog
-          selected={messaging}
-          onSent={() => setSelection(NO_SELECTION)}
-          onClosed={() => setMessaging(null)}
-          finalFocus={focusAfterMessaging}
-        />
-      )}
-    </div>
-  );
-}
-
-type SectionControls = Pick<
-  SectionHeaderProps,
-  'first' | 'last' | 'onRename' | 'onMove' | 'onRequestDelete'
-> & {
-  /** The section is being dragged: its header and rows fade to 50 % (history-group.md, «Тащат раздел»). */
-  dragged: boolean;
-  /** A conversation dragged over the section would go in it (history-group.md, «Приёмник»). */
-  dropTarget: boolean;
-  /** Where the 2 px line of a dragged section's new place stands. */
-  insertLine: 'before' | 'after' | null;
-};
-
-/** One group of the list: a date group or the pinned ones under their label, a section under its header (HO-01, HO-02). */
-function ListGroup({
-  group,
-  before,
-  renderItem,
-  section,
-}: {
-  group: ThreadGroup;
-  /** The new section's field, standing just before this group. */
-  before: ReactNode;
-  renderItem: (entry: ThreadListEntry) => ReactNode;
-  section: SectionControls | null;
-}) {
-  const t = useTranslations('shell');
-  const dragProps =
-    group.kind === 'section' && section !== null
-      ? {
-          [SECTION_GROUP_ATTRIBUTE]: group.section.id,
-          [SECTION_DROP_TARGET_ATTRIBUTE]: section.dropTarget ? '' : undefined,
+    <div ref={rootRef} className="flex flex-col">
+      <HistorySelection
+        groups={state.kind === 'ready' ? groups : undefined}
+        actions={selectionActions}
+        openThreadId={openThreadId}
+        focusComposer={() => focusShellTarget('composer')}
+        onOpenMessage={() => composerSeed.open(SELECTED_TARGET)}
+        onReport={(details) =>
+          logger.info('[web-shell] selection action done', details)
         }
-      : {};
-  return (
-    <>
-      {before}
-      <ChatHistoryGroup
-        {...dragProps}
-        className={cn(
-          section?.dragged === true && 'opacity-50',
-          section?.dropTarget === true && 'bg-state-hover',
-        )}
-        decoration={
-          <>
-            {section?.insertLine === 'before' && <InsertLine edge="top" />}
-            {section?.insertLine === 'after' && <InsertLine edge="bottom" />}
-          </>
-        }
-        heading={
-          group.kind === 'section' && section !== null
-            ? (headingId) => (
-                <SectionHeader
-                  section={group.section}
-                  headingId={headingId}
-                  first={section.first}
-                  last={section.last}
-                  onRename={section.onRename}
-                  onMove={section.onMove}
-                  onRequestDelete={section.onRequestDelete}
-                />
-              )
-            : group.kind === 'date'
-              ? t(`dateGroup.${group.key}`)
-              : t('list.pinned')
-        }
-        emptyLabel={t('section.empty')}
       >
-        {group.entries.map(renderItem)}
-      </ChatHistoryGroup>
-    </>
-  );
-}
-
-/**
- * history-group.md, «Тащат раздел»: the 2 px `--ring` line in the 12 px gap between two groups — above the group, or
- * below the last section.
- */
-function InsertLine({ edge }: { edge: 'top' | 'bottom' }) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        'pointer-events-none absolute inset-x-2 h-0.5 bg-ring',
-        edge === 'top' ? 'top-[5px]' : '-bottom-[7px]',
-      )}
-    />
+        {(selectionFor) => (
+          <>
+            {state.kind === 'loading' && <ListSkeleton />}
+            {state.kind === 'error' && (
+              <ChatHistoryError
+                message={t('list.loadFailed')}
+                retry={t('list.retry')}
+                onRetry={(event) => {
+                  retryHadFocus.current =
+                    document.activeElement === event.currentTarget;
+                  state.onRetry();
+                }}
+              />
+            )}
+            {state.kind === 'ready' && state.groups.length === 0 && (
+              <ChatHistoryEmpty
+                title={t('list.empty')}
+                hint={t('list.emptyHint')}
+              />
+            )}
+            <HistoryGroups
+              groups={groups}
+              places={places}
+              renderItem={(entry, placement) =>
+                renderItem(entry, {
+                  ...placement,
+                  selection: selectionFor(entry),
+                  onRequestDelete: () => requestDelete(entry),
+                  onArchive: () => void archive(entry),
+                })
+              }
+            />
+            {state.kind === 'ready' && pagination.hasMore && (
+              <NextPage
+                isLoadingMore={isLoadingMore}
+                loadMoreFailed={loadMoreFailed}
+                onLoadMore={loadMore}
+              />
+            )}
+            {liveDeleteEntry !== null && (
+              <DeleteThreadDialog
+                open={deleteOpen}
+                threadId={liveDeleteEntry.remoteId}
+                threadTitle={liveDeleteEntry.title ?? t('thread.untitled')}
+                onConfirm={confirmDelete}
+                onOpenChange={setDeleteOpen}
+                finalFocus={deleteFinalFocus}
+              />
+            )}
+          </>
+        )}
+      </HistorySelection>
+    </div>
   );
 }
 
@@ -1124,13 +757,6 @@ export function ThreadHistoryList() {
   const quietly = (entry: ThreadListEntry): void => {
     if (entry.remoteId !== undefined)
       services.listAdapter.quiet(entry.remoteId);
-  };
-  const eachOf = async (
-    entries: readonly ThreadListEntry[],
-    act: (entry: ThreadListEntry) => Promise<boolean>,
-  ): Promise<ThreadListEntry[]> => {
-    const done = await Promise.all(entries.map(act));
-    return entries.filter((_, index) => done[index]);
   };
   const selectionActions: SelectionActions = {
     marksOf,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ThreadListEntry } from './group-threads';
-import { messageRecipientsOf } from './message-recipients';
+import { messageRecipientsOf } from '@overture-os/client';
 
 const row = (
   id: string,

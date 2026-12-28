@@ -1,4 +1,9 @@
-import { SIDEBAR_DEFAULT_WIDTH, TooltipProvider } from '@overture-os/ui';
+import {
+  SIDEBAR_DEFAULT_WIDTH,
+  HistorySelectionProvider,
+  Toaster,
+  TooltipProvider,
+} from '@overture-os/ui';
 import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
@@ -9,6 +14,7 @@ import type {
   ThreadGroup,
   ThreadListEntry,
 } from '@/features/shell/history/group-threads';
+import { SendToSelectedDialog } from './send-to-selected-dialog';
 import { ThreadHistoryItem } from './thread-history-item';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
 import {
@@ -59,7 +65,11 @@ function Wrapper({ children }: { children: ReactNode }) {
     <ShellServicesProvider>
       <TooltipProvider>
         <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
-          <nav aria-label="Chat history">{children}</nav>
+          <HistorySelectionProvider
+            renderMessage={(props) => <SendToSelectedDialog {...props} />}
+          >
+            <nav aria-label="Chat history">{children}</nav>
+          </HistorySelectionProvider>
         </SidebarProvider>
       </TooltipProvider>
     </ShellServicesProvider>
@@ -96,7 +106,7 @@ const renderItem: ThreadHistoryListViewProps['renderItem'] = (item, row) => (
   />
 );
 
-/** No selection action is exercised here: the actions are inert. */
+/** Inert defaults for tests that exercise individual rows or only one batch action. */
 const SELECTION_ACTIONS: ThreadHistoryListViewProps['selectionActions'] = {
   marksOf: () => NO_MARKS,
   archive: vi.fn(),
@@ -303,4 +313,97 @@ describe('ThreadHistoryListView — deleting a thread that is not open (AC-06.3)
       );
     },
   );
+});
+
+it('selects across groups and restores only the conversations that were archived', async () => {
+  const user = userEvent.setup();
+  const first = entry('a', 'Release plan');
+  const refused = entry('b', 'Report');
+  const last = entry('c', 'Notes');
+  const restore = vi.fn(async (entries: readonly ThreadListEntry[]) => [
+    ...entries,
+  ]);
+  const archive = vi.fn(async (entries: readonly ThreadListEntry[]) =>
+    entries.filter((item) => item.id !== refused.id),
+  );
+
+  function view(groups: readonly ThreadGroup[]) {
+    return (
+      <>
+        <ThreadHistoryListView
+          state={{ kind: 'ready', groups }}
+          pagination={NO_MORE_PAGES}
+          renderItem={renderItem}
+          places={PLACES}
+          archiving={ARCHIVING}
+          selectionActions={{ ...SELECTION_ACTIONS, archive, restore }}
+          openThreadId={undefined}
+          onDelete={vi.fn()}
+        />
+        <Toaster />
+      </>
+    );
+  }
+  const { rerender } = render(
+    view([
+      { kind: 'pinned', entries: [first, refused] },
+      { kind: 'date', key: 'today', entries: [last] },
+    ]),
+    { wrapper: Wrapper },
+  );
+  await user.keyboard('{Control>}');
+  await user.click(screen.getByRole('link', { name: 'Release plan' }));
+  await user.keyboard('{/Control}{Shift>}');
+  await user.click(screen.getByRole('link', { name: 'Notes' }));
+  await user.keyboard('{/Shift}');
+  expect(screen.getByText('Selected: 3')).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Archive' }));
+  expect(archive).toHaveBeenCalledExactlyOnceWith([first, refused, last]);
+  expect(
+    await screen.findByText('2 conversations archived'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("Couldn't change 1 conversation"),
+  ).toBeInTheDocument();
+  rerender(view([{ kind: 'pinned', entries: [refused] }]));
+  await waitFor(() =>
+    expect(screen.getByRole('link', { name: 'Report' })).toHaveFocus(),
+  );
+
+  await user.click(screen.getByRole('button', { name: 'Restore' }));
+  expect(restore).toHaveBeenCalledExactlyOnceWith([first, last]);
+});
+
+it('keeps the message, recipients and selection when the sidebar changes layout', async () => {
+  const user = userEvent.setup();
+  const view = (layout: string) => (
+    <ThreadHistoryListView
+      key={layout}
+      state={{ kind: 'ready', groups: GROUPS }}
+      pagination={NO_MORE_PAGES}
+      renderItem={renderItem}
+      places={PLACES}
+      archiving={ARCHIVING}
+      selectionActions={SELECTION_ACTIONS}
+      openThreadId={undefined}
+      onDelete={vi.fn()}
+    />
+  );
+  const { rerender } = render(view('drawer'), { wrapper: Wrapper });
+  await user.keyboard('{Control>}');
+  await user.click(screen.getByRole('link', { name: 'Release plan' }));
+  await user.click(screen.getByRole('link', { name: 'Notes' }));
+  await user.keyboard('{/Control}');
+  await user.click(screen.getByRole('button', { name: 'Send message' }));
+  const field = screen.getByRole('textbox', { name: 'Message' });
+  await user.type(field, 'Review the notes');
+  const dialog = screen.getByRole('dialog');
+  rerender(view('column'));
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(field).toHaveValue('Review the notes');
+  expect(within(dialog).getByText('Release plan')).toBeInTheDocument();
+  expect(within(dialog).getByText('Notes')).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByText('Selected: 2')).toBeInTheDocument();
 });

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { usePointerDrag, type PointerDragMove } from '@/hooks/use-pointer-drag';
-import type { ThreadGroup } from './group-threads';
+import { usePointerDrag, type PointerDragMove } from './use-pointer-drag';
+import type { HistoryGroup, ListPlaceActions } from '@overture-os/client';
+import type { HistoryEntry } from './history-groups';
 import { SECTION_HEADER_ATTRIBUTE } from './section-header';
-import { THREAD_ROW_ATTRIBUTE } from '@overture-os/ui';
-import type { ListPlaceActions } from './thread-history-list';
+import { THREAD_LINK_SELECTOR, THREAD_ROW_ATTRIBUTE } from './history-focus';
 
 /** Holds the section id on a section's group: the drop target of a drag (HO-04). */
 export const SECTION_GROUP_ATTRIBUTE = 'data-section-group';
@@ -23,7 +23,7 @@ const sameDrag = (a: ListDrag | null, b: ListDrag | null): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
 type ListDragInput = {
-  groups: readonly ThreadGroup[];
+  groups: readonly HistoryGroup<HistoryEntry>[];
   sections: readonly { id: string; name: string }[];
   places: Pick<ListPlaceActions, 'place' | 'moveSection'>;
 };
@@ -43,7 +43,10 @@ export function useListDrag({ groups, sections, places }: ListDragInput) {
 
   const dragOf = ({ source, target, y }: PointerDragMove): ListDrag | null => {
     const targetId = target?.getAttribute(SECTION_GROUP_ATTRIBUTE) ?? null;
-    const entryId = source.getAttribute(THREAD_ROW_ATTRIBUTE);
+    const entryId =
+      source
+        .closest(`[${THREAD_ROW_ATTRIBUTE}]`)
+        ?.getAttribute(THREAD_ROW_ATTRIBUTE) ?? null;
     if (entryId !== null) {
       const from = groups.find((group) =>
         group.entries.some((entry) => entry.id === entryId),
@@ -96,7 +99,7 @@ export function useListDrag({ groups, sections, places }: ListDragInput) {
   };
 
   const onPointerDown = usePointerDrag({
-    sourceSelector: `[${THREAD_ROW_ATTRIBUTE}], [${SECTION_HEADER_ATTRIBUTE}]`,
+    sourceSelector: `${THREAD_LINK_SELECTOR}, [${THREAD_ROW_ATTRIBUTE}], [${SECTION_HEADER_ATTRIBUTE}]`,
     targetSelector: `[${SECTION_GROUP_ATTRIBUTE}]`,
     threshold: DRAG_THRESHOLD_PX,
     onMove: (move) => showDrag(dragOf(move)),

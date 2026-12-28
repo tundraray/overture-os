@@ -1,10 +1,8 @@
 'use client';
 
+import { Button } from './button';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 import {
-  Button,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -13,7 +11,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@overture-os/ui';
+} from './alert-dialog';
 import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ArchiveIcon,
@@ -23,39 +21,52 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 
-import { logger } from '@/lib/logger';
-import type { ThreadListEntry } from './group-threads';
-import type { Mark, MarkItems } from './mark-items';
 import {
   messageRecipientsOf,
+  type ThreadListEntry,
+  type Mark,
+  type MarkItems,
   type MessageRecipients,
-} from './message-recipients';
-import { ARCHIVE_NOTICE_MS } from './use-archive-thread';
+} from '@overture-os/client';
+
+/** Duration of the archive notice with the Restore action (HO-05). */
+export const ARCHIVE_NOTICE_MS = 6000;
 
 /**
  * What the panel does with the selected rows (read-marks KD-7): each is the row menu's action for every row, all
  * requests at once; each resolves once all have answered and never rejects — a refusal is a row it leaves out.
  */
-export type SelectionActions = {
-  /** The mark items of a row, as its menu shows them: a mark applies only to the rows that offer it. */
-  marksOf: (entry: ThreadListEntry) => MarkItems;
-  /** Resolves with the rows the server archived. */
-  archive: (entries: readonly ThreadListEntry[]) => Promise<ThreadListEntry[]>;
-  /** Takes the rows out of the archive, re-reads page 1 once and resolves with the rows that came back. */
-  restore: (entries: readonly ThreadListEntry[]) => Promise<ThreadListEntry[]>;
-  /** Resolves with the number of rows not deleted. */
-  delete: (entries: readonly ThreadListEntry[]) => Promise<number>;
-  /** Resolves with the number of rows not marked. */
-  mark: (entries: readonly ThreadListEntry[], mark: Mark) => Promise<number>;
+export type SelectionActions<Entry extends ThreadListEntry = ThreadListEntry> =
+  {
+    /** The mark items of a row, as its menu shows them: a mark applies only to the rows that offer it. */
+    marksOf: (entry: Entry) => MarkItems;
+    /** Resolves with the rows the server archived. */
+    archive: (entries: readonly Entry[]) => Promise<Entry[]>;
+    /** Takes the rows out of the archive, re-reads page 1 once and resolves with the rows that came back. */
+    restore: (entries: readonly Entry[]) => Promise<Entry[]>;
+    /** Resolves with the number of rows not deleted. */
+    delete: (entries: readonly Entry[]) => Promise<number>;
+    /** Resolves with the number of rows not marked. */
+    mark: (entries: readonly Entry[], mark: Mark) => Promise<number>;
+  };
+
+export type SelectionReport = {
+  action: string;
+  count: number;
+  threadIds: string[];
+  failed: number;
+  durationMs?: number;
 };
 
-type SelectionBarProps = {
+type SelectionBarProps<Entry extends ThreadListEntry> = {
   /** The selected rows in the list's order; never empty. */
-  entries: readonly ThreadListEntry[];
-  actions: SelectionActions;
+  entries: readonly Entry[];
+  actions: SelectionActions<Entry>;
+  toasterId?: string | undefined;
+  onReport?: ((details: SelectionReport) => void) | undefined;
   /** "Send message": the list opens its dialog, which outlives the panel. */
   onSendMessage: (selected: MessageRecipients) => void;
   /** The "Send message" button: focus returns to it from a dialog that sent nothing. */
@@ -63,9 +74,9 @@ type SelectionBarProps = {
   /** Takes the selection off: after an action's outcome, or "Clear selection". */
   onClear: () => void;
   /** "Archive" or "Delete" is about to remove these rows: the list picks what takes focus once they are gone. */
-  onRemoving: (entries: readonly ThreadListEntry[]) => void;
+  onRemoving: (entries: readonly Entry[]) => (removedCount: number) => void;
   /** "Restore" brought these rows back: the first one's link takes focus. */
-  onRestored: (entry: ThreadListEntry) => void;
+  onRestored: (entry: Entry) => void;
 };
 
 const threadIdsOf = (entries: readonly ThreadListEntry[]): string[] =>
@@ -78,15 +89,17 @@ const threadIdsOf = (entries: readonly ThreadListEntry[]): string[] =>
  * `aria-label`; where one line has no room for the whole number, the buttons take a second one. The buttons are busy
  * while an action's requests run; its outcome is one notice and takes the selection off.
  */
-export function SelectionBar({
+export function SelectionBar<Entry extends ThreadListEntry>({
   entries,
   actions,
+  toasterId,
+  onReport,
   onSendMessage,
   sendButtonRef,
   onClear,
   onRemoving,
   onRestored,
-}: SelectionBarProps) {
+}: SelectionBarProps<Entry>) {
   const t = useTranslations('shell.thread');
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -96,10 +109,10 @@ export function SelectionBar({
 
   const report = (
     action: string,
-    targets: readonly ThreadListEntry[],
+    targets: readonly Entry[],
     failed: number,
   ): void => {
-    logger.info('[web-shell] selection action done', {
+    onReport?.({
       action,
       count: targets.length,
       threadIds: threadIdsOf(targets),
@@ -109,41 +122,51 @@ export function SelectionBar({
 
   const run = async (
     action: string,
-    targets: readonly ThreadListEntry[],
+    targets: readonly Entry[],
     work: () => Promise<number>,
   ): Promise<void> => {
     setBusy(true);
     const failed = await work();
     setBusy(false);
     report(action, targets, failed);
-    if (failed > 0) toast.error(t('selection.changeFailed', { count: failed }));
+    if (failed > 0)
+      toast.error(t('selection.changeFailed', { count: failed }), {
+        toasterId,
+      });
     onClear();
   };
 
-  const restore = async (archived: ThreadListEntry[]): Promise<void> => {
+  const restore = async (archived: Entry[]): Promise<void> => {
     const restored = await actions.restore(archived);
     const failed = archived.length - restored.length;
     report('restore', archived, failed);
-    if (failed > 0) toast.error(t('selection.changeFailed', { count: failed }));
+    if (failed > 0)
+      toast.error(t('selection.changeFailed', { count: failed }), {
+        toasterId,
+      });
     const first = restored[0];
     if (first !== undefined) onRestored(first);
   };
 
   const archive = async (): Promise<void> => {
-    onRemoving(entries);
+    const afterRemoval = onRemoving(entries);
     setBusy(true);
     const archived = await actions.archive(entries);
     setBusy(false);
+    afterRemoval(archived.length);
     const failed = entries.length - archived.length;
     report('archive', entries, failed);
     onClear();
     if (archived.length === 0) {
-      toast.error(t('selection.changeFailed', { count: failed }));
+      toast.error(t('selection.changeFailed', { count: failed }), {
+        toasterId,
+      });
       return;
     }
     toast(t('selection.archived', { count: archived.length }), {
       description:
         failed > 0 ? t('selection.changeFailed', { count: failed }) : undefined,
+      toasterId,
       duration: ARCHIVE_NOTICE_MS,
       action: {
         label: t('restore'),
@@ -218,8 +241,12 @@ export function SelectionBar({
         count={entries.length}
         onOpenChange={setConfirmDelete}
         onConfirm={() => {
-          onRemoving(entries);
-          void run('delete', entries, () => actions.delete(entries));
+          const afterRemoval = onRemoving(entries);
+          void run('delete', entries, async () => {
+            const failed = await actions.delete(entries);
+            afterRemoval(entries.length - failed);
+            return failed;
+          });
         }}
       />
     </div>

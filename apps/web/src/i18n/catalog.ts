@@ -3,7 +3,6 @@ import enAccount from './translations/en/account.json';
 import enApps from './translations/en/apps.json';
 import enLibrary from './translations/en/library.json';
 import enLogin from './translations/en/login.json';
-import enNotificationCentre from './translations/en/notification-centre.json';
 import enPages from './translations/en/pages.json';
 import enSchedules from './translations/en/schedules.json';
 import enSpace from './translations/en/space.json';
@@ -12,7 +11,6 @@ import ruAccount from './translations/ru/account.json';
 import ruApps from './translations/ru/apps.json';
 import ruLibrary from './translations/ru/library.json';
 import ruLogin from './translations/ru/login.json';
-import ruNotificationCentre from './translations/ru/notification-centre.json';
 import ruPages from './translations/ru/pages.json';
 import ruSchedules from './translations/ru/schedules.json';
 import ruSpace from './translations/ru/space.json';
@@ -28,11 +26,16 @@ import type { Locale } from './pick-locale';
  */
 const en = {
   ...uiMessages.en,
-  account: enAccount,
+  account: {
+    ...enAccount,
+    notifications: {
+      ...enAccount.notifications,
+      ...uiMessages.en.account.notifications,
+    },
+  },
   apps: enApps,
   library: { ...uiMessages.en.library, ...enLibrary },
   login: enLogin,
-  notificationCentre: enNotificationCentre,
   pages: enPages,
   schedules: enSchedules,
   space: enSpace,
@@ -65,11 +68,16 @@ export type ServersTranslator = ReturnType<
 
 const ru: Messages = {
   ...uiMessages.ru,
-  account: ruAccount,
+  account: {
+    ...ruAccount,
+    notifications: {
+      ...ruAccount.notifications,
+      ...uiMessages.ru.account.notifications,
+    },
+  },
   apps: ruApps,
   library: { ...uiMessages.ru.library, ...ruLibrary },
   login: ruLogin,
-  notificationCentre: ruNotificationCentre,
   pages: ruPages,
   schedules: ruSchedules,
   space: ruSpace,

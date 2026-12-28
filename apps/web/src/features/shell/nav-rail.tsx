@@ -9,10 +9,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@overture-os/ui';
-import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import {
-  BellIcon,
   ClockIcon,
   LibraryBigIcon,
   MessagesSquareIcon,
@@ -29,16 +27,13 @@ import {
   adminPath,
   isSpaceRoute,
   libraryPath,
-  notificationsPath,
   parseShellRoute,
   schedulesPath,
   spacePath,
   trackerPath,
 } from '@/lib/shell-route';
 import { useAdminRight } from '@/lib/shell/use-admin-right';
-import type { TourStepName } from '@/lib/shell/tour-step';
-import { useAttentionTotal, useBellName } from './notification-bell';
-import { RailBadge } from './rail-badge';
+import { WebNotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
 import { WhatsNewButton } from './whats-new';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
@@ -65,10 +60,6 @@ export function NavRail({ onMobilePick }: NavRailProps) {
   const { isMobile } = useSidebar();
   const route = parseShellRoute(usePathname());
   const adminRight = useAdminRight();
-  const tCentre = useTranslations('notificationCentre');
-  const attention = useAttentionTotal();
-  const bellName = useBellName(attention);
-
   // As a thread link (UXRD 7.4): a pick from the drawer focuses the page h1; a fine pointer leaves focus be.
   const onPick = isMobile
     ? (): void => {
@@ -85,19 +76,10 @@ export function NavRail({ onMobilePick }: NavRailProps) {
         <>
           {/* Below 768 px the bell stands in the header, not on the shelf (attention-push AP-08). */}
           {!isMobile && (
-            <RailLink
-              href={notificationsPath()}
-              label={tCentre('title')}
-              name={bellName}
-              icon={BellIcon}
+            <WebNotificationBell
+              variant="rail"
               current={route.kind === 'notifications'}
-              onPick={onPick}
-              tour="notifications"
-            >
-              {attention !== null && attention > 0 && (
-                <RailBadge count={attention} />
-              )}
-            </RailLink>
+            />
           )}
           <WhatsNewButton triggerClassName={RAIL_BUTTON} onPick={onPick} />
         </>
@@ -184,28 +166,14 @@ type RailLinkProps = {
   href: string;
   /** The section's name, in the tooltip and as the accessible name. */
   label: string;
-  /** Accessible name in place of the label, when the button carries a count. */
-  name?: string;
   icon: LucideIcon;
   /** Current while its screen or one inside it is open. */
   current: boolean;
   onPick: (() => void) | undefined;
-  /** The tour step that stands at this button (chat-shell design-news-and-tour.md, KD-5). */
-  tour?: TourStepName;
-  children?: ReactNode;
 };
 
 /** RL-02 / RL-03: a link with its name in a tooltip to the right. */
-function RailLink({
-  href,
-  label,
-  name,
-  icon: Icon,
-  current,
-  onPick,
-  tour,
-  children,
-}: RailLinkProps) {
+function RailLink({ href, label, icon: Icon, current, onPick }: RailLinkProps) {
   return (
     <Tooltip>
       <TooltipTrigger
@@ -213,16 +181,14 @@ function RailLink({
         render={
           <ShellLink
             href={href}
-            aria-label={name ?? label}
+            aria-label={label}
             aria-current={current ? 'page' : undefined}
-            data-tour={tour}
             onClick={onPick}
             className={RAIL_BUTTON}
           />
         }
       >
         <Icon aria-hidden />
-        {children}
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={8}>
         {label}

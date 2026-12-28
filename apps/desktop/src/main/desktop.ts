@@ -61,7 +61,8 @@ export function createDesktop(
   let profile: CurrentUser | null = null;
   let lifetime = new AbortController();
   let login: AbortController | undefined;
-  let stream: AbortController | undefined;
+  let stream:
+    { threadId: string | null; controller: AbortController } | undefined;
   let reconnect: NodeJS.Timeout | undefined;
 
   function notify(state: DesktopSession) {
@@ -69,7 +70,7 @@ export function createDesktop(
   }
 
   function unwatch() {
-    stream?.abort();
+    stream?.controller.abort();
     stream = undefined;
   }
 
@@ -132,7 +133,9 @@ export function createDesktop(
         if (path === '/api/auth/me') return response;
       } else if (
         response.status >= 500 &&
-        (path === '/api/auth/me' || path.startsWith('/api/events?'))
+        (path === '/api/auth/me' ||
+          path === '/api/events' ||
+          path.startsWith('/api/events?'))
       ) {
         disconnected();
       } else {
@@ -323,13 +326,16 @@ export function createDesktop(
     },
     async watch(threadId) {
       unwatch();
-      stream = new AbortController();
+      stream = { threadId, controller: new AbortController() };
       const session = activeSession();
-      const signal = AbortSignal.any([session, stream.signal]);
-      const query = new URLSearchParams({ watch: `thread:${threadId}` });
+      const signal = AbortSignal.any([session, stream.controller.signal]);
+      const path =
+        threadId === null
+          ? '/api/events'
+          : `/api/events?${new URLSearchParams({ watch: `thread:${threadId}` })}`;
       let response: Response;
       try {
-        response = await request(`/api/events?${query}`, 'GET', signal);
+        response = await request(path, 'GET', signal);
       } catch (error) {
         if (signal.aborted && !session.aborted) return;
         throw error;
@@ -344,8 +350,8 @@ export function createDesktop(
       );
       session.throwIfAborted();
     },
-    async unwatch() {
-      unwatch();
+    async unwatch(threadId) {
+      if (stream?.threadId === threadId) unwatch();
     },
   };
 }

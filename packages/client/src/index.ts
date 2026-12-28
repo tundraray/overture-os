@@ -14,3 +14,7 @@ export * from './model-choice';
 export * from './chat-failure-reason';
 export * from './tool-progress';
 export * from './library-reads';
+export * from './history-places';
+export * from './seen-marker';
+export * from './notification-centre';
+export * from './history-selection';

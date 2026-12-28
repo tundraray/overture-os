@@ -71,7 +71,6 @@ export {
   actionsButtonOf,
 } from './history-focus';
 export {
-  MENU_ROW,
   ThreadHistoryRow,
   ArchiveMenu,
   ImportThreadAction,
@@ -149,3 +148,34 @@ export {
 export { ProcedureDefinitionView } from './procedure-definition';
 export { RecordDecisionBody } from './record-decision-body';
 export { BriefLearningNote } from './brief-learning-note';
+export { HistoryGroups } from './history-groups';
+export type { RowPlace } from './move-to-section-menu';
+export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
+export { useMediaQuery } from './use-media-query';
+export {
+  usePointerDrag,
+  type PointerDragMove,
+  type PointerDragOptions,
+} from './use-pointer-drag';
+export { nearestSurvivingKey } from './history-focus';
+export * from './conversation-state';
+export * from './notification-centre';
+export * from './notification-bell';
+export * from './rail-badge';
+export {
+  HistorySelection,
+  HistorySelectionProvider,
+  type RowSelection,
+} from './history-selection';
+export { ARCHIVE_NOTICE_MS, type SelectionActions } from './selection-bar';
+export { isSilent, type RowNotifications } from './thread-notifications-menu';
+export {
+  ThreadHistoryItem,
+  type ThreadHistoryItemProps,
+} from './thread-history-item';
+export { FormError, FormNote } from './form-feedback';
+export {
+  SendToSelectedDialog,
+  type SelectedDialogProps,
+  type SendToSelectedDialogProps,
+} from './send-to-selected-dialog';

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { createSearchStore, type ChatApi } from '@overture-os/client';
+import {
+  createSearchStore,
+  isSearchActive,
+  type ChatApi,
+} from '@overture-os/client';
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 import {
   ArchiveMenu,
@@ -44,11 +48,13 @@ export function useRestoreThread(setArchived: ChatApi['setThreadArchived']) {
 
 export function Archive({
   actions,
+  revision,
   open,
   openMatch,
   setArchived,
 }: {
   actions: HistoryActions;
+  revision: number;
   open: (thread: ThreadSummary) => void;
   openMatch: (match: ConversationMatch, onMissing: () => void) => void;
   setArchived: ChatApi['setThreadArchived'];
@@ -86,8 +92,9 @@ export function Archive({
 
   useEffect(() => {
     void load();
-    return search.clear;
-  }, [search]);
+    if (isSearchActive(search.getState())) search.retry();
+  }, [revision, search]);
+  useEffect(() => search.clear, [search]);
 
   const archive: ArchivePages = {
     ...page,

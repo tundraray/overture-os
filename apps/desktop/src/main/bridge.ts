@@ -9,15 +9,19 @@ import {
   ForkRequestSchema,
   HistoryQuerySchema,
   ImportTitleSuffixSchema,
+  MarkSeenRequestSchema,
   ModelChoiceSchema,
   PageQuerySchema,
   PromptHistoryRowSchema,
   RecordNameSchema,
   RenameThreadRequestSchema,
+  SectionNameRequestSchema,
+  SectionOrderRequestSchema,
   SendThreadMessageRequestSchema,
   ThreadArchivedRequestSchema,
   ThreadIdSchema,
   ThreadListQuerySchema,
+  ThreadNotificationLevelRequestSchema,
   ThreadPlaceRequestSchema,
   ThreadSummarySchema,
 } from '@overture-os/contracts';
@@ -86,6 +90,8 @@ export function registerBridge(
   }
 
   const empty = z.tuple([]);
+  const sectionId = SectionOrderRequestSchema.shape.sectionIds.element;
+  const sectionName = SectionNameRequestSchema.shape.name;
   const thread = z.tuple([ThreadIdSchema]);
   const message = z.tuple([ThreadIdSchema, PromptHistoryRowSchema.shape.seq]);
   const file = z.tuple([FileSummarySchema.shape.id]);
@@ -134,6 +140,30 @@ export function registerBridge(
     'importThread',
     z.tuple([ImportTitleSuffixSchema]),
     actions.importThread,
+  );
+  handle(
+    'markSeen',
+    z.tuple([ThreadIdSchema, MarkSeenRequestSchema.shape.throughSeq]),
+    actions.markSeen,
+  );
+  handle('markUnread', thread, actions.markUnread);
+  handle('markAllSeen', empty, actions.markAllSeen);
+  handle(
+    'setNotificationLevel',
+    z.tuple([ThreadIdSchema, ThreadNotificationLevelRequestSchema.shape.level]),
+    actions.setNotificationLevel,
+  );
+  handle('createSection', z.tuple([sectionName]), actions.createSection);
+  handle(
+    'renameSection',
+    z.tuple([sectionId, sectionName]),
+    actions.renameSection,
+  );
+  handle('deleteSection', z.tuple([sectionId]), actions.deleteSection);
+  handle(
+    'orderSections',
+    z.tuple([SectionOrderRequestSchema.shape.sectionIds]),
+    actions.orderSections,
   );
   handle(
     'placeThread',
@@ -193,6 +223,7 @@ export function registerBridge(
     (threadId, { text, sendKey, ...fields }) =>
       actions.sendThreadMessage(threadId, text, sendKey, fields),
   );
-  handle('watch', thread, actions.watch);
-  handle('unwatch', empty, actions.unwatch);
+  const watchedThread = z.tuple([ThreadIdSchema.nullable()]);
+  handle('watch', watchedThread, actions.watch);
+  handle('unwatch', watchedThread, actions.unwatch);
 }

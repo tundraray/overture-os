@@ -6,6 +6,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  usePointerDrag,
 } from '@overture-os/ui';
 import {
   useLayoutEffect,
@@ -30,7 +31,6 @@ import {
 } from '@/features/chat/block-editor/block-place';
 import { scrollerOf } from '@/features/chat/block-editor/text-place';
 import { useEdgeScroll } from '@/hooks/use-edge-scroll';
-import { usePointerDrag } from '@/hooks/use-pointer-drag';
 
 /** Marks a block's handle: the source of a drag. */
 const HANDLE_ATTRIBUTE = 'data-block-handle';

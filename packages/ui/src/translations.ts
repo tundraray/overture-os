@@ -1,3 +1,7 @@
+import ruAccount from './translations/ru/account.json';
+import enAccount from './translations/en/account.json';
+import ruNotificationCentre from './translations/ru/notification-centre.json';
+import enNotificationCentre from './translations/en/notification-centre.json';
 import ruLibrary from './translations/ru/library.json';
 import enLibrary from './translations/en/library.json';
 import ruTools from './translations/ru/tools.json';
@@ -20,6 +24,7 @@ import ruFormats from './translations/ru/formats.json';
 import ruShell from './translations/ru/shell.json';
 
 const en = {
+  account: enAccount,
   admin: enAdmin,
   agents: enAgents,
   announce: enAnnounce,
@@ -28,10 +33,12 @@ const en = {
   errors: enErrors,
   tools: enTools,
   library: enLibrary,
+  notificationCentre: enNotificationCentre,
   formats: enFormats,
   shell: enShell,
 };
 const ru: typeof en = {
+  account: ruAccount,
   admin: ruAdmin,
   agents: ruAgents,
   announce: ruAnnounce,
@@ -40,6 +47,7 @@ const ru: typeof en = {
   errors: ruErrors,
   tools: ruTools,
   library: ruLibrary,
+  notificationCentre: ruNotificationCentre,
   formats: ruFormats,
   shell: ruShell,
 };

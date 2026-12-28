@@ -1,16 +1,19 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 import {
   groupThreads,
-  historyGroupKey,
-  listPlaces,
+  type HistoryPlacesStore,
+  markItemsOf,
+  shownState,
+  type ThreadListEntry,
   threadOrigin,
   type ChatApi,
   type SearchStore,
 } from '@overture-os/client';
 import type {
   ConversationMatch,
-  ThreadListResponse,
+  NotificationLevel,
+  ThreadListItem,
   ThreadSummary,
 } from '@overture-os/contracts';
 import {
@@ -20,13 +23,12 @@ import {
   ConversationSearch,
   focusTargetAfterRemoval,
   ImportThreadAction,
-  linkOfRow,
-  ThreadHistoryRow,
+  HistoryGroups,
+  HistorySelection,
+  ThreadHistoryItem,
   useNow,
-  ChatHistoryButton,
   ChatHistoryEmpty,
   ChatHistoryError,
-  ChatHistoryGroup,
 } from '@overture-os/ui';
 import { useDeleteThreadDialog, type HistoryActions } from './history-actions';
 
@@ -35,11 +37,6 @@ export function useThreadTitle() {
   return (thread: ThreadSummary | null) => thread?.title ?? t('untitled');
 }
 
-export type ChatHistory = Pick<
-  ThreadListResponse,
-  'threads' | 'pinned' | 'sections'
->;
-
 type Props = {
   actions: HistoryActions;
   search: SearchStore;
@@ -47,7 +44,11 @@ type Props = {
   archive: boolean;
   setArchived: ChatApi['setThreadArchived'];
   openArchive: () => void;
-  history: ChatHistory | null;
+  history: readonly ThreadListItem[] | null;
+  places: HistoryPlacesStore;
+  defaultLevel: NotificationLevel;
+  toasterId: string;
+  focusConversation: () => void;
   selectedId: string | undefined;
   failed: boolean;
   reload: () => Promise<void>;
@@ -62,6 +63,10 @@ export function ChatSidebar({
   archive,
   openArchive,
   history,
+  places,
+  defaultLevel,
+  toasterId,
+  focusConversation,
   selectedId,
   failed,
   reload,
@@ -69,8 +74,10 @@ export function ChatSidebar({
 }: Props) {
   const t = useTranslations('shell');
   const common = useTranslations('common');
-  const threadTitle = useThreadTitle();
   const [archiveFailed, setArchiveFailed] = useState(false);
+  const [movedSection, setMovedSection] = useState<{ name: string }>();
+  const announce = useTranslations('announce');
+  const locations = useSyncExternalStore(places.subscribe, places.getState);
   const now = useNow();
   const root = useRef<HTMLElement>(null);
   const { dialog, requestDelete } = useDeleteThreadDialog(async (id) => {
@@ -87,14 +94,24 @@ export function ChatSidebar({
     }
   }
 
+  const marksOf = (entry: ThreadListEntry) =>
+    markItemsOf({
+      state: entry.state,
+      answered: entry.answered,
+      onScreen: entry.id === selectedId,
+    });
+
   const groups = history
     ? groupThreads(
-        history.threads.map((thread) => ({
+        history.map((thread): ThreadListEntry & { thread: ThreadListItem } => ({
+          ...thread,
           thread,
+          title: thread.title ?? undefined,
+          origin: threadOrigin(thread.forkedFrom),
           remoteId: thread.id,
           activityAt: Date.parse(thread.updatedAt),
         })),
-        listPlaces(history.pinned ?? [], history.sections ?? []),
+        locations,
         now,
       )
     : [];
@@ -146,70 +163,68 @@ export function ChatSidebar({
             hint={t('list.emptyHint')}
           />
         )}
-        {groups.map((group) => (
-          <ChatHistoryGroup
-            key={historyGroupKey(group)}
-            heading={
-              group.kind === 'section'
-                ? group.section.name
-                : group.kind === 'pinned'
-                  ? t('list.pinned')
-                  : t(`dateGroup.${group.key}`)
-            }
-            emptyLabel={t('section.empty')}
-          >
-            {group.entries.map(({ thread }) => (
-              <ThreadHistoryRow
-                key={thread.id}
-                threadId={thread.id}
-                title={threadTitle(thread)}
-                isActive={selectedId === thread.id}
-                pinned={thread.pinned}
-                onRename={(title) => void actions.rename(thread.id, title)}
-                onUpdateTitle={
-                  thread.titleSetByHand
-                    ? undefined
-                    : () => void actions.regenerate(thread.id)
-                }
-                onTogglePin={async (request) => {
-                  if (await actions.place(thread.id, request)) {
-                    requestAnimationFrame(
-                      () =>
-                        root.current &&
-                        linkOfRow(root.current, thread.id)?.focus(),
-                    );
+        <HistorySelection
+          groups={history ? groups : undefined}
+          actions={{ ...actions.selection, marksOf }}
+          openThreadId={selectedId}
+          focusComposer={focusConversation}
+          toasterId={toasterId}
+        >
+          {(selectionFor) => (
+            <HistoryGroups
+              groups={groups}
+              places={{
+                place: places.place,
+                createSectionWith: places.createSectionWith,
+                renameSection: places.renameSection,
+                deleteSection: places.deleteSection,
+                moveSection: async (section, to) => {
+                  const moved = await places.moveSection(section.id, to);
+                  if (moved) setMovedSection({ name: section.name });
+                  return moved;
+                },
+              }}
+              renderItem={(entry, placement) => (
+                <ThreadHistoryItem
+                  {...placement}
+                  key={entry.id}
+                  entry={entry}
+                  selection={selectionFor(entry)}
+                  state={shownState(entry.state, {
+                    onScreen: selectedId === entry.id,
+                  })}
+                  isActive={selectedId === entry.id}
+                  marks={marksOf(entry)}
+                  onMark={(value) => void actions.mark(entry.id, value)}
+                  notifications={{
+                    defaultLevel,
+                    onChoose: (level) =>
+                      void actions.notifyLevel(entry.id, level),
+                  }}
+                  onOpen={() => open(entry.thread)}
+                  onRename={(title) => void actions.rename(entry.id, title)}
+                  onUpdateTitle={() => void actions.regenerate(entry.id)}
+                  onCopyLink={() => void actions.copyLink(entry.id)}
+                  onExport={() =>
+                    void actions.exportFile(entry.id, entry.thread.title)
                   }
-                }}
-                onCopyLink={() => void actions.copyLink(thread.id)}
-                onExport={() =>
-                  void actions.exportFile(thread.id, thread.title)
-                }
-                onFork={
-                  thread.forkable
-                    ? () => void actions.fork(thread.id)
-                    : undefined
-                }
-                onArchive={() => void moveToArchive(thread.id)}
-                onRequestDelete={() =>
-                  requestDelete(
-                    thread.id,
-                    thread.title,
-                    root.current && actionsButtonOf(root.current, thread.id),
-                  )
-                }
-              >
-                <ChatHistoryButton
-                  origin={threadOrigin(thread.forkedFrom)}
-                  isActive={selectedId === thread.id}
-                  title={thread.title ?? undefined}
-                  onClick={() => open(thread)}
-                >
-                  {threadTitle(thread)}
-                </ChatHistoryButton>
-              </ThreadHistoryRow>
-            ))}
-          </ChatHistoryGroup>
-        ))}
+                  onFork={() => void actions.fork(entry.id)}
+                  onArchive={() => void moveToArchive(entry.id)}
+                  onRequestDelete={() =>
+                    requestDelete(
+                      entry.id,
+                      entry.thread.title,
+                      root.current && actionsButtonOf(root.current, entry.id),
+                    )
+                  }
+                />
+              )}
+            />
+          )}
+        </HistorySelection>
+        <div role="status" className="sr-only">
+          {movedSection && announce('sectionMoved', movedSection)}
+        </div>
       </ConversationSearch>
       {dialog}
     </Sidebar>

@@ -10,6 +10,8 @@ import {
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { ChevronRightIcon, CheckIcon } from 'lucide-react';
 
+export const MENU_ROW = 'touch:min-h-10';
+
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }

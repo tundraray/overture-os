@@ -1,4 +1,6 @@
-import { awaitingLabel } from '@/lib/agent-format';
+/** AP-05 and NV-01: one rule for the title prefix and the badge — over 99 reads `99+`. */
+export const awaitingLabel = (count: number): string =>
+  count > 99 ? '99+' : String(count);
 
 /**
  * The bell's counter (design system, rail-button → «Счётчик»): over 99 — «99+», cut out of the button by a ring

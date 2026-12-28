@@ -1,10 +1,22 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { Activity, useEffect, useState, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { useModels } from './use-models';
+import { useHistory } from './use-history';
 import { useTranslations } from 'use-intl';
-import { ArchiveIcon, Menu, MessageSquare, Plus, X } from 'lucide-react';
+import {
+  ArchiveIcon,
+  BellIcon,
+  Menu,
+  MessageSquare,
+  Plus,
+  X,
+} from 'lucide-react';
 import {
   ModelSearchAnnouncer,
+  NotificationBell,
+  HistorySelectionProvider,
+  NotificationCentreView,
+  pageColumn,
   Tooltip,
   Toaster,
   TooltipContent,
@@ -25,13 +37,7 @@ import {
   useSidebar,
   cn,
 } from '@overture-os/ui';
-import {
-  createCoalescedRunner,
-  createSearchStore,
-  isSearchActive,
-  threadRefusal,
-  type SearchStore,
-} from '@overture-os/client';
+import { createSearchStore, threadRefusal } from '@overture-os/client';
 import type {
   CurrentUser,
   ThreadSummary,
@@ -39,17 +45,19 @@ import type {
 } from '@overture-os/contracts';
 import { Chat } from './chat';
 import { Archive } from './archive';
-import { ChatSidebar, useThreadTitle, type ChatHistory } from './chat-sidebar';
+import { ChatSidebar, useThreadTitle } from './chat-sidebar';
+import { SelectedMessageDialog } from './selected-message-dialog';
 import { useHistoryActions } from './history-actions';
 import type { ChatTarget } from './search';
 
 const ARCHIVE = 'archive';
+const NOTIFICATIONS = 'notifications';
 type Tab = {
   key: string;
   target: ChatTarget;
 } & (
   | { kind: 'chat'; thread: ThreadSummary | null }
-  | { kind: 'archive' | 'deleted'; thread: null }
+  | { kind: 'archive' | 'notifications' | 'deleted'; thread: null }
 );
 const newTab = (thread: ThreadSummary | null): Tab => ({
   key: crypto.randomUUID(),
@@ -57,72 +65,6 @@ const newTab = (thread: ThreadSummary | null): Tab => ({
   thread,
   target: null,
 });
-
-function useHistory(
-  connected: boolean,
-  deleted: (id: string) => void,
-  search: SearchStore,
-) {
-  const [history, setHistory] = useState<ChatHistory | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [runner] = useState(() =>
-    createCoalescedRunner(
-      async () => {
-        try {
-          const first = await window.desktop.listThreads();
-          const items = [
-            ...(first.pinned ?? []),
-            ...(first.sections?.flatMap((section) => section.threads) ?? []),
-            ...first.threads,
-          ];
-          let cursor = first.nextCursor;
-          while (cursor) {
-            const page = await window.desktop.listThreads({ cursor });
-            items.push(...page.threads);
-            cursor = page.nextCursor;
-          }
-          setHistory({
-            pinned: first.pinned,
-            sections: first.sections,
-            threads: items,
-          });
-          setFailed(false);
-          if (isSearchActive(search.getState())) search.retry();
-        } catch {
-          setFailed(true);
-        }
-      },
-      { minIntervalMs: 0 },
-    ),
-  );
-  useEffect(() => {
-    if (!connected) return;
-    void runner.request();
-    const off = window.desktop.onEvent((watchedId, event) => {
-      if (
-        event.type === 'change' &&
-        event.data.kind === 'deleted' &&
-        event.data.threadId !== watchedId
-      ) {
-        deleted(event.data.threadId);
-      }
-      if (
-        event.type === 'change' &&
-        (event.data.kind === 'summary' || event.data.kind === 'deleted')
-      )
-        void runner.request();
-    });
-    return () => {
-      off();
-      runner.cancel();
-    };
-  }, [connected, deleted, runner]);
-  return {
-    history,
-    failed,
-    reload: runner.request,
-  };
-}
 
 type WorkspaceProps = { user: CurrentUser; connected: boolean };
 
@@ -145,11 +87,13 @@ export function Workspace(props: WorkspaceProps) {
 function WorkspaceTabs({ user, connected }: WorkspaceProps) {
   const t = useTranslations('shell');
   const common = useTranslations('common');
+  const notificationText = useTranslations('notificationCentre');
   const threadTitle = useThreadTitle();
   const models = useModels(connected);
   const [search] = useState(() => createSearchStore({ api: window.desktop }));
   useEffect(() => search.clear, [search]);
   const [archiveRevision, setArchiveRevision] = useState(0);
+  const [selectionDraft, setSelectionDraft] = useState('');
   const [openFailed, setOpenFailed] = useState(false);
   const pending = useRef<{ threadId: string } | null>(null);
   const [tabs, setTabs] = useState(() => [newTab(null)]);
@@ -177,11 +121,36 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
       ),
     );
   }, []);
-  const { history, failed, reload } = useHistory(connected, deleted, search);
-  const listed = new Map(history?.threads.map((thread) => [thread.id, thread]));
+  const [toasterId] = useState(() => crypto.randomUUID());
+  const { history, failed, reload, places, notifications } = useHistory(
+    connected,
+    deleted,
+    search,
+    toasterId,
+  );
+  const listed = new Map(history?.map((thread) => [thread.id, thread]));
   const selected = tabs.find((tab) => tab.key === active);
+  const isChat = selected?.kind === 'chat';
+  useEffect(() => {
+    if (!connected || isChat) return;
+    void window.desktop.watch(null).catch(() => void reload());
+    return () => {
+      void window.desktop.unwatch(null);
+    };
+  }, [connected, isChat, reload]);
   const selectedRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLButtonElement>(null);
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  function focusConversation() {
+    const composer = document.querySelector<HTMLElement>(
+      '[data-slot="tabs-content"]:not([hidden]) [data-shell-focus="composer"]',
+    );
+    (
+      composer ??
+      selectedRef.current?.querySelector<HTMLElement>('[role="tab"]')
+    )?.focus();
+  }
 
   useEffect(() => {
     const list = listRef.current;
@@ -253,13 +222,13 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
     );
   }
 
-  function openArchive() {
-    if (!tabs.some((tab) => tab.key === ARCHIVE))
+  function openPage(kind: typeof ARCHIVE | typeof NOTIFICATIONS) {
+    if (!tabs.some((tab) => tab.key === kind))
       setTabs((current) => [
         ...current,
-        { key: ARCHIVE, kind: 'archive', thread: null, target: null },
+        { key: kind, kind, thread: null, target: null },
       ]);
-    select(ARCHIVE);
+    select(kind);
   }
 
   function close(key: string) {
@@ -286,7 +255,6 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
     );
   }, []);
 
-  const [toasterId] = useState(() => crypto.randomUUID());
   useEffect(
     () => () => {
       toast.dismiss();
@@ -298,9 +266,11 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
     reload,
     (thread) => open(thread, 'composer'),
     deleted,
+    changeArchive,
+    () => setArchiveRevision((value) => value + 1),
   );
 
-  async function setArchived(id: string, archived: boolean) {
+  async function changeArchive(id: string, archived: boolean) {
     await window.desktop.setThreadArchived(id, archived);
     const archivedAt = archived ? new Date().toISOString() : null;
     setTabs((current) =>
@@ -310,6 +280,10 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
           : tab,
       ),
     );
+  }
+
+  async function setArchived(id: string, archived: boolean) {
+    await changeArchive(id, archived);
     // A restore from the archive itself refreshes its rows and moves focus.
     if (archived || active !== ARCHIVE)
       setArchiveRevision((value) => value + 1);
@@ -318,67 +292,99 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
 
   return (
     <>
-      <Sidebar
-        id="history-sidebar"
-        labels={{
-          history: common('chatHistory'),
-          close: common('closeMenu'),
-          resize: common('resizeSidebar'),
-        }}
-        rail={
-          <NavRail
-            label="Overture OS"
-            toggle={
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <SidebarToggle
-                      aria-label={sidebarLabel}
-                      aria-controls="history-sidebar"
+      <Activity mode={connected ? 'visible' : 'hidden'}>
+        <HistorySelectionProvider
+          focusFallback={() =>
+            mobileMenuRef.current?.getClientRects().length
+              ? mobileMenuRef.current
+              : sidebarToggleRef.current
+          }
+          renderMessage={(props) => (
+            <SelectedMessageDialog
+              {...props}
+              draft={selectionDraft}
+              onDraftChange={setSelectionDraft}
+              toasterId={toasterId}
+              reload={reload}
+            />
+          )}
+        >
+          <Sidebar
+            id="history-sidebar"
+            labels={{
+              history: common('chatHistory'),
+              close: common('closeMenu'),
+              resize: common('resizeSidebar'),
+            }}
+            rail={
+              <NavRail
+                label="Overture OS"
+                actions={
+                  <NotificationBell
+                    store={notifications}
+                    current={active === NOTIFICATIONS}
+                    variant="rail"
+                    onOpen={() => openPage(NOTIFICATIONS)}
+                  />
+                }
+                toggle={
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <SidebarToggle
+                          ref={sidebarToggleRef}
+                          aria-label={sidebarLabel}
+                          aria-controls="history-sidebar"
+                        />
+                      }
                     />
-                  }
+                    <TooltipContent side="bottom">
+                      {sidebarLabel}
+                    </TooltipContent>
+                  </Tooltip>
+                }
+                profile={
+                  <RailUserMenu
+                    user={user}
+                    triggerClassName={RAIL_BUTTON}
+                    onSignOut={() => {
+                      setSignOutFailed(false);
+                      void window.desktop
+                        .signOut()
+                        .catch(() => setSignOutFailed(true));
+                    }}
+                  />
+                }
+              >
+                <img
+                  src="./assets/icon.png"
+                  className="mt-2.5 size-(--rail-button) rounded-[22%]"
+                  alt="Overture OS"
                 />
-                <TooltipContent side="bottom">{sidebarLabel}</TooltipContent>
-              </Tooltip>
-            }
-            profile={
-              <RailUserMenu
-                user={user}
-                triggerClassName={RAIL_BUTTON}
-                onSignOut={() => {
-                  setSignOutFailed(false);
-                  void window.desktop
-                    .signOut()
-                    .catch(() => setSignOutFailed(true));
-                }}
-              />
+              </NavRail>
             }
           >
-            <img
-              src="./assets/icon.png"
-              className="mt-2.5 size-(--rail-button) rounded-[22%]"
-              alt="Overture OS"
+            <ChatSidebar
+              actions={actions}
+              search={search}
+              openMatch={(match) => void openMatch(match)}
+              archive={active === ARCHIVE}
+              openArchive={() => openPage(ARCHIVE)}
+              setArchived={setArchived}
+              history={history}
+              places={places}
+              toasterId={toasterId}
+              defaultLevel={user.notificationLevel}
+              focusConversation={focusConversation}
+              selectedId={selected?.thread?.id}
+              failed={failed}
+              reload={reload}
+              open={open}
             />
-          </NavRail>
-        }
-      >
-        {connected && (
-          <ChatSidebar
-            actions={actions}
-            search={search}
-            openMatch={(match) => void openMatch(match)}
-            archive={active === ARCHIVE}
-            openArchive={openArchive}
-            setArchived={setArchived}
-            history={history}
-            selectedId={selected?.thread?.id}
-            failed={failed}
-            reload={reload}
-            open={open}
-          />
-        )}
-        {openMobile && signOutError}
-      </Sidebar>
+            {openMobile && signOutError}
+          </Sidebar>
+        </HistorySelectionProvider>
+      </Activity>
       <SidebarInset>
         {!openMobile && signOutError}
         {openFailed && (
@@ -396,6 +402,8 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
               className="size-7 touch:size-9 md:hidden"
               tooltip={t('sidebar.show')}
               aria-label={t('sidebar.show')}
+              ref={mobileMenuRef}
+              aria-controls="history-sidebar"
               aria-haspopup="dialog"
               onClick={toggleSidebar}
             >
@@ -411,12 +419,14 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                 const name =
                   tab.kind === 'archive'
                     ? t('page.archive')
-                    : tab.kind === 'deleted'
-                      ? t('thread.deleted')
-                      : threadTitle(
-                          tab.thread &&
-                            (listed.get(tab.thread.id) ?? tab.thread),
-                        );
+                    : tab.kind === 'notifications'
+                      ? notificationText('title')
+                      : tab.kind === 'deleted'
+                        ? t('thread.deleted')
+                        : threadTitle(
+                            tab.thread &&
+                              (listed.get(tab.thread.id) ?? tab.thread),
+                          );
                 const closeLabel = t('tabs.close', { title: name });
                 return (
                   <div
@@ -434,6 +444,8 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                     >
                       {tab.key === ARCHIVE ? (
                         <ArchiveIcon />
+                      ) : tab.kind === 'notifications' ? (
+                        <BellIcon />
                       ) : (
                         <MessageSquare />
                       )}
@@ -451,6 +463,12 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                 );
               })}
             </TabsList>
+            <NotificationBell
+              store={notifications}
+              current={active === NOTIFICATIONS}
+              variant="header"
+              onOpen={() => openPage(NOTIFICATIONS)}
+            />
             <TooltipIconButton
               className="size-7 touch:size-9"
               aria-label={t('tabs.newChat')}
@@ -471,12 +489,39 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                 active === ARCHIVE &&
                 connected && (
                   <Archive
-                    key={archiveRevision}
+                    revision={archiveRevision}
                     actions={actions}
                     open={open}
                     openMatch={openMatch}
                     setArchived={setArchived}
                   />
+                )
+              ) : tab.kind === 'notifications' ? (
+                active === NOTIFICATIONS &&
+                connected && (
+                  <div
+                    data-slot="page-scroller"
+                    className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+                  >
+                    <div
+                      className={
+                        pageColumn('wide') +
+                        ' flex min-h-full flex-col pt-2 pb-8'
+                      }
+                    >
+                      <NotificationCentreView
+                        store={notifications}
+                        toasterId={toasterId}
+                        renderThreadLink={(thread, props) => (
+                          <button
+                            type="button"
+                            {...props}
+                            onClick={() => open(thread)}
+                          />
+                        )}
+                      />
+                    </div>
+                  </div>
                 )
               ) : tab.kind === 'deleted' ? (
                 <p role="status" className="p-4 text-muted-foreground">
@@ -492,7 +537,7 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                   target={tab.target}
                   tabKey={tab.key}
                   thread={tab.thread}
-                  history={history?.threads ?? null}
+                  history={history}
                   update={update}
                   reloadHistory={reload}
                   setArchived={setArchived}

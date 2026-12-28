@@ -5,6 +5,7 @@ import {
   useSidebar,
   FEED_MIN_WIDTH,
   SIDEBAR_MIN_WIDTH,
+  useMediaQuery,
 } from '@overture-os/ui';
 import {
   useCallback,
@@ -25,10 +26,7 @@ import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useGlobalShortcuts } from '@/features/shell/use-global-shortcuts';
 import { useLeaveGuardHistory } from '@/features/shell/use-leave-guard-history';
-import {
-  PANEL_BESIDE_QUERY,
-  useMediaQuery,
-} from '@/features/shell/use-media-query';
+import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
 import {
   setAdminRequiredHandler,
   setUnauthorizedHandler,

@@ -9,6 +9,7 @@ import {
   InterruptResponseSchema,
   ModelChoiceSchema,
   MyModelsSchema,
+  SectionSchema,
   SendMessageResponseSchema,
   ThreadListResponseSchema,
   ThreadSummarySchema,
@@ -21,14 +22,20 @@ import {
   type ForkRequest,
   type HistoryQuery,
   type InterruptResponse,
+  type MarkSeenRequest,
   type ModelChoice,
   type MyModels,
+  type NotificationLevel,
   type RenameThreadRequest,
+  type Section,
+  type SectionNameRequest,
+  type SectionOrderRequest,
   type SendMessageResponse,
   type SendThreadMessageRequest,
   type ThreadArchivedRequest,
   type ThreadListQuery,
   type ThreadListResponse,
+  type ThreadNotificationLevelRequest,
   type ThreadPlaceRequest,
   type ThreadSummary,
 } from '@overture-os/contracts';
@@ -216,6 +223,87 @@ export function createChatApi(apiRequest: ChatRequest) {
     });
   }
 
+  /** 204: every conversation of the user with a new answer or a failure is marked seen (attention-push KD-3). */
+  async function markAllSeen(): Promise<void> {
+    await apiRequest({ path: '/api/threads/seen', method: 'PUT' });
+  }
+
+  /**
+   * 204: the conversation's «seen through» mark rose to `throughSeq` (improvements KD-4), or without it to the root's last
+   * entry (read-marks KD-1); it never goes down.
+   */
+  async function markSeen(
+    threadId: string,
+    throughSeq?: number,
+  ): Promise<void> {
+    const body: MarkSeenRequest =
+      throughSeq === undefined ? {} : { throughSeq };
+    await apiRequest({
+      path: `${threadRoute(threadId)}/seen`,
+      method: 'PUT',
+      body,
+    });
+  }
+
+  /** 204: the mark stands before the main agent's last answer, never higher than it was (read-marks KD-2). */
+  async function markUnread(threadId: string): Promise<void> {
+    await apiRequest({
+      path: `${threadRoute(threadId)}/unread`,
+      method: 'PUT',
+    });
+  }
+
+  /** 204: the conversation's own notification level, `null` — as the user's default (live-feed KD-7). */
+  async function setNotificationLevel(
+    threadId: string,
+    level: NotificationLevel | null,
+  ): Promise<void> {
+    const body: ThreadNotificationLevelRequest = { level };
+    await apiRequest({
+      path: `${threadRoute(threadId)}/notification-level`,
+      method: 'PUT',
+      body,
+    });
+  }
+
+  const sectionRoute = (sectionId: string): string =>
+    `/api/sections/${encodeURIComponent(sectionId)}`;
+
+  /** 201: a section of the user's, last in his order. */
+  async function createSection(name: string): Promise<Section> {
+    const body: SectionNameRequest = { name };
+    return apiRequest({
+      path: '/api/sections',
+      method: 'POST',
+      body,
+      schema: SectionSchema,
+    });
+  }
+
+  async function renameSection(
+    sectionId: string,
+    name: string,
+  ): Promise<Section> {
+    const body: SectionNameRequest = { name };
+    return apiRequest({
+      path: sectionRoute(sectionId),
+      method: 'PATCH',
+      body,
+      schema: SectionSchema,
+    });
+  }
+
+  /** 204: the section is gone and its conversations stand in the dates groups. */
+  async function deleteSection(sectionId: string): Promise<void> {
+    await apiRequest({ path: sectionRoute(sectionId), method: 'DELETE' });
+  }
+
+  /** 204: the user's sections stand in this order; the whole list goes in one request (owner-ordered-list.md). */
+  async function orderSections(sectionIds: readonly string[]): Promise<void> {
+    const body: SectionOrderRequest = { sectionIds: [...sectionIds] };
+    await apiRequest({ path: '/api/sections/order', method: 'PUT', body });
+  }
+
   function placeThread(
     threadId: string,
     body: ThreadPlaceRequest,
@@ -323,6 +411,14 @@ export function createChatApi(apiRequest: ChatRequest) {
     regenerateTitle,
     deleteThread,
     getThreadAgents,
+    markSeen,
+    markAllSeen,
+    markUnread,
+    setNotificationLevel,
+    createSection,
+    renameSection,
+    deleteSection,
+    orderSections,
     placeThread,
     forkThread,
     setThreadArchived,

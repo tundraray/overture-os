@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { usePointerDrag } from './use-pointer-drag';
+import { usePointerDrag } from '@overture-os/ui';
 
 function Dragged({ onMove }: { onMove: () => void }) {
   const onPointerDown = usePointerDrag({

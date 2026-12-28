@@ -51,11 +51,6 @@
       "open": "Open Overture OS from the Home Screen and turn on notifications here."
     },
     "defaultLevel": "Default for all chats",
-    "level": {
-      "all": "All events",
-      "decisions_and_failures": "Decisions and failures",
-      "off": "Off"
-    },
     "levelHint": {
       "all": "needs you, reply ready, failure",
       "decisions_and_failures": "needs you, failure"

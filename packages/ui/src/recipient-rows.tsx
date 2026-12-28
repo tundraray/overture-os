@@ -1,6 +1,8 @@
 'use client';
 
-import { Button, StateBadge } from '@overture-os/ui';
+import { Button } from './button';
+import { StateBadge } from './state-badge';
+import { ConversationStateLabel } from './conversation-state';
 import {
   useLayoutEffect,
   useRef,
@@ -9,14 +11,8 @@ import {
   type ReactNode,
 } from 'react';
 import { XIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
-import { AgentStatus } from '@/components/agent-status';
-
-import { describeLibraryError } from '@/features/library/library-errors';
-import { failedText } from '@/i18n/server-text';
-import { isApiRequestError } from '@/lib/api/api-request';
-import type { MessageRecipient } from './message-recipients';
+import { useTranslations } from 'use-intl';
+import type { MessageRecipient } from '@overture-os/client';
 
 /** A recipient with its send key: the server drops a repeat of a message it has already taken under this key. */
 export type Recipient = MessageRecipient & { sendKey: string };
@@ -46,7 +42,9 @@ export function RecipientRows({
   labelId,
   rows,
   onRemove,
+  refusalText,
 }: {
+  refusalText: (cause: unknown) => ReactNode;
   labelId: string;
   rows: readonly (Recipient | AnsweredRecipient)[];
   /** `null` — nobody can be removed now. */
@@ -94,7 +92,7 @@ export function RecipientRows({
             </div>
             {'refusal' in row && row.refusal !== null && (
               <p className="pb-1 text-caption wrap-break-word text-destructive">
-                <RefusalReason cause={row.refusal.cause} />
+                {refusalText(row.refusal.cause)}
               </p>
             )}
           </li>
@@ -107,6 +105,7 @@ export function RecipientRows({
 /** Before the first outcome — whether the conversation waits for the user; after it — the outcome. */
 function RecipientMark({ row }: { row: Recipient | AnsweredRecipient }) {
   const t = useTranslations('shell.thread.send');
+  const tStatus = useTranslations('agents.status');
   if ('refusal' in row)
     return row.refusal === null ? (
       <StateBadge state="ok">{t('sent')}</StateBadge>
@@ -114,22 +113,12 @@ function RecipientMark({ row }: { row: Recipient | AnsweredRecipient }) {
       <StateBadge state="failed">{t('notSent')}</StateBadge>
     );
   return row.state === 'waiting_for_you' ? (
-    <AgentStatus
-      variant="label"
-      status="awaiting_confirmation"
-      className="shrink-0"
-    />
+    <span className="shrink-0">
+      <span className="sr-only">{tStatus('awaiting_confirmation')}</span>
+      <ConversationStateLabel
+        state="waiting_for_you"
+        label={tStatus('awaiting_confirmation')}
+      />
+    </span>
   ) : null;
-}
-
-/** The text the conversation's own message field would show, a deleted conversation, or the general reason. */
-function RefusalReason({ cause }: { cause: unknown }): ReactNode {
-  const t = useTranslations('shell.thread');
-  const tErrors = useTranslations('errors');
-  const own = describeLibraryError(tErrors, cause, { where: 'message' });
-  if (own !== null) return own.text;
-  return isApiRequestError(cause) &&
-    cause.code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND
-    ? t('deleted')
-    : failedText(tErrors, 'send', cause);
 }
