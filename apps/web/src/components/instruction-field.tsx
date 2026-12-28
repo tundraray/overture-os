@@ -31,45 +31,8 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { logger } from '@/lib/logger';
 
-/**
- * Characters over `limit`, 0 within it. The length is the string's `length`, as the `contracts` schema's `max`
- * counts it, so the counter and the server never disagree (agent-guidance design-web.md KD-4).
- */
-export const textOverflow = (text: string, limit: number): number =>
-  Math.max(0, text.length - limit);
-
-/**
- * Part 4: the characters left, or how far over the limit in `--destructive` when `left` is below zero. It describes
- * the field; only a crossing of the limit, either way, is announced.
- */
-export function Counter({ id, left }: { id?: string; left: number }) {
-  const t = useTranslations('common.instructionField');
-  const over = left < 0;
-  const shown = over ? t('over', { count: -left }) : t('left', { count: left });
-  const [wasOver, setWasOver] = useState(over);
-  const [announced, setAnnounced] = useState('');
-  if (wasOver !== over) {
-    setWasOver(over);
-    setAnnounced(shown);
-  }
-  return (
-    <>
-      <p
-        id={id}
-        className={cn(
-          CAPTION,
-          'self-end font-medium tabular-nums',
-          over ? 'text-destructive' : 'text-muted-foreground',
-        )}
-      >
-        {shown}
-      </p>
-      <span aria-live="polite" className="sr-only">
-        {announced}
-      </span>
-    </>
-  );
-}
+export { textOverflow } from '@overture-os/ui';
+import { Counter, textOverflow } from '@overture-os/ui';
 
 /** The field error "Shorten the text by …" under the field. */
 function OverflowError({ id, children }: { id: string; children: ReactNode }) {

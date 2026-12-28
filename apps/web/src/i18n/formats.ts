@@ -1,16 +1,9 @@
-import {
-  type Formatter,
-  type Moment,
-  formatDuration,
-  toDate,
-} from '@overture-os/ui';
-import type { FormatsTranslator } from './catalog';
+import { type Formatter, type Moment, toDate } from '@overture-os/ui';
 
 export {
   type Formatter,
   formats,
   formatListTime,
-  formatComingTime,
   formatDuration,
 } from '@overture-os/ui';
 
@@ -68,12 +61,4 @@ export function formatMonth(format: Formatter, month: string): string {
 }
 
 /** A running time in whole minutes, so its text changes once a minute: "<1 min", "3 min", "2 h 14 min". */
-export function formatRunMinutes(
-  t: FormatsTranslator,
-  seconds: number,
-): string {
-  const minutes = Math.floor(seconds / 60);
-  return minutes === 0
-    ? t('duration.underMinute')
-    : formatDuration(t, minutes * 60_000);
-}
+export { formatRunMinutes } from '@overture-os/ui';

@@ -3,6 +3,15 @@ import { z } from 'zod';
 import type { Logger } from '@overture-os/common';
 import {
   ConfirmationSchema,
+  AgentViewSchema,
+  SendMessageRequestSchema,
+  ToolPairSchema,
+  DocumentIdSchema,
+  DocumentVersionSchema,
+  SaveDocumentBodySchema,
+  RevertDocumentBodySchema,
+  AcceptProposalBodySchema,
+  RejectProposalBodySchema,
   DelayMessageRequestSchema,
   DelayedMessageSchema,
   MentionOptionsQuerySchema,
@@ -99,6 +108,70 @@ export function registerBridge(
   const thread = z.tuple([ThreadIdSchema]);
   const message = z.tuple([ThreadIdSchema, PromptHistoryRowSchema.shape.seq]);
   const file = z.tuple([FileSummarySchema.shape.id]);
+  const agentId = AgentViewSchema.shape.agentId;
+  const agent = z.tuple([agentId]);
+  const doc = z.tuple([DocumentIdSchema]);
+  handle('listThreadFiles', thread, actions.listThreadFiles);
+  handle('readFileText', file, actions.readFileText);
+  handle(
+    'revokeTool',
+    z.tuple([ThreadIdSchema, ToolPairSchema]),
+    actions.revokeTool,
+  );
+  handle('getThreadDocuments', thread, actions.getThreadDocuments);
+  handle('getDocument', doc, actions.getDocument);
+  handle('getDocumentVersions', doc, actions.getDocumentVersions);
+  handle(
+    'getDocumentVersion',
+    z.tuple([DocumentIdSchema, DocumentVersionSchema.shape.version]),
+    actions.getDocumentVersion,
+  );
+  handle(
+    'saveDocument',
+    z.tuple([DocumentIdSchema, SaveDocumentBodySchema]),
+    actions.saveDocument,
+  );
+  handle(
+    'revertDocument',
+    z.tuple([DocumentIdSchema, RevertDocumentBodySchema]),
+    actions.revertDocument,
+  );
+  handle(
+    'acceptDocumentProposal',
+    z.tuple([DocumentIdSchema, AcceptProposalBodySchema]),
+    actions.acceptDocumentProposal,
+  );
+  handle(
+    'rejectDocumentProposal',
+    z.tuple([DocumentIdSchema, RejectProposalBodySchema]),
+    actions.rejectDocumentProposal,
+  );
+  handle(
+    'getAgentPage',
+    z.tuple([agentId, HistoryQuerySchema]),
+    actions.getAgentPage,
+  );
+  handle(
+    'getInherited',
+    z.tuple([agentId, z.number().int().nonnegative()]),
+    actions.getInherited,
+  );
+  handle('getAgentTasks', agent, actions.getAgentTasks);
+  handle('getRun', agent, actions.getRun);
+  handle(
+    'sendAgentMessage',
+    z.tuple([
+      agentId,
+      SendMessageRequestSchema.shape.text,
+      SendMessageRequestSchema.shape.sendKey,
+    ]),
+    actions.sendAgentMessage,
+  );
+  handle('interruptAgent', agent, actions.interruptAgent);
+  handle('stopAgent', agent, actions.stopAgent);
+  handle('restartAgent', agent, actions.restartAgent);
+  handle('watchAgent', agent, actions.watchAgent);
+  handle('unwatchAgent', agent, actions.unwatchAgent);
   handle('currentUser', empty, actions.currentUser);
   handle('signIn', empty, actions.signIn);
   handle('cancelSignIn', empty, actions.cancelSignIn);

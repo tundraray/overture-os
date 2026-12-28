@@ -1,14 +1,18 @@
 import { useEffect, type ReactNode } from 'react';
 import {
   ChartNoAxesColumn,
+  FileText,
+  Files,
+  FolderOpen,
   MessageSquare,
   TableOfContents,
 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { type PanelStore, type PanelTab } from '@overture-os/client';
+import { tabKey, type PanelStore, type PanelTab } from '@overture-os/client';
 import type { ThreadSummary } from '@overture-os/contracts';
 import {
   ConversationOutline,
+  fileKindIcon,
   useConversationOutline,
   useConversationForks,
   ForksMenu,
@@ -21,9 +25,21 @@ import {
   WorkspaceTabs,
 } from '@overture-os/ui';
 
+import { isHeld, useDocumentPlatform } from '@overture-os/ui';
+import {
+  ConversationOverview,
+  type OverviewRead,
+} from './conversation-overview';
+import {
+  DocumentTab,
+  DocumentsTab,
+  useThreadDocuments,
+} from './conversation-documents';
+import { FilePanelContext, FilesTab, FileTab } from './conversation-files';
+import { AgentConversation } from './agent-conversation';
+import { AGENT_ICON } from '@overture-os/ui';
+import type { FeedTarget } from './search';
 import { PanelVisualization, type OpenThreadById } from './visualization';
-
-const views: readonly PanelTab[] = [{ kind: 'outline' }];
 
 type OpenThread = (thread: ThreadSummary) => void;
 
@@ -122,7 +138,11 @@ export function ConversationPanel({
   showMessage,
   besideTitle,
   renderBeside,
+  agentTarget,
+  overview,
 }: {
+  agentTarget: FeedTarget;
+  overview: OverviewRead | null;
   besideTitle: (id: string) => string;
   renderBeside: (id: string, close: () => void) => ReactNode;
   thread: ThreadSummary | null;
@@ -133,63 +153,168 @@ export function ConversationPanel({
   showMessage: (seq: number, focus: boolean) => void;
 }) {
   const t = useTranslations('shell.panel');
+  const threadId = thread?.id ?? null;
+  const documents = useThreadDocuments(threadId);
+  const { leaveGuard, editDrafts } = useDocumentPlatform();
+  const views: PanelTab[] = [{ kind: 'outline' }];
+  if (documents.data?.documents.length) views.push({ kind: 'documents' });
+  views.push({ kind: 'files' });
+  const open = (tab: PanelTab, opener: HTMLElement) =>
+    panel.open(threadId, tab, opener);
+  const closeShelf = () => {
+    if (!window.matchMedia(PANEL_BESIDE_QUERY).matches) hide();
+  };
   return (
-    <WorkspaceTabs
-      panel={panel}
-      views={views}
-      focusBeside={() =>
-        document
-          .querySelector<HTMLElement>('[data-shell-focus="beside-composer"]')
-          ?.focus()
-      }
-      presentation={(tab) =>
-        tab.kind === 'visualization'
-          ? { label: tab.name, icon: <ChartNoAxesColumn aria-hidden /> }
-          : tab.kind === 'beside'
-            ? {
+    <FilePanelContext value={threadId ? { threadId, open } : null}>
+      <WorkspaceTabs
+        panel={panel}
+        views={views}
+        focusBeside={() =>
+          document
+            .querySelector<HTMLElement>('[data-shell-focus="beside-composer"]')
+            ?.focus()
+        }
+        presentation={(tab) => {
+          switch (tab.kind) {
+            case 'document':
+              return { label: tab.name, icon: <FileText aria-hidden /> };
+            case 'file': {
+              const Icon = fileKindIcon(tab.name);
+              return { label: tab.name, icon: <Icon aria-hidden /> };
+            }
+            case 'documents':
+              return {
+                label: t('views.documents'),
+                icon: <Files aria-hidden />,
+              };
+            case 'files':
+              return {
+                label: t('views.files'),
+                icon: <FolderOpen aria-hidden />,
+              };
+            case 'agent':
+              return { label: tab.name, icon: <AGENT_ICON aria-hidden /> };
+            case 'visualization':
+              return {
+                label: tab.name,
+                icon: <ChartNoAxesColumn aria-hidden />,
+              };
+            case 'beside':
+              return {
                 label: besideTitle(tab.threadId),
                 icon: <MessageSquare aria-hidden />,
-              }
-            : {
+              };
+            default:
+              return {
                 label: t('views.outline'),
                 icon: <TableOfContents aria-hidden />,
+              };
+          }
+        }}
+        close={(key) => {
+          const close = () => {
+            panel.close(key);
+            editDrafts.dropCancelled(key);
+            requestAnimationFrame(() => selectedPillElement()?.focus());
+          };
+          if (!isHeld(leaveGuard.getState(), key)) close();
+          else
+            void leaveGuard.confirmLeave(key).then((leave) => {
+              if (leave) close();
+            });
+        }}
+        onHide={hide}
+      >
+        {(tab, close) =>
+          tab?.kind === 'document' ? (
+            <DocumentTab
+              key={tabKey(tab)}
+              documentId={tab.documentId}
+              threadId={tab.threadId}
+              openThread={openById}
+              draftKey={tabKey(tab)}
+              onClose={close}
+            />
+          ) : tab?.kind === 'documents' ? (
+            <DocumentsTab
+              documents={documents}
+              openDocument={(doc, button) =>
+                threadId &&
+                open(
+                  {
+                    kind: 'document',
+                    threadId,
+                    documentId: doc.id,
+                    name: doc.title,
+                  },
+                  button,
+                )
               }
-      }
-      close={(key) => {
-        panel.close(key);
-        requestAnimationFrame(() => selectedPillElement()?.focus());
-      }}
-      onHide={hide}
-    >
-      {(tab, close) =>
-        tab?.kind === 'visualization' ? (
-          <PanelVisualization tab={tab} onClose={close} openThread={openById} />
-        ) : tab?.kind === 'beside' ? (
-          renderBeside(tab.threadId, close)
-        ) : tab?.kind === 'outline' ? (
-          <Outline
-            key={thread?.id}
-            threadId={thread?.id ?? null}
-            showMessage={(seq) => {
-              const mobile = isMobileViewport();
-              if (mobile) hide();
-              showMessage(seq, mobile);
-            }}
-          />
-        ) : thread && thread.forkCount > 0 ? (
-          <Branches
-            thread={thread}
-            openThread={(fork) => {
-              if (!window.matchMedia(PANEL_BESIDE_QUERY).matches) hide();
-              openThread(fork);
-            }}
-          />
-        ) : (
-          <p className="text-muted-foreground text-body">
-            {t('overview.empty')}
-          </p>
-        )
-      }
-    </WorkspaceTabs>
+            />
+          ) : tab?.kind === 'file' ? (
+            <FileTab
+              key={tab.fileId}
+              tab={tab}
+              onClose={close}
+              openThread={openById}
+            />
+          ) : tab?.kind === 'files' ? (
+            <FilesTab threadId={threadId} />
+          ) : tab?.kind === 'agent' ? (
+            <AgentConversation
+              onClose={close}
+              key={tab.agentId}
+              tab={tab}
+              panel={panel}
+              owner={thread?.id ?? null}
+              target={agentTarget}
+              openThread={openById}
+            />
+          ) : tab?.kind === 'visualization' ? (
+            <PanelVisualization
+              tab={tab}
+              onClose={close}
+              openThread={openById}
+            />
+          ) : tab?.kind === 'beside' ? (
+            renderBeside(tab.threadId, close)
+          ) : tab?.kind === 'outline' ? (
+            <Outline
+              key={thread?.id}
+              threadId={thread?.id ?? null}
+              showMessage={(seq) => {
+                const mobile = isMobileViewport();
+                if (mobile) hide();
+                showMessage(seq, mobile);
+              }}
+            />
+          ) : thread ? (
+            <ConversationOverview
+              key={thread.id}
+              thread={thread}
+              overview={overview}
+              panel={panel}
+              documents={documents}
+              closeShelf={closeShelf}
+              branches={
+                thread.forkCount > 0 && (
+                  <Branches
+                    thread={thread}
+                    openThread={(fork) => {
+                      closeShelf();
+                      openThread(fork);
+                    }}
+                  />
+                )
+              }
+            />
+          ) : (
+            <p className="text-muted-foreground text-body">
+              {t('overview.empty')}
+            </p>
+          )
+        }
+      </WorkspaceTabs>
+    </FilePanelContext>
   );
 }

@@ -26,6 +26,7 @@ export type DesktopActions = ChatApi & {
   cancelSignIn: () => Promise<void>;
   signOut: () => Promise<void>;
   uploadFile: (file: z.infer<typeof FileUploadSchema>) => Promise<FileSummary>;
+  readFileText: (fileId: string) => Promise<string>;
   readFile: (fileId: string) => Promise<ArrayBuffer>;
   saveFile: (fileId: string) => Promise<void>;
   copyText: (text: string) => Promise<void>;
@@ -44,10 +45,15 @@ export type DesktopActions = ChatApi & {
   readBriefLearning: (deepAgentName: string) => Promise<boolean>;
   listRecords: () => Promise<RecordSummary[]>;
   watch: (threadId: string | null) => Promise<void>;
+  watchAgent: (agentId: string) => Promise<void>;
+  unwatchAgent: (agentId: string) => Promise<void>;
   unwatch: (threadId: string | null) => Promise<void>;
 };
 
 export type Desktop = DesktopActions & {
+  onAgentEvent(
+    listener: (agentId: string, event: LiveEvent) => void,
+  ): () => void;
   onSession(listener: (state: DesktopSession) => void): () => void;
   onEvent(
     listener: (threadId: string | null, event: LiveEvent) => void,

@@ -1,6 +1,14 @@
+import { NOTEPAD_CREATE_TOOL } from '@overture-os/contracts';
+import {
+  createdDocumentCard,
+  draftDocumentCard,
+  reportDocumentOf,
+  type DocumentCardData,
+} from './document-feed';
 import { endsTurn, mentionRefOf, sameMentionRef } from '@overture-os/contracts';
 import type {
   AgentNode,
+  AgentPageView,
   AgentStatus,
   ChatStatus,
   BackgroundScript,
@@ -162,7 +170,7 @@ export function sourcesByNumber(sources: readonly ToolSource[]): ToolSource[] {
 }
 
 export function chatMessages(
-  view: ConversationView | null,
+  view: ConversationView | AgentPageView | null,
   draft: Draft | null,
   reasoningTimes?: ReadonlyMap<number, ReasoningTime>,
 ) {
@@ -170,10 +178,64 @@ export function chatMessages(
   let turnSources: ToolSource[] = [];
   let turnKey = view?.entries[0]?.seq.toString() ?? draft?.generationId ?? '';
   const entries = view?.entries ?? [];
+  const reports = new Map(
+    entries.flatMap((entry) =>
+      entry.kind === 'child_report'
+        ? [
+            [
+              entry.content.agentId,
+              { ...entry.content, createdAt: entry.createdAt },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
   const fileNames = fileNamesOf(entries);
   const results = toolResultsOf(entries, view?.scripts ?? []);
   const decisions =
-    view && decisionsByCallOf(view.decisions, view.chat.rootAgentId);
+    view &&
+    decisionsByCallOf(
+      view.decisions,
+      'agent' in view ? view.agent.agentId : view.chat.rootAgentId,
+    );
+  const thread = view && 'thread' in view ? view.thread : null;
+  const inheritedThrough = thread?.forkedFrom?.throughSeq ?? 0;
+  // A report follows the step that launched its writer; outside this history window it keeps its own position.
+  const launchSteps = new Map<string, number>();
+  const reported = new Map<
+    number,
+    { entry: HistoryEntry; card: DocumentCardData }[]
+  >();
+  if (thread) {
+    for (const entry of entries) {
+      if (entry.kind === 'model_answer' && entry.seq > inheritedThrough) {
+        for (const call of entry.content.toolCalls) {
+          for (const agent of call.agentIds ?? [])
+            launchSteps.set(agent, entry.seq);
+        }
+      } else if (entry.kind === 'child_report') {
+        const card = reportDocumentOf(entry, inheritedThrough);
+        if (!card) continue;
+        const seq = launchSteps.get(entry.content.agentId) ?? entry.seq;
+        const list = reported.get(seq) ?? [];
+        list.push({ entry, card });
+        reported.set(seq, list);
+      }
+    }
+  }
+  const docRow = (
+    id: string,
+    entry: HistoryEntry | null,
+    document: DocumentCardData,
+  ) => ({
+    id,
+    entry,
+    document,
+    role: 'document' as const,
+    turnKey,
+    text: '',
+    files: [],
+  });
   for (const entry of entries) {
     if (
       entry.kind === 'task' ||
@@ -186,7 +248,7 @@ export function chatMessages(
     if (entry.kind === 'task' || entry.kind === 'user_message') {
       const tiles = mentionsAndTiles(
         entry.content,
-        view?.unavailableMentions ?? [],
+        view && 'unavailableMentions' in view ? view.unavailableMentions : [],
       );
       if (entry.content.text || tiles.files.length || tiles.mentions.length)
         messages.push({
@@ -226,6 +288,25 @@ export function chatMessages(
         const sources = result?.sources ?? [];
         if (sources.length)
           turnSources = sourcesByNumber([...turnSources, ...sources]);
+        const progress = toolProgress(
+          call,
+          result,
+          decisions?.get(call.callId),
+          fileNames,
+        );
+        const card =
+          thread && call.tool === NOTEPAD_CREATE_TOOL
+            ? createdDocumentCard(
+                progress.args,
+                progress.artifact,
+                progress.result,
+                entry.seq <= inheritedThrough,
+              )
+            : null;
+        if (card) {
+          messages.push(docRow(call.callId, entry, card));
+          continue;
+        }
         messages.push({
           id: call.callId,
           role: 'tool' as const,
@@ -234,18 +315,24 @@ export function chatMessages(
           entry,
           files: savesFile(call) && result?.file ? [result.file] : [],
           sources,
-          progress: toolProgress(
-            call,
-            result,
-            decisions?.get(call.callId),
-            fileNames,
-          ),
+          launch:
+            entry.seq > inheritedThrough && call.agentIds?.length
+              ? {
+                  agentIds: call.agentIds,
+                  reports: call.agentIds.flatMap((id) => reports.get(id) ?? []),
+                  callId: call.callId,
+                  toolName: call.tool,
+                  args: call.args,
+                }
+              : null,
+          progress,
           createdAt: entry.createdAt,
         });
       }
     } else if (
       entry.kind === 'event' &&
       (entry.content.event === 'compacted' ||
+        (entry.content.event === 'continued' && view && 'agent' in view) ||
         entry.content.event === 'compaction_failed')
     ) {
       messages.push({
@@ -256,6 +343,24 @@ export function chatMessages(
         text: '',
         files: [],
         entry,
+      });
+    } else if (
+      view &&
+      'agent' in view &&
+      entry.kind === 'event' &&
+      (entry.content.event === 'stopped' ||
+        entry.content.event === 'interrupted' ||
+        entry.content.event === 'stopped_with_parent' ||
+        entry.content.event === 'failed')
+    ) {
+      messages.push({
+        id: seqPartId(entry.seq),
+        entry,
+        role: 'agent-event' as const,
+        event: entry.content.event,
+        turnKey,
+        text: '',
+        files: [],
       });
     } else if (
       entry.kind === 'event' &&
@@ -270,6 +375,15 @@ export function chatMessages(
         files: [],
         entry,
       });
+    }
+    for (const report of reported.get(entry.seq) ?? []) {
+      messages.push(
+        docRow(
+          'report-document-' + report.entry.seq,
+          report.entry,
+          report.card,
+        ),
+      );
     }
     if (
       endsTurn(entry) &&
@@ -308,6 +422,15 @@ export function chatMessages(
       files: [],
     });
   for (const call of draft?.calls ?? []) {
+    const progress = draftToolProgress(call);
+    const card =
+      thread && call.tool === NOTEPAD_CREATE_TOOL
+        ? draftDocumentCard(call.args, progress.artifact)
+        : null;
+    if (card) {
+      messages.push(docRow(call.callId, null, card));
+      continue;
+    }
     messages.push({
       id: call.callId,
       role: 'tool' as const,
@@ -316,7 +439,8 @@ export function chatMessages(
       files: [],
       entry: null,
       sources: [],
-      progress: draftToolProgress(call),
+      launch: null,
+      progress,
       createdAt: new Date(call.at).toISOString(),
     });
   }

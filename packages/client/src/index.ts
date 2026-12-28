@@ -22,3 +22,7 @@ export * from './href';
 export * from './panel-store';
 export * from './feed-source';
 export * from './composer-choices';
+export * from './file-preview';
+export type { EditableDocument, DocumentApi } from './document-api';
+export * from './document-feed';
+export * from './agent-launch';

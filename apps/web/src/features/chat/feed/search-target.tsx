@@ -20,7 +20,7 @@ import {
   messageSeqsOf,
   type FeedView,
 } from '@/features/chat/feed/to-feed';
-import { isMobileViewport } from '@overture-os/ui';
+import { isMobileViewport, useOpenTarget } from '@overture-os/ui';
 import { logger } from '@/lib/logger';
 import type { FeedTarget } from '@/features/chat/feed/feed-target-store';
 
@@ -80,14 +80,7 @@ export function useCallMarkProps(callId: string) {
 export function useOpenOnMark(
   holdsTarget: (mark: SearchMark) => boolean,
 ): [boolean, (open: boolean) => void] {
-  const mark = useContext(SearchMarkContext);
-  const [open, setOpen] = useState(() => mark !== null && holdsTarget(mark));
-  const [seen, setSeen] = useState(mark);
-  if (mark !== seen) {
-    setSeen(mark);
-    if (mark !== null && holdsTarget(mark)) setOpen(true);
-  }
-  return [open, setOpen];
+  return useOpenTarget(useContext(SearchMarkContext), holdsTarget);
 }
 
 const sourceOf = (view: FeedView): FeedSource =>

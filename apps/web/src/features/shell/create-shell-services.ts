@@ -414,7 +414,7 @@ export function createShellServices({
     spend: createSpendStore({ api: apiClient, logger }),
     feedModels: createFeedModelsRead(),
     leaveGuard,
-    editDrafts: createEditDrafts({ leaveGuard }),
+    editDrafts: createEditDrafts({ leaveGuard, logger }),
     panel,
     places,
     listAdapter,

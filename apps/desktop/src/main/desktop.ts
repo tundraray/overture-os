@@ -11,6 +11,9 @@ import {
 } from 'electron';
 import {
   apiErrorFields,
+  readFilePrefix,
+  decodeFilePreview,
+  TEXT_PREVIEW_BYTES,
   createChatApi,
   createLibraryReads,
   exportFileName,
@@ -19,6 +22,8 @@ import {
   messagePath,
   messageSeqOf,
   safeHref,
+  sourceKeyOf,
+  type FeedSource,
   threadIdOf,
   requestBody,
   threadExportPath,
@@ -252,6 +257,60 @@ export function createDesktop(
   }
 
   const library = createLibraryReads(apiRequest);
+  async function watchSource(source: FeedSource | null) {
+    const key = source && sourceKeyOf(source);
+    const threadId = source?.kind === 'thread' ? source.threadId : null;
+    streams.get(key)?.abort();
+    const controller = new AbortController();
+    streams.set(key, controller);
+    const session = activeSession();
+    const signal = AbortSignal.any([session, controller.signal]);
+    const path =
+      key === null
+        ? '/api/events'
+        : `/api/events?${new URLSearchParams({ watch: key })}`;
+    let response: Response;
+    try {
+      response = await request(path, 'GET', signal);
+    } catch (error) {
+      if (signal.aborted && !session.aborted) return;
+      throw error;
+    }
+    if (!response.body)
+      throw new DesktopError('The chat stream is unavailable.');
+    await watchThread(
+      response.body,
+      signal,
+      (event) => {
+        // Readiness and deltas belong to one stream. Account events arrive on every stream.
+        if (event.type !== 'ready' && event.type !== 'delta') {
+          const owner =
+            event.type === 'change' &&
+            streams.has(`thread:${event.data.threadId}`)
+              ? `thread:${event.data.threadId}`
+              : [...streams.keys()].find(
+                  (source) => source === null || source.startsWith('thread:'),
+                );
+          if (
+            owner !== key &&
+            !(owner === undefined && streams.keys().next().value === key)
+          )
+            return;
+          window.send('event', threadId, event);
+          return;
+        }
+        if (source?.kind === 'agent')
+          window.send('agentEvent', source.agentId, event);
+        else window.send('event', threadId, event);
+      },
+      disconnected,
+    );
+    session.throwIfAborted();
+  }
+  function unwatchSource(key: string | null) {
+    streams.get(key)?.abort();
+    streams.delete(key);
+  }
   return {
     ...createChatApi(apiRequest),
     listRecords: library.list,
@@ -291,6 +350,16 @@ export function createDesktop(
     },
     uploadFile({ name, type, bytes }) {
       return apiRequest(fileUpload(new File([bytes], name, { type })));
+    },
+    async readFileText(id) {
+      const signal = activeSession();
+      const response = await request(fileContentUrl(id), 'GET', signal);
+      const bytes =
+        response.body === null
+          ? new Uint8Array()
+          : await readFilePrefix(response.body, TEXT_PREVIEW_BYTES);
+      signal.throwIfAborted();
+      return decodeFilePreview(bytes);
     },
     async readFile(id) {
       return (await readBytes(fileContentUrl(id))).bytes;
@@ -341,46 +410,16 @@ export function createDesktop(
       logger.info('desktop signed out', { userId: profile?.id });
       signedOut();
     },
-    async watch(threadId) {
-      streams.get(threadId)?.abort();
-      const controller = new AbortController();
-      streams.set(threadId, controller);
-      const session = activeSession();
-      const signal = AbortSignal.any([session, controller.signal]);
-      const path =
-        threadId === null
-          ? '/api/events'
-          : `/api/events?${new URLSearchParams({ watch: `thread:${threadId}` })}`;
-      let response: Response;
-      try {
-        response = await request(path, 'GET', signal);
-      } catch (error) {
-        if (signal.aborted && !session.aborted) return;
-        throw error;
-      }
-      if (!response.body)
-        throw new DesktopError('The chat stream is unavailable.');
-      await watchThread(
-        response.body,
-        signal,
-        (event) => {
-          // Readiness and deltas belong to one stream. Account events arrive on every stream.
-          if (event.type !== 'ready' && event.type !== 'delta') {
-            const owner =
-              event.type === 'change' && streams.has(event.data.threadId)
-                ? event.data.threadId
-                : streams.keys().next().value;
-            if (owner !== threadId) return;
-          }
-          window.send('event', threadId, event);
-        },
-        disconnected,
-      );
-      session.throwIfAborted();
+    watch: (threadId) =>
+      watchSource(threadId === null ? null : { kind: 'thread', threadId }),
+    watchAgent: (agentId) => watchSource({ kind: 'agent', agentId }),
+    async unwatchAgent(id) {
+      unwatchSource(sourceKeyOf({ kind: 'agent', agentId: id }));
     },
-    async unwatch(threadId) {
-      streams.get(threadId)?.abort();
-      streams.delete(threadId);
+    async unwatch(id) {
+      unwatchSource(
+        id === null ? null : sourceKeyOf({ kind: 'thread', threadId: id }),
+      );
     },
   };
 }

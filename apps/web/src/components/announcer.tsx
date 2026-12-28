@@ -21,7 +21,7 @@ type ValueText = (
  * Values ready for `t`: a built-in tool reads by its catalogue title, or by its name when the catalogue lacks it; a
  * phrase value reads as its translated text.
  */
-export function useValueText(): ValueText {
+function useValueText(): ValueText {
   const t = useTranslations();
   const { tools } = useMessages();
   return (value) => {

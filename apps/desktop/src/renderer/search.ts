@@ -6,19 +6,14 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from 'react';
-import {
-  createSearchStore,
-  matchKey,
-  seqPartId,
-  type ChatApi,
-} from '@overture-os/client';
+import { createSearchStore, matchKey, seqPartId } from '@overture-os/client';
 import type { ConversationMatch } from '@overture-os/contracts';
 import {
   isShortcutBlocked,
   matchShortcut,
   openConversationFind,
 } from '@overture-os/ui';
-import type { createConversation, Feed } from './conversation';
+import type { HistoryEntry } from '@overture-os/contracts';
 
 export type ChatTarget = { seq: number; focus?: boolean } | 'composer' | null;
 
@@ -28,29 +23,11 @@ export type FeedTarget = ChatTarget | MessageMatch;
 export function isMessageMatch(
   match: ConversationMatch,
 ): match is MessageMatch {
-  return match.place === 'message' && !match.agent && match.seq !== null;
+  return match.seq !== null && match.place !== 'title';
 }
 
-const searchMessages: ChatApi['searchConversations'] = async (
-  query,
-  options,
-) => {
-  let cursor = options?.cursor;
-  for (;;) {
-    const page = await window.desktop.searchConversations(query, {
-      ...options,
-      cursor,
-    });
-    const matches = page.matches.filter(isMessageMatch);
-    if (matches.length || !page.nextCursor) return { ...page, matches };
-    cursor = page.nextCursor;
-  }
-};
-
 export function useConversationFind(threadId: string | null) {
-  const [store] = useState(() =>
-    createSearchStore({ api: { searchConversations: searchMessages } }),
-  );
+  const [store] = useState(() => createSearchStore({ api: window.desktop }));
   useEffect(() => store.clear, [store]);
   useEffect(() => {
     if (!threadId) return;
@@ -82,10 +59,16 @@ export function useConversationFind(threadId: string | null) {
 export function useSearchTarget(
   target: FeedTarget,
   active: boolean,
-  { view, error }: Feed,
+  {
+    view,
+    error,
+  }: {
+    view: { entries: readonly HistoryEntry[]; hasOlder: boolean } | null;
+    error: unknown;
+  },
   scroller: RefObject<HTMLDivElement | null>,
   follow: RefObject<boolean>,
-  conversation: ReturnType<typeof createConversation>,
+  conversation: { earlier(): Promise<void> },
 ) {
   const visited = useRef<ChatTarget>(null);
   const first = view?.entries[0]?.seq;
@@ -112,13 +95,27 @@ export function useSearchTarget(
       void conversation.earlier();
       return;
     }
+    const callId = inConversation ? target.callId : null;
     const message = scroller.current?.querySelector<HTMLElement>(
-      `[data-message-id="${seqPartId(target.seq)}"]`,
+      callId
+        ? '[data-call-id="' + CSS.escape(callId) + '"]'
+        : `[data-message-id="${seqPartId(target.seq)}"]`,
     );
-    if (!message) return;
+    if (!message) {
+      if (callId && hasOlder) void conversation.earlier();
+      return;
+    }
     follow.current = false;
     if (inConversation) {
       message.dataset.searchTarget = '';
+      if (
+        !document.activeElement?.closest(
+          '[data-shell-focus="conversation-find"]',
+        )
+      ) {
+        message.tabIndex = -1;
+        message.focus({ preventScroll: true });
+      }
       message.scrollIntoView({ block: 'start' });
       return () => {
         delete message.dataset.searchTarget;

@@ -3,19 +3,16 @@
 import { fileContentUrl } from '@overture-os/client';
 import {
   FileDownload,
-  FileTileText,
-  fileKindIcon,
+  ConversationFileRow,
   cn,
-  TooltipIconButton,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
   formatFileSize,
 } from '@overture-os/ui';
-import { useState, type FC, type ReactNode } from 'react';
+import { type FC, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { DownloadIcon, ImageIcon } from 'lucide-react';
 import { z } from 'zod';
 import { useStore } from 'zustand';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
@@ -85,73 +82,25 @@ export const FileOpenTarget: FC<{
   );
 };
 
-const ROW_CLASS =
-  'group hover:bg-state-hover flex min-h-12 items-center gap-2 rounded-md px-2 py-1.5 max-md:min-h-14';
-
-/**
- * A row of the view «Files» (conversation-file.md, variant «List row»; CF-08, file-preview FP-03): a 32 px thumbnail
- * of an image or the kind icon, the name and «{size} · {who} · {time}». The row of an image, a PDF or a text opens it
- * and its download icon is a button of its own; the row of any other file downloads it, the icon only marking that.
- */
 export const FileListRow: FC<{
   file: FileSummary;
   threadId: string;
   info: string;
 }> = ({ file, threadId, info }) => {
-  const t = useTranslations('chat.files.card');
   const { routeOf, download } = useOpenFile();
-  const [previewFailed, setPreviewFailed] = useState(false);
-  const preview = file.kind === 'image' && !previewFailed;
-  const text = (
-    <FileTileText
-      icon={file.kind === 'image' ? ImageIcon : fileKindIcon(file.name)}
-      name={file.name}
-      info={info}
-      lead={
-        preview ? (
-          // The file's address on the API: next/image cannot fetch it with the session.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={fileContentUrl(file.id)}
-            alt=""
-            onError={() => setPreviewFailed(true)}
-            className="size-8 shrink-0 rounded-md object-cover"
-          />
-        ) : undefined
-      }
-    />
-  );
-  if (routeOf(file) === 'download')
-    return (
-      <FileOpenTarget file={file} threadId={threadId} className={ROW_CLASS}>
-        {text}
-        <DownloadIcon
-          aria-hidden
-          className="text-subtle-foreground group-hover:text-foreground size-4 shrink-0"
-        />
-      </FileOpenTarget>
-    );
   return (
-    <div className="flex items-center gap-1">
-      <FileOpenTarget
-        file={file}
-        threadId={threadId}
-        className={cn(ROW_CLASS, 'min-w-0 flex-1')}
-      >
-        {text}
-      </FileOpenTarget>
-      <TooltipIconButton
-        tooltip={t('download')}
-        aria-label={t('downloadLabel', { name: file.name })}
-        type="button"
-        variant="ghost"
-        side="top"
-        onClick={() => download(file)}
-        className="text-subtle-foreground hover:text-foreground size-7 shrink-0 p-0 max-md:size-9 touch:size-9"
-      >
-        <DownloadIcon aria-hidden className="size-4" />
-      </TooltipIconButton>
-    </div>
+    <ConversationFileRow
+      file={file}
+      info={info}
+      previewSrc={file.kind === 'image' ? fileContentUrl(file.id) : undefined}
+      separateDownload={routeOf(file) !== 'download'}
+      download={download}
+      renderTarget={(className, children) => (
+        <FileOpenTarget file={file} threadId={threadId} className={className}>
+          {children}
+        </FileOpenTarget>
+      )}
+    />
   );
 };
 

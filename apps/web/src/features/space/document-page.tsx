@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { MessageSquareText } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { Document } from '@overture-os/contracts';
+import { WebDocumentPlatform } from '@/features/chat/cards/web-document-platform';
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { ThreadNotice } from '@/components/thread-notice';
@@ -30,6 +31,13 @@ import { ItemPageLoading } from './item-page-loading';
 
 /** A document's page: what the viewer may do with it in the header, the document and its comments under it. */
 export function DocumentPage({ documentId }: { documentId: number }) {
+  return (
+    <WebDocumentPlatform>
+      <DocumentPageBody documentId={documentId} />
+    </WebDocumentPlatform>
+  );
+}
+function DocumentPageBody({ documentId }: { documentId: number }) {
   const t = useTranslations('space');
   const filter = useSpaceFilter();
   const draftKey = documentPath(documentId);

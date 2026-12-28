@@ -2,48 +2,36 @@
 
 import {
   ForksOverview,
-  formatFileSize,
+  AgentsWidget,
+  WaitingWidget,
+  DocumentsWidget,
+  FilesWidget,
+  DelayedWidget,
   ConversationMeterLine,
-  FileName,
-  fileKindIcon,
-  cn,
-  ApprovalCardSummary,
-  waitingTitleOf,
 } from '@overture-os/ui';
 
-import { ClockArrowUp } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import type {
-  AgentNode,
-  Confirmation,
-  DelayedMessage,
-  DocumentSummary,
   ScheduleView,
   SessionTaskView,
-  ThreadFile,
   ThreadSummary,
 } from '@overture-os/contracts';
-import { agentStatusGlyph } from '@/components/agent-status';
-import { useValueText } from '@/components/announcer';
-import { FileName as FileNameSlot } from '@/components/assistant-ui/elements/file';
 import { PlanCompact } from '@/components/assistant-ui/elements/plan';
 import { ShellLink } from '@/components/shell-link';
-import { AgentRow, shownStatus } from '@/features/chat/cards/agent-row';
 import { usePanelControls } from '@/features/chat/cards/compact-card';
-import { entryText } from '@overture-os/ui';
 import { FileOpenTarget } from '@/features/chat/conversation-file';
 import { useThreadFiles } from '@/features/chat/files-tab';
 import {
   useFeedRetry,
   useFeedSelector,
   useOpenTab,
+  useOpenAgent,
 } from '@/features/chat/feed/feed-context';
 import type { FeedState } from '@/features/chat/feed/feed-store';
 import {
   orderAgents,
   waitingDecisions,
-  waitingSourceOf,
   withNested,
 } from '@/features/chat/feed/to-feed';
 import {
@@ -54,12 +42,10 @@ import { TRACKER_ICON, useTrackerTask } from '@/features/tracker/task-card';
 import { TrackerStatusIcon } from '@/features/tracker/tracker-status';
 import { useThreadForks } from '@/features/shell/chat-header';
 import { PANEL_BESIDE_QUERY } from '@/features/shell/use-media-query';
-import { formatComingTime, formatListTime } from '@/i18n/formats';
 import { usePlanTodos } from '@/lib/shell/chat-tasks';
 import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { threadPath } from '@/lib/shell-route';
-import type { Announcement } from '@/lib/live/announcer-store';
 import { GrantedToolsWidget } from './granted-tools-widget';
 import {
   grantedToolItems,
@@ -77,7 +63,6 @@ import {
 import { PANEL_TAB_ICON } from './panel-tab-icons';
 import type { PanelData } from './panel-tabs';
 
-const DocumentIcon = PANEL_TAB_ICON.document;
 const ScheduleIcon = PANEL_TAB_ICON.schedule;
 
 const TASKS_VIEW: PanelTab = { kind: 'tasks' };
@@ -134,19 +119,15 @@ function ThreadOverview({
   data: PanelData;
   views: readonly PanelTab[];
 }) {
-  const locale = useLocale();
   const view = useFeedSelector(selectThreadView, null);
   const failed = useFeedSelector(selectReadFailed, false);
   const read = { view, failed, ...useFeedRetry() };
   const fromView = <T,>(
     itemsOf: (view: ThreadView) => readonly T[],
   ): WidgetItems<T> => itemsOfView(read, itemsOf);
-  const waiting = fromView((thread) =>
-    waitingDecisions(thread).map((decision): Waiting => ({
-      decision,
-      source: waitingSourceOf(thread, decision, locale),
-    })),
-  );
+  const waiting = fromView(waitingDecisions);
+  const { feedTargets } = useShellServices();
+  const closeShelf = useCloseShelf();
   const agents = fromView((thread) => withNested(orderAgents(thread.children)));
   const tasks = itemsOfResource(data.chatTasks.tasks, (list) => list.tasks);
   const documents = itemsOfResource(data.documents, (list) => list.documents);
@@ -178,18 +159,34 @@ function ThreadOverview({
   ].every(widgetHidden);
   return (
     <OverviewColumn>
-      <WaitingWidget widget={waiting} threadId={threadId} />
-      <AgentsWidget widget={agents} />
+      <WaitingWidget
+        widget={waiting}
+        rootAgentId={view?.chat.rootAgentId ?? null}
+        reveal={(decisionId) => {
+          closeShelf();
+          feedTargets.open({
+            kind: 'decision',
+            source: { kind: 'thread', threadId },
+            decisionId,
+          });
+        }}
+      />
+      <AgentsWidget widget={agents} onOpen={useOpenAgent()} />
       <PlanWidget widget={tasks} offered={offered.has('tasks')} />
       <DocumentsWidget
         widget={documents}
         threadId={threadId}
-        offered={offered.has('documents')}
+        onOpen={useOpenView(DOCUMENTS_VIEW, offered.has('documents'))}
+        openDocument={useOpenTab('document')}
       />
       <FilesWidget
         widget={files}
-        threadId={threadId}
-        offered={offered.has('files')}
+        onOpen={useOpenView(FILES_VIEW, offered.has('files'))}
+        renderTarget={(file, className, children) => (
+          <FileOpenTarget file={file} threadId={threadId} className={className}>
+            {children}
+          </FileOpenTarget>
+        )}
       />
       <SchedulesWidget widget={schedules} />
       <DelayedWidget widget={delayed} />
@@ -228,118 +225,6 @@ function useCloseShelf(): () => void {
   };
 }
 
-/** A waiting card and who asks it, as the stack's head shows them. */
-type Waiting = { decision: Confirmation; source: Announcement | null };
-
-/**
- * «Waiting for you»: the cards of the waiting stack in its order, each row the card's head without its details; a row
- * opens its card in the stack and moves the focus onto its head, Overview staying chosen.
- */
-function WaitingWidget({
-  widget,
-  threadId,
-}: {
-  widget: WidgetItems<Waiting>;
-  threadId: string;
-}) {
-  const t = useTranslations('shell.panel.overview');
-  const look = agentStatusGlyph('awaiting_confirmation');
-  return (
-    <OverviewWidget
-      Icon={look.Icon}
-      tone={look.tone}
-      heading={t('waiting')}
-      widget={widget}
-      count={(cards) => String(cards.length)}
-    >
-      {(cards) => (
-        <OverviewList items={cards} keyOf={(card) => card.decision.decisionId}>
-          {(card) => <WaitingRow card={card} threadId={threadId} />}
-        </OverviewList>
-      )}
-    </OverviewWidget>
-  );
-}
-
-function WaitingRow({
-  card: { decision, source },
-  threadId,
-}: {
-  card: Waiting;
-  threadId: string;
-}) {
-  const t = useTranslations();
-  const format = useFormatter();
-  const valueText = useValueText();
-  const { feedTargets } = useShellServices();
-  const closeShelf = useCloseShelf();
-  const title = String(valueText(waitingTitleOf(decision)));
-  const at = formatListTime(format, decision.createdAt);
-  const asks =
-    source === null
-      ? undefined
-      : t.markup(source.key, { ...source.values, link: (chunks) => chunks });
-  return (
-    <button
-      type="button"
-      aria-label={rowName(title, asks ?? '', at)}
-      onClick={() => {
-        closeShelf();
-        feedTargets.open({
-          kind: 'decision',
-          source: { kind: 'thread', threadId },
-          decisionId: decision.decisionId,
-        });
-      }}
-      className={cn(ROW_BUTTON, 'py-1')}
-    >
-      <ApprovalCardSummary
-        title={
-          <>
-            <span className="text-foreground min-w-0 flex-1 truncate text-ui">
-              {title}
-            </span>
-            <time
-              dateTime={decision.createdAt}
-              className="text-muted-foreground shrink-0 text-caption tabular-nums"
-            >
-              {at}
-            </time>
-          </>
-        }
-        subtitle={asks}
-      >
-        {null}
-      </ApprovalCardSummary>
-    </button>
-  );
-}
-
-/** «Agents»: every agent of the conversation in the tree's order, counted as the tree above the composer counts them. */
-function AgentsWidget({ widget }: { widget: WidgetItems<AgentNode> }) {
-  const t = useTranslations('shell.panel.overview');
-  return (
-    <OverviewWidget
-      Icon={PANEL_TAB_ICON.agent}
-      heading={t('agents')}
-      widget={widget}
-      count={(agents) => String(agents.length)}
-      end={(agents) => {
-        const running = agents.filter(
-          (node) => shownStatus(node) === 'working',
-        ).length;
-        return running > 0 ? t('running', { count: running }) : null;
-      }}
-    >
-      {(agents) => (
-        <OverviewList items={agents} keyOf={(node) => node.agentId}>
-          {(node) => <AgentRow node={node} />}
-        </OverviewList>
-      )}
-    </OverviewWidget>
-  );
-}
-
 /** «Plan»: the plan element itself with three tasks; the rest open in place under its own «N more». */
 function PlanWidget({
   widget,
@@ -370,157 +255,6 @@ function PlanWidget({
           maxVisibleTodos={PREVIEW_ITEMS}
           className="-mx-1"
         />
-      )}
-    </OverviewWidget>
-  );
-}
-
-/** «Documents»: newest first; a row opens the document's tab, the heading the view «Documents». */
-function DocumentsWidget({
-  widget,
-  threadId,
-  offered,
-}: {
-  widget: WidgetItems<DocumentSummary>;
-  threadId: string;
-  offered: boolean;
-}) {
-  const tViews = useTranslations('shell.panel.views');
-  const format = useFormatter();
-  const openDocument = useOpenTab('document');
-  return (
-    <OverviewWidget
-      Icon={PANEL_TAB_ICON.document}
-      heading={tViews('documents')}
-      widget={widget}
-      count={(documents) => String(documents.length)}
-      onOpen={useOpenView(DOCUMENTS_VIEW, offered)}
-    >
-      {(documents) => (
-        <OverviewList
-          items={documents}
-          keyOf={(document) => String(document.id)}
-        >
-          {(document) => {
-            const at = formatListTime(format, document.updatedAt);
-            const row = (
-              <RowLine
-                icon={
-                  <DocumentIcon
-                    aria-hidden
-                    className="text-muted-foreground size-3.5"
-                  />
-                }
-                text={document.title}
-                aside={at}
-              />
-            );
-            if (openDocument === null) return row;
-            return (
-              <button
-                type="button"
-                aria-label={rowName(document.title, at)}
-                onClick={(event) =>
-                  openDocument(
-                    {
-                      kind: 'document',
-                      threadId,
-                      documentId: document.id,
-                      name: document.title,
-                    },
-                    event.currentTarget,
-                  )
-                }
-                className={ROW_BUTTON}
-              >
-                {row}
-              </button>
-            );
-          }}
-        </OverviewList>
-      )}
-    </OverviewWidget>
-  );
-}
-
-/** «Scheduled»: the delayed messages by their send time; nothing presses — sending and deleting live above the composer. */
-function DelayedWidget({ widget }: { widget: WidgetItems<DelayedMessage> }) {
-  const t = useTranslations('shell.panel.overview');
-  const tQueue = useTranslations('agents.queue');
-  const tFormats = useTranslations('formats');
-  const format = useFormatter();
-  return (
-    <OverviewWidget
-      Icon={ClockArrowUp}
-      heading={t('delayed')}
-      widget={widget}
-      count={(messages) => String(messages.length)}
-    >
-      {(messages) => (
-        <OverviewList items={messages} keyOf={(message) => message.id}>
-          {(message) => (
-            <RowLine
-              text={entryText(
-                { text: message.text, files: message.files.length },
-                tQueue('files', { count: message.files.length }),
-              )}
-              aside={formatComingTime(format, tFormats, message.sendAt)}
-            />
-          )}
-        </OverviewList>
-      )}
-    </OverviewWidget>
-  );
-}
-
-/** «Files»: newest first; a row opens its file as the view «Files» does, the heading the view itself. */
-function FilesWidget({
-  widget,
-  threadId,
-  offered,
-}: {
-  widget: WidgetItems<ThreadFile>;
-  threadId: string;
-  offered: boolean;
-}) {
-  const tViews = useTranslations('shell.panel.views');
-  const tFormats = useTranslations('formats');
-  return (
-    <OverviewWidget
-      Icon={PANEL_TAB_ICON.files}
-      heading={tViews('files')}
-      widget={widget}
-      count={(files) => String(files.length)}
-      onOpen={useOpenView(FILES_VIEW, offered)}
-    >
-      {(files) => (
-        <OverviewList items={files} keyOf={(file) => file.id}>
-          {(file) => {
-            const KindIcon = fileKindIcon(file.name);
-            return (
-              <FileOpenTarget
-                file={file}
-                threadId={threadId}
-                className={ROW_BUTTON}
-              >
-                <RowLine
-                  icon={
-                    <KindIcon
-                      aria-hidden
-                      className="text-muted-foreground size-3.5"
-                    />
-                  }
-                  text={
-                    <FileNameSlot className="flex">
-                      <FileName name={file.name} />
-                    </FileNameSlot>
-                  }
-                  aside={formatFileSize(tFormats, file.size)}
-                />
-              </FileOpenTarget>
-            );
-          }}
-        </OverviewList>
       )}
     </OverviewWidget>
   );

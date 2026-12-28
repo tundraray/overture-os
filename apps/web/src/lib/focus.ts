@@ -79,8 +79,6 @@ export function hashFocusTarget(hash: string): FocusTarget | null {
   return anchor === undefined ? null : anchorFocusTarget(anchor);
 }
 
-export { nearestSurvivingKey } from '@overture-os/ui';
-
 /** "New chat" and the cases that follow its pointer rule: the composer with a fine pointer, HD-03 otherwise. */
 export const focusAfterNewChat = (): void =>
   focusShellTarget(isFinePointer() ? 'composer' : 'page-title');

@@ -32,6 +32,7 @@ export function FeedImage({
   download,
   error,
   onError,
+  onOpen,
 }: {
   file: FileSummary;
   size: keyof typeof SIZE_CLASS;
@@ -39,6 +40,7 @@ export function FeedImage({
   download: (file: FileSummary) => void;
   error?: 'imageFailed' | 'imageDeleted';
   onError?: () => void;
+  onOpen?: (opener: HTMLElement) => void;
 }) {
   const t = useTranslations('chat.files');
   const tFormats = useTranslations('formats');
@@ -75,9 +77,13 @@ export function FeedImage({
                 ref={opener}
                 type="button"
                 data-slot="feed-image"
-                disabled={!src}
-                aria-label={t('tab.enlargeLabel', { name: file.name })}
-                onClick={() => setEnlarged(true)}
+                disabled={!src && !onOpen}
+                aria-label={t(onOpen ? 'openInPanel' : 'tab.enlargeLabel', {
+                  name: file.name,
+                })}
+                onClick={(event) =>
+                  onOpen ? onOpen(event.currentTarget) : setEnlarged(true)
+                }
                 className={cn(
                   'focus-visible:ring-ring flex min-w-0 cursor-zoom-in flex-col items-start gap-1 rounded-lg text-start outline-none focus-visible:ring-2',
                   SIZE_CLASS[size],

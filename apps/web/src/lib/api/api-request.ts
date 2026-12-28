@@ -1,5 +1,6 @@
 import {
   apiErrorFields,
+  readFilePrefix,
   createChatApi,
   fileUpload,
   requestBody,
@@ -372,38 +373,11 @@ export async function readFileBytes({
       throw failureOf(response.status, await bodyOf(response), where);
     if (limit === undefined || response.body === null)
       return new Uint8Array(await response.arrayBuffer());
-    return await readUpTo(response.body, limit);
+    return await readFilePrefix(response.body, limit);
   } catch (error) {
     if (isApiRequestError(error)) throw error;
     throw new ApiRequestError({ kind: 'network', ...where });
   }
-}
-
-/** The first `limit` bytes of the stream; a stream that goes on past them is cancelled. */
-async function readUpTo(
-  body: ReadableStream<Uint8Array>,
-  limit: number,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (total < limit) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    total += value.byteLength;
-  }
-  // The bytes held are final: the cancel stops the transfer, and its completion is not waited for — a fetch layer may
-  // settle it only when the source closes.
-  if (total >= limit) void reader.cancel();
-  const bytes = new Uint8Array(Math.min(total, limit));
-  let at = 0;
-  for (const chunk of chunks) {
-    const part = chunk.subarray(0, bytes.byteLength - at);
-    bytes.set(part, at);
-    at += part.byteLength;
-  }
-  return bytes;
 }
 
 /** How long a downloaded file's object URL lives. */

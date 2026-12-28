@@ -1,3 +1,4 @@
+@import './documents/editor.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';

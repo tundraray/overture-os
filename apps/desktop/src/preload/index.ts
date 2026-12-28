@@ -12,7 +12,7 @@ async function invoke<T>(
 }
 
 function subscribe<T extends unknown[]>(
-  channel: 'session' | 'event',
+  channel: 'session' | 'event' | 'agentEvent',
   listener: (...args: T) => void,
 ): () => void {
   const receive = (_event: unknown, ...args: T) => listener(...args);
@@ -32,6 +32,34 @@ const desktop: Desktop = {
   openAnswerLink: (href, threadId) => invoke('openAnswerLink', href, threadId),
   copyThreadLink: (threadId) => invoke('copyThreadLink', threadId),
   uploadFile: (file) => invoke('uploadFile', file),
+  listThreadFiles: (threadId) => invoke('listThreadFiles', threadId),
+  readFileText: (fileId) => invoke('readFileText', fileId),
+  revokeTool: (threadId, pair) => invoke('revokeTool', threadId, pair),
+  getThreadDocuments: (threadId) => invoke('getThreadDocuments', threadId),
+  getDocument: (documentId) => invoke('getDocument', documentId),
+  getDocumentVersions: (documentId) =>
+    invoke('getDocumentVersions', documentId),
+  getDocumentVersion: (documentId, version) =>
+    invoke('getDocumentVersion', documentId, version),
+  saveDocument: (documentId, body) => invoke('saveDocument', documentId, body),
+  revertDocument: (documentId, body) =>
+    invoke('revertDocument', documentId, body),
+  acceptDocumentProposal: (documentId, body) =>
+    invoke('acceptDocumentProposal', documentId, body),
+  rejectDocumentProposal: (documentId, body) =>
+    invoke('rejectDocumentProposal', documentId, body),
+  getAgentPage: (agentId, query) => invoke('getAgentPage', agentId, query),
+  getInherited: (agentId, afterSeq) =>
+    invoke('getInherited', agentId, afterSeq),
+  getAgentTasks: (agentId) => invoke('getAgentTasks', agentId),
+  getRun: (agentId) => invoke('getRun', agentId),
+  sendAgentMessage: (agentId, text, sendKey) =>
+    invoke('sendAgentMessage', agentId, text, sendKey),
+  interruptAgent: (agentId) => invoke('interruptAgent', agentId),
+  stopAgent: (agentId) => invoke('stopAgent', agentId),
+  restartAgent: (agentId) => invoke('restartAgent', agentId),
+  watchAgent: (agentId) => invoke('watchAgent', agentId),
+  unwatchAgent: (agentId) => invoke('unwatchAgent', agentId),
   readFile: (fileId) => invoke('readFile', fileId),
   saveFile: (fileId) => invoke('saveFile', fileId),
   models: () => invoke('models'),
@@ -85,6 +113,7 @@ const desktop: Desktop = {
     invoke('sendThreadMessage', threadId, { ...fields, text, sendKey }),
   watch: (threadId) => invoke('watch', threadId),
   unwatch: (threadId) => invoke('unwatch', threadId),
+  onAgentEvent: (listener) => subscribe('agentEvent', listener),
   onSession: (listener) => subscribe('session', listener),
   onEvent: (listener) => subscribe('event', listener),
 };

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@overture-os/contracts": "workspace:*",
+    "assistant-stream": "0.3.60",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },

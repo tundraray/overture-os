@@ -27,6 +27,8 @@
     "stopFailed": "Не удалось остановить агента. Попробуйте ещё раз.",
     "restart": "Запустить с нуля",
     "restartFailed": "Не удалось запустить агента с нуля.",
+    "restartNotFinished": "Агент ещё работает.",
+    "restartParentFinished": "Родительский агент завершил работу.",
     "restartUnavailable": "{kind, select, agent {Агент} other {Глубокий агент}} недоступен — запустить с нуля нельзя",
     "restartVersion": "Пойдёт на версии {version}",
     "menu": "Действия с агентом",

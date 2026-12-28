@@ -1,0 +1,201 @@
+'use client';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { useTranslations } from 'use-intl';
+import { InfoIcon, Maximize2 } from 'lucide-react';
+import type { FileSummary } from '@overture-os/contracts';
+import { TEXT_PREVIEW_BYTES } from '@overture-os/client';
+import { EnlargedImage } from './enlarged-image';
+import { formatFileSize } from './formats';
+import { Button } from './button';
+import { TabLoading } from './tab-state';
+
+type ImageSize = { width: number; height: number };
+
+/** What is shown of a file: a text by its first 200 KB, a picture by its address. */
+type ShownFile = { file: FileSummary; text: string | null };
+
+/**
+ * A picture or a text whole: the line about the file, its actions and the contents. The conversation's tab and the
+ * file's page show it alike; `heading` is the tab's name of the file, which a page has in its header.
+ */
+export function FileView({
+  shown: { file, text },
+  heading,
+  line,
+  actions,
+  failure,
+  src,
+  download,
+  renderMarkdown,
+  onShown,
+  onImageError,
+}: {
+  src?: string;
+  download: (file: FileSummary) => void;
+  renderMarkdown: (text: string) => ReactNode;
+  onShown?: (file: FileSummary) => void;
+  onImageError?: (file: FileSummary) => void;
+  shown: ShownFile;
+  heading?: ReactNode;
+  /** The line about the file; a picture's size in pixels is known once it has loaded. */
+  line: (size: ImageSize | null) => string;
+  /** After «Enlarge». */
+  actions?: ReactNode;
+  /** Stands in place of everything when the picture did not load. */
+  failure: ReactNode;
+}) {
+  const t = useTranslations('chat.files');
+  const [imageSize, setImageSize] = useState<ImageSize | null>(null);
+  const [failed, setFailed] = useState(false);
+  const loading = text === null && imageSize === null;
+  useEffect(() => {
+    if (!loading) onShown?.(file);
+  }, [loading, file, onShown]);
+
+  if (failed) return failure;
+  return (
+    <>
+      {loading && <TabLoading label={t('tab.opening')} />}
+      <article
+        aria-label={t('tab.name', { name: file.name })}
+        hidden={loading}
+        className="flex flex-col gap-1"
+      >
+        {heading}
+        <p className="text-muted-foreground text-caption">{line(imageSize)}</p>
+        {text === null ? (
+          <Picture
+            src={src}
+            download={download}
+            file={file}
+            actions={actions}
+            onLoad={setImageSize}
+            onError={() => {
+              onImageError?.(file);
+              setFailed(true);
+            }}
+          />
+        ) : (
+          <>
+            {actions !== undefined && (
+              <div className="flex items-center gap-1 py-2">{actions}</div>
+            )}
+            <FileText file={file} text={text} renderMarkdown={renderMarkdown} />
+          </>
+        )}
+      </article>
+    </>
+  );
+}
+
+function Picture({
+  src,
+  download,
+  file,
+  actions,
+  onLoad,
+  onError,
+}: {
+  file: FileSummary;
+  actions: ReactNode;
+  src?: string;
+  download: (file: FileSummary) => void;
+  onLoad: (size: ImageSize) => void;
+  onError: () => void;
+}) {
+  const t = useTranslations('chat.files.tab');
+  const [enlarged, setEnlarged] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const enlarge = (event: MouseEvent<HTMLElement>): void => {
+    opener.current = event.currentTarget;
+    setEnlarged(true);
+  };
+  return (
+    <>
+      <div className="flex items-center gap-1 py-2">
+        <Button variant="ghost" size="sm" onClick={enlarge}>
+          <Maximize2 aria-hidden className="size-3.5" />
+          {t('enlarge')}
+        </Button>
+        {actions}
+      </div>
+      {/* A press on the picture enlarges it, as «Enlarge» does. */}
+      <button
+        type="button"
+        aria-label={t('enlargeLabel', { name: file.name })}
+        onClick={enlarge}
+        className="focus-visible:ring-ring max-w-full cursor-zoom-in self-start rounded-md outline-none focus-visible:ring-2"
+      >
+        <img
+          src={src}
+          alt={file.name}
+          onLoad={({ currentTarget }) =>
+            onLoad({
+              width: currentTarget.naturalWidth,
+              height: currentTarget.naturalHeight,
+            })
+          }
+          onError={onError}
+          className="block h-auto max-w-full rounded-md border"
+        />
+      </button>
+      {src && (
+        <EnlargedImage
+          open={enlarged}
+          onOpenChange={setEnlarged}
+          name={file.name}
+          src={src}
+          opener={() => opener.current}
+          onDownload={() => download(file)}
+        />
+      )}
+    </>
+  );
+}
+
+function FileText({
+  file,
+  text,
+  renderMarkdown,
+}: {
+  file: FileSummary;
+  text: string;
+  renderMarkdown: (text: string) => ReactNode;
+}) {
+  const t = useTranslations('chat.files.tab');
+  const tFormats = useTranslations('formats');
+  const note =
+    file.size > TEXT_PREVIEW_BYTES ? (
+      <p className="text-muted-foreground flex items-start gap-1 text-caption">
+        <InfoIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+        {t('truncated', { size: formatFileSize(tFormats, file.size) })}
+      </p>
+    ) : null;
+  return (
+    <div className="flex flex-col gap-3">
+      {note}
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label={t('text', { name: file.name })}
+        className="focus-visible:ring-ring rounded-md outline-none focus-visible:ring-2"
+      >
+        {/\.md$/i.test(file.name) ? (
+          renderMarkdown(text)
+        ) : (
+          // One text node: React escapes it whole, so HTML and SVG show as their source.
+          <pre className="text-foreground font-mono text-code break-words whitespace-pre-wrap">
+            {text}
+          </pre>
+        )}
+      </div>
+      {note}
+    </div>
+  );
+}

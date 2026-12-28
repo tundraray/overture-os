@@ -1,33 +1,25 @@
 'use client';
 
 import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  AgentHeader,
+  AgentControlButton,
+  restartRefusalKey,
+  agentControlOf,
+  STOP,
+  RESTART,
   agentDescription,
 } from '@overture-os/ui';
-import { useId, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import {
   ThreadsErrorCodeSchema,
   type AgentPageView,
-  type AgentStatus as AgentStatusValue,
-  type ConversationTraining,
   type RecordSummary,
   type RunOrigin,
 } from '@overture-os/contracts';
-import {
-  CircleStopIcon,
-  MoreHorizontalIcon,
-  RotateCcwIcon,
-  type LucideIcon,
-} from 'lucide-react';
 import { toast } from 'sonner';
-import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import { runRecord } from '@/features/chat/cards/launch-context';
 import { useLiveRecord } from '@/features/library/record-label';
 import { useLeaveThenGo } from '@/features/library/use-in-chat';
@@ -40,42 +32,6 @@ import { describeLibraryError } from '@/features/library/library-errors';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { recordPath } from '@/lib/shell-route';
 import type { AgentsTranslator } from '@/i18n/catalog';
-
-/**
- * MC-11 and KD-6: the one control of the header, by status (UXRD Screen 3, control by status); its
- * label is `agents.header.{name}` and its failure `agents.header.{name}Failed`.
- */
-type Control = {
-  name: 'stop' | 'restart';
-  Icon: LucideIcon;
-};
-
-const STOP: Control = { name: 'stop', Icon: CircleStopIcon };
-
-const RESTART: Control = { name: 'restart', Icon: RotateCcwIcon };
-
-const CONTROL_BY_STATUS: Record<AgentStatusValue, Control> = {
-  working: STOP,
-  awaiting_confirmation: STOP,
-  interrupted: STOP,
-  completed: RESTART,
-  failed: RESTART,
-  stopped: RESTART,
-};
-
-/**
- * The control an agent's chat offers. Of a training tree only the trainer of a test run has one, and only "Stop": the
- * run is stopped whole, and the server refuses a restart inside a training.
- */
-function controlOf(
-  status: AgentStatusValue,
-  training: ConversationTraining,
-): Control | null {
-  const control = CONTROL_BY_STATUS[status];
-  if (training === null) return control;
-  const runsTest = training.testRun && training.isRoot;
-  return runsTest && control === STOP ? STOP : null;
-}
 
 /**
  * Runs the header's command: success needs nothing more (the store re-reads); a failure — 409
@@ -146,7 +102,7 @@ function AgentControl({
   // One command at a time: a second press while the first is in flight does nothing.
   const busy = useRef(false);
 
-  const control = controlOf(agent.status, training);
+  const control = agentControlOf(agent.status, training);
   const hadControl = useRef(false);
   useLayoutEffect(() => {
     const had = hadControl.current;
@@ -158,7 +114,6 @@ function AgentControl({
   const record = runRecord(agent);
   const live = useLiveRecord(record?.recordId ?? null);
   const hint = control === RESTART ? restartHint(tAgents, record, live) : null;
-  const hintId = useId();
   const leaveThenGo = useLeaveThenGo();
 
   /** KD-6 toast; a refused start (409 `START_REFUSED`) says why by MC-16 and offers the record when it is the model. */
@@ -184,6 +139,14 @@ function AgentControl({
       );
       return;
     }
+    const refusal =
+      control === RESTART && isApiRequestError(error)
+        ? restartRefusalKey(error.code)
+        : null;
+    if (refusal) {
+      toast.error(tAgents(refusal));
+      return;
+    }
     if (control !== null) toast.error(tAgents(`header.${control.name}Failed`));
   };
 
@@ -201,59 +164,8 @@ function AgentControl({
     });
   };
 
-  if (control === null) return null;
   return (
-    <>
-      {hint !== null && (
-        <span id={hintId} className="sr-only">
-          {hint.text}
-        </span>
-      )}
-      <Button
-        variant="outline"
-        size="sm"
-        className="ml-auto hidden @md:inline-flex"
-        onClick={onControl}
-        disabled={hint?.blocked === true}
-        title={hint?.text}
-        aria-describedby={hint === null ? undefined : hintId}
-      >
-        <control.Icon aria-hidden />
-        {tAgents(`header.${control.name}`)}
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto size-8 shrink-0 @md:hidden touch:size-11 [&_svg]:size-4.5"
-              aria-label={tAgents('header.menu')}
-              aria-haspopup="menu"
-            />
-          }
-        >
-          <MoreHorizontalIcon aria-hidden />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-45">
-          <DropdownMenuItem
-            onClick={onControl}
-            disabled={hint?.blocked === true}
-          >
-            <control.Icon aria-hidden />
-            <span className="flex min-w-0 flex-col">
-              {tAgents(`header.${control.name}`)}
-              {/* A touch screen has no tooltip: the menu shows the hint under the label. */}
-              {hint !== null && (
-                <span className="text-muted-foreground text-caption">
-                  {hint.text}
-                </span>
-              )}
-            </span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+    <AgentControlButton control={control} hint={hint} onControl={onControl} />
   );
 }
 
@@ -269,35 +181,20 @@ export function AgentTabHeader({ name }: { name: string }) {
   const title = agent === null ? name : agentDescription(agent, locale);
   const titleRef = useRef<HTMLHeadingElement>(null);
   return (
-    <div className="@container flex min-h-10 shrink-0 items-center gap-2 border-b">
-      <h2
-        ref={titleRef}
-        tabIndex={-1}
-        title={title}
-        className="text-foreground min-w-0 shrink truncate text-ui font-medium outline-none"
-      >
-        {title}
-      </h2>
-      {agent !== null && (
-        <>
-          <AgentStatus
-            variant="label"
-            status={agentStatusView(agent)}
-            className="shrink-0"
-          />
-          <AgentControl
-            agent={agent}
-            titleRef={titleRef}
-            onRestarted={(nextAgentId) =>
-              panel.open(threadId, {
-                kind: 'agent',
-                agentId: nextAgentId,
-                name: title,
-              })
-            }
-          />
-        </>
+    <AgentHeader title={title} titleRef={titleRef} agent={agent}>
+      {agent && (
+        <AgentControl
+          agent={agent}
+          titleRef={titleRef}
+          onRestarted={(nextAgentId) =>
+            panel.open(threadId, {
+              kind: 'agent',
+              agentId: nextAgentId,
+              name: title,
+            })
+          }
+        />
       )}
-    </div>
+    </AgentHeader>
   );
 }

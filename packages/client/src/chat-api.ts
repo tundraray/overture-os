@@ -1,3 +1,5 @@
+import { createAgentApi } from './agent-api';
+import { createDocumentApi } from './document-api';
 import type { ZodType } from 'zod';
 import {
   AgentNodeSchema,
@@ -6,6 +8,9 @@ import {
   ConversationViewSchema,
   DecisionResponseSchema,
   FileSummarySchema,
+  ThreadFilesResponseSchema,
+  type ToolPair,
+  type ThreadFilesResponse,
   InterruptResponseSchema,
   ModelChoiceSchema,
   MyModelsSchema,
@@ -68,7 +73,7 @@ export type ApiRequestInput<T> = {
 
 export type JsonRequest<T> = ApiRequestInput<T> & { schema: ZodType<T> };
 export type EmptyRequest = ApiRequestInput<never> & { schema?: undefined };
-type ChatRequest = {
+export type ChatRequest = {
   <T>(input: JsonRequest<T>): Promise<T>;
   (input: EmptyRequest): Promise<void>;
 };
@@ -535,7 +540,30 @@ export function createChatApi(apiRequest: ChatRequest) {
     return apiRequest({ path: '/api/access/models', schema: MyModelsSchema });
   }
 
+  /** The conversation's files, newest first (conversation-files KD-6): attachments and the files its agents saved. */
+  async function listThreadFiles(
+    threadId: string,
+  ): Promise<ThreadFilesResponse> {
+    return apiRequest({
+      path: `${threadRoute(threadId)}/files`,
+      schema: ThreadFilesResponseSchema,
+    });
+  }
+
+  /** 204: the pair is no longer allowed to the conversation, also when it was not. 404 `THREAD_NOT_FOUND`. */
+  async function revokeTool(threadId: string, pair: ToolPair): Promise<void> {
+    await apiRequest({
+      path: `${threadRoute(threadId)}/granted-tools/revoke`,
+      method: 'POST',
+      body: pair,
+    });
+  }
+
   return {
+    ...createAgentApi(apiRequest),
+    ...createDocumentApi(apiRequest),
+    listThreadFiles,
+    revokeTool,
     listThreads,
     mentionOptions,
     delayMessage,

@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
 import { backgroundScript, conversationView } from '@/test/fixtures';
 import { render, screen, waitFor } from '@/test/render';
+import { ShellServicesProvider } from '@/test/shell-services';
 import { ConversationAgents } from './conversation-agents';
 
 describe('ConversationAgents: "Stop" of a background script', () => {
@@ -47,13 +48,15 @@ describe('ConversationAgents: "Stop" of a background script', () => {
     await feed.load();
     const user = userEvent.setup();
     render(
-      <FeedProvider feed={feed}>
-        <ConversationAgents
-          agents={[]}
-          scripts={runningScripts(feed.getState().view)}
-        />
-        <Toaster />
-      </FeedProvider>,
+      <ShellServicesProvider>
+        <FeedProvider feed={feed}>
+          <ConversationAgents
+            agents={[]}
+            scripts={runningScripts(feed.getState().view)}
+          />
+          <Toaster />
+        </FeedProvider>
+      </ShellServicesProvider>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Scripts · 2' }));

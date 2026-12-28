@@ -436,6 +436,65 @@ const callDraft = (
   calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
 });
 
+it('replaces a live notepad card with its saved id and leaves agent feeds as tool calls', () => {
+  const draft = callDraft([
+    'new',
+    'notepad_create',
+    '{"title":"Plan","text":"First',
+  ]);
+  const view = conversationView({ entries: [task] });
+  expect(chatMessages(view, draft).at(-1)).toMatchObject({
+    role: 'document',
+    id: 'new',
+    document: { documentId: null, title: 'Plan', text: 'First' },
+  });
+  const entries = [
+    task,
+    answer(2, [['new', 'notepad_create']]),
+    historyEntry({
+      kind: 'tool_result',
+      seq: 3,
+      content: {
+        callId: 'new',
+        tool: 'notepad_create',
+        server: null,
+        outcome: 'success',
+        text: 'Document 12: Plan',
+      },
+    }),
+  ];
+  expect(
+    chatMessages(conversationView({ entries }), null).at(-1),
+  ).toMatchObject({
+    role: 'document',
+    id: 'new',
+    document: { documentId: 12, title: 'Plan', inherited: false },
+  });
+  expect(chatMessages(agentPageView({ entries }), null).at(-1)).toMatchObject({
+    role: 'tool',
+    id: 'new',
+  });
+});
+
+it('places a reported document with the launching answer or at the report outside the history window', () => {
+  const launches = answer(2, [['launch', 'launch_subagent', ['a1']]]);
+  const entries = [task, launches, turnAnswer(3), report(4, true)];
+  const rows = chatMessages(conversationView({ entries }), null);
+  expect(rows.map((row) => row.role)).toEqual([
+    'user',
+    'assistant',
+    'tool',
+    'document',
+    'assistant',
+  ]);
+  expect(
+    chatMessages(conversationView({ entries: entries.slice(2) }), null).at(-1),
+  ).toMatchObject({
+    role: 'document',
+    document: { documentId: 7, title: 'Findings' },
+  });
+});
+
 /** The chat of a conversation whose root works; `agent_limit` — it waits for a place. */
 const workingChat = (waitReason: 'agent_limit' | null = null) => ({
   status: 'working' as const,

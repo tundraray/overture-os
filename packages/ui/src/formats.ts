@@ -140,3 +140,13 @@ export function formatComingTime(
   if (sameDay(format, date, tomorrow)) return t('tomorrowAt', { time });
   return format.dateTime(date, 'dayTime');
 }
+
+export function formatRunMinutes(
+  t: ReturnType<typeof useTranslations<'formats'>>,
+  seconds: number,
+): string {
+  const minutes = Math.floor(seconds / 60);
+  return minutes === 0
+    ? t('duration.underMinute')
+    : formatDuration(t, minutes * 60_000);
+}

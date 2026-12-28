@@ -1,7 +1,8 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '@/test/msw-server';
-import { TEXT_PREVIEW_BYTES, threadsApiClient } from './threads-api-client';
+import { TEXT_PREVIEW_BYTES } from '@overture-os/client';
+import { threadsApiClient } from './threads-api-client';
 import { ApiRequestError } from '@/lib/api/api-request';
 
 const API = 'http://api.test';
@@ -93,5 +94,45 @@ describe('readThreadFileText: the first 200 KB of a file', () => {
 
     // Compared as a flag: a 200 KB diff would bury the report.
     expect(text === expected).toBe(true);
+  });
+});
+
+describe('conversation files and allowed tools', () => {
+  it('reads the file list for its conversation, including files an agent saved', async () => {
+    const file = {
+      id: '16daa429-1e07-4c0c-85d8-11c21fb945dc',
+      name: 'notes.txt',
+      mediaType: 'text/plain',
+      size: 6,
+      kind: 'text',
+      createdAt: '2026-03-01T10:00:00.000Z',
+      addedBy: { agentId: 'root', name: 'Chat', chat: true },
+    };
+    server.use(
+      http.get(`${API}/api/threads/t1/files`, () =>
+        HttpResponse.json({ files: [file] }),
+      ),
+    );
+    await expect(threadsApiClient.listThreadFiles('t1')).resolves.toEqual({
+      files: [file],
+    });
+  });
+
+  it('revokes exactly the named tool for the given conversation', async () => {
+    let posted: unknown;
+    server.use(
+      http.post(
+        `${API}/api/threads/t1/granted-tools/revoke`,
+        async ({ request }) => {
+          posted = await request.json();
+          return new HttpResponse(null, { status: 204 });
+        },
+      ),
+    );
+    const tool = { server: 'training', tool: 'save_note' };
+    await expect(
+      threadsApiClient.revokeTool('t1', tool),
+    ).resolves.toBeUndefined();
+    expect(posted).toEqual(tool);
   });
 });

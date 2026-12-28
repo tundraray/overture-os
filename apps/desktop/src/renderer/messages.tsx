@@ -1,3 +1,4 @@
+import { FeedDocument } from './conversation-documents';
 import {
   Fragment,
   useMemo,
@@ -11,6 +12,7 @@ import {
   chatMessages,
   threadPath,
   trackerTaskPath,
+  arrivingTextOf,
   documentPagePath,
   isActive,
   isComposerMessage,
@@ -52,13 +54,15 @@ import {
   UserText,
   actionVisibility,
   MarkdownAnswer,
+  LaunchBlock,
+  agentDescription,
+  useOpenTarget,
+  AgentStatus,
+  replyFailureText,
 } from '@overture-os/ui';
 
 import { AnswerAside, type AskAside } from './ask-aside';
-import {
-  desktopVisualizationLanguage,
-  type OpenVisualizationTab,
-} from './visualization';
+import { desktopVisualizationLanguage } from './visualization';
 import {
   groupTurns,
   isChainStep,
@@ -69,18 +73,25 @@ import {
 import { CopyText, CodeHeader } from './copy-text';
 import { MessageAttachments } from './attachments';
 import type { createConversation, Feed } from './conversation';
+import type { OpenPanelTab } from './conversation-files';
+import type { AgentPageView, ConversationMatch } from '@overture-os/contracts';
 import type { HistoryActions } from './history-actions';
 
-type MessagesProps = Pick<Feed, 'view' | 'draft' | 'reasoningTimes'> & {
+type ThreadActions = {
   askAside?: AskAside;
-  openVisualization: OpenVisualizationTab;
   quote: (text: string) => void;
   fork: HistoryActions['fork'];
   retry: (id: string) => Promise<void>;
-  openThread: (id: string, target?: { seq: number }) => Promise<void>;
+
   setStar: ReturnType<typeof createConversation>['setStar'];
 };
 
+type MessagesProps = Pick<Feed, 'view' | 'draft' | 'reasoningTimes'> & {
+  agentView?: AgentPageView;
+  searchMatch?: ConversationMatch | null;
+  openPanelTab: OpenPanelTab;
+  openThread: (id: string, target?: { seq: number }) => Promise<void>;
+} & (ThreadActions | { agentView: AgentPageView });
 function Actions({
   view,
   forkable,
@@ -92,7 +103,7 @@ function Actions({
   last,
   editableSeq,
   own,
-}: Pick<MessagesProps, 'fork' | 'setStar' | 'quote' | 'askAside'> & {
+}: Pick<ThreadActions, 'fork' | 'setStar' | 'quote' | 'askAside'> & {
   view: NonNullable<Feed['view']>;
   forkable: boolean;
   message: ReturnType<typeof chatMessages>[number];
@@ -195,28 +206,78 @@ export function UserMessage({
   );
 }
 
+function SearchableToolRow({
+  mark,
+  ...props
+}: ComponentProps<typeof ToolProgressRow> & {
+  mark: ConversationMatch | null;
+}) {
+  const [open, onOpenChange] = useOpenTarget(
+    mark,
+    (target) => target.callId === props.callId,
+  );
+  return <ToolProgressRow {...props} root={{ open, onOpenChange }} />;
+}
+
 export function Messages({
   view,
   draft,
   reasoningTimes,
+  agentView,
+  searchMatch,
   ...props
 }: MessagesProps) {
   const t = useTranslations('chat');
+  const tAgents = useTranslations('agents');
+  const tErrors = useTranslations('errors');
   const locale = LanguageSchema.parse(useLocale());
-  const entries = view?.entries;
+  const actionsProps = 'fork' in props ? props : null;
+  const page = view ?? agentView ?? null;
+  const status = view?.chat.status ?? agentView?.agent.status;
+  const entries = page?.entries;
   const times = useMemo(() => turnTimes(entries ?? []), [entries]);
-  const messages = chatMessages(view, draft, reasoningTimes);
+  const messages = chatMessages(page, draft, reasoningTimes);
   const lastMessage = messages.at(-1);
+  const tree = view?.agents ?? agentView?.children ?? [];
+  const renderMarkdown = (text: string) => (
+    <MarkdownAnswer text={text} running={false} CodeHeader={CodeHeader} />
+  );
+
   const forkable = view !== null && canForkThread(view, view.agents);
   function renderMessage(message: ChatRow) {
     const { id, entry, text, role, files } = message;
     const last = message === lastMessage;
+    if (role === 'document') {
+      if (!view) return null;
+      const threadId = view.thread.id;
+      const data = message.document;
+      return (
+        <AnswerRoot key={id} data-message-id={id}>
+          <FeedDocument
+            threadId={threadId}
+            data={data}
+            added={
+              data.documentId === null
+                ? null
+                : arrivingTextOf(draft, data.documentId)
+            }
+            onOpen={(documentId, name, opener) =>
+              props.openPanelTab(
+                { kind: 'document', threadId, documentId, name },
+                opener,
+              )
+            }
+          />
+        </AnswerRoot>
+      );
+    }
     if (role === 'reasoning') return <ReasoningStep key={id} row={message} />;
     if (role === 'tool') {
       return (
-        <AnswerRoot key={id} data-call-id={id}>
-          <ToolProgressRow
+        <AnswerRoot key={id} data-call-id={id} className={SEARCH_MARK_CLASS}>
+          <SearchableToolRow
             {...message.progress}
+            mark={searchMatch ?? null}
             createdAt={message.createdAt}
             sources={message.sources}
             renderFile={(file) => (
@@ -224,6 +285,27 @@ export function Messages({
             )}
           />
         </AnswerRoot>
+      );
+    }
+    if (role === 'agent-event') {
+      const { event } = message;
+      return (
+        <div key={id} data-message-id={id}>
+          <AgentStatus
+            variant="event"
+            at={entry.createdAt}
+            status={event === 'stopped_with_parent' ? 'stopped' : event}
+            text={
+              event === 'failed'
+                ? replyFailureText(
+                    tErrors,
+                    entry.content.reason,
+                    entry.content.model,
+                  )
+                : tAgents(`event.${event}`)
+            }
+          />
+        </div>
       );
     }
     if (role === 'compaction')
@@ -234,7 +316,8 @@ export function Messages({
       );
     if (role === 'failure') {
       return (
-        view && (
+        view &&
+        actionsProps && (
           <AnswerRoot key={id} data-message-id={id}>
             <ReplyError
               reason={entry.content.reason}
@@ -242,7 +325,7 @@ export function Messages({
               isLast={last && !view.pending.length}
               retryable={view.chat.retryable}
               agentName={view.training?.agentName ?? null}
-              onRetry={() => props.retry(view.thread.id)}
+              onRetry={() => actionsProps.retry(view.thread.id)}
               runningLink={(id, children) => (
                 <button
                   type="button"
@@ -266,9 +349,9 @@ export function Messages({
         }
       : undefined;
     const editable = isComposerMessage(custom) ? user : null;
-    const actions = view && (
+    const actions = view && actionsProps && (
       <Actions
-        {...props}
+        {...actionsProps}
         view={view}
         forkable={forkable}
         message={message}
@@ -285,12 +368,19 @@ export function Messages({
               locale,
               {
                 kind: 'parent',
+                senderDescription:
+                  entry.content.agentId === agentView?.agent.parentId
+                    ? agentView?.agent.parentDescription
+                    : undefined,
                 fromConversation:
-                  entry.content.agentId === view?.chat.rootAgentId,
+                  entry.content.agentId ===
+                  (view?.chat.rootAgentId ?? agentView?.agent.rootId),
               },
               false,
             )
-          : null;
+          : agentView && entry?.kind === 'task'
+            ? t('caption.assignment')
+            : null;
       return (
         <UserMessage
           key={id}
@@ -320,7 +410,28 @@ export function Messages({
               )}
               <MessagePillsView
                 mentions={message.mentions}
-                link={(ref, _name, link) => {
+                link={(ref, name, link) => {
+                  if (ref.kind === 'document' && view) {
+                    return (
+                      <button
+                        type="button"
+                        {...link}
+                        onClick={(event) =>
+                          props.openPanelTab(
+                            {
+                              kind: 'document',
+                              threadId: view.thread.id,
+                              documentId: Number(ref.id),
+                              name,
+                            },
+                            event.currentTarget,
+                          )
+                        }
+                      >
+                        {link.children}
+                      </button>
+                    );
+                  }
                   const href =
                     ref.kind === 'conversation'
                       ? threadPath(ref.id)
@@ -348,7 +459,7 @@ export function Messages({
             )
           }
           edit={
-            editable && view
+            editable && view && actionsProps
               ? {
                   seq: editable.seq,
                   field: (seq) => (
@@ -358,7 +469,9 @@ export function Messages({
                       hasFiles={files.length > 0}
                       tools={editable.content.tools}
                       mentions={message.mentions}
-                      onSubmit={(body) => props.fork(view.thread.id, body)}
+                      onSubmit={(body) =>
+                        actionsProps.fork(view.thread.id, body)
+                      }
                     />
                   ),
                 }
@@ -373,7 +486,7 @@ export function Messages({
         data-message-id={id}
         className={SEARCH_MARK_CLASS}
         data-answer-seq={
-          props.askAside &&
+          actionsProps?.askAside &&
           forkable &&
           view &&
           !isActive(view.chat.status) &&
@@ -383,6 +496,11 @@ export function Messages({
             : undefined
         }
       >
+        {agentView &&
+          entry?.kind === 'model_answer' &&
+          !entry.content.toolCalls.length && (
+            <SourceCaption text={t('caption.report')} />
+          )}
         <ChatMessageRow role={role}>
           {text && (
             <AnswerSourcesContext value={message.sources}>
@@ -390,15 +508,17 @@ export function Messages({
                 value={{
                   kind: 'answer',
                   open:
-                    entry && view
+                    entry && (view || agentView)
                       ? (block, opener) =>
-                          props.openVisualization(
+                          props.openPanelTab(
                             {
                               kind: 'visualization',
-                              source: {
-                                kind: 'thread',
-                                threadId: view.thread.id,
-                              },
+                              source: view
+                                ? { kind: 'thread', threadId: view.thread.id }
+                                : {
+                                    kind: 'agent',
+                                    agentId: agentView!.agent.agentId,
+                                  },
                               seq: entry.seq,
                               ...block,
                             },
@@ -443,19 +563,37 @@ export function Messages({
     const end =
       last?.role === 'failure'
         ? 'failed'
-        : last === lastMessage && view?.chat.status === 'awaiting_confirmation'
+        : last === lastMessage && status === 'awaiting_confirmation'
           ? 'waiting'
-          : last === lastMessage && (draft || view?.chat.status === 'working')
+          : last === lastMessage && (draft || status === 'working')
             ? 'running'
             : 'done';
     return (
       <Fragment key={key}>
-        <TurnActivity steps={steps} end={end} timing={timing}>
+        <TurnActivity
+          steps={steps}
+          end={end}
+          timing={timing}
+          searchMatch={searchMatch ?? null}
+        >
           {steps.map(renderMessage)}
         </TurnActivity>
         {rows.map((row) => (
           <Fragment key={row.id}>
             {!isChainStep(row) && renderMessage(row)}
+            {row.role === 'tool' && row.launch && (
+              <LaunchBlock
+                calls={[row.launch]}
+                tree={tree}
+                feedAgent={
+                  agentView ? agentDescription(agentView.agent, locale) : null
+                }
+                openAgent={(agent, opener) =>
+                  props.openPanelTab({ kind: 'agent', ...agent }, opener)
+                }
+                renderMarkdown={renderMarkdown}
+              />
+            )}
             {row.role === 'tool' && row.files.length > 0 && (
               <MessageAttachments files={row.files} size="large" />
             )}

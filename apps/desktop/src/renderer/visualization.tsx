@@ -14,10 +14,6 @@ import {
 import { CodeHeader } from './copy-text';
 
 export type VisualizationTab = Extract<PanelTab, { kind: 'visualization' }>;
-export type OpenVisualizationTab = (
-  tab: VisualizationTab,
-  opener: HTMLElement,
-) => void;
 export type OpenThreadById = (
   id: string,
   target?: { seq: number },
@@ -63,16 +59,22 @@ export function PanelVisualization({
   const source = tab.source;
   const block = useResource(
     async () => {
-      if (source.kind !== 'thread') return null;
-      const { entries } = await window.desktop.getConversation(
-        source.threadId,
-        { afterSeq: tab.seq - 1 },
-      );
-      return visualizationText(
-        entries.find((row) => row.seq === tab.seq),
+      const query = { afterSeq: tab.seq - 1 };
+      const page =
+        source.kind === 'agent'
+          ? await window.desktop.getAgentPage(source.agentId, query)
+          : await window.desktop.getConversation(source.threadId, query);
+      const text = visualizationText(
+        page.entries.find((row) => row.seq === tab.seq),
         tab.start,
         tab.end,
       );
+      return text === null
+        ? null
+        : {
+            text,
+            threadId: 'agent' in page ? page.agent.threadId : page.thread.id,
+          };
     },
     tabKey(tab),
     'visualization',
@@ -84,12 +86,9 @@ export function PanelVisualization({
       isNotFound={(error) => threadRefusal(error)?.code === 'THREAD_NOT_FOUND'}
       onClose={onClose}
     >
-      {(text) => (
+      {({ text, threadId }) => (
         <AnswerLinkContext
-          value={(href) => {
-            if (source.kind === 'thread')
-              return followAnswerLink(href, source.threadId, openThread);
-          }}
+          value={(href) => followAnswerLink(href, threadId, openThread)}
         >
           <VisualizationTabBody>
             <MarkdownAnswer

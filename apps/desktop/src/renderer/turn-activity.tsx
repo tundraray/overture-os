@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
+import type { ConversationMatch } from '@overture-os/contracts';
 import { type chatMessages, type TurnTime } from '@overture-os/client';
 import {
   ActivitySummary,
+  useOpenTarget,
   MarkdownAnswer,
   ReasoningRoot,
   ReasoningBody,
@@ -56,14 +58,18 @@ export function TurnActivity({
   steps,
   end,
   timing,
+  searchMatch,
   children,
 }: {
   steps: readonly Step[];
   end: TurnEnd;
   timing: TurnTime | undefined;
+  searchMatch: ConversationMatch | null;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpenTarget(searchMatch, (target) =>
+    steps.some((row) => row.id === target.callId),
+  );
   const parts = steps.map((row) => {
     if (row.role === 'reasoning') return { type: 'reasoning' };
     const artifact = row.progress.artifact;

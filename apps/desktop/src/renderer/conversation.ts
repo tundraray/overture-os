@@ -280,6 +280,12 @@ export function createConversation(
   }
 
   return {
+    isGranted: ({ server, tool }: Parameters<typeof api.revokeTool>[1]) =>
+      feed.view?.grantedTools.some(
+        (row) => row.server === server && row.tool === tool,
+      ) ?? false,
+    revokeTool: (...args: Parameters<typeof api.revokeTool>) =>
+      reread(() => api.revokeTool(...args)),
     delay: (...args: Parameters<typeof api.delayMessage>) =>
       reread(() => api.delayMessage(...args)),
     sendDelayed: (id: string, row: string) =>

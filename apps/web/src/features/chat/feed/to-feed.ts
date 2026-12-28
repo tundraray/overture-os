@@ -1,4 +1,7 @@
+export { arrivingTextOf } from '@overture-os/client';
 import {
+  createdDocumentCard,
+  reportDocumentOf,
   FEED_PART,
   windowMarks,
   fileNamesOf,
@@ -24,13 +27,7 @@ import {
   type MessageMention,
   type ReasoningTime,
 } from '@overture-os/client';
-import {
-  openDecisions,
-  waitingSource,
-  askedByChat,
-  recordCardOf,
-  agentDescription,
-} from '@overture-os/ui';
+import { openDecisions, recordCardOf } from '@overture-os/ui';
 import {
   ASK_USER_TOOL,
   ChatRecordToolSchema,
@@ -38,7 +35,6 @@ import {
   EDIT_APP_TOOL,
   MANAGE_SCHEDULE_TOOL,
   MANAGE_TASK_TOOL,
-  NOTEPAD_APPEND_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
   ProcedureCallViewSchema,
@@ -80,7 +76,6 @@ import {
   type MessageTool,
   type ToolOutcome,
   type ToolRefusalReason,
-  parseDocumentLine,
   parseTaskDoneLine,
   parseTaskLine,
 } from '@overture-os/contracts';
@@ -90,7 +85,6 @@ import type {
   ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { parsePartialJsonObject } from 'assistant-stream/utils';
-import type { Locale } from '@/i18n/pick-locale';
 import type { Pill } from '@/lib/shell/composer-seed';
 
 /**
@@ -422,20 +416,12 @@ export type FeedToolData = {
 };
 
 /** A subagent's last report as its launch call carries it (KD-5): what the report handoff shows (KD-9). */
-export type LaunchReport = Pick<
-  Extract<HistoryEntry, { kind: 'child_report' }>['content'],
-  'agentId' | 'text' | 'toolCalls' | 'durationMs'
-> & { createdAt: string };
-
-/**
- * What the subagent block reads from a launch call: the agents it started, in launch order (KD-4), and the last
- * reports of those of them whose report the feed holds (KD-5).
- */
-export type LaunchData = {
-  agentIds: readonly string[];
-  reports: readonly LaunchReport[];
-};
-
+export {
+  launchNodesOf,
+  type LaunchReport,
+  type LaunchData,
+} from '@overture-os/client';
+import type { LaunchReport, LaunchData } from '@overture-os/client';
 const isLaunchReport = (value: unknown): value is LaunchReport =>
   isJsonObject(value) &&
   typeof value['agentId'] === 'string' &&
@@ -468,20 +454,6 @@ export function launchOf({
  * The nodes of a launch call's agents in the tree of its feed (KD-3, DC-3): each id in `agentIds` order, found at any
  * depth; null for an agent the tree does not hold yet.
  */
-export function launchNodesOf(
-  children: readonly AgentNode[],
-  agentIds: readonly string[],
-): (AgentNode | null)[] {
-  const byId = new Map<string, AgentNode>();
-  const walk = (nodes: readonly AgentNode[]): void => {
-    for (const node of nodes) {
-      byId.set(node.agentId, node);
-      walk(node.children);
-    }
-  };
-  walk(children);
-  return agentIds.map((id) => byId.get(id) ?? null);
-}
 
 /**
  * `error` of the reply error block TH-08: the root's failure reason (MC-11) and the model of the failed call from
@@ -906,39 +878,12 @@ export function documentCardOf(
   feedKind: FeedView['kind'] | null,
 ): DocumentPartData | NewDocumentData | null {
   if (feedKind !== 'thread') return null;
-  if (isJsonObject(call.artifact) && call.artifact['outcome'] === null) {
-    const title = stringField(call.args, 'title');
-    const written = stringField(call.args, 'text');
-    return title && written ? { documentId: null, title, text: written } : null;
-  }
-  const text = successText(call);
-  const named = text === null ? null : parseDocumentLine(text);
-  return named === null
-    ? null
-    : {
-        documentId: named.id,
-        title: named.title,
-        inherited:
-          isJsonObject(call.artifact) && call.artifact['inherited'] === true,
-      };
-}
-
-/**
- * The text the model is adding to the document right now; null when it writes none. The number counts only once the text
- * after it has begun: until then `1` may be the start of `12`.
- */
-export function arrivingTextOf(
-  draft: Draft | null,
-  documentId: number,
-): string | null {
-  for (const { tool, args } of draft?.calls ?? []) {
-    if (tool !== NOTEPAD_APPEND_TOOL) continue;
-    const written = parsePartialJsonObject(args);
-    if (written === undefined) continue;
-    const text = stringField(written, 'text');
-    if (text && written['document'] === documentId) return text;
-  }
-  return null;
+  return createdDocumentCard(
+    call.args,
+    call.artifact,
+    call.result,
+    isJsonObject(call.artifact) && call.artifact['inherited'] === true,
+  );
 }
 
 /**
@@ -1179,14 +1124,10 @@ function agentReportsOf(
   const reports = new Map<string, AgentReports>();
   for (const entry of entries) {
     if (entry.kind !== 'child_report') continue;
-    const { agentId, text, toolCalls, durationMs, document } = entry.content;
+    const { agentId, text, toolCalls, durationMs } = entry.content;
     const documents = reports.get(agentId)?.documents ?? [];
-    if (document !== null)
-      documents.push({
-        documentId: document.id,
-        title: document.title,
-        inherited: entry.seq <= inheritedThrough,
-      });
+    const document = reportDocumentOf(entry, inheritedThrough);
+    if (document !== null) documents.push(document);
     reports.set(agentId, {
       documents,
       last: {
@@ -2183,26 +2124,11 @@ export function newDividerSeq(
 }
 
 /** The agent or an agent under it waits for the user. */
-export const subtreeWaits = (node: AgentNode): boolean =>
-  node.status === 'awaiting_confirmation' || node.children.some(subtreeWaits);
 
-/**
- * The agents of one level with their own children ordered the same way: the waiting first, then the working and
- * queued, then the rest; the newest first in each group.
- */
-export function orderAgents(nodes: readonly AgentNode[]): AgentNode[] {
-  const group = (node: AgentNode): number =>
-    subtreeWaits(node) ? 0 : isActive(node.status) ? 1 : 2;
-  return nodes
-    .map((node) => ({ ...node, children: orderAgents(node.children) }))
-    .sort(
-      (a, b) => group(a) - group(b) || time(b.createdAt) - time(a.createdAt),
-    );
-}
+export { orderAgents } from '@overture-os/ui';
 
 /** Every agent of the tree in one list, the nested right after their parent. */
-export const withNested = (nodes: readonly AgentNode[]): AgentNode[] =>
-  nodes.flatMap((node) => [node, ...withNested(node.children)]);
+export { withNested } from '@overture-os/ui';
 
 /** A background script that still runs. */
 export type RunningScript = Extract<BackgroundScript, { state: 'running' }>;
@@ -2213,27 +2139,8 @@ export const runningScripts = (view: FeedView | null): RunningScript[] =>
     ? []
     : view.scripts.filter((script) => script.state === 'running');
 
-/**
- * The waiting stack (feed-widgets KD-5, AC-05.2, AC-05.5): the open decisions of the whole run tree, which the read
- * view already holds, in the order they were made; equal times keep the API's list order. Empty before the first read.
- */
 export function waitingDecisions(view: FeedView | null) {
   return view === null ? [] : openDecisions(view.decisions);
-}
-
-export function waitingSourceOf(
-  view: FeedView,
-  decision: Confirmation,
-  locale: Locale,
-) {
-  return waitingSource(
-    askedByChat(
-      decision,
-      view.kind === 'thread' ? view.chat.rootAgentId : null,
-    ),
-    decision,
-    agentDescription(decision, locale),
-  );
 }
 
 export type TrayEntry = {

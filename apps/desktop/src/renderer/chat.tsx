@@ -61,13 +61,13 @@ import {
   builtinName,
 } from '@overture-os/ui';
 import { createConversation, emptyFeed } from './conversation';
+import { AgentTreeSection, orderAgents } from '@overture-os/ui';
+import { useToastScope } from './toast-scope';
+import { FilePanelContext, type OpenPanelTab } from './conversation-files';
+import type { OverviewRead } from './conversation-overview';
 import { SelectionAside, type AskAside } from './ask-aside';
 import { Messages, UserMessage } from './messages';
-import {
-  followAnswerLink,
-  type OpenVisualizationTab,
-  type OpenThreadById,
-} from './visualization';
+import { followAnswerLink, type OpenThreadById } from './visualization';
 import { useSearchTarget, type FeedTarget } from './search';
 import { useRestoreThread } from './archive';
 import type { HistoryActions } from './history-actions';
@@ -91,7 +91,8 @@ type ChatProps = {
   active: boolean;
   fork: HistoryActions['fork'];
   openThread: OpenThreadById;
-  openVisualization: OpenVisualizationTab;
+  openPanelTab: OpenPanelTab;
+  onOverview?: (value: OverviewRead) => void;
   deleted: (id: string) => void;
   target: FeedTarget;
   update: (thread: ThreadSummary) => void;
@@ -110,7 +111,8 @@ export function Chat({
   active,
   fork,
   openThread,
-  openVisualization,
+  openPanelTab,
+  onOverview,
   deleted,
   target,
   update,
@@ -118,6 +120,7 @@ export function Chat({
   setArchived,
 }: ChatProps) {
   const t = useTranslations();
+  const toasterId = useToastScope();
   const readRecordNames = useCallback(async () => {
     const list = records.data ?? (await window.desktop.listRecords());
     return Object.fromEntries(
@@ -158,6 +161,18 @@ export function Chat({
   const dock = useRef<HTMLDivElement>(null);
   const attachments = useAttachments(user.maxFileMb, field, sending);
   const { view, draft, error } = feed;
+  const waitingStack = useRef<{ reveal: (id: string) => void } | null>(null);
+  const threadId = thread?.id;
+  useEffect(() => {
+    if (active && threadId && onOverview)
+      onOverview({
+        threadId,
+        view,
+        error,
+        conversation,
+        reveal: (id) => waitingStack.current?.reveal(id),
+      });
+  }, [active, threadId, view, error, conversation, onOverview]);
   const choices = useDesktopChoices({
     records: records.data ?? [],
     user,
@@ -226,7 +241,7 @@ export function Chat({
     try {
       await followAnswerLink(href, threadId, openThread);
     } catch {
-      toast.error(t('chat.linkOpenFailed'));
+      toast.error(t('chat.linkOpenFailed'), { toasterId });
     }
   }
   const later = !view?.entries.length
@@ -302,364 +317,390 @@ export function Chat({
   }
 
   return (
-    <ChatFrame
-      overlay={
-        active && askAside && <SelectionAside feed={scroller} ask={askAside} />
-      }
-      viewport={
-        <div
-          ref={scroller}
-          className="overflow-y-auto"
-          onScroll={(event) => {
-            const el = event.currentTarget;
-            follow.current =
-              el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-          }}
-        />
-      }
-      welcome={
-        welcome && (
-          <ChatWelcome
-            as="h1"
-            title={t('shell.welcome.title')}
-            hint={t('shell.welcome.hint')}
-          />
-        )
-      }
-      footer={
-        <div ref={dock}>
-          {view && (
-            <Activity mode={active ? 'visible' : 'hidden'}>
-              <ConversationWaitingStack
-                area={dock}
-                readBriefLearning={window.desktop.readBriefLearning}
-                readRecordNames={readRecordNames}
-                decisions={view.decisions}
-                rootAgentId={view.chat.rootAgentId}
-                onDecide={conversation.decide}
-              />
-            </Activity>
-          )}
-          {view && (
-            <DelayedTray
-              delayed={view.delayed}
-              folded={narrow && view.decisions.length > 0}
-              sendNow={(id) => conversation.sendDelayed(view.thread.id, id)}
-              remove={(id) => conversation.deleteDelayed(view.thread.id, id)}
-              onDeleted={() => setAnnouncement(t('announce.delayedDeleted'))}
-              focusField={() => field.current?.focus()}
-            />
-          )}
-          <form
-            className="relative flex flex-col gap-2"
-            onDragOver={(event) => {
-              if (event.dataTransfer.types.includes('Files'))
-                event.preventDefault();
-            }}
-            onDrop={(event) => {
-              if (!event.dataTransfer.files.length) return;
-              event.preventDefault();
-              attachments.attach([...event.dataTransfer.files]);
-            }}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void send();
-            }}
-          >
-            {thread?.archivedAt && (
-              <>
-                <ArchivedStrip
-                  threadId={thread.id}
-                  restore={restore}
-                  focusComposer={() => field.current?.focus()}
-                />
-                {restoreError}
-              </>
-            )}
-            {choices.list}
-            <ChatComposer
-              toolbar={
-                <ComposerToolbar
-                  actions={
-                    <>
-                      <ComposerAddMenu
-                        onOpen={records.reload}
-                        maxFileMb={user.maxFileMb}
-                        attach={attachments.attach}
-                        field={
-                          promptsOpen || laterOpen ? false : () => field.current
-                        }
-                        disabled={sending}
-                      >
-                        {!trainer && (
-                          <MyPromptsAction
-                            onClick={() => setPromptsOpen(true)}
-                          />
-                        )}
-                        {!trainer && (
-                          <>
-                            <ComposerActionRow
-                              icon={ClockIcon}
-                              name={t('chat.composer.later.name')}
-                              hint={t(`chat.composer.later.${later}`)}
-                              disabled={later !== 'hint'}
-                              onClick={() => setLaterOpen(true)}
-                            />
-                            {choices.menu}
-                          </>
-                        )}
-                        {view?.chat.compactable && (
-                          <ComposerActionRow
-                            icon={compactCommand.icon}
-                            name={compactCommand.name}
-                            hint={compactCommand.hint}
-                            disabled={compacting}
-                            onClick={() => void compact()}
-                          />
-                        )}
-                      </ComposerAddMenu>
-                      {!trainer && !choices.testRun && (
-                        <PlanToggle
-                          on={plan}
-                          onChange={setPlan}
-                          disabled={sending}
-                        />
-                      )}
-                    </>
-                  }
-                  picker={
-                    <>
-                      {view && <ChatMeter chat={view.chat} />}
-                      {sending && !thread ? (
-                        MODEL_PICKER_SKELETON
-                      ) : (
-                        <ChatModelMenu
-                          list={models}
-                          fresh={!thread}
-                          value={thread ? (view?.chat ?? null) : choice}
-                          running={busy}
-                          trainer={view?.training?.isRoot === true}
-                          onChoose={choose}
-                          failureText={() => t('errors.modelChoice.failed')}
-                        />
-                      )}
-                    </>
-                  }
-                  interrupt={
-                    busy && (
-                      <ComposerInterruptButton
-                        type="button"
-                        label={t('agents.interrupt')}
-                        onClick={() => void interrupt()}
-                      />
-                    )
-                  }
-                  sendDisabled={disabled}
-                  sendHint={t(
-                    attachments.uploadFailed
-                      ? 'chat.composer.files.sendBlocked'
-                      : 'chat.composer.send',
-                  )}
-                  sendBlockedHint={attachments.uploadFailed}
-                />
-              }
-            >
-              <textarea
-                {...choices.fieldProps}
-                ref={field}
-                data-shell-focus={besideDraft ? 'beside-composer' : 'composer'}
-                autoFocus={target === 'composer'}
-                rows={1}
-                value={input}
-                readOnly={sending}
-                className={COMPOSER_INPUT}
-                maxLength={Math.max(
-                  0,
-                  CHAT_MESSAGE_MAX_LENGTH - (text.length - input.trim().length),
-                )}
-                placeholder={
-                  trainer ? t('chat.placeholder') : choices.placeholder
-                }
-                aria-label={t('chat.composer.message')}
-                enterKeyHint="send"
-                name="message"
-                onPaste={(event) => {
-                  const data = event.clipboardData;
-                  if (!data.files.length || data.getData('text/plain')) return;
-                  event.preventDefault();
-                  attachments.attach([...data.files]);
-                }}
-                onChange={(event) => {
-                  choices.fieldProps.onChange(event);
-                  setInput(event.target.value);
-                }}
-                onKeyDown={(event) => {
-                  choices.onKeyDown(event);
-                  if (
-                    !event.defaultPrevented &&
-                    event.key === 'Enter' &&
-                    !event.shiftKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-              {quote && (
-                <ComposerQuote text={quote} dismiss={() => placeQuote()} />
-              )}
-              {choices.labels}
-              {attachments.row}
-            </ChatComposer>
-            <SendLaterDialog
-              open={laterOpen}
-              onOpenChange={setLaterOpen}
-              tools={choices.tools}
-              schedule={async (sendAt) => {
-                if (!view) return;
-                await conversation.delay(view.thread.id, {
-                  text: message.text,
-                  sendAt,
-                  tools: message.tools ?? [],
-                  mentions: message.mentions ?? [],
-                  files: attachments.fileIds,
-                });
-                clearSentMessage();
-              }}
-              onScheduled={(when) =>
-                setAnnouncement(t('announce.delayedScheduled', { when }))
-              }
-              finalFocus={() => field.current}
-            />
-            <span className="sr-only" role="status">
-              {announcement}
-            </span>
-            <MyPromptsDialog
-              open={promptsOpen}
-              onOpenChange={setPromptsOpen}
-              threadId={view?.entries.length ? view.thread.id : null}
-              finalFocus={() => field.current}
-              listPrompts={window.desktop.listPrompts}
-              setStar={async (row, starred) => {
-                if (row.threadId === thread?.id) {
-                  await conversation.setStar(row.seq, row.text, starred);
-                } else {
-                  await (
-                    starred
-                      ? window.desktop.starMessage
-                      : window.desktop.unstarMessage
-                  )(row.threadId, row.seq);
-                }
-              }}
-              onChoose={(prompt) =>
-                insertPrompt(field.current, input, prompt, setInput)
-              }
-            />
-            {attachments.lines}
-            {compactFailed && (
-              <p role="alert" className="text-caption text-destructive">
-                {t('agents.event.compaction_failed')}
-              </p>
-            )}
-            {busy && stopFailed && (
-              <p role="alert" className="text-caption text-destructive">
-                {t('agents.header.stopFailed')}
-              </p>
-            )}
-
-            {failed && (
-              <p
-                role="alert"
-                className="mt-2 px-2 text-caption text-destructive"
-              >
-                {t('chat.sendFailed')}
-              </p>
-            )}
-          </form>
-        </div>
-      }
+    <FilePanelContext
+      value={threadId ? { threadId, open: openPanelTab } : null}
     >
-      {view?.hasOlder && (
-        <Button
-          className="text-muted-foreground mb-6 self-center"
-          variant="ghost"
-          size="sm"
-          disabled={earlier}
-          onClick={() => void loadEarlier()}
-        >
-          {t(earlier ? 'chat.loadingEarlier' : 'chat.loadEarlier')}
-        </Button>
-      )}
-      <ChatFeed>
-        <MessageEditProvider threadId={thread?.id ?? null}>
-          <AnswerLinkContext value={openAnswerLink}>
-            <Messages
-              askAside={askAside}
-              view={view}
-              draft={draft}
-              reasoningTimes={feed.reasoningTimes}
-              quote={placeQuote}
-              setStar={conversation.setStar}
-              fork={fork}
-              retry={conversation.retry}
-              openVisualization={openVisualization}
-              openThread={openThread}
+      <ChatFrame
+        overlay={
+          active &&
+          askAside && <SelectionAside feed={scroller} ask={askAside} />
+        }
+        viewport={
+          <div
+            ref={scroller}
+            className="overflow-y-auto"
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              follow.current =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            }}
+          />
+        }
+        welcome={
+          welcome && (
+            <ChatWelcome
+              as="h1"
+              title={t('shell.welcome.title')}
+              hint={t('shell.welcome.hint')}
             />
-          </AnswerLinkContext>
-        </MessageEditProvider>
-        {view?.pending.map(
-          (item) =>
-            item.source === 'user' && (
-              <UserMessage
-                key={item.messageId}
-                id={item.messageId}
-                text={item.text}
-                files={item.files}
-                actions={
-                  <span className="block text-caption text-muted-foreground">
-                    {t('agents.status.queued')}
-                  </span>
+          )
+        }
+        footer={
+          <div ref={dock}>
+            {view && (
+              <Activity mode={active ? 'visible' : 'hidden'}>
+                <ConversationWaitingStack
+                  revealRef={waitingStack}
+                  area={dock}
+                  readBriefLearning={window.desktop.readBriefLearning}
+                  readRecordNames={readRecordNames}
+                  decisions={view.decisions}
+                  rootAgentId={view.chat.rootAgentId}
+                  onDecide={conversation.decide}
+                />
+              </Activity>
+            )}
+            {view && (
+              <AgentTreeSection
+                agents={orderAgents(view.agents)}
+                openAgent={(agent, opener) =>
+                  openPanelTab({ kind: 'agent', ...agent }, opener)
                 }
               />
-            ),
-        )}
-        {!welcome &&
-          !error &&
-          ((!view && !sending && !draft) || (working && !draft?.text)) && (
-            <p
-              role="status"
-              data-role="assistant"
-              className="flex items-center gap-2 text-muted-foreground"
-            >
-              <LoaderCircle className="size-4 animate-spin" />
-              {t(working ? 'chat.replying' : 'chat.historyLoading')}
-            </p>
-          )}
-        {view?.chat.status === 'failed' &&
-          !isChatFailureReason(view.chat.failureReason) && (
-            <p role="alert" className="text-destructive">
-              {t('errors.replyFailed')}
-            </p>
-          )}
-        {error && (
-          <div role="alert" className="text-destructive">
-            {t(error)}{' '}
-            <Button
-              size="sm"
-              variant="link"
-              disabled={earlier}
-              onClick={() => {
-                if (error === 'chat.loadEarlierFailed') void loadEarlier();
-                else if (error === 'chat.connectFailed') conversation.connect();
-                else void conversation.reload();
+            )}
+            {view && (
+              <DelayedTray
+                delayed={view.delayed}
+                folded={narrow && view.decisions.length > 0}
+                sendNow={(id) => conversation.sendDelayed(view.thread.id, id)}
+                remove={(id) => conversation.deleteDelayed(view.thread.id, id)}
+                onDeleted={() => setAnnouncement(t('announce.delayedDeleted'))}
+                focusField={() => field.current?.focus()}
+              />
+            )}
+            <form
+              className="relative flex flex-col gap-2"
+              onDragOver={(event) => {
+                if (event.dataTransfer.types.includes('Files'))
+                  event.preventDefault();
+              }}
+              onDrop={(event) => {
+                if (!event.dataTransfer.files.length) return;
+                event.preventDefault();
+                attachments.attach([...event.dataTransfer.files]);
+              }}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void send();
               }}
             >
-              {t('chat.loadEarlierRetry')}
-            </Button>
+              {thread?.archivedAt && (
+                <>
+                  <ArchivedStrip
+                    threadId={thread.id}
+                    restore={restore}
+                    focusComposer={() => field.current?.focus()}
+                  />
+                  {restoreError}
+                </>
+              )}
+              {choices.list}
+              <ChatComposer
+                toolbar={
+                  <ComposerToolbar
+                    actions={
+                      <>
+                        <ComposerAddMenu
+                          onOpen={records.reload}
+                          maxFileMb={user.maxFileMb}
+                          attach={attachments.attach}
+                          field={
+                            promptsOpen || laterOpen
+                              ? false
+                              : () => field.current
+                          }
+                          disabled={sending}
+                        >
+                          {!trainer && (
+                            <MyPromptsAction
+                              onClick={() => setPromptsOpen(true)}
+                            />
+                          )}
+                          {!trainer && (
+                            <>
+                              <ComposerActionRow
+                                icon={ClockIcon}
+                                name={t('chat.composer.later.name')}
+                                hint={t(`chat.composer.later.${later}`)}
+                                disabled={later !== 'hint'}
+                                onClick={() => setLaterOpen(true)}
+                              />
+                              {choices.menu}
+                            </>
+                          )}
+                          {view?.chat.compactable && (
+                            <ComposerActionRow
+                              icon={compactCommand.icon}
+                              name={compactCommand.name}
+                              hint={compactCommand.hint}
+                              disabled={compacting}
+                              onClick={() => void compact()}
+                            />
+                          )}
+                        </ComposerAddMenu>
+                        {!trainer && !choices.testRun && (
+                          <PlanToggle
+                            on={plan}
+                            onChange={setPlan}
+                            disabled={sending}
+                          />
+                        )}
+                      </>
+                    }
+                    picker={
+                      <>
+                        {view && <ChatMeter chat={view.chat} />}
+                        {sending && !thread ? (
+                          MODEL_PICKER_SKELETON
+                        ) : (
+                          <ChatModelMenu
+                            list={models}
+                            fresh={!thread}
+                            value={thread ? (view?.chat ?? null) : choice}
+                            running={busy}
+                            trainer={view?.training?.isRoot === true}
+                            onChoose={choose}
+                            failureText={() => t('errors.modelChoice.failed')}
+                          />
+                        )}
+                      </>
+                    }
+                    interrupt={
+                      busy && (
+                        <ComposerInterruptButton
+                          type="button"
+                          label={t('agents.interrupt')}
+                          onClick={() => void interrupt()}
+                        />
+                      )
+                    }
+                    sendDisabled={disabled}
+                    sendHint={t(
+                      attachments.uploadFailed
+                        ? 'chat.composer.files.sendBlocked'
+                        : 'chat.composer.send',
+                    )}
+                    sendBlockedHint={attachments.uploadFailed}
+                  />
+                }
+              >
+                <textarea
+                  {...choices.fieldProps}
+                  ref={field}
+                  data-shell-focus={
+                    besideDraft ? 'beside-composer' : 'composer'
+                  }
+                  autoFocus={target === 'composer'}
+                  rows={1}
+                  value={input}
+                  readOnly={sending}
+                  className={COMPOSER_INPUT}
+                  maxLength={Math.max(
+                    0,
+                    CHAT_MESSAGE_MAX_LENGTH -
+                      (text.length - input.trim().length),
+                  )}
+                  placeholder={
+                    trainer ? t('chat.placeholder') : choices.placeholder
+                  }
+                  aria-label={t('chat.composer.message')}
+                  enterKeyHint="send"
+                  name="message"
+                  onPaste={(event) => {
+                    const data = event.clipboardData;
+                    if (!data.files.length || data.getData('text/plain'))
+                      return;
+                    event.preventDefault();
+                    attachments.attach([...data.files]);
+                  }}
+                  onChange={(event) => {
+                    choices.fieldProps.onChange(event);
+                    setInput(event.target.value);
+                  }}
+                  onKeyDown={(event) => {
+                    choices.onKeyDown(event);
+                    if (
+                      !event.defaultPrevented &&
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                />
+                {quote && (
+                  <ComposerQuote text={quote} dismiss={() => placeQuote()} />
+                )}
+                {choices.labels}
+                {attachments.row}
+              </ChatComposer>
+              <SendLaterDialog
+                open={laterOpen}
+                onOpenChange={setLaterOpen}
+                tools={choices.tools}
+                schedule={async (sendAt) => {
+                  if (!view) return;
+                  await conversation.delay(view.thread.id, {
+                    text: message.text,
+                    sendAt,
+                    tools: message.tools ?? [],
+                    mentions: message.mentions ?? [],
+                    files: attachments.fileIds,
+                  });
+                  clearSentMessage();
+                }}
+                onScheduled={(when) =>
+                  setAnnouncement(t('announce.delayedScheduled', { when }))
+                }
+                finalFocus={() => field.current}
+              />
+              <span className="sr-only" role="status">
+                {announcement}
+              </span>
+              <MyPromptsDialog
+                open={promptsOpen}
+                onOpenChange={setPromptsOpen}
+                threadId={view?.entries.length ? view.thread.id : null}
+                finalFocus={() => field.current}
+                listPrompts={window.desktop.listPrompts}
+                setStar={async (row, starred) => {
+                  if (row.threadId === thread?.id) {
+                    await conversation.setStar(row.seq, row.text, starred);
+                  } else {
+                    await (
+                      starred
+                        ? window.desktop.starMessage
+                        : window.desktop.unstarMessage
+                    )(row.threadId, row.seq);
+                  }
+                }}
+                onChoose={(prompt) =>
+                  insertPrompt(field.current, input, prompt, setInput)
+                }
+              />
+              {attachments.lines}
+              {compactFailed && (
+                <p role="alert" className="text-caption text-destructive">
+                  {t('agents.event.compaction_failed')}
+                </p>
+              )}
+              {busy && stopFailed && (
+                <p role="alert" className="text-caption text-destructive">
+                  {t('agents.header.stopFailed')}
+                </p>
+              )}
+
+              {failed && (
+                <p
+                  role="alert"
+                  className="mt-2 px-2 text-caption text-destructive"
+                >
+                  {t('chat.sendFailed')}
+                </p>
+              )}
+            </form>
           </div>
+        }
+      >
+        {view?.hasOlder && (
+          <Button
+            className="text-muted-foreground mb-6 self-center"
+            variant="ghost"
+            size="sm"
+            disabled={earlier}
+            onClick={() => void loadEarlier()}
+          >
+            {t(earlier ? 'chat.loadingEarlier' : 'chat.loadEarlier')}
+          </Button>
         )}
-      </ChatFeed>
-    </ChatFrame>
+        <ChatFeed>
+          <MessageEditProvider threadId={thread?.id ?? null}>
+            <AnswerLinkContext value={openAnswerLink}>
+              <Messages
+                searchMatch={
+                  target && target !== 'composer' && 'callId' in target
+                    ? target
+                    : null
+                }
+                askAside={askAside}
+                view={view}
+                draft={draft}
+                reasoningTimes={feed.reasoningTimes}
+                quote={placeQuote}
+                setStar={conversation.setStar}
+                fork={fork}
+                retry={conversation.retry}
+                openPanelTab={openPanelTab}
+                openThread={openThread}
+              />
+            </AnswerLinkContext>
+          </MessageEditProvider>
+          {view?.pending.map(
+            (item) =>
+              item.source === 'user' && (
+                <UserMessage
+                  key={item.messageId}
+                  id={item.messageId}
+                  text={item.text}
+                  files={item.files}
+                  actions={
+                    <span className="block text-caption text-muted-foreground">
+                      {t('agents.status.queued')}
+                    </span>
+                  }
+                />
+              ),
+          )}
+          {!welcome &&
+            !error &&
+            ((!view && !sending && !draft) || (working && !draft?.text)) && (
+              <p
+                role="status"
+                data-role="assistant"
+                className="flex items-center gap-2 text-muted-foreground"
+              >
+                <LoaderCircle className="size-4 animate-spin" />
+                {t(working ? 'chat.replying' : 'chat.historyLoading')}
+              </p>
+            )}
+          {view?.chat.status === 'failed' &&
+            !isChatFailureReason(view.chat.failureReason) && (
+              <p role="alert" className="text-destructive">
+                {t('errors.replyFailed')}
+              </p>
+            )}
+          {error && (
+            <div role="alert" className="text-destructive">
+              {t(error)}{' '}
+              <Button
+                size="sm"
+                variant="link"
+                disabled={earlier}
+                onClick={() => {
+                  if (error === 'chat.loadEarlierFailed') void loadEarlier();
+                  else if (error === 'chat.connectFailed')
+                    conversation.connect();
+                  else void conversation.reload();
+                }}
+              >
+                {t('chat.loadEarlierRetry')}
+              </Button>
+            </div>
+          )}
+        </ChatFeed>
+      </ChatFrame>
+    </FilePanelContext>
   );
 }

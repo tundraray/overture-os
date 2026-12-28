@@ -629,6 +629,66 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     );
   });
 
+  it('requires a new decision when a suggestion changes during partial acceptance', async () => {
+    const at = fixtureTime(40);
+    const original = 'One.\nMiddle.\nThree.';
+    const conversation = serveConversation([
+      document({
+        id: 7,
+        title: 'Plan',
+        version: 2,
+        text: original,
+        writer: null,
+        person: 'Anna',
+        proposal: { writer: 'Research', at, afterSave: false },
+        proposalText: 'First.\nMiddle.\nThird.',
+      }),
+    ]);
+    const { user } = await renderConversation();
+    await openCard(user, 'Plan');
+    await user.click(
+      await within(tabBody()).findByRole('button', { name: 'Review changes' }),
+    );
+    await user.click(
+      within(tabBody()).getByRole('checkbox', { name: 'Keep change 2 of 2' }),
+    );
+    const updatedAt = fixtureTime(50);
+    conversation.answer(() => {
+      conversation.set(7, {
+        proposal: { writer: 'Research', at: updatedAt, afterSave: false },
+        proposalText: 'New first.\nMiddle.\nNew third.',
+      });
+      return HttpResponse.json(
+        { statusCode: 409, message: 'Conflict', errorCode: 'PROPOSAL_CHANGED' },
+        { status: 409 },
+      );
+    });
+    await user.click(
+      within(tabBody()).getByRole('button', {
+        name: 'Accept selected: 1 of 2',
+      }),
+    );
+    await within(tabBody()).findByText(
+      /The suggestion changed while you were reading it/,
+    );
+    expect(conversation.writes).toEqual([
+      `PUT /7 ${JSON.stringify({ text: 'First.\nMiddle.\nThree.', expectedVersion: 2, expectedProposalAt: at })}`,
+    ]);
+    expect(
+      within(tabBody()).getByRole('checkbox', { name: 'Keep change 2 of 2' }),
+    ).toBeChecked();
+    conversation.answer(() =>
+      HttpResponse.json(
+        conversation.set(7, { proposal: null, proposalText: null }),
+      ),
+    );
+    await user.click(within(tabBody()).getByRole('button', { name: 'Reject' }));
+    await within(tabBody()).findByRole('button', { name: 'Versions' });
+    expect(conversation.writes.at(-1)).toBe(
+      `POST /7/proposal/reject ${JSON.stringify({ expectedProposalAt: updatedAt })}`,
+    );
+  });
+
   // AC-04.1 .. AC-04.3, AC-01.4, DC-6, DC-11, DC-12 (FR-04; MC-7, MC-9). Catches: a version row without its kind, the person or the agent;
   //   a version view that draws another text; a restore that sends another version, or ends without the restored text or with
   //   focus elsewhere than «Versions»; a read-only document that can still be typed in or offers «Restore this version».

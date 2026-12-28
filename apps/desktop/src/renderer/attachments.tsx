@@ -1,12 +1,17 @@
 import {
-  useEffect,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
   type RefObject,
 } from 'react';
-import { useTranslations } from 'use-intl';
+import {
+  FilePanelContext,
+  FileTarget,
+  useFileImage,
+  useDownloadFile,
+} from './conversation-files';
 import type { FileSummary } from '@overture-os/contracts';
 import {
   selectAttachments,
@@ -19,9 +24,7 @@ import {
   AttachmentLines,
   AttachmentRow,
   FeedImage,
-  FileDownload,
   MessageAttachments as AttachmentList,
-  useObjectUrl,
 } from '@overture-os/ui';
 
 export function useAttachments(
@@ -114,29 +117,29 @@ function AttachmentImage({
   size: ImageSize;
   download: (file: FileSummary) => void;
 }) {
-  const [image, setImage] = useState<Blob | null>();
-  const src = useObjectUrl(image ?? undefined);
-  useEffect(() => {
-    let active = true;
-    window.desktop.readFile(file.id).then(
-      (bytes) => {
-        if (active) setImage(new Blob([bytes], { type: file.mediaType }));
-      },
-      () => {
-        if (active) setImage(null);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [file.id, file.mediaType]);
+  const { src, failed } = useFileImage(file);
+  const panel = useContext(FilePanelContext);
   return (
     <FeedImage
       size={size}
       file={file}
       src={src}
       download={download}
-      error={image === null ? 'imageFailed' : undefined}
+      error={failed ? 'imageFailed' : undefined}
+      onOpen={
+        panel
+          ? (opener) =>
+              panel.open(
+                {
+                  kind: 'file',
+                  fileId: file.id,
+                  threadId: panel.threadId,
+                  name: file.name,
+                },
+                opener,
+              )
+          : undefined
+      }
     />
   );
 }
@@ -148,30 +151,14 @@ export function MessageAttachments({
   files: readonly FileSummary[];
   size: ImageSize;
 }) {
-  const t = useTranslations('chat.files');
-  const [failedFile, setFailedFile] = useState<string>();
-
-  function download({ id, name }: FileSummary) {
-    setFailedFile(undefined);
-    window.desktop.saveFile(id).catch(() => setFailedFile(name));
-  }
-
+  const download = useDownloadFile();
   return (
-    <>
-      <AttachmentList
-        files={files}
-        renderImage={(file) => (
-          <AttachmentImage file={file} size={size} download={download} />
-        )}
-        renderFile={(file, props) => (
-          <FileDownload {...props} file={file} download={download} />
-        )}
-      />
-      {failedFile && (
-        <span role="alert" className="text-caption text-destructive">
-          {t('downloadFailed', { name: failedFile })}
-        </span>
+    <AttachmentList
+      files={files}
+      renderImage={(file) => (
+        <AttachmentImage file={file} size={size} download={download} />
       )}
-    </>
+      renderFile={(file, props) => <FileTarget {...props} file={file} />}
+    />
   );
 }

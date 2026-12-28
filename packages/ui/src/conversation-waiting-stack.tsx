@@ -11,7 +11,13 @@ import {
   type DecisionRequest,
   type LibraryRecordCard,
 } from '@overture-os/contracts';
-import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useImperativeHandle,
+  useEffect,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { BriefLearningNote } from './brief-learning-note';
 import { RecordDecisionBody } from './record-decision-body';
 import { QuestionCard, ElicitationCard } from './question-card';
@@ -26,8 +32,10 @@ export function ConversationWaitingStack({
   area,
   onDecide,
   readBriefLearning,
+  revealRef,
   readRecordNames,
 }: {
+  revealRef?: RefObject<{ reveal: (id: string) => void } | null>;
   readRecordNames: () => Promise<Record<string, string>>;
   readBriefLearning: (name: string) => Promise<boolean>;
   decisions: readonly Confirmation[];
@@ -37,6 +45,9 @@ export function ConversationWaitingStack({
 }) {
   const t = useTranslations('chat');
   const stack = useWaitingStack(openDecisions(decisions), area);
+  useImperativeHandle(revealRef, () => ({ reveal: stack.reveal }), [
+    stack.reveal,
+  ]);
   return (
     <WaitingStackView
       stack={stack}

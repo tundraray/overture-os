@@ -468,6 +468,9 @@ importers:
       '@overture-os/contracts':
         specifier: workspace:*
         version: link:../contracts
+      assistant-stream:
+        specifier: 0.3.60
+        version: 0.3.60(ai@7.0.155(zod@4.6.7))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -687,6 +690,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: 6.0.1
         version: 6.0.1
+      '@milkdown/kit':
+        specifier: 7.27.0
+        version: 7.27.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3)(typescript@6.0.3)
       '@overture-os/client':
         specifier: workspace:*
         version: link:../client
@@ -699,6 +705,9 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
+      diff:
+        specifier: 9.0.0
+        version: 9.0.0
       katex:
         specifier: 0.16.47
         version: 0.16.47
@@ -750,6 +759,9 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+      zustand:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
       '@types/react':
         specifier: ^19.3.0

@@ -66,18 +66,28 @@ import type {
   ConversationMatch,
 } from '@overture-os/contracts';
 import { Chat, type BesideDraft } from './chat';
+import { isHeld, leaveThenGo, useDocumentPlatform } from '@overture-os/ui';
+import { tabKey } from '@overture-os/client';
+import { ToastScope } from './toast-scope';
+import { DocumentProvider } from './conversation-documents';
+import type { OverviewRead } from './conversation-overview';
 import { BesideConversation } from './beside-conversation';
 import { Archive } from './archive';
 import { ChatSidebar, useThreadTitle } from './chat-sidebar';
 import { SelectedMessageDialog } from './selected-message-dialog';
 import { useHistoryActions } from './history-actions';
-import { isMessageMatch, useConversationFind, type ChatTarget } from './search';
+import {
+  isMessageMatch,
+  useConversationFind,
+  type FeedTarget,
+  type ChatTarget,
+} from './search';
 
 const ARCHIVE = 'archive';
 const NOTIFICATIONS = 'notifications';
 type Tab = {
   key: string;
-  target: ChatTarget;
+  target: FeedTarget;
 } & (
   | {
       kind: 'chat';
@@ -103,11 +113,16 @@ type WorkspaceProps = { user: CurrentUser; connected: boolean };
 
 export function Workspace(props: WorkspaceProps) {
   const t = useTranslations('announce');
+  const [toasterId] = useState(() => crypto.randomUUID());
   const [count, announce] = useState<number>();
   return (
     <SidebarProvider className="text-ui">
       <ModelSearchAnnouncer value={announce}>
-        <WorkspaceTabs {...props} />
+        <ToastScope value={toasterId}>
+          <DocumentProvider>
+            <WorkspaceTabs {...props} toasterId={toasterId} />
+          </DocumentProvider>
+        </ToastScope>
         <div role="status" className="sr-only">
           {count !== undefined &&
             (count > 0 ? t('modelsFound', { count }) : t('modelsNotFound'))}
@@ -117,13 +132,19 @@ export function Workspace(props: WorkspaceProps) {
   );
 }
 
-function WorkspaceTabs({ user, connected }: WorkspaceProps) {
+function WorkspaceTabs({
+  user,
+  connected,
+  toasterId,
+}: WorkspaceProps & { toasterId: string }) {
   const t = useTranslations('shell');
   const common = useTranslations('common');
   const announce = useTranslations('announce');
   const notificationText = useTranslations('notificationCentre');
   const threadTitle = useThreadTitle();
+  const { leaveGuard, editDrafts } = useDocumentPlatform();
   const models = useModels(connected);
+  const [overview, setOverview] = useState<OverviewRead | null>(null);
   const [search] = useState(() => createSearchStore({ api: window.desktop }));
   useEffect(() => search.clear, [search]);
   const [knownBeside, setKnownBeside] = useState(
@@ -168,7 +189,6 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
       ),
     );
   }, []);
-  const [toasterId] = useState(() => crypto.randomUUID());
   const { history, failed, reload, places, notifications } = useHistory(
     connected,
     deleted,
@@ -188,6 +208,20 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
   useLayoutEffect(() => {
     if (isChat) panel.showThread(panelThreadId, active);
   }, [panel, panelThreadId, active, isChat]);
+  const match = find.target === undefined ? selected?.target : find.target;
+  const agentMatch =
+    match && match !== 'composer' && 'agent' in match && match.agent
+      ? match
+      : null;
+  useLayoutEffect(() => {
+    if (agentMatch?.agent && agentMatch.threadId === panelThreadId)
+      panel.open(
+        panelThreadId,
+        { kind: 'agent', ...agentMatch.agent },
+        null,
+        null,
+      );
+  }, [agentMatch, panel, panelThreadId]);
   useEffect(() => {
     if (!connected || isChat) return;
     void window.desktop.watch(null).catch(() => void reload());
@@ -273,7 +307,7 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
     if (find.store.getState().threadId !== null) find.store.scope(null);
     return openById(
       match.threadId,
-      isMessageMatch(match) ? { seq: match.seq } : null,
+      isMessageMatch(match) ? match : null,
       onMissing,
     );
   }
@@ -288,6 +322,29 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
   }
 
   function close(key: string) {
+    const tab = tabs.find((item) => item.key === key);
+    const documents =
+      tab?.kind === 'chat'
+        ? tab.panel
+            .getState()
+            .tabs.filter((item) => item.kind === 'document')
+            .map(tabKey)
+        : [];
+    const discard = async () => {
+      for (const id of documents) {
+        if (
+          isHeld(leaveGuard.getState(), id) &&
+          !(await leaveGuard.confirmLeave(id))
+        )
+          return;
+      }
+      for (const id of documents) editDrafts.dropCancelled(id);
+      closeTab(key);
+    };
+    void discard();
+  }
+
+  function closeTab(key: string) {
     pending.current = null;
     const others = tabs.filter((tab) => tab.key !== key);
     if (others.length === 0) others.push(newTab(null));
@@ -437,12 +494,14 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                   <RailUserMenu
                     user={user}
                     triggerClassName={RAIL_BUTTON}
-                    onSignOut={() => {
-                      setSignOutFailed(false);
-                      void window.desktop
-                        .signOut()
-                        .catch(() => setSignOutFailed(true));
-                    }}
+                    onSignOut={() =>
+                      leaveThenGo(leaveGuard, () => {
+                        setSignOutFailed(false);
+                        void window.desktop
+                          .signOut()
+                          .catch(() => setSignOutFailed(true));
+                      })
+                    }
                   />
                 }
               >
@@ -485,6 +544,8 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
         panel={panel}
         renderPanel={(hide) => (
           <ConversationPanel
+            agentTarget={agentMatch}
+            overview={overview?.threadId === panelThread?.id ? overview : null}
             openById={openById}
             panel={panel}
             thread={panelThread ?? null}
@@ -508,7 +569,7 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                       {...sharedChat}
                       thread={thread}
                       active={connected}
-                      openVisualization={(tab, opener) =>
+                      openPanelTab={(tab, opener) =>
                         selected.panel.open(
                           selected.thread?.id ?? null,
                           tab,
@@ -743,7 +804,8 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                   ) : (
                     <Chat
                       {...sharedChat}
-                      openVisualization={(view, opener) =>
+                      onOverview={setOverview}
+                      openPanelTab={(view, opener) =>
                         tab.panel.open(tab.thread?.id ?? null, view, opener)
                       }
                       askAside={
@@ -773,8 +835,10 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                       openThread={openById}
                       deleted={deleted}
                       target={
-                        tab.key === active && find.target !== undefined
-                          ? find.target
+                        tab.key === active
+                          ? agentMatch
+                            ? null
+                            : (match ?? null)
                           : tab.target
                       }
                       thread={tab.thread}

@@ -1,36 +1,13 @@
 'use client';
 
-import { formatFileSize } from '@overture-os/ui';
-import { useEffect, useRef, useState } from 'react';
-import { FolderOpen } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
-import type { ThreadFile, ThreadFilesResponse } from '@overture-os/contracts';
+import type { ThreadFilesResponse } from '@overture-os/contracts';
 import { useReloadOnChange } from '@/components/session-task-list';
 import { FileListRow } from '@/features/chat/conversation-file';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { TabError, TabLoading } from '@/components/tab-state';
 import { useResource, type Resource } from '@/hooks/use-resource';
-import { formatListTime } from '@/i18n/formats';
+import { ConversationFiles } from '@overture-os/ui';
 
 const NO_FILES: ThreadFilesResponse = { files: [] };
-
-/** The line about a file (conversation-files MC-9): «{size} · {who} · {time}», in the list and on its tab. */
-export function useFileLine(): (file: ThreadFile) => string {
-  const t = useTranslations('chat.files.list');
-  const tFormats = useTranslations('formats');
-  const format = useFormatter();
-  return (file) =>
-    t('row', {
-      size: formatFileSize(tFormats, file.size),
-      who:
-        file.addedBy === null
-          ? t('you')
-          : file.addedBy.chat
-            ? t('chat')
-            : file.addedBy.name,
-      time: formatListTime(format, file.createdAt),
-    });
-}
 
 /**
  * The conversation's files (conversation-files KD-6), read again on its live changes, so a file an agent saves while
@@ -52,69 +29,15 @@ export function useThreadFiles(
   return files;
 }
 
-/**
- * The view «Files» of the conversation (conversation-files CF-08, Screen 3): every file of the conversation, newest
- * first, each row downloading its file; loading, empty and error states. After "Try again" the focus goes to the first
- * row or to the empty state's line (UXRD, Accessibility).
- */
 export function FilesTab({ threadId }: { threadId: string | null }) {
-  const t = useTranslations('chat.files.list');
-  const lineOf = useFileLine();
-  const files = useThreadFiles(threadId);
-  const [retried, setRetried] = useState(false);
-  const listRef = useRef<HTMLUListElement>(null);
-  const emptyRef = useRef<HTMLParagraphElement>(null);
-  const read = files.data;
-
-  useEffect(() => {
-    if (!retried || read === undefined) return;
-    (
-      listRef.current?.querySelector<HTMLElement>('a, button') ??
-      emptyRef.current
-    )?.focus();
-    // The focus moves once per "Try again".
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRetried(false);
-  }, [retried, read]);
-
-  if (files.status === 'loading' && read === undefined)
-    return <TabLoading label={t('loading')} />;
-  if (read === undefined)
-    return (
-      <TabError
-        text={t('loadError')}
-        onRetry={() => {
-          setRetried(true);
-          files.reload();
-        }}
-      />
-    );
-  // Without a conversation there is nothing to read: the list is empty.
-  if (read.files.length === 0 || threadId === null)
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center">
-        <FolderOpen aria-hidden className="text-muted-foreground size-6" />
-        <p ref={emptyRef} tabIndex={-1} className="text-foreground text-ui">
-          {t('empty')}
-        </p>
-        <p className="text-muted-foreground max-w-80 text-caption">
-          {t('emptyHint')}
-        </p>
-      </div>
-    );
-
   return (
-    <ul
-      ref={listRef}
-      role="list"
-      aria-label={t('name')}
-      className="flex flex-col"
-    >
-      {read.files.map((file) => (
-        <li key={file.id}>
-          <FileListRow file={file} threadId={threadId} info={lineOf(file)} />
-        </li>
-      ))}
-    </ul>
+    <ConversationFiles
+      files={useThreadFiles(threadId)}
+      renderRow={(file, info) =>
+        threadId !== null && (
+          <FileListRow file={file} threadId={threadId} info={info} />
+        )
+      }
+    />
   );
 }

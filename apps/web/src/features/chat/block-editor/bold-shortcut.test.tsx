@@ -1,3 +1,6 @@
+import { DocumentMarkupContext } from '@overture-os/ui';
+import { DocumentMarkdown } from '@/features/chat/content/document-markdown';
+import { CodeBlockHeader } from '@/features/chat/content/markdown-text';
 import { useSidebar } from '@overture-os/ui';
 import { fireEvent, render, screen } from '@/test/render';
 import { expect, it } from 'vitest';
@@ -20,7 +23,11 @@ it.each([
     render(
       <SidebarProvider defaultOpen defaultWidth={260}>
         <SidebarState />
-        <BlockEditorView editor={editor} />
+        <DocumentMarkupContext
+          value={{ Markdown: DocumentMarkdown, CodeHeader: CodeBlockHeader }}
+        >
+          <BlockEditorView editor={editor} />
+        </DocumentMarkupContext>
       </SidebarProvider>,
     );
     const press = { code: 'KeyB', key: 'b', keyCode: 66, ...modifier };

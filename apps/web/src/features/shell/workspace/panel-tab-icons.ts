@@ -12,7 +12,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import { AGENT_ICON } from '@/features/chat/cards/agent-row';
+import { AGENT_ICON } from '@overture-os/ui';
 import { MENTION_KIND_ICON } from '@overture-os/ui';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
