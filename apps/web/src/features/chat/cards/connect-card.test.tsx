@@ -11,9 +11,9 @@ import {
   DecisionRequestSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { confirmation } from '@/test/fixtures';
-import { WaitingFrameContext } from '@overture-os/ui';
+import { ConnectCardView, WaitingFrameContext } from '@overture-os/ui';
 import { ConnectCard } from './connect-card';
 import { ShellServicesProvider } from '@/test/shell-services';
 
@@ -91,5 +91,53 @@ describe('ConnectCard (CC-01, KD-14)', () => {
     await user.type(field, TOKEN);
     await user.click(screen.getByRole('button', { name: 'Not now' }));
     expect(sent[2]).toEqual({ approve: false });
+  });
+
+  it('starts and cancels browser sign-in without deciding for the user', async () => {
+    const begin = vi.fn(async () => {});
+    const cancel = vi.fn();
+    const onDecide = vi.fn(async () => {});
+    const request = confirmation({
+      decisionId: 'oauth1',
+      kind: AGENTS_CONNECT_CONFIRMATION,
+      content: {
+        server: 'tracker',
+        url: 'https://tracker.example/mcp',
+        mode: 'oauth',
+      },
+    });
+    function card(pending: boolean) {
+      return (
+        <WaitingFrameContext.Provider
+          value={{
+            head: null,
+            expanded: true,
+            bodyId: 'body',
+            fold: () => undefined,
+          }}
+        >
+          <ConnectCardView
+            byChat
+            confirmation={request}
+            onDecide={onDecide}
+            onConnected={() => undefined}
+            oauth={{ begin, cancel, pending, failed: false }}
+          />
+        </WaitingFrameContext.Provider>
+      );
+    }
+    const user = userEvent.setup();
+    const { rerender } = render(card(false));
+    await user.click(
+      screen.getByRole('button', { name: 'Sign in to tracker' }),
+    );
+    expect(begin).toHaveBeenCalledOnce();
+    rerender(card(true));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(onDecide).not.toHaveBeenCalled();
+    rerender(card(false));
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(onDecide).toHaveBeenCalledWith({ approve: false });
   });
 });

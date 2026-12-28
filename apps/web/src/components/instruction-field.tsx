@@ -14,7 +14,6 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { LoaderCircle } from 'lucide-react';
@@ -31,94 +30,11 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { logger } from '@/lib/logger';
 
-export { textOverflow } from '@overture-os/ui';
-import { Counter, textOverflow } from '@overture-os/ui';
-
-/** The field error "Shorten the text by …" under the field. */
-function OverflowError({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} className={cn(CAPTION, 'text-destructive font-medium')}>
-      {children}
-    </p>
-  );
-}
-
-type CardVariantProps = {
-  variant: 'card';
-  /** The longest text, in characters. */
-  limit: number;
-  /** The text the card shows while it waits or once decided. */
-  text: string;
-  /** The text while editing; null outside it, and the field is then the text itself. */
-  draft: string | null;
-  onDraftChange: (draft: string) => void;
-  fieldRef: RefObject<HTMLTextAreaElement | null>;
-  /** "Save with edits" found the draft over the limit. */
-  tooLong: boolean;
-  busy: boolean;
-  /** The card's heading: the field's name. */
-  labelledBy: string;
-  /** The line in place of an empty text. */
-  emptyText: string;
-  placeholder: string;
-};
-
-/**
- * The card variant (instruction-field.md, Variants): parts 3 and 4 inside the card of a personal instruction. The card
- * owns the draft, the buttons and the outcome; this draws the text or the field and the counter.
- */
-function CardField({
-  limit,
-  text,
-  draft,
-  onDraftChange,
-  fieldRef,
-  tooLong,
-  busy,
-  labelledBy,
-  emptyText,
-  placeholder,
-}: CardVariantProps) {
-  const t = useTranslations('common.instructionField');
-  const id = useId();
-  const counterId = `${id}-counter`;
-  const errorId = `${id}-error`;
-  if (draft === null) {
-    return (
-      <div className="flex min-w-0 flex-col gap-1">
-        {text === '' ? (
-          <p className="text-muted-foreground text-body">{emptyText}</p>
-        ) : (
-          <p className="text-foreground text-ui break-words whitespace-pre-wrap">
-            {text}
-          </p>
-        )}
-        <Counter id={counterId} left={limit - text.length} />
-      </div>
-    );
-  }
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <Textarea
-        ref={fieldRef}
-        value={draft}
-        disabled={busy}
-        placeholder={placeholder}
-        aria-labelledby={labelledBy}
-        aria-invalid={tooLong || undefined}
-        aria-describedby={tooLong ? `${counterId} ${errorId}` : counterId}
-        onChange={(event) => onDraftChange(event.target.value)}
-        className="min-h-0 text-ui"
-      />
-      <Counter id={counterId} left={limit - draft.length} />
-      {tooLong && (
-        <OverflowError id={errorId}>
-          {t('cut', { count: textOverflow(draft, limit) })}
-        </OverflowError>
-      )}
-    </div>
-  );
-}
+import {
+  Counter,
+  textOverflow,
+  InstructionOverflowError,
+} from '@overture-os/ui';
 
 type OrganisationVariantProps = {
   variant: 'organisation';
@@ -289,9 +205,9 @@ function OrganisationEditor({
         />
         <Counter id={counterId} left={limit - text.length} />
         {tooLong && (
-          <OverflowError id={errorId}>
+          <InstructionOverflowError id={errorId}>
             {t('cut', { count: textOverflow(text, limit) })}
-          </OverflowError>
+          </InstructionOverflowError>
         )}
       </div>
       {formError !== null && <FormError>{formError}</FormError>}
@@ -344,13 +260,4 @@ function OrganisationEditor({
   );
 }
 
-export type InstructionFieldProps = CardVariantProps | OrganisationVariantProps;
-
-/**
- * One long text with a counter of the characters left to its limit (instruction-field.md): the organization variant
- * in the panel, the card variant in the card of a personal instruction.
- */
-export function InstructionField(props: InstructionFieldProps) {
-  if (props.variant === 'card') return <CardField {...props} />;
-  return <OrganisationField {...props} />;
-}
+export { OrganisationField as InstructionField };

@@ -23,6 +23,10 @@ function subscribe<T extends unknown[]>(
 }
 
 const desktop: Desktop = {
+  setUnsavedChangesPrompt: (prompt) =>
+    invoke('setUnsavedChangesPrompt', prompt),
+  beginMcpConnect: (target) => invoke('beginMcpConnect', target),
+  cancelMcpConnect: (id) => invoke('cancelMcpConnect', id),
   currentUser: () => invoke('currentUser'),
   signIn: () => invoke('signIn'),
   cancelSignIn: () => invoke('cancelSignIn'),

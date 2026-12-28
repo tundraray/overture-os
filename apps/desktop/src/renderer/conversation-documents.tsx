@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslations, type TranslationValues } from 'use-intl';
 import { toast } from 'sonner';
 import type { ThreadDocumentsView } from '@overture-os/contracts';
@@ -67,14 +74,44 @@ function useDocumentReload(threadId: string | null, reload: () => void) {
     };
   }, [threadId, reload]);
 }
-export function useThreadDocuments(threadId: string | null) {
-  return useConversationDocuments(
-    threadId,
+const unloaded: Resource<ThreadDocumentsView> = {
+  status: 'loading',
+  data: undefined,
+  error: undefined,
+  reload: () => {},
+};
+const ThreadDocuments = createContext<{
+  threadId: string | null;
+  documents: Resource<ThreadDocumentsView>;
+} | null>(null);
+
+export function ThreadDocumentsScope({
+  threadId,
+  children,
+}: {
+  threadId: string | null;
+  children: ReactNode;
+}) {
+  const parent = useContext(ThreadDocuments);
+  const inherited = parent?.threadId === threadId ? parent : null;
+  const documents = useConversationDocuments(
+    inherited ? null : threadId,
     window.desktop.getThreadDocuments,
     useDocumentReload,
     readErrors,
   );
+  return (
+    <ThreadDocuments value={inherited ?? { threadId, documents }}>
+      {children}
+    </ThreadDocuments>
+  );
 }
+
+export function useThreadDocuments(threadId: string | null) {
+  const scope = useContext(ThreadDocuments);
+  return scope?.threadId === threadId ? scope.documents : unloaded;
+}
+
 function useDocumentCopy() {
   const t = useTranslations('common');
   const toasterId = useToastScope();
@@ -139,6 +176,16 @@ export function DocumentProvider({ children }: { children: ReactNode }) {
       setMessage({ text: t(key, translated) });
     };
     return { getState: () => ({ announce }) };
+  }, [t]);
+  useEffect(() => {
+    void window.desktop
+      .setUnsavedChangesPrompt({
+        title: t('shell.leaveGuard.titleDocument'),
+        message: t('shell.leaveGuard.bodyNew'),
+        stay: t('shell.leaveGuard.stay'),
+        leave: t('shell.leaveGuard.leaveDocument'),
+      })
+      .catch((error: unknown) => console.warn('Unsaved changes prompt', error));
   }, [t]);
   useEffect(() => {
     const prevent = (e: BeforeUnloadEvent) => {

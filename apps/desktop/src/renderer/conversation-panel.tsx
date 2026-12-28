@@ -1,3 +1,4 @@
+import { desktopPanelViews } from './panel-views';
 import { useEffect, type ReactNode } from 'react';
 import {
   ChartNoAxesColumn,
@@ -156,9 +157,7 @@ export function ConversationPanel({
   const threadId = thread?.id ?? null;
   const documents = useThreadDocuments(threadId);
   const { leaveGuard, editDrafts } = useDocumentPlatform();
-  const views: PanelTab[] = [{ kind: 'outline' }];
-  if (documents.data?.documents.length) views.push({ kind: 'documents' });
-  views.push({ kind: 'files' });
+  const views = desktopPanelViews(!!documents.data?.documents.length);
   const open = (tab: PanelTab, opener: HTMLElement) =>
     panel.open(threadId, tab, opener);
   const closeShelf = () => {

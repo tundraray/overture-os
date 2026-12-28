@@ -1,5 +1,4 @@
 import { ACCOUNT_PATH } from '@overture-os/contracts';
-import type { PanelTabKind } from '@/lib/shell/panel-store';
 import {
   ADMIN_SECTION_IDS,
   adminPath,
@@ -9,7 +8,12 @@ import {
   trackerPath,
   type AdminSection,
 } from '@/lib/shell-route';
-import { foldForMatch, type Shortcut } from '@overture-os/ui';
+import {
+  chatPaletteGroups,
+  filterPaletteGroups,
+  type ChatPaletteContext,
+  type ChatPaletteCommand,
+} from '@overture-os/ui';
 import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 
 /** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */
@@ -27,57 +31,20 @@ export type GoTarget =
  * it carries only which action and, for a toggle, what it does now.
  */
 export type PaletteCommand =
-  | { kind: 'find-in-conversation' }
-  | { kind: 'pin' }
-  | { kind: 'unpin' }
-  | { kind: 'move' }
-  | { kind: 'archive' }
-  | { kind: 'restore' }
-  | { kind: 'rename' }
-  | { kind: 'export' }
-  | { kind: 'copy-link' }
-  | { kind: 'compact' }
-  | { kind: 'new-chat' }
-  | { kind: 'import' }
-  | { kind: 'open-archive' }
-  | { kind: 'collapse-list' }
-  | { kind: 'expand-list' }
-  | { kind: 'open-panel' }
-  | { kind: 'hide-panel' }
-  | { kind: 'reopen-tab' }
-  | { kind: 'shortcuts' }
+  | ChatPaletteCommand
   | { kind: 'tour' }
-  | { kind: 'view'; view: PanelTabKind }
   | { kind: 'go'; target: GoTarget }
   | { kind: 'setting'; label: SettingsLabel };
 
-export type PaletteGroupId =
-  'thread' | 'general' | 'views' | 'goTo' | 'settings';
+type PaletteGroupId = 'thread' | 'general' | 'views' | 'goTo' | 'settings';
 
-export type PaletteGroup = {
+type PaletteGroup = {
   id: PaletteGroupId;
   commands: PaletteCommand[];
 };
 
 /** Where the palette was opened (HO-11): it decides which commands the groups hold. */
-export type PaletteContext = {
-  /**
-   * The conversation on screen with its place; null without one. An archived one keeps its place until restored.
-   * `compactable` — the view offers "Compact context" (context-compaction KD-10).
-   */
-  thread: { pinned: boolean; archived: boolean; compactable: boolean } | null;
-  /**
-   * A conversation's screen with the panel: "Open panel"/"Hide panel", the views of the menu «+» and whether a closed
-   * tab can be reopened.
-   */
-  panel: {
-    open: boolean;
-    views: readonly PanelTabKind[];
-    hasClosedTab: boolean;
-  } | null;
-  sidebarOpen: boolean;
-  admin: boolean;
-};
+export type PaletteContext = ChatPaletteContext & { admin: boolean };
 
 /** One key per command: the palette's option value and the test's name for it. */
 export function commandKey(command: PaletteCommand): string {
@@ -86,23 +53,6 @@ export function commandKey(command: PaletteCommand): string {
   if (command.kind === 'go')
     return `go:${typeof command.target === 'string' ? command.target : `admin:${command.target.admin}`}`;
   return command.kind;
-}
-
-/** The shortcut a command shows on its plaques (AC-10.4). */
-export function commandShortcut(command: PaletteCommand): Shortcut | null {
-  switch (command.kind) {
-    case 'new-chat':
-      return 'new-chat';
-    case 'collapse-list':
-    case 'expand-list':
-      return 'toggle-sidebar';
-    case 'shortcuts':
-      return 'shortcuts';
-    case 'find-in-conversation':
-      return 'find-in-conversation';
-    default:
-      return null;
-  }
 }
 
 /** Where a "Go to" command leads. */
@@ -140,38 +90,12 @@ export function paletteGroups({
   sidebarOpen,
   admin,
 }: PaletteContext): PaletteGroup[] {
-  const threadCommands: PaletteCommand[] =
-    thread === null
-      ? []
-      : [
-          { kind: 'find-in-conversation' },
-          // An archived conversation keeps its place until it is restored: no pin and no section.
-          ...(thread.archived
-            ? []
-            : [
-                { kind: thread.pinned ? 'unpin' : 'pin' } as const,
-                { kind: 'move' } as const,
-              ]),
-          { kind: thread.archived ? 'restore' : 'archive' },
-          { kind: 'rename' },
-          { kind: 'export' },
-          { kind: 'copy-link' },
-          ...(thread.compactable ? [{ kind: 'compact' } as const] : []),
-        ];
-  const general: PaletteCommand[] = [
-    { kind: 'new-chat' },
-    { kind: 'import' },
-    { kind: 'open-archive' },
-    { kind: sidebarOpen ? 'collapse-list' : 'expand-list' },
-    ...(panel === null
-      ? []
-      : [{ kind: panel.open ? 'hide-panel' : 'open-panel' } as const]),
-    ...(panel?.hasClosedTab === true ? [{ kind: 'reopen-tab' } as const] : []),
-    { kind: 'shortcuts' },
-    { kind: 'tour' },
-  ];
-  const views: PaletteCommand[] =
-    panel === null ? [] : panel.views.map((view) => ({ kind: 'view', view }));
+  const chat: PaletteGroup[] = chatPaletteGroups({
+    thread,
+    panel,
+    sidebarOpen,
+  });
+  chat.find((group) => group.id === 'general')?.commands.push({ kind: 'tour' });
   const goTo: PaletteCommand[] = [
     ...RAIL_TARGETS.map((target) => ({ kind: 'go', target }) as const),
     ...(admin
@@ -184,9 +108,7 @@ export function paletteGroups({
     (entry) => admin || !entry.admin,
   ).map((entry) => ({ kind: 'setting', label: entry.label }));
   const groups: PaletteGroup[] = [
-    { id: 'thread', commands: threadCommands },
-    { id: 'general', commands: general },
-    { id: 'views', commands: views },
+    ...chat,
     { id: 'goTo', commands: goTo },
     { id: 'settings', commands: settings },
   ];
@@ -202,14 +124,5 @@ export function filterGroups(
   query: string,
   nameOf: (command: PaletteCommand) => string,
 ): PaletteGroup[] {
-  const folded = foldForMatch(query.trim());
-  if (folded === '') return [...groups];
-  return groups
-    .map((group) => ({
-      id: group.id,
-      commands: group.commands.filter((command) =>
-        foldForMatch(nameOf(command)).includes(folded),
-      ),
-    }))
-    .filter((group) => group.commands.length > 0);
+  return filterPaletteGroups(groups, query, nameOf);
 }

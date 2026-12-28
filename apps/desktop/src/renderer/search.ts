@@ -8,11 +8,6 @@ import {
 } from 'react';
 import { createSearchStore, matchKey, seqPartId } from '@overture-os/client';
 import type { ConversationMatch } from '@overture-os/contracts';
-import {
-  isShortcutBlocked,
-  matchShortcut,
-  openConversationFind,
-} from '@overture-os/ui';
 import type { HistoryEntry } from '@overture-os/contracts';
 
 export type ChatTarget = { seq: number; focus?: boolean } | 'composer' | null;
@@ -29,22 +24,6 @@ export function isMessageMatch(
 export function useConversationFind(threadId: string | null) {
   const [store] = useState(() => createSearchStore({ api: window.desktop }));
   useEffect(() => store.clear, [store]);
-  useEffect(() => {
-    if (!threadId) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        matchShortcut(event) !== 'find-in-conversation' ||
-        isShortcutBlocked(event)
-      )
-        return;
-      event.preventDefault();
-      event.stopPropagation();
-      openConversationFind(store, threadId);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [store, threadId]);
-
   const target = useSyncExternalStore(store.subscribe, () => {
     const state = store.getState();
     if (!threadId || state.threadId !== threadId) return undefined;

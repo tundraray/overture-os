@@ -1,32 +1,17 @@
 'use client';
-
-import {
-  buttonVariants,
-  cn,
-  ApprovalButton,
-  ErrorLine,
-  useDecisionSend,
-  WaitingCard,
-  type WaitingCardProps,
-  StatusGlyph,
-} from '@overture-os/ui';
+import { ConnectCardView, type WaitingCardProps } from '@overture-os/ui';
 import {
   createContext,
   useContext,
   useEffect,
   useEffectEvent,
-  useId,
   useState,
 } from 'react';
 import { useTranslations } from 'next-intl';
-import { LoaderCircleIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  McpConnectCardSchema,
-  type DecisionRequest,
-} from '@overture-os/contracts';
-import { TokenField } from '@/components/secret-field';
-import { OriginLabel } from '@/features/chat/cards/origin-label';
+import { McpConnectCardSchema } from '@overture-os/contracts';
+import { OriginLabel } from './origin-label';
+import { takeDesktopConnect } from '@/features/account/desktop-connect';
 import {
   takeConnectReturn,
   type ConnectReturn,
@@ -34,9 +19,6 @@ import {
 import { mcpApi } from '@/features/account/mcp-api';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { logger } from '@/lib/logger';
-
-type Pressed = 'connect' | 'notNow';
-
 /** The server whose OAuth sign-in, started from its card, came back unfinished (CC-01, «Вход не завершён»). */
 const ConnectReturnContext = createContext<string | null>(null);
 export const ConnectReturnProvider = ConnectReturnContext.Provider;
@@ -60,172 +42,56 @@ export function useChatConnectReturn(): string | null {
   });
   useEffect(() => {
     const outcome = takeConnectReturn();
-    // The address is the browser's, read once after mount and cleaned there: the read belongs to the effect.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (outcome !== null) applyReturn(outcome);
+    if (outcome === null) return;
+    const desktopReturn = takeDesktopConnect(window.location.pathname, outcome);
+    if (desktopReturn) window.location.replace(desktopReturn);
+    else {
+      // The address is read and cleaned once after mount.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      applyReturn(outcome);
+    }
   }, []);
   return failed;
 }
 
-/**
- * CC-01 (personal-token KD-3, KD-4): the card of an `agents.connect` decision in the waiting stack. A personal-token
- * server takes the token in the card's field: it lives only in the field's state and leaves it the moment «Connect» is
- * pressed, whatever the outcome (KD-14), and goes only in the decision's body. A personal-OAuth server signs in in
- * the same tab and comes back here. «Not now» declines. The card leaves the stack once the server is connected
- * by any way — the server closes the decision.
- */
-export function ConnectCard({
-  confirmation,
-  byChat,
-  onDecide,
-}: WaitingCardProps) {
+export function ConnectCard(props: WaitingCardProps) {
+  const failed = useContext(ConnectReturnContext);
   const t = useTranslations('agents.connect');
-  const tAgents = useTranslations('agents');
-  const tAccount = useTranslations('account.connections');
-  const id = useId();
-  const content = McpConnectCardSchema.safeParse(confirmation.content);
-  const returnFailed = useContext(ConnectReturnContext);
-  const [token, setToken] = useState('');
-  const [sent, setSent] = useState<Pressed | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
-  const { pressed, busy, failed, decide } = useDecisionSend<
-    Pressed,
-    DecisionRequest
-  >(onDecide);
   const { mcpConnections } = useShellServices();
-
+  const { confirmation, byChat } = props;
+  const content = McpConnectCardSchema.safeParse(confirmation.content);
   if (!content.success) {
     logger.error('[web-feed] connect card outside the contract', {
       decisionId: confirmation.decisionId,
     });
     return null;
   }
-  const { server, url, mode } = content.data;
-  const empty = token === '';
-  const locked = busy || signingIn;
-  const reasonId = `${id}-reason`;
-
-  const send = async (which: Pressed, value?: string): Promise<void> => {
-    setSent(which);
-    // The log names the card and the action, never the token (Security Considerations, 1).
-    logger.info('[web-feed] connect card decision', {
-      decisionId: confirmation.decisionId,
-      server,
-      action: which,
-    });
-    const taken = await decide(
-      which,
-      value === undefined
-        ? { approve: false }
-        : { approve: true, token: value },
-    );
-    if (taken && which === 'connect') {
-      toast.success(t('connected', { server }));
-      mcpConnections.changed();
-    }
-  };
-  const connect = (): void => {
-    if (locked || empty) return;
-    const typed = token;
-    setToken('');
-    void send('connect', typed);
-  };
-
-  const errorLine =
-    failed && sent === 'connect'
-      ? t('failed', { server })
-      : failed && sent === 'notNow'
-        ? tAgents('decision.sendFailed')
-        : mode === 'oauth' && returnFailed === server && !signingIn
-          ? tAccount('connectFailed', { server })
-          : null;
-
+  const { server } = content.data;
   return (
-    <WaitingCard
-      label={t('title', { server })}
-      confirmation={confirmation}
-      state="open"
-      narrow="column"
-      body={
-        <>
-          <OriginLabel confirmation={confirmation} byChat={byChat} />
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-ui font-medium break-words">{server}</span>
-            <span className="text-muted-foreground font-mono text-caption break-all">
-              {url}
-            </span>
-          </div>
-          <p className="text-muted-foreground text-body">
-            {mode === 'token'
-              ? t('explainToken', { server })
-              : t('explainOauth', { server })}
-          </p>
-          {mode === 'token' && (
-            <TokenField
-              id={`${id}-token`}
-              label={t('tokenLabel')}
-              name={t('tokenName', { server })}
-              hint={t('tokenHint', { server })}
-              placeholder={t('tokenPlaceholder')}
-              value={token}
-              onChange={setToken}
-              disabled={busy}
-              onEnter={connect}
-            />
-          )}
-          {mode === 'token' && empty && !busy && (
-            <p id={reasonId} className="sr-only">
-              {t('unavailable')}
-            </p>
-          )}
-          {errorLine !== null && <ErrorLine>{errorLine}</ErrorLine>}
-        </>
-      }
-      actions={
-        <>
-          {mode === 'token' ? (
-            <ApprovalButton
-              label={pressed === 'connect' ? t('connecting') : t('connect')}
-              variant="default"
-              pressed={pressed === 'connect'}
-              busy={locked}
-              unavailable={empty}
-              describedBy={empty && !busy ? reasonId : undefined}
-              onClick={connect}
-            />
-          ) : (
-            <a
-              href={mcpApi.connectUrl(server, confirmation.decisionId)}
-              aria-disabled={locked || undefined}
-              className={cn(
-                buttonVariants({ variant: 'default', size: 'sm' }),
-                'aria-disabled:pointer-events-none aria-disabled:opacity-50',
-              )}
-              onClick={(event) => {
-                if (locked) {
-                  event.preventDefault();
-                  return;
-                }
-                logger.info('[web-feed] connect card sign-in', {
-                  decisionId: confirmation.decisionId,
-                  server,
-                });
-                setSigningIn(true);
-              }}
-            >
-              {signingIn && <StatusGlyph Icon={LoaderCircleIcon} spinning />}
-              {signingIn ? t('signingIn', { server }) : t('signIn', { server })}
-            </a>
-          )}
-          <ApprovalButton
-            label={t('notNow')}
-            variant="outline"
-            pressed={pressed === 'notNow'}
-            busy={locked}
-            onClick={() => void send('notNow')}
-          />
-        </>
-      }
+    <ConnectCardView
+      {...props}
+      onDecide={(decision) => {
+        logger.info('[web-feed] connect card decision', {
+          decisionId: confirmation.decisionId,
+          server,
+          action: decision.approve ? 'connect' : 'notNow',
+        });
+        return props.onDecide(decision);
+      }}
+      origin={<OriginLabel confirmation={confirmation} byChat={byChat} />}
+      onConnected={() => {
+        toast.success(t('connected', { server }));
+        mcpConnections.changed();
+      }}
+      oauth={{
+        href: mcpApi.connectUrl(server, confirmation.decisionId),
+        failed: failed === server,
+        onSignIn: () =>
+          logger.info('[web-feed] connect card sign-in', {
+            decisionId: confirmation.decisionId,
+            server,
+          }),
+      }}
     />
   );
 }

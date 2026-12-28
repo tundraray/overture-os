@@ -1,5 +1,6 @@
 import { ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
+import { McpConnectTargetSchema } from '@overture-os/client';
 import type { Logger } from '@overture-os/common';
 import {
   ConfirmationSchema,
@@ -40,6 +41,7 @@ import {
 } from '@overture-os/contracts';
 import {
   FileUploadSchema,
+  UnsavedChangesPromptSchema,
   type DesktopActions,
   type Reply,
 } from '../shared/desktop';
@@ -111,6 +113,11 @@ export function registerBridge(
   const agentId = AgentViewSchema.shape.agentId;
   const agent = z.tuple([agentId]);
   const doc = z.tuple([DocumentIdSchema]);
+  handle(
+    'setUnsavedChangesPrompt',
+    z.tuple([UnsavedChangesPromptSchema]),
+    actions.setUnsavedChangesPrompt,
+  );
   handle('listThreadFiles', thread, actions.listThreadFiles);
   handle('readFileText', file, actions.readFileText);
   handle(
@@ -172,6 +179,16 @@ export function registerBridge(
   handle('restartAgent', agent, actions.restartAgent);
   handle('watchAgent', agent, actions.watchAgent);
   handle('unwatchAgent', agent, actions.unwatchAgent);
+  handle(
+    'beginMcpConnect',
+    z.tuple([McpConnectTargetSchema]),
+    actions.beginMcpConnect,
+  );
+  handle(
+    'cancelMcpConnect',
+    z.tuple([McpConnectTargetSchema.shape.decisionId]),
+    actions.cancelMcpConnect,
+  );
   handle('currentUser', empty, actions.currentUser);
   handle('signIn', empty, actions.signIn);
   handle('cancelSignIn', empty, actions.cancelSignIn);

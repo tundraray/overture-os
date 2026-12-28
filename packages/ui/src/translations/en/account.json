@@ -5,5 +5,8 @@
       "decisions_and_failures": "Decisions and failures",
       "off": "Off"
     }
+  },
+  "connections": {
+    "connectFailed": "Couldn't connect the {server} account: sign-in was canceled or not finished. Try again."
   }
 }

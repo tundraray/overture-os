@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
   app,
+  BrowserWindow,
   clipboard,
   dialog,
   session,
@@ -44,6 +45,7 @@ import {
   type CurrentUser,
 } from '@overture-os/contracts';
 import type { DesktopActions, DesktopSession } from '../shared/desktop';
+import { connectInBrowser } from './mcp-connect';
 import { browserLogin } from './browser-login';
 import { watchThread } from './chat-stream';
 
@@ -98,6 +100,23 @@ export function createDesktop(
     profile = null;
   }
 
+  let unsavedPrompt:
+    Parameters<DesktopActions['setUnsavedChangesPrompt']>[0] | undefined;
+  window.on('will-prevent-unload', (event) => {
+    const owner = BrowserWindow.fromWebContents(window);
+    if (!owner || !unsavedPrompt) return;
+    const { title, message, stay, leave } = unsavedPrompt;
+    const choice = dialog.showMessageBoxSync(owner, {
+      type: 'question',
+      title,
+      message,
+      buttons: [stay, leave],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (choice === 1) event.preventDefault();
+  });
   window.once('destroyed', closeProfile);
 
   function signedOut() {
@@ -256,6 +275,7 @@ export function createDesktop(
     if (!canceled) await writeFile(filePath, new Uint8Array(bytes));
   }
 
+  const connections = new Map<string, AbortController>();
   const library = createLibraryReads(apiRequest);
   async function watchSource(source: FeedSource | null) {
     const key = source && sourceKeyOf(source);
@@ -313,6 +333,39 @@ export function createDesktop(
   }
   return {
     ...createChatApi(apiRequest),
+    async setUnsavedChangesPrompt(prompt) {
+      unsavedPrompt = prompt;
+    },
+    async beginMcpConnect(target) {
+      const sessionSignal = activeSession();
+      if (connections.has(target.decisionId))
+        throw new DesktopError('Connection is already open.');
+      const controller = new AbortController();
+      connections.set(target.decisionId, controller);
+      const signal = AbortSignal.any([sessionSignal, controller.signal]);
+      try {
+        const result = await connectInBrowser(
+          __SERVER_ORIGIN__,
+          target,
+          signal,
+        );
+        if (signal.aborted) return 'cancelled';
+        const owner = BrowserWindow.fromWebContents(window);
+        if (owner?.isMinimized()) owner.restore();
+        owner?.focus();
+        return result;
+      } catch (error) {
+        if (signal.aborted) return 'cancelled';
+        throw error;
+      } finally {
+        if (connections.get(target.decisionId) === controller)
+          connections.delete(target.decisionId);
+      }
+    },
+    async cancelMcpConnect(id) {
+      connections.get(id)?.abort();
+      connections.delete(id);
+    },
     listRecords: library.list,
     async readBriefLearning(deepAgentName) {
       const signal = activeSession();

@@ -75,7 +75,6 @@
     "connecting": "Going to {server}…",
     "connectedNotice": "{server} account connected",
     "disconnectedNotice": "{server} account disconnected",
-    "connectFailed": "Couldn't connect the {server} account: sign-in was canceled or not finished. Try again.",
     "connectFailedUnknown": "Couldn't connect the account. Try again.",
     "empty": "Nothing to connect yet",
     "emptyCaption": "When an administrator gives you access to a server with personal sign-in, it will appear here.",

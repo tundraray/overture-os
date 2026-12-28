@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { ChatApi, ThreadRefusal } from '@overture-os/client';
+import type {
+  ChatApi,
+  McpConnectTarget,
+  ThreadRefusal,
+} from '@overture-os/client';
 import {
   FileSummarySchema,
   type CurrentUser,
@@ -15,12 +19,26 @@ export const FileUploadSchema = z.object({
   bytes: z.instanceof(ArrayBuffer),
 });
 
+export const UnsavedChangesPromptSchema = z.object({
+  title: z.string(),
+  message: z.string(),
+  stay: z.string(),
+  leave: z.string(),
+});
+
 export type DesktopSession =
   | { status: 'signed-in'; user: CurrentUser }
   | { status: 'signed-out' }
   | { status: 'reconnecting' };
 
 export type DesktopActions = ChatApi & {
+  setUnsavedChangesPrompt: (
+    prompt: z.infer<typeof UnsavedChangesPromptSchema>,
+  ) => Promise<void>;
+  beginMcpConnect: (
+    target: McpConnectTarget,
+  ) => Promise<'connected' | 'failed' | 'cancelled'>;
+  cancelMcpConnect: (decisionId: string) => Promise<void>;
   currentUser: () => Promise<CurrentUser | null>;
   signIn: () => Promise<CurrentUser | null>;
   cancelSignIn: () => Promise<void>;

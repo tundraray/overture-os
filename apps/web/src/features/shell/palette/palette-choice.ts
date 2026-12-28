@@ -1,8 +1,11 @@
 'use client';
 
-import { useSidebar } from '@overture-os/ui';
+import {
+  useSidebar,
+  type PaletteStep,
+  type PaletteChoice,
+} from '@overture-os/ui';
 import { usePathname } from 'next/navigation';
-import type { ConversationMatch } from '@overture-os/contracts';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import { useCopyThreadLink } from '@/components/thread-menu';
 import { useExportThread } from '@/components/export-thread';
@@ -19,19 +22,8 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { goTargetPath, type PaletteCommand } from './palette-commands';
 import { SETTINGS_INDEX, settingsHref } from './settings-index';
 
-/** The second step of a command (HO-11, «Второй шаг»): a choice of section or a name to type. */
-export type PaletteStep = 'move' | 'section-name' | 'rename';
-
-/** A row of the palette's list: what choosing it does. */
-export type PaletteOption =
-  | { kind: 'command'; command: PaletteCommand }
-  | { kind: 'match'; match: ConversationMatch; position: number }
-  | { kind: 'retry' }
-  | { kind: 'section'; sectionId: string }
-  | { kind: 'new-section' }
-  | { kind: 'remove-from-section' }
-  | { kind: 'save' };
-
+export type { PaletteStep } from '@overture-os/ui';
+type PaletteOption = PaletteChoice<PaletteCommand>;
 type PaletteChoiceInput = {
   /** The conversation open in the main area; absent outside a conversation. */
   remoteId: string | undefined;

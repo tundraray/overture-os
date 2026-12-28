@@ -53,3 +53,9 @@ export const TRACKER_PATH = '/tasks';
 export const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
 export const trackerTaskPath = (id: string): string =>
   `${TRACKER_PATH_PREFIX}${encodeURIComponent(id)}`;
+
+export const LIBRARY_PATH = '/library';
+export const LIBRARY_PATH_PREFIX = `${LIBRARY_PATH}/`;
+/** The library page of a record as opened from its offer, chip or details. */
+export const recordPath = (id: string): string =>
+  `${LIBRARY_PATH_PREFIX}${encodeURIComponent(id)}`;

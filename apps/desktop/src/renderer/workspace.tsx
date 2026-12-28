@@ -1,3 +1,4 @@
+import { DesktopPalette } from './palette';
 import {
   Activity,
   useEffect,
@@ -69,8 +70,12 @@ import { Chat, type BesideDraft } from './chat';
 import { isHeld, leaveThenGo, useDocumentPlatform } from '@overture-os/ui';
 import { tabKey } from '@overture-os/client';
 import { ToastScope } from './toast-scope';
-import { DocumentProvider } from './conversation-documents';
+import {
+  DocumentProvider,
+  ThreadDocumentsScope,
+} from './conversation-documents';
 import type { OverviewRead } from './conversation-overview';
+import { DesktopConnectContext, useDesktopConnect } from './connect-card';
 import { BesideConversation } from './beside-conversation';
 import { Archive } from './archive';
 import { ChatSidebar, useThreadTitle } from './chat-sidebar';
@@ -280,6 +285,8 @@ function WorkspaceTabs({
     }
   }
 
+  const newChat = () => open(null, 'composer');
+
   async function openById(
     threadId: string,
     target: Tab['target'] = null,
@@ -345,6 +352,8 @@ function WorkspaceTabs({
   }
 
   function closeTab(key: string) {
+    const closed = tabs.find((tab) => tab.key === key);
+    if (closed?.thread) desktopConnect.cancelThread(closed.thread.id);
     pending.current = null;
     const others = tabs.filter((tab) => tab.key !== key);
     if (others.length === 0) others.push(newTab(null));
@@ -409,6 +418,7 @@ function WorkspaceTabs({
     toast(announce('besideOpened'), { toasterId });
   }
 
+  const desktopConnect = useDesktopConnect(openById);
   const sharedChat = {
     models,
     records,
@@ -437,8 +447,8 @@ function WorkspaceTabs({
     void reload();
   }
 
-  return (
-    <>
+  const workspace = (
+    <DesktopConnectContext value={desktopConnect}>
       <Activity mode={connected ? 'visible' : 'hidden'}>
         <HistorySelectionProvider
           focusFallback={() =>
@@ -711,6 +721,27 @@ function WorkspaceTabs({
                 {panelThread && connected && panelThread.forkCount > 0 && (
                   <ThreadForksMenu thread={panelThread} openThread={open} />
                 )}
+                {connected && (
+                  <DesktopPalette
+                    thread={panelThread ?? null}
+                    history={history}
+                    panel={panel}
+                    chat={isChat}
+                    places={places}
+                    actions={actions}
+                    overview={overview?.threadId === threadId ? overview : null}
+                    find={() => {
+                      if (threadId) openConversationFind(find.store, threadId);
+                    }}
+                    openArchive={() => openPage(ARCHIVE)}
+                    newChat={newChat}
+                    focusComposer={focusConversation}
+                    openById={openById}
+                    openMatch={openMatch}
+                    setArchived={setArchived}
+                    togglePanel={togglePanel}
+                  />
+                )}
                 {threadId && (
                   <ConversationFindButton
                     shortcut={shortcutLabel(
@@ -742,7 +773,7 @@ function WorkspaceTabs({
                   className="size-7 touch:size-9"
                   aria-label={t('tabs.newChat')}
                   tooltip={t('sidebar.newChat')}
-                  onClick={() => open(null)}
+                  onClick={newChat}
                 >
                   <Plus />
                 </TooltipIconButton>
@@ -853,6 +884,9 @@ function WorkspaceTabs({
         )}
       </WorkspaceLayout>
       <Toaster id={toasterId} />
-    </>
+    </DesktopConnectContext>
+  );
+  return (
+    <ThreadDocumentsScope threadId={threadId}>{workspace}</ThreadDocumentsScope>
   );
 }

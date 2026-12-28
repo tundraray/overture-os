@@ -1,7 +1,12 @@
 'use client';
 import { useTranslations } from 'use-intl';
 import {
+  TRAINER_PLAN_CONFIRMATION,
+  TRAINER_OFFER_CONFIRMATION,
+  IDENTITY_INSTRUCTIONS_CONFIRMATION,
+  type TrainerOfferCard,
   AGENTS_TOOL_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
@@ -18,11 +23,14 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { InstructionsCard } from './instructions-card';
+import { TrainerPlanCard } from './trainer-plan-card';
+import { OfferCard } from './trainer-offer-card';
 import { BriefLearningNote } from './brief-learning-note';
 import { RecordDecisionBody } from './record-decision-body';
 import { QuestionCard, ElicitationCard } from './question-card';
 import { DecisionCard } from './decision-card';
-import { ErrorLine, WaitingCard } from './card-parts';
+import { ErrorLine, WaitingCard, type WaitingCardProps } from './card-parts';
 import { openDecisions } from './waiting-title';
 import { useWaitingStack, WaitingStackView } from './waiting-stack';
 
@@ -32,9 +40,15 @@ export function ConversationWaitingStack({
   area,
   onDecide,
   readBriefLearning,
+  renderConnect,
   revealRef,
   readRecordNames,
+  trainingCapUsd,
+  renderOfferedRecord,
 }: {
+  renderConnect: (props: WaitingCardProps) => ReactNode;
+  trainingCapUsd: number | null;
+  renderOfferedRecord: (agent: TrainerOfferCard['agent']) => ReactNode;
   revealRef?: RefObject<{ reveal: (id: string) => void } | null>;
   readRecordNames: () => Promise<Record<string, string>>;
   readBriefLearning: (name: string) => Promise<boolean>;
@@ -60,6 +74,14 @@ export function ConversationWaitingStack({
             onDecide(confirmation.decisionId, answer),
         };
         switch (confirmation.kind) {
+          case AGENTS_CONNECT_CONFIRMATION:
+            return renderConnect(props);
+          case IDENTITY_INSTRUCTIONS_CONFIRMATION:
+            return <InstructionsCard {...props} />;
+          case TRAINER_PLAN_CONFIRMATION:
+            return <TrainerPlanCard {...props} capUsd={trainingCapUsd} />;
+          case TRAINER_OFFER_CONFIRMATION:
+            return <OfferCard {...props} renderAgent={renderOfferedRecord} />;
           case AGENTS_TOOL_CONFIRMATION:
           case AGENTS_BRIEF_CONFIRMATION:
           case AGENTS_ACTION_PLAN_CONFIRMATION:

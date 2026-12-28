@@ -29,6 +29,7 @@ export type OverviewRead = Pick<Feed, 'view' | 'error'> & {
   threadId: string;
   conversation: ReturnType<typeof createConversation>;
   reveal: (id: string) => void;
+  compact?: () => Promise<void>;
 };
 
 export function ConversationOverview({

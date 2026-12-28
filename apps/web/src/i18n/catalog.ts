@@ -28,6 +28,10 @@ const en = {
   ...uiMessages.en,
   account: {
     ...enAccount,
+    connections: {
+      ...enAccount.connections,
+      ...uiMessages.en.account.connections,
+    },
     notifications: {
       ...enAccount.notifications,
       ...uiMessages.en.account.notifications,
@@ -74,6 +78,10 @@ const ru: Messages = {
   ...uiMessages.ru,
   account: {
     ...ruAccount,
+    connections: {
+      ...ruAccount.connections,
+      ...uiMessages.ru.account.connections,
+    },
     notifications: {
       ...ruAccount.notifications,
       ...uiMessages.ru.account.notifications,

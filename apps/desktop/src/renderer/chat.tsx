@@ -17,6 +17,7 @@ import {
   isActive,
   isChatFailureReason,
   quotedText,
+  recordPath,
   type ChatApi,
   type SeedChip,
   type Pill,
@@ -32,6 +33,8 @@ import {
 import {
   ArchivedStrip,
   AnswerLinkContext,
+  AnswerLink,
+  StateBadge,
   Button,
   ChatFeed,
   ChatFrame,
@@ -62,6 +65,7 @@ import {
 } from '@overture-os/ui';
 import { createConversation, emptyFeed } from './conversation';
 import { AgentTreeSection, orderAgents } from '@overture-os/ui';
+import { DesktopConnectCard } from './connect-card';
 import { useToastScope } from './toast-scope';
 import { FilePanelContext, type OpenPanelTab } from './conversation-files';
 import type { OverviewRead } from './conversation-overview';
@@ -163,6 +167,18 @@ export function Chat({
   const { view, draft, error } = feed;
   const waitingStack = useRef<{ reveal: (id: string) => void } | null>(null);
   const threadId = thread?.id;
+  const compact = useCallback(async () => {
+    if (!view?.chat.compactable || compacting) return;
+    setCompacting(true);
+    setCompactFailed(false);
+    try {
+      await conversation.compact(view.thread.id);
+    } catch {
+      setCompactFailed(true);
+    } finally {
+      setCompacting(false);
+    }
+  }, [view, compacting, conversation]);
   useEffect(() => {
     if (active && threadId && onOverview)
       onOverview({
@@ -171,8 +187,18 @@ export function Chat({
         error,
         conversation,
         reveal: (id) => waitingStack.current?.reveal(id),
+        compact: view?.chat.compactable && !compacting ? compact : undefined,
       });
-  }, [active, threadId, view, error, conversation, onOverview]);
+  }, [
+    active,
+    threadId,
+    view,
+    error,
+    conversation,
+    onOverview,
+    compacting,
+    compact,
+  ]);
   const choices = useDesktopChoices({
     records: records.data ?? [],
     user,
@@ -282,19 +308,6 @@ export function Chat({
     field.current?.focus();
   }
 
-  async function compact() {
-    if (!view?.chat.compactable || compacting) return;
-    setCompacting(true);
-    setCompactFailed(false);
-    try {
-      await conversation.compact(view.thread.id);
-    } catch {
-      setCompactFailed(true);
-    } finally {
-      setCompacting(false);
-    }
-  }
-
   async function send() {
     if (disabled) return;
     setFailed(false);
@@ -350,9 +363,51 @@ export function Chat({
             {view && (
               <Activity mode={active ? 'visible' : 'hidden'}>
                 <ConversationWaitingStack
+                  renderConnect={(props) => (
+                    <DesktopConnectCard {...props} threadId={view.thread.id} />
+                  )}
                   revealRef={waitingStack}
                   area={dock}
                   readBriefLearning={window.desktop.readBriefLearning}
+                  trainingCapUsd={user.trainingCapUsd}
+                  renderOfferedRecord={(agent) => {
+                    const row = records.data?.find(
+                      (record) => record.id === agent.id,
+                    );
+                    const name = builtinName(
+                      {
+                        name: agent.name,
+                        builtinKey: row?.builtinKey ?? null,
+                        plugin: row?.plugin ?? null,
+                      },
+                      user.language ?? 'en',
+                    );
+                    if (records.data && !row)
+                      return (
+                        <span className="flex items-center gap-1.5 text-ui font-medium">
+                          {name}
+                          <StateBadge state="off">
+                            {t('library.label.unavailable', {
+                              kind: agent.kind,
+                            })}
+                          </StateBadge>
+                        </span>
+                      );
+                    return (
+                      <AnswerLinkContext value={openAnswerLink}>
+                        <AnswerLink
+                          title={name}
+                          className="text-foreground self-start text-ui font-medium underline-offset-2 hover:underline"
+                          policy={{
+                            kind: 'new-tab',
+                            href: recordPath(agent.id),
+                          }}
+                        >
+                          {name}
+                        </AnswerLink>
+                      </AnswerLinkContext>
+                    );
+                  }}
                   readRecordNames={readRecordNames}
                   decisions={view.decisions}
                   rootAgentId={view.chat.rootAgentId}

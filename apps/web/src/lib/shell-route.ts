@@ -13,6 +13,9 @@ import {
   TRACKER_PATH_PREFIX,
   documentPagePath,
   ARCHIVE_PATH,
+  LIBRARY_PATH,
+  LIBRARY_PATH_PREFIX,
+  recordPath,
   singleSegment,
   threadIdOf,
 } from '@overture-os/client';
@@ -60,8 +63,6 @@ export const ACCOUNT_THEME_PATH = `${ACCOUNT_PATH}#${THEME_SECTION_ID}`;
 export const NOTIFICATIONS_SECTION_ID =
   'notifications' satisfies AccountSectionId;
 
-const LIBRARY_PATH = '/library';
-const LIBRARY_PATH_PREFIX = `${LIBRARY_PATH}/`;
 /**
  * The kinds the record editor opens (agent-guidance KD-5); a deep agent has no form (UXRD KD-1). Their new-record
  * addresses sit under the library but are parsed before a record id, so no record id can take them.
@@ -185,9 +186,7 @@ export const notificationsPath = (): string => NOTIFICATIONS_PATH;
 /** The only way the library list path is built. */
 export const libraryPath = (): string => LIBRARY_PATH;
 
-/** The only way a user's record page path is built. */
-export const recordPath = (id: string): string =>
-  `${LIBRARY_PATH_PREFIX}${encodeURIComponent(id)}`;
+export { recordPath } from '@overture-os/client';
 
 /** The only way a user's memory page path of a deep agent is built. */
 export const memoryPath = (id: string): string =>

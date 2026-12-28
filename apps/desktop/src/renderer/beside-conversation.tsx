@@ -10,6 +10,7 @@ import {
 import { threadRefusal } from '@overture-os/client';
 import type { ThreadSummary } from '@overture-os/contracts';
 import type { BesideDraft } from './chat';
+import { ThreadDocumentsScope } from './conversation-documents';
 
 export function BesideConversation({
   id,
@@ -60,7 +61,7 @@ export function BesideConversation({
       <TabLoading />
     );
   return (
-    <>
+    <ThreadDocumentsScope threadId={id}>
       <BesideHeading
         title={thread.title ?? t('beside.untitled')}
         open={() => {
@@ -71,6 +72,6 @@ export function BesideConversation({
       <div className="min-h-0 flex-1">
         {renderChat(thread, draft, () => setMissing(true), update)}
       </div>
-    </>
+    </ThreadDocumentsScope>
   );
 }

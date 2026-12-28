@@ -26,3 +26,5 @@ export * from './file-preview';
 export type { EditableDocument, DocumentApi } from './document-api';
 export * from './document-feed';
 export * from './agent-launch';
+export * from './mcp-connect';
+export { adjacentThread } from './adjacent-thread';

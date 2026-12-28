@@ -273,3 +273,15 @@ export * from './subagent-list';
 export * from './agent-handoff';
 export { useOpenTarget } from './use-open-target';
 export * from './documents';
+export * from './connect-card';
+export { TokenField } from './token-field';
+export * from './chat-command-palette';
+export * from './chat-palette-commands';
+export * from './shortcut-help';
+export * from './shell-shortcuts';
+export {
+  InstructionsCard,
+  InstructionOverflowError,
+} from './instructions-card';
+export { TrainerPlanCard } from './trainer-plan-card';
+export { OfferCard } from './trainer-offer-card';
