@@ -12,6 +12,11 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ConversationFind,
+  ConversationFindButton,
+  isApplePlatform,
+  openConversationFind,
+  shortcutLabel,
   ModelSearchAnnouncer,
   NotificationBell,
   HistorySelectionProvider,
@@ -48,7 +53,7 @@ import { Archive } from './archive';
 import { ChatSidebar, useThreadTitle } from './chat-sidebar';
 import { SelectedMessageDialog } from './selected-message-dialog';
 import { useHistoryActions } from './history-actions';
-import type { ChatTarget } from './search';
+import { isMessageMatch, useConversationFind, type ChatTarget } from './search';
 
 const ARCHIVE = 'archive';
 const NOTIFICATIONS = 'notifications';
@@ -131,6 +136,8 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
   const listed = new Map(history?.map((thread) => [thread.id, thread]));
   const selected = tabs.find((tab) => tab.key === active);
   const isChat = selected?.kind === 'chat';
+  const threadId = connected ? (selected?.thread?.id ?? null) : null;
+  const find = useConversationFind(threadId);
   useEffect(() => {
     if (!connected || isChat) return;
     void window.desktop.watch(null).catch(() => void reload());
@@ -213,11 +220,10 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
   }
 
   function openMatch(match: ConversationMatch, onMissing?: () => void) {
+    if (find.store.getState().threadId !== null) find.store.scope(null);
     return openById(
       match.threadId,
-      match.place === 'message' && !match.agent && match.seq !== null
-        ? { seq: match.seq }
-        : null,
+      isMessageMatch(match) ? { seq: match.seq } : null,
       onMissing,
     );
   }
@@ -463,6 +469,15 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                 );
               })}
             </TabsList>
+            {threadId && (
+              <ConversationFindButton
+                shortcut={shortcutLabel(
+                  'find-in-conversation',
+                  isApplePlatform(navigator),
+                )}
+                onClick={() => openConversationFind(find.store, threadId)}
+              />
+            )}
             <NotificationBell
               store={notifications}
               current={active === NOTIFICATIONS}
@@ -478,6 +493,11 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
               <Plus />
             </TooltipIconButton>
           </ShellHeader>
+          <ConversationFind
+            store={find.store}
+            threadId={threadId}
+            focusFallback={focusConversation}
+          />
           {tabs.map((tab) => (
             <TabsContent
               key={tab.key}
@@ -534,7 +554,11 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                   fork={actions.fork}
                   openThread={openById}
                   deleted={deleted}
-                  target={tab.target}
+                  target={
+                    tab.key === active && find.target !== undefined
+                      ? find.target
+                      : tab.target
+                  }
                   tabKey={tab.key}
                   thread={tab.thread}
                   history={history}

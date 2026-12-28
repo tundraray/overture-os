@@ -8,7 +8,7 @@ import {
   matchShortcut,
   shortcutLabel,
   type Shortcut,
-} from '@/lib/keyboard-shortcuts';
+} from '@overture-os/ui';
 
 /**
  * The shell's one keydown listener (history-organisation KD-4): on the window in the capture phase, so a matched

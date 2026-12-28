@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
+import { cn, SEARCH_MARK_CLASS } from '@overture-os/ui';
 import {
   GenerativeUIRender,
   type GenerativeUISpec,
@@ -10,10 +10,7 @@ import type { PresentBlock } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { PropsWithChildren } from 'react';
 
-import {
-  SEARCH_MARK_CLASS,
-  useCallMarkProps,
-} from '@/features/chat/feed/search-target';
+import { useCallMarkProps } from '@/features/chat/feed/search-target';
 import { PresentationChart } from './presentation-chart';
 import { PresentationDiagram } from './presentation-diagram';
 import { PresentationHeatmap } from './presentation-heatmap';

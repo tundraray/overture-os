@@ -43,7 +43,7 @@ import {
 } from '@overture-os/ui';
 import { createConversation, emptyFeed } from './conversation';
 import { Messages, UserMessage } from './messages';
-import { useSearchTarget, type ChatTarget } from './search';
+import { useSearchTarget, type FeedTarget } from './search';
 import { useRestoreThread } from './archive';
 import type { HistoryActions } from './history-actions';
 
@@ -57,7 +57,7 @@ type ChatProps = {
   fork: HistoryActions['fork'];
   openThread: (id: string) => Promise<void>;
   deleted: (id: string) => void;
-  target: ChatTarget;
+  target: FeedTarget;
   update: (key: string, thread: ThreadSummary) => void;
   reloadHistory: () => Promise<void>;
   setArchived: ChatApi['setThreadArchived'];

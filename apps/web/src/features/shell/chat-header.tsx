@@ -3,6 +3,7 @@
 import {
   useSidebar,
   Button,
+  ConversationFindButton,
   buttonVariants,
   cn,
   ShellHeader,
@@ -22,7 +23,6 @@ import {
   GitBranchIcon,
   MenuIcon,
   PanelRightIcon,
-  SearchIcon,
   SquarePenIcon,
   WorkflowIcon,
 } from 'lucide-react';
@@ -145,18 +145,7 @@ export function ChatHeaderView({
       {heading ?? <PageTitle title={title} />}
       {action}
       {onFind !== undefined && (
-        <WithTooltip label={t('find.openTooltip', { shortcut: findShortcut })}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={ICON_BUTTON}
-            aria-label={t('find.open')}
-            aria-keyshortcuts="Control+F Meta+F"
-            onClick={onFind}
-          >
-            <SearchIcon aria-hidden />
-          </Button>
-        </WithTooltip>
+        <ConversationFindButton shortcut={findShortcut} onClick={onFind} />
       )}
       {showWorkspaceToggle && (
         <Button

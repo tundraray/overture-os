@@ -1,13 +1,12 @@
 'use client';
 
-import { Button, cn } from '@overture-os/ui';
+import { Button, cn, isSaveShortcut } from '@overture-os/ui';
 import { useEffect, type KeyboardEvent, type MouseEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useSavedShown } from '@/hooks/use-saved-shown';
 import { isApiRequestError } from '@/lib/api/api-request';
-import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { CAPTION, FormError } from '@/components/admin-form';
 import { ChangedDot } from './level-select';
 import type { DraftStatus } from './use-level-draft';

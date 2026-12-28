@@ -162,9 +162,11 @@ export function createConversation(
     };
   }
 
+  let loadingEarlier = false;
   async function earlier() {
     const first = feed.view?.entries[0];
-    if (!thread || !first) return;
+    if (!thread || !first || loadingEarlier) return;
+    loadingEarlier = true;
     try {
       const older = await api.getConversation(thread.id, {
         beforeSeq: first.seq,
@@ -181,6 +183,8 @@ export function createConversation(
         });
     } catch {
       patch({ error: 'chat.loadEarlierFailed' });
+    } finally {
+      loadingEarlier = false;
     }
   }
 

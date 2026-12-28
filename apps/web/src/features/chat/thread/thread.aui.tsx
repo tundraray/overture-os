@@ -7,13 +7,13 @@ import {
   cn,
   TooltipIconButton,
   Skeleton,
+  UPPER_THIRD_CLASS,
 } from '@overture-os/ui';
 import { useAttachFiles } from '@/features/chat/thread/composer-file-row';
 import { FileDropZone } from '@/features/chat/thread/file-drop-zone';
 import {
   alignInUpperThird,
   SearchMarkProvider,
-  UPPER_THIRD_CLASS,
   useFeedSearchMark,
   type SearchMark,
 } from '@/features/chat/feed/search-target';

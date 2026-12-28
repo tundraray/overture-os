@@ -46,8 +46,11 @@ import {
   setMarkdownSource,
 } from '@milkdown/kit/utils';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { CODE_BLOCK_CLASS, CODE_BLOCK_WRAPPER_CLASS } from '@overture-os/ui';
-import { matchShortcut } from '@/lib/keyboard-shortcuts';
+import {
+  CODE_BLOCK_CLASS,
+  CODE_BLOCK_WRAPPER_CLASS,
+  matchShortcut,
+} from '@overture-os/ui';
 import { logger } from '@/lib/logger';
 import { assembleMarkdown } from './assemble-markdown';
 import { readVerbatim } from './block-kinds';

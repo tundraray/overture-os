@@ -9,8 +9,7 @@ import {
   trackerPath,
   type AdminSection,
 } from '@/lib/shell-route';
-import { foldForMatch } from '@overture-os/ui';
-import type { Shortcut } from '@/lib/keyboard-shortcuts';
+import { foldForMatch, type Shortcut } from '@overture-os/ui';
 import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 
 /** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */

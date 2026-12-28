@@ -6,6 +6,7 @@ import {
   TimelineChevron,
   useAnswerRows,
   StatusGlyph,
+  SEARCH_MARK_CLASS,
 } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import {
@@ -23,7 +24,6 @@ import {
 } from '@/components/collapsible-root';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
-  SEARCH_MARK_CLASS,
   useCallMarkProps,
   useOpenOnMark,
 } from '@/features/chat/feed/search-target';

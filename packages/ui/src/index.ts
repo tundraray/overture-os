@@ -18,7 +18,15 @@ export * from './show-more-button';
 export * from './marked-text';
 export * from './use-now';
 export * from './conversation-search';
-export { titleAroundMark, useMatchText } from './search-result';
+export * from './conversation-find';
+export * from './keyboard-shortcuts';
+export {
+  SEARCH_MARK_CLASS,
+  SEARCH_MARK_USER_BUBBLE_CLASS,
+  UPPER_THIRD_CLASS,
+  titleAroundMark,
+  useMatchText,
+} from './search-result';
 export * from './archive-view';
 export * from './archived-strip';
 export { ARCHIVE_ROW_ATTRIBUTE } from './archive-row';

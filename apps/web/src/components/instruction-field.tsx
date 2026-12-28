@@ -1,6 +1,12 @@
 'use client';
 
-import { Button, cn, Skeleton, Textarea } from '@overture-os/ui';
+import {
+  Button,
+  cn,
+  Skeleton,
+  Textarea,
+  isSaveShortcut,
+} from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -10,7 +16,6 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { useTranslations } from 'next-intl';
 import { LoaderCircle } from 'lucide-react';
 import {

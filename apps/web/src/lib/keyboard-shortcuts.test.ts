@@ -6,7 +6,7 @@ import {
   matchShortcut,
   shortcutKeys,
   shortcutLabel,
-} from './keyboard-shortcuts';
+} from '@overture-os/ui';
 
 type Keys = Pick<
   KeyboardEventInit,

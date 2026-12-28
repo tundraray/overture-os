@@ -37,27 +37,6 @@ const SearchMarkContext = createContext<SearchMark | null>(null);
 /** Hands the feed's mark to its messages and tool-call blocks; null — nothing is marked. */
 export const SearchMarkProvider = SearchMarkContext.Provider;
 
-/**
- * The scroll margin that keeps an element `alignInUpperThird` scrolls to in the feed's upper third: 96 px, clear of
- * the find bar over the feed (8 px down, up to about 80 px tall with its snippet line).
- */
-export const UPPER_THIRD_CLASS = 'scroll-mt-24';
-
-/**
- * search-result.md, the match target: `--muted` across the element and a 2 px `--ring` bar on the left, static
- * (no transition). The bar stands 6 px out of the element's left edge, the gap in `--muted`, so it covers no text
- * and moves nothing.
- */
-export const SEARCH_MARK_CLASS = `${UPPER_THIRD_CLASS} data-search-target:bg-muted data-search-target:shadow-[-6px_0_0_0_var(--color-muted),-8px_0_0_0_var(--color-ring)]`;
-
-/**
- * A user's message: a band across it would hide its tinted bubble. The bubble takes a 2 px
- * `--ring` outline inside its edge instead; the root only keeps the scroll margin, `UPPER_THIRD_CLASS`. Goes on the
- * bubble; the root is `group/message`.
- */
-export const SEARCH_MARK_USER_BUBBLE_CLASS =
-  'group-data-[search-target]/message:ring-2 group-data-[search-target]/message:ring-ring group-data-[search-target]/message:ring-inset';
-
 /** The attributes that mark an element and let it take focus programmatically (search-result.md, opening). */
 const markedProps = (marked: boolean) =>
   marked ? { 'data-search-target': '', tabIndex: -1 } : {};

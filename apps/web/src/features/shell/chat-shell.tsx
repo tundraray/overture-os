@@ -2,6 +2,7 @@
 
 import {
   SidebarInset,
+  ConversationFind,
   useSidebar,
   FEED_MIN_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -40,7 +41,7 @@ import {
 } from '@/features/chat/feed/feed-context';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { useThreadDocuments } from '@/features/chat/cards/notepad-document';
-import type { FocusTarget } from '@/lib/focus';
+import { focusShellTarget, type FocusTarget } from '@/lib/focus';
 import type { LiveStore, OpenEventSource } from '@/lib/live/live-store';
 import {
   isPageRoute,
@@ -53,7 +54,6 @@ import { AppSidebar } from './app-sidebar';
 import { CancelledEdits } from './cancelled-edits';
 import { ChatHeader } from './chat-header';
 import { ChatRuntimeProvider } from './chat-runtime-provider';
-import { ConversationFind } from './conversation-find';
 import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
 import { MainView } from './main-view';
@@ -160,7 +160,7 @@ function ShellMain({ children }: { children: ReactNode }) {
   const route = parseShellRoute(usePathname());
   // Panel and library routes have no panel (feed-widgets UXRD FW-09): its button is hidden.
   const workspaceAllowed = route.kind === 'chat';
-  const { live, panel } = useShellServices();
+  const { conversationFind, feedTargets, live, panel } = useShellServices();
   const workspaceOpen = useStore(panel, (state) => state.open);
   // The dragged width lives for the tab session only.
   const [workspaceSize, setWorkspaceSize] = useState<number>();
@@ -290,12 +290,12 @@ function ShellMain({ children }: { children: ReactNode }) {
               />
               <ConnectionBar live={live} />
             </PageTop>
-            {/* EL-10: the find bar's anchor right under the header, so the bar does not scroll with the feed. */}
-            {route.kind === 'chat' && (
-              <div className="@container relative h-0 shrink-0">
-                <ConversationFind />
-              </div>
-            )}
+            <ConversationFind
+              threadId={route.kind === 'chat' ? (mainRemoteId ?? null) : null}
+              store={conversationFind}
+              onClose={() => feedTargets.open(null)}
+              focusFallback={() => focusShellTarget('composer')}
+            />
             <div className="min-h-0 flex-1">
               {/* The main conversation's plan cards read the list the panel reads (chat-elements KD-2). */}
               <ChatTasksContext value={chatTasks}>

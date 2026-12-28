@@ -1,13 +1,17 @@
 'use client';
 
 import * as React from 'react';
-import { SidebarProvider as ShellProvider, useSidebar } from '@overture-os/ui';
+import {
+  SidebarProvider as ShellProvider,
+  useSidebar,
+  isShortcutBlocked,
+  matchShortcut,
+} from '@overture-os/ui';
 import {
   SIDEBAR_COOKIE_MAX_AGE,
   SIDEBAR_STATE_COOKIE,
   SIDEBAR_WIDTH_COOKIE,
 } from '@/lib/shell/sidebar-settings';
-import { isShortcutBlocked, matchShortcut } from '@/lib/keyboard-shortcuts';
 import { logger } from '@/lib/logger';
 
 function saveOpen(open: boolean) {

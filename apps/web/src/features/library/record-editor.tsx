@@ -1,6 +1,6 @@
 'use client';
 
-import { cn, builtinName } from '@overture-os/ui';
+import { cn, builtinName, isSaveShortcut } from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -21,7 +21,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ThreadNotice } from '@/components/thread-notice';
 import { focusShellTarget } from '@/lib/focus';
-import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { libraryClientOf } from '@/features/library/library-api';
 import {
   describeLibraryError,

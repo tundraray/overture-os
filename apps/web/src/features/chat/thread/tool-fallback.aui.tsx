@@ -12,13 +12,16 @@ import {
   type ChatRecordTool,
   type ProcedureCallView,
 } from '@overture-os/contracts';
-import { ToolProgressRow, type ToolBlockProps } from '@overture-os/ui';
+import {
+  ToolProgressRow,
+  type ToolBlockProps,
+  SEARCH_MARK_CLASS,
+} from '@overture-os/ui';
 import { ProcedureProgress } from './procedure-progress';
 import { isRecordTool } from '@/features/chat/feed/to-feed';
 import { SourceChips, toolSourceOf } from '@/features/chat/content/source-link';
 import { CallFile } from './call-file';
 import {
-  SEARCH_MARK_CLASS,
   useCallMarkProps,
   useOpenOnMark,
 } from '@/features/chat/feed/search-target';

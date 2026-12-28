@@ -11,6 +11,9 @@ import {
 import type { FileSummary } from '@overture-os/contracts';
 import {
   ACTION_BUTTON_CLASS,
+  SEARCH_MARK_CLASS,
+  SEARCH_MARK_USER_BUBBLE_CLASS,
+  UPPER_THIRD_CLASS,
   TurnTimeCaption,
   AnswerFooter,
   AnswerRoot,
@@ -176,14 +179,14 @@ export function UserMessage({
   const content = (
     <UserMessageContent actions={actions}>
       {text && (
-        <ChatMessageRow role="user">
+        <ChatMessageRow role="user" className={SEARCH_MARK_USER_BUBBLE_CLASS}>
           <UserText text={text} />
         </ChatMessageRow>
       )}
     </UserMessageContent>
   );
   return (
-    <UserMessageRoot data-message-id={id}>
+    <UserMessageRoot data-message-id={id} className={UPPER_THIRD_CLASS}>
       <MessageAttachments files={files} size="small" />
       {edit ? (
         <EditableUserMessage {...edit}>{content}</EditableUserMessage>
@@ -291,7 +294,7 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
         />
       );
     return (
-      <AnswerRoot key={id} data-message-id={id}>
+      <AnswerRoot key={id} data-message-id={id} className={SEARCH_MARK_CLASS}>
         <ChatMessageRow role={role}>
           {text && (
             <MarkdownAnswer

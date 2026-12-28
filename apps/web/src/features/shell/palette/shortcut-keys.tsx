@@ -7,13 +7,11 @@ import {
   DialogTitle,
   cn,
   KeyPlate,
-} from '@overture-os/ui';
-import { useTranslations } from 'next-intl';
-import {
   SHORTCUT_GROUPS,
   shortcutKeys,
   type Shortcut,
-} from '@/lib/keyboard-shortcuts';
+} from '@overture-os/ui';
+import { useTranslations } from 'next-intl';
 import { useApplePlatform } from '../use-global-shortcuts';
 import { useShellDialog } from '@/features/shell/shell-actions-provider';
 import { useShellActions } from '@/lib/shell/shell-actions';

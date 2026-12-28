@@ -7,13 +7,11 @@ import {
   UserText,
   MessageActions,
   Chip,
-} from '@overture-os/ui';
-import { TEST_RUN_ICON } from '@/features/chat/thread/composer-actions';
-import {
   SEARCH_MARK_USER_BUBBLE_CLASS,
   UPPER_THIRD_CLASS,
-  useMessageMarkProps,
-} from '@/features/chat/feed/search-target';
+} from '@overture-os/ui';
+import { TEST_RUN_ICON } from '@/features/chat/thread/composer-actions';
+import { useMessageMarkProps } from '@/features/chat/feed/search-target';
 import { RecordLabel } from '@/features/library/record-label';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { feedThreadIdOf } from '@/features/chat/feed/to-feed';

@@ -9,6 +9,7 @@ import {
   useNow,
   foldForMatch,
   KeyPlate,
+  matchShortcut,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -65,7 +66,6 @@ import { menuViews } from '@/features/shell/workspace/panel-tabs';
 import type { PanelTab } from '@/lib/shell/panel-store';
 import { selectRun } from '@/features/shell/workspace/schema-panel';
 import type { ChatTasks } from '@/lib/shell/chat-tasks';
-import { matchShortcut } from '@/lib/keyboard-shortcuts';
 
 import { plainLine } from '@/lib/plain-line';
 import { parseShellRoute } from '@/lib/shell-route';

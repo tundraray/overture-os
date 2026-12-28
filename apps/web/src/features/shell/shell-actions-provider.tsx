@@ -16,7 +16,11 @@ import {
   focusShellTarget,
   isFinePointer,
 } from '@/lib/focus';
-import { isMobileViewport, ModelSearchAnnouncer } from '@overture-os/ui';
+import {
+  isMobileViewport,
+  ModelSearchAnnouncer,
+  openConversationFind,
+} from '@overture-os/ui';
 import { startWebThread } from '@/features/chat/start-thread';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
@@ -175,11 +179,7 @@ export function ShellActionsProvider({
         if (parseShellRoute(pathname).kind !== 'chat') return false;
         const threadId = mainItemOf(aui.threads.getState())?.remoteId;
         if (threadId === undefined) return false;
-        const find = services.conversationFind;
-        // An open bar keeps its text, a closed one opens. The field is focused after the next paint, as every shell
-        // target: a window the command came from (the palette) returns focus on closing and would take it back.
-        if (find.getState().threadId !== threadId) find.scope(threadId);
-        focusShellTarget('conversation-find');
+        openConversationFind(services.conversationFind, threadId);
         return true;
       },
     }),

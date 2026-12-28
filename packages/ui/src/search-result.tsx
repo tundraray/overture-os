@@ -11,6 +11,16 @@ import { MarkedTextView } from './marked-text';
 /** Marks a match link: ↑/↓ of the match list and ↓ from the search field move focus between these. */
 export const SEARCH_RESULT_ATTRIBUTE = 'data-search-result';
 
+/** Leave room above a result when scrolling it to the top of the feed. */
+export const UPPER_THIRD_CLASS = 'scroll-mt-24';
+
+/** Mark an answer or call block with a muted background and a line outside its left edge. */
+export const SEARCH_MARK_CLASS = `${UPPER_THIRD_CLASS} data-search-target:bg-muted data-search-target:shadow-[-6px_0_0_0_var(--color-muted),-8px_0_0_0_var(--color-ring)]`;
+
+/** Keep a user message's tinted bubble and outline it when its group/message root is marked. */
+export const SEARCH_MARK_USER_BUBBLE_CLASS =
+  'group-data-[search-target]/message:ring-2 group-data-[search-target]/message:ring-ring group-data-[search-target]/message:ring-inset';
+
 /** A title found this far in would lie past the row's one-line truncation (about 20 characters fit). */
 const TITLE_VISIBLE_START = 16;
 /** How much of the title stays before the found word once the start is cut. */

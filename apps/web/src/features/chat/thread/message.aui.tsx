@@ -9,6 +9,7 @@ import {
   TurnTimeCaption,
   QuoteAction,
   actionVisibility,
+  SEARCH_MARK_CLASS,
 } from '@overture-os/ui';
 import {
   VisualizationPlaceContext,
@@ -30,7 +31,6 @@ import {
   ReasoningTrigger,
 } from '@/features/chat/thread/reasoning.aui';
 import {
-  SEARCH_MARK_CLASS,
   useMessageMarkProps,
   useSeqMarkProps,
 } from '@/features/chat/feed/search-target';

@@ -1,14 +1,16 @@
 'use client';
 
-import { cn, OUTCOME_LOOK, StatusGlyph } from '@overture-os/ui';
+import {
+  cn,
+  OUTCOME_LOOK,
+  StatusGlyph,
+  SEARCH_MARK_CLASS,
+} from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import { ArrowUpRightIcon } from 'lucide-react';
 import type { ProcedureCallView } from '@overture-os/contracts';
 import { useOpenAgent } from '@/features/chat/feed/feed-context';
-import {
-  SEARCH_MARK_CLASS,
-  useCallMarkProps,
-} from '@/features/chat/feed/search-target';
+import { useCallMarkProps } from '@/features/chat/feed/search-target';
 
 type Operation = ProcedureCallView['operations'][number];
 

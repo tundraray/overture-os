@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, cn, TooltipIconButton } from '@overture-os/ui';
+import { Button, cn, TooltipIconButton, isSaveShortcut } from '@overture-os/ui';
 import {
   useEffect,
   useEffectEvent,
@@ -42,7 +42,6 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useSavedShown } from '@/hooks/use-saved-shown';
 import { isNotFound } from '@/lib/admin-errors';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
-import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { logger } from '@/lib/logger';
 import type { EditDraft } from '@/lib/shell/edit-drafts';
 import { useShellServices } from '@/lib/shell/shell-services';
