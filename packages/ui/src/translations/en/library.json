@@ -103,5 +103,8 @@
       "partTextTooLong": "The part’s text is longer than {max} characters",
       "scriptsInvalid": "A script does not pass the check — open it and fix it"
     }
+  },
+  "screen": {
+    "template": "Make an agent that "
   }
 }

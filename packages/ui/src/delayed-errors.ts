@@ -5,8 +5,9 @@ import {
   type SendRefusal,
   type MessageTool,
 } from '@overture-os/contracts';
-import type { ChatTranslator } from '@/i18n/catalog';
-import { isApiRequestError } from '@/lib/api/api-request';
+import type { useTranslations } from 'use-intl';
+type ChatTranslator = ReturnType<typeof useTranslations<'chat'>>;
+import { threadRefusal } from '@overture-os/client';
 
 /**
  * The texts of a delayed message's refusals and failures (composer-context MC-8, MC-9; DC-14, DC-15). The platform's
@@ -15,18 +16,16 @@ import { isApiRequestError } from '@/lib/api/api-request';
 
 /** The reason a refused delay names (DC-14): a chosen record is gone, the conversation is gone, or anything else. */
 function delayRefusalOf(error: unknown): SendRefusal {
-  if (!isApiRequestError(error)) return 'not_accepted';
-  if (error.code === LibraryErrorCode.RECORD_NOT_FOUND)
-    return 'agent_unavailable';
-  if (error.code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND)
+  const code = threadRefusal(error)?.code;
+  if (code === LibraryErrorCode.RECORD_NOT_FOUND) return 'agent_unavailable';
+  if (code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND)
     return 'conversation_closed';
   return 'not_accepted';
 }
 
 /** A 400 `SEND_AT_PASSED`: the term passed by the server's clock; the dialog shows it at the field «Time» (DC-13). */
 export const isSendAtPassed = (error: unknown): boolean =>
-  isApiRequestError(error) &&
-  error.code === ThreadsErrorCodeSchema.enum.SEND_AT_PASSED;
+  threadRefusal(error)?.code === ThreadsErrorCodeSchema.enum.SEND_AT_PASSED;
 
 /**
  * The reason under a refused row. «Agent unavailable» names the message's one record, and none of several: the refusal
@@ -68,8 +67,7 @@ export function delayedActionErrorText(
   error: unknown,
 ): string | null {
   if (
-    isApiRequestError(error) &&
-    error.code === ThreadsErrorCodeSchema.enum.DELAYED_NOT_FOUND
+    threadRefusal(error)?.code === ThreadsErrorCodeSchema.enum.DELAYED_NOT_FOUND
   )
     return null;
   return t(action === 'send' ? 'delayed.sendFailed' : 'delayed.deleteFailed');

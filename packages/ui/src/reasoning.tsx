@@ -1,6 +1,7 @@
 'use client';
 
-import { cn, TIMELINE_ROW_CLASS, TimelineChevron } from '@overture-os/ui';
+import { cn } from './utils';
+import { TIMELINE_ROW_CLASS, TimelineChevron } from './timeline-row';
 import {
   createContext,
   forwardRef,
@@ -10,14 +11,15 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useIsomorphicLayoutEffect } from '@/hooks/useIsomorphicLayoutEffect';
+import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
+import { useSecondsSince } from './use-seconds-since';
 import { BrainIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@/components/collapsible-root';
+} from './collapsible-root';
 
 /** The row disclosure (foundations, Motion: 200 ms). */
 export const ANIMATION_DURATION = 200;
@@ -278,4 +280,35 @@ function ReasoningText({
   );
 }
 
-export { ReasoningRoot, ReasoningTrigger, ReasoningContent, ReasoningText };
+export { ReasoningRoot };
+
+function LiveReasoningTrigger({ startedAt }: { startedAt: number }) {
+  return <ReasoningTrigger active duration={useSecondsSince(startedAt)} />;
+}
+
+export function ReasoningBody({
+  streaming,
+  timing,
+  children,
+}: {
+  streaming: boolean;
+  timing?: { startedAt: number; completedAt?: number };
+  children: React.ReactNode;
+}) {
+  const duration =
+    timing?.completedAt === undefined
+      ? undefined
+      : Math.round((timing.completedAt - timing.startedAt) / 1000);
+  return (
+    <>
+      {streaming && timing && timing.completedAt === undefined ? (
+        <LiveReasoningTrigger startedAt={timing.startedAt} />
+      ) : (
+        <ReasoningTrigger active={streaming} duration={duration} />
+      )}
+      <ReasoningContent aria-busy={streaming}>
+        <ReasoningText>{children}</ReasoningText>
+      </ReasoningContent>
+    </>
+  );
+}

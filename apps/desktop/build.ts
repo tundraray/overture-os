@@ -52,6 +52,10 @@ await buildRenderer({
     },
   },
 });
+await copyFile(
+  'src/renderer/visualization-frame.html',
+  'dist/renderer/visualization-frame.html',
+);
 await copyFile('../web/public/icon-512.png', 'dist/renderer/assets/icon.png');
 for (const font of ['inter', 'geist-mono']) {
   await copyFile(

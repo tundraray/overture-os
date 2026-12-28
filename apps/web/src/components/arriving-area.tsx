@@ -2,10 +2,7 @@
 
 import { cn } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
-import {
-  CollapsibleContent,
-  CollapsibleRoot,
-} from '@/components/collapsible-root';
+import { CollapsibleContent, CollapsibleRoot } from '@overture-os/ui';
 
 /**
  * The area of a feed card that shows what the agent is writing: its last lines, faded at the top, with no scroll of its

@@ -3,6 +3,8 @@
 import {
   ChatMessageRow,
   AnswerSourcesContext,
+  VisualizationPlaceContext,
+  type OpenVisualization,
   AnswerRoot,
   cn,
   MessageActions,
@@ -12,23 +14,14 @@ import {
   actionVisibility,
   SEARCH_MARK_CLASS,
   SourceCaption,
+  ReasoningBody,
 } from '@overture-os/ui';
-import {
-  VisualizationPlaceContext,
-  visualizationLanguages,
-  type OpenVisualization,
-} from '@/features/chat/inline-vis/inline-visualization';
+import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
 import { sourcesBefore } from '@/features/chat/content/source-link';
 import { CallFile } from '@/features/chat/thread/call-file';
 import { ReplyErrorBlock } from '@/features/chat/thread/reply-error';
-import {
-  Reasoning,
-  ReasoningContent,
-  ReasoningRoot,
-  ReasoningText,
-  ReasoningTrigger,
-} from '@/features/chat/thread/reasoning.aui';
+import { Reasoning, ReasoningRoot } from '@/features/chat/thread/reasoning.aui';
 import {
   useMessageMarkProps,
   useSeqMarkProps,
@@ -39,7 +32,6 @@ import { sourceOfKey } from '@/lib/shell/feed-source';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
 import { feedFileOf, feedSeqOf } from '@/features/chat/feed/to-feed';
-import { useSecondsSince } from '@/hooks/use-seconds-since';
 import { useTranslations } from 'next-intl';
 import {
   ActionBarPrimitive,
@@ -72,7 +64,6 @@ import {
   LaunchGroup,
   TurnChain,
   isLaunchGroup,
-  reasoningDuration,
   useTurnGroupBy,
 } from './turn-chain';
 import { outcomeOf } from './tool-call-outcome';
@@ -275,22 +266,14 @@ export const AssistantMessage: FC = () => {
                     case 'group-reasoning': {
                       const running =
                         part.status.type === 'running' || isDraftReasoning;
-                      const startedAt = part.timing?.startedAt;
                       return (
                         <ReasoningRoot streaming={running}>
-                          {running &&
-                          startedAt !== undefined &&
-                          part.timing?.completedAt === undefined ? (
-                            <LiveReasoningTrigger startedAt={startedAt} />
-                          ) : (
-                            <ReasoningTrigger
-                              active={running}
-                              duration={reasoningDuration(part.timing)}
-                            />
-                          )}
-                          <ReasoningContent aria-busy={running}>
-                            <ReasoningText>{children}</ReasoningText>
-                          </ReasoningContent>
+                          <ReasoningBody
+                            streaming={running}
+                            timing={part.timing}
+                          >
+                            {children}
+                          </ReasoningBody>
                         </ReasoningRoot>
                       );
                     }
@@ -345,9 +328,6 @@ export const AssistantMessage: FC = () => {
  * EL-09: the reasoning row of the draft while the model reasons counts its seconds itself, so the tick re-renders this
  * row alone, not the message or the feed (DD §Risks); the first second reads «Reasoning».
  */
-const LiveReasoningTrigger: FC<{ startedAt: number }> = ({ startedAt }) => (
-  <ReasoningTrigger active duration={useSecondsSince(startedAt)} />
-);
 
 // A reply with no parts that is not being generated (e.g. the stub an error before the first token
 // leaves) shows no row: only its error block, if any.

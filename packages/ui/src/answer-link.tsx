@@ -9,9 +9,9 @@ import {
 import { linkProps, type LinkPolicy } from './markdown-policy';
 
 /** Desktop dispatches links through its tab model and main process. Web follows the anchor. */
-export const AnswerLinkContext = createContext<((href: string) => void) | null>(
-  null,
-);
+export const AnswerLinkContext = createContext<
+  ((href: string) => void | Promise<void>) | null
+>(null);
 
 export function AnswerLink({
   policy,
@@ -29,7 +29,7 @@ export function AnswerLink({
       const target = id ? body?.querySelector('#' + CSS.escape(id)) : body;
       target?.scrollIntoView({ block: 'center' });
     } else {
-      open(policy.href);
+      void open(policy.href);
     }
   }
   return (

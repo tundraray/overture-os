@@ -31,7 +31,7 @@ import { PlanCompact } from '@/components/assistant-ui/elements/plan';
 import { ShellLink } from '@/components/shell-link';
 import { AgentRow, shownStatus } from '@/features/chat/cards/agent-row';
 import { usePanelControls } from '@/features/chat/cards/compact-card';
-import { entryText } from '@/features/chat/cards/message-tray';
+import { entryText } from '@overture-os/ui';
 import { FileOpenTarget } from '@/features/chat/conversation-file';
 import { useThreadFiles } from '@/features/chat/files-tab';
 import {

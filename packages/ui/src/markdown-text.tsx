@@ -37,6 +37,11 @@ import { useTranslations } from 'use-intl';
 import { linkPolicy } from './markdown-policy';
 import { SourceMark } from './source-link';
 
+type Header = NonNullable<
+  MarkdownTextPrimitiveProps['components']
+>['CodeHeader'];
+const CodeHeaderContext = createContext<Header>(undefined);
+
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   warn?: MarkdownWarning;
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
@@ -206,23 +211,25 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
   const math = useMathPlugins(warn);
 
   return (
-    <MarkdownWarningContext value={warn}>
-      <MarkdownBody
-        remarkPlugins={[
-          ...(math?.MATH_REMARK_PLUGINS ?? []),
-          remarkSourceNumbers,
-        ]}
-        rehypePlugins={math?.MATH_REHYPE_PLUGINS}
-        preprocess={preprocessMath}
-        containerComponent={StatusContainer}
-        components={markdownComponents}
-        componentsByLanguage={stableComponentsByLanguage}
-        // The smooth reveal evens out text still arriving: the first text shows at once, a finished answer opens whole,
-        // and reduced motion turns it off.
-        smooth={!atOnce}
-        defer={!atOnce}
-      />
-    </MarkdownWarningContext>
+    <CodeHeaderContext value={stableComponents?.CodeHeader}>
+      <MarkdownWarningContext value={warn}>
+        <MarkdownBody
+          remarkPlugins={[
+            ...(math?.MATH_REMARK_PLUGINS ?? []),
+            remarkSourceNumbers,
+          ]}
+          rehypePlugins={math?.MATH_REHYPE_PLUGINS}
+          preprocess={preprocessMath}
+          containerComponent={StatusContainer}
+          components={markdownComponents}
+          componentsByLanguage={stableComponentsByLanguage}
+          // The smooth reveal evens out text still arriving: the first text shows at once, a finished answer opens whole,
+          // and reduced motion turns it off.
+          smooth={!atOnce}
+          defer={!atOnce}
+        />
+      </MarkdownWarningContext>
+    </CodeHeaderContext>
   );
 };
 
@@ -309,7 +316,9 @@ export function MarkdownAnswer({
   text,
   running,
   CodeHeader,
+  componentsByLanguage,
 }: {
+  componentsByLanguage?: MarkdownTextPrimitiveProps['componentsByLanguage'];
   text: string;
   running: boolean;
   CodeHeader: NonNullable<
@@ -318,7 +327,27 @@ export function MarkdownAnswer({
 }) {
   return (
     <TextMessagePartProvider text={text} isRunning={running}>
-      <MarkdownText components={{ CodeHeader }} atOnce />
+      <MarkdownText
+        components={{ CodeHeader }}
+        componentsByLanguage={componentsByLanguage}
+        atOnce
+      />
     </TextMessagePartProvider>
+  );
+}
+
+export function PlainCodeBlock(props: SyntaxHighlighterProps) {
+  const CodeHeader = useContext(CodeHeaderContext);
+  return (
+    <>
+      {CodeHeader && (
+        <CodeHeader
+          node={props.node}
+          language={props.language}
+          code={props.code}
+        />
+      )}
+      <CodeBody {...props} />
+    </>
   );
 }

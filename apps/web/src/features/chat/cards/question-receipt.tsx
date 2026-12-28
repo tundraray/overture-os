@@ -21,7 +21,7 @@ import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@/components/collapsible-root';
+} from '@overture-os/ui';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
   useCallMarkProps,

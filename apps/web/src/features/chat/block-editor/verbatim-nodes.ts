@@ -1,6 +1,6 @@
 import type { MarkdownNode } from '@milkdown/kit/transformer';
 import { $nodeSchema, $remark } from '@milkdown/kit/utils';
-import { DRAWN_LANGUAGES } from '@/features/chat/inline-vis/fence';
+import { DRAWN_LANGUAGES } from '@overture-os/ui';
 import {
   formulaRanges,
   rangeOf,

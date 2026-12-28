@@ -1,13 +1,8 @@
 'use client';
 
+import { useRef, useState, type ReactElement, type MouseEvent } from 'react';
 import {
-  useRef,
-  useState,
-  type ReactElement,
-  type MouseEvent,
-  type ComponentProps,
-} from 'react';
-import {
+  Columns2Icon,
   BellOffIcon,
   CheckIcon,
   MailIcon,
@@ -18,11 +13,16 @@ import {
 import { useTranslations } from 'use-intl';
 import type { ConversationState } from '@overture-os/contracts';
 import type { ThreadListEntry, Mark, MarkItems } from '@overture-os/client';
+import { selectedPillElement } from './workspace-panel';
 import { cn } from './utils';
 import { ChatHistoryButton } from './chat-sidebar';
 import { ThreadHistoryRow } from './thread-history-row';
 import { THREAD_LINK_ATTRIBUTE } from './history-focus';
-import { DropdownMenuItem, MENU_ROW } from './dropdown-menu';
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  MENU_ROW,
+} from './dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 import { ConversationStateGlyph } from './conversation-state';
 import {
@@ -51,7 +51,7 @@ export type ThreadHistoryItemProps = {
   onFork: () => void;
   target?: ReactElement;
   onOpen: (event: MouseEvent<HTMLElement>) => void;
-  beforeRename?: ComponentProps<typeof ThreadHistoryRow>['beforeRename'];
+  onOpenBeside?: (opener: HTMLElement | null) => void;
   forkFocus?: () => HTMLElement | null | false;
   onCopyLink: () => void;
   onExport: () => void;
@@ -80,7 +80,7 @@ export function ThreadHistoryItem({
   onFork,
   target = <button type="button" />,
   onOpen,
-  beforeRename,
+  onOpenBeside,
   forkFocus,
   onCopyLink,
   onExport,
@@ -121,7 +121,25 @@ export function ThreadHistoryItem({
       onCopyLink={remoteId ? onCopyLink : undefined}
       onExport={remoteId ? onExport : undefined}
       onRequestDelete={onRequestDelete}
-      beforeRename={beforeRename}
+      beforeRename={(takeFocus, actionsRef) =>
+        !isActive &&
+        remoteId !== undefined &&
+        onOpenBeside && (
+          <>
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => {
+                takeFocus(() => selectedPillElement() ?? false);
+                onOpenBeside(actionsRef.current);
+              }}
+            >
+              <Columns2Icon aria-hidden />
+              {t('openBeside')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )
+      }
       afterFork={
         <>
           <ThreadNotificationsMenu

@@ -71,24 +71,23 @@ export function createDesktop(
   let profile: CurrentUser | null = null;
   let lifetime = new AbortController();
   let login: AbortController | undefined;
-  let stream:
-    { threadId: string | null; controller: AbortController } | undefined;
+  const streams = new Map<string | null, AbortController>();
   let reconnect: NodeJS.Timeout | undefined;
 
   function notify(state: DesktopSession) {
     window.send('session', state);
   }
 
-  function unwatch() {
-    stream?.controller.abort();
-    stream = undefined;
+  function closeStreams() {
+    for (const controller of streams.values()) controller.abort();
+    streams.clear();
   }
 
   function closeProfile() {
     clearTimeout(reconnect);
     reconnect = undefined;
     login?.abort();
-    unwatch();
+    closeStreams();
     lifetime.abort();
     lifetime = new AbortController();
     profile = null;
@@ -103,7 +102,7 @@ export function createDesktop(
 
   function disconnected() {
     if (reconnect) return;
-    unwatch();
+    closeStreams();
     lifetime.abort();
     lifetime = new AbortController();
     notify({ status: 'reconnecting' });
@@ -255,15 +254,7 @@ export function createDesktop(
   const library = createLibraryReads(apiRequest);
   return {
     ...createChatApi(apiRequest),
-    async readRecordNames() {
-      const records = await library.list();
-      return records.map(({ id, name, builtinKey, plugin }) => ({
-        id,
-        name,
-        builtinKey,
-        plugin: plugin && { name: plugin.name },
-      }));
-    },
+    listRecords: library.list,
     async readBriefLearning(deepAgentName) {
       const signal = activeSession();
       const records = await library.list();
@@ -351,10 +342,11 @@ export function createDesktop(
       signedOut();
     },
     async watch(threadId) {
-      unwatch();
-      stream = { threadId, controller: new AbortController() };
+      streams.get(threadId)?.abort();
+      const controller = new AbortController();
+      streams.set(threadId, controller);
       const session = activeSession();
-      const signal = AbortSignal.any([session, stream.controller.signal]);
+      const signal = AbortSignal.any([session, controller.signal]);
       const path =
         threadId === null
           ? '/api/events'
@@ -371,13 +363,24 @@ export function createDesktop(
       await watchThread(
         response.body,
         signal,
-        (event) => window.send('event', threadId, event),
+        (event) => {
+          // Readiness and deltas belong to one stream. Account events arrive on every stream.
+          if (event.type !== 'ready' && event.type !== 'delta') {
+            const owner =
+              event.type === 'change' && streams.has(event.data.threadId)
+                ? event.data.threadId
+                : streams.keys().next().value;
+            if (owner !== threadId) return;
+          }
+          window.send('event', threadId, event);
+        },
         disconnected,
       );
       session.throwIfAborted();
     },
     async unwatch(threadId) {
-      if (stream?.threadId === threadId) unwatch();
+      streams.get(threadId)?.abort();
+      streams.delete(threadId);
     },
   };
 }

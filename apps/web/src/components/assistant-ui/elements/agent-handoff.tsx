@@ -20,7 +20,7 @@ import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@/components/collapsible-root';
+} from '@overture-os/ui';
 import type { OpenAgent } from '@/features/chat/feed/feed-context';
 
 const PILL =

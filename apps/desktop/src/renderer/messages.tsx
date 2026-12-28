@@ -1,8 +1,17 @@
-import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  Fragment,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import {
   canForkThread,
   chatMessages,
+  threadPath,
+  trackerTaskPath,
+  documentPagePath,
   isActive,
   isComposerMessage,
   isOwnTextMessage,
@@ -10,18 +19,22 @@ import {
 } from '@overture-os/client';
 import { LanguageSchema, type FileSummary } from '@overture-os/contracts';
 import {
-  ACTION_BUTTON_CLASS,
   SEARCH_MARK_CLASS,
   SEARCH_MARK_USER_BUBBLE_CLASS,
   UPPER_THIRD_CLASS,
   TurnTimeCaption,
   AnswerFooter,
   AnswerSourcesContext,
+  VisualizationPlaceContext,
   AnswerLink,
   ScheduleCaption,
   SourceCaption,
   sourceCaption,
   AnswerRoot,
+  MessagePillsView,
+  Chip,
+  RECORD_KIND_ICON,
+  TEST_RUN_ICON,
   UserMessageRoot,
   UserMessageContent,
   BranchAction,
@@ -32,23 +45,35 @@ import {
   HistoryMark,
   ToolProgressRow,
   ChatMessageRow,
-  CopyAction,
   MessageActions,
   MessageLinkAction,
   QuoteAction,
   StarAction,
   UserText,
   actionVisibility,
-  useCopyFeedback,
-  CodeHeading,
   MarkdownAnswer,
 } from '@overture-os/ui';
 
+import { AnswerAside, type AskAside } from './ask-aside';
+import {
+  desktopVisualizationLanguage,
+  type OpenVisualizationTab,
+} from './visualization';
+import {
+  groupTurns,
+  isChainStep,
+  TurnActivity,
+  ReasoningStep,
+  type ChatRow,
+} from './turn-activity';
+import { CopyText, CodeHeader } from './copy-text';
 import { MessageAttachments } from './attachments';
 import type { createConversation, Feed } from './conversation';
 import type { HistoryActions } from './history-actions';
 
-type MessagesProps = Pick<Feed, 'view' | 'draft'> & {
+type MessagesProps = Pick<Feed, 'view' | 'draft' | 'reasoningTimes'> & {
+  askAside?: AskAside;
+  openVisualization: OpenVisualizationTab;
   quote: (text: string) => void;
   fork: HistoryActions['fork'];
   retry: (id: string) => Promise<void>;
@@ -56,60 +81,18 @@ type MessagesProps = Pick<Feed, 'view' | 'draft'> & {
   setStar: ReturnType<typeof createConversation>['setStar'];
 };
 
-function CopyText({ text, className }: { text: string; className?: string }) {
-  const t = useTranslations('common');
-  const { copied, showCopied } = useCopyFeedback();
-  const [failed, setFailed] = useState(false);
-  async function copy() {
-    setFailed(false);
-    try {
-      await window.desktop.copyText(text);
-      showCopied();
-    } catch {
-      setFailed(true);
-    }
-  }
-  return (
-    <>
-      <CopyAction
-        copied={copied}
-        onCopy={() => void copy()}
-        className={className}
-      />
-      {failed && (
-        <span role="alert" className="text-caption text-destructive">
-          {t('copyFailed')}
-        </span>
-      )}
-    </>
-  );
-}
-
-function CodeHeader({
-  language,
-  code,
-}: {
-  language: string | undefined;
-  code: string;
-}) {
-  return (
-    <CodeHeading language={language}>
-      <CopyText text={code} className={ACTION_BUTTON_CLASS} />
-    </CodeHeading>
-  );
-}
-
 function Actions({
   view,
   forkable,
   message,
   quote,
+  askAside,
   fork,
   setStar,
   last,
   editableSeq,
   own,
-}: Pick<MessagesProps, 'fork' | 'setStar' | 'quote'> & {
+}: Pick<MessagesProps, 'fork' | 'setStar' | 'quote' | 'askAside'> & {
   view: NonNullable<Feed['view']>;
   forkable: boolean;
   message: ReturnType<typeof chatMessages>[number];
@@ -153,6 +136,9 @@ function Actions({
             <QuoteAction getText={() => text} quote={quote} />
           </>
         )}
+        {askAside && forkable && boundary && entry.kind === 'model_answer' && (
+          <AnswerAside ask={askAside} seq={seq} text={text} />
+        )}
         {boundary && <MessageLinkAction copy={copyLink} />}
         <EditMessageButton seq={editableSeq} forkable={forkable} />
         {own && <StarAction starred={starred} toggle={() => void toggle()} />}
@@ -175,6 +161,7 @@ export function UserMessage({
   text,
   actions,
   caption,
+  selection,
   edit,
 }: {
   id: string;
@@ -182,6 +169,7 @@ export function UserMessage({
   text: string;
   actions: ReactNode;
   caption?: ReactNode;
+  selection?: ReactNode;
   edit?: Pick<ComponentProps<typeof EditableUserMessage>, 'seq' | 'field'>;
 }) {
   const content = (
@@ -196,6 +184,7 @@ export function UserMessage({
   return (
     <UserMessageRoot data-message-id={id} className={UPPER_THIRD_CLASS}>
       {caption}
+      {selection}
       <MessageAttachments files={files} size="small" />
       {edit ? (
         <EditableUserMessage {...edit}>{content}</EditableUserMessage>
@@ -206,16 +195,23 @@ export function UserMessage({
   );
 }
 
-export function Messages({ view, draft, ...props }: MessagesProps) {
+export function Messages({
+  view,
+  draft,
+  reasoningTimes,
+  ...props
+}: MessagesProps) {
   const t = useTranslations('chat');
   const locale = LanguageSchema.parse(useLocale());
   const entries = view?.entries;
   const times = useMemo(() => turnTimes(entries ?? []), [entries]);
-  const messages = chatMessages(view, draft);
+  const messages = chatMessages(view, draft, reasoningTimes);
+  const lastMessage = messages.at(-1);
   const forkable = view !== null && canForkThread(view, view.agents);
-  return messages.map((message, index) => {
+  function renderMessage(message: ChatRow) {
     const { id, entry, text, role, files } = message;
-    const last = index === messages.length - 1;
+    const last = message === lastMessage;
+    if (role === 'reasoning') return <ReasoningStep key={id} row={message} />;
     if (role === 'tool') {
       return (
         <AnswerRoot key={id} data-call-id={id}>
@@ -227,9 +223,6 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
               <MessageAttachments files={[file]} size="small" />
             )}
           />
-          {files.length > 0 && (
-            <MessageAttachments files={files} size="large" />
-          )}
         </AnswerRoot>
       );
     }
@@ -304,6 +297,43 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
           id={id}
           text={text}
           files={user?.content.files ?? files}
+          selection={
+            <>
+              {user && user.content.tools.length > 0 && (
+                <div className="flex max-w-full flex-wrap justify-end gap-2">
+                  {user.content.tools.map((tool) =>
+                    'id' in tool ? (
+                      <Chip
+                        key={tool.id}
+                        icon={RECORD_KIND_ICON[tool.kind]}
+                        name={tool.name}
+                      />
+                    ) : tool.kind === 'trainer' ? (
+                      <Chip
+                        key={tool.kind}
+                        icon={TEST_RUN_ICON}
+                        name={t('composer.testRun.name')}
+                      />
+                    ) : null,
+                  )}
+                </div>
+              )}
+              <MessagePillsView
+                mentions={message.mentions}
+                link={(ref, _name, link) => {
+                  const href =
+                    ref.kind === 'conversation'
+                      ? threadPath(ref.id)
+                      : ref.kind === 'document'
+                        ? documentPagePath(Number(ref.id))
+                        : trackerTaskPath(ref.id);
+                  return (
+                    <AnswerLink {...link} policy={{ kind: 'new-tab', href }} />
+                  );
+                }}
+              />
+            </>
+          }
           actions={actions}
           caption={
             user?.content.schedule ? (
@@ -338,15 +368,52 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
       );
     }
     return (
-      <AnswerRoot key={id} data-message-id={id} className={SEARCH_MARK_CLASS}>
+      <AnswerRoot
+        key={id}
+        data-message-id={id}
+        className={SEARCH_MARK_CLASS}
+        data-answer-seq={
+          props.askAside &&
+          forkable &&
+          view &&
+          !isActive(view.chat.status) &&
+          entry?.kind === 'model_answer' &&
+          !entry.content.toolCalls.length
+            ? entry.seq
+            : undefined
+        }
+      >
         <ChatMessageRow role={role}>
           {text && (
             <AnswerSourcesContext value={message.sources}>
-              <MarkdownAnswer
-                text={text}
-                running={entry === null}
-                CodeHeader={CodeHeader}
-              />
+              <VisualizationPlaceContext
+                value={{
+                  kind: 'answer',
+                  open:
+                    entry && view
+                      ? (block, opener) =>
+                          props.openVisualization(
+                            {
+                              kind: 'visualization',
+                              source: {
+                                kind: 'thread',
+                                threadId: view.thread.id,
+                              },
+                              seq: entry.seq,
+                              ...block,
+                            },
+                            opener,
+                          )
+                      : null,
+                }}
+              >
+                <MarkdownAnswer
+                  text={text}
+                  running={entry === null}
+                  CodeHeader={CodeHeader}
+                  componentsByLanguage={desktopVisualizationLanguage}
+                />
+              </VisualizationPlaceContext>
             </AnswerSourcesContext>
           )}
         </ChatMessageRow>
@@ -363,6 +430,38 @@ export function Messages({ view, draft, ...props }: MessagesProps) {
           </AnswerFooter>
         )}
       </AnswerRoot>
+    );
+  }
+
+  return groupTurns(messages).map(({ key, rows }) => {
+    const steps = rows.filter(isChainStep);
+    if (!steps.length) return rows.map(renderMessage);
+    const last = rows.at(-1);
+    const timing = rows
+      .flatMap((row) => (row.entry ? (times.get(row.entry.seq) ?? []) : []))
+      .at(-1);
+    const end =
+      last?.role === 'failure'
+        ? 'failed'
+        : last === lastMessage && view?.chat.status === 'awaiting_confirmation'
+          ? 'waiting'
+          : last === lastMessage && (draft || view?.chat.status === 'working')
+            ? 'running'
+            : 'done';
+    return (
+      <Fragment key={key}>
+        <TurnActivity steps={steps} end={end} timing={timing}>
+          {steps.map(renderMessage)}
+        </TurnActivity>
+        {rows.map((row) => (
+          <Fragment key={row.id}>
+            {!isChainStep(row) && renderMessage(row)}
+            {row.role === 'tool' && row.files.length > 0 && (
+              <MessageAttachments files={row.files} size="large" />
+            )}
+          </Fragment>
+        ))}
+      </Fragment>
     );
   });
 }

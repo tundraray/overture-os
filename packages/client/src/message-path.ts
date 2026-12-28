@@ -43,3 +43,13 @@ export const threadIdOf = (pathname: string): string | undefined =>
   pathname === ARCHIVE_PATH
     ? undefined
     : singleSegment(pathname, CHAT_PATH_PREFIX);
+
+export const SPACE_PATH = '/space';
+export const SPACE_PATH_PREFIX = `${SPACE_PATH}/`;
+export const DOCUMENT_PATH_PREFIX = `${SPACE_PATH_PREFIX}documents/`;
+export const documentPagePath = (id: number): string =>
+  `${DOCUMENT_PATH_PREFIX}${id}`;
+export const TRACKER_PATH = '/tasks';
+export const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
+export const trackerTaskPath = (id: string): string =>
+  `${TRACKER_PATH_PREFIX}${encodeURIComponent(id)}`;

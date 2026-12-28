@@ -151,14 +151,21 @@ export function useHistoryActions(
     }
   }
 
-  async function fork(id: string, body?: ForkRequest) {
+  async function fork(
+    id: string,
+    body?: ForkRequest,
+    enter?: (thread: ThreadSummary) => void,
+  ) {
     try {
       const thread = await window.desktop.forkThread(id, body);
-      openCreated(thread);
-      toast(
-        announce('forkOpened', { title: thread.title ?? t('thread.untitled') }),
-        options,
-      );
+      (enter ?? openCreated)(thread);
+      if (!enter)
+        toast(
+          announce('forkOpened', {
+            title: thread.title ?? t('thread.untitled'),
+          }),
+          options,
+        );
       await refresh();
       return true;
     } catch (error) {

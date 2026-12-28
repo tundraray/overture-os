@@ -6,7 +6,7 @@ import {
   readFrameMessage,
   WEBRTC_DELETE,
   type FrameMessage,
-} from './frame-document';
+} from '@overture-os/ui';
 
 const TOKENS = { variables: { '--foreground': 'red' }, colorScheme: 'light' };
 

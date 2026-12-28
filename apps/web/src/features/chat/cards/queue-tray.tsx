@@ -11,7 +11,7 @@ import {
   MessageTray,
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
-} from './message-tray';
+} from '@overture-os/ui';
 
 const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;

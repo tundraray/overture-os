@@ -3,13 +3,8 @@
 import {
   ThreadHistoryItem as SharedItem,
   type ThreadHistoryItemProps as SharedProps,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  MENU_ROW,
   useSidebar,
 } from '@overture-os/ui';
-import { Columns2Icon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
 import {
   focusShellTarget,
   isFinePointer,
@@ -17,7 +12,6 @@ import {
 } from '@/lib/focus';
 import { threadPath } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
-import { selectedPillElement } from '@overture-os/ui';
 import {
   BrowserNotificationAction,
   type RowNotifications,
@@ -38,11 +32,9 @@ export function ThreadHistoryItem({
   onOpenBeside,
   ...props
 }: ThreadHistoryItemProps) {
-  const { entry, isActive } = props;
+  const { entry } = props;
   const remoteId = entry.remoteId;
-  const opensBeside = !isActive && remoteId !== undefined;
   const { isMobile, setOpenMobile } = useSidebar();
-  const t = useTranslations('shell.thread');
   const copy = useCopyThreadLink();
   const exportThread = useExportThread();
   return (
@@ -71,25 +63,10 @@ export function ThreadHistoryItem({
       onCopyLink={() => remoteId && void copy(remoteId)}
       onExport={() => remoteId && void exportThread(remoteId, entry.title)}
       forkFocus={() => shellTargetElement('composer')}
-      beforeRename={(takeFocus, actionsRef) =>
-        opensBeside && (
-          <>
-            <DropdownMenuItem
-              className={MENU_ROW}
-              onClick={() => {
-                takeFocus(() => selectedPillElement() ?? false);
-                // Below 768 px the menu's sheet and the list's drawer close; the panel opens as its shelf.
-                if (isMobile) setOpenMobile(false);
-                onOpenBeside(actionsRef.current);
-              }}
-            >
-              <Columns2Icon aria-hidden />
-              {t('openBeside')}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )
-      }
+      onOpenBeside={(opener) => {
+        if (isMobile) setOpenMobile(false);
+        onOpenBeside(opener);
+      }}
     />
   );
 }

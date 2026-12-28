@@ -38,7 +38,7 @@ import {
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
-} from '@/components/collapsible-root';
+} from '@overture-os/ui';
 import { ShimmerLabel } from '@/components/surfaces';
 
 /** How many tasks show before the rest fold under «N more», as in the original. */

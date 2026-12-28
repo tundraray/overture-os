@@ -1,22 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import {
-  ClockIcon,
-  FlaskConicalIcon,
-  PlugIcon,
-  WandSparklesIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { ClockIcon, PlugIcon } from 'lucide-react';
 import { useAui, useAuiState } from '@assistant-ui/react';
-import {
-  ACCOUNT_PATH,
-  isStartableKind,
-  type ChipRecord,
-} from '@overture-os/contracts';
+import { ACCOUNT_PATH } from '@overture-os/contracts';
 import { useStore } from 'zustand';
-import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { TourStepName } from '@/lib/shell/tour-step';
 import { ShellLink } from '@/components/shell-link';
@@ -25,16 +14,13 @@ import {
   MyPromptsAction,
   insertPrompt,
   ComposerActionRow,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  builtinName,
+  RecordChoices,
+  useComposerRecords,
+  useRecordCommands,
 } from '@overture-os/ui';
 
 import { focusShellTarget, shellTargetElement } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
-import { canUseInChat } from '@/features/library/record-rules';
 import {
   NEW_THREAD_TARGET,
   TEST_RUN_ACTION,
@@ -46,7 +32,7 @@ import { MyPromptsDialog } from '@/features/chat/my-prompts';
 import { SendLaterDialog } from '@/features/chat/send-later-dialog';
 
 /** The icon of "Create and test an agent": its «+» row and its chip (create-and-test CT-01, CT-02). */
-export const TEST_RUN_ICON = FlaskConicalIcon;
+export { TEST_RUN_ICON } from '@overture-os/ui';
 
 /**
  * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
@@ -60,8 +46,7 @@ export const TEST_RUN_ICON = FlaskConicalIcon;
 export function ComposerActions({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer');
   const { composerSeed } = useShellServices();
-  const agents = useChatAgents();
-  const skills = useChatSkills();
+  const { agents, skills } = useChatRecords();
   const commands = useAgentCommands(target);
   const { currentUser } = useShellServices();
   // The field focus returns to: the beside conversation's own inside its tab (feed-widgets design-beside.md, KD-5).
@@ -108,57 +93,12 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
               disabled={later !== 'hint'}
               onClick={() => setLaterOpen(true)}
             />
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
-              {agents.length === 0 ? (
-                <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
-              ) : (
-                agents.map((agent) => (
-                  <ComposerActionRow
-                    key={agent.chip.id}
-                    icon={agent.icon}
-                    name={agent.chip.name}
-                    source={agent.source}
-                    hint={agent.hint}
-                    onClick={() =>
-                      composerSeed.put(target, { record: agent.chip })
-                    }
-                  />
-                ))
-              )}
-            </DropdownMenuGroup>
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
-              {skills.length === 0 ? (
-                <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
-              ) : (
-                skills.map((skill) => (
-                  <ComposerActionRow
-                    key={skill.chip.id}
-                    icon={skill.icon}
-                    name={skill.chip.name}
-                    source={skill.source}
-                    hint={skill.hint}
-                    // CM-01: a skill agents do not take by themselves says so.
-                    mark={skill.manual ? t('manual') : null}
-                    onClick={() =>
-                      composerSeed.put(target, { record: skill.chip })
-                    }
-                  />
-                ))
-              )}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            {commands.map((command) => (
-              <ComposerActionRow
-                key={command.key}
-                icon={command.icon}
-                name={command.name}
-                hint={command.hint}
-                onClick={command.run}
-              />
-            ))}
+            <RecordChoices
+              agents={agents}
+              skills={skills}
+              commands={commands}
+              chooseRecord={(record) => composerSeed.put(target, { record })}
+            />
             <ComposerActionRow
               icon={PlugIcon}
               name={t('connections')}
@@ -221,93 +161,22 @@ function useInsertAtSelection(): (text: string) => void {
 }
 
 /** A command of the composer: a row of «+» and of the `/` list (chat-scheduling KD-6). */
-export type ComposerCommand = {
-  key: string;
-  icon: LucideIcon;
-  name: string;
-  hint: string;
-  run: () => void;
-};
-
-/**
- * The agent commands «+» and `/` share: "Create an agent in chat" puts the library's template text, "Create and test
- * an agent" the test-run chip — the latter only for a user who may train their own agents.
- */
-export function useAgentCommands(target: SeedTarget): ComposerCommand[] {
-  const t = useTranslations('chat.composer');
-  const tLibrary = useTranslations('library');
-  const format = useFormatter();
+export function useAgentCommands(target: SeedTarget) {
   const { composerSeed, currentUser } = useShellServices();
   const user = useStore(currentUser, (state) => state.user);
-  const createAgent: ComposerCommand = {
-    key: 'createAgent',
-    icon: WandSparklesIcon,
-    name: t('createAgent'),
-    hint: t('createAgentHint'),
-    run: () => composerSeed.put(target, { text: tLibrary('screen.template') }),
-  };
-  if (user?.trainOwn !== true) return [createAgent];
-  return [
-    createAgent,
-    {
-      key: 'testRun',
-      icon: TEST_RUN_ICON,
-      name: t('testRun.name'),
-      hint: t('testRun.hint', {
-        cap: format.number(user.trainingCapUsd, 'usd'),
-      }),
-      run: () => composerSeed.put(target, { action: TEST_RUN_ACTION }),
-    },
-  ];
+  return useRecordCommands(
+    user,
+    (text) => composerSeed.put(target, { text }),
+    () => composerSeed.put(target, { action: TEST_RUN_ACTION }),
+  );
 }
 
-/**
- * A library record usable in chat, as a row of "Agents" in «+» and in the `@` list (improvements KD-7). `source` —
- * "plugin {name}" of a plugin's record, the record label's source (MC-14): it tells it from a namesake of one's own.
- */
-type ChatAgent = {
-  chip: ChipRecord;
-  icon: LucideIcon;
-  hint: string;
-  source: string | null;
-};
-
-/** The rows of "Agents": the library's agents usable in chat, with the name in the interface's language. */
-export function useChatAgents(): ChatAgent[] {
-  return useChatRecords()
-    .filter((row) => isStartableKind(row.chip.kind))
-    .map(({ chip, icon, hint, source }) => ({ chip, icon, hint, source }));
-}
-
-/**
- * The rows of "Skills" in «+» and in the `/` list (plugins CM-01): every skill the user sees, whatever its
- * auto-invocation.
- */
-export function useChatSkills(): ChatRecordRow[] {
-  return useChatRecords().filter((row) => row.chip.kind === 'skill');
-}
-
-/** A library record usable in chat; `manual` — agents do not take it by themselves (CM-01). */
-type ChatRecordRow = ChatAgent & { manual: boolean };
-
-/** The library's records usable in chat, with the name in the interface's language. */
-function useChatRecords(): ChatRecordRow[] {
-  const locale = useLocale();
-  const tLibrary = useTranslations('library');
+export function useChatRecords() {
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
-  return [...(records?.values() ?? [])].filter(canUseInChat).map((record) => ({
-    chip: {
-      id: record.id,
-      kind: record.kind,
-      name: builtinName(record, locale),
-    },
-    icon: RECORD_KIND_ICON[record.kind],
-    hint: record.description,
-    source:
-      record.plugin === null
-        ? null
-        : tLibrary('label.plugin', { name: record.plugin.name }),
-    manual: !record.offerInChat,
-  }));
+  return useComposerRecords(records?.values() ?? []);
+}
+
+export function useChatAgents() {
+  return useChatRecords().agents;
 }

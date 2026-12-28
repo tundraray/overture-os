@@ -2,6 +2,7 @@
 
 import {
   cn,
+  RECORD_KIND_ICON,
   Chip,
   StateBadge,
   builtinName,
@@ -9,14 +10,6 @@ import {
 } from '@overture-os/ui';
 import { useEffect } from 'react';
 import Link from 'next/link';
-import {
-  Bot,
-  LayoutGrid,
-  Package,
-  ScrollText,
-  Workflow,
-  type LucideIcon,
-} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type {
@@ -269,13 +262,7 @@ function RecordChip({
   );
 }
 
-export const RECORD_KIND_ICON: Record<RecordKind, LucideIcon> = {
-  agent: Bot,
-  deep_agent: Workflow,
-  skill: ScrollText,
-  plugin: Package,
-  app: LayoutGrid,
-};
+export { RECORD_KIND_ICON } from '@overture-os/ui';
 
 /**
  * MC-14, MC-10 and deep-agents MC-28: a plugin names who leads it, a plugin's record its plugin, one's own record

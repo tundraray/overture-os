@@ -49,7 +49,11 @@ const desktop: Desktop = {
   exportThread: (threadId, title, untitled) =>
     invoke('exportThread', threadId, title, untitled),
   importThread: (titleSuffix) => invoke('importThread', titleSuffix),
-  readRecordNames: () => invoke('readRecordNames'),
+  listRecords: () => invoke('listRecords'),
+  mentionOptions: (query) => invoke('mentionOptions', query),
+  delayMessage: (id, message) => invoke('delayMessage', id, message),
+  sendDelayed: (id, row) => invoke('sendDelayed', id, row),
+  deleteDelayed: (id, row) => invoke('deleteDelayed', id, row),
   readBriefLearning: (deepAgentName) =>
     invoke('readBriefLearning', deepAgentName),
   markSeen: (threadId, throughSeq) => invoke('markSeen', threadId, throughSeq),
@@ -85,4 +89,4 @@ const desktop: Desktop = {
   onEvent: (listener) => subscribe('event', listener),
 };
 
-contextBridge.exposeInMainWorld('desktop', desktop);
+if (process.isMainFrame) contextBridge.exposeInMainWorld('desktop', desktop);

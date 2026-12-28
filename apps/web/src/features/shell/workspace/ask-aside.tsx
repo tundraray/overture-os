@@ -1,18 +1,13 @@
 'use client';
 
-import { Button, TooltipIconButton, startOf } from '@overture-os/ui';
+import { AskAsideAction, AskAsideSelection } from '@overture-os/ui';
 import { useState, type FC } from 'react';
 import { useAuiState, type QuoteInfo } from '@assistant-ui/react';
-import { LoaderCircle, MessageSquareQuote } from 'lucide-react';
-import { useTranslations } from 'next-intl';
 
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { canFork, selectThreadId } from '@/features/chat/feed/to-feed';
 import { toolFreeSeqOf } from '@/features/chat/thread/message.aui';
-import {
-  SELECTION_ACTION_CLASS,
-  useSelectedFragment,
-} from '@/features/chat/thread/selection-actions';
+import { useSelectedFragment } from '@/features/chat/thread/selection-actions';
 import { messageTextOf } from '@/features/chat/thread/to-main-chat';
 import { useForkThread } from '@/features/chat/thread/use-open-branch';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -22,9 +17,6 @@ import { useShellServices } from '@/lib/shell/shell-services';
  * answer, opens as the beside conversation's tab of its panel with the quote over its field (feed-widgets
  * design-beside.md, KD-1, KD-4; AC-13.2; composer-context KD-3).
  */
-
-/** The longest quote put in the branch's field (IM-05). */
-const QUOTE_MAX_LENGTH = 200;
 
 type AskAside = {
   pending: boolean;
@@ -75,16 +67,8 @@ function useAskAside(): AskAside | null {
   return { pending, ask };
 }
 
-const AskAsideIcon: FC<{ pending: boolean }> = ({ pending }) =>
-  pending ? (
-    <LoaderCircle className="animate-spin" aria-hidden />
-  ) : (
-    <MessageSquareQuote aria-hidden />
-  );
-
 /** "Ask aside" (IM-05) after "Copy" of an answer without tool calls: the quote is the answer's start. */
 export const AskAsideButton: FC = () => {
-  const t = useTranslations('chat.aside');
   const seq = useAuiState(toolFreeSeqOf);
   const text = useAuiState(messageTextOf);
   const messageId = useAuiState((s) => s.message.id);
@@ -93,19 +77,11 @@ export const AskAsideButton: FC = () => {
   if (seq === null || aside === null) return null;
 
   return (
-    <TooltipIconButton
-      tooltip={t('ask')}
-      disabled={aside.pending}
-      onClick={(event) =>
-        void aside.ask(
-          seq,
-          { text: startOf(text, QUOTE_MAX_LENGTH), messageId },
-          event.currentTarget,
-        )
-      }
-    >
-      <AskAsideIcon pending={aside.pending} />
-    </TooltipIconButton>
+    <AskAsideAction
+      text={text}
+      pending={aside.pending}
+      ask={(text, opener) => void aside.ask(seq, { text, messageId }, opener)}
+    />
   );
 };
 
@@ -114,7 +90,6 @@ export const AskAsideButton: FC = () => {
  * cut after (DC-3); the quote is the whole fragment.
  */
 export const AskAsideSelectionAction: FC = () => {
-  const t = useTranslations('chat.aside');
   const { quote, answerSeq } = useSelectedFragment();
   const aside = useAskAside();
 
@@ -127,17 +102,10 @@ export const AskAsideSelectionAction: FC = () => {
   };
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      className={SELECTION_ACTION_CLASS}
-      // The panel is the pointer's path: Tab does not reach it (selection-actions.md, Accessibility).
-      tabIndex={-1}
-      disabled={aside.pending}
-      onClick={() => void ask()}
-    >
-      <AskAsideIcon pending={aside.pending} />
-      {t('ask')}
-    </Button>
+    <AskAsideSelection
+      text={quote.text}
+      pending={aside.pending}
+      ask={() => void ask()}
+    />
   );
 };

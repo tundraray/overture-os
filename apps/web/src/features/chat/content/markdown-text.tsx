@@ -1,14 +1,10 @@
 'use client';
 
 import { memo, type FC, type ComponentProps } from 'react';
-import {
-  type CodeHeaderProps,
-  type SyntaxHighlighterProps,
-} from '@assistant-ui/react-markdown';
+import { type CodeHeaderProps } from '@assistant-ui/react-markdown';
 import {
   ACTION_BUTTON_CLASS,
   CopyAction,
-  CodeBody,
   CodeHeading,
   MarkdownText as SharedMarkdownText,
 } from '@overture-os/ui';
@@ -49,23 +45,6 @@ export function CodeBlockHeader({
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => (
   <CodeBlockHeader language={language} readCode={() => code} />
 );
-
-/**
- * The ordinary code block of the reply — header with "Copy", then the code — for a fragment of a language the reply
- * draws itself (`inline-vis`, `report`, `mermaid`) when it cannot draw it, and for that fragment's "Show code".
- */
-export function PlainCodeBlock(props: SyntaxHighlighterProps) {
-  return (
-    <>
-      <CodeHeader
-        node={props.node}
-        language={props.language}
-        code={props.code}
-      />
-      <CodeBody {...props} />
-    </>
-  );
-}
 
 export const MarkdownText = memo(function MarkdownText({
   components,

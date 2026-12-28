@@ -48,6 +48,7 @@ import {
   SidebarProvider,
   SidebarToggle,
   useSidebar,
+  useResource,
   cn,
 } from '@overture-os/ui';
 import {
@@ -64,7 +65,8 @@ import type {
   ThreadSummary,
   ConversationMatch,
 } from '@overture-os/contracts';
-import { Chat } from './chat';
+import { Chat, type BesideDraft } from './chat';
+import { BesideConversation } from './beside-conversation';
 import { Archive } from './archive';
 import { ChatSidebar, useThreadTitle } from './chat-sidebar';
 import { SelectedMessageDialog } from './selected-message-dialog';
@@ -77,14 +79,22 @@ type Tab = {
   key: string;
   target: ChatTarget;
 } & (
-  | { kind: 'chat'; thread: ThreadSummary | null; panel: PanelStore }
-  | { kind: 'archive' | 'notifications' | 'deleted'; thread: null }
+  | {
+      kind: 'chat';
+      thread: ThreadSummary | null;
+      panel: PanelStore;
+      besideDrafts: Map<string, BesideDraft>;
+    }
+  | { kind: 'archive'; thread: null }
+  | { kind: 'notifications'; thread: null }
+  | { kind: 'deleted'; thread: null }
 );
 const logger = createLogger({ sinks: [consoleSink()], minLevel: 'warn' });
 const newTab = (thread: ThreadSummary | null): Tab => ({
   key: crypto.randomUUID(),
   kind: 'chat',
   panel: createPanelStore({ logger }),
+  besideDrafts: new Map(),
   thread,
   target: null,
 });
@@ -110,17 +120,31 @@ export function Workspace(props: WorkspaceProps) {
 function WorkspaceTabs({ user, connected }: WorkspaceProps) {
   const t = useTranslations('shell');
   const common = useTranslations('common');
+  const announce = useTranslations('announce');
   const notificationText = useTranslations('notificationCentre');
   const threadTitle = useThreadTitle();
   const models = useModels(connected);
   const [search] = useState(() => createSearchStore({ api: window.desktop }));
   useEffect(() => search.clear, [search]);
+  const [knownBeside, setKnownBeside] = useState(
+    new Map<string, ThreadSummary>(),
+  );
+  const [besideTarget, setBesideTarget] = useState<{
+    owner: string;
+    id: string;
+    target: ChatTarget;
+  }>();
   const [archiveRevision, setArchiveRevision] = useState(0);
   const [selectionDraft, setSelectionDraft] = useState('');
   const [openFailed, setOpenFailed] = useState(false);
   const pending = useRef<{ threadId: string } | null>(null);
   const [tabs, setTabs] = useState(() => [newTab(null)]);
   const [active, setActive] = useState(tabs[0].key);
+  const records = useResource(
+    () => (connected ? window.desktop.listRecords() : Promise.resolve([])),
+    `${user.id}:${connected}:${active}`,
+    'desktop-library',
+  );
   const {
     open: expanded,
     openMobile,
@@ -302,6 +326,40 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
     () => setArchiveRevision((value) => value + 1),
   );
 
+  const rememberBeside = useCallback((thread: ThreadSummary) => {
+    setKnownBeside((current) =>
+      current.get(thread.id) === thread
+        ? current
+        : new Map(current).set(thread.id, thread),
+    );
+  }, []);
+  function beside(
+    owner: Extract<Tab, { kind: 'chat' }>,
+    id: string,
+    opener: HTMLElement | null,
+    focus: 'pill' | 'beside-composer',
+    target: ChatTarget = null,
+  ) {
+    if (owner.thread?.id === id) return;
+    setOpenMobile(false);
+    setBesideTarget({ owner: owner.key, id, target });
+    owner.panel.open(
+      owner.panel.getState().threadId,
+      { kind: 'beside', threadId: id },
+      opener,
+      focus,
+    );
+    toast(announce('besideOpened'), { toasterId });
+  }
+
+  const sharedChat = {
+    models,
+    records,
+    user,
+    history,
+    reloadHistory: reload,
+    setArchived,
+  };
   async function changeArchive(id: string, archived: boolean) {
     await window.desktop.setThreadArchived(id, archived);
     const archivedAt = archived ? new Date().toISOString() : null;
@@ -408,6 +466,11 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
               toasterId={toasterId}
               defaultLevel={user.notificationLevel}
               focusConversation={focusConversation}
+              openBeside={
+                selected?.kind === 'chat'
+                  ? (id, opener) => beside(selected, id, opener, 'pill')
+                  : undefined
+              }
               selectedId={selected?.thread?.id}
               failed={failed}
               reload={reload}
@@ -422,9 +485,74 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
         panel={panel}
         renderPanel={(hide) => (
           <ConversationPanel
+            openById={openById}
             panel={panel}
             thread={panelThread ?? null}
             hide={hide}
+            besideTitle={(id) =>
+              (listed.get(id) ?? knownBeside.get(id))?.title ??
+              t('panel.beside.untitled')
+            }
+            renderBeside={(id, close) =>
+              selected?.kind === 'chat' && (
+                <BesideConversation
+                  key={id}
+                  id={id}
+                  known={listed.get(id) ?? knownBeside.get(id)}
+                  drafts={selected.besideDrafts}
+                  remember={rememberBeside}
+                  close={close}
+                  open={open}
+                  renderChat={(thread, draft, onDeleted, onUpdate) => (
+                    <Chat
+                      {...sharedChat}
+                      thread={thread}
+                      active={connected}
+                      openVisualization={(tab, opener) =>
+                        selected.panel.open(
+                          selected.thread?.id ?? null,
+                          tab,
+                          opener,
+                        )
+                      }
+                      besideDraft={draft}
+                      target={
+                        besideTarget?.owner === selected.key &&
+                        besideTarget.id === id
+                          ? besideTarget.target
+                          : null
+                      }
+                      deleted={() => {
+                        onDeleted();
+                        deleted(id);
+                      }}
+                      update={onUpdate}
+                      fork={(source, body) =>
+                        actions.fork(source, body, (branch) => {
+                          rememberBeside(branch);
+                          beside(
+                            selected,
+                            branch.id,
+                            null,
+                            'beside-composer',
+                            'composer',
+                          );
+                        })
+                      }
+                      openThread={async (other, target) =>
+                        beside(
+                          selected,
+                          other,
+                          null,
+                          'beside-composer',
+                          target ?? 'composer',
+                        )
+                      }
+                    />
+                  )}
+                />
+              )
+            }
             openThread={(thread) => open(thread)}
             showMessage={(seq, focus) => {
               if (find.store.getState().threadId !== null)
@@ -614,8 +742,33 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                     </p>
                   ) : (
                     <Chat
-                      models={models}
-                      user={user}
+                      {...sharedChat}
+                      openVisualization={(view, opener) =>
+                        tab.panel.open(tab.thread?.id ?? null, view, opener)
+                      }
+                      askAside={
+                        tab.thread
+                          ? (seq, quote, opener) =>
+                              actions.fork(
+                                tab.thread!.id,
+                                { throughSeq: seq },
+                                (branch) => {
+                                  tab.besideDrafts.set(branch.id, {
+                                    input: '',
+                                    quote,
+                                  });
+                                  rememberBeside(branch);
+                                  beside(
+                                    tab,
+                                    branch.id,
+                                    opener,
+                                    'beside-composer',
+                                    'composer',
+                                  );
+                                },
+                              )
+                          : undefined
+                      }
                       fork={actions.fork}
                       openThread={openById}
                       deleted={deleted}
@@ -624,12 +777,8 @@ function WorkspaceTabs({ user, connected }: WorkspaceProps) {
                           ? find.target
                           : tab.target
                       }
-                      tabKey={tab.key}
                       thread={tab.thread}
-                      history={history}
-                      update={update}
-                      reloadHistory={reload}
-                      setArchived={setArchived}
+                      update={(thread) => update(tab.key, thread)}
                       active={active === tab.key && connected}
                     />
                   )}

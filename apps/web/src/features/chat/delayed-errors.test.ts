@@ -5,7 +5,7 @@ import {
   delayRefusedText,
   delayedActionErrorText,
   delayedReasonText,
-} from './delayed-errors';
+} from '@overture-os/ui';
 
 const t = testTranslator('chat');
 

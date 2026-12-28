@@ -1,5 +1,9 @@
-import { useEffect } from 'react';
-import { TableOfContents } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import {
+  ChartNoAxesColumn,
+  MessageSquare,
+  TableOfContents,
+} from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { type PanelStore, type PanelTab } from '@overture-os/client';
 import type { ThreadSummary } from '@overture-os/contracts';
@@ -16,6 +20,8 @@ import {
   selectedPillElement,
   WorkspaceTabs,
 } from '@overture-os/ui';
+
+import { PanelVisualization, type OpenThreadById } from './visualization';
 
 const views: readonly PanelTab[] = [{ kind: 'outline' }];
 
@@ -110,12 +116,18 @@ function Outline({
 export function ConversationPanel({
   thread,
   panel,
+  openById,
   hide,
   openThread,
   showMessage,
+  besideTitle,
+  renderBeside,
 }: {
+  besideTitle: (id: string) => string;
+  renderBeside: (id: string, close: () => void) => ReactNode;
   thread: ThreadSummary | null;
   panel: PanelStore;
+  openById: OpenThreadById;
   hide: () => void;
   openThread: OpenThread;
   showMessage: (seq: number, focus: boolean) => void;
@@ -125,18 +137,36 @@ export function ConversationPanel({
     <WorkspaceTabs
       panel={panel}
       views={views}
-      presentation={() => ({
-        label: t('views.outline'),
-        icon: <TableOfContents aria-hidden />,
-      })}
+      focusBeside={() =>
+        document
+          .querySelector<HTMLElement>('[data-shell-focus="beside-composer"]')
+          ?.focus()
+      }
+      presentation={(tab) =>
+        tab.kind === 'visualization'
+          ? { label: tab.name, icon: <ChartNoAxesColumn aria-hidden /> }
+          : tab.kind === 'beside'
+            ? {
+                label: besideTitle(tab.threadId),
+                icon: <MessageSquare aria-hidden />,
+              }
+            : {
+                label: t('views.outline'),
+                icon: <TableOfContents aria-hidden />,
+              }
+      }
       close={(key) => {
         panel.close(key);
         requestAnimationFrame(() => selectedPillElement()?.focus());
       }}
       onHide={hide}
     >
-      {(tab) =>
-        tab?.kind === 'outline' ? (
+      {(tab, close) =>
+        tab?.kind === 'visualization' ? (
+          <PanelVisualization tab={tab} onClose={close} openThread={openById} />
+        ) : tab?.kind === 'beside' ? (
+          renderBeside(tab.threadId, close)
+        ) : tab?.kind === 'outline' ? (
           <Outline
             key={thread?.id}
             threadId={thread?.id ?? null}

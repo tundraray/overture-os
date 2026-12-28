@@ -48,3 +48,76 @@ export function FieldPill({
     />
   );
 }
+
+import { Fragment, type ReactNode } from 'react';
+import type { MessageMention } from '@overture-os/client';
+import { cn } from './utils';
+const PILL_CLASS =
+  'inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium';
+const PILL_NAME_CLASS = 'min-w-0 max-w-50 truncate max-[480px]:max-w-40';
+
+export function MessagePillsView({
+  mentions,
+  link,
+}: {
+  mentions: readonly MessageMention[];
+  link: (
+    ref: MentionRef,
+    name: string,
+    props: {
+      title: string;
+      'aria-label': string;
+      className: string;
+      children: ReactNode;
+    },
+  ) => ReactNode;
+}) {
+  const t = useTranslations('chat.mention');
+  if (mentions.length === 0) return null;
+  return (
+    <div className="flex max-w-full flex-wrap justify-end gap-2">
+      {mentions.map(({ ref, title, unavailable }) => {
+        const Icon = MENTION_KIND_ICON[ref.kind];
+        const kind = t('kind', { kind: ref.kind });
+        const name = title ?? kind;
+        const content = (
+          <>
+            <Icon aria-hidden className="size-3.5 shrink-0" />
+            <span aria-hidden className={PILL_NAME_CLASS}>
+              {name}
+            </span>
+          </>
+        );
+        if (unavailable)
+          return (
+            <span
+              key={mentionKey(ref)}
+              title={t('unavailable')}
+              className={cn(
+                PILL_CLASS,
+                'border-border text-muted-foreground border border-dashed',
+              )}
+            >
+              {content}
+              <span className="sr-only">
+                {t('unavailableLink', { kind, name })}
+              </span>
+            </span>
+          );
+        return (
+          <Fragment key={mentionKey(ref)}>
+            {link(ref, name, {
+              title: `${name} · ${kind}`,
+              'aria-label': t('link', { kind, name }),
+              className: cn(
+                PILL_CLASS,
+                'bg-muted text-foreground hover:bg-state-hover focus-visible:ring-ring outline-none focus-visible:ring-2 [&>svg]:text-muted-foreground',
+              ),
+              children: content,
+            })}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}

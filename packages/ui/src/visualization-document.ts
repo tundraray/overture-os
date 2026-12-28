@@ -53,7 +53,8 @@ const FRAME_SCRIPT = `
       if (target) target.scrollIntoView();
       return;
     }
-    post({ type: 'link', href: new URL(href, document.baseURI).href });
+    const url = new URL(href, document.baseURI);
+    post({type: 'link', href: url.protocol === 'file:' && !/^[a-z][a-z0-9+.-]*:/i.test(href) ? href : url.href});
   });
   addEventListener('message', (event) => {
     if (event.source !== parent || event.data === null || typeof event.data !== 'object' || event.data.type !== 'tokens') return;

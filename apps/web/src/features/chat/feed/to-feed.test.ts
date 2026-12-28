@@ -189,6 +189,44 @@ it('binds a reply in the desktop feed to the latest preceding source in its turn
   expect(titles).toEqual([[], ['Old handbook'], ['Updated handbook'], []]);
 });
 
+it('replaces live reasoning with the stored step and keeps the answer text separate', () => {
+  const draft: Draft = {
+    generationId: 'generation',
+    reasoning: 'Reading the summary.',
+    reasoningAt: 1000,
+    text: 'Four runs.',
+    textAt: 2250,
+    calls: [],
+  };
+  const entry = historyEntry({
+    kind: 'model_answer',
+    seq: 2,
+    content: {
+      generationId: draft.generationId,
+      reasoning: draft.reasoning,
+      text: draft.text,
+    },
+  });
+  const live = chatMessages(conversationView({ entries: [task] }), draft);
+  const stored = chatMessages(
+    conversationView({ entries: [task, entry] }),
+    null,
+    new Map([[2, { startedAt: 1000, completedAt: 2250 }]]),
+  );
+  for (const stage of [live, stored]) {
+    expect(
+      stage.flatMap((row) =>
+        row.role === 'user' ? [] : [[row.role, row.text]],
+      ),
+    ).toEqual([
+      ['reasoning', 'Reading the summary.'],
+      ['assistant', 'Four runs.'],
+    ]);
+    const reasoning = stage.find((row) => row.role === 'reasoning');
+    expect(reasoning?.timing).toEqual({ startedAt: 1000, completedAt: 2250 });
+  }
+});
+
 const seconds = (ms: number): number =>
   (ms - Date.parse(fixtureTime(0))) / 1000;
 

@@ -1,4 +1,30 @@
 import {
+  FEED_PART,
+  windowMarks,
+  fileNamesOf,
+  stringField,
+  toolProgress,
+  toolResultsOf,
+  draftToolProgress,
+  decisionsByCallOf,
+  type ToolResult,
+  canForkThread,
+  isActive,
+  isComposerMessage,
+  isChatFailureReason,
+  mentionsAndTiles,
+  messageOf,
+  savesFile,
+  seqPartId,
+  turnTimes,
+  type TurnTime,
+  type Draft,
+  type DraftCall,
+  type ChatFailureReason,
+  type MessageMention,
+  type ReasoningTime,
+} from '@overture-os/client';
+import {
   openDecisions,
   waitingSource,
   askedByChat,
@@ -66,32 +92,6 @@ import type {
 import { parsePartialJsonObject } from 'assistant-stream/utils';
 import type { Locale } from '@/i18n/pick-locale';
 import type { Pill } from '@/lib/shell/composer-seed';
-
-import {
-  windowMarks,
-  fileNamesOf,
-  stringField,
-  toolProgress,
-  toolResultsOf,
-  draftToolProgress,
-  decisionsByCallOf,
-  type ToolResult,
-  canForkThread,
-  isActive,
-  isComposerMessage,
-  isChatFailureReason,
-  mentionsAndTiles,
-  messageOf,
-  savesFile,
-  seqPartId,
-  turnTimes,
-  type TurnTime,
-  type Draft,
-  type DraftCall,
-  type ChatFailureReason,
-  type MessageMention,
-  type ReasoningTime,
-} from '@overture-os/client';
 
 /**
  * The feed rule (design-web.md, KD-3, KD-4): pure functions from what the
@@ -246,15 +246,7 @@ export type OptimisticEntry = {
 // Data parts: what the feed components (DocumentCompact, EventLine) receive
 
 /** Names of the `data-*` parts; a component is picked by `MessagePrimitive.Parts` `data.by_name`. */
-export const FEED_PART = {
-  document: 'document',
-  event: 'event',
-  answerRefused: 'answer-refused',
-  testRunCard: 'test-run-card',
-  trainingCard: 'training-card',
-  trainingRound: 'training-round',
-  queued: 'queued',
-} as const;
+export { FEED_PART } from '@overture-os/client';
 
 /** One of the chat's record tools (deep-agents design-agent-types.md). */
 export function isRecordTool(toolName: string): toolName is ChatRecordTool {

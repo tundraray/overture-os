@@ -17,6 +17,7 @@ export const COMPOSER_ICON_BUTTON =
 
 export function ComposerAddMenu({
   maxFileMb,
+  onOpen,
   attach,
   field,
   disabled,
@@ -26,6 +27,7 @@ export function ComposerAddMenu({
   maxFileMb: number | undefined;
   attach: (files: readonly File[]) => void;
   field: false | (() => HTMLElement | null);
+  onOpen?: () => void;
   disabled?: boolean;
   tour?: string;
   children?: ReactNode;
@@ -51,9 +53,10 @@ export function ComposerAddMenu({
         }}
       />
       <DropdownMenu
-        onOpenChange={(open, { reason }) =>
-          setChose(!open && reason === 'item-press')
-        }
+        onOpenChange={(open, { reason }) => {
+          if (open) onOpen?.();
+          setChose(!open && reason === 'item-press');
+        }}
       >
         <DropdownMenuTrigger
           render={

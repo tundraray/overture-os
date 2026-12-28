@@ -4,6 +4,8 @@ import {
   createSeenMarker,
   createThreadFeed,
   draftAfterRead,
+  reasoningTimesAfterRead,
+  type ReasoningTime,
   readOpenToolEntries,
   readToEnd,
   startThread,
@@ -23,6 +25,7 @@ import type {
 export type Feed = {
   view: ConversationView | null;
   draft: Draft | null;
+  reasoningTimes: ReadonlyMap<number, ReasoningTime>;
   error:
     | 'shell.notice.loadError.title'
     | 'chat.connectFailed'
@@ -30,7 +33,12 @@ export type Feed = {
     | null;
 };
 
-export const emptyFeed: Feed = { view: null, draft: null, error: null };
+export const emptyFeed: Feed = {
+  view: null,
+  draft: null,
+  error: null,
+  reasoningTimes: new Map(),
+};
 
 export function createConversation(
   initial: ThreadSummary | null,
@@ -89,6 +97,12 @@ export function createConversation(
             ],
             hasOlder: previous?.hasOlder ?? page.hasOlder,
           },
+          reasoningTimes: reasoningTimesAfterRead({
+            times: feed.reasoningTimes,
+            draft: feed.draft,
+            added,
+            now: Date.now(),
+          }),
           draft: draftAfterRead({
             draftAtStart,
             draft: feed.draft,
@@ -213,6 +227,7 @@ export function createConversation(
         thread = await startThread({
           api,
           markReady: (id) => {
+            if (active) void api.unwatch(subscriptionId);
             subscriptionId = id;
             receive = receiver(id);
           },
@@ -256,7 +271,21 @@ export function createConversation(
     await reads.request();
   }
 
+  async function reread<T>(operation: () => Promise<T>) {
+    try {
+      return await operation();
+    } finally {
+      await reads.request();
+    }
+  }
+
   return {
+    delay: (...args: Parameters<typeof api.delayMessage>) =>
+      reread(() => api.delayMessage(...args)),
+    sendDelayed: (id: string, row: string) =>
+      reread(() => api.sendDelayed(id, row)),
+    deleteDelayed: (id: string, row: string) =>
+      reread(() => api.deleteDelayed(id, row)),
     activate,
     connect,
     reconcile,

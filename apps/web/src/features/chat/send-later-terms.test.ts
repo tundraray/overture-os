@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { customTerm, isoWithOffset, presetTerms } from './send-later-terms';
+import { customTerm, isoWithOffset, presetTerms } from '@overture-os/ui';
 
 /** The presets as the dialog sends them: key and `sendAt`. */
 const presets = (now: Date): [string, string][] =>

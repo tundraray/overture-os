@@ -5,7 +5,17 @@ import {
   type SpaceFilter,
 } from '@overture-os/contracts';
 
-import { ARCHIVE_PATH, singleSegment, threadIdOf } from '@overture-os/client';
+import {
+  DOCUMENT_PATH_PREFIX,
+  SPACE_PATH_PREFIX,
+  SPACE_PATH,
+  TRACKER_PATH,
+  TRACKER_PATH_PREFIX,
+  documentPagePath,
+  ARCHIVE_PATH,
+  singleSegment,
+  threadIdOf,
+} from '@overture-os/client';
 export { threadPath, messageSeqOf, MESSAGE_PARAM } from '@overture-os/client';
 
 /** The notification centre (attention-push AP-09). */
@@ -65,14 +75,11 @@ const ADMIN_PATH_PREFIX = `${ADMIN_PATH}/`;
 const REGISTER_SERVER_PATH = `${ADMIN_PATH_PREFIX}register-server`;
 const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
 /** "Space" and the pages of its documents and files; an app keeps a page of its own. */
-const SPACE_PATH = '/space';
-const SPACE_PATH_PREFIX = `${SPACE_PATH}/`;
-const DOCUMENT_PATH_PREFIX = `${SPACE_PATH_PREFIX}documents/`;
+
 const FILE_PATH_PREFIX = `${SPACE_PATH_PREFIX}files/`;
 const APP_PATH_PREFIX = '/apps/';
 /** The user's tracker (task-tracker KD-1). */
-const TRACKER_PATH = '/tasks';
-const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
+
 const SCHEDULES_PATH_PREFIX = `${SCHEDULES_PATH}/`;
 /** After a record id: a deep agent's memory (self-learning UXRD ME-01). */
 const MEMORY_SUFFIX = '/memory';
@@ -208,7 +215,7 @@ export const spacePath = (filter: SpaceFilter = 'all'): string =>
 
 /** The only way a document's page path is built; an unknown, deleted or closed one shows "not found" there. */
 export const documentPath = (id: number, filter: SpaceFilter = 'all'): string =>
-  withSpaceFilter(`${DOCUMENT_PATH_PREFIX}${id}`, filter);
+  withSpaceFilter(documentPagePath(id), filter);
 
 /** The only way the page path of a file or a picture is built. */
 export const filePath = (id: string, filter: SpaceFilter = 'all'): string =>
@@ -228,8 +235,7 @@ export const trackerPath = (label?: string): string =>
     : `${TRACKER_PATH}?${TRACKER_LABEL_PARAM}=${encodeURIComponent(label)}`;
 
 /** The only way a tracker task's path is built (TT-05); an unknown or foreign id shows TT-12 there. */
-export const trackerTaskPath = (id: string): string =>
-  `${TRACKER_PATH_PREFIX}${encodeURIComponent(id)}`;
+export { trackerTaskPath } from '@overture-os/client';
 
 /** The only way a panel section list path is built. */
 export const adminPath = (section: AdminSection): string =>

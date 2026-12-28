@@ -11,6 +11,7 @@ async function openWindow() {
   await app.whenReady();
   const renderer = join(__dirname, '../renderer/index.html');
   const entry = pathToFileURL(renderer).href;
+  const visualizationFrame = new URL('visualization-frame.html', entry).href;
   const assets = new URL('assets/', entry).href;
   const window = new BrowserWindow({
     width: 1200,
@@ -27,13 +28,21 @@ async function openWindow() {
   });
   const contents = window.webContents;
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  contents.on('will-navigate', (event) => event.preventDefault());
+  contents.on('will-frame-navigate', (event) => {
+    if (
+      event.isMainFrame ||
+      event.url !== visualizationFrame ||
+      event.initiator !== contents.mainFrame
+    ) {
+      event.preventDefault();
+    }
+  });
   contents.session.setPermissionRequestHandler(
     (_contents, _permission, reply) => reply(false),
   );
   contents.session.setPermissionCheckHandler(() => false);
   contents.session.webRequest.onBeforeRequest(
-    ({ url, resourceType, webContentsId }, reply) => {
+    ({ url, resourceType, webContentsId, frame }, reply) => {
       const asset =
         url.startsWith(assets) &&
         /^[\w.-]+\.[\w]+$/.test(url.slice(assets.length));
@@ -41,7 +50,13 @@ async function openWindow() {
         webContentsId === contents.id &&
         resourceType === 'image' &&
         url.startsWith('blob:file:');
-      reply({ cancel: url !== entry && !asset && !preview });
+      const allowed =
+        resourceType === 'subFrame'
+          ? url === visualizationFrame && webContentsId === contents.id
+          : resourceType === 'mainFrame'
+            ? url === entry
+            : frame === contents.mainFrame && (asset || preview);
+      reply({ cancel: !allowed });
     },
   );
   registerBridge(contents, entry, createDesktop(contents, logger), logger);

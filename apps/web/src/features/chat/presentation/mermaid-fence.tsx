@@ -4,10 +4,12 @@ import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useTranslations } from 'next-intl';
 import type { FC } from 'react';
 
-import { FenceCaption } from '@overture-os/ui';
-import { PlainCodeBlock } from '@/features/chat/content/markdown-text';
-import { fenceTitle } from '@/features/chat/inline-vis/fence';
-import { useFenceInText } from '@/features/chat/inline-vis/use-fence-in-text';
+import {
+  FenceCaption,
+  PlainCodeBlock,
+  fenceTitle,
+  useFenceInText,
+} from '@overture-os/ui';
 import { DiagramDrawing, useDiagramDrawing } from './presentation-diagram';
 
 /** A closed, non-empty `mermaid` fragment drawn: the picture across the column, the caption row with "Show code". */

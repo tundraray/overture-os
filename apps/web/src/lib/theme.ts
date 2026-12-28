@@ -1,3 +1,5 @@
+import { THEME_ATTRIBUTE } from '@overture-os/ui';
+export { THEME_ATTRIBUTE, subscribeThemeChange } from '@overture-os/ui';
 import {
   THEME_COOKIE,
   ThemeIdSchema,
@@ -11,8 +13,6 @@ export const THEME_IDS = ThemeIdSchema.options;
 /** The theme of a page without the attribute or with an unknown one: `@overture-os/ui/styles.css` puts it on `:root`. */
 export const DEFAULT_THEME: ThemeId = 'graphite';
 
-/** The attribute on `<html>` that selects the theme block; the head script of the root layout sets it too. */
-export const THEME_ATTRIBUTE = 'data-theme';
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 export const isThemeId = (value: unknown): value is ThemeId =>
@@ -40,22 +40,4 @@ export function chooseTheme(id: ThemeId): void {
   requestAnimationFrame(() => noTransitions.remove());
   document.cookie = `${THEME_COOKIE}=${id}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; samesite=lax`;
   logger.info('theme: chosen', { previous, theme: id });
-}
-
-/**
- * Calls `listener` whenever the page's theme values may have changed: the theme or the mode on `<html>`, or the
- * contrast preference. Returns the unsubscribe.
- */
-export function subscribeThemeChange(listener: () => void): () => void {
-  const observer = new MutationObserver(listener);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: [THEME_ATTRIBUTE, 'class'],
-  });
-  const contrast = window.matchMedia('(prefers-contrast: more)');
-  contrast.addEventListener('change', listener);
-  return () => {
-    observer.disconnect();
-    contrast.removeEventListener('change', listener);
-  };
 }

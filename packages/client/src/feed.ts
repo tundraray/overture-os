@@ -13,7 +13,7 @@ import type {
   MentionRef,
   ToolSource,
 } from '@overture-os/contracts';
-import type { Draft } from './draft';
+import type { Draft, ReasoningTime } from './draft';
 import { isChatFailureReason } from './chat-failure-reason';
 import {
   decisionsByCallOf,
@@ -164,17 +164,26 @@ export function sourcesByNumber(sources: readonly ToolSource[]): ToolSource[] {
 export function chatMessages(
   view: ConversationView | null,
   draft: Draft | null,
+  reasoningTimes?: ReadonlyMap<number, ReasoningTime>,
 ) {
   const messages = [];
   let turnSources: ToolSource[] = [];
+  let turnKey = view?.entries[0]?.seq.toString() ?? draft?.generationId ?? '';
   const entries = view?.entries ?? [];
   const fileNames = fileNamesOf(entries);
   const results = toolResultsOf(entries, view?.scripts ?? []);
   const decisions =
     view && decisionsByCallOf(view.decisions, view.chat.rootAgentId);
   for (const entry of entries) {
-    if (entry.kind === 'task' || entry.kind === 'user_message') {
+    if (
+      entry.kind === 'task' ||
+      entry.kind === 'user_message' ||
+      entry.kind === 'agent_message'
+    ) {
+      turnKey = String(entry.seq);
       turnSources = [];
+    }
+    if (entry.kind === 'task' || entry.kind === 'user_message') {
       const tiles = mentionsAndTiles(
         entry.content,
         view?.unavailableMentions ?? [],
@@ -190,13 +199,25 @@ export function chatMessages(
       entry.kind === 'agent_message' ||
       entry.kind === 'model_answer'
     ) {
-      if (entry.kind === 'agent_message') turnSources = [];
+      if (entry.kind === 'model_answer' && entry.content.reasoning) {
+        messages.push({
+          id: 'reasoning-' + entry.content.generationId,
+          turnKey,
+          role: 'reasoning' as const,
+          entry,
+          files: [],
+          text: entry.content.reasoning,
+          timing: reasoningTimes?.get(entry.seq),
+          writing: false,
+        });
+      }
       if (entry.content.text)
         messages.push({
           ...messageOf(entry),
           files: [],
           mentions: [],
           sources: turnSources,
+          turnKey,
           entry,
         });
       if (entry.kind !== 'model_answer') continue;
@@ -208,6 +229,7 @@ export function chatMessages(
         messages.push({
           id: call.callId,
           role: 'tool' as const,
+          turnKey,
           text: '',
           entry,
           files: savesFile(call) && result?.file ? [result.file] : [],
@@ -229,6 +251,7 @@ export function chatMessages(
       messages.push({
         id: seqPartId(entry.seq),
         role: 'compaction' as const,
+        turnKey,
         event: entry.content.event,
         text: '',
         files: [],
@@ -242,13 +265,37 @@ export function chatMessages(
       messages.push({
         id: seqPartId(entry.seq),
         role: 'failure' as const,
+        turnKey,
         text: '',
         files: [],
         entry,
       });
     }
-    if (endsTurn(entry) && (entry.kind === 'event' || entry === entries.at(-1)))
+    if (
+      endsTurn(entry) &&
+      (entry.kind === 'event' || entry === entries.at(-1))
+    ) {
       turnSources = [];
+      turnKey = 'after-' + entry.seq;
+    }
+  }
+  if (draft?.reasoning) {
+    messages.push({
+      id: 'reasoning-' + draft.generationId,
+      turnKey,
+      role: 'reasoning' as const,
+      entry: null,
+      files: [],
+      text: draft.reasoning,
+      writing: draft.textAt === null && draft.calls.length === 0,
+      timing:
+        draft.reasoningAt === null
+          ? undefined
+          : {
+              startedAt: draft.reasoningAt,
+              completedAt: draft.textAt ?? draft.calls[0]?.at,
+            },
+    });
   }
   if (draft?.text)
     messages.push({
@@ -256,6 +303,7 @@ export function chatMessages(
       id: draft.generationId,
       role: 'assistant' as const,
       text: draft.text,
+      turnKey,
       sources: turnSources,
       files: [],
     });
@@ -263,6 +311,7 @@ export function chatMessages(
     messages.push({
       id: call.callId,
       role: 'tool' as const,
+      turnKey,
       text: '',
       files: [],
       entry: null,
@@ -317,3 +366,13 @@ export function isOwnTextMessage(
     !(trackerTask && custom?.['kind'] === 'task')
   );
 }
+
+export const FEED_PART = {
+  document: 'document',
+  event: 'event',
+  answerRefused: 'answer-refused',
+  testRunCard: 'test-run-card',
+  trainingCard: 'training-card',
+  trainingRound: 'training-round',
+  queued: 'queued',
+} as const;

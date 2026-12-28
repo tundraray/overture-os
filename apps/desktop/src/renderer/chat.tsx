@@ -10,16 +10,22 @@ import {
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import { LoaderCircle } from 'lucide-react';
+import { useDesktopChoices } from './choices';
+import { ClockIcon } from 'lucide-react';
 import { useAttachments } from './attachments';
 import {
   isActive,
   isChatFailureReason,
   quotedText,
   type ChatApi,
+  type SeedChip,
+  type Pill,
 } from '@overture-os/client';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   type CurrentUser,
+  type RecordSummary,
+  toToolChoice,
   type ModelChoice,
   type ThreadSummary,
 } from '@overture-os/contracts';
@@ -38,6 +44,10 @@ import {
   PlanToggle,
   MyPromptsAction,
   MyPromptsDialog,
+  DelayedTray,
+  SendLaterDialog,
+  type Resource,
+  useMediaQuery,
   insertPrompt,
   useCompactCommand,
   ComposerInterruptButton,
@@ -51,36 +61,56 @@ import {
   builtinName,
 } from '@overture-os/ui';
 import { createConversation, emptyFeed } from './conversation';
+import { SelectionAside, type AskAside } from './ask-aside';
 import { Messages, UserMessage } from './messages';
+import {
+  followAnswerLink,
+  type OpenVisualizationTab,
+  type OpenThreadById,
+} from './visualization';
 import { useSearchTarget, type FeedTarget } from './search';
 import { useRestoreThread } from './archive';
 import type { HistoryActions } from './history-actions';
 
+export type BesideDraft = {
+  input: string;
+  quote?: string;
+  chips?: readonly SeedChip[];
+  pills?: readonly Pill[];
+  plan?: boolean;
+};
+
 type ChatProps = {
+  besideDraft?: BesideDraft;
+  askAside?: AskAside;
   user: CurrentUser;
   models: ModelListResource;
-  tabKey: string;
+  records: Resource<RecordSummary[]>;
   thread: ThreadSummary | null;
   history: readonly ThreadSummary[] | null;
   active: boolean;
   fork: HistoryActions['fork'];
-  openThread: (id: string, target?: { seq: number }) => Promise<void>;
+  openThread: OpenThreadById;
+  openVisualization: OpenVisualizationTab;
   deleted: (id: string) => void;
   target: FeedTarget;
-  update: (key: string, thread: ThreadSummary) => void;
+  update: (thread: ThreadSummary) => void;
   reloadHistory: () => Promise<void>;
   setArchived: ChatApi['setThreadArchived'];
 };
 
 export function Chat({
+  besideDraft,
+  askAside,
   user,
   models,
-  tabKey,
+  records,
   thread,
   history,
   active,
   fork,
   openThread,
+  openVisualization,
   deleted,
   target,
   update,
@@ -89,35 +119,32 @@ export function Chat({
 }: ChatProps) {
   const t = useTranslations();
   const readRecordNames = useCallback(async () => {
-    const records = await window.desktop.readRecordNames();
+    const list = records.data ?? (await window.desktop.listRecords());
     return Object.fromEntries(
-      records.map((record) => [
+      list.map((record) => [
         record.id,
         builtinName(record, user.language ?? 'en'),
       ]),
     );
-  }, [user.language]);
+  }, [records.data, user.language]);
   const { restore, error: restoreError } = useRestoreThread(setArchived);
   const [choice, setChoice] = useState<ModelChoice | null>(null);
   const [stopFailed, setStopFailed] = useState(false);
   const [feed, setFeed] = useState(emptyFeed);
   const [conversation] = useState(() =>
-    createConversation(
-      thread,
-      setFeed,
-      (summary) => update(tabKey, summary),
-      deleted,
-      reloadHistory,
-    ),
+    createConversation(thread, setFeed, update, deleted, reloadHistory),
   );
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(besideDraft?.input ?? '');
   const [promptsOpen, setPromptsOpen] = useState(false);
-  const [plan, setPlan] = useState(false);
+  const [plan, setPlan] = useState(besideDraft?.plan ?? false);
+  const [laterOpen, setLaterOpen] = useState(false);
+  const narrow = useMediaQuery('(max-width: 767px)');
+  const [announcement, setAnnouncement] = useState('');
   const [compacting, setCompacting] = useState(false);
   const [compactFailed, setCompactFailed] = useState(false);
   const compactCommand = useCompactCommand();
   const trainer = feed.view?.training?.isRoot === true;
-  const [quote, setQuote] = useState<string>();
+  const [quote, setQuote] = useState(besideDraft?.quote);
   const text = quotedText(quote, input.trim()) ?? input.trim();
   function placeQuote(value?: string) {
     setQuote(value);
@@ -130,14 +157,43 @@ export function Chat({
   const field = useRef<HTMLTextAreaElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const attachments = useAttachments(user.maxFileMb, field, sending);
+  const { view, draft, error } = feed;
+  const choices = useDesktopChoices({
+    records: records.data ?? [],
+    user,
+    threadId: thread?.id,
+    input,
+    setInput,
+    plan,
+    field,
+    initial: besideDraft,
+    enabled: !trainer && !sending,
+    compact: view?.chat.compactable && !compacting ? compact : undefined,
+  });
+  useLayoutEffect(() => {
+    if (besideDraft)
+      Object.assign(besideDraft, {
+        input,
+        quote,
+        plan,
+        chips: choices.chips,
+        pills: choices.pills,
+      });
+  }, [besideDraft, input, quote, plan, choices.chips, choices.pills]);
   const message = {
     text,
     ...(!thread && choice),
-    ...(plan && !trainer && { tools: [{ kind: 'plan' as const }] }),
+    ...(!trainer &&
+      choices.tools.length > 0 && { tools: choices.tools.map(toToolChoice) }),
+    ...(!trainer &&
+      choices.pills.length > 0 && {
+        mentions: choices.pills.map((p) => p.ref),
+      }),
     ...(attachments.fileIds.length > 0 && { files: attachments.fileIds }),
   };
   function clearSentMessage() {
     attachments.clear();
+    choices.clear();
     setPlan(false);
     setInput('');
     if (text) setQuote(undefined);
@@ -164,22 +220,24 @@ export function Chat({
   }, [active, feed, sending]);
   useSearchTarget(target, active, feed, scroller, follow, conversation);
 
-  const { view, draft, error } = feed;
   async function openAnswerLink(href: string) {
     const threadId = view?.thread.id ?? thread?.id;
     if (!threadId) return;
     try {
-      const target = await window.desktop.openAnswerLink(href, threadId);
-      if (target) {
-        await openThread(
-          target.threadId,
-          target.seq === undefined ? undefined : { seq: target.seq },
-        );
-      }
+      await followAnswerLink(href, threadId, openThread);
     } catch {
       toast.error(t('chat.linkOpenFailed'));
     }
   }
+  const later = !view?.entries.length
+    ? 'noMessages'
+    : attachments.uploadFailed
+      ? 'failed'
+      : attachments.blocked
+        ? 'uploading'
+        : !input.trim() && !attachments.fileIds.length
+          ? 'noText'
+          : 'hint';
   const welcome = !thread && !sending && !view && !draft;
   const working = view?.chat.status === 'working';
   const busy = !!view && isActive(view.chat.status);
@@ -245,6 +303,9 @@ export function Chat({
 
   return (
     <ChatFrame
+      overlay={
+        active && askAside && <SelectionAside feed={scroller} ask={askAside} />
+      }
       viewport={
         <div
           ref={scroller}
@@ -279,8 +340,18 @@ export function Chat({
               />
             </Activity>
           )}
+          {view && (
+            <DelayedTray
+              delayed={view.delayed}
+              folded={narrow && view.decisions.length > 0}
+              sendNow={(id) => conversation.sendDelayed(view.thread.id, id)}
+              remove={(id) => conversation.deleteDelayed(view.thread.id, id)}
+              onDeleted={() => setAnnouncement(t('announce.delayedDeleted'))}
+              focusField={() => field.current?.focus()}
+            />
+          )}
           <form
-            className="flex flex-col gap-2"
+            className="relative flex flex-col gap-2"
             onDragOver={(event) => {
               if (event.dataTransfer.types.includes('Files'))
                 event.preventDefault();
@@ -305,21 +376,37 @@ export function Chat({
                 {restoreError}
               </>
             )}
+            {choices.list}
             <ChatComposer
               toolbar={
                 <ComposerToolbar
                   actions={
                     <>
                       <ComposerAddMenu
+                        onOpen={records.reload}
                         maxFileMb={user.maxFileMb}
                         attach={attachments.attach}
-                        field={promptsOpen ? false : () => field.current}
+                        field={
+                          promptsOpen || laterOpen ? false : () => field.current
+                        }
                         disabled={sending}
                       >
                         {!trainer && (
                           <MyPromptsAction
                             onClick={() => setPromptsOpen(true)}
                           />
+                        )}
+                        {!trainer && (
+                          <>
+                            <ComposerActionRow
+                              icon={ClockIcon}
+                              name={t('chat.composer.later.name')}
+                              hint={t(`chat.composer.later.${later}`)}
+                              disabled={later !== 'hint'}
+                              onClick={() => setLaterOpen(true)}
+                            />
+                            {choices.menu}
+                          </>
                         )}
                         {view?.chat.compactable && (
                           <ComposerActionRow
@@ -331,7 +418,7 @@ export function Chat({
                           />
                         )}
                       </ComposerAddMenu>
-                      {!trainer && (
+                      {!trainer && !choices.testRun && (
                         <PlanToggle
                           on={plan}
                           onChange={setPlan}
@@ -378,8 +465,9 @@ export function Chat({
               }
             >
               <textarea
+                {...choices.fieldProps}
                 ref={field}
-                data-shell-focus="composer"
+                data-shell-focus={besideDraft ? 'beside-composer' : 'composer'}
                 autoFocus={target === 'composer'}
                 rows={1}
                 value={input}
@@ -389,11 +477,9 @@ export function Chat({
                   0,
                   CHAT_MESSAGE_MAX_LENGTH - (text.length - input.trim().length),
                 )}
-                placeholder={t(
-                  plan && !trainer
-                    ? 'chat.composer.plan.placeholder'
-                    : 'chat.placeholder',
-                )}
+                placeholder={
+                  trainer ? t('chat.placeholder') : choices.placeholder
+                }
                 aria-label={t('chat.composer.message')}
                 enterKeyHint="send"
                 name="message"
@@ -403,9 +489,14 @@ export function Chat({
                   event.preventDefault();
                   attachments.attach([...data.files]);
                 }}
-                onChange={(event) => setInput(event.target.value)}
+                onChange={(event) => {
+                  choices.fieldProps.onChange(event);
+                  setInput(event.target.value);
+                }}
                 onKeyDown={(event) => {
+                  choices.onKeyDown(event);
                   if (
+                    !event.defaultPrevented &&
                     event.key === 'Enter' &&
                     !event.shiftKey &&
                     !event.nativeEvent.isComposing
@@ -418,8 +509,32 @@ export function Chat({
               {quote && (
                 <ComposerQuote text={quote} dismiss={() => placeQuote()} />
               )}
+              {choices.labels}
               {attachments.row}
             </ChatComposer>
+            <SendLaterDialog
+              open={laterOpen}
+              onOpenChange={setLaterOpen}
+              tools={choices.tools}
+              schedule={async (sendAt) => {
+                if (!view) return;
+                await conversation.delay(view.thread.id, {
+                  text: message.text,
+                  sendAt,
+                  tools: message.tools ?? [],
+                  mentions: message.mentions ?? [],
+                  files: attachments.fileIds,
+                });
+                clearSentMessage();
+              }}
+              onScheduled={(when) =>
+                setAnnouncement(t('announce.delayedScheduled', { when }))
+              }
+              finalFocus={() => field.current}
+            />
+            <span className="sr-only" role="status">
+              {announcement}
+            </span>
             <MyPromptsDialog
               open={promptsOpen}
               onOpenChange={setPromptsOpen}
@@ -480,12 +595,15 @@ export function Chat({
         <MessageEditProvider threadId={thread?.id ?? null}>
           <AnswerLinkContext value={openAnswerLink}>
             <Messages
+              askAside={askAside}
               view={view}
               draft={draft}
+              reasoningTimes={feed.reasoningTimes}
               quote={placeQuote}
               setStar={conversation.setStar}
               fork={fork}
               retry={conversation.retry}
+              openVisualization={openVisualization}
               openThread={openThread}
             />
           </AnswerLinkContext>

@@ -1,12 +1,4 @@
 {
-  "status": {
-    "todo": "К выполнению",
-    "in_progress": "В работе",
-    "in_review": "На проверке",
-    "needs_decision": "Нужно решение",
-    "done": "Готово",
-    "cancelled": "Отменена"
-  },
   "chatCard": {
     "create": "Создана",
     "change": "Изменена",

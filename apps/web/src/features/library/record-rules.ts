@@ -4,8 +4,6 @@ import {
   type RecordField,
 } from '@overture-os/ui';
 import {
-  CHAT_BUILTIN_KEY,
-  isTrainingBuiltin,
   type AgentBodyContent,
   nameWinner,
   pinnedRecordIds,
@@ -29,29 +27,6 @@ type LiveRecord<K extends keyof RecordSummary> =
 /** The library, a plugin's own records and the panel's library list leave apps out: an app lives in "Space". */
 export function shownInLibrary(record: Pick<RecordSummary, 'kind'>): boolean {
   return record.kind !== 'app';
-}
-
-/**
- * "Use in chat": a skill the viewer sees goes in as the message's chip whatever its auto-invocation; an agent only
- * when it is the viewer's or offered in chat; an app never — it is opened, not run.
- */
-export function canUseInChat(
-  record: Pick<
-    RecordSummary,
-    'kind' | 'builtinKey' | 'mine' | 'offerInChat' | 'missingRights'
-  >,
-): boolean {
-  if (record.kind === 'skill') return true;
-  if (record.kind === 'app') return false;
-  if (
-    record.builtinKey === CHAT_BUILTIN_KEY ||
-    isTrainingBuiltin(record.builtinKey)
-  )
-    return false;
-  if (!record.mine && !record.offerInChat) return false;
-  return !record.missingRights.some(
-    (right) => right.subagent === null && Boolean(right.model),
-  );
 }
 
 /**
@@ -221,3 +196,5 @@ export function editorChanges(
     changed.push({ field: 'offerInChat' });
   return changed;
 }
+
+export { canUseInChat } from '@overture-os/client';

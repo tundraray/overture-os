@@ -9,6 +9,7 @@ import {
   TooltipTrigger,
   prefersReducedMotion,
   StatusGlyph,
+  useSecondsSince,
 } from '@overture-os/ui';
 import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -22,7 +23,6 @@ import {
   shownStatus,
 } from '@/features/chat/cards/agent-row';
 
-import { useSecondsSince } from '@/hooks/use-seconds-since';
 import { formatRunMinutes } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';

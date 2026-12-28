@@ -34,12 +34,16 @@ const en = {
     },
   },
   apps: enApps,
-  library: { ...uiMessages.en.library, ...enLibrary },
+  library: {
+    ...uiMessages.en.library,
+    ...enLibrary,
+    screen: { ...uiMessages.en.library.screen, ...enLibrary.screen },
+  },
   login: enLogin,
   pages: enPages,
-  schedules: enSchedules,
+  schedules: { ...uiMessages.en.schedules, ...enSchedules },
   space: enSpace,
-  tracker: enTracker,
+  tracker: { ...uiMessages.en.tracker, ...enTracker },
 };
 
 /** The English catalog sets the type, so `tsc` rejects a Russian catalog missing a key. */
@@ -76,12 +80,16 @@ const ru: Messages = {
     },
   },
   apps: ruApps,
-  library: { ...uiMessages.ru.library, ...ruLibrary },
+  library: {
+    ...uiMessages.ru.library,
+    ...ruLibrary,
+    screen: { ...uiMessages.ru.library.screen, ...ruLibrary.screen },
+  },
   login: ruLogin,
   pages: ruPages,
-  schedules: ruSchedules,
+  schedules: { ...uiMessages.ru.schedules, ...ruSchedules },
   space: ruSpace,
-  tracker: ruTracker,
+  tracker: { ...uiMessages.ru.tracker, ...ruTracker },
 };
 
 type MessageTree = { [key: string]: string | MessageTree };

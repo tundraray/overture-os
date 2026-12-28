@@ -10,7 +10,6 @@ import {
   AgentPageViewSchema,
   AgentTasksViewSchema,
   AwaitingCountSchema,
-  DelayedMessageSchema,
   DeepAgentRunViewSchema,
   DocumentSchema,
   DocumentVersionSchema,
@@ -23,9 +22,7 @@ import {
   type SaveDocumentBody,
   InheritedHistorySchema,
   InterruptResponseSchema,
-  MentionOptionsResponseSchema,
   RestartResponseSchema,
-  SendDelayedResponseSchema,
   SendMessageResponseSchema,
   SpendResponseSchema,
   StopResponseSchema,
@@ -34,18 +31,12 @@ import {
   type AgentPageView,
   type AgentTasksView,
   type AwaitingCount,
-  type DelayedMessage,
-  type DelayMessageRequest,
   type DeepAgentRunView,
   type Document,
   type HistoryQuery,
   type InheritedHistory,
   type InterruptResponse,
-  type MentionRef,
-  type MentionOptionsQuery,
-  type MentionOptionsResponse,
   type RestartResponse,
-  type SendDelayedResponse,
   type SendMessageRequest,
   type SendMessageResponse,
   type SpendResponse,
@@ -53,7 +44,6 @@ import {
   type ThreadDocumentsView,
   type ThreadFilesResponse,
   type ThreadSummary,
-  type ToolChoice,
   type ToolPair,
   type FileSummary,
 } from '@overture-os/contracts';
@@ -63,21 +53,6 @@ import {
   readFileBytes,
   threadOperations,
 } from '@/lib/api/api-request';
-
-/** GET /api/mentions: the conversations, documents and tasks a message may mention (composer-context KD-2). */
-async function mentionOptions({
-  q,
-  threadId,
-}: MentionOptionsQuery): Promise<MentionOptionsResponse> {
-  const params = new URLSearchParams();
-  if (q !== undefined && q !== '') params.set('q', q);
-  if (threadId !== undefined) params.set('threadId', threadId);
-  const query = params.toString();
-  return apiRequest({
-    path: `/api/mentions${query === '' ? '' : `?${query}`}`,
-    schema: MentionOptionsResponseSchema,
-  });
-}
 
 const agentRoute = (agentId: string): string =>
   `/api/agents/${encodeURIComponent(agentId)}`;
@@ -188,64 +163,6 @@ async function rejectDocumentProposal(
     method: 'POST',
     body,
     schema: EditableDocumentSchema,
-  });
-}
-
-/** A delayed message as the field holds it: no tools, files or mentions are empty lists. */
-type DelayedInput = {
-  text: string;
-  sendAt: string;
-  tools: readonly ToolChoice[];
-  files: readonly string[];
-  mentions: readonly MentionRef[];
-};
-
-/**
- * 201: the message waits for `sendAt` (composer-context KD-5). `tools`, `files` and `mentions` go only when not
- * empty, as a send's fields do. 400 `SEND_AT_PASSED`; 404 `THREAD_NOT_FOUND`, `FILE_NOT_FOUND`, `RECORD_NOT_FOUND`.
- */
-async function delayMessage(
-  threadId: string,
-  { text, sendAt, tools, files, mentions }: DelayedInput,
-): Promise<DelayedMessage> {
-  const body: DelayMessageRequest = {
-    text,
-    sendAt,
-    ...(tools.length > 0 && { tools: [...tools] }),
-    ...(files.length > 0 && { files: [...files] }),
-    ...(mentions.length > 0 && { mentions: [...mentions] }),
-  };
-  return apiRequest({
-    path: `${threadRoute(threadId)}/delayed`,
-    method: 'POST',
-    body,
-    schema: DelayedMessageSchema,
-  });
-}
-
-const delayedRoute = (threadId: string, delayedId: string): string =>
-  `${threadRoute(threadId)}/delayed/${encodeURIComponent(delayedId)}`;
-
-/** 200: `refusal` null — sent, the row is gone; a reason — refused, the row keeps it. 404 `DELAYED_NOT_FOUND`. */
-async function sendDelayed(
-  threadId: string,
-  delayedId: string,
-): Promise<SendDelayedResponse> {
-  return apiRequest({
-    path: `${delayedRoute(threadId, delayedId)}/send`,
-    method: 'POST',
-    schema: SendDelayedResponseSchema,
-  });
-}
-
-/** 204: the delayed message will never go. 404 `DELAYED_NOT_FOUND`: it already went or was deleted. */
-async function deleteDelayed(
-  threadId: string,
-  delayedId: string,
-): Promise<void> {
-  await apiRequest({
-    path: delayedRoute(threadId, delayedId),
-    method: 'DELETE',
   });
 }
 
@@ -401,7 +318,6 @@ async function getSpend(): Promise<SpendResponse> {
 
 export const threadsApiClient = {
   ...threadOperations,
-  mentionOptions,
   exportThread,
   importThread,
   getThreadDocuments,
@@ -413,9 +329,6 @@ export const threadsApiClient = {
   revertDocument,
   acceptDocumentProposal,
   rejectDocumentProposal,
-  delayMessage,
-  sendDelayed,
-  deleteDelayed,
   revokeTool,
   getAwaitingCount,
   getAgentPage,

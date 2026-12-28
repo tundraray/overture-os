@@ -2,8 +2,8 @@ import { useAuiState } from '@assistant-ui/react';
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useMemo } from 'react';
 
-import { preprocessMath } from '@overture-os/ui';
-import { isClosedFence } from './fence';
+import { preprocessMath } from './markdown-text';
+import { isClosedFence } from './visualization-fence';
 
 /**
  * Where a fragment stands in its message part: its offsets in the text the markdown was parsed from, and whether it

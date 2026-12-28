@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isClosedFence } from './fence';
+import { isClosedFence } from '@overture-os/ui';
 
 // AC-09.3, AC-11.1: an open or cut-off fragment never runs as a page (design-inline-vis.md, KD-2).
 describe('isClosedFence', () => {

@@ -12,6 +12,9 @@ import {
   PromptHistoryResponseSchema,
   ThreadOutlineResponseSchema,
   ThreadForksResponseSchema,
+  MentionOptionsResponseSchema,
+  DelayedMessageSchema,
+  SendDelayedResponseSchema,
   SectionSchema,
   SendMessageResponseSchema,
   ThreadListResponseSchema,
@@ -34,6 +37,13 @@ import {
   type ThreadOutlineResponse,
   type ThreadForksResponse,
   type PromptHistoryQuery,
+  type MentionOptionsQuery,
+  type MentionOptionsResponse,
+  type DelayMessageRequest,
+  type DelayedMessage,
+  type SendDelayedResponse,
+  type MentionRef,
+  type ToolChoice,
   type Section,
   type SectionNameRequest,
   type SectionOrderRequest,
@@ -114,6 +124,79 @@ export function createChatApi(apiRequest: ChatRequest) {
     return apiRequest({
       path: `/api/threads${query}`,
       schema: ThreadListResponseSchema,
+    });
+  }
+
+  /** GET /api/mentions: the conversations, documents and tasks a message may mention (composer-context KD-2). */
+  async function mentionOptions({
+    q,
+    threadId,
+  }: MentionOptionsQuery): Promise<MentionOptionsResponse> {
+    const params = new URLSearchParams();
+    if (q !== undefined && q !== '') params.set('q', q);
+    if (threadId !== undefined) params.set('threadId', threadId);
+    const query = params.toString();
+    return apiRequest({
+      path: `/api/mentions${query === '' ? '' : `?${query}`}`,
+      schema: MentionOptionsResponseSchema,
+    });
+  }
+
+  /** A delayed message as the field holds it: no tools, files or mentions are empty lists. */
+  type DelayedInput = {
+    text: string;
+    sendAt: string;
+    tools: readonly ToolChoice[];
+    files: readonly string[];
+    mentions: readonly MentionRef[];
+  };
+
+  /**
+   * 201: the message waits for `sendAt` (composer-context KD-5). `tools`, `files` and `mentions` go only when not
+   * empty, as a send's fields do. 400 `SEND_AT_PASSED`; 404 `THREAD_NOT_FOUND`, `FILE_NOT_FOUND`, `RECORD_NOT_FOUND`.
+   */
+  async function delayMessage(
+    threadId: string,
+    { text, sendAt, tools, files, mentions }: DelayedInput,
+  ): Promise<DelayedMessage> {
+    const body: DelayMessageRequest = {
+      text,
+      sendAt,
+      ...(tools.length > 0 && { tools: [...tools] }),
+      ...(files.length > 0 && { files: [...files] }),
+      ...(mentions.length > 0 && { mentions: [...mentions] }),
+    };
+    return apiRequest({
+      path: `${threadRoute(threadId)}/delayed`,
+      method: 'POST',
+      body,
+      schema: DelayedMessageSchema,
+    });
+  }
+
+  const delayedRoute = (threadId: string, delayedId: string): string =>
+    `${threadRoute(threadId)}/delayed/${encodeURIComponent(delayedId)}`;
+
+  /** 200: `refusal` null — sent, the row is gone; a reason — refused, the row keeps it. 404 `DELAYED_NOT_FOUND`. */
+  async function sendDelayed(
+    threadId: string,
+    delayedId: string,
+  ): Promise<SendDelayedResponse> {
+    return apiRequest({
+      path: `${delayedRoute(threadId, delayedId)}/send`,
+      method: 'POST',
+      schema: SendDelayedResponseSchema,
+    });
+  }
+
+  /** 204: the delayed message will never go. 404 `DELAYED_NOT_FOUND`: it already went or was deleted. */
+  async function deleteDelayed(
+    threadId: string,
+    delayedId: string,
+  ): Promise<void> {
+    await apiRequest({
+      path: delayedRoute(threadId, delayedId),
+      method: 'DELETE',
     });
   }
 
@@ -454,6 +537,10 @@ export function createChatApi(apiRequest: ChatRequest) {
 
   return {
     listThreads,
+    mentionOptions,
+    delayMessage,
+    sendDelayed,
+    deleteDelayed,
     listPrompts,
     getThreadForks,
     getThreadOutline,

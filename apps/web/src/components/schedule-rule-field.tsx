@@ -2,6 +2,11 @@
 
 import {
   Input,
+  defaultOnce,
+  parseTime,
+  OnceFields,
+  TimeInput,
+  utcOffset,
   cn,
   Combobox,
   ComboboxDropdown,
@@ -9,8 +14,6 @@ import {
   ComboboxOption,
   useDebouncedValue,
   Segments,
-  localDate,
-  pad,
 } from '@overture-os/ui';
 import { useId, useMemo, useState } from 'react';
 
@@ -66,31 +69,11 @@ export type RuleDraft = {
 /** Why the rule cannot be saved; the catalogue key of its MC-3 text. */
 export type RuleError = 'past' | 'noDays' | 'hours' | 'time';
 
-/** «9:05», «09:05», «905» or «0905» — the colon is optional, a numeric keypad has none. */
-const TYPED_TIME = /^(\d{1,2}):?(\d{2})$/;
-
-/** A typed time as the API's 24-hour `HH:MM`; null when it is not a time of day. */
-export function parseTime(typed: string): string | null {
-  const match = TYPED_TIME.exec(typed.trim());
-  if (match === null) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  return hours <= 23 && minutes <= 59 ? `${pad(hours)}:${pad(minutes)}` : null;
-}
-
 /** Defaults of schedule-rule.md: "On weekdays" Mon–Fri 09:00; "Once" tomorrow at this hour rounded up. */
 export function defaultRuleDraft(now: Date): RuleDraft {
-  const once = new Date(now);
-  once.setDate(once.getDate() + 1);
-  if (
-    once.getMinutes() > 0 ||
-    once.getSeconds() > 0 ||
-    once.getMilliseconds() > 0
-  )
-    once.setHours(once.getHours() + 1, 0, 0, 0);
   return {
     kind: 'weekdays',
-    once: { date: localDate(once), time: `${pad(once.getHours())}:00` },
+    once: defaultOnce(now),
     daily: { time: '09:00' },
     weekdays: { days: [1, 2, 3, 4, 5], time: '09:00' },
     every_hours: { hours: '1' },
@@ -111,43 +94,6 @@ export function ruleDraftOf(rule: ScheduleRule, now: Date): RuleDraft {
       return { ...draft, every_hours: { hours: String(rule.hours) } };
   }
 }
-
-/** Minutes `timeZone` is ahead of UTC at `at`. */
-function offsetMinutes(timeZone: string, at: Date): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-  }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(parts.find((item) => item.type === type)?.value);
-  const wall = Date.UTC(
-    part('year'),
-    part('month') - 1,
-    part('day'),
-    part('hour'),
-    part('minute'),
-  );
-  return Math.round(
-    (wall - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000,
-  );
-}
-
-/** «+3», «−5», «+5:30», «+0» after «UTC». */
-function offsetLabel(minutes: number): string {
-  const sign = minutes < 0 ? '-' : '+';
-  const hours = Math.floor(Math.abs(minutes) / 60);
-  const rest = Math.abs(minutes) % 60;
-  return rest === 0 ? `${sign}${hours}` : `${sign}${hours}:${pad(rest)}`;
-}
-
-/** The offset of `timeZone` now, for «{zone} (UTC{offset})». */
-export const utcOffset = (timeZone: string): string =>
-  offsetLabel(offsetMinutes(timeZone, new Date()));
 
 /**
  * The rule the draft makes, or why it cannot be saved (schedule-rule.md, error). A `once` in the past is
@@ -429,94 +375,6 @@ export function ScheduleRuleField({
  * A 24-hour `HH:MM` typed as text: a native time field follows the browser's locale (AM/PM), not the interface's. The
  * caller reads what was typed. `errorId` — the error line that names this field; absent while it has none.
  */
-function TimeInput({
-  id,
-  value,
-  onChange,
-  errorId,
-}: {
-  id: string;
-  value: string;
-  onChange: (time: string) => void;
-  errorId: string | undefined;
-}) {
-  const t = useTranslations('schedules.rule');
-  return (
-    <Input
-      id={id}
-      inputMode="numeric"
-      autoComplete="off"
-      maxLength={5}
-      placeholder={t('timePlaceholder')}
-      className="w-20 text-ui tabular-nums"
-      value={value}
-      aria-invalid={errorId !== undefined}
-      aria-describedby={errorId}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
-}
-
-export type OnceFieldsProps = {
-  value: RuleDraft['once'];
-  onChange: (once: RuleDraft['once']) => void;
-  /** `past` marks both fields, `time` only «Time»; the caller shows the text in the line `errorId`. */
-  error: 'past' | 'time' | null;
-  errorId: string;
-};
-
-/**
- * «Date» and «Time» of the kind «Once» in one row (schedule-rule.md, «Только дата и время»): the schedule rule and the
- * dialog «Send later» take the same fields. An emptied date keeps the last value: the moment always has one.
- */
-export function OnceFields({
-  value,
-  onChange,
-  error,
-  errorId,
-}: OnceFieldsProps) {
-  const t = useTranslations('schedules.rule');
-  const id = useId();
-  return (
-    <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-      <span className="flex flex-col gap-1">
-        <label
-          htmlFor={`${id}-date`}
-          className={cn(CAPTION, 'text-muted-foreground')}
-        >
-          {t('date')}
-        </label>
-        <Input
-          id={`${id}-date`}
-          type="date"
-          className="w-40 text-ui"
-          value={value.date}
-          aria-invalid={error === 'past'}
-          aria-describedby={error === 'past' ? errorId : undefined}
-          onChange={(event) => {
-            const date = event.target.value;
-            if (date !== '') onChange({ ...value, date });
-          }}
-        />
-      </span>
-      <span className="flex flex-col gap-1">
-        <label
-          htmlFor={`${id}-time`}
-          className={cn(CAPTION, 'text-muted-foreground')}
-        >
-          {t('time')}
-        </label>
-        <TimeInput
-          id={`${id}-time`}
-          value={value.time}
-          onChange={(time) => onChange({ ...value, time })}
-          errorId={error === null ? undefined : errorId}
-        />
-      </span>
-    </div>
-  );
-}
-
 /** «{zone} (UTC{offset})»: how a zone reads in the field and its list. */
 const zoneLabel = (zone: string): string => `${zone} (UTC${utcOffset(zone)})`;
 
@@ -574,3 +432,5 @@ function TimeZoneField({
     </div>
   );
 }
+
+export { parseTime, utcOffset } from '@overture-os/ui';

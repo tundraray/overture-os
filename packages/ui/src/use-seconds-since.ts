@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useState } from 'react';
 
 /** Whole seconds since `startedAt` (ms), ticking once a second while the caller is mounted. */

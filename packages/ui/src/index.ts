@@ -91,7 +91,12 @@ export { useThreadTransferErrors } from './thread-transfer-errors';
 export { replyFailureText, firstMessageRefusal } from './reply-failure';
 export { Textarea } from './textarea';
 export { Chip } from './chip';
-export { MENTION_KIND_ICON, mentionKey, FieldPill } from './mention-pill';
+export {
+  MENTION_KIND_ICON,
+  mentionKey,
+  FieldPill,
+  MessagePillsView,
+} from './mention-pill';
 export {
   MessageEditProvider,
   EditMessageButton,
@@ -225,3 +230,28 @@ export {
 export { plainLine } from './plain-line';
 export * from './conversation-outline';
 export { FenceCaption } from './fence-caption';
+export * from './beside-chat';
+export * from './once-fields';
+export * from './delayed-tray';
+export * from './send-later-dialog';
+export * from './send-later-terms';
+export * from './delayed-errors';
+export * from './message-tray';
+export * from './visualization-fence';
+export * from './visualization-document';
+export * from './use-fence-in-text';
+export * from './theme-change';
+export * from './inline-visualization';
+export * from './address-confirm';
+export * from './visualization-tab';
+export { PlainCodeBlock } from './markdown-text';
+export type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
+export * from './composer-records';
+export * from './tab-state';
+export * from './composer-triggers';
+export * from './reasoning';
+export * from './collapsible-root';
+export * from './use-isomorphic-layout-effect';
+export * from './use-seconds-since';
+export * from './activity-summary';
+export * from './run-activity';

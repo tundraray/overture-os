@@ -124,3 +124,19 @@ export function formatRecordModel(
   if (defaultModel === null) return t('defaultModelUnset');
   return t('defaultModelNamed', { model: formatModel(defaultModel, names) });
 }
+
+/** A coming moment by its day: “today, 18:00”, “tomorrow, 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
+export function formatComingTime(
+  format: Formatter,
+  t: ReturnType<typeof useTranslations<'formats'>>,
+  at: Moment,
+  now: Date = new Date(),
+): string {
+  const date = toDate(at);
+  const time = format.dateTime(date, 'time');
+  if (sameDay(format, date, now)) return t('todayAt', { time });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (sameDay(format, date, tomorrow)) return t('tomorrowAt', { time });
+  return format.dateTime(date, 'dayTime');
+}

@@ -3,7 +3,6 @@ import {
   type Moment,
   formatDuration,
   toDate,
-  sameDay,
 } from '@overture-os/ui';
 import type { FormatsTranslator } from './catalog';
 
@@ -11,6 +10,7 @@ export {
   type Formatter,
   formats,
   formatListTime,
+  formatComingTime,
   formatDuration,
 } from '@overture-os/ui';
 
@@ -44,22 +44,6 @@ export function formatDay(
     date,
     sameYear(format, date, now) ? 'day' : 'dayOtherYear',
   );
-}
-
-/** A coming moment by its day: “today, 18:00”, “tomorrow, 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
-export function formatComingTime(
-  format: Formatter,
-  t: FormatsTranslator,
-  at: Moment,
-  now: Date = new Date(),
-): string {
-  const date = toDate(at);
-  const time = format.dateTime(date, 'time');
-  if (sameDay(format, date, now)) return t('todayAt', { time });
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  if (sameDay(format, date, tomorrow)) return t('tomorrowAt', { time });
-  return format.dateTime(date, 'dayTime');
 }
 
 /**

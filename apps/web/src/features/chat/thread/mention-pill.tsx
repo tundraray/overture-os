@@ -1,10 +1,9 @@
 'use client';
 
-import { cn, MENTION_KIND_ICON, mentionKey } from '@overture-os/ui';
+import { MessagePillsView } from '@overture-os/ui';
 import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { MentionRefSchema, type MentionRef } from '@overture-os/contracts';
-import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import { ShellLink } from '@/components/shell-link';
 import type { MessageMention } from '@overture-os/client';
@@ -33,90 +32,42 @@ export function useMessageMentions(): readonly MessageMention[] {
   return mentions.success ? mentions.data : NO_MENTIONS;
 }
 
-const PILL_CLASS =
-  'inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium';
-const PILL_NAME_CLASS = 'min-w-0 max-w-50 truncate max-[480px]:max-w-40';
-
 /** Where a pill leads (UXRD MN-03): a conversation, a document's conversation, a task's page in the tracker. */
 const hrefOf = (ref: MentionRef): string =>
   ref.kind === 'task'
     ? trackerTaskPath(ref.id)
     : threadPath(ref.kind === 'document' ? ref.threadId : ref.id);
 
-/**
- * mention.md, variant «В сообщении» (UXRD MN-03, DC-6): the row of a sent message's pills over its bubble, wrapping
- * and at the right edge. A pill leads to its thing — a document opens as a tab of its conversation's panel, or, in the
- * beside conversation's tab, of the panel that tab stands in; an unavailable one is dashed text out of the Tab order,
- * its kind's word in place of a missing title.
- */
 export const MessagePills: FC<{ mentions: readonly MessageMention[] }> = ({
   mentions,
 }) => {
-  const t = useTranslations('chat.mention');
   const { panel } = useShellServices();
   const beside = useBesideTab();
-  if (mentions.length === 0) return null;
   return (
-    <div className="flex max-w-full flex-wrap justify-end gap-2">
-      {mentions.map(({ ref, title, unavailable }) => {
-        const Icon = MENTION_KIND_ICON[ref.kind];
-        const kind = t('kind', { kind: ref.kind });
-        const name = title ?? kind;
-        const content = (
-          <>
-            <Icon aria-hidden className="size-3.5 shrink-0" />
-            <span aria-hidden className={PILL_NAME_CLASS}>
-              {name}
-            </span>
-          </>
-        );
-        if (unavailable)
-          return (
-            <span
-              key={mentionKey(ref)}
-              title={t('unavailable')}
-              className={cn(
-                PILL_CLASS,
-                'border-border text-muted-foreground border border-dashed',
-              )}
-            >
-              {content}
-              <span className="sr-only">
-                {t('unavailableLink', { kind, name })}
-              </span>
-            </span>
-          );
-        return (
-          <ShellLink
-            key={mentionKey(ref)}
-            href={hrefOf(ref)}
-            title={`${name} · ${kind}`}
-            aria-label={t('link', { kind, name })}
-            onClick={(event) => {
-              if (ref.kind !== 'document') return;
-              // Inside the beside conversation's tab the document opens beside it, in the panel it stands in, and the
-              // tab stays on its conversation.
-              if (beside !== null) event.preventDefault();
-              panel.open(
-                beside === null ? ref.threadId : panel.getState().threadId,
-                {
-                  kind: 'document',
-                  threadId: ref.threadId,
-                  documentId: Number(ref.id),
-                  name,
-                },
-                event.currentTarget,
-              );
-            }}
-            className={cn(
-              PILL_CLASS,
-              'bg-muted text-foreground hover:bg-state-hover focus-visible:ring-ring outline-none focus-visible:ring-2 [&>svg]:text-muted-foreground',
-            )}
-          >
-            {content}
-          </ShellLink>
-        );
-      })}
-    </div>
+    <MessagePillsView
+      mentions={mentions}
+      link={(ref, name, props) => (
+        <ShellLink
+          {...props}
+          href={hrefOf(ref)}
+          onClick={(event) => {
+            if (ref.kind !== 'document') return;
+            // Inside the beside conversation's tab the document opens beside it, in the panel it stands in, and the
+            // tab stays on its conversation.
+            if (beside !== null) event.preventDefault();
+            panel.open(
+              beside === null ? ref.threadId : panel.getState().threadId,
+              {
+                kind: 'document',
+                threadId: ref.threadId,
+                documentId: Number(ref.id),
+                name,
+              },
+              event.currentTarget,
+            );
+          }}
+        />
+      )}
+    />
   );
 };

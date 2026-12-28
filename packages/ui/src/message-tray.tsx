@@ -1,13 +1,13 @@
-import { cn } from '@overture-os/ui';
+'use client';
+
+import { cn } from './utils';
 import { useState, type ReactNode } from 'react';
 import { ChevronDownIcon, ClockIcon } from 'lucide-react';
-
-import type { TrayEntry } from '@/features/chat/feed/to-feed';
 
 export const VISIBLE_TRAY_ROWS = 3;
 
 export const entryText = (
-  { text, files }: Pick<TrayEntry, 'text' | 'files'>,
+  { text, files }: { text: string; files: number },
   count: string,
 ): string => (files === 0 ? text : text === '' ? count : `${text} · ${count}`);
 

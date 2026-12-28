@@ -1,13 +1,27 @@
+import {
+  withChips,
+  withPills,
+  PillSchema,
+  TEST_RUN_ACTION,
+  type SeedChip,
+  type Pill,
+} from '@overture-os/client';
+export {
+  isActionChip,
+  isRecordChip,
+  TEST_RUN_ACTION,
+  type SeedChip,
+  type Pill,
+} from '@overture-os/client';
 import type {
   ComposerAttachment,
   ComposerFileState,
   FileRefusal,
 } from '@overture-os/client';
 import {
+  sameMentionRef,
   ChipRecordSchema,
   FileSummarySchema,
-  MentionRefSchema,
-  sameMentionRef,
   type ChipRecord,
   type CurrentUser,
   type FileSummary,
@@ -26,36 +40,6 @@ export const SELECTED_TARGET = 'selected';
 
 /** A conversation id, `NEW_THREAD_TARGET` or `SELECTED_TARGET`. */
 export type SeedTarget = string;
-
-/** The action chip "Create and test an agent" (create-and-test KD-1): its composer starts a test run. */
-export const TEST_RUN_ACTION = 'test_run';
-export type ActionChip = { action: typeof TEST_RUN_ACTION };
-
-/** A chip of a composer: a library record, any number of them in one field, or the action, which stands alone. */
-export type SeedChip = ChipRecord | ActionChip;
-
-export const isActionChip = (chip: SeedChip): chip is ActionChip =>
-  'action' in chip;
-
-export const isRecordChip = (chip: SeedChip): chip is ChipRecord =>
-  !isActionChip(chip);
-
-/** `added` after `chips`, a record already there standing once; the action chip and records replace each other. */
-const withChips = (
-  chips: readonly SeedChip[],
-  added: readonly SeedChip[],
-): readonly SeedChip[] => {
-  const records = chips.filter(isRecordChip);
-  const addedRecords = added.filter(isRecordChip);
-  if (records.length < chips.length || addedRecords.length < added.length)
-    return added;
-  return [
-    ...records,
-    ...addedRecords.filter(
-      (chip) => !records.some((other) => other.id === chip.id),
-    ),
-  ];
-};
 
 export type ComposerFile = ComposerAttachment & {
   /** Cancels the upload. */
@@ -79,25 +63,10 @@ const joined = (
   ...added.filter((tile) => !files.some((file) => file.key === tile.key)),
 ];
 
-const PillSchema = z.object({ ref: MentionRefSchema, title: z.string() });
-
 const QuoteSchema = z.object({ text: z.string(), messageId: z.string() });
 
 /** The quote over a field (composer-context KD-3): the library's `QuoteInfo`, kept with the field's draft. */
 export type FieldQuote = z.infer<typeof QuoteSchema>;
-
-/** A mention in the field before its message goes (composer-context KD-2): the reference and the title of its list row. */
-export type Pill = z.infer<typeof PillSchema>;
-
-/** `added` after `pills`; a thing already mentioned stays once (UXRD MN-01, «Выбор»). */
-const withPills = (pills: readonly Pill[], added: readonly Pill[]): Pill[] =>
-  added.reduce<Pill[]>(
-    (all, pill) =>
-      all.some((other) => sameMentionRef(other.ref, pill.ref))
-        ? all
-        : [...all, pill],
-    [...pills],
-  );
 
 export type ComposerSeedState = {
   /** The text of each target's field as the user left it (composer-context KD-1). */

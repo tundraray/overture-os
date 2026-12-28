@@ -3,6 +3,9 @@ import { z } from 'zod';
 import type { Logger } from '@overture-os/common';
 import {
   ConfirmationSchema,
+  DelayMessageRequestSchema,
+  DelayedMessageSchema,
+  MentionOptionsQuerySchema,
   ConversationSearchQuerySchema,
   DecisionRequestSchema,
   FileSummarySchema,
@@ -128,7 +131,26 @@ export function registerBridge(
   );
   handle('compactThread', thread, actions.compactThread);
   handle('getThreadAgents', thread, actions.getThreadAgents);
-  handle('readRecordNames', empty, actions.readRecordNames);
+  handle('listRecords', empty, actions.listRecords);
+  handle(
+    'mentionOptions',
+    z.tuple([MentionOptionsQuerySchema]),
+    actions.mentionOptions,
+  );
+  handle(
+    'delayMessage',
+    z.tuple([ThreadIdSchema, DelayMessageRequestSchema]),
+    (threadId, body) =>
+      actions.delayMessage(threadId, {
+        ...body,
+        tools: body.tools ?? [],
+        files: body.files ?? [],
+        mentions: body.mentions ?? [],
+      }),
+  );
+  const delayed = z.tuple([ThreadIdSchema, DelayedMessageSchema.shape.id]);
+  handle('sendDelayed', delayed, actions.sendDelayed);
+  handle('deleteDelayed', delayed, actions.deleteDelayed);
   handle(
     'readBriefLearning',
     z.tuple([RecordNameSchema]),

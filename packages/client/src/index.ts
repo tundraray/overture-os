@@ -21,3 +21,4 @@ export * from './history-selection';
 export * from './href';
 export * from './panel-store';
 export * from './feed-source';
+export * from './composer-choices';

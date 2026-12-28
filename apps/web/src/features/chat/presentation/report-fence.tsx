@@ -7,7 +7,7 @@ import {
 } from '@overture-os/contracts';
 import type { FC } from 'react';
 
-import { PlainCodeBlock } from '@/features/chat/content/markdown-text';
+import { PlainCodeBlock } from '@overture-os/ui';
 import { reportSpec } from './presentation-spec';
 import { ReportView } from './presentation-view';
 

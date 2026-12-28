@@ -49,6 +49,7 @@ type Props = {
   defaultLevel: NotificationLevel;
   toasterId: string;
   focusConversation: () => void;
+  openBeside?: (id: string, opener: HTMLElement | null) => void;
   selectedId: string | undefined;
   failed: boolean;
   reload: () => Promise<void>;
@@ -68,6 +69,7 @@ export function ChatSidebar({
   toasterId,
   focusConversation,
   selectedId,
+  openBeside,
   failed,
   reload,
   open,
@@ -189,6 +191,9 @@ export function ChatSidebar({
                   {...placement}
                   key={entry.id}
                   entry={entry}
+                  onOpenBeside={
+                    openBeside && ((opener) => openBeside(entry.id, opener))
+                  }
                   selection={selectionFor(entry)}
                   state={shownState(entry.state, {
                     onScreen: selectedId === entry.id,

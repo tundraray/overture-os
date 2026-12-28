@@ -54,7 +54,7 @@ import {
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
-} from '@/components/collapsible-root';
+} from '@overture-os/ui';
 import { useShellServices } from '@/lib/shell/shell-services';
 
 import {

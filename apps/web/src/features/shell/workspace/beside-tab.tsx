@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
+import { BesideHeading } from '@overture-os/ui';
 import { useEffect, useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import { useRouter } from 'next/navigation';
@@ -170,7 +170,6 @@ function BesideRow({
   title: string;
   onClose: () => void;
 }) {
-  const t = useTranslations('shell.panel.beside');
   const { leaveGuard } = useShellServices();
   const router = useRouter();
   // The tab closes only once the move is decided: "Stay" leaves it and the screen as they were.
@@ -180,19 +179,5 @@ function BesideRow({
       router.push(threadPath(threadId));
       focusShellTarget(isFinePointer() ? 'composer' : 'page-title');
     });
-  return (
-    <div className="flex h-10 shrink-0 items-center gap-2 border-b">
-      <p className="text-foreground min-w-0 flex-1 truncate text-ui font-medium">
-        {title}
-      </p>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={t('openName', { name: title })}
-        onClick={open}
-      >
-        {t('open')}
-      </Button>
-    </div>
-  );
+  return <BesideHeading title={title} open={open} />;
 }

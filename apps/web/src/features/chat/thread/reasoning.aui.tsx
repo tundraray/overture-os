@@ -9,11 +9,8 @@ import { MarkdownText } from '@/features/chat/content/markdown-text';
 import {
   ANIMATION_DURATION,
   ReasoningRoot as ReasoningRootBase,
-  ReasoningTrigger,
-  ReasoningContent,
-  ReasoningText,
   type ReasoningRootProps,
-} from './reasoning';
+} from '@overture-os/ui';
 
 /** `ReasoningRoot` with the thread viewport scroll locked during disclosure animations. */
 const ReasoningRoot = forwardRef<
@@ -61,10 +58,4 @@ const ReasoningImpl: ReasoningMessagePartComponent = () => <MarkdownText />;
 const Reasoning = memo(ReasoningImpl);
 Reasoning.displayName = 'Reasoning';
 
-export {
-  Reasoning,
-  ReasoningRoot,
-  ReasoningTrigger,
-  ReasoningContent,
-  ReasoningText,
-};
+export { Reasoning, ReasoningRoot };

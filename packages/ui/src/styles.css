@@ -816,3 +816,18 @@
   font-size: var(--text-code);
   line-height: var(--text-code--line-height);
 }
+
+/* The feed's guide line: rows under a tool group, a run or reasoning stand 12 px in from a 1 px seam 6 px from the edge. */
+@utility guide-line {
+  position: relative;
+  padding-inline-start: 0.75rem;
+  &::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset-block: 0 0.25rem;
+    inset-inline-start: 0.375rem;
+    width: 1px;
+    background-color: var(--border-seam);
+  }
+}

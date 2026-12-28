@@ -1,0 +1,47 @@
+{
+  "rule": {
+    "label": "When",
+    "kind": {
+      "once": "Once",
+      "daily": "Every day",
+      "weekdays": "On weekdays",
+      "every_hours": "Every N hours"
+    },
+    "at": "at",
+    "date": "Date",
+    "time": "Time",
+    "timePlaceholder": "HH:MM",
+    "hours": "Every, hours",
+    "days": "Days of the week",
+    "dayShort": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "dayLong": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    },
+    "next": "Next trigger: {at}",
+    "noNext": "Next trigger: —",
+    "zoneLabel": "Time zone",
+    "zoneSearch": "Find a time zone…",
+    "zoneNotFound": "No time zone found"
+  },
+  "errors": {
+    "instruction": "Write what the agent should do.",
+    "past": "This time has passed — choose a future one.",
+    "noDays": "Choose at least one day.",
+    "time": "Enter the time as HH:MM, from 00:00 to 23:59.",
+    "hours": "Enter a whole number of hours from 1 to {max, number}."
+  }
+}

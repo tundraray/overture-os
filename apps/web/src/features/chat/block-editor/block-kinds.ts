@@ -1,9 +1,6 @@
 import type { Node } from '@milkdown/kit/prose/model';
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
-import {
-  INLINE_VIS_LANGUAGE,
-  MERMAID_LANGUAGE,
-} from '@/features/chat/inline-vis/fence';
+import { INLINE_VIS_LANGUAGE, MERMAID_LANGUAGE } from '@overture-os/ui';
 import type { AnnouncementKey } from '@/lib/live/announcer-store';
 
 /** The kinds of a text block, in the order of the menu that turns one into another. */

@@ -1,0 +1,10 @@
+{
+  "status": {
+    "todo": "To do",
+    "in_progress": "In progress",
+    "in_review": "In review",
+    "needs_decision": "Needs decision",
+    "done": "Done",
+    "cancelled": "Cancelled"
+  }
+}

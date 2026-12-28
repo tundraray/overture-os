@@ -20,10 +20,6 @@ export type DesktopSession =
   | { status: 'signed-out' }
   | { status: 'reconnecting' };
 
-type RecordName = Pick<RecordSummary, 'id' | 'name' | 'builtinKey'> & {
-  plugin: Pick<NonNullable<RecordSummary['plugin']>, 'name'> | null;
-};
-
 export type DesktopActions = ChatApi & {
   currentUser: () => Promise<CurrentUser | null>;
   signIn: () => Promise<CurrentUser | null>;
@@ -46,7 +42,7 @@ export type DesktopActions = ChatApi & {
   ) => Promise<void>;
   importThread: (titleSuffix: string) => Promise<ThreadSummary | null>;
   readBriefLearning: (deepAgentName: string) => Promise<boolean>;
-  readRecordNames: () => Promise<RecordName[]>;
+  listRecords: () => Promise<RecordSummary[]>;
   watch: (threadId: string | null) => Promise<void>;
   unwatch: (threadId: string | null) => Promise<void>;
 };
