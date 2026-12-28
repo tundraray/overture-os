@@ -1,6 +1,6 @@
 # Разработка и выпуск в Библиотеке — catalog
 
-**Date:** 2026-12-27 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** [extensions](./design-extensions.md) · **Status:** Draft
+**Date:** 2026-12-27 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** [extensions](./design-extensions.md), sections · **Status:** Draft
 
 ## Snapshot
 

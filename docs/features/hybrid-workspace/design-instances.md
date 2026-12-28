@@ -1,6 +1,6 @@
 # Данные и сопровождение экземпляра — instances
 
-**Date:** 2026-12-27 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** [catalog](./design-catalog.md), [local-runs](./design-local-runs.md) · **Status:** Draft
+**Date:** 2026-12-27 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** [catalog](./design-catalog.md), [local-runs](./design-local-runs.md), sections · **Status:** Draft
 
 ## Snapshot
 

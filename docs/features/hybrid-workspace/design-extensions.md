@@ -1,6 +1,6 @@
 # Общее рабочее пространство — действия плагина
 
-**Draft** · 2026-12-27 · **PRD** [prd.md](./prd.md) · **UXRD** [uxrd.md](./uxrd.md) · **Depends on** [desktop](./design-desktop.md), [workspace](./design-workspace.md)
+**Draft** · 2026-12-27 · **PRD** [prd.md](./prd.md) · **UXRD** [uxrd.md](./uxrd.md) · **Depends on** [desktop](./design-desktop.md), [workspace](./design-workspace.md), sections
 
 ## Snapshot
 
