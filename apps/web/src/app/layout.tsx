@@ -1,23 +1,10 @@
 import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
-import { Geist_Mono, Inter } from 'next/font/google';
 import './globals.css';
 import { LocaleRoot } from '@/i18n/locale-root';
 import { ThemeProvider } from '@/components/theme-provider';
 import { THEME_COOKIE } from '@overture-os/contracts';
-import { THEME_ATTRIBUTE } from '@/lib/theme';
-import { Toaster } from '@/components/ui/sonner';
-import { TooltipProvider } from '@/components/ui/tooltip';
-
-const inter = Inter({
-  variable: '--font-inter',
-  subsets: ['latin', 'cyrillic'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin', 'cyrillic'],
-});
+import { TooltipProvider, THEME_ATTRIBUTE, Toaster } from '@overture-os/ui';
 
 export const metadata: Metadata = {
   title: 'Overture OS',
@@ -36,11 +23,7 @@ const THEME_SCRIPT = `(function(){var html=document.documentElement;var match=do
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${inter.variable} ${geistMono.variable} h-full`}
-    >
+    <html lang="en" suppressHydrationWarning className="h-full">
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale } from 'use-intl';
 import { useStore } from 'zustand';
-import { useShellServices } from '@/lib/shell/shell-services';
+import { useShellServices } from '@overture-os/ui';
 
 /**
  * Attention-push KD-2: mounted once in the shell, it connects the device whenever notifications are granted — on the

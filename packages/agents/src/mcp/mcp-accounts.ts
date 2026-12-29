@@ -12,6 +12,7 @@ import {
   type McpConnection,
 } from '@overture-os/contracts';
 import {
+  ConversationsRepository,
   Db,
   ExpiryWarning,
   McpAccountsRepository,
@@ -384,6 +385,9 @@ export class McpAccounts {
     /** The owner's open questions, the cards an account write closes, and the sender of his live events. */
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
+    /** The conversation of the connection card, as its owner sees it. */
+    @Inject(ConversationsRepository)
+    private readonly conversationRows: Pick<ConversationsRepository, 'root'>,
     @Inject(TaskControl) private readonly tasks: Pick<TaskControl, 'answer'>,
     /** The one access check (Contract, for `access`): the same as in the turn's tool set and a call from code. */
     @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'tools'>,
@@ -535,7 +539,8 @@ export class McpAccounts {
 
   /**
    * The conversation of the user's open connection card for the server, named by `decision`; `null` for any
-   * other id — not a uuid, another's, closed, another kind or another server (DC-4).
+   * other id — not a uuid, another's, closed, another kind or another server — and for a card of
+   * a conversation he does not see.
    */
   private async cardConversation(
     ownerId: string,
@@ -547,7 +552,8 @@ export class McpAccounts {
     const question = await this.taskRows.findOwned(decision, ownerId);
     return question?.type === QUESTION_TASK_TYPE &&
       question.status === 'waiting' &&
-      connectCardOf(question.input)?.server === server
+      connectCardOf(question.input)?.server === server &&
+      (await this.conversationRows.root(question.rootId, ownerId)) !== undefined
       ? question.rootId
       : null;
   }

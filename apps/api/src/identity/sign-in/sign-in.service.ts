@@ -1,28 +1,38 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  desktopRedirectUri,
   LanguageSchema,
+  SessionSourceSchema,
   ThemeIdSchema,
   UserStatusSchema,
+  type DesktopAuthorization,
+  type DesktopAuthorizeBody,
+  type DesktopExchangeBody,
   type Language,
   type SignInError,
   type ThemeId,
 } from '@overture-os/contracts';
 import {
+  IdentityProvidersRepository,
   type IdentityUserRow,
   IdentityUsersRepository,
   Db,
 } from '@overture-os/db';
+import { calculatePKCECodeChallenge } from 'openid-client';
 import { AuditLog, SYSTEM_ACTOR } from '../../audit/audit-log';
 import { SettingsService } from '../../settings/settings.service';
+import type { AuthUser } from '../auth-user';
 import { normalizeIdentifier } from '../identity-fields';
+import { hashToken, newToken } from '../opaque-token';
+import { issueLoginRequest } from './login-request';
 import { OidcSignIn, type ReturnFromProvider } from './oidc-sign-in';
 import { PasswordSignIn } from './password-sign-in';
 import { SessionStore, type OpenedSession } from '../session/session.store';
 import { httpError } from '../../common/api-error';
 
 /** How the user signed in; written to the audit and the log. */
-type SignInMethod = 'password' | 'provider';
+type SignInMethod = 'password' | 'provider' | 'desktop';
 
 /** One sign-in attempt: what the audit and the log say about it besides the outcome. */
 interface Attempt {
@@ -77,12 +87,74 @@ export class SignInService {
     private readonly db: Db,
     private readonly passwordSignIn: PasswordSignIn,
     private readonly oidcSignIn: OidcSignIn,
+    private readonly providers: IdentityProvidersRepository,
     private readonly auditLog: AuditLog,
     private readonly sessionStore: SessionStore,
     private readonly users: IdentityUsersRepository,
     private readonly settings: SettingsService,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
+
+  /** Consent belongs to the account displayed in the browser, even if another tab signed in. */
+  async authorizeDesktop(
+    user: AuthUser,
+    { port, state, challenge, confirmedUserId }: DesktopAuthorizeBody,
+  ): Promise<DesktopAuthorization> {
+    if (user.sessionSource !== SessionSourceSchema.enum.web)
+      throw httpError('AUTH_REQUIRED');
+    if (confirmedUserId !== user.id) throw httpError('ACCOUNT_CHANGED');
+    const code = newToken();
+    const redirectUri = desktopRedirectUri(port);
+    const loginRequestId = await issueLoginRequest(
+      this.providers,
+      this.logger,
+      {
+        userId: user.id,
+        codeHash: hashToken(code),
+        redirectUri,
+        challenge,
+      },
+    );
+    this.logger.info('desktop sign-in authorized', {
+      userId: user.id,
+      sessionId: user.sessionId,
+      loginRequestId,
+      outcome: 'ok',
+    });
+    return {
+      callbackUrl: `${redirectUri}?${new URLSearchParams({ code, state })}`,
+    };
+  }
+
+  /** Commit the consumed code and audit together, including a refusal for a disabled account. */
+  async exchangeDesktop({
+    code,
+    redirectUri,
+    verifier,
+  }: DesktopExchangeBody): Promise<OpenedSession> {
+    const startedAt = Date.now();
+    const challenge = await calculatePKCECodeChallenge(verifier);
+    const session = await this.db.transaction(async () => {
+      const request = await this.providers.consumeDesktopLogin({
+        codeHash: hashToken(code),
+        redirectUri,
+        challenge,
+      });
+      const attempt: Attempt = {
+        method: 'desktop',
+        startedAt,
+        loginRequestId: request?.id,
+      };
+      const user = request && (await this.users.findById(request.userId));
+      if (!user) {
+        await this.reject({ attempt, reason: 'invalid_desktop_code', user });
+        return undefined;
+      }
+      return this.openFor(user, attempt);
+    });
+    if (!session) throw httpError('AUTH_REQUIRED');
+    return session;
+  }
 
   /**
    * Flow 2: 401 INVALID_CREDENTIALS for an unknown login and a wrong password alike (AC-01.3);
@@ -190,7 +262,11 @@ export class SignInService {
       return undefined;
     }
     const opened = await this.db.transaction(async () => {
-      const session = await this.sessionStore.open(user.id);
+      const source =
+        attempt.method === 'desktop'
+          ? SessionSourceSchema.enum.desktop
+          : SessionSourceSchema.enum.web;
+      const session = await this.sessionStore.open(user.id, source);
       await this.users.markSignedIn(user.id);
       await this.auditLog.record({
         kind: 'sign_in',

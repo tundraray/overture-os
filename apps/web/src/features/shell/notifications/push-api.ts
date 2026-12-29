@@ -4,7 +4,7 @@ import {
   type PushOutcome,
   type PushSubscriptionBody,
 } from '@overture-os/contracts';
-import { apiRequest } from '@/lib/api/api-request';
+import { apiRequest } from '@overture-os/client';
 
 /** The platform's public key the browser subscribes under, URL-safe base64. */
 async function key(): Promise<string> {

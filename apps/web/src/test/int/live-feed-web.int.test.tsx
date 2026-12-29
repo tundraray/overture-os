@@ -8,7 +8,7 @@
 //   next/navigation mocked, test event source for LiveStore: `source.emit('change', {...})`), MSW server from '@/test/msw-server',
 //   fixtures from '@/test/fixtures', deferred() to hold a response.
 // Mock boundary: network (MSW) + the live event source + next/navigation. Real: LiveStore, FeedStore, runtime, adapters, components.
-// Do NOT mock features/shell/*, features/chat/threads-api-client.ts, features/chat/feed/*, lib/live/* or @assistant-ui/*.
+// Do NOT mock features/shell/*, @overture-os/client, features/chat/feed/* or @assistant-ui/*.
 // Requests are recorded with `server.events.on('request:start')`; a request without a handler fails the test (onUnhandledRequest: 'error').
 
 import { screen, waitFor, within } from '@testing-library/react';
@@ -17,12 +17,12 @@ import type { ConversationView } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
-  conversationView,
-  deferred,
   historyEntry,
-  threadList,
+  conversationView,
   threadSummary,
-} from '@/test/fixtures';
+  threadList,
+} from '@overture-os/contracts/testing';
+import { deferred } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

@@ -7,12 +7,12 @@ import { SpaceService } from './space.service';
 
 /**
  * Space and the access to one document or file. The chat's routes of a document, its comments and a file take
- * `ItemAccess` from here; nothing of the chat is imported.
+ * `ItemAccess` from here, a project's view its documents; nothing of the chat is imported.
  */
 @Module({
   imports: [IdentityModule, LibraryModule],
   controllers: [SpaceController],
   providers: [ItemAccess, SpaceService],
-  exports: [ItemAccess],
+  exports: [ItemAccess, SpaceService],
 })
 export class SpaceModule {}

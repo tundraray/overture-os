@@ -171,6 +171,7 @@ export class ControlOperations {
     schedule,
     files = [],
     mentions = [],
+    context,
   }: SendRequest): Promise<{ messageId: string }> {
     const target = await agentTask(this.tasks, agentId, ownerId);
     if (await trainingMember(this.tasks, target)) throw agentNotFound(agentId);
@@ -191,6 +192,7 @@ export class ControlOperations {
           ...(schedule === undefined ? {} : { schedule }),
           files,
           mentions,
+          context: context ?? null,
         },
         revive: true,
       }),

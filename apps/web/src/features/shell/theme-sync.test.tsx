@@ -1,8 +1,9 @@
 import { render, waitFor } from '@/test/render';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createShellServices } from '@/features/shell/create-shell-services';
-import { currentUser } from '@/test/fixtures';
+import { currentUser } from '@overture-os/contracts/testing';
+
 import { ThemeSync } from './theme-sync';
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
@@ -27,7 +28,7 @@ describe('ThemeSync', () => {
     },
   ] as const)('$name', async ({ theme, org, expected }) => {
     document.documentElement.setAttribute('data-theme', 'graphite');
-    const services = createShellServices();
+    const services = createWebShellServices();
     render(<ThemeSync currentUser={services.currentUser} />);
 
     services.currentUser.setState({

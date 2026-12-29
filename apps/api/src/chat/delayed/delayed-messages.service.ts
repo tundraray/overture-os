@@ -2,10 +2,12 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   signalConversation,
   ConversationOperations,
+  ShownMessages,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type DelayedMessage,
+  DelayedMessageContentSchema,
   type SendRefusal,
   type DelayMessageRequest,
   type SendDelayedResponse,
@@ -30,11 +32,7 @@ import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
 import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';
-import {
-  claimSends,
-  type ClaimSource,
-  toDelayedMessage,
-} from './delayed-message';
+import { claimSends, type ClaimSource, shownDelayed } from './delayed-message';
 import { httpError } from '../../common/api-error';
 
 /** The owner and conversation a «send now» names: a row of another is as absent as a missing one. */
@@ -62,6 +60,7 @@ export class DelayedMessagesService implements OnModuleInit {
     private readonly conversations: ConversationsService,
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
+    @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
     private readonly identity: IdentityDirectory,
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
@@ -85,12 +84,13 @@ export class DelayedMessagesService implements OnModuleInit {
   /**
    * POST /threads/:threadId/delayed (Flow 2): a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the
    * conversation is the owner's (404 `THREAD_NOT_FOUND`), the files and tools are checked as a send checks them. The
-   * row keeps the mentions' references without snapshots: the send at the term takes them (AC-03.4).
+   * row keeps the mentions' references and the open document or file without snapshots: the send at the term checks
+   * them and takes the snapshots.
    */
   async create(
     threadId: string,
     ownerId: string,
-    { sendAt, text, files, tools, mentions = [] }: DelayMessageRequest,
+    { sendAt, text, files, tools, mentions = [], screen }: DelayMessageRequest,
   ): Promise<DelayedMessage> {
     const term = new Date(sendAt);
     if (term.getTime() <= this.clock.now().getTime())
@@ -110,6 +110,7 @@ export class DelayedMessagesService implements OnModuleInit {
           files: parts.files,
           tools: parts.tools,
           mentions,
+          screen: screen ?? null,
         },
       });
       await this.signal(threadId, ownerId);
@@ -123,38 +124,43 @@ export class DelayedMessagesService implements OnModuleInit {
       fileIds: parts.files.map((file) => file.id),
       tools: parts.tools.map(toToolChoice),
       mentions,
+      screen: screen ?? null,
     });
-    return toDelayedMessage(row);
+    const [created] = await shownDelayed(this.shownMessages, ownerId, [row]);
+    return created!;
   }
 
   /**
    * POST /threads/:threadId/delayed/:delayedId/send (Flow 3): the same claim from the request, a refused row too. A row
-   * that is missing, another's or gone is 404 `DELAYED_NOT_FOUND`.
+   * that is missing or gone is 404 `DELAYED_NOT_FOUND`, a conversation the owner does not see 404 `THREAD_NOT_FOUND`.
    */
   async sendNow(
     threadId: string,
     delayedId: string,
     ownerId: string,
   ): Promise<SendDelayedResponse> {
-    const claimed =
-      isUuid(threadId) && isUuid(delayedId)
-        ? await this.claim(delayedId, 'now', {
-            conversationId: threadId,
-            ownerId,
-          })
-        : undefined;
+    await ownedRoot(this.conversationOps, threadId, ownerId);
+    const claimed = isUuid(delayedId)
+      ? await this.claim(delayedId, 'now', {
+          conversationId: threadId,
+          ownerId,
+        })
+      : undefined;
     if (claimed === undefined) throw httpError('DELAYED_NOT_FOUND');
     return { refusal: claimed };
   }
 
-  /** DELETE /threads/:threadId/delayed/:delayedId: the row goes and its message never leaves; else 404 `DELAYED_NOT_FOUND`. */
+  /**
+   * DELETE /threads/:threadId/delayed/:delayedId: the row goes and its message never leaves; else the answers of
+   * {@link sendNow}.
+   */
   async remove(
     threadId: string,
     delayedId: string,
     ownerId: string,
   ): Promise<void> {
+    await ownedRoot(this.conversationOps, threadId, ownerId);
     const deleted =
-      isUuid(threadId) &&
       isUuid(delayedId) &&
       (await this.db.transaction(async () => {
         if (!(await this.rows.deleteOwned(delayedId, threadId, ownerId)))
@@ -211,7 +217,8 @@ export class DelayedMessagesService implements OnModuleInit {
         });
         return undefined;
       }
-      const { text, files, tools, mentions } = toDelayedMessage(held);
+      const { text, files, tools, mentions, screen } =
+        DelayedMessageContentSchema.parse(held.message);
       const active = await this.identity.isActive(held.ownerId);
       const sent = active
         ? await inSavepoint(this.db, () =>
@@ -223,6 +230,7 @@ export class DelayedMessagesService implements OnModuleInit {
                 files: files.map((file) => file.id),
                 tools: tools.map(toToolChoice),
                 mentions,
+                ...(screen === null ? {} : { screen }),
               },
             ),
           )

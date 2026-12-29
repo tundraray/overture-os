@@ -1,80 +1,44 @@
 import {
-  AGENTS_TOOL_CONFIRMATION,
   AdminUserDetailSchema,
   AdminUserPageSchema,
   AdminUserSummarySchema,
   AppearanceSettingsSchema,
-  AgentContentSchema,
-  AgentNodeSchema,
-  AgentPageViewSchema,
-  AgentViewSchema,
-  BackgroundScriptSchema,
-  ConfirmationSchema,
-  ConversationMatchSchema,
-  ConversationSearchResponseSchema,
-  ConversationViewSchema,
   CopyResultSchema,
-  CatalogModelSchema,
-  CurrentUserSchema,
-  DeepAgentContentSchema,
   DeepAgentRunViewSchema,
   GrantSchema,
-  HistoryEntrySchema,
-  LIBRARY_RECORD_CONFIRMATION,
-  LibraryRecordCardSchema,
   McpServerSummarySchema,
   McpServerViewSchema,
   MEMORY_INDEX_TOKENS_DEFAULT,
   TRAINING_CAP_USD_DEFAULT,
   ModelDefaultsSchema,
-  ModelProviderViewSchema,
-  PendingMessageSchema,
   RunOriginSchema,
   ProviderSummarySchema,
   ProviderViewSchema,
   RecordDetailSchema,
-  RecordSummarySchema,
   RoleDetailSchema,
   RoleSummarySchema,
   FileSettingsSchema,
   RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
   SignInSettingsSchema,
-  ThreadListResponseSchema,
-  ThreadSummarySchema,
   TOOL_RESULT_PREVIEW_CHARS_DEFAULT,
   TOOL_RESULT_READ_MAX_TOKENS_DEFAULT,
   TOOL_RESULT_STORE_FROM_CHARS_DEFAULT,
   ToolResultSettingsSchema,
-  modelProvider,
   type AdminUserDetail,
   type AdminUserPage,
   type AdminUserSummary,
   type AgentContent,
   type AppearanceSettings,
-  type AgentNode,
-  type AgentPageView,
-  type AgentView,
-  type BackgroundScript,
-  type CatalogModel,
-  type MyModel,
-  type Confirmation,
-  type ConversationMatch,
-  type ConversationSearchResponse,
   type ConversationView,
   type CopyResult,
-  type CurrentUser,
   type DeepAgentContent,
   type DeepAgentRunView,
   type Grant,
-  type HistoryEntry,
-  type LibraryRecordCard,
   type McpServerSummary,
   type McpServerView,
   type McpToolView,
   type ModelDefaults,
-  type ModelProviderView,
-  type PendingMessage,
   type ProviderOptionsView,
   type ProviderSummary,
   type ProviderView,
@@ -91,151 +55,18 @@ import {
   type RunningAgentsSettings,
   type SelfLearningSettings,
   type SignInSettings,
-  type ThreadListResponse,
   type ThreadSummary,
   type ToolResultSettings,
 } from '@overture-os/contracts';
-
-const FIXTURE_TIME = '2026-10-28T10:00:00.000Z';
-
-/** A thread as GET /api/threads returns it; validated by ThreadSummarySchema. */
-export function threadSummary(
-  overrides: Partial<ThreadSummary> & Pick<ThreadSummary, 'id'>,
-): ThreadSummary {
-  return ThreadSummarySchema.parse({
-    title: 'Conversation',
-    createdAt: FIXTURE_TIME,
-    updatedAt: FIXTURE_TIME,
-    forkable: true,
-    forkedFrom: null,
-    forkCount: 0,
-    notificationLevel: null,
-    pinned: false,
-    sectionId: null,
-    archivedAt: null,
-    ...overrides,
-  });
-}
-
-/**
- * Body of GET /api/threads; validated by ThreadListResponseSchema. A thread without `state` is read and idle, without
- * `answered` not answered yet, without `titleSetByHand` titled by the model.
- */
-export function threadList(
-  threads: (ThreadSummary &
-    Partial<
-      Pick<
-        ThreadListResponse['threads'][number],
-        'state' | 'stateAt' | 'answered' | 'titleSetByHand'
-      >
-    >)[],
-  nextCursor: string | null = null,
-): ThreadListResponse {
-  return ThreadListResponseSchema.parse({
-    threads: threads.map((thread) => ({
-      state: null,
-      stateAt: null,
-      answered: false,
-      titleSetByHand: false,
-      ...thread,
-    })),
-    pinned: [],
-    sections: [],
-    nextCursor,
-    counts: null,
-  });
-}
-
-/**
- * A match of GET /api/search: by default a message match in the user's own conversation; validated by
- * ConversationMatchSchema.
- */
-export function conversationMatch(
-  overrides: Partial<ConversationMatch> & Pick<ConversationMatch, 'threadId'>,
-): ConversationMatch {
-  return ConversationMatchSchema.parse({
-    title: 'Conversation',
-    at: FIXTURE_TIME,
-    place: 'message',
-    agent: null,
-    tool: null,
-    seq: 1,
-    callId: null,
-    titleMarks: [],
-    snippet: {
-      text: 'check payment-service',
-      marks: [{ start: 6, end: 21 }],
-    },
-    archivedAt: null,
-    ...overrides,
-  });
-}
-
-/** Body of GET /api/search; validated by ConversationSearchResponseSchema. */
-export function searchResponse(
-  matches: ConversationMatch[],
-  nextCursor: string | null = null,
-): ConversationSearchResponse {
-  return ConversationSearchResponseSchema.parse({ matches, nextCursor });
-}
-
-/** Body of GET /api/auth/me: a user with a local password, not an administrator. */
-export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
-  return CurrentUserSchema.parse({
-    id: fixtureId(1),
-    email: 'anya@corp.example',
-    name: 'Anna Smith',
-    isAdmin: false,
-    hasPassword: true,
-    language: null,
-    trainOwn: false,
-    trainingCapUsd: 2,
-    managePlugins: false,
-    notificationLevel: 'all',
-    theme: null,
-    organizationTheme: 'graphite',
-    timeZone: null,
-    maxFileMb: 20,
-    // Far later than any "What's new" entry or the tour's release: the shell shows no dot and opens no tour.
-    createdAt: '2100-01-01T00:00:00.000Z',
-    newsSeenId: null,
-    tourDone: true,
-    ...overrides,
-  });
-}
-
-// ---------------------------------------------------------------------------------------------------
-// Chat contract fixtures: each one passes its `@overture-os/contracts` schema; times derive from FIXTURE_TIME.
-
-/** FIXTURE_TIME shifted by `seconds`: ISO strings that keep the order of the entries they stamp. */
-export function fixtureTime(seconds: number): string {
-  return new Date(Date.parse(FIXTURE_TIME) + seconds * 1000).toISOString();
-}
-
-const FIXTURE_MODEL = 'claude-haiku-4-5';
-
-/** An agent as the API returns it: a working child of the root `root` in thread `t1`. */
-function agentView(
-  overrides: Partial<AgentView> & Pick<AgentView, 'agentId'>,
-): AgentView {
-  return AgentViewSchema.parse({
-    parentId: 'root',
-    rootId: 'root',
-    depth: 1,
-    name: 'researcher',
-    origin: null,
-    firstRun: false,
-    description: 'Agent',
-    model: FIXTURE_MODEL,
-    status: 'working',
-    failureReason: null,
-    waitReason: null,
-    forkedFrom: null,
-    createdAt: FIXTURE_TIME,
-    finishedAt: null,
-    ...overrides,
-  });
-}
+import {
+  FIXTURE_TIME,
+  agentContent,
+  fixtureId,
+  historyEntry,
+  conversationView,
+  deepAgentContent,
+  recordSummary,
+} from '@overture-os/contracts/testing';
 
 /** The id of the deep agent record `research` «Research» the deep agent fixtures start from. */
 const DEEP_AGENT_RECORD_ID = '0b9a4b8e-6c1e-4f43-9a52-3f0d1c2e5a71';
@@ -252,224 +83,6 @@ export function deepAgentOrigin(): RunOrigin {
     author: null,
     builtinKey: 'research',
     subagent: null,
-  });
-}
-
-/** An agent with its subtree; no children by default. */
-export function agentNode(
-  overrides: Partial<AgentNode> & Pick<AgentNode, 'agentId'>,
-): AgentNode {
-  const { children = [], ...view } = overrides;
-  return AgentNodeSchema.parse({ ...agentView(view), children });
-}
-
-type FixtureEntryKind =
-  | 'task'
-  | 'user_message'
-  | 'agent_message'
-  | 'child_report'
-  | 'model_answer'
-  | 'tool_result'
-  | 'event';
-type EntryContent<K extends FixtureEntryKind> = Extract<
-  HistoryEntry,
-  { kind: K }
->['content'];
-
-const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
-  task: {
-    text: 'Task',
-    tools: [],
-    schedule: null,
-    sentAt: null,
-    files: [],
-    mentions: [],
-  },
-  user_message: {
-    text: 'Message',
-    tools: [],
-    schedule: null,
-    sentAt: null,
-    files: [],
-    mentions: [],
-  },
-  agent_message: { text: 'Agent message', agentId: 'a1' },
-  child_report: {
-    agentId: 'a1',
-    description: 'Agent',
-    status: 'completed',
-    reason: null,
-    text: 'Report',
-    document: null,
-    toolCalls: 0,
-    durationMs: 1000,
-  },
-  model_answer: {
-    text: 'Reply',
-    toolCalls: [],
-    reasoning: null,
-    generationId: 'generation-1',
-    firstTokenAt: null,
-  },
-  tool_result: {
-    callId: 'c1',
-    tool: 'search',
-    server: 'logs',
-    args: { query: 'errors' },
-    outcome: 'success',
-    refusalReason: null,
-    refusalDetail: null,
-    text: 'Result',
-    startedAt: FIXTURE_TIME,
-    finishedAt: fixtureTime(1),
-    file: null,
-    sources: [],
-  },
-  event: { event: 'interrupted', reason: null, model: null },
-};
-
-/** A history entry of `kind` at `seq`, stamped `seq` seconds after FIXTURE_TIME; `content` overrides the defaults. */
-export function historyEntry<K extends FixtureEntryKind>({
-  kind,
-  seq,
-  content,
-}: {
-  kind: K;
-  seq: number;
-  content?: Partial<EntryContent<K>>;
-}): HistoryEntry {
-  return HistoryEntrySchema.parse({
-    seq,
-    kind,
-    createdAt: fixtureTime(seq),
-    content: { ...ENTRY_CONTENT[kind], ...content },
-  });
-}
-
-/** A queued message: from the user by default. */
-export function pendingMessage(
-  overrides: Partial<PendingMessage> & Pick<PendingMessage, 'messageId'>,
-): PendingMessage {
-  return PendingMessageSchema.parse({
-    source: 'user',
-    text: 'Queued message',
-    files: [],
-    mentions: [],
-    createdAt: FIXTURE_TIME,
-    ...overrides,
-  });
-}
-
-/** The fields of a card of any kind a test sets; the schema checks the card they make. */
-type CardOverrides = { readonly decisionId: string } & {
-  readonly [Key in KeysOf<Confirmation>]?: unknown;
-};
-
-/** The keys of every kind of a union, not only those all kinds share. */
-type KeysOf<Union> = Union extends unknown ? keyof Union : never;
-
-/** An open tool confirmation of agent `a1`. */
-export function confirmation(overrides: CardOverrides): Confirmation {
-  return ConfirmationSchema.parse({
-    agentId: 'a1',
-    callId: 'c1',
-    description: 'Agent',
-    origin: null,
-    kind: AGENTS_TOOL_CONFIRMATION,
-    tool: 'create_ticket',
-    server: 'backoffice',
-    args: { title: 'Ticket' },
-    content: { title: 'Ticket' },
-    status: 'open',
-    resolution: null,
-    createdAt: FIXTURE_TIME,
-    resolvedAt: null,
-    ...overrides,
-  });
-}
-
-/**
- * An open record card of the chat (`library.record`, deep-agents DA-11): the conversation's root `root` asks to
- * `{action}_record`; the arguments are the record's id and the definition after the change, as the model wrote them.
- */
-export function recordConfirmation(
-  card: LibraryRecordCard,
-  overrides: CardOverrides,
-): Confirmation {
-  const content = LibraryRecordCardSchema.parse(card);
-  const recordId =
-    content.action === 'create' ? {} : { recordId: content.recordId };
-  return confirmation({
-    agentId: 'root',
-    description: 'Chat',
-    kind: LIBRARY_RECORD_CONFIRMATION,
-    tool: `${content.action}_record`,
-    server: null,
-    args: {
-      ...recordId,
-      ...(content.next === null ? {} : { kind: content.kind, ...content.next }),
-    },
-    content,
-    ...overrides,
-  });
-}
-
-/** A background script; it runs unless `state` and an end say otherwise. */
-export function backgroundScript(
-  overrides: Partial<BackgroundScript>,
-): BackgroundScript {
-  return BackgroundScriptSchema.parse({
-    id: 'script-1',
-    callId: 'c1',
-    title: 'Counting 5xx errors by service',
-    script: null,
-    startedAt: fixtureTime(1),
-    state: 'running',
-    ...overrides,
-  });
-}
-
-/**
- * GET /threads/:id/history of an idle conversation `t1` with root `root` and nothing read yet. The user has seen
- * every entry (no «New» divider, improvements KD-4) unless `seenThroughSeq` says otherwise.
- */
-export function conversationView(
-  overrides: Partial<ConversationView> = {},
-): ConversationView {
-  return ConversationViewSchema.parse({
-    thread: threadSummary({ id: 't1' }),
-    chat: {
-      status: 'idle',
-      failureReason: null,
-      rootAgentId: 'root',
-      model: FIXTURE_MODEL,
-      reasoning: 'off',
-      retryable: false,
-      compactable: false,
-      waitReason: null,
-      contextTokens: null,
-      compactionThreshold: 180_000,
-      costUsd: 0,
-    },
-    entries: [],
-    nextAfterSeq: null,
-    hasOlder: false,
-    pending: [],
-    decisions: [],
-    agents: [],
-    scripts: [],
-    focus: null,
-    training: null,
-    seenThroughSeq: Math.max(
-      0,
-      ...(overrides.entries ?? []).map((entry) => entry.seq),
-    ),
-    trackerTask: null,
-    unavailableMentions: [],
-    starredSeqs: [],
-    delayed: [],
-    grantedTools: [],
-    ...overrides,
   });
 }
 
@@ -498,38 +111,8 @@ export function conversationWithTurns(
   });
 }
 
-/** GET /agents/:id/history of agent `a1` (a child of the root) in conversation `t1`. */
-export function agentPageView(
-  overrides: Partial<Omit<AgentPageView, 'agent'>> & {
-    agent?: Partial<AgentPageView['agent']>;
-  } = {},
-): AgentPageView {
-  const { agent, ...rest } = overrides;
-  return AgentPageViewSchema.parse({
-    agent: {
-      ...agentView({ agentId: 'a1' }),
-      threadId: 't1',
-      ...agent,
-    },
-    entries: [],
-    nextAfterSeq: null,
-    hasOlder: false,
-    pending: [],
-    decisions: [],
-    children: [],
-    scripts: [],
-    training: null,
-    ...rest,
-  });
-}
-
 // ---------------------------------------------------------------------------------------------------
 // Admin panel fixtures: each one passes its `@overture-os/contracts` schema.
-
-/** A UUID the contracts accept, distinct per `n`: `fixtureId(2)` = '00000000-0000-4000-8000-000000000002'. */
-export function fixtureId(n: number): string {
-  return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-}
 
 /** Public address of the API in the panel fixtures (sign-in settings, provider return addresses). */
 const FIXTURE_PUBLIC_URL = 'https://overture-os.corp.example';
@@ -720,63 +303,6 @@ export function mcpServerView(
   });
 }
 
-/** What a chat model added without capabilities shows in "My access" (model-catalogue `MyModel`). */
-export const PLAIN_MY_MODEL = {
-  reasoningLevels: [],
-  vision: false,
-  toolCalling: true,
-  contextWindowTokens: null,
-  description: null,
-  main: false,
-} satisfies Partial<MyModel>;
-
-/** Row of GET /api/admin/models: a chat model with one price, no long-context rates. */
-export function catalogModel(
-  overrides: Partial<CatalogModel> & Pick<CatalogModel, 'id'>,
-): CatalogModel {
-  return CatalogModelSchema.parse({
-    name: 'Claude Sonnet 4.5',
-    purpose: 'chat',
-    reasoningLevels: [],
-    vision: false,
-    contextWindowTokens: null,
-    maxOutputTokens: null,
-    toolCalling: true,
-    pdfInput: false,
-    description: null,
-    main: false,
-    enabled: true,
-    provider: modelProvider(overrides.id),
-    prices: {
-      inputUsdPerMTok: 3,
-      outputUsdPerMTok: 15,
-      cacheWriteUsdPerMTok: 3.75,
-      cacheReadUsdPerMTok: 0.3,
-    },
-    longContext: null,
-    ...overrides,
-  });
-}
-
-/** Row of GET /api/admin/model-providers: `anthropic`, enabled, key set, ready, no catalogue models. */
-export function modelProviderView(
-  overrides: Partial<ModelProviderView> = {},
-): ModelProviderView {
-  return ModelProviderViewSchema.parse({
-    servesEmbeddings: (overrides.kind ?? 'anthropic') !== 'anthropic',
-    name: 'anthropic',
-    kind: 'anthropic',
-    baseUrl: null,
-    enabled: true,
-    apiKeySet: true,
-    apiKeyLast4: 'x7Qa',
-    keyRequired: true,
-    state: 'ready',
-    catalogModels: 0,
-    ...overrides,
-  });
-}
-
 /** GET /api/admin/model-defaults: neither model chosen, never set. */
 export function modelDefaults(
   overrides: Partial<ModelDefaults> = {},
@@ -835,75 +361,6 @@ export function toolResultSettings(
 
 // ---------------------------------------------------------------------------------------------------
 // Library fixtures (custom-agents): each one passes its `@overture-os/contracts` schema; ids are UUIDs.
-
-/** A model id as record content holds it (`ModelIdSchema`). */
-const FIXTURE_RECORD_MODEL = 'anthropic/claude-haiku-4-5';
-
-/** Content of an agent record: one system, no agents to start, no tools. */
-export function agentContent(
-  overrides: Partial<AgentContent> = {},
-): AgentContent {
-  return AgentContentSchema.parse({
-    prompt: 'Find the causes of the errors in the logs and list them.',
-    servers: ['logs'],
-    model: FIXTURE_RECORD_MODEL,
-    maxTurns: 20,
-    agents: [],
-    tools: [],
-    ...overrides,
-  });
-}
-
-/** Content of a deep agent record: one subagent «Analyst»; the deep agent writes the answer itself. */
-export function deepAgentContent(
-  overrides: Partial<DeepAgentContent> = {},
-): DeepAgentContent {
-  return DeepAgentContentSchema.parse({
-    prompt: 'Review the errors as a team and write a summary.',
-    servers: [],
-    model: FIXTURE_RECORD_MODEL,
-    maxTurns: 30,
-    subagents: [
-      {
-        name: 'Analyst',
-        description: 'Looks for the causes of errors',
-        prompt: 'Find the causes of the errors.',
-        servers: ['logs'],
-        model: FIXTURE_RECORD_MODEL,
-        maxTurns: 20,
-        maxRuns: 3,
-      },
-    ],
-    finalSubagent: null,
-    ...overrides,
-  });
-}
-
-/** Row of GET /api/library: the viewer's own personal agent «Log review», version 1, editable and deletable. */
-export function recordSummary(
-  overrides: Partial<RecordSummary> & Pick<RecordSummary, 'id'>,
-): RecordSummary {
-  return RecordSummarySchema.parse({
-    kind: 'agent',
-    name: 'Log review',
-    description: 'Looks for the causes of errors in the logs',
-    version: 1,
-    updatedAt: FIXTURE_TIME,
-    offerInChat: false,
-    builtinKey: null,
-    mine: true,
-    author: { id: fixtureId(1), name: 'Anna Smith', disabled: false },
-    audience: { roles: [] },
-    plugin: null,
-    enabled: null,
-    composition: null,
-    missingRights: [],
-    canEdit: true,
-    canShare: false,
-    canDelete: true,
-    ...overrides,
-  });
-}
 
 /** GET /api/library/:id: the summary fields of `recordSummary` with the content of its kind. */
 export function recordDetail(

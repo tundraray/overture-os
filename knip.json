@@ -32,6 +32,14 @@
         "quickjs-emscripten-core"
       ]
     },
+    "apps/desktop": {
+      "entry": [
+        "src/main/index.ts",
+        "src/preload/index.ts",
+        "src/renderer/main.tsx",
+        "src/renderer/public/assets/first-mode.js"
+      ]
+    },
     "apps/web": {
       "entry": ["public/sw.js", "src/test/verify/**/*.verify.tsx"]
     },

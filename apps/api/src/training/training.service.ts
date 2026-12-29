@@ -29,7 +29,6 @@ import {
   type AgentTrainingRow,
   type AgentVersionRow,
   AgentsRepository,
-  ConversationsRepository,
   ConversationTasksRepository,
   Db,
   MessagesRepository,
@@ -94,7 +93,6 @@ export class TrainingService {
     private readonly sessionTasks: ConversationTasksRepository,
     private readonly messages: MessagesRepository,
     private readonly modelCalls: RuntimeModelCallsRepository,
-    private readonly conversations: ConversationsRepository,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'training' });
@@ -188,14 +186,17 @@ export class TrainingService {
     const root = tree.find((task) => task.taskId === training.id);
     if (root === undefined) throw httpError('TRAINING_NOT_FOUND');
     const status = trainingStatus(root.status);
-    // A past task's text never comes from a deleted one.
-    const livePast = await this.livePastTasks(training);
+    // A past task's text never comes from a deleted one or one of a project the starter does not see.
+    const availablePast = await this.trainings.availablePastTasks(
+      training.baseReplays.map((task) => task.pastConversationId),
+      actor.id,
+    );
     const [base, versions, pool, spent, texts, settings] = await Promise.all([
       this.agents.findVersion(training.baseVersionId),
       this.agents.trainingVersions(training.id),
       this.sessionTasks.list(training.id),
       this.modelCalls.sumTree(training.id),
-      this.messages.taskTexts(livePast),
+      this.messages.taskTexts(availablePast),
       this.selfLearningSettings(),
     ]);
     if (base === undefined)
@@ -264,7 +265,7 @@ export class TrainingService {
       base: versionTexts(base, base, skillRows, reader),
       tasks: await Promise.all(
         training.baseReplays.map(async (task) => ({
-          task: livePast.includes(task.pastConversationId)
+          task: availablePast.includes(task.pastConversationId)
             ? this.textOf(texts, task.pastConversationId)
             : null,
           replay: await replay(task.replayId),
@@ -633,7 +634,7 @@ export class TrainingService {
 
   /**
    * The start's checks of a training before its start (Flow 1): the agent the actor may train, no running test run of
-   * it, self-learning on; with the agent's running training, which the start refuses by its own exclusive key.
+   * it he sees, self-learning on; with the agent's running training, which the start refuses by its own exclusive key.
    */
   private async startableTarget(
     actor: TrainingActor,
@@ -641,18 +642,16 @@ export class TrainingService {
   ): Promise<{ target: TrainingTarget; running: TrainingRow | undefined }> {
     const target = await this.allowedTarget(actor, recordId);
     // Before the flag: the agent of a running test run has it off (design-test-run.md, DC-6).
-    const unfinished = await this.trainings.unfinishedOf(target.agentId);
-    const testRun = unfinished.find((row) => row.description !== null);
-    if (testRun !== undefined) {
-      const { rootId } = await this.rootRow(testRun.id);
-      throw testRunRunning(
-        rootId,
-        (await this.conversations.find(rootId))?.title ?? '',
-      );
-    }
+    const testRun = await this.trainings.runningTestRunOf(
+      target.agentId,
+      actor.id,
+    );
+    if (testRun !== undefined)
+      throw testRunRunning(testRun.threadId, testRun.title ?? '');
     // A default agent never learns; its flag is off by the library's rules.
     if (target.builtinKey !== null || !target.selfLearning)
       throw httpError('SELF_LEARNING_OFF');
+    const unfinished = await this.trainings.unfinishedOf(target.agentId);
     return {
       target,
       running: unfinished.find((row) => row.description === null),
@@ -775,18 +774,6 @@ export class TrainingService {
     if (root === undefined)
       throw new Error(`Training ${trainingId} has no trainer task`);
     return root;
-  }
-
-  /** The latest round's past tasks whose trees their owners have not deleted. */
-  private async livePastTasks(training: TrainingRow): Promise<string[]> {
-    const rows = await Promise.all(
-      training.baseReplays.map((task) =>
-        this.taskRows.find(task.pastConversationId),
-      ),
-    );
-    return rows.flatMap((row) =>
-      row !== undefined && row.deletedAt === null ? [row.taskId] : [],
-    );
   }
 
   private textOf(

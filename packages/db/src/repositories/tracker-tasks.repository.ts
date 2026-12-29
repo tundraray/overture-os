@@ -10,6 +10,7 @@ import {
   asc,
   desc,
   eq,
+  getTableColumns,
   ilike,
   inArray,
   notInArray,
@@ -26,6 +27,7 @@ import {
   trackerTasks,
 } from '../schema';
 import { containsPattern } from './contains-pattern';
+import { seesRootProject } from './project-visibility';
 
 export type TrackerTaskRow = typeof trackerTasks.$inferSelect;
 export type TrackerTaskLinkRow = typeof trackerTaskConversations.$inferSelect;
@@ -87,6 +89,12 @@ export type TrackerTaskListFilter = {
 
 const ownedTask = (id: string, ownerId: string) =>
   and(eq(trackerTasks.id, id), eq(trackerTasks.ownerId, ownerId));
+
+/** The joined conversation while the task's owner sees its project. */
+const seenConversation = seesRootProject(
+  conversations.projectId,
+  trackerTasks.ownerId,
+);
 
 const parentTask = alias(trackerTasks, 'parent_task');
 const subtask = alias(trackerTasks, 'subtask');
@@ -252,7 +260,10 @@ export class TrackerTasksRepository {
     return rows.map((row) => row.id);
   }
 
-  /** The links of these tasks with their conversations, the latest delegation first. */
+  /**
+   * The links of these tasks with their conversations, the latest delegation first; without those of projects the
+   * task's owner does not see.
+   */
   links(taskIds: readonly string[]): Promise<TrackerTaskLinkListRow[]> {
     if (taskIds.length === 0) return Promise.resolve([]);
     return this.db.client
@@ -270,7 +281,16 @@ export class TrackerTasksRepository {
         runtimeTasks,
         eq(runtimeTasks.taskId, trackerTaskConversations.conversationId),
       )
-      .where(inArray(trackerTaskConversations.taskId, [...taskIds]))
+      .innerJoin(
+        trackerTasks,
+        eq(trackerTasks.id, trackerTaskConversations.taskId),
+      )
+      .where(
+        and(
+          inArray(trackerTaskConversations.taskId, [...taskIds]),
+          seenConversation,
+        ),
+      )
       .orderBy(
         desc(trackerTaskConversations.delegatedAt),
         desc(trackerTaskConversations.conversationId),
@@ -296,11 +316,22 @@ export class TrackerTasksRepository {
     await this.db.client.insert(trackerTaskConversations).values(row);
   }
 
-  /** The task's feed rows, oldest first. */
+  /** The task's feed rows, oldest first; a row of a conversation whose project the task's owner does not see names none. */
   events(taskId: string): Promise<TrackerTaskEventRow[]> {
     return this.db.client
-      .select()
+      .select({
+        ...getTableColumns(trackerTaskEvents),
+        conversationId: conversations.id,
+      })
       .from(trackerTaskEvents)
+      .innerJoin(trackerTasks, eq(trackerTasks.id, trackerTaskEvents.taskId))
+      .leftJoin(
+        conversations,
+        and(
+          eq(conversations.id, trackerTaskEvents.conversationId),
+          seenConversation,
+        ),
+      )
       .where(eq(trackerTaskEvents.taskId, taskId))
       .orderBy(asc(trackerTaskEvents.createdAt));
   }

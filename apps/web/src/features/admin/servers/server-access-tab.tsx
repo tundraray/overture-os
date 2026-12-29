@@ -1,5 +1,27 @@
 'use client';
 
+import { audienceApi } from '@overture-os/client';
+import {
+  Button,
+  Input,
+  cn,
+  Popover,
+  PopoverContent,
+  Checkbox,
+  builtinRoleName,
+  Label,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type Resource,
+  CAPTION,
+  DataTable,
+  LoadError,
+  ShellLink,
+} from '@overture-os/ui';
 import { useId, useRef, useState } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { PlusIcon } from 'lucide-react';
@@ -10,26 +32,9 @@ import type {
   RoleSummary,
   ServerAccess,
 } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent } from '@/components/ui/popover';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { useResource, type Resource } from '@/hooks/use-resource';
-import { builtinRoleName } from '@/i18n/builtin-name';
+
+import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { cn } from '@/lib/utils';
-import { CAPTION } from '@/components/admin-form';
-import { DataTable, LoadError } from '@/components/data-table';
 import { ChangedDot, LevelSelect, LevelTotal } from '../levels/level-select';
 import {
   NO_ROLE_LEVEL,
@@ -46,7 +51,6 @@ import {
   type LevelDraft,
 } from '../levels/use-level-draft';
 import { roleToolsServerPath } from '../roles/role-tools-tab';
-import { audienceApi } from '@/features/library/audience-api';
 
 type AccessRead = { access: ServerAccess; roles: readonly RoleSummary[] };
 

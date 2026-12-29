@@ -13,13 +13,11 @@ import {
 import { HttpResponse } from 'msw';
 import { useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { Thread } from '@/features/chat/thread/thread.aui';
-import { ShellServicesContext } from '@/lib/shell/shell-services';
-import { createShellServices } from '@/features/shell/create-shell-services';
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { threadList, threadSummary } from '@/test/fixtures';
+import { TooltipProvider, ShellServicesContext, Thread } from '@overture-os/ui';
+import { threadSummary, threadList } from '@overture-os/contracts/testing';
 import { TestIntlProvider } from '@/test/intl';
 import { server, threadListHandler } from '@/test/msw-server';
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 
 /** These screens are checked in Russian: the stop-list catches English scaffold text left untranslated. */
 const renderRu = (ui: ReactNode) =>
@@ -122,7 +120,7 @@ function ThreadHarness({
   messages: readonly ThreadMessageLike[];
 }) {
   const runtime = useLocalRuntime(adapter, { initialMessages: messages });
-  const [services] = useState(() => createShellServices());
+  const [services] = useState(() => createWebShellServices());
   return (
     <ShellServicesContext.Provider value={services}>
       <AssistantRuntimeProvider runtime={runtime}>

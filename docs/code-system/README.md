@@ -6,9 +6,9 @@
 
 | Source | Link | Covers |
 |---|---|---|
-| Выведено из кода | `packages/*`, `apps/api`, `apps/web`, прочитаны 2026-11-23 | слои, раскладка пакетов, репозиторий и сервис, модули NestJS, объект агента на один шаг |
+| Выведено из кода | `packages/*`, `apps/api`, `apps/web`, `apps/desktop` | слои, раскладка пакетов, репозиторий и сервис, модули NestJS, объект агента на один шаг |
 | Решения владельца | [agent-platform/prd.md](../features/agent-platform/prd.md), Constraints; [CLAUDE.md](../../CLAUDE.md), Code rules и Logging | слои `runtime ← agents ← приложения`, общий пакет `common`, логирование |
-| ADR | [ADR-0001](../adr/ADR-0001-durable-runtime-owner.md), [ADR-0003](../adr/ADR-0003-drizzle-data-layer.md), [ADR-0004](../adr/ADR-0004-agent-framework-packages.md), [ADR-0022](../adr/ADR-0022-one-database-and-nestjs-modules.md), [ADR-0023](../adr/ADR-0023-live-task-objects-one-stepping-process.md) | runtime — владелец состояния задач; Drizzle и миграции; правила приватных пакетов; одна база и модули NestJS; один процесс шагов, объект агента живёт один шаг |
+| ADR | [ADR-0001](../adr/ADR-0001-durable-runtime-owner.md), [ADR-0003](../adr/ADR-0003-drizzle-data-layer.md), [ADR-0004](../adr/ADR-0004-agent-framework-packages.md), [ADR-0022](../adr/ADR-0022-one-database-and-nestjs-modules.md), [ADR-0023](../adr/ADR-0023-live-task-objects-one-stepping-process.md), [ADR-0028](../adr/ADR-0028-shared-chat-shell.md), [ADR-0029](../adr/ADR-0029-desktop-window-server-origin.md) | runtime — владелец состояния задач; Drizzle и миграции; правила приватных пакетов; одна база и модули NestJS; один процесс шагов, объект агента живёт один шаг; общая оболочка чата Web и Desktop; путь запросов окна Desktop к API |
 | Design Docs | раздел Used In каждого паттерна | паттерны каталога |
 
 ## Style
@@ -32,7 +32,10 @@ config:
     curve: step
 ---
 flowchart TB
-    web["apps/web<br/>экраны"]
+    web["apps/web<br/>маршруты Next.js"]
+    desktop["apps/desktop<br/>окно Electron"]
+    ui["ui<br/>общая оболочка чата"]
+    client["client<br/>запросы, лента, сторы"]
     api["apps/api<br/>HTTP API, точка сборки"]
     agents["agents<br/>агенты и инструменты"]
     runner["code-runner<br/>исполнитель кода"]
@@ -47,17 +50,23 @@ flowchart TB
     db --> contracts
     db --> common
     runner --> common
-    web --> contracts
-    web --> common
+    web & desktop --> ui
+    web & desktop --> client
+    web & desktop --> contracts
+    web & desktop --> common
+    ui --> client
+    ui --> contracts
+    client --> contracts
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
-    class web,api,agents,runner,runtime,db,contracts,common unchanged
+    class web,desktop,ui,client,api,agents,runner,runtime,db,contracts,common unchanged
 ```
 
-Стрелка значит «зависит от». Пакет может зависеть от любого пакета ниже себя по стрелкам; `apps/web` — только от `contracts` и `common`.
+Стрелка значит «зависит от». Пакет может зависеть от любого пакета ниже себя по стрелкам. Из пакетов монорепозитория Web и [Desktop](../features/hybrid-workspace/design-desktop.md) импортируют только `ui`, `client`, `contracts` и `common`. Оболочка чата одна на оба приложения и лежит в `ui`; она и операции чата независимы от Next.js и Electron. Что приложения делают по-разному, оболочка получает от них самих ([app-platform.md](./patterns/app-platform.md)). В Web беседу выбирает маршрут, в Desktop — вкладка. Окно Desktop зовёт `/api/...` тем же общим клиентом, что и Web. Сеть и сессия Desktop остаются в главном процессе: он пересылает запрос окна на сервер со своей сессией ([ADR-0029](../adr/ADR-0029-desktop-window-server-origin.md)). Через `preload` окно вызывает только именованные операции, которых у страницы нет: вход, окно, уведомления, системный браузер.
 
 | Слой | Что держит | Где | NestJS |
 |---|---|---|---|
-| Приложения | HTTP API, вход, права, библиотека записей, аудит, чат; экраны | `apps/api`, `apps/web` | `apps/api` — да; `apps/web` — Next |
+| Приложения | HTTP API, вход, права, библиотека записей, аудит, чат и клиентские оболочки | `apps/api`, `apps/web`, `apps/desktop` | только `apps/api` |
+| Общий код клиентов | оболочка чата с экранами, компонентами и стилями; запросы к API, сторы, живые события и их обработка | `packages/ui`, `packages/client` | нет |
 | Агенты | агенты и глубокие агенты, инструменты, MCP, провайдеры моделей, память | `packages/agents` | да |
 | Исполнитель кода | процесс QuickJS на один скрипт | `packages/code-runner` | нет |
 | Runtime | durable-задачи шагами, сообщения, ждущие дети, вопросы человеку, крючки конца задачи, сигнал изменения дерева, журнал токенов | `packages/runtime` | да |
@@ -70,9 +79,9 @@ flowchart TB
 Здесь — правила архитектуры: слои, границы пакетов, направление зависимостей. Правила качества кода (одна концепция — один механизм, нет прокладок, которые только пересылают вызов, один источник для общего значения, одно событие — одна запись лога) записаны один раз в корневом [CLAUDE.md](../../CLAUDE.md), разделы Code rules и Logging, и в CLAUDE.md пакетов; здесь они не повторяются.
 
 1. **Зависимость идёт только вниз** и объявлена в `package.json`. Цикл отвергает turbo, необъявленный импорт отмечает knip.
-2. **У пакета один вход `.`**, а подпути закрыты; вход `./testing` допустим только для тестовых двойников. Пакеты потребляются исходным TypeScript ([ADR-0004](../adr/ADR-0004-agent-framework-packages.md), Implementation Guidance).
+2. **У кода пакета один вход `.`**. Вход `./testing` допустим только для тестовых двойников. Компоненты, Markdown, форматы и `uiMessages` обе оболочки импортируют из `@overture-os/ui`; общие стили сборщики подключают через `@overture-os/ui/styles.css`. Пакеты потребляются исходным TypeScript ([ADR-0004](../adr/ADR-0004-agent-framework-packages.md), Implementation Guidance).
 3. **Правило области живёт в одном месте** — в сервисе или чистой функции ([pure-decision.md](./patterns/pure-decision.md)). Другой код зовёт этот сервис и не повторяет его запрос с тем же условием: видимость записи, переход задачи, право сотрудника. Вызывающий берёт готовый список у сервиса и своей логики видимости не держит.
-4. **Сторонние зависимости пакетов объявляет и `apps/api`**: сборщик кладёт код пакетов workspace в бандл приложения, а их сторонние зависимости берёт при запуске из зависимостей `apps/api` ([ADR-0004](../adr/ADR-0004-agent-framework-packages.md), Implementation Guidance).
+4. **Сторонние зависимости серверных пакетов объявляет и `apps/api`**. Сборщик кладёт код этих пакетов в бандл приложения, а их сторонние зависимости берёт при запуске из зависимостей `apps/api` ([ADR-0004](../adr/ADR-0004-agent-framework-packages.md), Implementation Guidance).
 5. **Шаги задач исполняет один процесс** и между шагами ничего о задаче не держит; объект агента живёт один шаг ([ADR-0023](../adr/ADR-0023-live-task-objects-one-stepping-process.md), [step-handler.md](./patterns/step-handler.md)).
 
 ## Module Boundaries
@@ -83,9 +92,11 @@ flowchart TB
 | `runtime` | `RuntimeModule`: сервисы задач и сообщений, реестры крючков конца задачи и фоновых проходов, журнала токенов и контракт обработчика шага | `agents`, `apps/api` |
 | `agents` | `AgentsModule`: операции агентов (`StartOperations`, `ControlOperations`, `ViewOperations`) и бесед (`ConversationOperations`), реестр инструментов, сервисы MCP, провайдеров моделей, эмбеддингов и больших результатов, хранилище и функции открытых приложений; интерфейсы и токены портов, которые реализует `apps/api` | `apps/api` |
 | `code-runner` | `createCodeRunner` и операция `CodeRunner.run` | только `agents` |
-| `common` | логгер, токен `LOGGER`, маска и память секретов | все |
-| `contracts` | zod-схемы и наборы значений | все, включая `apps/web` |
-| `apps/api` | маршруты `/api/...` | `apps/web` через клиент API |
+| `common` | логгер, токен `LOGGER`, маска и память секретов | приложения и серверные пакеты |
+| `contracts` | zod-схемы и наборы значений | приложения, `client` и серверные пакеты |
+| `client` | ядро запросов к API с типизированной ошибкой, загрузка и чтение файлов, операции чата, стор живых событий, первая отправка, обновление ленты, состояние поиска, разбор адресов оболочки, её сторы и общие правила сообщений и выбора модели | Web, Desktop и `ui` |
+| `ui` | общая оболочка чата целиком: `ChatShell`, экраны и компоненты областей, сервисы оболочки (`createShellServices`), Markdown, переводы, общие тексты отказов сервера, форматы и стили; отличия приложений приходят через `AppPlatform`, параметры `createShellServices` и свойства `ChatShell` | Web и Desktop |
+| `apps/api` | маршруты `/api/...` | браузер и главный процесс Desktop через пересылку Web |
 
 Как устроен каждый модуль внутри и какие правила действуют на его границе — в файле пакета.
 
@@ -100,7 +111,7 @@ flowchart TB
 | [packages/agents.md](./packages/agents.md) | классы агентов, шаг агента, инструменты, MCP, провайдеры, память |
 | [packages/base.md](./packages/base.md) | нижние пакеты без NestJS: `common`, `contracts`, `code-runner` |
 | [packages/api.md](./packages/api.md) | модули `apps/api`: вход, права, библиотека, аудит, чат, связывание пакетов |
-| [packages/web.md](./packages/web.md) | устройство `apps/web`: оболочка, клиент API, сторы, текст |
+| [packages/web.md](./packages/web.md) | устройство `apps/web` и общей оболочки: области, клиент API, сторы, стили |
 
 ### Паттерны
 
@@ -119,12 +130,12 @@ flowchart TB
 
 | Pattern | Problem | Spec |
 |---|---|---|
-| Репозиторий над `Db` | где лежат запросы к таблицам и как несколько записей ложатся в одну транзакцию | [repository-over-transaction.md](./patterns/repository-over-transaction.md) |
+| Репозиторий над `Db` | где лежат запросы к таблицам, как несколько записей ложатся в одну транзакцию и где живёт общее условие видимости | [repository-over-transaction.md](./patterns/repository-over-transaction.md) |
 | Настройки по ключу | где живут значения, которые администратор меняет в панели для всей платформы | [keyed-settings.md](./patterns/keyed-settings.md) |
 | Секрет только на запись | как администратор задаёт секрет чужой системы, который никто не может прочитать обратно | [write-only-secret.md](./patterns/write-only-secret.md) |
 | Встроенная запись | где лежат строки, без которых система не работает, и как до базы доходит их новое содержимое | [builtin-record.md](./patterns/builtin-record.md) |
 | Неизменные версии с активной | как идущая работа не замечает правки и удаления агента, с которым стартовала, и как запись памяти хранит историю и не теряет правку одного писателя под правкой другого | [immutable-versions.md](./patterns/immutable-versions.md) |
-| Новый вид записи библиотеки | где живёт новая сущность, у которой есть владелец, версии и выдача другим людям | [library-record.md](./patterns/library-record.md) |
+| Новый вид записи библиотеки | где живёт новая сущность, у которой есть владелец, версии и выдача другим людям, и в каком окне выдают доступ | [library-record.md](./patterns/library-record.md) |
 | Отметка сотрудника на записи истории | где хранится отметка, которую сотрудник ставит и снимает на уже записанном сообщении | [history-side-mark.md](./patterns/history-side-mark.md) |
 | Полнотекстовое чтение истории | как запрос находит слова в текстах бесед сотрудника в любой форме по общему индексу | [full-text-read.md](./patterns/full-text-read.md) |
 | Векторный индекс как производные данные | как агент ищет записи по смыслу, когда векторы стоят денег, зависят от модели и могут лежать во внешнем хранилище | [derived-vector-index.md](./patterns/derived-vector-index.md) |
@@ -149,24 +160,25 @@ flowchart TB
 | Корень беседы из готовой истории | как новая беседа начинается с записей другой беседы или файла, и агент продолжает с них | [root-from-history.md](./patterns/root-from-history.md) |
 | Объект агента | как класс агента получает зависимости без конструктора и строится заново на каждый шаг через `ModuleRef.create` | [agent-object.md](./patterns/agent-object.md) |
 | Блок промпта шага | как модель на каждом шаге видит живое состояние из таблиц, которое переживает сжатие истории | [step-prompt-block.md](./patterns/step-prompt-block.md) |
-| Метка сообщения | как сообщение сотрудника меняет правила инструментов на все шаги своего хода | [message-mark.md](./patterns/message-mark.md) |
+| Метка сообщения | как сообщение сотрудника меняет правила инструментов на все шаги своего хода и несёт то, что было открыто при отправке | [message-mark.md](./patterns/message-mark.md) |
 | Отметка модели каталога | как способность модели, которую отметил администратор, доходит до вызова модели | [model-capability-flag.md](./patterns/model-capability-flag.md) |
 | Чтение текста страницами | как агент читает длинный сохранённый текст частями без потери строк | [paged-text-read.md](./patterns/paged-text-read.md) |
 | Счёт по вызовам текущего хода | как шаг инструментов знает, что уже сделали прошлые вызовы агента и вызовы того же ответа, не храня счётчик | [folded-call-count.md](./patterns/folded-call-count.md) |
 | Итог внешнего вызова, записанный в коммите шага | как данные из ответа вызова вне транзакции — полный результат, файлы картинок — пишутся вместе с результатом вызова | [outside-result-in-commit.md](./patterns/outside-result-in-commit.md) |
 
-**Веб**
+**Интерфейс Web и Desktop**
 
 | Pattern | Problem | Spec |
 |---|---|---|
-| Экран в оболочке по адресу | как новый экран веба встаёт в оболочку чата, не перезапуская её | [shell-route.md](./patterns/shell-route.md) |
-| Клиент API веба | как код веба зовёт API и получает разобранный ответ или типизированную ошибку | [web-api-client.md](./patterns/web-api-client.md) |
-| Чтение при открытии | как экран веба читает свои данные, показывает загрузку и ошибку, держит выбор сотрудника до следующего чтения и перечитывает данные после изменения | [read-on-open.md](./patterns/read-on-open.md) |
-| Стор оболочки | как значение, которое кладёт один экран веба, видят другие экраны оболочки после перехода | [shell-store.md](./patterns/shell-store.md) |
+| Возможности приложения | как общая оболочка делает то, что вкладка браузера и окно Desktop делают по-разному, не спрашивая, где она работает | [app-platform.md](./patterns/app-platform.md) |
+| Экран в оболочке по адресу | как новый экран или страница с полем новой беседы встаёт в оболочку чата, не перезапуская её | [shell-route.md](./patterns/shell-route.md) |
+| Клиент API | как код Web и окна Desktop зовёт API и получает разобранный ответ или типизированную ошибку | [web-api-client.md](./patterns/web-api-client.md) |
+| Чтение при открытии | как экран читает свои данные, показывает загрузку и ошибку, держит выбор сотрудника до следующего чтения и перечитывает данные после изменения | [read-on-open.md](./patterns/read-on-open.md) |
+| Стор оболочки | как значение, которое кладёт один экран, видят другие экраны оболочки после перехода | [shell-store.md](./patterns/shell-store.md) |
 | Настройка до первой отрисовки | как тема, язык, свёрнутость и ширина сайдбара действуют с первого кадра страницы через cookie | [pre-paint-preference.md](./patterns/pre-paint-preference.md) |
 | Контейнер страницы | как экран встаёт в общую колонку карточки содержимого с прокруткой и затуханием под шапкой | [page-container.md](./patterns/page-container.md) |
 | Перетаскивание указателем | как сотрудник переносит мышью строку или карточку на приёмник, а клавиатура и палец делают то же меню или кнопкой | [pointer-drag.md](./patterns/pointer-drag.md) |
-| Текст интерфейса | как код веба показывает текст, дату и число на языке сотрудника и как язык доходит до каждой страницы | [interface-text.md](./patterns/interface-text.md) |
+| Текст интерфейса | как код интерфейса показывает текст, дату и число на языке сотрудника и как язык доходит до каждого экрана | [interface-text.md](./patterns/interface-text.md) |
 | Виджет ленты | как новый вид виджета объявляет класс — строка, карточка содержимого, карточка ожидания — и встаёт в ленту, панель и стопку без их правки | [feed-widget.md](./patterns/feed-widget.md) |
 | Элемент библиотеки чата | как готовый элемент каталога assistant-ui становится нашим кодом под MIT и переживает обновление пакетов библиотеки | [chat-element.md](./patterns/chat-element.md) |
 | Service worker | как браузер принимает push и клик по уведомлению без открытых вкладок, а работу делает вкладка | [service-worker.md](./patterns/service-worker.md) |

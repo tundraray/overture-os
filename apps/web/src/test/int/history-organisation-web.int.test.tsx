@@ -33,13 +33,13 @@ import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   conversationMatch,
-  conversationView,
-  conversationWithTurns,
-  fixtureId,
   historyEntry,
-  searchResponse,
+  conversationView,
   threadSummary,
-} from '@/test/fixtures';
+  fixtureId,
+  searchResponse,
+} from '@overture-os/contracts/testing';
+import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -74,6 +74,7 @@ function firstPage({
     stateAt: null,
     answered: false,
     titleSetByHand: false,
+    projectId: null,
   });
   return {
     threads: dates.map(item),

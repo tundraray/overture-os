@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
+import { SCREEN_EDIT, useShellServices } from '@overture-os/ui';
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import { logger } from '@/lib/logger';
 
 /** A row's level and its marks; the marks count only while the level is `pick`. */

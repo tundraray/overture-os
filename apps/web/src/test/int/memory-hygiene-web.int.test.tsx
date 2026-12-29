@@ -5,7 +5,7 @@
 // Harness (as self-learning-web.int.test.tsx): `renderWithRuntime({ pathname })` with mocked next/navigation; MSW server from
 //   '@/test/msw-server' (`onUnhandledRequest: 'error'`); answers built to pass the schemas of `packages/contracts`
 //   (`AgentMemoryView` with the `deleted` flag, `MemoryHistoryView`, `RevertMemoryBody`). The page under test is the memory page of a
-//   deep agent (`memoryPath(id)`, `features/library/memory/memory-page.tsx` over the shared `memory-table.tsx`).
+//   deep agent (`memoryPath(id)`, `packages/ui, features/library/memory-page.tsx` over the shared `memory-table.tsx`).
 // Mock boundary: network (MSW) only.
 //
 // Server-side proofs are not repeated here: who may open the history or revert, the 409 rule itself and the versions' content are
@@ -28,15 +28,15 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  deepAgentContent,
-  fixtureId,
   fixtureTime,
-  recordDetail,
+  fixtureId,
   threadList,
-} from '@/test/fixtures';
+  deepAgentContent,
+} from '@overture-os/contracts/testing';
+import { recordDetail } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-import { memoryPath } from '@/lib/shell-route';
+import { memoryPath } from '@overture-os/client';
 
 const API = 'http://api.test';
 const AGENT_ID = fixtureId(91);

@@ -14,12 +14,12 @@ import {
   type ScheduleBody,
   type ScheduleView,
 } from '@overture-os/contracts';
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { fixtureId, threadList } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { fixtureId, threadList } from '@overture-os/contracts/testing';
 
 const API = 'http://api.test';
 const THREAD_ID = fixtureId(91);
@@ -57,16 +57,6 @@ describe('schedules: the open page after its term', () => {
   // Risk: a trigger refused for the same reason as the one before it sends no live event, even when it pauses the schedule; the
   //   open page must still re-read after the term instead of showing «Active» until a reload.
   it('re-reads the schedule a few seconds after its next term and shows the pause the pass made', async () => {
-    // The page is loaded on the first visit: loaded here, its import does not run while the fake clock moves.
-    await import('@/features/schedules/schedule-screen');
-    vi.useFakeTimers({
-      toFake: ['Date', 'setTimeout', 'clearTimeout'],
-      shouldAdvanceTime: true,
-    });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    vi.setSystemTime(new Date('2030-01-07T07:59:00.000Z'));
     const active = createdSchedule({
       name: '',
       instruction: INSTRUCTION,
@@ -98,6 +88,18 @@ describe('schedules: the open page after its term', () => {
         HttpResponse.json({ runs: [], nextCursor: null }),
       ),
     );
+    // The page's code is loaded on the first visit: a visit before the fake clock starts, so no import runs under it.
+    renderWithRuntime({ pathname: `/schedules/${SCHEDULE_ID}` });
+    expect(await screen.findByText('Active')).toBeInTheDocument();
+    cleanup();
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true,
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date('2030-01-07T07:59:00.000Z'));
     renderWithRuntime({ pathname: `/schedules/${SCHEDULE_ID}` });
 
     expect(await screen.findByText('Active')).toBeInTheDocument();

@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  Button,
+  StateBadge,
+  formatQuota,
+  describeRefusal,
+  DataTable,
+  resourceTableState,
+  type DataTableColumn,
+  type DataTableRow,
+} from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import { KeyRoundIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -8,21 +18,13 @@ import {
   type Grant,
   type GrantEffect,
 } from '@overture-os/contracts';
-import { Button } from '@/components/ui/button';
-import { StateBadge } from '@/components/state-badge';
+
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { isApiRequestError } from '@/lib/api/api-request';
-import { formatQuota } from '@/i18n/formats';
-import { describeRefusal } from '@/components/admin-form';
-import {
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-} from '@/components/data-table';
+import { isApiRequestError } from '@overture-os/client';
 import { GrantDialog, type GrantHolderRef } from './grant-dialog';
 import { QuotaDialog } from './quota-dialog';
+import { logger } from '@/lib/logger';
 
 const holderQuery = (
   holder: GrantHolderRef,
@@ -82,6 +84,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
     } catch (error) {
       const refusal = describeRefusal(tErrors, error, {
         logEvent: 'admin: grant remove',
+        logger,
       });
       // Error handling: a grant already gone is not an error of the row — the screen reads its rights again.
       if (

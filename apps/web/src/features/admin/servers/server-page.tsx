@@ -1,5 +1,33 @@
 'use client';
 
+import {
+  Button,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  StateBadge,
+  isNotFound,
+  rereadOnNotFound,
+  serverNoteRules,
+  sharedTokenRules,
+  AdminForm,
+  AdminTextField,
+  CAPTION,
+  describeRefusal,
+  FormError,
+  FormNote,
+  RECORD_TABS,
+  ActionsMenu,
+  SavingSwitch,
+  useShellServices,
+  ShellLink,
+  PageHeader,
+  ThreadNotice,
+  useAdminTitles,
+  RecordPlaceholder,
+} from '@overture-os/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -11,41 +39,20 @@ import {
   McpErrorCode,
   type McpServerView,
 } from '@overture-os/contracts';
-import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { ThreadNotice } from '@/components/thread-notice';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { isNotFound, rereadOnNotFound } from '@/lib/admin-errors';
-import { serverNoteRules, sharedTokenRules } from '@/lib/form-rules';
-import { isApiRequestError } from '@/lib/api/api-request';
-import { logger } from '@/lib/logger';
-import { takeAdminConnectReturn } from '@/features/account/connect-return';
 import {
+  isApiRequestError,
   adminPath,
   adminRecordPath,
   adminRecordTabPath,
   type AdminRecordTab,
-} from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
-import {
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-  describeRefusal,
-  FormError,
-  FormNote,
-  RECORD_TABS,
-} from '@/components/admin-form';
-import { RecordPlaceholder, useAdminTitles } from '@/components/admin-header';
+} from '@overture-os/client';
+import { logger } from '@/lib/logger';
+import { takeAdminConnectReturn } from '@/features/account/connect-return';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ShellLink } from '@/components/shell-link';
-import { ActionsMenu } from '@/components/data-table';
 import { ChangedDot } from '../levels/level-select';
-import { SavingSwitch } from '@/components/saving-switch';
 import { SecretField } from '@/components/secret-field';
 import { ServerAccessTab, useServerAccess } from './server-access-tab';
 import { serverModeLabel, ServerStatusBadge } from './server-list';
@@ -191,6 +198,7 @@ export function ServerPage({
       setToolsError(
         describeRefusal(tErrors, error, {
           logEvent: 'admin: server tools refresh',
+          logger,
         })?.text ?? null,
       );
     } finally {

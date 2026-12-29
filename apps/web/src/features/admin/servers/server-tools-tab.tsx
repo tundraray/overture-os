@@ -1,6 +1,23 @@
 'use client';
 
 import {
+  Button,
+  buttonVariants,
+  Input,
+  cn,
+  StateBadge,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  CAPTION,
+  describeRefusal,
+  FormWarning,
+  useShellServices,
+} from '@overture-os/ui';
+import {
   useId,
   useLayoutEffect,
   useRef,
@@ -14,22 +31,9 @@ import type {
   McpToolView,
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { StateBadge } from '@/components/state-badge';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+
 import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
-import { CAPTION, describeRefusal, FormWarning } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
 type ToolGroup = 'changes' | 'reads';
@@ -167,7 +171,8 @@ export function ServerToolsTab({
       onToolSaved();
     } catch (cause) {
       setReviewError(
-        describeRefusal(tErrors, cause, { logEvent: LOG_EVENT })?.text ?? null,
+        describeRefusal(tErrors, cause, { logEvent: LOG_EVENT, logger })
+          ?.text ?? null,
       );
     } finally {
       setReviewing(false);
@@ -428,7 +433,8 @@ function ToolSettingsRow({
       await send(body);
     } catch (cause) {
       setError(
-        describeRefusal(tErrors, cause, { logEvent: LOG_EVENT })?.text ?? null,
+        describeRefusal(tErrors, cause, { logEvent: LOG_EVENT, logger })
+          ?.text ?? null,
       );
     } finally {
       setPending(null);

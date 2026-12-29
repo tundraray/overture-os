@@ -1,25 +1,25 @@
 'use client';
 
-import { useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
-import { PageHeader } from '@/components/page-header';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { StateBadge } from '@/components/state-badge';
-import { useResource } from '@/hooks/use-resource';
-import { builtinRoleName } from '@/i18n/builtin-name';
-import type { Locale } from '@/i18n/pick-locale';
-import { adminRecordPath } from '@/lib/shell-route';
-import { useAdminTitles } from '@/components/admin-header';
 import {
+  Button,
+  Input,
+  StateBadge,
+  builtinRoleName,
   DataTable,
   resourceTableState,
   type DataTableColumn,
   type DataTableRow,
-} from '@/components/data-table';
+  PageHeader,
+  useAdminTitles,
+} from '@overture-os/ui';
+import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
+
+import { useResource } from '@/hooks/use-resource';
+import type { Locale } from '@/i18n/pick-locale';
 import { RoleNameDialog } from './role-name-dialog';
-import { audienceApi } from '@/features/library/audience-api';
+import { adminRecordPath, audienceApi } from '@overture-os/client';
 
 type RolesTranslator = ReturnType<typeof useTranslations<'admin.roles'>>;
 

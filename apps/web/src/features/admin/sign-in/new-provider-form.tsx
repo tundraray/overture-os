@@ -6,19 +6,19 @@ import {
   PROVIDER_NAME_MAX_LENGTH,
   type ProviderType,
 } from '@overture-os/contracts';
-import { PageHeader } from '@/components/page-header';
 import { adminApi } from '@/features/admin/admin-api';
-import { providerRules } from '@/lib/form-rules';
-import { adminPath, adminRecordPath } from '@/lib/shell-route';
+import { GoogleWarning, PROVIDER_TYPE_LABEL } from './providers-table';
 import {
+  providerRules,
   AdminForm,
   AdminRadioField,
   AdminTextField,
   type AdminFormApi,
   type AdminRadioOption,
-} from '@/components/admin-form';
-import { useAdminTitles } from '@/components/admin-header';
-import { GoogleWarning, PROVIDER_TYPE_LABEL } from './providers-table';
+  PageHeader,
+  useAdminTitles,
+} from '@overture-os/ui';
+import { adminPath, adminRecordPath } from '@overture-os/client';
 
 type NewProviderValues = { type: ProviderType; name: string };
 

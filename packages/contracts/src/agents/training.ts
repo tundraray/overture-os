@@ -463,7 +463,7 @@ export const TrainingViewSchema = z.object({
   /** The tasks of the latest round in order. */
   tasks: z.array(
     z.object({
-      /** `null` for a past task its owner deleted. */
+      /** `null` for a past task its owner deleted or one of a project the starter does not see. */
       task: z.string().nullable(),
       /** The base's replay; `null` — it did not start. */
       replay: RoundReplaySchema.nullable(),

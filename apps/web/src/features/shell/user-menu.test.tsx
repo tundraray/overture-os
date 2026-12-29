@@ -1,3 +1,12 @@
+import {
+  SIDEBAR_DEFAULT_WIDTH,
+  TooltipProvider,
+  ShellActionsContext,
+  type ShellActions,
+  ShellServicesContext,
+  type ShellServices,
+  UserMenu,
+} from '@overture-os/ui';
 import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -5,21 +14,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { McpConnection } from '@overture-os/contracts';
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { createShellServices } from '@/features/shell/create-shell-services';
-import { currentUser } from '@/test/fixtures';
+import { currentUser } from '@overture-os/contracts/testing';
+
 import { createTestLiveSource } from '@/test/live-source';
 import { server } from '@/test/msw-server';
-import {
-  ShellActionsContext,
-  type ShellActions,
-} from '@/lib/shell/shell-actions';
-import {
-  ShellServicesContext,
-  type ShellServices,
-} from '@/lib/shell/shell-services';
-import { UserMenu } from './user-menu';
+import { WebAppPlatform } from './web-app-platform';
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 /** The menu calls only "Keyboard shortcuts" of the shell actions. */
 const actions: ShellActions = {
@@ -43,7 +48,9 @@ function Harness({ services }: { services: ShellServices }) {
   return (
     <ShellServicesContext.Provider value={services}>
       <ShellActionsContext.Provider value={actions}>
-        <UserMenu triggerClassName="" />
+        <WebAppPlatform services={services}>
+          <UserMenu triggerClassName="" />
+        </WebAppPlatform>
       </ShellActionsContext.Provider>
     </ShellServicesContext.Provider>
   );
@@ -52,7 +59,7 @@ function Harness({ services }: { services: ShellServices }) {
 /** The `RootLayout` theme configuration (DD «Theme, font, tokens»); `assign` stands in for the page navigation. */
 function renderUserMenu(assign: (url: string) => void = vi.fn()) {
   const liveSource = createTestLiveSource();
-  const services = createShellServices({
+  const services = createWebShellServices({
     location: { assign },
     openEventSource: liveSource.open,
   });

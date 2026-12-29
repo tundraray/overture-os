@@ -11,12 +11,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { describe, expect, it } from 'vitest';
-import { preprocessMath } from '@/features/chat/content/markdown-text';
-import { moveUpAt, openEditor } from '@/test/document-edits';
+import { preprocessMath } from '@overture-os/ui';
 import {
   FORM_LOSS_EXAMPLES,
   PRESERVATION_EXAMPLES,
 } from './preservation-examples';
+import { moveUpAt, openEditor } from '@overture-os/ui/testing';
 
 /**
  * Edits real documents one place at a time and compares what is saved with what was there. Run it after every update

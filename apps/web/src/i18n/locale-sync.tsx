@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useStore } from 'zustand';
-import type { CurrentUserStore } from '@/features/auth/current-user';
 import { logger } from '@/lib/logger';
+import type { CurrentUserStore } from '@overture-os/client';
 
 /**
  * DC-3: the page was drawn from a stale `aos_locale` (the choice changed on another device). `GET

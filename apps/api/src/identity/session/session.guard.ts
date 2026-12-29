@@ -101,7 +101,11 @@ export class SessionGuard implements CanActivate {
       );
     }
     await this.sessions.touch(session);
-    return { ...session.user, sessionId: session.sessionId };
+    return {
+      ...session.user,
+      sessionId: session.sessionId,
+      sessionSource: session.source,
+    };
   }
 
   /**

@@ -21,15 +21,15 @@ import {
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  agentNode,
   agentPageView,
   conversationMatch,
-  conversationView,
   historyEntry,
-  searchResponse,
-  threadList,
+  conversationView,
   threadSummary,
-} from '@/test/fixtures';
+  searchResponse,
+  agentNode,
+  threadList,
+} from '@overture-os/contracts/testing';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

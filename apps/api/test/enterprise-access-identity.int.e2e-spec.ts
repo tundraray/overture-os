@@ -50,12 +50,14 @@
 //     one "Wrong login or password.", password cleared), UserMenu (name, email, "Sign out", no "Development mode"), and the "Password"
 //     section following `hasPassword`. The real-browser journey is the part's manual L1 checklist.
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createLatch } from '@overture-os/agents/testing';
 import {
   AdminUserDetailSchema,
   AdminUserSummarySchema,
   CurrentUserSchema,
+  DesktopAuthorizationSchema,
+  DesktopExchangeBodySchema,
   ProviderButtonListSchema,
   ProviderViewSchema,
   RoleListSchema,
@@ -113,6 +115,7 @@ const PUBLIC_ROUTES = [
   'GET /api/health',
   'GET /api/auth/providers',
   'POST /api/auth/password',
+  'POST /api/auth/desktop/exchange',
   'GET /api/auth/sign-in/:providerId',
   'GET /api/auth/oauth/:providerId/callback',
   'POST /api/auth/sign-out',
@@ -555,9 +558,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //   refusal, an `access_denied` audit row).
   // Rows (one request each, literal expected status and errorCode):
   //   1. every route registered by AppModule, called with no cookie and with only `x-user-id` -> 401 AUTH_REQUIRED; the walk reads the
-  //      router's own route list, and the allow-list is exactly: `GET /api/health` (200), `GET /api/auth/providers`, `POST
-  //      /api/auth/password`, `GET /api/auth/sign-in/:id`, `GET /api/auth/oauth/:id/callback`, `POST /api/auth/sign-out`. No allow-listed
-  //      route creates an account (AC-32.3)
+  //      router's own route list and excludes only PUBLIC_ROUTES. No open route creates an account.
   //   2. user without the right calls an `@AdminOnly` route -> 403 ADMIN_REQUIRED, audit row `access_denied` with user and route; the
   //      same user calls every `/api/admin/**` route of the router's list -> 403 ADMIN_REQUIRED, but the one marked open to every user
   //   3. the administrator creates a role with `isAdmin: true` and assigns it to that user (`PUT /api/admin/users/:id/roles/:roleId`);
@@ -587,7 +588,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       const { app, pool } = harness;
 
       // Row 1 - Given: the router's own route list; When: each closed route is called with no cookie and with
-      // only `x-user-id`; Then: 401 AUTH_REQUIRED, and the open ones are exactly the six (NFR-03, AC-01.4, AC-01.6)
+      // only `x-user-id`; Then: 401 AUTH_REQUIRED, and all open routes are registered.
       const routes = registeredRoutes();
       const publicKeys: readonly string[] = PUBLIC_ROUTES;
       expect(
@@ -935,6 +936,91 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           SignInSettingsSchema,
         );
       }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'exchanges a desktop code once for the confirmed account and signs out independently of the browser',
+    async () => {
+      const { app, pool } = harness;
+      const web = await createUser(app, admin);
+      const verifier = 'v'.repeat(43);
+      const login = {
+        confirmedUserId: web.id,
+        port: 49152,
+        state: 's'.repeat(43),
+        challenge: createHash('sha256').update(verifier).digest('base64url'),
+      };
+      const authorize = (session: Pick<Session, 'cookie'>) =>
+        apiRequest(app, session, 'post', '/auth/desktop/authorize', login);
+      const issue = async () => {
+        const { callbackUrl } = await expectBody(
+          authorize(web),
+          200,
+          DesktopAuthorizationSchema,
+        );
+        const callback = new URL(callbackUrl);
+        expect(callback.searchParams.get('state')).toBe(login.state);
+        return DesktopExchangeBodySchema.parse({
+          code: callback.searchParams.get('code'),
+          redirectUri: callback.origin + callback.pathname,
+          verifier,
+        });
+      };
+      const path = '/auth/desktop/exchange';
+      const exchange = (body: object) =>
+        apiRequest(app, null, 'post', path, body);
+      const refused = async (body: object) => {
+        const response = await exchange(body);
+        await expectRefusal(response, 401, 'AUTH_REQUIRED');
+        expect(response.headers['set-cookie']).toBeUndefined();
+      };
+
+      await expectRefusal(authorize(admin), 409, 'ACCOUNT_CHANGED');
+      const proof = await issue();
+      expect(proof.redirectUri).toBe('http://127.0.0.1:49152/callback');
+      await expectRefusal(
+        requestWithOrigin(null, 'post', path, undefined, proof),
+        403,
+        'ORIGIN_REJECTED',
+      );
+      await refused({
+        ...proof,
+        redirectUri: 'http://127.0.0.1:49153/callback',
+      });
+      await refused({ ...proof, verifier: 'w'.repeat(43) });
+      const opened = await exchange(proof);
+      expect(opened.status).toBe(204);
+      const desktop = { cookie: sessionCookieOf(opened.headers['set-cookie']) };
+      await refused(proof);
+      await expectRefusal(authorize(desktop), 401, 'AUTH_REQUIRED');
+      const me = (session: Pick<Session, 'cookie'>) =>
+        apiRequest(app, session, 'get', '/auth/me');
+      expect((await expectBody(me(desktop), 200, CurrentUserSchema)).id).toBe(
+        web.id,
+      );
+      expect(
+        (await apiRequest(app, desktop, 'post', '/auth/sign-out')).status,
+      ).toBe(204);
+      await expectRefusal(me(desktop), 401, 'AUTH_REQUIRED');
+      expect((await expectBody(me(web), 200, CurrentUserSchema)).id).toBe(
+        web.id,
+      );
+
+      const expired = await issue();
+      await pool.query(
+        'UPDATE app.identity_login_requests SET expires_at = now() WHERE user_id = $1',
+        [web.id],
+      );
+      await refused(expired);
+      const blocked = await issue();
+      const changeStatus = (action: 'block' | 'unblock') =>
+        apiRequest(app, admin, 'post', `/admin/users/${web.id}/${action}`);
+      expect((await changeStatus('block')).status).toBe(200);
+      await refused(blocked);
+      expect((await changeStatus('unblock')).status).toBe(200);
+      await refused(blocked);
     },
     TEST_TIMEOUT_MS,
   );

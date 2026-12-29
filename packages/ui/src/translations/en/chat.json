@@ -1,0 +1,565 @@
+{
+  "placeholder": "Ask anything…",
+  "historyLoading": "Loading chat…",
+  "caption": {
+    "assignment": "Assignment",
+    "fromChat": "From chat",
+    "fromAgent": "From agent “{sender}”",
+    "fromAgentUnnamed": "From agent",
+    "report": "Report",
+    "brief": "Brief",
+    "schedule": "On the schedule “<link>{name}</link>”",
+    "scheduleManual": "On the schedule “<link>{name}</link>” · manual run"
+  },
+  "copy": "Copy",
+  "aside": {
+    "ask": "Ask aside",
+    "toMain": "To main chat",
+    "sent": "Sent",
+    "toMainFailed": "Couldn't send. Try again."
+  },
+  "selection": {
+    "label": "Selection actions",
+    "toComposer": "Quote in message",
+    "quote": "Quote",
+    "quoteBlock": "Quote",
+    "removeQuote": "Remove quote"
+  },
+  "mention": {
+    "groups": {
+      "conversations": "Conversations",
+      "documents": "Documents",
+      "tasks": "Tasks"
+    },
+    "conversationNote": "Conversation · {time}",
+    "documentNote": "Document · {conversation}",
+    "taskNote": "Task · {status}",
+    "searching": "Searching…",
+    "nothingFound": "Nothing found",
+    "loadFailed": "Couldn't load conversations, documents and tasks",
+    "kind": "{kind, select, conversation {conversation} document {document} other {task}}",
+    "option": "{name}, {kind}",
+    "pill": "Mention: {kind} “{name}”",
+    "remove": "Remove mention “{name}”",
+    "link": "{kind} “{name}”",
+    "unavailable": "Unavailable",
+    "unavailableLink": "{kind} “{name}”, unavailable"
+  },
+  "material": {
+    "document": "Open: document “{name}”, version {version}",
+    "file": "Open: file “{name}”",
+    "documentHint": "The agent will get this document with your message",
+    "fileHint": "The agent will know which file is open",
+    "remove": "Don't send “{name}”",
+    "unsaved": "Unsaved edits aren't included: the agent will see version {version}.",
+    "notSeen": "The agent won't see the open document “{name}”. Copy the text you need into the message."
+  },
+  "edit": {
+    "action": "Edit",
+    "hint": "The reply will come in a new branch — this conversation stays as it is.",
+    "cancel": "Cancel",
+    "send": "Send"
+  },
+  "conversationAgents": {
+    "region": {
+      "agents": "Conversation agents",
+      "scripts": "Conversation scripts",
+      "both": "Conversation agents and scripts"
+    },
+    "heading": {
+      "agents": "{count, plural, =1 {Agent · 1} other {Agents · #}}",
+      "scripts": "{count, plural, =1 {Script · 1} other {Scripts · #}}"
+    },
+    "summary": {
+      "waiting": "waiting {count}",
+      "working": "working {count}",
+      "scripts": "{count, plural, =1 {1 script} other {# scripts}}"
+    },
+    "script": "{name}, running for {time}",
+    "stop": "Stop",
+    "stopScript": "Stop script: {name}",
+    "stopFailed": "Couldn't stop the script. Try again."
+  },
+  "loadEarlier": "Show earlier messages",
+  "loadingEarlier": "Loading earlier messages…",
+  "loadEarlierFailed": "Couldn't load earlier messages.",
+  "loadEarlierRetry": "Retry",
+  "scrollToBottom": "Go to latest message",
+  "newMessages": "New messages",
+  "suggestions": "Suggestions",
+  "starter": {
+    "meetingPlan": {
+      "title": "Draft a meeting plan",
+      "label": "for kicking off a new project",
+      "prompt": "Draft a meeting plan for kicking off a new project"
+    },
+    "clientLetter": {
+      "title": "Write an email",
+      "label": "to a client about a deadline change",
+      "prompt": "Write an email to a client about a deadline change"
+    },
+    "explainOkr": {
+      "title": "Explain in simple words",
+      "label": "what OKRs are and how to set them",
+      "prompt": "Explain in simple words what OKRs are and how to set them"
+    },
+    "teamBuilding": {
+      "title": "Suggest ideas",
+      "label": "for a team-building event for 15 people",
+      "prompt": "Suggest ideas for a team-building event for 15 people"
+    }
+  },
+  "sendFailed": "Couldn't send the message. Try again.",
+  "training": {
+    "tasks": {
+      "choose": "Choose past tasks",
+      "replayBase": "Replay the base",
+      "review": "Review past runs",
+      "summary": "Sum up the round",
+      "propose": "Attempt {attempt}: propose a version",
+      "replay": "Attempt {attempt}: replay and assess"
+    },
+    "readOnly": "Past-task replay — read-only.",
+    "testRunReadOnly": "A test run — read-only.",
+    "placeholder": "Ask the trainer about the training or ask it to retrain the agent…",
+    "agentDeleted": "Agent “{name}” was deleted — this conversation can't be continued.",
+    "endedAnnouncement": "Training finished: {status}",
+    "working": "The trainer is working — you can write after the result.",
+    "stop": "Stop",
+    "stopFailed": "Couldn't stop the training. Try again.",
+    "card": {
+      "title": "{number, plural, =1 {Training “{name}”} other {Training # · “{name}”}}",
+      "now": "Now: {task}",
+      "nothingToImprove": "The trainer found nothing to improve",
+      "recommendedOne": "Attempt {k} recommended",
+      "recommendedTwo": "Attempts {k} and {m} recommended",
+      "recommendedThree": "Attempts {k}, {m} and {l} recommended",
+      "noneBetter": "Nothing beat version {b}",
+      "budget": "The budget did not cover an attempt",
+      "lowCoverage": "Fewer than three past tasks could be replayed"
+    }
+  },
+  "testRun": {
+    "tasks": {
+      "create": "Create the agent",
+      "firstTest": "Test the first version",
+      "fix": "Fix and test again",
+      "summary": "Sum up",
+      "requestedFix": "Fix {fix}: fix and test"
+    },
+    "openAgent": "Open agent",
+    "card": {
+      "title": "{named, select, yes {Test of “{name}”} other {Test of a new agent}}",
+      "fixTitle": "Fix {fix} · “{name}”",
+      "now": "Now: {task}",
+      "firstRound": "First version — {passed} of {total}",
+      "fixRound": "Fix {fix} — {passed} of {total}"
+    },
+    "offer": {
+      "title": "There is a similar agent",
+      "take": "Take this agent",
+      "create": "Create a new one"
+    },
+    "plan": {
+      "title": "Plan · {name}",
+      "what": "What it does",
+      "servers": "Systems",
+      "noServers": "none",
+      "tests": "Tests",
+      "expected": "Expected: {result}",
+      "note": "Only you will see the agent. Tests only read your systems — nothing is written. The whole test costs no more than {cap}.",
+      "confirm": "Create and test",
+      "change": "Change the plan",
+      "comment": "What to change",
+      "sendChange": "Send to the trainer"
+    }
+  },
+  "chipPlaceholder": "{kind, select, agent {Describe the task for “{name}”…} skill {Describe the task — the model will read “{name}”…} other {Describe what to look into — the chat will prepare a brief for “{name}”…}}",
+  "composer": {
+    "plan": {
+      "name": "Agree on steps first",
+      "hint": "The agent will first propose the steps and wait for your approval",
+      "placeholder": "Describe the task — the agent will propose the steps first…"
+    },
+    "message": "Message",
+    "send": "Send",
+    "add": "Add",
+    "agents": "Agents",
+    "noAgents": "No agents available",
+    "skills": "Skills",
+    "noSkills": "No skills available",
+    "manual": "by hand",
+    "createAgent": "Create an agent in chat",
+    "createAgentHint": "Describe the agent, the chat will build it",
+    "connections": "Connections",
+    "connectionsHint": "Service accounts your agents work with",
+    "testRun": {
+      "name": "Create and test an agent",
+      "hint": "The trainer will build the agent and tests · up to {cap}",
+      "placeholderNew": "Describe what the agent should do. Example tasks will become tests…",
+      "placeholderThread": "Say what agent you need — your description goes to the trainer…",
+      "note": "No more than {cap} · tests only read your systems"
+    },
+    "commands": {
+      "label": "Commands",
+      "none": "No commands found",
+      "schedule": "Schedule",
+      "scheduleHint": "The agent does the task by itself at the set time",
+      "scheduleText": "Schedule: ",
+      "compact": "Compact context",
+      "compactHint": "Compact the conversation history for the model"
+    },
+    "model": {
+      "label": "Conversation model",
+      "name": "Conversation model: {model}{level, select, none {} other {, depth: {level}}}{down, select, yes {, not working} other {}}",
+      "levels": {
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max"
+      },
+      "levelWords": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "extra high",
+        "max": "max"
+      },
+      "depth": "Depth",
+      "depthHint": "The deeper the model reasons, the more careful the answer — and the slower and costlier it is.",
+      "depthItem": "Depth: {depth}",
+      "recommended": "recommended",
+      "costliest": "costliest",
+      "more": "More models",
+      "moreSelected": "More models, selected {model}",
+      "back": "Back",
+      "running": "The agent finishes this answer on the previous model — your choice applies from the next answer.",
+      "trainerHint": "This is the trainer's model. Past-task replays and tests run on the agent's model.",
+      "off": "Off",
+      "unavailableItem": "{name}, {reason}"
+    },
+    "attach": {
+      "name": "Attach files",
+      "hint": "Up to {max} MB each",
+      "hintUnknown": "Images, PDF, text and more"
+    },
+    "prompts": {
+      "name": "My prompts",
+      "hint": "Find what you sent and insert it again"
+    },
+    "later": {
+      "name": "Send later",
+      "hint": "Pick a time — the message goes to this conversation",
+      "noMessages": "Available once the conversation has messages",
+      "noText": "Write a message first",
+      "uploading": "Wait for the files to upload",
+      "failed": "Remove the file that failed to upload"
+    },
+    "files": {
+      "tile": "{name}, {size}",
+      "uploading": "Uploading · {progress}%",
+      "failed": "Upload failed",
+      "remove": "Remove “{name}”",
+      "tooLarge": "File “{name}” is larger than {max} MB and can't be attached.",
+      "tooLargeMany": "Not attached — larger than {max} MB: {names}.",
+      "uploadFailed": "File “{name}” failed to upload. Remove it and attach it again.",
+      "sendBlocked": "Remove the file that failed to upload",
+      "drop": "Drop to attach",
+      "dropHint": "Up to {max} MB per file"
+    },
+    "quota": {
+      "left": "{model} quota: {remaining} of {quota} left until {date}.",
+      "usedUp": "{model} quota is used up until {date}.",
+      "chooseModel": "Choose another model"
+    }
+  },
+  "replying": "Assistant is replying…",
+  "replyRetry": {
+    "action": "Try again",
+    "name": "Try again: retry the answer",
+    "continue": "Continue",
+    "continueName": "Continue the answer",
+    "movedOn": "The conversation has moved on — this answer can't be retried.",
+    "failed": "Couldn't retry. Try again."
+  },
+  "activity": {
+    "working": "Working",
+    "worked": "Worked for {duration}",
+    "failed": "{count} failed",
+    "workingStep": "Working · {step}",
+    "waiting": "Waiting for you",
+    "thought": "Thought for {duration}",
+    "failedAfter": "Failed after {duration}",
+    "stoppedAfter": "Stopped after {duration}"
+  },
+  "reasoning": "Reasoning",
+  "reasoningWithDuration": "Reasoning ({seconds} s)",
+  "tool": {
+    "outcome": {
+      "running": "running",
+      "background": "running in the background",
+      "success": "done",
+      "empty": "empty result",
+      "tool_error": "tool error",
+      "transport_failure": "no connection to the server",
+      "refused": "refused",
+      "auth_required": "sign-in needed",
+      "awaiting_confirmation": "awaiting confirmation",
+      "approved": "approved",
+      "rejected": "rejected",
+      "recorded": "recorded, not executed",
+      "interrupted": "interrupted",
+      "connected": "connected",
+      "no_answer": "no answer",
+      "unknown": "outcome unknown"
+    },
+    "interruption": {
+      "stopped": "The script was stopped",
+      "restarted": "The server restarted and interrupted the script"
+    },
+    "trigger": "{tool}: {outcome}, {time}",
+    "unknownAction": "The action may have succeeded. Check the external system before trying again.",
+    "authRequired": "Connect your {server} account in “<link>My access</link>”",
+    "arguments": "Arguments",
+    "result": "Result",
+    "scriptOutput": "Script output",
+    "savedScript": "agent script · {description}",
+    "recordedLine": "Not executed, only recorded:",
+    "connectUnattended": "No one to answer: this run goes on without you",
+    "connectNoAccess": "No access to the server",
+    "tokenRejected": "{server} rejected the token — enter a new one in “<link>My access</link>”",
+    "procedure": {
+      "operations": "Procedure operations",
+      "progress": "{done}/{total}",
+      "openAgent": "Open agent for {name}",
+      "kind": {
+        "script": "Script",
+        "task": "Agent"
+      },
+      "status": {
+        "pending": "Pending",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "stopped": "Stopped",
+        "not_run": "Not run"
+      }
+    },
+    "sources": "Sources"
+  },
+  "files": {
+    "download": "Download “{name}”, {size}",
+    "tooltip": "{name} · {size}",
+    "downloadFailed": "Couldn't download “{name}”. Try again.",
+    "openInPanel": "Open “{name}” in panel",
+    "openInNewTab": "Open “{name}” in a new tab",
+    "openFailed": "Couldn't open the file.",
+    "tab": {
+      "name": "File “{name}”",
+      "opening": "Opening file…",
+      "truncated": "Showing the first 200 KB of {size}. Download the file to read all of it.",
+      "text": "Text of “{name}”",
+      "enlarge": "Enlarge",
+      "enlargeLabel": "Enlarge “{name}”",
+      "imageFailed": "Image didn't load",
+      "imageDeleted": "Image deleted"
+    },
+    "card": {
+      "download": "Download",
+      "downloadLabel": "Download “{name}”",
+      "line": "{size} · {extension}",
+      "lineNoExtension": "{size} · file",
+      "deleted": "File deleted"
+    },
+    "list": {
+      "name": "Conversation files",
+      "row": "{size} · {who} · {time}",
+      "you": "You",
+      "chat": "Chat",
+      "empty": "No files in this conversation yet",
+      "emptyHint": "Attach a file with “+” in the message field, by pasting or dragging. Files the agents save appear here too.",
+      "loading": "Loading files…",
+      "loadError": "Couldn't load files"
+    }
+  },
+  "newTab": "(opens in a new tab)",
+  "linkOpenFailed": "Couldn't open the link.",
+  "markdownImage": {
+    "link": "Image: {alt}",
+    "linkNoAlt": "Image: no description",
+    "unavailable": "[Image unavailable: {alt}]",
+    "unavailableNoAlt": "[Image unavailable]"
+  },
+  "codeFence": {
+    "show": "Show code",
+    "hide": "Hide code"
+  },
+  "diagram": {
+    "untitled": "Diagram",
+    "named": "Diagram: {title}"
+  },
+  "inlineVis": {
+    "drawing": "Drawing a visualization…",
+    "untitled": "Visualization",
+    "named": "Visualization: {title}",
+    "failed": "The visualization didn't render",
+    "failedAfter": "The visualization hit an error: {text}",
+    "confirmTitle": "Open an address from the visualization?",
+    "confirmText": "Check the whole address: the page may have added conversation data to it.",
+    "open": "Open",
+    "openInPanel": "Open in panel",
+    "openNamedInPanel": "Open “{title}” in panel",
+    "openUntitledInPanel": "Open visualization in panel"
+  },
+  "mcpApp": {
+    "loading": "Loading {name}…",
+    "label": "“{name}” widget of server {server}",
+    "failed": "Couldn't open the “{name}” widget",
+    "reload": "Reload",
+    "noAccess": "No access to server {server}",
+    "refused": "{name} can't change data. Ask the agent.",
+    "textInserted": "{name} put text in the message field",
+    "confirmTitle": "Open an address from the “{name}” widget?",
+    "openInPanel": "Open in panel",
+    "openNamedInPanel": "Open “{name}” in panel"
+  },
+  "waitingStack": {
+    "region": "Waiting for your answer"
+  },
+  "compactCard": {
+    "open": "Open",
+    "openLabel": "Open “{name}” in panel",
+    "documentDeleted": "Document deleted",
+    "proposal": "Suggestion awaits your decision"
+  },
+  "star": {
+    "name": "Favourite",
+    "add": "Add to favourites",
+    "remove": "Remove from favourites",
+    "failed": "Couldn't change favourites. Try again."
+  },
+  "prompts": {
+    "title": "My prompts",
+    "search": "Search what you sent",
+    "scope": "Where to search",
+    "scopes": {
+      "all": "All conversations",
+      "thread": "This conversation"
+    },
+    "starred": "Favourites",
+    "sent": "Sent",
+    "loading": "Loading…",
+    "empty": "Messages you send will appear here.",
+    "emptyHint": "Star the ones you'll need again.",
+    "nothingFound": "Nothing found",
+    "loadFailed": "Couldn't load prompts.",
+    "retry": "Try again",
+    "where": "{title} · {time}",
+    "rowName": "{text}, {title}, {time}"
+  },
+  "sendLater": {
+    "title": "Send later",
+    "presets": {
+      "inHour": "In an hour",
+      "tomorrowMorning": "Tomorrow morning",
+      "mondayMorning": "Monday morning"
+    },
+    "custom": "Or pick a time",
+    "zone": "Time zone {zone} (UTC{offset})",
+    "submit": "Send at this time",
+    "cancel": "Cancel",
+    "past": "This time has passed. Pick a later time.",
+    "refused": "Couldn't schedule: {reason}"
+  },
+  "delayed": {
+    "heading": "Scheduled · {count}",
+    "region": "Scheduled messages",
+    "sendNow": "Send now",
+    "delete": "Delete",
+    "more": "{count} more",
+    "collapse": "Collapse",
+    "notSent": "Not sent: {reason}",
+    "reasons": {
+      "agent_unavailable": "agent “{name}” is no longer available to you",
+      "one_unavailable": "one of the chosen agents and skills is no longer available to you",
+      "conversation_closed": "the conversation no longer accepts messages",
+      "not_accepted": "the platform didn't accept the message",
+      "material_closed": "the open document or file may no longer be available. Send the text again without it"
+    },
+    "sendFailed": "Couldn't send. Try again.",
+    "deleteFailed": "Couldn't delete. Try again.",
+    "rowName": "{time}, {text}",
+    "rowNameRefused": "{time}, {text}, not sent: {reason}"
+  },
+  "archived": {
+    "label": "Archived",
+    "restore": "Restore",
+    "region": "Archived conversation",
+    "restoreName": "Restore conversation from archive"
+  },
+  "branch": {
+    "fromHere": "Branch from here"
+  },
+  "presentation": {
+    "values": "Data values",
+    "label": "Label",
+    "unknown": "Unknown",
+    "diagramFailed": "The diagram could not be drawn; its description and source are below.",
+    "diagramSource": "Mermaid source",
+    "details": "Report details",
+    "status": {
+      "pending": "Pending",
+      "running": "Running",
+      "success": "Completed",
+      "warning": "Warning",
+      "error": "Failed"
+    }
+  },
+  "source": {
+    "label": "Source {number}: {title}",
+    "newTab": "opens in a new tab",
+    "notWeb": "This address can't be opened from the conversation"
+  },
+  "meter": {
+    "label": "History {percent}% of the way to compaction, conversation cost {cost}",
+    "labelEmpty": "History empty, conversation cost {cost}",
+    "labelCompacted": "History compacted, conversation cost {cost}",
+    "title": "This conversation",
+    "history": "History",
+    "historyValue": "{tokens, number} of {threshold, plural, one {# token} other {# tokens}}",
+    "thresholdHint": "At {threshold, plural, one {# token} other {# tokens}} the agent compacts the history itself and keeps working",
+    "soon": "History will be compacted soon",
+    "empty": "History is empty — the agent hasn't answered yet",
+    "compacted": "History compacted — fill shows after the next answer",
+    "cost": "Cost",
+    "costScope": "All agents of the conversation since it began",
+    "lineContext": "context {percent}%",
+    "lineEmpty": "context empty",
+    "lineCompacted": "context compacted",
+    "lineLabel": "Model {model}, context {percent}% full, conversation cost {cost}",
+    "lineLabelEmpty": "Model {model}, context empty, conversation cost {cost}",
+    "lineLabelCompacted": "Model {model}, context compacted, conversation cost {cost}"
+  },
+  "continue": {
+    "button": "Continue",
+    "message": "Continue"
+  },
+  "turnTime": {
+    "full": "Started in {firstToken} · done in {total}",
+    "total": "Done in {total}"
+  },
+  "planCard": {
+    "progressNow": "{done} of {total} done · now: {subject}",
+    "progress": "{done} of {total} done",
+    "empty": "No tasks",
+    "failed": "Plan didn't load"
+  },
+  "artifactCard": {
+    "meta": "Document · v{version} · {time}",
+    "writing": "Writing…",
+    "chars": "{count, plural, one {# character} other {# characters}}"
+  }
+}

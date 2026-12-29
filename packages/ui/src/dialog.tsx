@@ -1,0 +1,174 @@
+'use client';
+
+import * as React from 'react';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import { cn } from './utils';
+
+import { Button } from './button';
+import {
+  SHEET_DIALOG_PADDING,
+  SHEET_POPUP,
+  SHEET_POSITIONER,
+  SheetHandle,
+} from './bottom-sheet';
+import { XIcon } from 'lucide-react';
+
+export const DialogCloseLabel = React.createContext('Close');
+
+/* Shared with alert-dialog: both are the modal level of the design system (Shape & Elevation). */
+
+export const DIALOG_OVERLAY =
+  'fixed inset-0 isolate z-50 bg-black/40 duration-(--duration-normal) ease-out data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 max-md:duration-(--duration-panel) max-md:ease-panel';
+
+/** Centred above 768 px; below it the bottom sheet, its buttons at full width with the main one on top. */
+export const DIALOG_POPUP = cn(
+  'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 text-ui text-foreground duration-(--duration-normal) ease-out data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+  SHEET_POSITIONER,
+  SHEET_POPUP,
+  SHEET_DIALOG_PADDING,
+);
+
+/** Below 768 px the window takes the whole screen in place of the bottom sheet. */
+export const FULL_SCREEN_DIALOG =
+  'max-md:h-dvh max-md:max-h-dvh! max-md:content-start max-md:rounded-none! max-md:border-0';
+
+export const DIALOG_HEADER = 'flex flex-col gap-1.5 text-left';
+
+export const DIALOG_FOOTER =
+  'flex flex-col-reverse gap-2 md:flex-row md:justify-end';
+
+export const DIALOG_TITLE = 'text-heading font-semibold';
+
+export const DIALOG_DESCRIPTION =
+  'text-body text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground';
+
+function Dialog({ ...props }: DialogPrimitive.Root.Props) {
+  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+}
+
+function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
+  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
+}
+
+/**
+ * The window of a dialog, marked modal: Base UI does not mark it itself, and the shell's shortcuts stand aside while
+ * a modal window is open.
+ */
+function DialogPopup(props: DialogPrimitive.Popup.Props) {
+  return <DialogPrimitive.Popup aria-modal="true" {...props} />;
+}
+
+/** `default` — 384 px; `wide` — 480 px, for a dialog with a list or a long form. */
+const DIALOG_CONTENT_SIZE = {
+  default: 'sm:max-w-sm',
+  wide: 'sm:max-w-120',
+} as const;
+
+function DialogContent({
+  className,
+  children,
+  closeDisabled = false,
+  size = 'default',
+  ...props
+}: DialogPrimitive.Popup.Props & {
+  /** "✕" stays in sight but does nothing now; Esc and a press outside are left to `onOpenChange`. */
+  closeDisabled?: boolean;
+  size?: keyof typeof DIALOG_CONTENT_SIZE;
+}) {
+  const closeLabel = React.useContext(DialogCloseLabel);
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Backdrop
+        data-slot="dialog-overlay"
+        className={DIALOG_OVERLAY}
+      />
+      <DialogPopup
+        data-slot="dialog-content"
+        className={cn(
+          DIALOG_POPUP,
+          'shadow-sm',
+          DIALOG_CONTENT_SIZE[size],
+          className,
+        )}
+        {...props}
+      >
+        <SheetHandle />
+        {children}
+        <DialogPrimitive.Close
+          data-slot="dialog-close"
+          disabled={closeDisabled}
+          render={
+            <Button
+              variant="ghost"
+              className="absolute top-4 right-4 max-md:top-2 max-md:right-2"
+              size="icon-sm"
+            />
+          }
+        >
+          <XIcon />
+          <span className="sr-only">{closeLabel}</span>
+        </DialogPrimitive.Close>
+      </DialogPopup>
+    </DialogPrimitive.Portal>
+  );
+}
+
+function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dialog-header"
+      className={cn(DIALOG_HEADER, className)}
+      {...props}
+    />
+  );
+}
+
+function DialogFooter({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dialog-footer"
+      className={cn(DIALOG_FOOTER, className)}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}
+
+function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+  return (
+    <DialogPrimitive.Title
+      data-slot="dialog-title"
+      className={cn(DIALOG_TITLE, className)}
+      {...props}
+    />
+  );
+}
+
+function DialogDescription({
+  className,
+  ...props
+}: DialogPrimitive.Description.Props) {
+  return (
+    <DialogPrimitive.Description
+      data-slot="dialog-description"
+      className={cn(DIALOG_DESCRIPTION, className)}
+      {...props}
+    />
+  );
+}
+
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPopup,
+  DialogTitle,
+};

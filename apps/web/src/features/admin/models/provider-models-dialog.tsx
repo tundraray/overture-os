@@ -1,6 +1,45 @@
 'use client';
 
 import {
+  failedText,
+  useIsMobile,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  cn,
+  StateBadge,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  useFoundAnnouncement,
+  foldForMatch,
+  Checkbox,
+  AdminSelectField,
+  AdminTextField,
+  CAPTION,
+  FormError,
+  type AdminFormApi,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type Resource,
+  fieldErrorText,
+  type FieldRuleKey,
+  type ModelValues,
+  useShellServices,
+} from '@overture-os/ui';
+import {
   useEffect,
   useId,
   useRef,
@@ -25,56 +64,12 @@ import {
   type ProviderModel,
   type ProviderModelsLoad,
 } from '@overture-os/contracts';
-import {
-  AdminSelectField,
-  AdminTextField,
-  CAPTION,
-  FormError,
-  type AdminFormApi,
-} from '@/components/admin-form';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { useFoundAnnouncement } from '@/components/model-list';
+
 import { adminApi } from '@/features/admin/admin-api';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { useResource, type Resource } from '@/hooks/use-resource';
-import { failedText } from '@/i18n/server-text';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
-import { foldForMatch } from '@/lib/fold-for-match';
-import {
-  fieldErrorText,
-  type FieldRuleKey,
-  type ModelValues,
-} from '@/lib/form-rules';
+import { useResource } from '@/hooks/use-resource';
+import { describeApiError, isApiRequestError } from '@overture-os/client';
+
 import { logger } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import {
   ChatModelFields,
   ChatPrices,

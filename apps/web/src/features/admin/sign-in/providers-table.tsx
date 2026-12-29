@@ -3,19 +3,19 @@
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ProviderSummary, ProviderType } from '@overture-os/contracts';
-import { StateBadge } from '@/components/state-badge';
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { rereadOnNotFound } from '@/lib/admin-errors';
-import { adminRecordPath } from '@/lib/shell-route';
-import { FormWarning } from '@/components/admin-form';
 import {
+  StateBadge,
+  rereadOnNotFound,
+  FormWarning,
   DataTable,
   resourceTableState,
   type DataTableColumn,
   type DataTableRow,
-} from '@/components/data-table';
-import { SavingSwitch } from '@/components/saving-switch';
+  SavingSwitch,
+} from '@overture-os/ui';
+import { useResource } from '@/hooks/use-resource';
+import { adminApi } from '@/features/admin/admin-api';
+import { adminRecordPath } from '@overture-os/client';
 
 /** UXRD MC-27 (`admin.signIn`): the texts the table, the new form and the provider page share. */
 type SignInTranslator = ReturnType<typeof useTranslations<'admin.signIn'>>;

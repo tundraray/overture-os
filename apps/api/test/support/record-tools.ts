@@ -139,7 +139,8 @@ export function briefTask(question: string): string {
 /**
  * Runs the deep agent `record` from a new conversation of `api`: its chat, scripted by `chatTask`, calls
  * `start_deep_agent` with `question` and then answers "Accepted."; the brief is approved. Returns the
- * conversation and the deep agent once it exists; the deep agent's own script is the test's.
+ * conversation and the deep agent once it exists; the deep agent's own script is the test's. With `projectId` the
+ * conversation starts in that project.
  */
 export async function startDeepAgentInChat(
   model: ScriptedModel,
@@ -148,6 +149,7 @@ export async function startDeepAgentInChat(
     readonly record: { readonly id: string; readonly name: string };
     readonly question: string;
     readonly chatTask: string;
+    readonly projectId?: string;
   },
 ): Promise<{ readonly threadId: string; readonly deepAgentId: string }> {
   model.script(
@@ -170,7 +172,11 @@ export async function startDeepAgentInChat(
     { thereafter: { text: 'Accepted.' } },
   );
   const { id: threadId } = await api.createThread();
-  await api.send(threadId, run.chatTask);
+  await api.send(
+    threadId,
+    run.chatTask,
+    run.projectId === undefined ? {} : { projectId: run.projectId },
+  );
   const waiting = await waitFor(
     () => api.history(threadId),
     (view) =>

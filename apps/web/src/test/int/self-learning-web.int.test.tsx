@@ -22,14 +22,14 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  conversationView,
-  deepAgentContent,
-  fixtureId,
   fixtureTime,
-  recordDetail,
-  threadList,
+  conversationView,
   threadSummary,
-} from '@/test/fixtures';
+  fixtureId,
+  threadList,
+  deepAgentContent,
+} from '@overture-os/contracts/testing';
+import { recordDetail } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

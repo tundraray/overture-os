@@ -291,6 +291,7 @@ describe('the answer goes on from a cut-off one', () => {
       sentAt: '2026-12-21T10:00:00.000Z',
       files: [],
       mentions: [],
+      context: null,
     },
   };
   it.each<[string, HistoryEntry[], boolean]>([

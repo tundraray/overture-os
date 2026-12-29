@@ -25,12 +25,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
-  conversationView,
   fixtureTime,
   historyEntry,
-  threadList,
+  conversationView,
   threadSummary,
-} from '@/test/fixtures';
+  threadList,
+} from '@overture-os/contracts/testing';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -358,13 +358,13 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     conversation.answer(() => NOT_FOUND('DOCUMENT_NOT_FOUND'));
     await user.click(await screen.findByRole('button', { name: 'Save' }));
     await user.click(await screen.findByRole('button', { name: 'To Space' }));
-    expect(router.push).toHaveBeenCalledWith('/space');
+    expect(router.replace).toHaveBeenCalledWith('/space');
     expect(screen.queryByRole('alertdialog')).toBeNull();
 
     // The router commits the new address later than the click.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(back).not.toHaveBeenCalled();
-    window.history.pushState(null, '', '/space');
+    window.history.replaceState(null, '', '/space');
     setPathname('/space');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(back).not.toHaveBeenCalled();
@@ -626,6 +626,66 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     ).toBeNull();
     expect(conversation.writes.at(-1)).toBe(
       `POST /7/proposal/reject {"expectedProposalAt":"${fixtureTime(60)}"}`,
+    );
+  });
+
+  it('requires a new decision when a suggestion changes during partial acceptance', async () => {
+    const at = fixtureTime(40);
+    const original = 'One.\nMiddle.\nThree.';
+    const conversation = serveConversation([
+      document({
+        id: 7,
+        title: 'Plan',
+        version: 2,
+        text: original,
+        writer: null,
+        person: 'Anna',
+        proposal: { writer: 'Research', at, afterSave: false },
+        proposalText: 'First.\nMiddle.\nThird.',
+      }),
+    ]);
+    const { user } = await renderConversation();
+    await openCard(user, 'Plan');
+    await user.click(
+      await within(tabBody()).findByRole('button', { name: 'Review changes' }),
+    );
+    await user.click(
+      within(tabBody()).getByRole('checkbox', { name: 'Keep change 2 of 2' }),
+    );
+    const updatedAt = fixtureTime(50);
+    conversation.answer(() => {
+      conversation.set(7, {
+        proposal: { writer: 'Research', at: updatedAt, afterSave: false },
+        proposalText: 'New first.\nMiddle.\nNew third.',
+      });
+      return HttpResponse.json(
+        { statusCode: 409, message: 'Conflict', errorCode: 'PROPOSAL_CHANGED' },
+        { status: 409 },
+      );
+    });
+    await user.click(
+      within(tabBody()).getByRole('button', {
+        name: 'Accept selected: 1 of 2',
+      }),
+    );
+    await within(tabBody()).findByText(
+      /The suggestion changed while you were reading it/,
+    );
+    expect(conversation.writes).toEqual([
+      `PUT /7 ${JSON.stringify({ text: 'First.\nMiddle.\nThree.', expectedVersion: 2, expectedProposalAt: at })}`,
+    ]);
+    expect(
+      within(tabBody()).getByRole('checkbox', { name: 'Keep change 2 of 2' }),
+    ).toBeChecked();
+    conversation.answer(() =>
+      HttpResponse.json(
+        conversation.set(7, { proposal: null, proposalText: null }),
+      ),
+    );
+    await user.click(within(tabBody()).getByRole('button', { name: 'Reject' }));
+    await within(tabBody()).findByRole('button', { name: 'Versions' });
+    expect(conversation.writes.at(-1)).toBe(
+      `POST /7/proposal/reject ${JSON.stringify({ expectedProposalAt: updatedAt })}`,
     );
   });
 

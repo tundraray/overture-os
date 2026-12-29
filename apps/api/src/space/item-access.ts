@@ -30,11 +30,16 @@ export interface Opened<Item> {
 export const itemNotFound = (kind: SharedItemKind): HttpException =>
   httpError(kind === 'document' ? 'DOCUMENT_NOT_FOUND' : 'FILE_NOT_FOUND');
 
-/** The conversation of the item its owner may go to; `null` — it is deleted, or the file is his own upload. */
+/**
+ * The conversation of the item its owner may go to; `null` — it is deleted, he does not see its project, or the file is
+ * his own upload.
+ */
 export const liveThreadId = (item: {
   readonly rootId: string | null;
   readonly deletedAt: Date | null;
-}): string | null => (item.deletedAt === null ? item.rootId : null);
+  readonly rootSeen: boolean;
+}): string | null =>
+  item.deletedAt === null && item.rootSeen ? item.rootId : null;
 
 /**
  * The one way to a document or a file by its id: every route that returns or changes one gets it here with the access

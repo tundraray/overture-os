@@ -11,10 +11,12 @@ import {
   isNotNull,
   isNull,
   notInArray,
+  type SQL,
   sql,
 } from 'drizzle-orm';
 import type { Db } from '../db';
 import { conversations, runtimeTasks, trainings } from '../schema';
+import { seesRootProject, seesTree } from './project-visibility';
 
 /** A row of `trainings`. */
 export type TrainingRow = typeof trainings.$inferSelect;
@@ -24,6 +26,12 @@ export type AgentTrainingRow = TrainingRow & {
   readonly agentId: string;
   readonly baseVersionId: string;
 };
+
+/** Where an unfinished test run is. */
+export interface RunningTestRun {
+  readonly threadId: string;
+  readonly title: string | null;
+}
 
 const { queued, running, waiting } = TaskStatusSchema.enum;
 const unfinished = [queued, running, waiting];
@@ -62,10 +70,42 @@ export class TrainingsRepository {
     return rows.map((row) => row.training);
   }
 
-  /** The conversation and its title the owner's unfinished test run — its `trainer` task — is in (KD-8). */
-  async runningTestRun(
-    ownerId: string,
-  ): Promise<{ threadId: string; title: string | null } | undefined> {
+  /** The conversation the owner's unfinished test run is in, with its title; one in a project he does not see is none. */
+  runningTestRun(ownerId: string): Promise<RunningTestRun | undefined> {
+    return this.unfinishedTestRun(eq(runtimeTasks.ownerId, ownerId), ownerId);
+  }
+
+  /** The conversation the agent's unfinished test run is in, as `viewerId`, who starts a training of it, sees it. */
+  runningTestRunOf(
+    agentId: string,
+    viewerId: string,
+  ): Promise<RunningTestRun | undefined> {
+    return this.unfinishedTestRun(eq(trainings.agentId, agentId), viewerId);
+  }
+
+  /** The conversations among a round's past tasks that are not deleted and whose project `viewerId` sees. */
+  async availablePastTasks(
+    conversationIds: readonly string[],
+    viewerId: string,
+  ): Promise<string[]> {
+    const rows = await this.db.client
+      .select({ id: runtimeTasks.taskId })
+      .from(runtimeTasks)
+      .where(
+        and(
+          inArray(runtimeTasks.taskId, [...conversationIds]),
+          isNull(runtimeTasks.deletedAt),
+          seesTree(runtimeTasks.rootId, viewerId),
+        ),
+      );
+    return rows.map((row) => row.id);
+  }
+
+  /** An unfinished test run — its `trainer` task — meeting `where` in a conversation whose project `viewerId` sees. */
+  private async unfinishedTestRun(
+    where: SQL,
+    viewerId: string,
+  ): Promise<RunningTestRun | undefined> {
     const [row] = await this.db.client
       .select({ threadId: conversations.id, title: conversations.title })
       .from(trainings)
@@ -73,7 +113,8 @@ export class TrainingsRepository {
       .innerJoin(conversations, eq(conversations.id, runtimeTasks.rootId))
       .where(
         and(
-          eq(runtimeTasks.ownerId, ownerId),
+          where,
+          seesRootProject(conversations.projectId, viewerId),
           isNotNull(trainings.description),
           inArray(runtimeTasks.status, unfinished),
         ),

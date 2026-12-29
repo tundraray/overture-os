@@ -3,10 +3,8 @@ import {
   type AttentionEvent,
   type ChipRecord,
   chosenRecords,
-  type FileSummary,
   HistoryEventSchema,
   isStartableKind,
-  type Mention,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
@@ -25,13 +23,9 @@ import {
   refusalFields,
 } from '../../model/model-client';
 import type { AgentTurnMessage } from '../../model/mastra-turn';
-import {
-  buildProviderMessages,
-  envelope,
-  escapeData,
-  MODEL_AUTHOR,
-} from '../../model/provider-messages';
+import { buildProviderMessages } from '../../model/provider-messages';
 import { withoutRefusedMessages } from '../rules/refused-turn';
+import { mentionText, openMaterialText } from './message-materials';
 import { sentLine } from './turn-context';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
@@ -88,25 +82,9 @@ function chosenLine(record: ChipRecord): string {
 }
 
 /**
- * What the model reads of a message's mention (composer-context DC-3): its kind and title, then its snapshot in the
- * data envelope, the name of the file holding it, or that it is unavailable. The title and the file name are
- * escaped like envelope data: another person or a model may have written them.
- */
-function mentionText(mention: Mention, files: readonly FileSummary[]): string {
-  if (mention.title === null)
-    return `[The user mentioned a ${mention.kind} that is unavailable to them: nothing of it is known]`;
-  const title = escapeData(mention.title);
-  const named = `The user mentioned the ${mention.kind} "${title}"`;
-  if (mention.text !== null)
-    return `[${named}; its text when the message was sent:]\n${envelope(`mentioned ${mention.kind} "${mention.title}"`, MODEL_AUTHOR, mention.text)}`;
-  const file = files.find((candidate) => candidate.id === mention.fileId);
-  return `[${named}; its text when the message was sent is the file "${escapeData(file?.name ?? '')}" (id ${mention.fileId ?? ''}): read it with read_file before answering]`;
-}
-
-/**
  * The entries as the model reads them, taken in order: a task or a message carries the time it was sent before its
  * text, in `startZone` until a platform message names another zone and in that one after it, a
- * line per chosen record after the text, a line per mention after that.
+ * line per chosen record after the text, a line per mention after that and what the user had open last.
  */
 function asModelReads(
   entries: readonly HistoryEntry[],
@@ -118,10 +96,12 @@ function asModelReads(
       timeZone = entry.content.timeZone ?? timeZone;
     if (entry.kind === 'task' || entry.kind === 'user_message') {
       const { sentAt, tools, mentions, files } = entry.content;
+      const open = openMaterialText(entry.content);
       const marked = [
         entry.content.text,
         ...chosenRecords(tools).map(chosenLine),
         ...mentions.map((mention) => mentionText(mention, files)),
+        ...(open === null ? [] : [open]),
       ].join('\n\n');
       const text =
         sentAt === null ? marked : `${sentLine(sentAt, timeZone)}\n${marked}`;

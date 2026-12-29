@@ -1,0 +1,319 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { ListChecksIcon } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+import { z } from 'zod';
+import { useStore } from 'zustand';
+import {
+  TrackerLabelSchema,
+  TrackerTaskSortSchema,
+  type TrackerTaskSort,
+} from '@overture-os/contracts';
+import { useResource } from '../../use-resource';
+import { useAppPlatform, type AppLogger } from '../../app-platform';
+import { useReadErrors } from '../../read-errors';
+import { BoardSkeleton, TaskBoard } from './task-board';
+import { EmptyList, ListSkeleton, TaskList, type Filter } from './task-list';
+import { TRACKER_LABEL_PARAM, trackerApi } from '@overture-os/client';
+import { Button } from '../../button';
+import { cn } from '../../utils';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../select';
+import { Segments } from '../../segments';
+import { LoadError } from '../../data-table';
+import { focusShellTarget } from '../../focus';
+import { PageContainer } from '../../page-container';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { PageHeader } from '../../page-header';
+import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
+import { TRACKER_STATUSES, TrackerStatusGlyph } from './tracker-status';
+import { NewTaskField } from './new-task-field';
+import { TrackerLabelFilter } from './tracker-labels';
+
+/** TX-01: the view of «Задачи», the one choice that outlives a reload (KD-2). */
+const ViewSchema = z.enum(['list', 'board']);
+type View = z.infer<typeof ViewSchema>;
+
+/** The user's own key (DD «Вид в браузере»): another user in this browser does not read it. */
+const viewStorageKey = (userId: string): string => `aos_tracker_view:${userId}`;
+
+/** The user's saved view; a missing key or another value reads as the list. */
+function readView(userId: string, logger: AppLogger): View {
+  let saved: string | null;
+  try {
+    saved = window.localStorage.getItem(viewStorageKey(userId));
+  } catch (error) {
+    logger.warn('tracker: view unreadable', { userId, error: String(error) });
+    return 'list';
+  }
+  if (saved === null) return 'list';
+  const view = ViewSchema.safeParse(saved);
+  if (view.success) return view.data;
+  logger.warn('tracker: saved view refused', { userId });
+  return 'list';
+}
+
+function writeView(userId: string, view: View, logger: AppLogger): void {
+  try {
+    window.localStorage.setItem(viewStorageKey(userId), view);
+  } catch (error) {
+    // A full or blocked storage: the view holds for this visit.
+    logger.warn('tracker: view not saved', { userId, error: String(error) });
+  }
+}
+
+const labelOf = (param: string | null): string | null =>
+  TrackerLabelSchema.safeParse(param).data ?? null;
+
+/**
+ * The label the list is filtered by. One a link puts into the address is taken at once, on the open list too, and
+ * leaves the address, so a reload shows "Tasks" without it. A text the label schema refuses would only be refused by
+ * the server: it is dropped with a warning.
+ */
+function useLabelFilter() {
+  const { useSearch, address, replaceAddress, logger } = useAppPlatform();
+  const param = useSearch().get(TRACKER_LABEL_PARAM);
+  const [taken, setTaken] = useState(param);
+  const [label, setLabel] = useState(() => labelOf(param));
+  if (param !== taken) {
+    setTaken(param);
+    if (param !== null) setLabel(labelOf(param));
+  }
+  useEffect(() => {
+    if (param === null) return;
+    if (labelOf(param) === null)
+      logger.warn('tracker: label param refused', { length: param.length });
+    const url = new URL(address(), window.location.origin);
+    url.searchParams.delete(TRACKER_LABEL_PARAM);
+    replaceAddress(`${url.pathname}${url.search}${url.hash}`);
+  }, [param, address, replaceAddress, logger]);
+  return [label, setLabel] as const;
+}
+
+/** "Tasks" of the user on view: the screen waits until they are known, since the saved view is their own. */
+export function TasksScreen() {
+  const { currentUser } = useShellServices();
+  const userId = useStore(currentUser, (state) => state.user?.id ?? null);
+  return userId === null ? null : <TaskLists key={userId} userId={userId} />;
+}
+
+/**
+ * The user's tasks as a list — the open ones by group or one status alone — or as a board of every status, with
+ * a label and an order. The view is saved for the user; the other choices live while the page is open (UXRD
+ * KD-3). Each one the view reads is a part of the read's key, so a change shows Loading (KD-1). Read on open, after
+ * a new task or a move and on any conversation's state, row or deletion: an agent's report changes a task through
+ * its conversation. The groups and the columns keep the server's order.
+ */
+function TaskLists({ userId }: { userId: string }) {
+  const { logger } = useAppPlatform();
+  const t = useTranslations('tracker');
+  const [view, setView] = useState<View>(() => readView(userId, logger));
+  const [filter, setFilter] = useState<Filter>('open');
+  const [sort, setSort] = useState<TrackerTaskSort>('updated');
+  const [label, setLabel] = useLabelFilter();
+  const newTaskRef = useRef<HTMLInputElement>(null);
+  // The board has no status filter: it reads every status (DC-2, AC-08.5).
+  const status =
+    view === 'board' ? 'all' : filter === 'open' ? undefined : filter;
+  const list = useResource(
+    () => trackerApi.list({ status, label: label ?? undefined, sort }),
+    `tracker:${JSON.stringify([status ?? 'open', sort, label])}`,
+    'tracker',
+    useReadErrors(),
+  );
+  useReloadOnAnyChange(list.reload);
+
+  // UXRD, focus order: after the move to the page, and after a task was deleted, focus lands on its h1.
+  useEffect(() => {
+    focusShellTarget('page-title', logger);
+  }, [logger]);
+
+  /** TX-03: the filter goes, and focus lands on "New task". */
+  const clearLabel = (): void => {
+    setLabel(null);
+    newTaskRef.current?.focus();
+  };
+
+  const changeView = (next: View): void => {
+    setView(next);
+    writeView(userId, next, logger);
+  };
+
+  /**
+   * DC-W1, TX-03, TX-05: a new task shows in "To do" — of "Open" in the list, its column on the board; another
+   * filter of the list or a label (a new task has none) is dropped, and the new key reads with it.
+   */
+  const onCreated = (): void => {
+    if ((view === 'board' || filter === 'open') && label === null)
+      list.reload();
+    if (view === 'list') setFilter('open');
+    setLabel(null);
+  };
+
+  return (
+    <PageContainer variant={view === 'board' ? 'full' : 'wide'}>
+      <PageHeader title={t('list.title')}>
+        <ViewSegments value={view} onChange={changeView} />
+        {/*
+         * Below 768 px the selects are items of the header's actions line; from 768 px they stand beside the title,
+         * and when the sidebar leaves too little room the order goes under the filter, so neither value is cut short.
+         */}
+        <div className="flex min-w-0 gap-2 max-md:contents md:flex-wrap md:justify-end">
+          {view === 'list' && (
+            <FilterSelect value={filter} onChange={setFilter} />
+          )}
+          <SortSelect value={sort} onChange={setSort} />
+        </div>
+      </PageHeader>
+      <div className={cn('flex flex-col gap-4', view === 'board' && 'flex-1')}>
+        {label !== null && (
+          <TrackerLabelFilter label={label} onClear={clearLabel} />
+        )}
+        <NewTaskField inputRef={newTaskRef} onCreated={onCreated} />
+        {list.status === 'error' ? (
+          <LoadError message={t('list.loadFailed')} onRetry={list.reload} />
+        ) : list.data === undefined ? (
+          view === 'board' ? (
+            <BoardSkeleton />
+          ) : (
+            <ListSkeleton />
+          )
+        ) : list.data.tasks.length === 0 && label !== null ? (
+          <EmptyList title={t('list.emptyLabel', { label })}>
+            <Button variant="outline" size="sm" onClick={clearLabel}>
+              {t('list.clearLabel')}
+            </Button>
+          </EmptyList>
+        ) : view === 'board' ? (
+          <TaskBoard tasks={list.data.tasks} onMoved={list.reload} />
+        ) : (
+          <TaskList filter={filter} tasks={list.data.tasks} />
+        )}
+      </div>
+    </PageContainer>
+  );
+}
+
+/**
+ * Below 768 px the filter and the order share the line under the title (UXRD, Responsive Behavior); from 768 px each
+ * stands at its width and narrows, its value cut short, only when even a line of its own is too narrow for it.
+ */
+const HEADER_SELECT = 'min-w-0 flex-1 md:flex-initial';
+
+/** TX-01, MC-1: "List · Board"; below 640 px the segments take the header's line of their own. */
+function ViewSegments({
+  value,
+  onChange,
+}: {
+  value: View;
+  onChange: (view: View) => void;
+}) {
+  const t = useTranslations('tracker.view');
+  return (
+    <Segments
+      aria-label={t('label')}
+      items={ViewSchema.options.map((view) => ({
+        value: view,
+        label: t(view),
+      }))}
+      value={value}
+      onChange={onChange}
+      className="flex shrink-0 gap-1 max-sm:basis-full"
+      segmentClassName="max-sm:flex-1"
+    />
+  );
+}
+
+/** TT-02: "Show" — "Open", then the six statuses with their icons. */
+function FilterSelect({
+  value,
+  onChange,
+}: {
+  value: Filter;
+  onChange: (filter: Filter) => void;
+}) {
+  const t = useTranslations('tracker');
+  const items: { value: Filter; label: string }[] = [
+    { value: 'open', label: t('list.open') },
+    ...TRACKER_STATUSES.map((status) => ({
+      value: status,
+      label: t(`status.${status}`),
+    })),
+  ];
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        const picked = items.find((item) => item.value === next);
+        if (picked !== undefined) onChange(picked.value);
+      }}
+      items={items}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={t('list.filter')}
+        className={cn(HEADER_SELECT, 'md:w-48')}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.value === 'open' ? (
+              <ListChecksIcon aria-hidden className="text-muted-foreground" />
+            ) : (
+              <TrackerStatusGlyph status={item.value} />
+            )}
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** TX-02, MC-2: "Order" — recently changed, by due date, by priority. */
+function SortSelect({
+  value,
+  onChange,
+}: {
+  value: TrackerTaskSort;
+  onChange: (sort: TrackerTaskSort) => void;
+}) {
+  const t = useTranslations('tracker.list');
+  const items = TrackerTaskSortSchema.options.map((sort) => ({
+    value: sort,
+    label: t(`sortBy.${sort}`),
+  }));
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        const picked = items.find((item) => item.value === next);
+        if (picked !== undefined) onChange(picked.value);
+      }}
+      items={items}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={t('sort')}
+        className={cn(HEADER_SELECT, 'md:w-52')}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}

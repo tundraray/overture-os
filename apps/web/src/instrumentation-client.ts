@@ -16,7 +16,22 @@ function dsnFromCookie(): string | undefined {
   return value || undefined;
 }
 
+const withoutFragment = (address: string): string =>
+  address.replace(/#.*/s, '');
+
 Sentry.init({
   dsn: dsnFromCookie(),
   dataCollection: SENTRY_DATA_COLLECTION,
+  // The fragment of `/desktop/connect` holds the one-time `state` of a sign-in.
+  beforeSend(event) {
+    if (event.request?.url)
+      event.request.url = withoutFragment(event.request.url);
+    return event;
+  },
+  beforeBreadcrumb(breadcrumb) {
+    if (breadcrumb.category === 'navigation' && breadcrumb.data)
+      for (const end of ['from', 'to'])
+        breadcrumb.data[end] = withoutFragment(String(breadcrumb.data[end]));
+    return breadcrumb;
+  },
 });

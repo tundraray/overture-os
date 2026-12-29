@@ -13,11 +13,11 @@ import type { ConversationView } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
-  conversationView,
   historyEntry,
-  threadList,
+  conversationView,
   threadSummary,
-} from '@/test/fixtures';
+  threadList,
+} from '@overture-os/contracts/testing';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

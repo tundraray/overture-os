@@ -11,6 +11,7 @@ import {
   isNull,
   lte,
   ne,
+  not,
   or,
   sql,
   type SQL,
@@ -39,6 +40,7 @@ import {
 } from '../schema';
 import { storableJson } from '../schema/helpers';
 import { containsPattern } from './contains-pattern';
+import { seesRootProject } from './project-visibility';
 import { seenByOwner } from './seen-by-owner';
 
 /**
@@ -74,6 +76,7 @@ export type NewConversationRow = Pick<
   | 'subagent'
   | 'firstRun'
   | 'forkedThroughSeq'
+  | 'projectId'
 >;
 
 /**
@@ -115,6 +118,8 @@ export interface RootConversationRow {
   readonly sectionId: string | null;
   /** When the root was archived; `null` — not in the archive. */
   readonly archivedAt: Date | null;
+  /** The root's project; `null` — outside projects. */
+  readonly projectId: string | null;
 }
 
 /**
@@ -204,10 +209,22 @@ const isLive = isNull(runtimeTasks.deletedAt);
 
 /** A root the owner sees in his lists, with its task joined. */
 const listedRoot = (ownerId: string) =>
-  and(isRoot, seenByOwner(conversations, runtimeTasks, ownerId));
+  and(
+    isRoot,
+    seenByOwner(
+      { conversation: conversations, task: runtimeTasks, root: conversations },
+      ownerId,
+    ),
+  );
 
+/** The root `rootId` of the owner, unless its project is closed to him. */
 const ownedRoot = (rootId: string, ownerId: string) =>
-  and(eq(conversations.id, rootId), eq(conversations.ownerId, ownerId), isRoot);
+  and(
+    eq(conversations.id, rootId),
+    eq(conversations.ownerId, ownerId),
+    isRoot,
+    seesRootProject(conversations.projectId, ownerId),
+  );
 
 /** The column `field` of the conversation's last history entry of `kind` that meets `condition`; `null` — none. */
 const lastEntry = (field: SQL, kind: string, condition: SQL) =>
@@ -298,6 +315,7 @@ const ROOT_COLUMNS = {
   pinnedAt: conversations.pinnedAt,
   sectionId: conversations.sectionId,
   archivedAt: conversations.archivedAt,
+  projectId: conversations.projectId,
 };
 
 /**
@@ -318,6 +336,8 @@ const placedOutsideArchive = and(
 
 /** The parent task of a past task's run. */
 const pastParent = alias(runtimeTasks, 'parent');
+/** The root conversation of a past task's tree. */
+const pastRoot = alias(conversations, 'past_root');
 
 /**
  * A past task of `pastTasks`, with `pastParent` joined: a `deep_agent` task directly under a chat, ended with an
@@ -479,8 +499,8 @@ export class ConversationsRepository {
   }
 
   /**
-   * The owner's root session; another owner's, a deleted one and a session that is not a root are as absent
-   * as a missing one.
+   * The owner's root session; another owner's, a deleted one, one of a project closed to him and a session that is not
+   * a root are as absent as a missing one.
    */
   async root(
     rootId: string,
@@ -492,6 +512,24 @@ export class ConversationsRepository {
     return row;
   }
 
+  /** The reader's own conversations among these, deleted or not, whose project he does not see. */
+  async closedRoots(
+    ids: readonly string[],
+    readerId: string,
+  ): Promise<string[]> {
+    const rows = await this.db.client
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(
+        and(
+          inArray(conversations.id, [...ids]),
+          eq(conversations.ownerId, readerId),
+          not(seesRootProject(conversations.projectId, readerId)),
+        ),
+      );
+    return rows.map((row) => row.id);
+  }
+
   /** The owner's live forks of the conversation, newest first. */
   forks(sourceId: string, ownerId: string): Promise<RootConversationRow[]> {
     return this.selectRoots()
@@ -501,18 +539,29 @@ export class ConversationsRepository {
           eq(conversations.ownerId, ownerId),
           isRoot,
           isLive,
+          seesRootProject(conversations.projectId, ownerId),
         ),
       )
       .orderBy(desc(conversations.createdAt), desc(conversations.id));
   }
 
-  /** The owner of a live root session, whoever it is; `undefined` when `rootId` names no live root session. */
+  /**
+   * The owner of a live root session, whoever it is; `undefined` when `rootId` names no live root session or its
+   * project is closed to the owner.
+   */
   async rootOwner(rootId: string): Promise<string | undefined> {
     const [row] = await this.db.client
       .select({ ownerId: conversations.ownerId })
       .from(conversations)
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
-      .where(and(eq(conversations.id, rootId), isRoot, isLive));
+      .where(
+        and(
+          eq(conversations.id, rootId),
+          isRoot,
+          isLive,
+          seesRootProject(conversations.projectId, conversations.ownerId),
+        ),
+      );
     return row?.ownerId;
   }
 
@@ -572,6 +621,20 @@ export class ConversationsRepository {
         desc(conversations.updatedAt),
         desc(conversations.id),
       );
+  }
+
+  /** The owner's roots of the project outside the archive, last changed first. */
+  projectRoots(
+    projectId: string,
+    ownerId: string,
+  ): Promise<RootConversationRow[]> {
+    return this.rootsPage(
+      and(
+        listedRoot(ownerId),
+        eq(conversations.projectId, projectId),
+        isNull(conversations.archivedAt),
+      ),
+    );
   }
 
   /** The pairs allowed to the root's conversation (`granted_tools`); empty for a missing root. */
@@ -809,13 +872,15 @@ export class ConversationsRepository {
   /**
    * The past tasks of an agent, newest first, with their chat and status (self-learning design-training.md, KD-2): the conversations of
    * `deep_agent` tasks on the agent's versions directly under a chat, ended with an answer or an error, not deleted.
-   * A training's and a replay's conversations are never among them: their root is no chat. At most `limit`; with
+   * A training's and a replay's conversations are never among them: their root is no chat; nor is a task of a project
+   * `viewerId` does not see — who trains the agent, or whose runs a nightly review reads. At most `limit`; with
    * `conversationId`, only that conversation when it is one; with `ownerId`, only that user's runs; with
    * `finished`, only the runs that ended in that window (daily-learning KD-6).
    */
   pastTasks(
     agentId: string,
     options: {
+      readonly viewerId: string;
       readonly limit: number;
       readonly conversationId?: string;
       readonly ownerId?: string;
@@ -835,10 +900,12 @@ export class ConversationsRepository {
       )
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
       .innerJoin(pastParent, eq(pastParent.taskId, runtimeTasks.parentId))
+      .innerJoin(pastRoot, eq(pastRoot.id, runtimeTasks.rootId))
       .where(
         and(
           eq(agentVersions.agentId, agentId),
           isPastTask,
+          seesRootProject(pastRoot.projectId, options.viewerId),
           options.conversationId === undefined
             ? undefined
             : eq(conversations.id, options.conversationId),
@@ -878,6 +945,7 @@ export class ConversationsRepository {
       .innerJoin(active, eq(active.id, agents.activeVersionId))
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
       .innerJoin(pastParent, eq(pastParent.taskId, runtimeTasks.parentId))
+      .innerJoin(pastRoot, eq(pastRoot.id, runtimeTasks.rootId))
       .where(
         and(
           isNull(agents.deletedAt),
@@ -889,6 +957,7 @@ export class ConversationsRepository {
             eq(agents.ownerId, conversations.ownerId),
           ),
           isPastTask,
+          seesRootProject(pastRoot.projectId, conversations.ownerId),
           finishedIn(finished),
         ),
       );
@@ -937,7 +1006,7 @@ export class ConversationsRepository {
    */
   private rootsPage(
     where: SQL | undefined,
-    { after, limit }: RootsPage,
+    { after, limit }: RootsPage = {},
     time: AnyPgColumn = conversations.updatedAt,
   ): Promise<RootConversationRow[]> {
     const query = this.selectRoots()

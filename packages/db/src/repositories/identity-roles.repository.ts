@@ -1,5 +1,6 @@
 import type { BuiltinRoleKind } from '@overture-os/contracts';
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import { identityRoleMembers, identityRoles, identityUsers } from '../schema';
 
@@ -29,6 +30,14 @@ export interface MemberRoleRow {
 
 /** A role one user holds. */
 export type HeldRoleRow = Omit<MemberRoleRow, 'userId'>;
+
+/**
+ * A role the user holds: assigned to him, or the built-in "All users", which every user holds without an assignment.
+ * The one place that says who "All users" reaches: the rights check, the levels page, the
+ * plugin audience and the projects a user sees all start from it.
+ */
+export const isHeldBy = (userId: string | AnyPgColumn): SQL =>
+  sql`(${identityRoles.builtinKind} = 'everyone' or ${identityRoles.id} in (select ${identityRoleMembers.roleId} from ${identityRoleMembers} where ${identityRoleMembers.userId} = ${userId}))`;
 
 /**
  * Drizzle queries of `identity_roles` and `identity_role_members`.
@@ -121,16 +130,8 @@ export class IdentityRolesRepository {
       .orderBy(asc(identityUsers.name), asc(identityUsers.id));
   }
 
-  /**
-   * The roles one user holds, by name: his assignments and the built-in "All users", which every user
-   * holds without an assignment (access-levels KD-5). The one place that says who "All users" reaches: the
-   * rights check, the levels page and the plugin audience all start from it.
-   */
+  /** The roles one user holds ({@link isHeldBy}), by name. */
   async ofUser(userId: string): Promise<HeldRoleRow[]> {
-    const assigned = this.db.client
-      .select({ roleId: identityRoleMembers.roleId })
-      .from(identityRoleMembers)
-      .where(eq(identityRoleMembers.userId, userId));
     return this.db.client
       .select({
         id: identityRoles.id,
@@ -139,12 +140,7 @@ export class IdentityRolesRepository {
         builtinKind: identityRoles.builtinKind,
       })
       .from(identityRoles)
-      .where(
-        or(
-          eq(identityRoles.builtinKind, 'everyone'),
-          inArray(identityRoles.id, assigned),
-        ),
-      )
+      .where(isHeldBy(userId))
       .orderBy(asc(identityRoles.name), asc(identityRoles.id));
   }
 

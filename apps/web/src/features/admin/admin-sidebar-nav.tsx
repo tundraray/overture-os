@@ -1,6 +1,18 @@
 'use client';
 
-import type { Ref } from 'react';
+import {
+  useSidebar,
+  cn,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  Skeleton,
+  ShellLink,
+  useAdminTitles,
+  type AdminSidebarNavProps,
+} from '@overture-os/ui';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
@@ -15,24 +27,13 @@ import {
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { ShellLink } from '@/components/shell-link';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from '@/components/ui/sidebar';
+
 import {
   ADMIN_SECTION_IDS,
   adminPath,
   parseShellRoute,
   type AdminSection,
-} from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
-import { useAdminTitles } from '@/components/admin-header';
+} from '@overture-os/client';
 
 /** A section's title is `admin.section.{section}` of the catalogue (UXRD MC-18), read by `useAdminTitles`. */
 type AdminSectionEntry = {
@@ -66,15 +67,6 @@ const ADMIN_SECTIONS: readonly AdminSectionEntry[] = ADMIN_SECTION_IDS.map(
 
 /** The widths of the skeleton rows, one row per section of `ADMIN_SECTIONS`, repeated in turn. */
 const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2'] as const;
-
-type AdminSidebarNavProps = {
-  /** The right is not known yet: skeleton rows stand in place of the sections (AD-01). */
-  loading: boolean;
-  /** "Back to chat", the drawer's first stop. */
-  backRef?: Ref<HTMLAnchorElement>;
-  /** A pick in the mobile drawer: the drawer closes and leaves the focus to the picked screen's `h1`. */
-  onMobilePick: () => void;
-};
 
 /**
  * AD-01: "Back to chat", the "Admin panel" label and the panel's sections in place of "New chat", the sections and the history.

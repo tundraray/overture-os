@@ -28,6 +28,7 @@ import {
   runtimeTasks,
 } from '../schema';
 import { containsPattern } from './contains-pattern';
+import { seesTree } from './project-visibility';
 import { seenByOwner } from './seen-by-owner';
 
 /** A row of `documents`. */
@@ -445,7 +446,8 @@ export class DocumentsRepository {
 
   /**
    * A document by its number with its saved text, its proposal, its owner and the root of its conversation;
-   * `deletedAt` is set when that conversation is deleted. The caller decides who may read it.
+   * `deletedAt` is set when that conversation is deleted, `rootSeen` is false when the owner does not see its project.
+   * The caller decides who may read it.
    */
   async find(id: number) {
     const [row] = await this.inTree(
@@ -457,6 +459,7 @@ export class DocumentsRepository {
           proposalText: documents.proposalText,
           rootId: runtimeTasks.rootId,
           deletedAt: runtimeTasks.deletedAt,
+          rootSeen: seesTree(runtimeTasks.rootId, conversations.ownerId),
           ownerId: conversations.ownerId,
           ownerName: owner.name,
           ownerEmail: owner.email,
@@ -498,7 +501,14 @@ export class DocumentsRepository {
       .where(
         and(
           isNull(rootConversation.parentId),
-          seenByOwner(rootConversation, rootTask, query.ownerId),
+          seenByOwner(
+            {
+              conversation: rootConversation,
+              task: rootTask,
+              root: rootConversation,
+            },
+            query.ownerId,
+          ),
           query.titleFragment === undefined
             ? undefined
             : ilike(documents.title, containsPattern(query.titleFragment)),
@@ -530,8 +540,8 @@ export class DocumentsRepository {
 
   /**
    * Conversations whose documents are past for the run (KD-6): same user, a version of the same agent,
-   * an agent without a built-in key, a run started from a chat, not the current run. A deleted chat keeps its
-   * documents past: only the chat is marked, not what was made in it.
+   * an agent without a built-in key, a run started from a chat outside the projects the user does not see,
+   * not the current run. A deleted chat keeps its documents past: only the chat is marked, not what was made in it.
    */
   private pastRuns({ runId, ownerId }: { runId: string; ownerId: string }) {
     const runAgent = this.db.client
@@ -555,6 +565,7 @@ export class DocumentsRepository {
           inArray(agentVersions.agentId, runAgent),
           isNull(agents.builtinKey),
           eq(parentTask.type, CHAT_TASK_TYPE),
+          seesTree(runtimeTasks.rootId, ownerId),
           ne(conversations.id, runId),
         ),
       );

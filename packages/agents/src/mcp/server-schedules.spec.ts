@@ -97,7 +97,7 @@ function scheduleRow(
       updatedAt: NOW,
     },
     conversationTitle: null,
-    conversationDeletedAt: null,
+    conversationOpen: false,
   };
 }
 

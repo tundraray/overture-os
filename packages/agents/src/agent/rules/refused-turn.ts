@@ -42,6 +42,7 @@ function leftOut(entry: HistoryEntry): HistoryEntry {
           tools: [],
           mentions: [],
           files: [],
+          context: null,
         },
       };
     case 'user_message':
@@ -53,6 +54,7 @@ function leftOut(entry: HistoryEntry): HistoryEntry {
           tools: [],
           mentions: [],
           files: [],
+          context: null,
         },
       };
     case 'agent_message':

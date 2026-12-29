@@ -62,6 +62,7 @@ function service(): MentionsService {
             sentAt: null,
             files: [],
             mentions: [],
+            context: null,
           },
         },
       ] satisfies AgentHistoryEntry[]),

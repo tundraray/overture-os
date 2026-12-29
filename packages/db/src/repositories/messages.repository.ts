@@ -23,7 +23,8 @@ import {
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
-import { USER_MESSAGE_KINDS, messages, messageText } from '../schema';
+import { USER_MESSAGE_KINDS, files, messages, messageText } from '../schema';
+import { isHiddenSnapshot } from './project-visibility';
 
 /** One group of a run's ended calls (`runEntryCounts`). */
 export interface RunEntryCount {
@@ -310,21 +311,45 @@ export class MessagesRepository {
   /**
    * The outline of a session (history-organisation KD-7): its user messages and the answers with text or
    * without calls, by `seq`, one range of the primary key. A row carries the start of the text and the names of
-   * the attachments; the content of the other entries is never read.
+   * the attachments but the snapshots hidden from their owner; the content of the other entries is never read.
    */
   outline(taskId: string): Promise<OutlineEntryRow[]> {
     const text = messageText(messages.content);
+    const attached = this.db.client
+      .select({
+        names: sql<
+          string[]
+        >`coalesce(jsonb_agg(file.value ->> 'name' order by file.ordinality), '[]'::jsonb)`.as(
+          'names',
+        ),
+      })
+      .from(
+        sql`jsonb_array_elements(${messages.content} -> 'files') with ordinality as file`,
+      )
+      .where(
+        notExists(
+          this.db.client
+            .select({ id: files.id })
+            .from(files)
+            .where(
+              and(
+                sql`${files.id} = (file.value ->> 'id')::uuid`,
+                isHiddenSnapshot,
+              ),
+            ),
+        ),
+      )
+      .as('attached');
     return this.db.client
       .select({
         seq: messages.seq,
         kind: messages.kind,
         text: sql<string>`left(${text}, ${OUTLINE_TEXT_MAX_CHARS})`,
-        fileNames: sql<
-          string[]
-        >`case when ${messages.kind} = 'model_answer' then '[]'::jsonb else jsonb_path_query_array(${messages.content}, '$.files[*].name') end`,
+        fileNames: attached.names,
         createdAt: messages.createdAt,
       })
       .from(messages)
+      .innerJoinLateral(attached, sql`true`)
       .where(
         and(
           eq(messages.conversationId, taskId),

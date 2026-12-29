@@ -12,6 +12,7 @@ export const PROVIDER_NAME_MAX_LENGTH = 60;
 export const IdentityErrorCode = {
   AUTH_REQUIRED: 'AUTH_REQUIRED',
   ACCOUNT_DISABLED: 'ACCOUNT_DISABLED',
+  ACCOUNT_CHANGED: 'ACCOUNT_CHANGED',
   ADMIN_REQUIRED: 'ADMIN_REQUIRED',
   ORIGIN_REJECTED: 'ORIGIN_REJECTED',
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
@@ -71,7 +72,47 @@ const ProviderNameSchema = z
   .max(PROVIDER_NAME_MAX_LENGTH);
 const CursorSchema = z.string().min(1).max(512);
 
-// ---------- Sign-in and session (web) ----------
+// ---------- Sign-in and session ----------
+
+/** The server chooses a session source when opening the session. */
+export const SessionSourceSchema = z.enum(['web', 'desktop']);
+export type SessionSource = z.infer<typeof SessionSourceSchema>;
+
+const DesktopTokenSchema = z.base64url().length(43);
+const DesktopLoopbackUrlSchema = z.url({
+  protocol: /^http$/,
+  hostname: /^127\.0\.0\.1$/,
+});
+
+/** The callback is always the desktop listener on IPv4 loopback. */
+export function desktopRedirectUri(port: number): string {
+  return `http://127.0.0.1:${port}/callback`;
+}
+
+export const DesktopLoginQuerySchema = z.strictObject({
+  port: z.int().min(1).max(65535),
+  state: DesktopTokenSchema,
+  challenge: DesktopTokenSchema,
+});
+export type DesktopLoginQuery = z.infer<typeof DesktopLoginQuerySchema>;
+
+/** Web confirms the account it displayed. Only the session grants access. */
+export const DesktopAuthorizeBodySchema = DesktopLoginQuerySchema.extend({
+  confirmedUserId: IdSchema,
+});
+export type DesktopAuthorizeBody = z.infer<typeof DesktopAuthorizeBodySchema>;
+
+export const DesktopAuthorizationSchema = z.object({
+  callbackUrl: DesktopLoopbackUrlSchema,
+});
+export type DesktopAuthorization = z.infer<typeof DesktopAuthorizationSchema>;
+
+export const DesktopExchangeBodySchema = z.strictObject({
+  code: DesktopTokenSchema,
+  redirectUri: DesktopLoopbackUrlSchema,
+  verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+});
+export type DesktopExchangeBody = z.infer<typeof DesktopExchangeBodySchema>;
 
 /** The interface languages a user can choose (i18n design-web.md, KD-4). */
 export const LanguageSchema = z.enum(['en', 'ru']);

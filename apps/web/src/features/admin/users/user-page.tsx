@@ -1,5 +1,28 @@
 'use client';
 
+import {
+  Button,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  builtinRoleName,
+  isNotFound,
+  CAPTION,
+  describeRefusal,
+  RECORD_TABS,
+  DataTable,
+  type DataTableRow,
+  PageHeader,
+  ThreadNotice,
+  useAdminTitles,
+  RecordPlaceholder,
+} from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { LoaderCircleIcon, ShieldIcon } from 'lucide-react';
@@ -9,39 +32,24 @@ import {
   IdentityErrorCode,
   type AdminUserDetail,
 } from '@overture-os/contracts';
-import { PageHeader } from '@/components/page-header';
-import { ThreadNotice } from '@/components/thread-notice';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { isNotFound } from '@/lib/admin-errors';
-import { isApiRequestError } from '@/lib/api/api-request';
-import { builtinRoleName } from '@/i18n/builtin-name';
-import type { Locale } from '@/i18n/pick-locale';
-import { logger } from '@/lib/logger';
 import {
+  isApiRequestError,
   adminRecordPath,
   adminRecordTabPath,
   type AdminRecordTab,
-} from '@/lib/shell-route';
-import { cn } from '@/lib/utils';
-import { CAPTION, describeRefusal, RECORD_TABS } from '@/components/admin-form';
-import { RecordPlaceholder, useAdminTitles } from '@/components/admin-header';
+  audienceApi,
+} from '@overture-os/client';
+import type { Locale } from '@/i18n/pick-locale';
+import { logger } from '@/lib/logger';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { DataTable, type DataTableRow } from '@/components/data-table';
 import { GrantsSection } from '../grants/grants-section';
 import { ChangedDot } from '../levels/level-select';
 import { ResetPasswordDialog } from './reset-password-dialog';
 import { isLocalAccount, UserStatusBadge } from './user-list';
 import { UserToolsTab, useUserLevels } from './user-tools-tab';
-import { audienceApi } from '@/features/library/audience-api';
 
 const PERSONAL_ADMIN_LOG_EVENT = 'admin: user personal admin';
 
@@ -132,7 +140,7 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
       logger.info(`${logEvent}: saved`, { userId: id });
       if (doneText !== undefined) toast.success(doneText);
     } catch (error) {
-      const refusal = describeRefusal(tErrors, error, { logEvent });
+      const refusal = describeRefusal(tErrors, error, { logEvent, logger });
       if (showsText(error) && refusal !== null)
         setFailure({ place, text: refusal.text });
     } finally {

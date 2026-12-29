@@ -29,6 +29,7 @@ function message(files: FileSummary[]): NewHistoryEntry {
       sentAt: null,
       files,
       mentions: [],
+      context: null,
     },
   };
 }

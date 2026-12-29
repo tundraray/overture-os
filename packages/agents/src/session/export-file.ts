@@ -4,9 +4,12 @@ import {
   MAX_FILE_MB_MAX,
   MEGABYTE,
 } from '@overture-os/contracts';
-import type { MessageRow } from '@overture-os/db';
 import { z } from 'zod';
-import { callIdOf, HistoryContentSchemas } from './history-entries';
+import {
+  callIdOf,
+  HistoryContentSchemas,
+  type HistoryEntry,
+} from './history-entries';
 
 /** The mark of an export file; a file without it is not one (history-organisation DD «Файл выгрузки»). */
 export const EXPORT_FORMAT = 'overture-os.conversation';
@@ -96,11 +99,18 @@ export const ExportFileSchema = z
   });
 export type ExportFile = z.infer<typeof ExportFileSchema>;
 
-/** The stored entries as the file holds them: without platform messages, the others under their own numbers. */
-export function exportedEntries(rows: readonly MessageRow[]) {
-  return rows
-    .filter((row) => row.kind !== 'platform_message')
-    .map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+/**
+ * The entries as the file holds them: without platform messages, the others under their own numbers, a message without
+ * its context.
+ */
+export function exportedEntries(entries: readonly HistoryEntry[]) {
+  return entries.flatMap((entry) => {
+    if (entry.kind === 'platform_message') return [];
+    const createdAt = entry.createdAt.toISOString();
+    return entry.kind === 'task' || entry.kind === 'user_message'
+      ? { ...entry, createdAt, content: { ...entry.content, context: null } }
+      : { ...entry, createdAt };
+  });
 }
 
 /** The limit of an export file in bytes: the largest body the web's rewrite passes to the API (KD-5). */

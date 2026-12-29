@@ -24,6 +24,7 @@ const WORDS: NewHistoryEntry = {
     sentAt: null,
     files: [],
     mentions: [],
+    context: null,
   },
 };
 

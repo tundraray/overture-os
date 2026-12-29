@@ -4,16 +4,21 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { ThemeId } from '@overture-os/contracts';
-import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { ThemePicker, type ThemeChoice } from '@/components/theme-picker';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
-import { chooseTheme, isThemeId } from '@/lib/theme';
-import { useAdminTitles } from '@/components/admin-header';
-import { describeRefusal } from '@/components/admin-form';
-import { DataTable, resourceTableState } from '@/components/data-table';
+import { chooseTheme } from '@/lib/theme';
+import {
+  describeRefusal,
+  DataTable,
+  resourceTableState,
+  useShellServices,
+  PageHeader,
+  isThemeId,
+  ThemePicker,
+  type ThemeChoice,
+  useAdminTitles,
+} from '@overture-os/ui';
 
 const LOG_EVENT = 'admin: appearance settings';
 
@@ -55,7 +60,10 @@ export function AppearanceSection() {
       if (order === latestChoice.current) setPending(null);
     } catch (cause) {
       setPending(null);
-      const refusal = describeRefusal(tErrors, cause, { logEvent: LOG_EVENT });
+      const refusal = describeRefusal(tErrors, cause, {
+        logEvent: LOG_EVENT,
+        logger,
+      });
       if (refusal !== null) setError(refusal.text);
     }
   };

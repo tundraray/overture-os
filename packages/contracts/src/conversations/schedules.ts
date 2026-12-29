@@ -257,13 +257,23 @@ export const ScheduleViewSchema = z.object({
   createdAt: z.iso.datetime(),
   /** `null` — the chat agent. */
   agent: ScheduleAgentSchema.nullable(),
-  /** The conversation a `this_conversation` run answers in, deleted or not; `null` with `new_conversation` (KD-6). */
+  /**
+   * The conversation a `this_conversation` run answers in, deleted or not; `null` with `new_conversation`. One of
+   * a project closed to the user reads as a deleted one without its id and title.
+   */
   conversation: z
-    .object({
-      id: z.string().min(1),
-      title: z.string(),
-      deleted: z.boolean(),
-    })
+    .discriminatedUnion('deleted', [
+      z.object({
+        deleted: z.literal(false),
+        id: z.string().min(1),
+        title: z.string(),
+      }),
+      z.object({
+        deleted: z.literal(true),
+        id: z.string().min(1).nullable(),
+        title: z.string(),
+      }),
+    ])
     .nullable(),
   state: ScheduleStateSchema,
   pausedBecause: SchedulePauseReasonSchema.nullable(),

@@ -2,10 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { currentUser, threadList } from '@/test/fixtures';
+import { currentUser, threadList } from '@overture-os/contracts/testing';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-import { SIDEBAR_ID } from './nav-rail';
+import { SIDEBAR_ID } from '@overture-os/ui';
 
 const API = 'http://api.test';
 

@@ -1,5 +1,5 @@
 import { ScheduleStateSchema } from '@overture-os/contracts';
-import { and, asc, desc, eq, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import {
   conversations,
@@ -7,6 +7,7 @@ import {
   scheduleRuns,
   schedules,
 } from '../schema';
+import { seesRootProject } from './project-visibility';
 
 export type ScheduleRow = typeof schedules.$inferSelect;
 export type ScheduleRunRow = typeof scheduleRuns.$inferSelect;
@@ -41,18 +42,19 @@ export type ScheduleChange = Partial<
   >
 >;
 
-/** A schedule with the title and deletion mark of the conversation it was created in. */
+/** A schedule with the title of the conversation it was created in and whether its owner may open it. */
 export type OwnedScheduleRow = {
   readonly schedule: ScheduleRow;
-  /** Null without a conversation; empty while it has no title. */
+  /** Null without a conversation and for one of a project the owner does not see; empty while it has no title. */
   readonly conversationTitle: string | null;
-  readonly conversationDeletedAt: Date | null;
+  /** The conversation is not deleted and its project does not hide it from the owner; false without one. */
+  readonly conversationOpen: boolean;
 };
 
-/** A history row with the deletion mark of its conversation. */
+/** A history row and whether the schedule's owner may open its conversation, as in `OwnedScheduleRow`. */
 export type ScheduleRunListRow = {
   readonly run: ScheduleRunRow;
-  readonly conversationDeletedAt: Date | null;
+  readonly conversationOpen: boolean;
 };
 
 const { active, paused } = ScheduleStateSchema.enum;
@@ -60,8 +62,19 @@ const { active, paused } = ScheduleStateSchema.enum;
 /** Active by the next term, then paused, then completed (design-schedules.md). */
 const listOrder = sql`case ${schedules.state} when ${active} then 0 when ${paused} then 1 else 2 end`;
 
-/** The `runtime_tasks` row of a schedule's conversation, for its deletion mark. */
-const scheduleConversationTask = sql`${runtimeTasks.taskId} = ${schedules.conversationId}`;
+/** The joined conversation while the schedule's owner sees its project. */
+const seenConversation = seesRootProject(
+  conversations.projectId,
+  schedules.ownerId,
+);
+
+/** The task of the joined conversation while it is not deleted. */
+const liveTask = and(
+  eq(runtimeTasks.taskId, conversations.id),
+  isNull(runtimeTasks.deletedAt),
+);
+
+const conversationOpen = sql<boolean>`${runtimeTasks.taskId} is not null`;
 
 /**
  * Drizzle queries of `schedules` and `schedule_runs` (schedules-search-memory design-schedules.md, Data Model).
@@ -210,25 +223,30 @@ export class SchedulesRepository {
       .select({
         schedule: schedules,
         conversationTitle: conversations.title,
-        conversationDeletedAt: runtimeTasks.deletedAt,
+        conversationOpen,
       })
       .from(schedules)
-      .leftJoin(conversations, eq(conversations.id, schedules.conversationId))
-      .leftJoin(runtimeTasks, scheduleConversationTask)
+      .leftJoin(
+        conversations,
+        and(eq(conversations.id, schedules.conversationId), seenConversation),
+      )
+      .leftJoin(runtimeTasks, liveTask)
       .$dynamic();
   }
 
   private runs() {
     return this.db.client
-      .select({
-        run: scheduleRuns,
-        conversationDeletedAt: runtimeTasks.deletedAt,
-      })
+      .select({ run: scheduleRuns, conversationOpen })
       .from(scheduleRuns)
+      .innerJoin(schedules, eq(schedules.id, scheduleRuns.scheduleId))
       .leftJoin(
-        runtimeTasks,
-        eq(runtimeTasks.taskId, scheduleRuns.conversationId),
+        conversations,
+        and(
+          eq(conversations.id, scheduleRuns.conversationId),
+          seenConversation,
+        ),
       )
+      .leftJoin(runtimeTasks, liveTask)
       .$dynamic();
   }
 }

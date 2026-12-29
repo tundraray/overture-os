@@ -1,32 +1,32 @@
 'use client';
 
-import { useState } from 'react';
-import { SearchXIcon } from 'lucide-react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import type { AdminUserSummary, UserStatus } from '@overture-os/contracts';
-import { useAdminTitles } from '@/components/admin-header';
 import {
+  Button,
+  Input,
+  StateBadge,
+  USER_SEARCH_DELAY_MS,
+  useDebouncedValue,
+  builtinRoleName,
   DataTable,
   resourceTableState,
   type DataTableColumn,
   type DataTableRow,
-} from '@/components/data-table';
-import { PageHeader } from '@/components/page-header';
-import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  USER_SEARCH_DELAY_MS,
-  useDebouncedValue,
-} from '@/hooks/use-debounced-value';
-import { usePagedResource, type Page } from '@/hooks/use-resource';
-import { isListChanged } from '@/lib/admin-errors';
-import { builtinRoleName } from '@/i18n/builtin-name';
-import { formatListTime, type Formatter } from '@/i18n/formats';
+  type Page,
+  isListChanged,
+  formatListTime,
+  type Formatter,
+  useAdminTitles,
+  PageHeader,
+} from '@overture-os/ui';
+import { useState } from 'react';
+import { SearchXIcon } from 'lucide-react';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import type { AdminUserSummary, UserStatus } from '@overture-os/contracts';
+
+import { usePagedResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
-import { adminRecordPath } from '@/lib/shell-route';
 import { AccountDialog } from './account-dialog';
-import { audienceApi } from '@/features/library/audience-api';
+import { adminRecordPath, audienceApi } from '@overture-os/client';
 
 const EMPTY_VALUE = '—';
 

@@ -1,0 +1,45 @@
+'use client';
+
+import { useAuiState } from '@assistant-ui/react';
+import { useTranslations } from 'use-intl';
+import { isPageRoute, parseShellRoute } from '@overture-os/client';
+import { APP_NAME, pageTitle } from '../../page-title';
+import { useAppPath } from '../../app-platform';
+import { selectMainItem } from '../../lib/shell/main-thread';
+import { useMainViewState } from '../../lib/shell/main-view-state';
+import { useDocumentTitle } from '../../use-document-title';
+
+/**
+ * UX-04: the browser tab title, which the Next route announcer reads. `/` → "New chat — Overture OS";
+ * TH-06 → "Chat not found — Overture OS"; TH-07 → "Overture OS"; the open thread → "{Title} — Overture OS"
+ * or "New chat — Overture OS". `/account` →
+ * "My access — Overture OS" (enterprise-access MC-7). `/notifications` → "Notifications — Overture OS" (attention-push
+ * MC-12). A panel, library or schedules address is titled by its own screen
+ * (`PageHeader`, `AdminGate`), which knows the record's name (custom-agents MC-1, MC-7, MC-18). While the URL thread is still
+ * resolving the previous title stays. Renders nothing.
+ */
+export function DocumentTitle() {
+  const t = useTranslations('shell');
+  const tCentre = useTranslations('notificationCentre');
+  const route = parseShellRoute(useAppPath());
+  const { view, routeThreadId, mainRemoteId } = useMainViewState();
+  const mainTitle = useAuiState((s) => selectMainItem(s)?.title);
+
+  const title = ((): string | undefined => {
+    if (route.kind === 'account') return pageTitle(t('page.account'));
+    if (route.kind === 'archive') return pageTitle(t('page.archive'));
+    if (route.kind === 'notifications') return pageTitle(tCentre('title'));
+    if (isPageRoute(route)) return undefined;
+    if (routeThreadId === undefined) return pageTitle(t('sidebar.newChat'));
+    if (view.kind === 'not-found') return pageTitle(t('notice.notFound.title'));
+    if (view.kind === 'load-error') return APP_NAME;
+    if (view.kind === 'switching' || mainRemoteId !== routeThreadId)
+      return undefined;
+    const text = mainTitle?.trim() ?? '';
+    return pageTitle(text === '' ? t('thread.untitled') : text);
+  })();
+
+  useDocumentTitle(title);
+
+  return null;
+}

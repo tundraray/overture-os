@@ -10,6 +10,7 @@ import {
   FileSummarySchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   MentionSchema,
+  MessageContextSchema,
   ScheduleMarkSchema,
 } from '@overture-os/contracts';
 import type {
@@ -47,6 +48,8 @@ const MessagePayloadSchemas = {
     files: z.array(FileSummarySchema),
     /** The message's mentions with their snapshots, carried into its entry as they are (composer-context KD-1). */
     mentions: z.array(MentionSchema),
+    /** What the user had open, carried into its entry as it is. */
+    context: MessageContextSchema.nullable(),
     resume: ResumeMarkSchema.optional(),
   }),
   agent_message: z.object({
@@ -235,7 +238,7 @@ export async function entriesOf(
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
     if (message.kind === userMessage) {
-      const { text, tools, schedule, files, mentions } =
+      const { text, tools, schedule, files, mentions, context } =
         MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
@@ -247,6 +250,7 @@ export async function entriesOf(
           sentAt: message.createdAt.toISOString(),
           files,
           mentions,
+          context,
         },
       });
     } else if (message.kind === agentMessage) {

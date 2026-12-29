@@ -19,6 +19,7 @@ import {
 import {
   AgentsRepository,
   type AgentVersionRow,
+  ConversationsRepository,
   ConversationTasksRepository,
   MessagesRepository,
   RuntimeModelCallsRepository,
@@ -36,13 +37,21 @@ import { fixSkipped, requestedRound, runPhase } from './test-run-rules';
 import { type TrainingActor, TrainingService } from './training.service';
 import { httpError } from '../common/api-error';
 
+/** A test run its starter reads. */
+interface FoundTestRun {
+  readonly row: TrainingRow;
+  readonly task: RuntimeTaskRow;
+  readonly description: string;
+}
+
 /** The number of the pool's task «create the agent», which `create_agent` completes. */
 const AGENT_TASK = 1;
 
 /**
  * The test run's routes (design-test-run.md, KD-6; design-trainer-dialog.md) and its tools' writes: the
- * result and the activation only for the starter — anybody else, a training's id or a deleted conversation is 404
- * TRAINING_NOT_FOUND. The view's numbers are counted on read.
+ * result and the activation only for the starter — anybody else, a training's id, a deleted conversation or one whose
+ * project he does not see is 404 TRAINING_NOT_FOUND. The tools of a running trainer do not ask for the project. The
+ * view's numbers are counted on read.
  */
 @Injectable()
 export class TestRunService {
@@ -52,6 +61,7 @@ export class TestRunService {
     private readonly tasks: TaskControl,
     private readonly trainings: TrainingsRepository,
     private readonly taskRows: RuntimeTasksRepository,
+    private readonly conversations: ConversationsRepository,
     private readonly agents: AgentsRepository,
     private readonly sessionTasks: ConversationTasksRepository,
     private readonly messages: MessagesRepository,
@@ -60,7 +70,8 @@ export class TestRunService {
 
   /** GET /api/test-runs/:testRunId. 404 TRAINING_NOT_FOUND. */
   async view(actor: AuthUser, testRunId: string): Promise<TestRunView> {
-    return (await this.viewOf(actor, testRunId)).view;
+    return (await this.viewOf(actor, await this.openTestRun(actor, testRunId)))
+      .view;
   }
 
   /**
@@ -69,9 +80,10 @@ export class TestRunService {
    * rights now. An active version made outside the run is told as such: no version of the run may replace it.
    */
   async versionsForStarter(ownerId: string, testRunId: string) {
+    const actor = await this.training.actorOf(ownerId);
     const { view, versions } = await this.viewOf(
-      await this.training.actorOf(ownerId),
-      testRunId,
+      actor,
+      await this.testRunOf(actor, testRunId),
     );
     const activeIsOfRun = view.rounds.some(
       (round) => round.version === view.activeVersion,
@@ -107,9 +119,8 @@ export class TestRunService {
   /** The run's view and its versions in order, version 1 first, read once for both callers. */
   private async viewOf(
     actor: Pick<TrainingActor, 'id' | 'trainOwn'>,
-    testRunId: string,
+    { row, task, description }: FoundTestRun,
   ): Promise<{ view: TestRunView; versions: AgentVersionRow[] }> {
-    const { row, task, description } = await this.testRunOf(actor, testRunId);
     const taskStatus = TaskStatusSchema.parse(task.status);
     const tree = await this.tasks.listTree(task.rootId, actor.id);
     const [pool, spent, agent, base, proposed, taken] = await Promise.all([
@@ -248,17 +259,29 @@ export class TestRunService {
     return { view, versions };
   }
 
-  /**
-   * POST /api/test-runs/:testRunId/activate with the version's number. 404 TRAINING_NOT_FOUND, 404 RECORD_NOT_FOUND,
-   * 403 TRAINING_FORBIDDEN, 409 TRAINING_NOT_ACTIVATABLE — the working phase, a version not of this run or already
-   * active —, 409 TRAINING_BASE_CHANGED — the active version is not of this run —, 409 TRAINING_SKILL_UNAVAILABLE.
-   */
+  /** POST /api/test-runs/:testRunId/activate with the version's number. 404 TRAINING_NOT_FOUND, then `activateVersion`. */
   async activate(
     actor: TrainingActor,
     testRunId: string,
     number: number,
   ): Promise<TrainingActivated> {
-    const { row, task } = await this.testRunOf(actor, testRunId);
+    return this.activateVersion(
+      actor,
+      await this.openTestRun(actor, testRunId),
+      number,
+    );
+  }
+
+  /**
+   * Makes the run's version `number` active. 404 RECORD_NOT_FOUND, 403 TRAINING_FORBIDDEN, 409 TRAINING_NOT_ACTIVATABLE — the
+   * working phase, a version not of this run or already active —, 409 TRAINING_BASE_CHANGED — the active version is not
+   * of this run —, 409 TRAINING_SKILL_UNAVAILABLE.
+   */
+  private async activateVersion(
+    actor: TrainingActor,
+    { row, task }: FoundTestRun,
+    number: number,
+  ): Promise<TrainingActivated> {
     if (row.agentId === null || row.baseVersionId === null)
       throw httpError('RECORD_NOT_FOUND');
     const target = await this.library.trainingTarget(actor, row.agentId);
@@ -310,9 +333,10 @@ export class TestRunService {
     testRunId: string,
     number: number,
   ): Promise<TrainingActivated> {
-    return this.activate(
-      await this.training.actorOf(ownerId),
-      testRunId,
+    const actor = await this.training.actorOf(ownerId);
+    return this.activateVersion(
+      actor,
+      await this.testRunOf(actor, testRunId),
       number,
     );
   }
@@ -365,11 +389,24 @@ export class TestRunService {
     return agent.id;
   }
 
+  /** {@link testRunOf} for a route: also 404 TRAINING_NOT_FOUND when its conversation is closed to the starter. */
+  private async openTestRun(
+    actor: Pick<AuthUser, 'id'>,
+    testRunId: string,
+  ): Promise<FoundTestRun> {
+    const found = await this.testRunOf(actor, testRunId);
+    if (
+      (await this.conversations.root(found.task.rootId, actor.id)) === undefined
+    )
+      throw httpError('TRAINING_NOT_FOUND');
+    return found;
+  }
+
   /** The test run its starter reads; another's, a training, a missing one or a deleted conversation — 404 TRAINING_NOT_FOUND. */
   private async testRunOf(
     actor: Pick<AuthUser, 'id'>,
     testRunId: string,
-  ): Promise<{ row: TrainingRow; task: RuntimeTaskRow; description: string }> {
+  ): Promise<FoundTestRun> {
     // The task first: a finished one seen here means its last commit is in the row read after it.
     const task = isUuid(testRunId)
       ? await this.taskRows.find(testRunId)

@@ -3,12 +3,12 @@ import {
   PRICE_FIELDS,
   type PriceField,
 } from '@overture-os/contracts';
-import { isApiRequestError } from '@/lib/api/api-request';
+import { isApiRequestError } from '@overture-os/client';
 import {
   modelRules,
   type FieldRuleKey,
   type ModelValues,
-} from '@/lib/form-rules';
+} from '@overture-os/ui';
 
 /**
  * The provider's model list, pure parts (model-catalogue design-web KD-3): which fields of a review row the

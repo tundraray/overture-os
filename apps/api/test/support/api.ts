@@ -28,6 +28,7 @@ import {
   type InterruptResponse,
   type RestartResponse,
   type SendMessageResponse,
+  type SendThreadMessageRequest,
   type SpendResponse,
   type StopResponse,
   type ThreadListResponse,
@@ -70,6 +71,17 @@ export function expectError(
   return expectBody(response, status, ApiErrorSchema);
 }
 
+/** The status of an answer, with the code of a refusal. */
+export const answerOf = ({ status, body }: Response): string =>
+  status < 400
+    ? String(status)
+    : `${status} ${(body as { errorCode?: string }).errorCode}`;
+
+/** What a send may carry beside its text and key. */
+type SendFields = Partial<
+  Pick<SendThreadMessageRequest, 'mentions' | 'projectId' | 'screen'>
+>;
+
 /** The API as one user sees it. */
 export interface ChatApi {
   /** The user the requests go as. */
@@ -85,7 +97,11 @@ export interface ChatApi {
   history(threadId: string, afterSeq?: number): Promise<ConversationView>;
   threadAgents(threadId: string): Promise<AgentNode[]>;
   /** `POST /threads/:id/messages`, 202, with a new send key on every call. */
-  send(threadId: string, text: string): Promise<SendMessageResponse>;
+  send(
+    threadId: string,
+    text: string,
+    fields?: SendFields,
+  ): Promise<SendMessageResponse>;
   /** `POST /threads/:id/interrupt`, 200; no body. */
   interrupt(threadId: string): Promise<InterruptResponse>;
 
@@ -159,13 +175,13 @@ export function chatApi(app: INestApplication<App>, session: Session): ChatApi {
       ),
     threadAgents: (threadId) =>
       ok(200, AgentTreeSchema, 'get', `/threads/${threadId}/agents`),
-    send: (threadId, text) =>
+    send: (threadId, text, fields) =>
       ok(
         202,
         SendMessageResponseSchema,
         'post',
         `/threads/${threadId}/messages`,
-        { text, sendKey: randomUUID() },
+        { text, sendKey: randomUUID(), ...fields },
       ),
     interrupt: (threadId) =>
       ok(

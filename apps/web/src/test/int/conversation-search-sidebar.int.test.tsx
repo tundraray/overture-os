@@ -18,12 +18,11 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
   conversationMatch,
-  deferred,
+  threadSummary,
   searchResponse,
   threadList,
-  threadSummary,
-  type Deferred,
-} from '@/test/fixtures';
+} from '@overture-os/contracts/testing';
+import { deferred, type Deferred } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

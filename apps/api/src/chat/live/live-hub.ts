@@ -83,17 +83,18 @@ const PING = messageEvent({ type: 'ping', data: {} });
  * connection per process listens on `runtime_tree`, `conversation_change` and `agent_text_delta` and hands the
  * signals to the open SSE streams. A runtime signal becomes `change` events by the rule of `runtimeChanges`, sent to
  * every stream of the conversation's owner; a `conversation_change` signal carries a ready event and its owner and
- * goes to that owner's streams as it is; a text part goes only to the owner's streams that watch its agent
- * (live-filter.ts).
+ * goes to that owner's streams; a text part goes only to the owner's streams that watch its agent (live-filter.ts).
+ * Every event and part of a conversation that has a receiver leaves only while the owner sees its root (`rootOwner`);
+ * `deleted`, whose root is already marked, and a notice, which names no conversation, go without that read.
  *
  * Only the streams live in memory (ADR-0001): a conversation is its root session, so an event names it by the
  * tree's root id, and the owner of a runtime signal is read only when the rule gives an event — one row of
  * `conversations` by its primary key, never remembered. A deleted conversation's root is marked and so has no
  * owner (`rootOwner` answers `undefined`): the runtime signals of its tree go to nobody, on this or another API
  * instance, from the moment the deletion commits; its `deleted` event carries the owner. A root that is no
- * conversation (a tree of another task type) has no owner either, and a signal nobody can receive is dropped. A
- * lost connection is reopened every second, and then every stream gets `ready`: the signals of the gap are lost and
- * the web rereads its screen.
+ * conversation (a tree of another task type) and one whose project is closed to its owner have none either, and a
+ * signal nobody can receive is dropped. A lost connection is reopened every second, and then every stream gets
+ * `ready`: the signals of the gap are lost and the web rereads its screen.
  */
 @Injectable()
 export class LiveHub
@@ -210,13 +211,13 @@ export class LiveHub
     // An attention event or a notice of an owner without streams goes push, so this signal is parsed even when nobody
     // listens.
     if (channel === CONVERSATION_CHANGE_CHANNEL) {
-      this.conversationSignal(payload);
+      await this.conversationSignal(payload);
       return;
     }
     // Nobody to tell: drop before parsing or looking anything up.
     if (this.streams.size === 0) return;
     if (channel === RUNTIME_TREE_CHANNEL) await this.runtimeSignal(payload);
-    else if (channel === AGENT_TEXT_DELTA_CHANNEL) this.delta(payload);
+    else if (channel === AGENT_TEXT_DELTA_CHANNEL) await this.delta(payload);
   }
 
   /** A task's row was written: its change events, when the rule gives any, to the conversation's owner. */
@@ -230,11 +231,11 @@ export class LiveHub
   }
 
   /**
-   * A ready event of its writer: to its owner's streams, without the rule or a read. An attention event or a notice
-   * of an owner with no stream in this process goes to `PushService`, not awaited: a slow push service must not hold
-   * the signals behind it.
+   * A ready event of its writer: to its owner's streams, unless the conversation is closed to him. An attention event or
+   * a notice of an owner with no stream in this process goes to `PushService`, which reads the conversation itself, not
+   * awaited: a slow push service must not hold the signals behind it.
    */
-  private conversationSignal(payload: string): void {
+  private async conversationSignal(payload: string): Promise<void> {
     const { ownerId, event } = ConversationChangeSignalSchema.parse(
       JSON.parse(payload),
     );
@@ -244,7 +245,16 @@ export class LiveHub
       if (event.type === 'notice') this.push.sendNotice(ownerId, event.data);
       return;
     }
+    const checked =
+      event.type === 'attention' ||
+      (event.type === 'change' && event.data.kind !== 'deleted');
+    if (checked && !(await this.seenByOwner(event.data.threadId))) return;
     this.send(CONVERSATION_CHANGE_CHANNEL, ownerId, event);
+  }
+
+  /** The conversation is live and its owner sees it now. */
+  private async seenByOwner(rootId: string): Promise<boolean> {
+    return (await this.conversations.rootOwner(rootId)) !== undefined;
   }
 
   /** One event of a conversation or a notice to every stream of the owner. */
@@ -265,12 +275,17 @@ export class LiveHub
     for (const stream of targets) stream.subscriber.next(message);
   }
 
-  /** A model call's part: only to the owner's streams that watch its agent or the root's conversation. */
-  private delta(payload: string): void {
+  /**
+   * A model call's part: only to the owner's streams that watch its agent or the root's conversation, while the owner
+   * sees the root. The root is read only for a part some stream watches.
+   */
+  private async delta(payload: string): Promise<void> {
     const delta = TextDeltaSchema.parse(JSON.parse(payload));
-    const { ownerId: _ownerId, rootId: _rootId, ...data } = delta;
+    const targets = deltaTargets(delta, this.streams);
+    if (targets.length === 0) return;
+    const { ownerId: _ownerId, rootId, ...data } = delta;
+    if (!(await this.seenByOwner(rootId))) return;
     const event = messageEvent({ type: 'delta', data });
-    for (const stream of deltaTargets(delta, this.streams))
-      stream.subscriber.next(event);
+    for (const stream of targets) stream.subscriber.next(event);
   }
 }

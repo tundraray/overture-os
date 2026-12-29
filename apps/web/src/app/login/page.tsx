@@ -1,6 +1,5 @@
-import { Suspense } from 'react';
 import { LoginForm } from '@/features/auth/login-form';
-import { LoginHeading } from '@/features/auth/login-heading';
+import { LoginLayout } from '@/features/auth/login-layout';
 
 type LoginQuery = PageProps<'/login'>['searchParams'];
 
@@ -10,20 +9,9 @@ const firstOf = (value: string | string[] | undefined): string | undefined =>
 /** uxrd Screen 1: a page of its own, outside the (chat) shell. */
 export default function LoginPage({ searchParams }: PageProps<'/login'>) {
   return (
-    <main className="flex min-h-svh flex-col items-center bg-background px-4 pt-[16svh] pb-12">
-      <div className="flex w-full max-w-[400px] flex-col gap-6">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <p className="text-body font-medium text-muted-foreground">
-            ◆ Overture OS
-          </p>
-          <LoginHeading />
-        </div>
-        {/* The query is request data: with cacheComponents it is read inside a Suspense boundary. */}
-        <Suspense fallback={null}>
-          <LoginFormFromQuery searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <LoginLayout heading="heading">
+      <LoginFormFromQuery searchParams={searchParams} />
+    </LoginLayout>
   );
 }
 

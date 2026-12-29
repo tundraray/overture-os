@@ -1,12 +1,12 @@
 'use client';
 
+import { RoleList } from './role-list';
+import { RolePage } from './role-page';
 import {
   ADMIN_RECORD_TABS,
   type AdminPage,
   type AdminRecordTab,
-} from '@/lib/shell-route';
-import { RoleList } from './role-list';
-import { RolePage } from './role-page';
+} from '@overture-os/client';
 
 type RolesSectionProps = { page: AdminPage };
 

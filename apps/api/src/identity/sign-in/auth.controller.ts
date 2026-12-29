@@ -13,6 +13,8 @@ import {
 } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  DesktopAuthorizeBodySchema,
+  DesktopExchangeBodySchema,
   LanguageBodySchema,
   NewsSeenBodySchema,
   nextPath,
@@ -23,6 +25,9 @@ import {
   ThemeBodySchema,
   TimeZoneBodySchema,
   type CurrentUser,
+  type DesktopAuthorization,
+  type DesktopAuthorizeBody,
+  type DesktopExchangeBody,
   type LanguageBody,
   type NewsSeenBody,
   type NotificationLevelBody,
@@ -43,7 +48,7 @@ import {
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { SettingsService } from '../../settings/settings.service';
 import type { AuthedRequest } from '../auth-user';
-import { LOGIN_REQUEST_TTL_MS } from './oidc-sign-in';
+import { LOGIN_REQUEST_TTL_MS } from './login-request';
 import { ProvidersService } from '../providers/providers.service';
 import { Public } from '../public.decorator';
 import {
@@ -75,7 +80,7 @@ function loginPageUrl(reason: SignInError, providerId: string): string {
   return `${frontendOrigin()}/login?${query.toString()}`;
 }
 
-/** Sign-in and session routes for the web (design-identity.md, Contract Definitions). */
+/** Sign-in and session routes for the web and desktop. */
 @Controller('auth')
 export class AuthController {
   private readonly logger: Logger;
@@ -97,6 +102,28 @@ export class AuthController {
   @Get('providers')
   providerButtons(): Promise<ProviderButtonList> {
     return this.providers.buttons();
+  }
+
+  @Post('desktop/authorize')
+  @HttpCode(200)
+  authorizeDesktop(
+    @Body(new ZodValidationPipe(DesktopAuthorizeBodySchema))
+    body: DesktopAuthorizeBody,
+    @Req() req: AuthedRequest,
+  ): Promise<DesktopAuthorization> {
+    return this.signIn.authorizeDesktop(req.user, body);
+  }
+
+  @Public()
+  @Post('desktop/exchange')
+  @HttpCode(204)
+  async exchangeDesktop(
+    @Body(new ZodValidationPipe(DesktopExchangeBodySchema))
+    body: DesktopExchangeBody,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const session = await this.signIn.exchangeDesktop(body);
+    setSessionCookie(res, session.token);
   }
 
   /** Flow 1, start: 302 to the provider with the `aos_login` cookie, or to the login page. */

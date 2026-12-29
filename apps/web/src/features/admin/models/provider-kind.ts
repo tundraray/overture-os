@@ -1,5 +1,5 @@
 import type { ModelProviderKind } from '@overture-os/contracts';
-import type { ModelsTranslator } from '@/i18n/catalog';
+import type { ModelsTranslator } from '@overture-os/ui';
 
 export type ProviderKindText = {
   /** MC-3, MC-4: the type's name. */

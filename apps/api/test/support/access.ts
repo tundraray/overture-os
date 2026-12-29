@@ -493,7 +493,8 @@ export async function allowRole(
  * conversation may stand on a version of another user's agent, which the cascade of that owner would delete.
  * Their schedules and documents go before them: a schedule and its runs name a conversation by a no-action key, and
  * so does a document version its author, which one statement deleting the whole tree may check before the cascade
- * has taken the document.
+ * has taken the document. Their projects go after the conversations and before the users: both hold a project by a
+ * restrict key.
  */
 export async function removeRunRows(
   pool: DatabaseConnection['pool'],
@@ -518,6 +519,10 @@ export async function removeRunRows(
   );
   await pool.query(
     'DELETE FROM app.conversations WHERE owner_id = ANY($1::uuid[])',
+    [users],
+  );
+  await pool.query(
+    'DELETE FROM app.projects WHERE owner_id = ANY($1::uuid[])',
     [users],
   );
   await pool.query(

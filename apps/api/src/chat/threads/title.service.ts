@@ -1,11 +1,13 @@
 import { type HttpException, Inject, Injectable } from '@nestjs/common';
 import {
+  attachedFiles,
   ConversationOperations,
   ViewOperations,
   ModelClient,
   ModelNotConfiguredError,
   ModelRefusedError,
   OwnerDisabledError,
+  type UserMessageEntry,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { ThreadSummary } from '@overture-os/contracts';
@@ -37,6 +39,14 @@ export type EnsureTitleRequest = {
   /** What the title follows when this send created the root; otherwise the root's task is read. */
   readonly first?: TitleSource;
 };
+
+/** What a stored message gives to a title: its text and the files the user attached, not the snapshots of what it refers to. */
+const sourceOf = ({
+  content,
+}: Pick<UserMessageEntry, 'content'>): TitleSource => ({
+  text: content.text,
+  files: attachedFiles(content),
+});
 
 /** Why the access gate refused the title call; `undefined` for any other error, which is a failure. */
 function refusalReason(error: unknown): string | undefined {
@@ -161,7 +171,7 @@ export class TitleService {
     const owned = await ownedRoot(this.conversationOps, threadId, ownerId);
     if (owned.titleSetByHand) throw this.setByHand(threadId, ownerId);
     const messages = await this.conversationOps.lastMessages(
-      threadId,
+      owned,
       RETITLE_MESSAGES,
     );
     const startedAt = Date.now();
@@ -222,18 +232,16 @@ export class TitleService {
    */
   private async titleOf(
     ownerId: string,
-    messages: readonly { readonly content: TitleSource }[],
+    messages: readonly UserMessageEntry[],
   ): Promise<string> {
     const texts = messages
       .map(({ content }) => content.text)
       .filter((text) => text.trim() !== '');
     if (texts.length > 0) return this.modelTitle(ownerId, texts);
-    const withFiles = messages.findLast(
-      ({ content }) => content.files.length > 0,
+    const last = messages.findLast(
+      ({ content }) => attachedFiles(content).length > 0,
     );
-    return withFiles === undefined
-      ? ''
-      : (fileNamesTitle(withFiles.content) ?? '');
+    return last === undefined ? '' : (fileNamesTitle(sourceOf(last)) ?? '');
   }
 
   /** The title model's answer over the messages' texts, oldest first, normalized; `''` when no usable title remains. */
@@ -262,6 +270,6 @@ export class TitleService {
       ownerId,
       limit: 1,
     });
-    return first?.kind === 'task' ? first.content : undefined;
+    return first?.kind === 'task' ? sourceOf(first) : undefined;
   }
 }

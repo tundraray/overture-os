@@ -32,13 +32,13 @@ import type {
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
-  conversationView,
-  fixtureId,
   fixtureTime,
   historyEntry,
-  threadList,
+  conversationView,
   threadSummary,
-} from '@/test/fixtures';
+  fixtureId,
+  threadList,
+} from '@overture-os/contracts/testing';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -338,6 +338,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
       files: [],
       tools: [],
       mentions: [],
+      screen: null,
       sendAt: '2099-01-01T09:00:00.000Z',
       createdAt: fixtureTime(3),
       refusal,

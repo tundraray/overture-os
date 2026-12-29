@@ -1,10 +1,11 @@
-import type {
-  AgentConfirmation,
-  AgentHistoryEntry,
-  AgentView as AgentsAgentView,
-  DeepAgentRun,
-  HistoryWindow,
-  ViewOperations,
+import {
+  type AgentConfirmation,
+  type AgentHistoryEntry,
+  type AgentView as AgentsAgentView,
+  type DeepAgentRun,
+  type HistoryWindow,
+  type ShownMessages,
+  type ViewOperations,
 } from '@overture-os/agents';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -16,6 +17,7 @@ import {
   EDIT_RECORD_TOOL,
   FileSummarySchema,
   MentionSchema,
+  MessageContextSchema,
   HISTORY_PAGE_SIZE,
   IdSchema,
   LIBRARY_RECORD_CONFIRMATION,
@@ -132,6 +134,14 @@ export function toAgentTree(
   return nodesOf(parentId);
 }
 
+/** A message without its context, which only the agent reads. */
+function withoutContext<Content extends { readonly context: unknown }>({
+  context: _context,
+  ...shown
+}: Content) {
+  return shown;
+}
+
 /**
  * A history entry as stored (KD-4); a `model_answer` keeps its tool calls. The chip of a `task` or a
  * `user_message` and the `refusalDetail` of a `tool_result` pass as stored.
@@ -152,6 +162,10 @@ export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
           firstTokenAt: entry.content.firstTokenAt,
         },
       };
+    case 'task':
+      return { ...entry, createdAt, content: withoutContext(entry.content) };
+    case 'user_message':
+      return { ...entry, createdAt, content: withoutContext(entry.content) };
     default:
       return { ...entry, createdAt };
   }
@@ -320,6 +334,7 @@ const TextPayloadSchema = z.object({ text: z.string() });
 const UserPayloadSchema = TextPayloadSchema.extend({
   files: z.array(FileSummarySchema),
   mentions: z.array(MentionSchema),
+  context: MessageContextSchema.nullable(),
 });
 
 const {
@@ -374,10 +389,8 @@ export function toPending(
       };
       switch (message.kind) {
         case userMessage: {
-          const { text, files, mentions } = UserPayloadSchema.parse(
-            message.payload,
-          );
-          return { ...base, source: 'user', text, files, mentions };
+          const payload = UserPayloadSchema.parse(message.payload);
+          return { ...base, source: 'user', ...withoutContext(payload) };
         }
         case agentMessage:
           return {
@@ -401,6 +414,21 @@ export function toPending(
           );
       }
     });
+}
+
+/** The queue with what the owner sees now of each message's mentions and files. */
+export async function shownPending(
+  shownMessages: ShownMessages,
+  ownerId: string,
+  pending: readonly PendingMessage[],
+): Promise<PendingMessage[]> {
+  const shown = await shownMessages.contents(
+    ownerId,
+    pending.filter((message) => message.source === 'user'),
+  );
+  return pending.map((message) =>
+    message.source === 'user' ? shown(message) : message,
+  );
 }
 
 /**

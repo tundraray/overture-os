@@ -59,6 +59,7 @@ const SECTION_ORDER = [
   'tools',
   'connect',
   'unavailable',
+  'open',
   'mode',
 ] as const;
 

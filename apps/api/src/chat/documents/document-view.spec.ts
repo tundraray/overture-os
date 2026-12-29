@@ -10,6 +10,7 @@ const item: DocumentItem = {
   conversationId: 'conversation-agent',
   rootId: 'conversation-root',
   deletedAt: null,
+  rootSeen: true,
   title: 'Plan',
   description: 'The plan',
   report: false,

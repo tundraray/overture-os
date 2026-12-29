@@ -38,7 +38,7 @@ const documentFields = {
   report: z.boolean(),
 };
 
-const SpaceDocumentSchema = z.discriminatedUnion('access', [
+export const SpaceDocumentSchema = z.discriminatedUnion('access', [
   z.object({
     ...documentFields,
     access: z.literal('owner'),

@@ -1,18 +1,20 @@
 'use client';
 
-import { useFormatter, useTranslations } from 'next-intl';
-import type { Grant } from '@overture-os/contracts';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+  quotaRules,
+  quotaUsdOf,
+  type Formatter,
+  AdminForm,
+  AdminTextField,
+} from '@overture-os/ui';
+import { useFormatter, useTranslations } from 'next-intl';
+import type { Grant } from '@overture-os/contracts';
 import { adminApi } from '@/features/admin/admin-api';
-import { quotaRules, quotaUsdOf } from '@/lib/form-rules';
-import type { Formatter } from '@/i18n/formats';
-import { AdminForm, AdminTextField } from '@/components/admin-form';
 
 /** The quota as the field shows it: the dollars the admin set, the page's decimal mark, no grouping; none → empty. */
 const quotaText = (format: Formatter, quotaUsd: number | null): string =>

@@ -1,3 +1,4 @@
+import type { ShownMessages } from '@overture-os/agents';
 import {
   type DelayedMessage,
   DelayedMessageContentSchema,
@@ -20,13 +21,28 @@ export function claimSends(
   return source === 'now' || held.refusal === null;
 }
 
-/** A row as the conversation's view carries it (composer-context «Отложенное сообщение»). */
-export function toDelayedMessage(row: DelayedMessageRow): DelayedMessage {
-  return {
+/**
+ * The rows as the owner reads them (composer-context «Отложенное сообщение»): a mention of a conversation whose project is
+ * closed to him, or of its document, names nothing. The row keeps the reference for the send.
+ */
+export async function shownDelayed(
+  shownMessages: ShownMessages,
+  ownerId: string,
+  rows: readonly DelayedMessageRow[],
+): Promise<DelayedMessage[]> {
+  const messages = rows.map((row) => ({
     id: row.id,
     ...DelayedMessageContentSchema.parse(row.message),
     sendAt: row.sendAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
     refusal: SendRefusalSchema.nullable().parse(row.refusal),
-  };
+  }));
+  const shown = await shownMessages.refs(
+    ownerId,
+    messages.flatMap(({ mentions }) => mentions),
+  );
+  return messages.map((message) => ({
+    ...message,
+    mentions: message.mentions.map(shown),
+  }));
 }

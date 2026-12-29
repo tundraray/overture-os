@@ -56,10 +56,11 @@ export function loginPath({
   reason,
   next,
 }: {
-  reason: LoginReason;
+  reason?: LoginReason;
   next?: string;
 }): string {
-  const query = new URLSearchParams({ reason });
+  const query = new URLSearchParams();
+  if (reason !== undefined) query.set('reason', reason);
   if (next !== undefined) query.set('next', next);
   return `/login?${query.toString()}`;
 }

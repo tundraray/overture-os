@@ -40,10 +40,12 @@ import {
   filesExceedExportLimit,
 } from '../session/export-file';
 import { type UserMessageEntry, History } from '../session/history';
-import { callIdOf } from '../session/history-entries';
+import { attachedFiles, callIdOf } from '../session/history-entries';
+import { ShownMessages } from '../session/shown-messages';
 import {
   importedEntries,
   importedTitle,
+  mentionedRootsByFile,
   parseImportFile,
   withNewFileIds,
   withNewReportDocuments,
@@ -111,7 +113,8 @@ function boundaryFields(boundary: ForkBoundary | undefined) {
     seq: boundary.seq,
     tools: boundary.tools.map(toToolChoice),
     mentions: boundary.mentions.length,
-    mentionFileIds: boundary.mentionFiles.map((file) => file.id),
+    screen: boundary.screen.kind,
+    snapshotFileIds: boundary.snapshotFiles.map((file) => file.id),
   };
 }
 
@@ -173,6 +176,8 @@ export class ConversationOperations {
     @Inject(NotepadDocuments)
     private readonly documents: NotepadDocuments,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
+    /** An export gives a message's references as the owner sees them. */
+    @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
     /** A fork by an edit gets the edited message in the transaction that creates it (improvements Flow 3). */
     @Inject(Inbox) private readonly inbox: Pick<Inbox, 'enqueue'>,
     /** The sender of the conversation's own events (`signalConversation`). */
@@ -227,16 +232,23 @@ export class ConversationOperations {
 
   /**
    * The last `limit` user messages of a root the caller has already checked as the owner's — `task` and
-   * `user_message` entries, those a schedule or the tracker sent included — oldest first (read-marks KD-5).
+   * `user_message` entries, those a schedule or the tracker sent included — oldest first, as he sees
+   * them now.
    */
-  lastMessages(rootId: string, limit: number): Promise<UserMessageEntry[]> {
-    return this.history.lastMessages(rootId, limit);
+  async lastMessages(
+    { rootId, ownerId }: Pick<RootSession, 'rootId' | 'ownerId'>,
+    limit: number,
+  ): Promise<UserMessageEntry[]> {
+    return this.shownMessages.entries(
+      ownerId,
+      await this.history.lastMessages(rootId, limit),
+    );
   }
 
   /**
    * The export file of a root the caller has already checked as the owner's (history-organisation KD-5, Flow 3): the
-   * committed entries of the root, the full results of its calls, the documents and the files of the tree. Nothing
-   * waits for the agent. The files' base64 is measured before their bytes are read, the finished text once more.
+   * committed entries of the root, the full results of its calls, the documents and the files of the tree. A message
+   * goes without its context, its mentions and files as the owner sees them now. Nothing waits for the agent. The files' base64 is measured before their bytes are read, the finished text once more.
    */
   async exportFile(root: RootSession): Promise<ConversationExport> {
     const { rootId, ownerId } = root;
@@ -261,9 +273,12 @@ export class ConversationOperations {
 
   private async buildExport(root: RootSession): Promise<ConversationExport> {
     const { rootId, ownerId } = root;
-    const files = await this.fileRows.listInTree(rootId, ownerId, []);
+    const files = await this.fileRows.shownInTree(rootId, ownerId);
     if (filesExceedExportLimit(files.map((file) => file.size))) return tooLarge;
-    const entries = await this.messageRows.after(rootId, 0);
+    const entries = await this.shownMessages.entries(
+      ownerId,
+      await this.history.after(rootId, 0),
+    );
     const toolResults = await this.resultRows.ofSession(rootId);
     const documents = await this.documentRows.fullInTree(rootId);
     const bytes = new Map(
@@ -409,7 +424,7 @@ export class ConversationOperations {
    * Forks the owner's conversation (create-and-test design-fork.md, Flow 1; improvements design-server.md, Flow 3):
    * a boundary that names no message it may end at, then the refusal by its tree (KD-4), then one transaction — a
    * `chat` root on the source root's start with the source's first entry, its history copied through the boundary
-   * and its title (KD-2, KD-3). The whole fork and the aside wait for a message, and the model is not called; a fork
+   * and its title, in the source's project. The whole fork and the aside wait for a message, and the model is not called; a fork
    * by an edit gets the edited message in the same transaction and answers it. An edit of the first message copies
    * nothing: the edited text is the fork's `task` entry.
    */
@@ -446,11 +461,11 @@ export class ConversationOperations {
     const throughSeq = inherited?.throughSeq;
     const edit = boundary?.kind === 'edit' ? boundary : undefined;
     // The edit takes the files of the message it replaces; without text it needs some (conversation-files DC-3).
-    // The snapshot files of its mentions are not among them: the edit brings its own (composer-context DC-4).
+    // The snapshot files of its mentions and open document are not among them: the edit brings its own.
     const keptFiles = inherited?.files ?? [];
     if (edit !== undefined && edit.text === '' && keptFiles.length === 0)
       return { kind: 'empty_edit' };
-    const editedFiles = [...keptFiles, ...(edit?.mentionFiles ?? [])];
+    const editedFiles = [...keptFiles, ...(edit?.snapshotFiles ?? [])];
     if (reason !== null) return { kind: 'refused', reason };
     const session = await this.sessions.get(threadId);
     const source = await this.sessionRows.root(threadId, ownerId);
@@ -485,8 +500,9 @@ export class ConversationOperations {
           schedule: null,
           files: editedFiles,
           mentions: edit.mentions,
+          screen: edit.screen,
         }
-      : first.content;
+      : { ...first.content, screen: first.content.context?.screen };
     const { agentId } = await createAgent(this.creation, {
       task: {
         type: CHAT_TASK_TYPE,
@@ -498,6 +514,9 @@ export class ConversationOperations {
         prompt: firstEntry.text,
         files: firstEntry.files,
         mentions: firstEntry.mentions,
+        ...(firstEntry.screen === undefined
+          ? {}
+          : { screen: firstEntry.screen }),
         description: session.description,
         reasoning: turn.reasoning,
         tools: firstEntry.tools,
@@ -508,6 +527,7 @@ export class ConversationOperations {
         ...(firstEdited || first.content.sentAt === null
           ? {}
           : { sentAt: first.content.sentAt }),
+        ...(source.projectId === null ? {} : { projectId: source.projectId }),
       },
       after: async (forkId) => {
         if (firstEdited) {
@@ -543,6 +563,11 @@ export class ConversationOperations {
               tools: edit.tools,
               files: editedFiles,
               mentions: edit.mentions,
+              context: {
+                projectId: source.projectId,
+                threadId: forkId,
+                screen: edit.screen,
+              },
             },
             revive: true,
           });
@@ -599,6 +624,7 @@ export class ConversationOperations {
       { parentId: null, callerModel: null },
     );
     const fileIds = new Map(files.map((file) => [file.id, file.newId]));
+    const mentionedRoots = mentionedRootsByFile(exported.entries);
     const [first, ...rest] = withNewFileIds(
       importedEntries(exported.entries),
       fileIds,
@@ -625,6 +651,7 @@ export class ConversationOperations {
             id: file.newId,
             ownerId,
             addedBy: file.savedByAgent ? rootId : null,
+            mentionedRootId: mentionedRoots.get(file.id) ?? null,
             name: file.name,
             bytes: file.bytes,
             declaredType: file.mediaType,
@@ -684,7 +711,7 @@ export class ConversationOperations {
 
   /**
    * The last entry the fork inherits by its boundary, read from the source root's history, and the files of the
-   * message at the boundary but those of its mentions' snapshots (composer-context DC-4); `null` when it names no
+   * message at the boundary but those of the snapshots of its mentions and open document; `null` when it names no
    * message.
    */
   private async inheritedThrough(
@@ -701,13 +728,7 @@ export class ConversationOperations {
     if (throughSeq === null) return null;
     const isMessage = entry?.kind === 'task' || entry?.kind === 'user_message';
     if (!isMessage) return { throughSeq, files: [] };
-    const snapshotFiles = new Set(
-      entry.content.mentions.map((mention) => mention.fileId),
-    );
-    return {
-      throughSeq,
-      files: entry.content.files.filter((file) => !snapshotFiles.has(file.id)),
-    };
+    return { throughSeq, files: attachedFiles(entry.content) };
   }
 }
 

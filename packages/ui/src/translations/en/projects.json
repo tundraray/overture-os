@@ -1,0 +1,43 @@
+{
+  "title": "Projects",
+  "create": "Create project",
+  "owner": "Owner: {name}",
+  "emptyTitle": "No projects yet",
+  "emptyHint": "A project keeps the chats and documents of one piece of work together. You can share it with colleagues.",
+  "new": {
+    "title": "New project",
+    "name": "Name",
+    "create": "Create",
+    "creating": "Creating…",
+    "failed": "Couldn't create the project. Try again."
+  },
+  "ofChat": "Project “{name}”",
+  "chatMark": ", in project “{name}”",
+  "matchMark": ", project “{name}”",
+  "actions": "Actions for project “{name}”",
+  "share": "Share",
+  "shareConsequence": "Colleagues will see the project in their list and can start their own chats in it. Your chats and documents stay closed to them.",
+  "rename": "Rename",
+  "nameLabel": "Project name",
+  "renameFailed": "Couldn't rename the project. Try again.",
+  "settingFailed": "Couldn't save the setting. Try again.",
+  "marks": {
+    "title": "Same on all my computers",
+    "width": "Sidebar width",
+    "open": "Sidebar open or hidden"
+  },
+  "folder": {
+    "title": "Folder on this computer",
+    "choose": "Choose folder",
+    "hint": "The path stays on this computer. Your colleagues have their own folders.",
+    "change": "Change"
+  },
+  "lists": {
+    "chats": "Chats · {count}",
+    "chatsEmpty": "Chats",
+    "noChats": "No chats yet. Write a message below to start one in this project.",
+    "documents": "Documents · {count}",
+    "documentLine": "{author} · {time}",
+    "showMore": "Show more"
+  }
+}

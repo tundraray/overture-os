@@ -10,11 +10,12 @@ export interface LibraryViewer {
   readonly roleIds: readonly string[];
 }
 
-/** What is shared: an agent of any kind, a document or a file. */
+/** What is shared: an agent of any kind, a document, a file or a project. */
 export type SharedSubject =
   | { readonly agentId: string }
   | { readonly documentId: number }
-  | { readonly fileId: string };
+  | { readonly fileId: string }
+  | { readonly projectId: string };
 
 /** A holder row: exactly one of "everyone", a role and a user is set. */
 export type ShareRow = Pick<
@@ -37,7 +38,8 @@ function ofSubject(subject: SharedSubject): SQL {
   if ('agentId' in subject) return eq(agentShares.agentId, subject.agentId);
   if ('documentId' in subject)
     return eq(agentShares.documentId, subject.documentId);
-  return eq(agentShares.fileId, subject.fileId);
+  if ('fileId' in subject) return eq(agentShares.fileId, subject.fileId);
+  return eq(agentShares.projectId, subject.projectId);
 }
 
 /**
@@ -70,7 +72,7 @@ export function holdsViewer(
   );
 }
 
-/** Drizzle queries of `agent_shares`: who holds an agent, a document or a file, and at what level. */
+/** Drizzle queries of `agent_shares`: who holds an agent, a document, a file or a project, and at what level. */
 export class SharesRepository {
   constructor(private readonly db: Db) {}
 

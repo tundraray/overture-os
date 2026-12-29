@@ -68,6 +68,7 @@ const API_ERRORS: Record<
   // Identity (design-identity.md, Error handling).
   AUTH_REQUIRED: { status: 401, message: 'Authentication required' },
   ACCOUNT_DISABLED: { status: 401, message: 'Account disabled' },
+  ACCOUNT_CHANGED: { status: 409, message: 'Signed-in account changed' },
   INVALID_CREDENTIALS: { status: 401, message: 'Invalid login or password' },
   ADMIN_REQUIRED: { status: 403, message: 'Administrator right required' },
   ORIGIN_REJECTED: { status: 403, message: 'Origin rejected' },
@@ -153,6 +154,7 @@ const API_ERRORS: Record<
   DELAYED_NOT_FOUND: { status: 404, message: 'Delayed message not found' },
   SEND_AT_PASSED: { status: 400, message: 'Send time has passed' },
   SECTION_NOT_FOUND: { status: 404, message: 'Section not found' },
+  PROJECT_NOT_FOUND: { status: 404, message: 'Project not found' },
   EXPORT_TOO_LARGE: { status: 422, message: 'Export too large' },
   IMPORT_INVALID: { status: 400, message: 'Not an export file' },
   IMPORT_FILE_TOO_LARGE: {

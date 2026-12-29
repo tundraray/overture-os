@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { focusShellTarget, hashFocusTarget } from '@/lib/focus';
-import type { AdminPage, AdminSection } from '@/lib/shell-route';
 import { AppearanceSection } from './appearance-section';
 import { InstructionsSection } from './instructions-section';
 import { LibrarySection } from './library/library-section';
@@ -11,6 +9,9 @@ import { RolesSection } from './roles/roles-section';
 import { ServersSection } from './servers/servers-section';
 import { SignInSection } from './sign-in/sign-in-section';
 import { UsersSection } from './users/users-section';
+import { focusShellTarget, hashFocusTarget } from '@overture-os/ui';
+import type { AdminPage, AdminSection } from '@overture-os/client';
+import { logger } from '@/lib/logger';
 
 type AdminScreenProps = { section: AdminSection; page: AdminPage };
 
@@ -34,7 +35,7 @@ export function AdminScreen({ section, page }: AdminScreenProps) {
     // A new system record's editor leads focus to its field "Name" (deep-agents UXRD, Accessibility).
     if (page.kind === 'new' && page.recordKind !== undefined) return;
     // A setting form's anchor (the palette's «Settings») leads focus to the form's heading instead.
-    focusShellTarget(hashFocusTarget(hash) ?? 'page-title');
+    focusShellTarget(hashFocusTarget(hash) ?? 'page-title', logger);
   });
 
   switch (section) {

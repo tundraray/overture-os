@@ -1,0 +1,74 @@
+{
+  "removeNamed": "Remove: {name}",
+  "close": "Close",
+  "notifications": "Notifications",
+  "sidebar": "Sidebar",
+  "chatHistory": "Chat history",
+  "resizeSidebar": "Resize sidebar",
+  "closeMenu": "Close menu",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "saving": "Saving…",
+  "saved": "Saved",
+  "cancel": "Cancel",
+  "copyFailed": "Couldn't copy",
+  "instructionField": {
+    "left": "{count, plural, one {# character left} other {# characters left}}",
+    "over": "{count, plural, one {# character over the limit} other {# characters over the limit}}",
+    "cut": "{count, plural, one {Shorten the text by # character} other {Shorten the text by # characters}}",
+    "changed": "Unsaved changes",
+    "discard": "Discard changes",
+    "save": "Save",
+    "loadFailed": "Couldn’t load",
+    "retry": "Retry"
+  },
+  "agentField": {
+    "label": "Agent",
+    "chatAgent": "Chat agent"
+  },
+  "builtinNames": {
+    "chat": "Main chat",
+    "deep_agent": "Deep agent",
+    "trainer": "Trainer",
+    "judge": "Judge",
+    "super_admin": "Super administrator",
+    "everyone": "All users"
+  },
+  "trainerRuns": {
+    "pairJudge": "Judge of pair {pair} of attempt {attempt}",
+    "test": "Test {test}",
+    "testJudge": "Judge of test {test}"
+  },
+  "versionHistory": {
+    "current": "Current"
+  },
+  "textDiff": {
+    "added": "Added:",
+    "removed": "Removed:",
+    "summary": "Lines added: {added}, removed: {removed}",
+    "showMore": "{count, plural, one {Show # more unchanged line} other {Show # more unchanged lines}}",
+    "noChanges": "No changes",
+    "tooLarge": "The texts are too large to compare",
+    "accept": "Accept",
+    "reject": "Reject",
+    "choice": "The document was saved after this suggestion. Which text should stay?",
+    "takeProposal": "Take suggestion",
+    "keepCurrent": "Keep current",
+    "acceptFailed": "Couldn't accept the changes",
+    "rejectFailed": "Couldn't reject the changes",
+    "keep": "Keep",
+    "keepLabel": "Keep change {current} of {total}",
+    "acceptSelected": "Accept selected: {kept} of {total}",
+    "noneKept": "Nothing is kept. To leave the document as it is, reject the suggestion.",
+    "extended": "The agent extended the suggestion. Choose the parts again.",
+    "takeSelected": "Take selected",
+    "tooManyToChoose": "Too many changes to choose parts — accept or reject the whole suggestion"
+  },
+  "modelList": {
+    "find": "Find a model…",
+    "nothing": "Nothing found",
+    "loadFailed": "Couldn't load models",
+    "retry": "Retry",
+    "row": "{name}, {provider}{reason, select, none {} other {, {reason}}}"
+  }
+}

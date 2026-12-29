@@ -52,6 +52,7 @@ import { MemorySearch } from './tools/memory/memory-search';
 import { QdrantVectors } from './tools/memory/qdrant-vectors';
 import { NotepadDocuments } from './tools/notepad/notepad-documents';
 import { Sessions } from './session/sessions';
+import { ShownMessages } from './session/shown-messages';
 import { RuntimeTools } from './tools/agents/runtime-tools';
 import { BackgroundRuns } from './tools/run-code/background-runs';
 import { CodeRunTask } from './tools/run-code/code-run-task';
@@ -109,6 +110,8 @@ const PUBLIC_SERVICES = [
   MemoryRecords,
   // The one rule of changing a notepad document, for the tools and the document routes (document-coediting KD-5).
   NotepadDocuments,
+  // What a person sees of a message's mentions and files, for the queue the API reads itself.
+  ShownMessages,
   // Conversation files: the write, its kind and limit, and the files of a tree (conversation-files KD-1, KD-3).
   ConversationFiles,
 ];
@@ -166,6 +169,7 @@ export class AgentsModule {
         },
         Sessions,
         History,
+        ShownMessages,
         CallRecords,
         // The data of the blocks of every model and compaction call (step-prompt-block.md).
         PromptBlocks,

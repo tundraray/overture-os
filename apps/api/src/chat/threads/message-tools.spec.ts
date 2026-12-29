@@ -2,9 +2,9 @@ import {
   ConversationFiles,
   type ResolvedRecord,
   StartOperations,
-  ConversationOperations,
 } from '@overture-os/agents';
 import { LOGGER } from '@overture-os/common';
+import { ConversationsRepository } from '@overture-os/db';
 import type { ToolChoice } from '@overture-os/contracts';
 import { Test } from '@nestjs/testing';
 import { HttpException } from '@nestjs/common';
@@ -12,6 +12,7 @@ import { LibraryService } from '../../library/library.service';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { TrainingService } from '../../training/training.service';
 import { MentionsService } from '../mentions/mentions.service';
+import { ScreensService } from '../screens/screens.service';
 import { ConversationsService } from './conversations.service';
 
 const OWNER = 'owner-1';
@@ -72,8 +73,14 @@ async function send(tools: ToolChoice[]) {
         useValue: { snapshots: async () => ({ mentions: [], files: [] }) },
       },
       {
-        provide: ConversationOperations,
-        useValue: { root: async () => undefined },
+        provide: ScreensService,
+        useValue: {
+          checked: async () => ({ screen: { kind: 'thread' }, files: [] }),
+        },
+      },
+      {
+        provide: ConversationsRepository,
+        useValue: { find: async () => undefined },
       },
       {
         provide: StartOperations,

@@ -1,0 +1,624 @@
+{
+  "sidebar": {
+    "show": "Show sidebar",
+    "hide": "Hide sidebar",
+    "newChat": "New chat",
+    "newChatTooltip": "New chat · {shortcut}",
+    "panel": "Admin panel",
+    "chats": "Chats",
+    "tasks": "Tasks",
+    "library": "Library",
+    "space": "Space",
+    "schedules": "Schedules",
+    "archive": "Archive",
+    "projects": "Projects"
+  },
+  "tabs": {
+    "label": "Open tabs",
+    "newChat": "Open new chat",
+    "close": "Close {title}"
+  },
+  "rail": {
+    "label": "Sections",
+    "adminPanel": "Admin panel"
+  },
+  "search": {
+    "label": "Search chats",
+    "clear": "Clear search",
+    "results": "Matches",
+    "searching": "Searching…",
+    "found": "Matches found",
+    "empty": "Nothing found",
+    "emptyHint": "Search looks in chat titles, messages, agents' work and tool results.",
+    "failed": "Couldn't search",
+    "retry": "Retry",
+    "showMore": "Show more",
+    "inMessage": "In a message",
+    "inToolResult": "In the {tool} result",
+    "atAgent": "At agent “{name}”",
+    "atAgentToolResult": "At agent “{name}” · in the {tool} result",
+    "matchName": "{title}, {where}, {date}: {snippet}",
+    "titleMatchName": "{title}, {date}",
+    "archivedDate": "Archived · {date}",
+    "archivedTitle": "{title}, archived"
+  },
+  "dateGroup": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "previous7": "Previous 7 days",
+    "previous30": "Previous 30 days",
+    "older": "Older"
+  },
+  "list": {
+    "loading": "Loading chats…",
+    "loadFailed": "Couldn't load chats",
+    "retry": "Retry",
+    "empty": "No chats yet",
+    "emptyHint": "Start a new chat — it will appear here.",
+    "loadingMore": "Loading more chats…",
+    "loadMoreFailed": "Couldn't load more chats",
+    "showMore": "Show more<hidden> chats</hidden>",
+    "pinned": "Pinned"
+  },
+  "thread": {
+    "untitled": "New chat",
+    "actions": "Actions for chat “{title}”",
+    "rename": "Rename",
+    "delete": "Delete",
+    "titleLabel": "Chat title",
+    "titleRequired": "Enter a title",
+    "renameFailed": "Couldn't rename the chat. Try again.",
+    "deleted": "Chat deleted",
+    "deleteFailed": "Couldn't delete the chat. Try again.",
+    "fork": "Fork chat",
+    "openBeside": "Open beside",
+    "forkMark": ", fork",
+    "importedMark": ", imported from file",
+    "notifications": "Notifications",
+    "levelDefault": "Default · {level}",
+    "enableInBrowser": "Turn on in browser",
+    "browserBlocked": "Browser doesn't show notifications — details",
+    "notificationsFailed": "Couldn't change notifications for this chat. Try again.",
+    "silentMark": ", notifications off",
+    "selectedMark": ", selected",
+    "state": {
+      "working": "Working",
+      "waiting_for_you": "Waiting for you",
+      "new_answer": "New answer",
+      "failed": "Failed"
+    },
+    "stateMark": {
+      "working": ", working",
+      "waiting_for_you": ", waiting for you",
+      "new_answer": ", new answer",
+      "failed": ", failed"
+    },
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "moveToSection": "Move to section",
+    "newSection": "New section",
+    "removeFromSection": "Remove from section",
+    "pinFailed": "Couldn't pin the conversation. Try again.",
+    "unpinFailed": "Couldn't unpin the conversation. Try again.",
+    "moveFailed": "Couldn't move the conversation. Try again.",
+    "sectionSaveFailed": "Couldn't save the section. Try again.",
+    "sectionDeleteFailed": "Couldn't delete the section. Try again.",
+    "archive": "Archive",
+    "archived": "Conversation “{title}” archived",
+    "restore": "Restore",
+    "restored": "Conversation “{title}” is back in the list",
+    "archiveFailed": "Couldn't archive the conversation. Try again.",
+    "restoreFailed": "Couldn't restore the conversation. Try again.",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "select": "Select",
+    "deselect": "Deselect",
+    "updateTitle": "Update title",
+    "markFailed": "Couldn't mark the conversation",
+    "titleUpdating": "Updating title…",
+    "titleFailed": "Couldn't update the title",
+    "selection": {
+      "count": "Selected: {count}",
+      "archive": "Archive",
+      "delete": "Delete",
+      "markRead": "Mark as read",
+      "markUnread": "Mark as unread",
+      "clear": "Clear selection",
+      "deleteTitle": "{count, plural, one {Delete # conversation permanently?} other {Delete # conversations permanently?}}",
+      "archived": "{count, plural, one {# conversation archived} other {# conversations archived}}",
+      "changeFailed": "{count, plural, one {Couldn't change # conversation} other {Couldn't change # conversations}}",
+      "sendMessage": "Send message",
+      "onlyTrainings": "Only training conversations are selected: write to the trainer in the conversation itself."
+    },
+    "send": {
+      "text": "Message",
+      "keys": "Enter for a new line, {modifier}+Enter to send",
+      "recipients": "Recipients · {count}",
+      "recipientsLeft": "Recipients: {count}",
+      "remove": "Remove: {title}",
+      "trainings": "{count, plural, one {# training conversation is} other {# training conversations are}} not included: write to the trainer in the conversation itself.",
+      "quota": "Every conversation will answer, and every answer uses your quota.",
+      "submit": "Send",
+      "sending": "Sending…",
+      "retry": "Try again",
+      "sent": "Sent",
+      "notSent": "Not sent",
+      "failed": "The message didn't reach {count} of {total} conversations.",
+      "delivered": "{count, plural, one {Message sent to # conversation} other {Message sent to # conversations}}"
+    }
+  },
+  "deleteDialog": {
+    "title": "Delete chat?",
+    "description": "Chat “{title}” and all its messages will be deleted. This can't be undone.",
+    "agents": "Agents and deep agents in this chat will be deleted too; running ones will be stopped.",
+    "itemsStay": "Documents, files, images and apps from {count, plural, one {this conversation} other {these conversations}} stay in Space. You can delete them there.",
+    "cancel": "Cancel",
+    "confirm": "Delete"
+  },
+  "userMenu": {
+    "label": "{named, select, yes {User menu {name}} other {User menu}}{toConnect, plural, =0 {} other {, to connect: #}}",
+    "myAccess": "My access",
+    "mode": "Mode",
+    "modeLight": "Light",
+    "modeDark": "Dark",
+    "modeSystem": "System",
+    "theme": "Theme: {theme}",
+    "signOut": "Sign out",
+    "signOutFailed": "Couldn't sign out. Try again.",
+    "shortcuts": "Keyboard shortcuts"
+  },
+  "notifications": {
+    "offer": "Get notified when an agent finishes or needs you?",
+    "enable": "Turn on notifications",
+    "dismiss": "Dismiss",
+    "denied": "The browser didn't allow notifications. You can turn them on in the site settings.",
+    "event": {
+      "decision": "Waiting for your decision",
+      "answer": "Reply ready",
+      "failure": "Failed: the agent stopped with an error"
+    },
+    "notice": {
+      "schedule_refused": "The schedule didn't run: {reason}",
+      "mcp_connection": {
+        "ended": {
+          "title": "{server}: connection ended",
+          "body": "Agents are working without this server. Connect it again."
+        },
+        "ending": {
+          "title": "{server}: connection ends soon",
+          "body": "It ends within 24 hours. Connect the server again so agents don't lose it."
+        },
+        "scheduleName": "“{name}”",
+        "schedules": "{count, plural, =1 {The schedule {names} may use this server.} other {Schedules that may use this server: {names}{more, plural, =0 {} other { and # more}}.}}"
+      }
+    }
+  },
+  "spend": {
+    "ready": "Spending for {month}: {amount}",
+    "loading": "Loading spending…",
+    "unavailable": "Spending unavailable"
+  },
+  "header": {
+    "menu": "Menu",
+    "menuTooltip": "Menu · {shortcut}",
+    "sidebarHide": "Hide sidebar · {shortcut}",
+    "sidebarShow": "Show sidebar · {shortcut}",
+    "menuWithNews": "Menu, new in What's new"
+  },
+  "forks": {
+    "label": "Forks of this chat: {count}",
+    "tooltip": "Forks · {count}",
+    "loading": "Loading forks…",
+    "loadFailed": "Couldn't load forks",
+    "retry": "Retry"
+  },
+  "page": {
+    "account": "My access",
+    "archive": "Archive"
+  },
+  "skipLink": {
+    "content": "Skip to content",
+    "message": "Skip to message"
+  },
+  "connectionLost": "No connection to the server. Reconnecting…",
+  "welcome": {
+    "title": "How can I help?",
+    "hint": "Ask a question, request a text or a breakdown of a task."
+  },
+  "schema": {
+    "openInLibrary": "Open in library",
+    "emptyTitle": "The diagram appears here",
+    "emptyHint": "Ask the chat to create or show an agent — its diagram appears here.",
+    "gone": "{kind, select, agent {Agent} skill {Skill} other {Deep agent}} “{name}” was deleted or closed to you",
+    "loadError": "Couldn't load the diagram",
+    "retry": "Try again",
+    "runTitle": "Progress and outcome"
+  },
+  "leaveGuard": {
+    "title": "Leave without saving?",
+    "body": "Changes to “{name}” aren't saved and will be lost.",
+    "bodyNew": "Changes aren't saved and will be lost.",
+    "stay": "Stay",
+    "leave": "Leave without saving",
+    "bodyAccess": "Unsaved access changes will be lost: {count}.",
+    "leaveAccess": "Leave",
+    "titleDocument": "Leave without saving?",
+    "bodyDocument": "Your changes to “{title}” will be lost.",
+    "leaveDocument": "Leave without saving"
+  },
+  "notice": {
+    "notFound": {
+      "title": "Chat not found",
+      "description": "It may have been deleted, or the link is wrong."
+    },
+    "loadError": {
+      "title": "Couldn't load the chat",
+      "description": "Check your connection and try again."
+    },
+    "deleted": {
+      "title": "Chat deleted",
+      "description": "It was deleted in another tab or window."
+    },
+    "noAccess": {
+      "title": "No access",
+      "description": "The admin panel is open only to Overture OS administrators."
+    },
+    "recordNotFound": {
+      "title": "Record not found",
+      "description": "It may have been deleted, or the link is wrong."
+    },
+    "libraryNotFound": {
+      "title": "Not found",
+      "description": "This agent or deep agent doesn't exist: it was deleted, closed to you, or the link is wrong."
+    },
+    "libraryLoadError": {
+      "title": "Couldn't load",
+      "description": "Check your connection and try again."
+    },
+    "scheduleNotFound": {
+      "title": "Schedule not found",
+      "description": "It was deleted, or it belongs to another user."
+    },
+    "scheduleLoadError": {
+      "title": "Couldn't load the schedule",
+      "description": "Check your connection and try again."
+    },
+    "taskNotFound": {
+      "title": "Task not found",
+      "description": "It was deleted, or it belongs to another user."
+    },
+    "taskLoadError": {
+      "title": "Couldn't load the task",
+      "description": "Check your connection and try again."
+    },
+    "retry": "Retry",
+    "toChat": "Go to chat",
+    "toList": "Back to list",
+    "toLibrary": "Go to library",
+    "toSchedules": "Back to schedules",
+    "toTasks": "Back to tasks",
+    "appNotFound": {
+      "title": "App not found",
+      "description": "It was deleted, is no longer shared with you, or never existed."
+    },
+    "appLoadError": {
+      "title": "Couldn't load the app.",
+      "description": "Check your connection and try again."
+    },
+    "itemNotFound": {
+      "title": "There is no such item",
+      "description": "It was deleted, is no longer shared with you, or never existed."
+    },
+    "toSpace": "To Space",
+    "projectNotFound": {
+      "title": "There is no such project",
+      "description": "It is closed to you, or the link is wrong."
+    },
+    "toProjects": "Go to projects",
+    "copyTyped": "Copy what you typed",
+    "typedCopied": "Copied"
+  },
+  "panel": {
+    "name": "Panel",
+    "open": "Open panel",
+    "hide": "Hide panel",
+    "resize": "Resize panel",
+    "tabList": "Panel tabs",
+    "tabHint": "Delete — close tab",
+    "addView": "Open conversation view",
+    "loading": "Loading…",
+    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} app {App unavailable} agent {This agent no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
+    "closeTab": "Close tab",
+    "loadError": "Couldn't load.",
+    "retry": "Try again",
+    "overview": {
+      "empty": "Nothing to show in this conversation yet.",
+      "waiting": "Waiting for you",
+      "agents": "Agents",
+      "schedules": "Schedules",
+      "delayed": "Scheduled",
+      "task": "Task",
+      "forks": "Branches",
+      "planCount": "{done} of {total}",
+      "running": "running {count}",
+      "all": "All",
+      "more": "and {count} more",
+      "headerName": "{heading}, {count}",
+      "headerDescription": "Open the “{heading}” tab",
+      "granted": "Allowed in this conversation",
+      "grantedNote": "Also applies to its agents",
+      "revoke": "Revoke",
+      "revokeName": "Revoke permission: {tool}, {server}",
+      "revokeFailed": "Couldn't revoke. Try again."
+    },
+    "beside": {
+      "untitled": "New conversation",
+      "open": "Open",
+      "openName": "Open “{name}” in the center"
+    },
+    "outline": {
+      "filter": "Whose messages",
+      "filters": {
+        "all": "All",
+        "mine": "Mine",
+        "agent": "Agent's"
+      },
+      "list": "Conversation outline",
+      "you": "You",
+      "chat": "Chat",
+      "row": "{author}, {time}: {text}{attachment, select, true {, has attachment} other {}}",
+      "noText": "Answer without text",
+      "empty": {
+        "all": "No messages in this conversation yet",
+        "mine": "You have no messages here yet",
+        "agent": "No agent answers yet"
+      },
+      "loading": "Loading outline…",
+      "loadError": "Couldn't load the outline"
+    },
+    "views": {
+      "overview": "Overview",
+      "schema": "Diagram",
+      "outline": "Outline",
+      "tasks": "Plan",
+      "documents": "Documents",
+      "files": "Files",
+      "document": "Document",
+      "plan": "Plan",
+      "offer": "Similar agent",
+      "schedule": "Schedule",
+      "memory": "Memory"
+    }
+  },
+  "section": {
+    "actions": "Actions for section “{name}”",
+    "rename": "Rename",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete section",
+    "nameLabel": "Section name",
+    "newName": "New section",
+    "nameRequired": "Enter a name",
+    "empty": "No conversations in this section",
+    "deleteTitle": "Delete section?",
+    "deleteBody": "Section “{name}” will disappear from the list and its conversations will move to the date groups. The conversations themselves are not deleted.",
+    "deleteConfirm": "Delete section"
+  },
+  "link": {
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "Couldn't copy the link",
+    "toMessage": "Link to message"
+  },
+  "export": {
+    "action": "Export to file",
+    "untitled": "New conversation",
+    "tooLarge": "The conversation is too large to export: the file would be larger than {limit} MB.",
+    "failed": "Couldn't export the conversation. Try again."
+  },
+  "import": {
+    "action": "Import conversation from file",
+    "titleSuffix": "(import)",
+    "status": "Importing conversation…",
+    "invalid": "This is not an Overture OS export file, or it is damaged. No conversation was created.",
+    "tooLarge": "The file is larger than {limit} MB. No conversation was created.",
+    "fileTooLarge": "File “{name}” in the export is larger than {limit} MB. No conversation was created.",
+    "startRefused": "The conversation couldn't start. Contact your Overture OS administrator.",
+    "failed": "Couldn't import the conversation. Try again."
+  },
+  "archive": {
+    "searchLabel": "Search archive",
+    "list": "Archived conversations",
+    "restore": "Restore",
+    "restoreName": "Restore “{title}” from archive",
+    "actions": "Actions for conversation “{title}”",
+    "delete": "Delete",
+    "rowName": "{title}, archived on {date}",
+    "foundRowName": "{title}, archived on {date}, {where}: {snippet}",
+    "empty": "The archive is empty",
+    "emptyHint": "Conversations you remove from the list with “Archive” end up here. You can restore them from here.",
+    "nothingFound": "Nothing found",
+    "loading": "Loading archive…",
+    "loadFailed": "Couldn't load the archive",
+    "retry": "Try again",
+    "showMore": "Show more"
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Find a conversation or command…",
+    "back": "Back",
+    "groups": {
+      "thread": "This conversation",
+      "general": "General",
+      "views": "Open conversation view",
+      "goTo": "Go to",
+      "conversations": "Conversations",
+      "settings": "Settings"
+    },
+    "commands": {
+      "pin": "Pin conversation",
+      "unpin": "Unpin conversation",
+      "move": "Move to section…",
+      "archive": "Archive conversation",
+      "restore": "Restore from archive",
+      "rename": "Rename conversation…",
+      "export": "Export to file",
+      "copy-link": "Copy link to conversation",
+      "new-chat": "New chat",
+      "import": "Import conversation from file",
+      "open-projects": "Open projects",
+      "open-archive": "Open archive",
+      "collapse-list": "Collapse conversation list",
+      "expand-list": "Expand conversation list",
+      "open-panel": "Open panel",
+      "hide-panel": "Hide panel",
+      "shortcuts": "Keyboard shortcuts",
+      "reopen-tab": "Reopen closed tab",
+      "compact": "Compact context",
+      "tour": "Take the tour again",
+      "find-in-conversation": "Find in conversation"
+    },
+    "steps": {
+      "findSection": "Find a section…",
+      "newSection": "New section…",
+      "removeFromSection": "Remove from section",
+      "sectionName": "Section name",
+      "createSection": "Create section",
+      "conversationName": "Conversation name",
+      "saveName": "Save name"
+    },
+    "searching": "Searching…",
+    "nothingFound": "Nothing found",
+    "searchFailed": "Couldn't find conversations",
+    "retry": "Try again",
+    "commandName": "{name}, {shortcut}",
+    "settings": {
+      "connections": "Connections",
+      "myModels": "Models and spending",
+      "memory": "My memory",
+      "password": "Password",
+      "theme": "Interface theme",
+      "language": "Interface language",
+      "notifications": "Notifications",
+      "signIn": "Sign-in settings",
+      "toolResults": "Large tool results",
+      "modelDefaults": "Default models",
+      "modelProviders": "Model providers",
+      "modelCatalog": "Model catalog",
+      "conversationFiles": "Files in conversations",
+      "newRecords": "New record settings",
+      "agentRuns": "Agent runs",
+      "selfLearning": "Deep agent self-learning",
+      "instructions": "Agent instructions",
+      "organizationTheme": "Organization theme"
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "action": "Action",
+    "shortcut": "Shortcut",
+    "groups": {
+      "everywhere": "Everywhere",
+      "conversation": "In a conversation"
+    },
+    "names": {
+      "palette": "Command palette",
+      "shortcuts": "Keyboard shortcuts",
+      "new-chat": "New chat",
+      "toggle-sidebar": "Collapse or expand conversation list",
+      "previous-thread": "Previous conversation",
+      "next-thread": "Next conversation",
+      "composer": "Put cursor in message field",
+      "previous-tab": "Previous panel tab",
+      "next-tab": "Next panel tab",
+      "find-in-conversation": "Find in conversation"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "command": "Command",
+      "option": "Option"
+    }
+  },
+  "whatsNew": {
+    "title": "What's new",
+    "buttonWithNews": "What's new, new updates",
+    "empty": "Notes about new Overture OS features will show up here.",
+    "new": "New",
+    "tryIt": "Try it",
+    "entries": {
+      "besideConversation": {
+        "title": "A conversation beside this one",
+        "text": "Open another of your chats in a panel tab and follow its answer while you keep working here."
+      },
+      "firstRunTour": {
+        "title": "A short tour of the interface",
+        "text": "Four tips show the main buttons. Take the tour again any time from the command palette."
+      },
+      "notificationCentre": {
+        "title": "Notification centre",
+        "text": "The bell shows the chats that need you: decisions, new answers and failures, all in one list."
+      },
+      "personalTokens": {
+        "title": "Personal tokens for services",
+        "text": "Enter your own token for a service in My access or right on a chat card. Agents use it but never see it."
+      }
+    }
+  },
+  "desktop": {
+    "opening": "Opening workspace…",
+    "openFailed": "Couldn't open your workspace.",
+    "retry": "Try again",
+    "signIn": {
+      "title": "Sign in to your workspace",
+      "hint": "Continue with your company account in your default browser.",
+      "submit": "Sign in with browser",
+      "waitingTitle": "Check your browser",
+      "waitingHint": "Confirm your account in the browser to open your chats here.",
+      "cancel": "Cancel",
+      "failed": "Sign-in failed. Try again."
+    }
+  },
+  "tour": {
+    "counter": "{n} of {total}",
+    "skip": "Skip",
+    "next": "Next",
+    "done": "Done",
+    "enable": "Turn on notifications",
+    "enabling": "Turning on…",
+    "appleHint": "On iPhone and iPad, notifications come to the installed app. My access shows how to install it.",
+    "steps": {
+      "new-chat": {
+        "title": "New chat",
+        "text": "Start a new conversation here. Past ones stay in the list, and search finds them."
+      },
+      "composer-add": {
+        "title": "The + menu",
+        "text": "Attach files, insert one of your prompts, or send a message later or on a schedule."
+      },
+      "panel": {
+        "title": "Panel",
+        "text": "This button opens conversation views on the right: plan, files, documents and what agents opened."
+      },
+      "notifications": {
+        "title": "Notifications",
+        "text": "Overture OS will tell you when an agent finishes or needs your decision. You can change this later in My access."
+      }
+    },
+    "windowsNotificationsText": "Windows will notify you when an agent finishes or needs your decision. Choose the notification level in My access."
+  },
+  "find": {
+    "open": "Find in conversation",
+    "openTooltip": "Find in conversation · {shortcut}",
+    "count": "{current} of {total}",
+    "countMore": "{current} of {total}+",
+    "searching": "Searching…",
+    "none": "No matches",
+    "failed": "Search failed",
+    "previous": "Previous match",
+    "next": "Next match",
+    "close": "Close search",
+    "announce": "Match {current} of {total}"
+  }
+}

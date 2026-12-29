@@ -33,6 +33,7 @@ import {
 } from './threads';
 import { FileSummarySchema } from './files';
 import { NoticeSchema, SendRefusalSchema } from './notices';
+import { ScreenSchema } from './screen';
 import {
   ConversationTrackerTaskSchema,
   TrackerTaskStatusSchema,
@@ -145,6 +146,28 @@ export const MentionRefSchema = z.discriminatedUnion('kind', [
 export type MentionRef = z.infer<typeof MentionRefSchema>;
 export type MentionKind = MentionRef['kind'];
 
+/**
+ * The reference of a mention whose conversation, or whose document's conversation, is in a project closed to the reader:
+ * nothing but its kind.
+ */
+const ClosedMentionRefSchema = z.object({
+  kind: z.enum(['conversation', 'document']),
+  id: z.null(),
+});
+
+/** A mention's reference as its reader sees it now. */
+export const ShownMentionRefSchema = z.union([
+  MentionRefSchema,
+  ClosedMentionRefSchema,
+]);
+export type ShownMentionRef = z.infer<typeof ShownMentionRefSchema>;
+
+/** The root conversation the mention leads to; `null` — a tracker task, or a closed mention that names none. */
+export function mentionedRootOf(ref: ShownMentionRef): string | null {
+  if (ref.id === null || ref.kind === 'task') return null;
+  return ref.kind === 'document' ? ref.threadId : ref.id;
+}
+
 /** Whether two references name the same thing. */
 export function sameMentionRef(a: MentionRef, b: MentionRef): boolean {
   return (
@@ -167,7 +190,8 @@ export function distinctMentionRefs<Ref extends MentionRef>(
 }
 
 /** The reference of a mention, without its snapshot. */
-export function mentionRefOf(mention: Mention): MentionRef {
+export function mentionRefOf(mention: Mention): ShownMentionRef {
+  if (mention.id === null) return { kind: mention.kind, id: null };
   return mention.kind === 'document'
     ? { kind: mention.kind, id: mention.id, threadId: mention.threadId }
     : { kind: mention.kind, id: mention.id };
@@ -182,17 +206,25 @@ const MentionRefsSchema = z
 /**
  * A mention as a message carries it: the reference and its snapshot at the time of sending. `title` — `null` when
  * the mentioned was unavailable and has no snapshot; `text` — the snapshot in the entry, `null` when it is a file or
- * there is none; `fileId` — the conversation file holding the snapshot, also in the message's `files`.
+ * there is none; `fileId` — the conversation file holding the snapshot, also in the message's `files`. A closed one
+ * (`id` — `null`) has none of them.
  */
 const MentionSnapshotShape = {
   title: z.string().nullable(),
   text: z.string().nullable(),
   fileId: IdSchema.nullable(),
 };
-export const MentionSchema = z.discriminatedUnion('kind', [
-  MentionRefSchema.options[0].extend(MentionSnapshotShape),
-  MentionRefSchema.options[1].extend(MentionSnapshotShape),
-  MentionRefSchema.options[2].extend(MentionSnapshotShape),
+export const MentionSchema = z.union([
+  z.discriminatedUnion('kind', [
+    MentionRefSchema.options[0].extend(MentionSnapshotShape),
+    MentionRefSchema.options[1].extend(MentionSnapshotShape),
+    MentionRefSchema.options[2].extend(MentionSnapshotShape),
+  ]),
+  ClosedMentionRefSchema.extend({
+    title: z.null(),
+    text: z.null(),
+    fileId: z.null(),
+  }),
 ]);
 export type Mention = z.infer<typeof MentionSchema>;
 
@@ -342,6 +374,10 @@ const ThreadMessageBodySchema = SendMessageRequestSchema.extend({
   tools: ToolChoicesSchema.optional(),
   /** The message's mentions (composer-context KD-1): references, snapshotted by the send. */
   mentions: MentionRefsSchema.optional(),
+  /** What the user had open when he sent it; absent — the conversation alone. */
+  screen: ScreenSchema.optional(),
+  /** The project the first message starts the conversation in; a conversation never changes its project. */
+  projectId: z.uuid().optional(),
 });
 
 /** A message's text may be empty only with files (conversation-files DC-3). */
@@ -371,6 +407,7 @@ export const DelayMessageRequestSchema = ThreadMessageBodySchema.pick({
   files: true,
   tools: true,
   mentions: true,
+  screen: true,
 })
   .extend({ sendAt: z.iso.datetime({ offset: true }) })
   .refine(hasTextOrFiles, NEEDS_TEXT_OR_FILES);
@@ -385,6 +422,8 @@ export const DelayedMessageContentSchema = z.object({
   files: z.array(FileSummarySchema),
   tools: z.array(MessageToolSchema),
   mentions: z.array(MentionRefSchema),
+  /** What the user had open when he delayed it; `null` — the conversation alone. */
+  screen: ScreenSchema.nullable(),
 });
 export type DelayedMessageContent = z.infer<typeof DelayedMessageContentSchema>;
 
@@ -394,6 +433,7 @@ export type DelayedMessageContent = z.infer<typeof DelayedMessageContentSchema>;
  */
 export const DelayedMessageSchema = DelayedMessageContentSchema.extend({
   id: IdSchema,
+  mentions: z.array(ShownMentionRefSchema),
   sendAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
   refusal: SendRefusalSchema.nullable(),
@@ -426,6 +466,8 @@ export const ForkRequestSchema = z
         tools: ToolChoicesSchema.optional(),
         /** The mentions of the edited text (composer-context DC-4); without them the edit carries none. */
         mentions: MentionRefsSchema.optional(),
+        /** What the user had open when he sent the edit; absent — the conversation alone. */
+        screen: ScreenSchema.optional(),
       })
       .optional(),
   })
@@ -1128,6 +1170,8 @@ export type ConversationTraining = z.infer<typeof ConversationTrainingSchema>;
 /** GET /threads/:threadId/history. */
 export const ConversationViewSchema = z.object({
   thread: ThreadSummarySchema,
+  /** The project of the conversation; `null` — outside projects. */
+  projectId: z.uuid().nullable(),
   chat: z.object({
     status: ChatStatusSchema,
     /** Set when `failed`. */

@@ -18,11 +18,11 @@ import type {
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
-  fixtureId,
   fixtureTime,
-  threadList,
   threadSummary,
-} from '@/test/fixtures';
+  fixtureId,
+  threadList,
+} from '@overture-os/contracts/testing';
 import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

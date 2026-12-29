@@ -1,4 +1,4 @@
-import { asc, eq, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identityLoginRequests, identityProviders } from '../schema';
 
@@ -17,12 +17,18 @@ export type IdentityProviderPatch = Pick<
   'name' | 'enabled' | 'options'
 >;
 
-export type IdentityLoginRequestRow = typeof identityLoginRequests.$inferSelect;
-
-export type NewIdentityLoginRequestRow = Omit<
-  typeof identityLoginRequests.$inferInsert,
-  'id' | 'createdAt'
+type LoginRequestRow = typeof identityLoginRequests.$inferSelect;
+type ProviderLogin = Record<
+  'state' | 'providerId' | 'nonce' | 'codeVerifier' | 'next',
+  string
 >;
+type DesktopLogin = Record<
+  'codeHash' | 'userId' | 'redirectUri' | 'challenge',
+  string
+>;
+
+/** The database check requires every field of exactly one kind of request. */
+export type NewIdentityLoginRequestRow = ProviderLogin | DesktopLogin;
 
 /** The creation order of the providers (`created_at`, then `id`). */
 const CREATION_ORDER = [
@@ -90,7 +96,7 @@ export class IdentityProvidersRepository {
   }
 
   async insertLoginRequest(
-    values: NewIdentityLoginRequestRow,
+    values: NewIdentityLoginRequestRow & Pick<LoginRequestRow, 'expiresAt'>,
   ): Promise<string> {
     const [row] = await this.db.client
       .insert(identityLoginRequests)
@@ -102,13 +108,38 @@ export class IdentityProvidersRepository {
   }
 
   /** Deletes the request of this `state` and returns it: a second return finds nothing (DC-4). */
-  async consumeLoginRequest(
-    state: string,
-  ): Promise<IdentityLoginRequestRow | undefined> {
+  async consumeProviderLogin(state: string) {
     const [row] = await this.db.client
       .delete(identityLoginRequests)
       .where(eq(identityLoginRequests.state, state))
-      .returning();
+      .returning({
+        id: identityLoginRequests.id,
+        expiresAt: identityLoginRequests.expiresAt,
+        state: sql<string>`${identityLoginRequests.state}`,
+        providerId: sql<string>`${identityLoginRequests.providerId}`,
+        nonce: sql<string>`${identityLoginRequests.nonce}`,
+        codeVerifier: sql<string>`${identityLoginRequests.codeVerifier}`,
+        next: sql<string>`${identityLoginRequests.next}`,
+      });
+    return row;
+  }
+
+  /** Only a live code bound to this callback and verifier is consumed. */
+  async consumeDesktopLogin(proof: Omit<DesktopLogin, 'userId'>) {
+    const [row] = await this.db.client
+      .delete(identityLoginRequests)
+      .where(
+        and(
+          eq(identityLoginRequests.codeHash, proof.codeHash),
+          eq(identityLoginRequests.redirectUri, proof.redirectUri),
+          eq(identityLoginRequests.challenge, proof.challenge),
+          gt(identityLoginRequests.expiresAt, sql`now()`),
+        ),
+      )
+      .returning({
+        id: identityLoginRequests.id,
+        userId: sql<string>`${identityLoginRequests.userId}`,
+      });
     return row;
   }
 

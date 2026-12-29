@@ -1,0 +1,423 @@
+{
+  // The order between the areas of the shared shell: `shell` composes every area; `agents`, `training`, `schedules`,
+  // `apps`, `tracker`, `search` and `notification-centre` -> `chat` -> `library` -> `account`; `archive` -> `search`;
+  // `space` -> `apps`; `projects` -> `chat`.
+  // An area takes from an area above it only through `src/lib/shell/` and `ShellServices.slots`. Each override restates
+  // the root import bans: oxlint replaces the options of a rule. Tests compose areas themselves and are not checked.
+  "extends": ["../../.oxlintrc.json"],
+  "env": { "browser": true },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "excludeFiles": [
+        "src/index.ts",
+        "src/features/**",
+        "src/**/*.test.*",
+        "src/test-support.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(^|/)features/",
+                "allowTypeImports": true,
+                "message": "A shared module imports an area only as `import type`; move the code it needs below the areas."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/account/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|search|archive|notification-centre|chat|library)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/library/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|search|archive|notification-centre|chat)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/chat/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/agents/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|training|schedules|apps|tracker|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/training/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|schedules|apps|tracker|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/schedules/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|apps|tracker|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/projects/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|tracker|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/space/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|agents|training|schedules|tracker|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/apps/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|tracker|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/tracker/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/search/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/notification-centre/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|search|archive)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/archive/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

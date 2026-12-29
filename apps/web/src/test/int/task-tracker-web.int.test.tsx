@@ -14,11 +14,11 @@ import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
-  conversationWithTurns,
+  threadSummary,
   fixtureId,
   threadList,
-  threadSummary,
-} from '@/test/fixtures';
+} from '@overture-os/contracts/testing';
+import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

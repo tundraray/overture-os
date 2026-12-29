@@ -25,22 +25,24 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
-  agentNode,
   agentPageView,
-  confirmation,
+  fixtureTime,
+  historyEntry,
   conversationView,
+  threadSummary,
+  confirmation,
+  fixtureId,
+  agentNode,
+  recordConfirmation,
+  threadList,
   deepAgentContent,
+} from '@overture-os/contracts/testing';
+import {
   deepAgentOrigin,
   deepAgentRunView,
   delegation,
-  fixtureId,
-  fixtureTime,
-  historyEntry,
-  recordConfirmation,
   recordDetail,
   sessionTask,
-  threadList,
-  threadSummary,
 } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { saveAgentTab } from '@/test/panel';

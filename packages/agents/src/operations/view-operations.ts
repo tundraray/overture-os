@@ -67,6 +67,7 @@ import {
   isQuestion,
 } from '../session/task-tree';
 import type { HistoryEntry } from '../session/history-entries';
+import { ShownMessages } from '../session/shown-messages';
 import { backgroundScriptsOf } from '../session/script-ending';
 import { stopEvent, stoppedTogether } from '../session/resume';
 
@@ -161,6 +162,7 @@ export class ViewOperations {
     /** The version a run's session names, for the view of a run. */
     @Inject(RECORD_LIBRARY)
     private readonly library: Pick<RecordLibrary, 'version'>,
+    @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
   ) {}
 
   /**
@@ -279,7 +281,7 @@ export class ViewOperations {
     const derived = (await this.derivedEntries(task, ownerId)).filter(
       (entry) => beforeSeq === undefined || entry.seq < beforeSeq,
     );
-    const shown = [...(await this.shown(task, stored)), ...derived];
+    const shown = [...(await this.shown(task, ownerId, stored)), ...derived];
     return {
       entries: shown.slice(-limit),
       hasOlder: shown.length > limit,
@@ -297,7 +299,7 @@ export class ViewOperations {
   ): Promise<AgentHistoryEntry[]> {
     await agentTask(this.tasks, agentId, ownerId);
     const found = await this.entries.successfulResults(agentId, tools);
-    return found.map((entry) =>
+    return (await this.shownMessages.entries(ownerId, found)).map((entry) =>
       entry.kind === 'tool_result' ? shownResult(entry) : entry,
     );
   }
@@ -313,7 +315,7 @@ export class ViewOperations {
     // The page is cut by the query after the call records are left out, so a page shorter than
     // `limit` is the end of the history.
     const stored = await this.entries.page(task.taskId, afterSeq, limit);
-    const page = await this.shown(task, stored);
+    const page = await this.shown(task, ownerId, stored);
     page.push(...derived.filter((entry) => entry.seq > afterSeq));
     return page.slice(0, limit);
   }
@@ -330,9 +332,13 @@ export class ViewOperations {
     );
   }
 
-  /** Stored entries as the user reads them: each answer with its calls, each result without the child's id. */
+  /**
+   * Stored entries as the user reads them: each answer with its calls, each result without the child's id, each message
+   * with what he sees of its references.
+   */
   private async shown(
     task: Task,
+    ownerId: string,
     stored: readonly PageEntry[],
   ): Promise<AgentHistoryEntry[]> {
     const answers = stored.filter((entry) => entry.kind === 'model_answer');
@@ -341,7 +347,8 @@ export class ViewOperations {
       answers,
       task.status === stopped,
     );
-    return stored.map((entry) => {
+    const entries = await this.shownMessages.entries(ownerId, stored);
+    return entries.map((entry) => {
       if (entry.kind === 'tool_result') return shownResult(entry);
       return entry.kind === 'model_answer'
         ? {

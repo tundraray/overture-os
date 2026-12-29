@@ -36,6 +36,7 @@ function user(text: string): HistoryEntry {
       sentAt: null,
       files: [],
       mentions: [],
+      context: null,
     },
   };
 }

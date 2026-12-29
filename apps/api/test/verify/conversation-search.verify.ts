@@ -110,6 +110,7 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
               schedule: null,
               files: [],
               mentions: [],
+              context: null,
             },
           );
           await tasks.insert({
@@ -140,6 +141,7 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
               schedule: null,
               files: [],
               mentions: [],
+              context: null,
             },
           );
           await entries.insert([
