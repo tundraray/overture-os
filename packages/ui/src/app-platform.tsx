@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { McpConnectTarget, uploadFile } from '@overture-os/client';
+import type { Language, ThemeId } from '@overture-os/contracts';
 import type { OfferedAddress } from './address-confirm';
 import type { McpSignIn } from './connect-card';
 import type { DocumentPlatform } from './documents/document-platform';
@@ -45,6 +46,8 @@ export type AppLinkProps = Omit<ComponentProps<'a'>, 'href'> & {
 export type AppPlatform = {
   /** The path of the screen on view, without the query and the hash. A hook: the screen follows it. */
   usePath: () => string;
+  /** The query of the screen's address. A hook: the screen follows it. In Web only a section's screen reads it. */
+  useSearch: () => URLSearchParams;
   /** The full address of the screen on view now: the path with the query and the hash. A new function tells the shell to read it again. */
   address: () => string;
   /** Gives the screen on view another address; nothing navigates. */
@@ -57,6 +60,12 @@ export type AppPlatform = {
   Link: ComponentType<AppLinkProps>;
   /** The screen of a section, any path but a conversation's, the archive's and the notification centre's. */
   SectionScreen: ComponentType<{ path: string }>;
+  /** Tells the app the name of the screen on view once it is known; `undefined` leaves the name the app has. */
+  useScreenTitle: (name: string | undefined) => void;
+  /** Draws the whole app in a language; the choice is already saved. */
+  applyLanguage: (language: Language) => void;
+  /** Paints the whole app at once and keeps the theme for the next start; saving the choice is the caller's. */
+  applyTheme: (theme: ThemeId) => void;
   /** Opens a web page or a letter outside the app. */
   openExternal: (address: OfferedAddress) => void | Promise<void>;
   /** The server no longer accepts the session, with its error code when it gave one. */
@@ -74,7 +83,7 @@ export type AppPlatform = {
   AttentionMark: ComponentType<{ count: number }>;
   /** Stands around the waiting cards of a conversation and receives the outcome of an MCP sign-in that left the page. */
   McpReturnScope: ComponentType<{ children: ReactNode }>;
-  /** The sign-in to an MCP server from its waiting card. */
+  /** The sign-in to an MCP server from its waiting card or its row on "My access". */
   useMcpSignIn: (target: McpConnectTarget) => McpSignIn;
   uploadFile: (
     input: Omit<Parameters<typeof uploadFile>[0], 'headers'>,

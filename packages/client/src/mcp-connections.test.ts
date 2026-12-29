@@ -16,6 +16,12 @@ const ROWS = {
   connected: { ...JIRA, status: 'connected', expiresAt: null, schedules: [] },
 } satisfies Record<string, McpConnection>;
 
+const createStore = () =>
+  createMcpConnectionsStore({
+    live: { onReady: () => () => {}, onNotice: () => () => {} },
+    logger: { error: () => {} },
+  });
+
 // Risk: the store shows a list read before the last change, or drops the only list a read brought.
 describe('McpConnectionsStore.read keeps the rows of the newest successful read', () => {
   it.each([
@@ -39,10 +45,7 @@ describe('McpConnectionsStore.read keeps the rows of the newest successful read'
         () => new Promise<Response>((resolve) => answers.push(resolve)),
       ),
     );
-    const store = createMcpConnectionsStore({
-      live: { onReady: () => () => {}, onNotice: () => () => {} },
-      logger: { error: () => {} },
-    });
+    const store = createStore();
 
     const older = store.read();
     const newer = store.read();
@@ -58,5 +61,59 @@ describe('McpConnectionsStore.read keeps the rows of the newest successful read'
     await newer.catch(() => undefined);
 
     expect(store.getState().rows.map((r) => r.status)).toEqual([expected]);
+  });
+});
+
+// Catches: the outcome of one server ends the wait of another; a failure nobody has seen disappears when the list is
+// read, or stays after the server was connected from a card.
+describe('McpConnectionsStore keeps the sign-ins from "My access" by server', () => {
+  type Store = ReturnType<typeof createStore>;
+  it.each([
+    {
+      name: 'one of two sign-ins ended',
+      act: (store: Store) => {
+        store.signInStarted('sentry');
+        store.signInEnded('jira', 'failed');
+      },
+      outcomes: [{ kind: 'failed', server: 'jira' }],
+      left: { sentry: 'pending' },
+    },
+    {
+      name: 'the list was read after a failure',
+      act: (store: Store) => {
+        store.signInEnded('jira', 'failed');
+        return store.read();
+      },
+      outcomes: [{ kind: 'failed', server: 'jira' }],
+      left: {},
+    },
+    {
+      name: 'the server was connected from a card after a failure',
+      act: (store: Store) => {
+        store.signInEnded('jira', 'failed');
+        store.connectedByCard('jira');
+      },
+      outcomes: [],
+      left: {},
+    },
+    {
+      name: 'the session ended during the sign-in',
+      act: (store: Store) => store.signInEnded('jira', 'cancelled'),
+      outcomes: [],
+      left: {},
+    },
+  ])('$name', async ({ act, outcomes, left }) => {
+    server.use(
+      http.get(`${API}/api/mcp/connections`, () =>
+        HttpResponse.json([ROWS.needs_auth]),
+      ),
+    );
+    const store = createStore();
+    store.signInStarted('jira');
+
+    await act(store);
+
+    expect(store.takeSignInOutcomes()).toEqual(outcomes);
+    expect(store.getState().signIns).toEqual(left);
   });
 });

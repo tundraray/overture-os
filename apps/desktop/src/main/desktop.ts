@@ -11,6 +11,7 @@ import {
 } from 'electron';
 import {
   apiErrorFields,
+  mcpConnectKey,
   requestBody,
   safeHref,
   type ApiMethod,
@@ -195,7 +196,7 @@ export function createDesktop(
       );
     try {
       const closed = new AbortController();
-      const active = activeSession();
+      const { signal: active } = activeSession();
       const endsWithSession =
         path === '/api/events' || request.headers.has(UPLOAD_ID_HEADER);
       const signal = AbortSignal.any([
@@ -377,7 +378,7 @@ export function createDesktop(
   function activeSession() {
     if (!profile || reconnect)
       throw new DesktopError('The chat is unavailable.');
-    return lifetime.signal;
+    return { signal: lifetime.signal, userId: profile.id };
   }
 
   async function focusWindow() {
@@ -395,6 +396,7 @@ export function createDesktop(
     await shell.openExternal(url.href);
   }
 
+  /** The sign-ins the browser holds open, by `mcpConnectKey`. */
   const connections = new Map<string, AbortController>();
 
   const actions: DesktopActions = {
@@ -402,16 +404,18 @@ export function createDesktop(
       unsavedPrompt = prompt;
     },
     async beginMcpConnect(target) {
-      const sessionSignal = activeSession();
-      if (connections.has(target.decisionId))
+      const { signal: sessionSignal, userId } = activeSession();
+      const key = mcpConnectKey(target);
+      if (connections.has(key))
         throw new DesktopError('Connection is already open.');
       const controller = new AbortController();
-      connections.set(target.decisionId, controller);
+      connections.set(key, controller);
       const signal = AbortSignal.any([sessionSignal, controller.signal]);
       try {
         const result = await connectInBrowser(
           __SERVER_ORIGIN__,
           target,
+          userId,
           signal,
           logger,
         );
@@ -422,13 +426,13 @@ export function createDesktop(
         if (signal.aborted) return 'cancelled';
         throw error;
       } finally {
-        if (connections.get(target.decisionId) === controller)
-          connections.delete(target.decisionId);
+        if (connections.get(key) === controller) connections.delete(key);
       }
     },
-    async cancelMcpConnect(id) {
-      connections.get(id)?.abort();
-      connections.delete(id);
+    async cancelMcpConnect(target) {
+      const key = mcpConnectKey(target);
+      connections.get(key)?.abort();
+      connections.delete(key);
     },
     openInBrowser,
     focusWindow,
@@ -461,11 +465,11 @@ export function createDesktop(
       login?.abort();
     },
     async signOut() {
-      const active = activeSession();
+      const { signal: active, userId } = activeSession();
       signingOut = true;
       try {
         await request('/api/auth/sign-out', 'POST', active);
-        logger.info('desktop signed out', { userId: profile?.id });
+        logger.info('desktop signed out', { userId });
         signedOut();
       } finally {
         signingOut = false;

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { SignOutBody } from '@overture-os/contracts';
 import { uploadFile } from '@overture-os/client';
 import {
@@ -18,9 +18,15 @@ import { loginPath } from '@/features/auth/login-reason';
 import { redirectToLogin } from '@/features/auth/session-redirect';
 import { LocaleSync } from '@/i18n/locale-sync';
 import { logger } from '@/lib/logger';
+import { chooseTheme } from '@/lib/theme';
 import { createTabNotifications } from './notifications/tab-notifications';
 import { WebSectionScreen } from './section-screens';
-import { useWebMcpSignIn, WebMcpReturnScope } from './web-mcp-connect';
+import { takeSpareEntry } from './use-leave-guard-history';
+import {
+  useDesktopConnectReturn,
+  useWebMcpSignIn,
+  WebMcpReturnScope,
+} from './web-mcp-connect';
 
 /**
  * The sign-out body with this browser's push endpoint, so the server deletes its subscription (attention-push KD-7);
@@ -53,6 +59,7 @@ const TabIconMark = ({ count }: { count: number }) =>
 /** What needs neither the router nor the shell's services. */
 const BROWSER_TAB = {
   usePath: usePathname,
+  useSearch: useSearchParams,
   address: () => {
     const { pathname, search, hash } = window.location;
     return `${pathname}${search}${hash}`;
@@ -62,6 +69,9 @@ const BROWSER_TAB = {
   opensHere: () => true,
   Link,
   SectionScreen: WebSectionScreen,
+  // The page's title, which the shared code writes, names the browser tab.
+  useScreenTitle: () => {},
+  applyTheme: chooseTheme,
   openExternal: openBrowserAddress,
   onSessionEnd: (code) => redirectToLogin(code),
   isInView: () => document.visibilityState === 'visible',
@@ -83,20 +93,25 @@ export function WebAppPlatform({
   children: ReactNode;
 }) {
   const router = useRouter();
+  useDesktopConnectReturn(services.mcpConnections);
   const [notifications] = useState(createTabNotifications);
   const platform = useMemo<AppPlatform>(() => {
     const navigate: AppPlatform['navigate'] = (address, options) =>
-      options?.replace ? router.replace(address) : router.push(address);
+      takeSpareEntry() || options?.replace
+        ? router.replace(address)
+        : router.push(address);
     return {
       ...BROWSER_TAB,
       navigate,
+      // The server draws the texts, in the language its cookie now names.
+      applyLanguage: () => router.refresh(),
       notifications,
       // The login page loads in full, so no store of this session survives.
       signOut: async () => {
         await authApi.signOut(await signOutBody(services.notifications));
         services.navigate(loginPath({ reason: 'signed_out' }));
       },
-      document: shellDocument(services, { navigate, logger }),
+      document: shellDocument(services, logger),
     };
   }, [notifications, router, services]);
   return (

@@ -148,6 +148,7 @@ export function usePaletteChoice({
               ? 'page-title'
               : anchorFocusTarget(entry.anchor),
             logger,
+            { byCommand: true },
           );
           return;
         }

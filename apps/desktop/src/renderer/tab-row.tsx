@@ -11,12 +11,14 @@ import { useStore } from 'zustand';
 import {
   ARCHIVE_PATH,
   NOTIFICATIONS_PATH,
+  parseShellRoute,
   pathOf,
   threadIdOf,
 } from '@overture-os/client';
 import {
   cn,
   leaveThenGo,
+  sectionOf,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -24,22 +26,28 @@ import {
   useShellServices,
   useThreadTitles,
 } from '@overture-os/ui';
-import { NEW_CHAT_PATH, type WindowTabs } from './window-tabs';
+import { NEW_CHAT_PATH, type WindowTab, type WindowTabs } from './window-tabs';
 
 const PAGE_ICONS: Partial<Record<string, LucideIcon>> = {
   [ARCHIVE_PATH]: ArchiveIcon,
   [NOTIFICATIONS_PATH]: BellIcon,
 };
 
-/** The name of the screen at a path; a conversation keeps its last known title when it leaves the history. */
-function useTabName(): (path: string) => string {
+/**
+ * The name of a tab: a section's screen tells its own, and the section's name stands there until then; a conversation
+ * keeps its last known title when it leaves the history.
+ */
+function useTabNames(): (tab: WindowTab) => string {
   const t = useTranslations('shell');
   const tCentre = useTranslations('notificationCentre');
   const titles = useThreadTitles();
   const [known, setKnown] = useState(titles);
   if ([...titles].some(([id, title]) => known.get(id) !== title))
     setKnown(new Map([...known, ...titles]));
-  return (path) => {
+  return ({ address, name }) => {
+    const path = pathOf(address);
+    const section = sectionOf(parseShellRoute(path));
+    if (section !== undefined) return name ?? t(section.label);
     if (path === NEW_CHAT_PATH) return t('sidebar.newChat');
     if (path === ARCHIVE_PATH) return t('page.archive');
     if (path === NOTIFICATIONS_PATH) return tCentre('title');
@@ -52,7 +60,7 @@ export function TabRow({ tabs }: { tabs: WindowTabs }) {
   const t = useTranslations('shell.tabs');
   const { leaveGuard } = useShellServices();
   const { tabs: opened, active } = useStore(tabs);
-  const nameOf = useTabName();
+  const nameOf = useTabNames();
   const listRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
 
@@ -95,10 +103,14 @@ export function TabRow({ tabs }: { tabs: WindowTabs }) {
         variant="pill"
         className="relative min-w-0 overflow-x-auto [scrollbar-width:none]"
       >
-        {opened.map(({ key, address }) => {
-          const path = pathOf(address);
-          const name = nameOf(path);
-          const Icon = PAGE_ICONS[path] ?? MessageSquareIcon;
+        {opened.map((tab) => {
+          const { key } = tab;
+          const path = pathOf(tab.address);
+          const name = nameOf(tab);
+          const Icon =
+            sectionOf(parseShellRoute(path))?.Icon ??
+            PAGE_ICONS[path] ??
+            MessageSquareIcon;
           const closeLabel = t('close', { title: name });
           return (
             <div

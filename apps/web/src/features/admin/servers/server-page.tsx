@@ -26,6 +26,7 @@ import {
   PageHeader,
   ThreadNotice,
   useAdminTitles,
+  RecordPlaceholder,
 } from '@overture-os/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -50,7 +51,6 @@ import {
 } from '@overture-os/client';
 import { logger } from '@/lib/logger';
 import { takeAdminConnectReturn } from '@/features/account/connect-return';
-import { RecordPlaceholder } from '@/components/admin-header';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ChangedDot } from '../levels/level-select';
 import { SecretField } from '@/components/secret-field';

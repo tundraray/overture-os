@@ -6,12 +6,18 @@ import {
   threadPath,
   type ShellStatusStore,
 } from '@overture-os/client';
+import { hasSectionScreen } from '@overture-os/ui';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 export const NEW_CHAT_PATH = '/';
 
 /** A screen open in the window by its full address: the path, the query and the hash. */
-export type WindowTab = { key: string; address: string };
+export type WindowTab = {
+  key: string;
+  address: string;
+  /** The name its screen told for the path; a conversation is named by its title in the history. */
+  name?: string | undefined;
+};
 
 type WindowTabsState = {
   /** In the order they were opened, each path once; never empty. */
@@ -25,6 +31,8 @@ export type WindowTabs = StoreApi<WindowTabsState> & {
   open: (address: string) => void;
   /** Gives the tab another address. When its path is open in another tab, that one stays and this one closes. */
   move: (key: string, address: string) => void;
+  /** Names the tab open at the path. */
+  rename: (path: string, name: string) => void;
   select: (key: string) => void;
   /** Closes the tab; its right neighbour, else its left one, is selected in its place, and a new chat after the last. */
   close: (key: string) => void;
@@ -37,7 +45,8 @@ export const opensInTab = (address: string): boolean => {
     path === NEW_CHAT_PATH ||
     path === ARCHIVE_PATH ||
     path === NOTIFICATIONS_PATH ||
-    threadIdOf(path) !== undefined
+    threadIdOf(path) !== undefined ||
+    hasSectionScreen(path)
   );
 };
 
@@ -57,7 +66,11 @@ const withAddress = (
   key: string,
   address: string,
 ): WindowTab[] =>
-  tabs.map((tab) => (tab.key === key ? { ...tab, address } : tab));
+  tabs.map((tab) => {
+    if (tab.key !== key) return tab;
+    const samePath = pathOf(tab.address) === pathOf(address);
+    return { key, address, name: samePath ? tab.name : undefined };
+  });
 
 /** One tab at the address; an address the window has no screen for opens a new chat. */
 export function createWindowTabs(address = NEW_CHAT_PATH): WindowTabs {
@@ -93,6 +106,12 @@ export function createWindowTabs(address = NEW_CHAT_PATH): WindowTabs {
           active: active === key ? other.key : active,
         };
       }),
+    rename: (path: string, name: string): void =>
+      store.setState(({ tabs }) => ({
+        tabs: tabs.map((tab) =>
+          pathOf(tab.address) === path ? { ...tab, name } : tab,
+        ),
+      })),
     select: (key: string): void => store.setState({ active: key }),
     close: (key: string): void =>
       store.setState(({ tabs, active }) => {

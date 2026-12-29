@@ -21,6 +21,7 @@ import {
   PageHeader,
   ThreadNotice,
   useAdminTitles,
+  RecordPlaceholder,
 } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -39,17 +40,16 @@ import {
   adminRecordPath,
   adminRecordTabPath,
   type AdminRecordTab,
+  audienceApi,
 } from '@overture-os/client';
 import type { Locale } from '@/i18n/pick-locale';
 import { logger } from '@/lib/logger';
-import { RecordPlaceholder } from '@/components/admin-header';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GrantsSection } from '../grants/grants-section';
 import { ChangedDot } from '../levels/level-select';
 import { ResetPasswordDialog } from './reset-password-dialog';
 import { isLocalAccount, UserStatusBadge } from './user-list';
 import { UserToolsTab, useUserLevels } from './user-tools-tab';
-import { audienceApi } from '@/features/library/audience-api';
 
 const PERSONAL_ADMIN_LOG_EVENT = 'admin: user personal admin';
 

@@ -46,7 +46,6 @@ const testNotifications = (): NotificationsStore =>
     {
       refresh: () => Promise.resolve(),
       connect: () => Promise.resolve(),
-      sendTest: () => Promise.resolve('unreachable' as const),
       endpoint: () => Promise.resolve(null),
       ask: () => Promise.resolve('insecure' as const),
       dismissOffer: () => undefined,

@@ -25,7 +25,7 @@ const desktop: Desktop = {
   setUnsavedChangesPrompt: (prompt) =>
     invoke('setUnsavedChangesPrompt', prompt),
   beginMcpConnect: (target) => invoke('beginMcpConnect', target),
-  cancelMcpConnect: (id) => invoke('cancelMcpConnect', id),
+  cancelMcpConnect: (target) => invoke('cancelMcpConnect', target),
   currentUser: () => invoke('currentUser'),
   signIn: () => invoke('signIn'),
   cancelSignIn: () => invoke('cancelSignIn'),

@@ -25,6 +25,8 @@ import { useShellServices } from '../../lib/shell/shell-services';
 import { ShellLink } from '../../shell-link';
 import { describeLibraryError } from '../library/library-errors';
 import type { TrainingBlockProps } from '../../lib/shell/shell-slots';
+import { useFollowUp } from '../../lib/shell/use-follow-up';
+import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useResource } from '../../use-resource';
 import { useReadErrors } from '../../read-errors';
 
@@ -56,6 +58,7 @@ function StartTrainingDialog({
   const tCommon = useTranslations('common');
   const locale = LanguageSchema.parse(useLocale());
   const { navigate } = useAppPlatform();
+  const followUp = useFollowUp();
   const goalId = useId();
   const [open, setOpen] = useState(false);
   const [goal, setGoal] = useState('');
@@ -82,7 +85,7 @@ function StartTrainingDialog({
         ...(trimmed !== '' && { goal: trimmed }),
       });
       setOpen(false);
-      navigate(threadPath(started.trainingId));
+      followUp(() => navigate(threadPath(started.trainingId)));
     } catch (cause) {
       logger.warn('library: training start refused', {
         recordId: id,
@@ -156,6 +159,7 @@ export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
     'library',
     useReadErrors(),
   );
+  useReloadOnReconnect(state);
   const { panel } = useShellServices();
   // The training's conversation opens with its tab «Training» (feed-widgets KD-2): put in that conversation before going there.
   const showRun = (threadId: string) => (): void =>

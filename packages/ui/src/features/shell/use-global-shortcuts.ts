@@ -26,7 +26,7 @@ export function useGlobalShortcuts() {
     'new-chat': actions.newChat,
     'previous-thread': () => void actions.openAdjacentThread('previous'),
     'next-thread': () => void actions.openAdjacentThread('next'),
-    composer: () => focusShellTarget('composer', logger),
+    composer: () => focusShellTarget('composer', logger, { byCommand: true }),
     'previous-tab': () => actions.selectAdjacentTab(-1),
     'next-tab': () => actions.selectAdjacentTab(1),
   };

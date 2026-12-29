@@ -18,6 +18,9 @@ export type Workspace = {
   services: ShellServices;
 };
 
+/** What the employee chooses in the window and the window itself is drawn by. */
+export type UserChange = Partial<Pick<CurrentUser, 'language' | 'theme'>>;
+
 /** The app has one window, so its streams stay open while it is minimised: notifications come from them. */
 const onlyWindow: TabRelay = {
   start: () => {},

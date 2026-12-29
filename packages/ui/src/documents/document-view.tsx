@@ -23,6 +23,7 @@ import {
   useDocumentResource as useResource,
   useDocumentPlatform,
 } from './document-platform';
+import { useFollowUp } from '../lib/shell/use-follow-up';
 import { TabReloadError } from '../tab-state';
 import type { BlockEditor } from './block-editor/block-editor';
 import { BlockEditorView } from './block-editor/block-editor-view';
@@ -100,10 +101,13 @@ function useWide(): [boolean, (element: HTMLElement | null) => () => void] {
 export function useDocumentView({
   documentId,
   draftKey,
+  onLeave,
 }: {
   documentId: number;
   /** The key of the draft and of the leave hold. */
   draftKey: string;
+  /** Goes to Space. */
+  onLeave: () => void;
 }): DocumentView {
   const t = useTranslations('agents.documents');
 
@@ -113,7 +117,6 @@ export function useDocumentView({
     leaveGuard,
     announcer,
     useCommentsUI,
-    leave: leaveDocument,
     readErrors: { isNotFound },
   } = useDocumentPlatform();
   const read = useResource(
@@ -226,6 +229,7 @@ export function useDocumentView({
     focusNext.current = 'text';
     editDrafts.cancel(draftKey);
   };
+  const followUp = useFollowUp();
   const leaving = useRef(false);
   useEffect(
     () => () => {
@@ -233,12 +237,12 @@ export function useDocumentView({
     },
     [editDrafts, draftKey],
   );
-  // The edit is dropped only with the page: dropped before the navigation, it would have the leave guard step back in
-  // the browser's history, and the address of this document would win over the new one.
-  const leave = (): void => {
-    leaving.current = true;
-    leaveDocument();
-  };
+  // The edit is dropped only with the page: until the new one opens, its text stays on screen.
+  const leave = (): void =>
+    followUp(() => {
+      leaving.current = true;
+      onLeave();
+    });
   const giveUp = (to: 'saved' | 'space'): void => {
     if (to === 'space') {
       leave();

@@ -2,21 +2,18 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
-  AGENTS_CONNECT_CONFIRMATION,
-  McpConnectCardSchema,
-} from '@overture-os/contracts';
-import {
+  describeApiError,
   DesktopMcpReturnSchema,
-  mcpConnectUrl,
-  threadsApiClient,
   isApiRequestError,
 } from '@overture-os/client';
 import { loginPath } from '@/features/auth/login-reason';
 import {
+  desktopConnectAddress,
   desktopConnectResult,
   readDesktopConnect,
   rememberDesktopConnect,
 } from '@/features/account/desktop-connect';
+import { logger } from '@/lib/logger';
 
 export default function DesktopConnectPage() {
   const t = useTranslations();
@@ -31,35 +28,18 @@ export default function DesktopConnectPage() {
           : readDesktopConnect(),
       );
       if (!parsed.success) {
+        logger.warn('desktop connect: refused', {
+          reason: 'invalid_request',
+          fields: parsed.error.issues.map(({ path }) => path.join('.')),
+        });
         setFailed(true);
         return;
       }
       const request = parsed.data;
       try {
         rememberDesktopConnect(request);
-        const view = await threadsApiClient.getConversation(
-          request.threadId,
-          {},
-        );
-        if (!active) return;
-        const card = view.decisions.find(
-          (row) =>
-            row.decisionId === request.decisionId &&
-            row.kind === AGENTS_CONNECT_CONFIRMATION &&
-            row.status === 'open',
-        );
-        const content = McpConnectCardSchema.safeParse(card?.content);
-        if (
-          !content.success ||
-          content.data.server !== request.server ||
-          content.data.mode !== 'oauth'
-        ) {
-          window.location.replace(desktopConnectResult(request, 'failed'));
-          return;
-        }
-        window.location.replace(
-          mcpConnectUrl(request.server, request.decisionId),
-        );
+        const address = await desktopConnectAddress(request);
+        if (active) window.location.replace(address);
       } catch (error) {
         if (!active) return;
         if (isApiRequestError(error) && error.status === 401) {
@@ -68,7 +48,16 @@ export default function DesktopConnectPage() {
               next: window.location.pathname,
             }),
           );
-        } else window.location.replace(desktopConnectResult(request, 'failed'));
+        } else {
+          // No `error` field: Sentry would add this page's address with `state`.
+          logger.error('desktop connect: failed', {
+            from: request.from,
+            server: request.server,
+            ...describeApiError(error),
+            errorName: error instanceof Error ? error.name : typeof error,
+          });
+          window.location.replace(desktopConnectResult(request, 'failed'));
+        }
       }
     }
     void start();

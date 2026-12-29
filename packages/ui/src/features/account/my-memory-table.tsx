@@ -3,6 +3,7 @@
 import { useTranslations } from 'use-intl';
 import { memoryApi } from '@overture-os/client';
 import { useReadErrors } from '../../read-errors';
+import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useResource } from '../../use-resource';
 import { MemoryTable } from '../../memory-table';
 import { useReloadOnThreadChange } from '../../session-task-list';
@@ -16,7 +17,7 @@ import { useReloadOnThreadChange } from '../../session-task-list';
 export function MyMemoryTable({
   threadId,
 }: {
-  /** The conversation whose changes read the records again; null — read on open only. */
+  /** The conversation whose changes read the records again; null — only the opening and the return of the connection do. */
   threadId: string | null;
 }) {
   const t = useTranslations('account.memory');
@@ -27,6 +28,7 @@ export function MyMemoryTable({
     useReadErrors(),
   );
   useReloadOnThreadChange(threadId, memory.reload);
+  useReloadOnReconnect(memory);
   return (
     <MemoryTable
       caption={t('title')}

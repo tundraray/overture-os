@@ -4,6 +4,9 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "lint": "oxlint --type-aware --deny-warnings",
     "typecheck": "tsc --noEmit",

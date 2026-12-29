@@ -97,7 +97,11 @@ it.each([
     });
     render(
       <IntlProvider locale="en" messages={uiMessages.en} formats={formats}>
-        <DesktopAppPlatform tabs={createWindowTabs()} services={services}>
+        <DesktopAppPlatform
+          tabs={createWindowTabs()}
+          services={services}
+          changeUser={() => undefined}
+        >
           <Shell />
         </DesktopAppPlatform>
       </IntlProvider>,

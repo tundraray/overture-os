@@ -77,7 +77,7 @@ export function registerBridge(
   );
   handle(
     'cancelMcpConnect',
-    z.tuple([McpConnectTargetSchema.shape.decisionId]),
+    z.tuple([McpConnectTargetSchema]),
     actions.cancelMcpConnect,
   );
   handle('currentUser', empty, actions.currentUser);

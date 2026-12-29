@@ -20,6 +20,7 @@ import { diffTextLines } from './line-diff';
 import { TextDiff } from './text-diff';
 import {
   useReloadDocument,
+  useRetryRead,
   useDocumentPlatform,
   useDocumentResource as useResource,
   describeDocumentError as describeApiError,
@@ -344,7 +345,7 @@ function VersionView({
     'agents',
   );
   // A version never changes, so only a failed read of it is repeated.
-  useReloadDocument(null, read);
+  useRetryRead(read);
   const [shownRead, previousRead] = read.data ?? [];
   const shownText = shownRead?.text;
   const previousText = previousRead?.text;

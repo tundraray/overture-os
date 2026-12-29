@@ -85,15 +85,11 @@ import {
   catalogModel,
   fixtureId,
   modelProviderView,
+  PLAIN_MY_MODEL,
   agentContent,
   threadList,
 } from '@overture-os/contracts/testing';
-import {
-  modelDefaults,
-  PLAIN_MY_MODEL,
-  recordDetail,
-  roleDetail,
-} from '@/test/fixtures';
+import { modelDefaults, recordDetail, roleDetail } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

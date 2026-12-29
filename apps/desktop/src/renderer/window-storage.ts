@@ -1,6 +1,7 @@
 import { isDraftKey } from '@overture-os/client';
 import type { ThemeId } from '@overture-os/contracts';
 import {
+  paintTheme,
   THEME_ATTRIBUTE,
   parseSidebarOpen,
   parseSidebarWidth,
@@ -20,7 +21,7 @@ export const saveAddress = (address: string): void =>
 
 /** Puts the colour theme on the page and keeps it for the next start. */
 export function chooseTheme(theme: ThemeId): void {
-  document.documentElement.setAttribute(THEME_ATTRIBUTE, theme);
+  paintTheme(theme);
   localStorage.setItem(THEME_KEY, theme);
 }
 

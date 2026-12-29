@@ -8,34 +8,64 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { pathOf, threadPath, type McpConnectTarget } from '@overture-os/client';
+import { useStore } from 'zustand';
+import {
+  mcpConnectKey,
+  pathOf,
+  threadPath,
+  type McpConnectionsStore,
+  type McpConnectTarget,
+} from '@overture-os/client';
+import { connectionPath } from '@overture-os/contracts';
 import type { McpSignIn } from '@overture-os/ui';
 import type { WindowTabs } from './window-tabs';
 
-/** The sign-ins to MCP servers that run in the browser: a result can arrive when another conversation is on view. */
-export function useMcpConnections(
-  tabs: WindowTabs,
-  openPath: (path: string) => void,
-) {
-  const [states, setStates] = useState<Record<string, 'pending' | 'failed'>>(
-    {},
-  );
+/**
+ * The sign-ins to MCP servers that run in the browser: a result can arrive when another screen is on view. The cards'
+ * states live here by their decisions, those of "My access" in the store of the connections.
+ */
+export function useMcpConnections({
+  tabs,
+  store,
+  openPath,
+}: {
+  tabs: WindowTabs;
+  store: McpConnectionsStore;
+  openPath: (path: string) => void;
+}) {
+  const [cards, setCards] = useState<Record<string, 'pending' | 'failed'>>({});
+  const signIns = useStore(store, (state) => state.signIns);
   const pending = useRef(new Map<string, McpConnectTarget>());
   const t = useTranslations('agents.connect');
 
-  function clear(id: string) {
-    setStates((all) =>
-      Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)),
-    );
+  function start(target: McpConnectTarget) {
+    if (target.from === 'account') store.signInStarted(target.server);
+    else setCards((all) => ({ ...all, [target.decisionId]: 'pending' }));
   }
-  function cancel(id: string) {
-    if (pending.current.delete(id))
-      void window.desktop.cancelMcpConnect(id).catch(() => undefined);
-    clear(id);
+  function end(
+    target: McpConnectTarget,
+    outcome: 'connected' | 'failed' | 'cancelled',
+  ) {
+    if (target.from === 'account') {
+      store.signInEnded(target.server, outcome);
+      return;
+    }
+    setCards(({ [target.decisionId]: _ended, ...others }) =>
+      outcome === 'failed'
+        ? { ...others, [target.decisionId]: outcome }
+        : others,
+    );
+    if (outcome === 'connected') store.connectedByCard(target.server);
+  }
+  function cancel(target: McpConnectTarget) {
+    if (!pending.current.delete(mcpConnectKey(target))) return;
+    void window.desktop.cancelMcpConnect(target).catch(() => undefined);
+    end(target, 'cancelled');
   }
   const cancelOf = useEffectEvent((isLeft: (path: string) => boolean) => {
-    for (const [id, { threadId }] of pending.current)
-      if (isLeft(threadPath(threadId))) cancel(id);
+    for (const target of pending.current.values())
+      if (target.from === 'card' && isLeft(threadPath(target.threadId)))
+        cancel(target);
   });
   useEffect(() => () => cancelOf(() => true), []);
   // A conversation closed with its tab waits for no sign-in.
@@ -50,25 +80,30 @@ export function useMcpConnections(
   );
 
   return {
-    states,
+    stateOf: (target: McpConnectTarget) =>
+      target.from === 'account'
+        ? signIns[target.server]
+        : cards[target.decisionId],
     cancel,
     async begin(target: McpConnectTarget) {
-      const id = target.decisionId;
-      if (pending.current.has(id)) return;
-      pending.current.set(id, target);
-      setStates((all) => ({ ...all, [id]: 'pending' }));
+      const key = mcpConnectKey(target);
+      if (pending.current.has(key)) return;
+      pending.current.set(key, target);
+      start(target);
       let outcome: 'connected' | 'failed' | 'cancelled';
       try {
         outcome = await window.desktop.beginMcpConnect(target);
       } catch {
         outcome = 'failed';
       }
-      if (pending.current.get(id) !== target) return;
-      pending.current.delete(id);
-      if (outcome === 'failed')
-        setStates((all) => ({ ...all, [id]: 'failed' }));
-      else clear(id);
+      if (pending.current.get(key) !== target) return;
+      pending.current.delete(key);
+      end(target, outcome);
       if (outcome === 'cancelled') return;
+      if (target.from === 'account') {
+        openPath(connectionPath(target.server));
+        return;
+      }
       if (outcome === 'connected')
         toast.success(t('connected', { server: target.server }));
       openPath(threadPath(target.threadId));
@@ -80,16 +115,16 @@ export const McpConnectionsContext = createContext<ReturnType<
   typeof useMcpConnections
 > | null>(null);
 
-/** The sign-in runs in the system browser while the card waits. */
+/** The sign-in runs in the system browser while the card or the row waits. */
 export function useDesktopMcpSignIn(target: McpConnectTarget): McpSignIn {
   const connections = useContext(McpConnectionsContext);
   if (connections === null)
     throw new Error('A sign-in to an MCP server needs the app platform.');
-  const { decisionId } = target;
+  const state = connections.stateOf(target);
   return {
-    pending: connections.states[decisionId] === 'pending',
-    failed: connections.states[decisionId] === 'failed',
+    pending: state === 'pending',
+    failed: state === 'failed',
     begin: () => connections.begin(target),
-    cancel: () => connections.cancel(decisionId),
+    cancel: () => connections.cancel(target),
   };
 }

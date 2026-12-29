@@ -42,6 +42,7 @@ function ConnectCardOf({
   const { mcpConnections } = useShellServices();
   const { useMcpSignIn } = useAppPlatform();
   const signIn = useMcpSignIn({
+    from: 'card',
     threadId,
     server,
     decisionId: confirmation.decisionId,

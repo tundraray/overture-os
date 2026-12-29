@@ -1,4 +1,4 @@
-import type { NotificationsStore } from '@overture-os/ui';
+import type { NotificationPermissionState } from '@overture-os/ui';
 // attention-push / web - the device's connection to push in the `notifications` store (DD KD-2, Flow 1, State Transitions).
 // Unit: the browser's `navigator.serviceWorker` and `PushManager` are fakes set by the test; MSW answers /api/push/key,
 // PUT /api/push/subscription and POST /api/push/test. The service worker script itself is checked in the browser.
@@ -122,7 +122,7 @@ function fakeServer() {
 }
 
 type Context = {
-  store: NotificationsStore;
+  store: ReturnType<typeof createNotificationsStore>;
   browser: ReturnType<typeof fakeBrowser>;
   api: ReturnType<typeof fakeServer>;
 };
@@ -340,4 +340,50 @@ describe('notifications store: device connection (attention-push KD-2)', () => {
       expect(api.written).toEqual(written);
     },
   );
+});
+
+describe('the notifications the browser allows', () => {
+  // Catches: a page without https read as "not asked", where the request throws; a browser without notifications read
+  //   as one that can be asked; a refusal read as "not asked".
+  it.each<{
+    name: string;
+    secure: boolean;
+    /** The browser's own answer; null — it has no notifications. */
+    browser: NotificationPermission | null;
+    permission: NotificationPermissionState;
+  }>([
+    {
+      name: 'not asked',
+      secure: true,
+      browser: 'default',
+      permission: 'default',
+    },
+    { name: 'denied', secure: true, browser: 'denied', permission: 'denied' },
+    {
+      name: 'a page without https',
+      secure: false,
+      browser: 'default',
+      permission: 'insecure',
+    },
+    {
+      name: 'a browser without notifications',
+      secure: true,
+      browser: null,
+      permission: 'unsupported',
+    },
+  ])('$name', ({ secure, browser, permission }) => {
+    Object.defineProperty(window, 'isSecureContext', {
+      configurable: true,
+      value: secure,
+    });
+    if (browser === null) Reflect.deleteProperty(window, 'Notification');
+    else vi.stubGlobal('Notification', { permission: browser });
+
+    const store = createNotificationsStore({
+      logger: { info: vi.fn(), error: vi.fn() },
+      push: pushApi,
+    });
+
+    expect(store.getState().permission).toBe(permission);
+  });
 });

@@ -16,10 +16,14 @@ import {
   saveSidebarWidth,
 } from './window-storage';
 import { followConversations } from './window-tabs';
-import type { Workspace } from './workspace';
+import type { UserChange, Workspace } from './workspace';
 
 /** The shared shell in the window: the saved sidebar, the row of tabs and the question before the window closes. */
-export function DesktopShell({ tabs, services }: Omit<Workspace, 'user'>) {
+export function DesktopShell({
+  tabs,
+  services,
+  changeUser,
+}: Omit<Workspace, 'user'> & { changeUser: (change: UserChange) => void }) {
   const [sidebar] = useState(savedSidebar);
   useEffect(() => followConversations(tabs, services.status), [tabs, services]);
 
@@ -29,7 +33,11 @@ export function DesktopShell({ tabs, services }: Omit<Workspace, 'user'>) {
       onOpenChange={saveSidebarOpen}
       onWidthChange={saveSidebarWidth}
     >
-      <DesktopAppPlatform tabs={tabs} services={services}>
+      <DesktopAppPlatform
+        tabs={tabs}
+        services={services}
+        changeUser={changeUser}
+      >
         <ChatShell
           services={services}
           tabs={<TabRow tabs={tabs} />}

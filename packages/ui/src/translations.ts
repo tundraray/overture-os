@@ -1,6 +1,8 @@
 import ruSchedules from './translations/ru/schedules.json';
+import ruSpace from './translations/ru/space.json';
 import ruTracker from './translations/ru/tracker.json';
 import enSchedules from './translations/en/schedules.json';
+import enSpace from './translations/en/space.json';
 import enTracker from './translations/en/tracker.json';
 import ruAccount from './translations/ru/account.json';
 import enAccount from './translations/en/account.json';
@@ -31,6 +33,7 @@ import ruShell from './translations/ru/shell.json';
 
 const en = {
   schedules: enSchedules,
+  space: enSpace,
   tracker: enTracker,
   account: enAccount,
   admin: enAdmin,
@@ -48,6 +51,7 @@ const en = {
 };
 const ru: typeof en = {
   schedules: ruSchedules,
+  space: ruSpace,
   tracker: ruTracker,
   account: ruAccount,
   admin: ruAdmin,

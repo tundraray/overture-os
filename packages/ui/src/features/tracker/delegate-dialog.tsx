@@ -37,6 +37,8 @@ import { useAppPlatform, useLogger } from '../../app-platform';
 import { AdminTextField, FormWarning } from '../../admin-form';
 import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
+import { leaveTo } from '../../lib/shell/leave-to';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { AgentField } from '../library/agent-field';
 import { describeTrackerError } from './tracker-errors';
 
@@ -99,7 +101,8 @@ function DelegateForm({
   const tErrors = useTranslations('errors');
   const logger = useLogger();
   const locale = LanguageSchema.parse(useLocale());
-  const { navigate } = useAppPlatform();
+  const platform = useAppPlatform();
+  const { leaveGuard } = useShellServices();
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [agentId, setAgentId] = useState<string | null>(() => {
@@ -154,7 +157,13 @@ function DelegateForm({
         {
           action: {
             label: t('task.openConversation'),
-            onClick: () => navigate(threadPath(conversationId)),
+            // The notice outlives the page: another screen may hold unsaved changes by now.
+            onClick: () =>
+              leaveTo({
+                platform,
+                leaveGuard,
+                address: threadPath(conversationId),
+              }),
           },
         },
       );

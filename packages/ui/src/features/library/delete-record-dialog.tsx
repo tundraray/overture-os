@@ -17,6 +17,7 @@ import { failedText } from '../../server-text';
 import { SCREEN_EDIT } from '../../documents/leave-guard';
 import { useAppPlatform } from '../../app-platform';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { useRecordAction } from './record-action';
 
 /** What the dialog reads of a record: a library row and a record page both fit. */
@@ -62,6 +63,7 @@ export function DeleteRecordDialog({
   const t = useTranslations('errors');
   const tLibrary = useTranslations('library');
   const { navigate } = useAppPlatform();
+  const followUp = useFollowUp();
 
   async function remove(): Promise<void> {
     await recordAction(
@@ -78,10 +80,11 @@ export function DeleteRecordDialog({
       tLibrary('delete.deleted', { kind: record.kind, name: record.name }),
     );
     onDeleted?.();
-    if (leaveToList) {
-      leaveGuard.release(SCREEN_EDIT);
-      navigate(listPathOf(record.kind, mode));
-    }
+    if (leaveToList)
+      followUp(() => {
+        leaveGuard.release(SCREEN_EDIT);
+        navigate(listPathOf(record.kind, mode), { replace: true });
+      });
   }
 
   return (

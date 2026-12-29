@@ -39,7 +39,7 @@ export type DesktopActions = {
   beginMcpConnect: (
     target: McpConnectTarget,
   ) => Promise<'connected' | 'failed' | 'cancelled'>;
-  cancelMcpConnect: (decisionId: string) => Promise<void>;
+  cancelMcpConnect: (target: McpConnectTarget) => Promise<void>;
   currentUser: () => Promise<CurrentUser | null>;
   signIn: () => Promise<CurrentUser | null>;
   cancelSignIn: () => Promise<void>;

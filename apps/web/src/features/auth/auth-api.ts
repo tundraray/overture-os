@@ -3,16 +3,9 @@ import {
   ProviderButtonListSchema,
   type DesktopAuthorization,
   type DesktopAuthorizeBody,
-  type Language,
-  type LanguageBody,
-  type NotificationLevel,
-  type NotificationLevelBody,
-  type PasswordChangeBody,
   type PasswordSignInBody,
   type ProviderButtonList,
   type SignOutBody,
-  type ThemeBody,
-  type ThemeId,
 } from '@overture-os/contracts';
 import { apiRequest } from '@overture-os/client';
 
@@ -44,33 +37,6 @@ async function signInWithPassword(body: PasswordSignInBody): Promise<void> {
   await apiRequest({ path: '/api/auth/password', method: 'POST', body });
 }
 
-/** 204; 400 `VALIDATION_FAILED` carries `reason` (`wrong_current_password`, `weak_password`, `not_local_account`). */
-async function changePassword(body: PasswordChangeBody): Promise<void> {
-  await apiRequest({ path: '/api/auth/password/change', method: 'POST', body });
-}
-
-/** 204 with the `aos_locale` cookie of the choice; 400 `VALIDATION_FAILED` for a language outside the set. */
-async function saveLanguage(language: Language): Promise<void> {
-  const body: LanguageBody = { language };
-  await apiRequest({ path: '/api/auth/me/language', method: 'PUT', body });
-}
-
-/** 204; the user's default notification level (live-feed design-server.md, KD-7). */
-async function saveNotificationLevel(level: NotificationLevel): Promise<void> {
-  const body: NotificationLevelBody = { level };
-  await apiRequest({
-    path: '/api/auth/me/notification-level',
-    method: 'PUT',
-    body,
-  });
-}
-
-/** 204 without a cookie: the page keeps the theme itself (theming KD-3); null — as in the organisation. */
-async function saveTheme(theme: ThemeId | null): Promise<void> {
-  const body: ThemeBody = { theme };
-  await apiRequest({ path: '/api/auth/me/theme', method: 'PUT', body });
-}
-
 /** The provider sign-in answers 302 to the provider, so the tab goes to this address instead of a request. */
 function providerSignInUrl(providerId: string, next: string): string {
   const query = new URLSearchParams({ next }).toString();
@@ -82,9 +48,5 @@ export const authApi = {
   signOut,
   providers,
   signInWithPassword,
-  changePassword,
-  saveLanguage,
-  saveNotificationLevel,
-  saveTheme,
   providerSignInUrl,
 };

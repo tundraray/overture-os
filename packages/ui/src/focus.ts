@@ -28,12 +28,31 @@ const SETTLE_FRAMES = 300;
 export const shellTargetElement = (target: FocusTarget): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-shell-focus="${target}"]`);
 
-/** Focuses after the next paint so the target of the new view exists. */
-export function focusShellTarget(target: FocusTarget, logger: AppLogger): void {
+/** Marks the app's row of open screens in the shell's header. */
+export const WINDOW_TABS_ATTRIBUTE = 'data-window-tabs';
+
+/** Focus stands on the tab of the screen on view: the person chose it there, or closed another one. */
+const isOnSelectedTab = (): boolean =>
+  document.activeElement?.matches(
+    `[${WINDOW_TABS_ATTRIBUTE}] [role="tab"][aria-selected="true"]`,
+  ) ?? false;
+
+/**
+ * Focuses after the next paint so the target of the new view exists. A screen that opens leaves focus on its own
+ * window tab; `byCommand` — the person asked for the target — takes it from there too.
+ */
+export function focusShellTarget(
+  target: FocusTarget,
+  logger: AppLogger,
+  { byCommand = false }: { byCommand?: boolean } = {},
+): void {
   let settleFramesLeft = SETTLE_FRAMES;
-  const search = (framesLeft: number): void => {
+  const search = (framesLeft: number, focusLost = false): void => {
+    // Another focus since then speaks for the new view.
+    if (focusLost && document.activeElement !== document.body) return;
     const element = shellTargetElement(target);
     if (element !== null) {
+      if (!byCommand && isOnSelectedTab()) return;
       element.focus();
       requestAnimationFrame(() => watch(element));
       return;
@@ -41,13 +60,13 @@ export function focusShellTarget(target: FocusTarget, logger: AppLogger): void {
     if (framesLeft === 0) {
       // A conversation that takes no message now (a test run working or over, a training) has no composer.
       if (target === 'composer') {
-        focusShellTarget('page-title', logger);
+        focusShellTarget('page-title', logger, { byCommand });
         return;
       }
       logger.warn('[web-shell] focus target is not rendered', { target });
       return;
     }
-    requestAnimationFrame(() => search(framesLeft - 1));
+    requestAnimationFrame(() => search(framesLeft - 1, focusLost));
   };
   // A click starts the focus before the route changes, so the outgoing view's target (a page's
   // composer or h1) can take it first; when that view is replaced, focus falls to <body> and moves on to
@@ -56,7 +75,7 @@ export function focusShellTarget(target: FocusTarget, logger: AppLogger): void {
     settleFramesLeft -= 1;
     if (settleFramesLeft === 0) return;
     if (!element.isConnected && document.activeElement === document.body) {
-      search(MAX_FRAMES);
+      search(MAX_FRAMES, true);
       return;
     }
     if (document.activeElement === element)
@@ -88,4 +107,6 @@ export function focusTargetOf(address: string): FocusTarget {
 
 /** "New chat" and the cases that follow its pointer rule: the composer with a fine pointer, HD-03 otherwise. */
 export const focusAfterNewChat = (logger: AppLogger): void =>
-  focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger);
+  focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger, {
+    byCommand: true,
+  });

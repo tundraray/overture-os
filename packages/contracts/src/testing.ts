@@ -22,6 +22,7 @@ import {
   type CurrentUser,
   type HistoryEntry,
   type ModelProviderView,
+  type MyModel,
   type ThreadSummary,
   ThreadListResponseSchema,
   AgentNodeSchema,
@@ -340,6 +341,16 @@ export function confirmation(overrides: CardOverrides): Confirmation {
     ...overrides,
   });
 }
+
+/** What a chat model added without capabilities shows in "My access". */
+export const PLAIN_MY_MODEL = {
+  reasoningLevels: [],
+  vision: false,
+  toolCalling: true,
+  contextWindowTokens: null,
+  description: null,
+  main: false,
+} satisfies Partial<MyModel>;
 
 /** Row of GET /api/admin/models: a chat model with one price, no long-context rates. */
 export function catalogModel(

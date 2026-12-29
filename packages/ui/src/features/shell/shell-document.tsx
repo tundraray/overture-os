@@ -1,7 +1,6 @@
 'use client';
 
-import { spacePath } from '@overture-os/client';
-import type { AppPlatform } from '../../app-platform';
+import type { AppLogger } from '../../app-platform';
 import type {
   CommentOptions,
   DocumentComments,
@@ -45,16 +44,15 @@ export const DOCUMENT_MARKUP: DocumentMarkup = {
   CodeHeader: CodeBlockHeader,
 };
 
-/** What an open document takes from the shell; leaving its page leads to "Space". */
+/** What an open document takes from the shell. */
 export const shellDocument = (
   { apiClient, announcer, editDrafts, leaveGuard }: ShellServices,
-  { navigate, logger }: Pick<AppPlatform, 'navigate' | 'logger'>,
+  logger: AppLogger,
 ): DocumentPlatform => ({
   apiClient,
   announcer,
   editDrafts,
   leaveGuard,
   readErrors: createReadErrors(logger),
-  leave: () => navigate(spacePath()),
   useCommentsUI,
 });

@@ -86,7 +86,7 @@ export function createNotificationsStore({
 }: {
   logger: Pick<typeof appLogger, 'info' | 'error'>;
   push: PushApi;
-}): NotificationsStore {
+}): Required<NotificationsStore> {
   const state = createStore<NotificationsState>()(() => ({
     permission: readPermission(),
     pushSupported: readPushSupported(),

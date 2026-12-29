@@ -27,5 +27,5 @@
 ## Used In
 
 - [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — KD-6: беседа в раздел, раздел между разделами
-- [tracker-extras/design-web.md](../../features/tracker-extras/design-web.md) — KD-3: карточка доски в колонку статуса; вызов — `apps/web/src/features/tracker/use-board-drag.ts`, решение отпускания — чистая `dropStatus`, своя прокрутка у края области
+- [tracker-extras/design-web.md](../../features/tracker-extras/design-web.md) — KD-3: карточка доски в колонку статуса; вызов — `packages/ui/src/features/tracker/use-board-drag.ts`, решение отпускания — чистая `dropStatus`, своя прокрутка у края области
 - [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — KD-13: блок документа за ручку-кнопку; то же действие — «Переместить вверх» и «Переместить вниз» в меню блока

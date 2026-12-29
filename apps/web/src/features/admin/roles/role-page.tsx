@@ -18,6 +18,7 @@ import {
   PageHeader,
   ThreadNotice,
   useAdminTitles,
+  RecordPlaceholder,
 } from '@overture-os/ui';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -40,7 +41,6 @@ import {
   adminRecordTabPath,
   type AdminRecordTab,
 } from '@overture-os/client';
-import { RecordPlaceholder } from '@/components/admin-header';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GrantsSection } from '../grants/grants-section';
 import { ChangedDot } from '../levels/level-select';

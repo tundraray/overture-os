@@ -37,7 +37,7 @@
 //     «Couldn't save: {reason}».
 //   - the web rules table (packages/ui, features/library/record-rules.test.ts): «Use in chat» (AC-26.2, `missingRights` with a null subagent and a
 //     model), «changed after the run», «the note for the recipient», the one function comparing two agent definitions into field labels (MC-7).
-//   - `useRecordForm` reducer (features/library/use-record-form.test.ts): clean / changed / saving / saved / conflict, «has
+//   - `useRecordForm` reducer (packages/ui, features/library/use-record-form.test.ts): clean / changed / saving / saved / conflict, «has
 //     changes» as a comparison, «Discard changes», «Take the saved version» and «Undo» (invariants 1 and 2).
 //   - `leaveGuard` store (features/shell/leave-guard.test.ts): `hold` / `release` / `confirmLeave`, nothing held -> no question.
 //   - `composerSeed` store (features/chat/composer-seed.test.ts): one chip per conversation, the text is taken once.
@@ -412,7 +412,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   //      puts the typed instruction back over version 4. In a second pass the `GET` after the conflict fails: the block is shown
   //      without the field list and without «Take the saved version».
   //   3. Given a changed form; When she clicks a sidebar item, then «New chat»; Then the dialog of MC-11 opens with the focus on
-  //      «Stay»; «Stay» keeps the route and the typed values, «Leave without saving» goes (router `push`). Given a clean form the
+  //      «Stay»; «Stay» keeps the route and the typed values, «Leave without saving» goes (router `replace` of the spare entry). Given a clean form the
   //      same two clicks go without a question.
   // Catches: a save that sends the current stored version instead of the version the edit started from (a silent overwrite of the other tab's
   //   change - invariant 2); a conflict that clears what the author typed (invariant 1); a sidebar or «New chat» route that bypasses
@@ -639,6 +639,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
 
     // Assert (row 3): «Stay» keeps the route and the typed instruction
     expect(guarded.view.router.push).not.toHaveBeenCalled();
+    expect(guarded.view.router.replace).not.toHaveBeenCalled();
     expect(guarded.prompt).toHaveValue(TYPED);
 
     // Act (row 3): «Leave without saving» goes
@@ -652,7 +653,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       within(leave).getByRole('button', { name: 'Leave without saving' }),
     );
     await waitFor(() =>
-      expect(guarded.view.router.push.mock.calls).toEqual([['/']]),
+      expect(guarded.view.router.replace.mock.calls).toEqual([['/']]),
     );
     guarded.view.unmount();
 

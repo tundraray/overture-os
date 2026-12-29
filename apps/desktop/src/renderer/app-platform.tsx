@@ -7,6 +7,7 @@ import {
   AnswerLinkContext,
   AppPlatformContext,
   leaveThenGo,
+  SectionScreen,
   shellDocument,
   useAppPlatform,
   type AppLinkProps,
@@ -22,6 +23,7 @@ import {
 } from './mcp-connect';
 import { windowsNotifications } from './notifications';
 import { activeAddress, opensInTab, type WindowTabs } from './window-tabs';
+import type { UserChange } from './workspace';
 
 /** The page sees a file go only to the main process, which tells the share that has left the computer. */
 const sendFile: AppPlatform['uploadFile'] = async ({
@@ -92,11 +94,28 @@ function TaskbarMark({ count }: { count: number }) {
   return null;
 }
 
+/** The query of the tab on view. */
+function useTabSearch(tabs: WindowTabs): URLSearchParams {
+  const search = useStore(
+    tabs,
+    (state) => new URL(activeAddress(state), location.origin).search,
+  );
+  return useMemo(() => new URLSearchParams(search), [search]);
+}
+
+/** The screen's name goes on the tab of its path. */
+function useTabName(tabs: WindowTabs, name: string | undefined): void {
+  const path = useStore(tabs, (state) => pathOf(activeAddress(state)));
+  useEffect(() => {
+    if (name !== undefined) tabs.rename(path, name);
+  }, [tabs, path, name]);
+}
+
 /** What needs neither the tabs nor the shell's services. */
 const DESKTOP_WINDOW = {
   opensHere: opensInTab,
   Link: DesktopLink,
-  SectionScreen: () => null,
+  SectionScreen,
   // The main process sees the refused answer first and tells the window that the session has ended.
   onSessionEnd: (code) => logger.info('session ended', { code }),
   signOut: () => window.desktop.signOut(),
@@ -123,10 +142,13 @@ const DESKTOP_WINDOW = {
 export function DesktopAppPlatform({
   tabs,
   services,
+  changeUser,
   children,
 }: {
   tabs: WindowTabs;
   services: ShellServices;
+  /** The window draws its language and theme by the employee it holds. */
+  changeUser: (change: UserChange) => void;
   children: ReactNode;
 }) {
   const t = useTranslations('chat');
@@ -155,22 +177,30 @@ export function DesktopAppPlatform({
       base: {
         ...DESKTOP_WINDOW,
         usePath: () => useStore(tabs, (state) => pathOf(activeAddress(state))),
+        useSearch: () => useTabSearch(tabs),
+        useScreenTitle: (name) => useTabName(tabs, name),
         replaceAddress: (target) => tabs.move(tabs.getState().active, target),
         navigate,
+        applyLanguage: (language) => changeUser({ language }),
+        applyTheme: (theme) => changeUser({ theme }),
         openExternal: ({ href }) => openLink(href),
-        document: shellDocument(services, { navigate, logger }),
+        document: shellDocument(services, logger),
       } satisfies Partial<AppPlatform>,
       openPath,
       openLink,
     };
-  }, [tabs, services]);
+  }, [tabs, services, changeUser]);
 
   const readAddress = useCallback(() => address, [address]);
   const platform = useMemo<AppPlatform>(
     () => ({ ...base, address: readAddress }),
     [base, readAddress],
   );
-  const connections = useMcpConnections(tabs, openPath);
+  const connections = useMcpConnections({
+    tabs,
+    store: services.mcpConnections,
+    openPath,
+  });
 
   return (
     <AppPlatformContext value={platform}>

@@ -18,7 +18,7 @@ import {
 } from '@overture-os/client';
 import { Button, buttonVariants } from './button';
 import { pageTitle } from './page-title';
-import { AppLink } from './app-platform';
+import { AppLink, useAppPlatform } from './app-platform';
 import { useShellActions } from './lib/shell/shell-actions';
 import { useDocumentTitle } from './use-document-title';
 
@@ -211,7 +211,10 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const t = useTranslations('shell.notice');
+  const title = t(`${COPY[variant]}.title`);
+  const { useScreenTitle } = useAppPlatform();
   useDocumentTitle(tab);
+  useScreenTitle(tab === undefined ? undefined : title);
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -231,7 +234,7 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
         tabIndex={-1}
         className="text-display font-semibold outline-none"
       >
-        {t(`${COPY[variant]}.title`)}
+        {title}
       </h1>
       <p className="text-muted-foreground text-body">
         {t(`${COPY[variant]}.description`)}

@@ -19,7 +19,7 @@ import { StatusGlyph } from './status-glyph';
 import { TokenField } from './token-field';
 
 type Pressed = 'connect' | 'notNow';
-/** An OAuth sign-in from the card: a page that takes the tab, or a sign-in beside the app that can be cancelled. */
+/** An OAuth sign-in from the card or from "My access": a page that takes the tab, or a sign-in beside the app that can be cancelled. */
 export type McpSignIn =
   | { href: string; failed: boolean; onSignIn?: () => void }
   | {

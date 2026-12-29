@@ -21,7 +21,18 @@ const pushGuard = (): void => {
   );
 };
 
-/** The next `popstate` is ours (the spare entry dropped): App Router must not see it. */
+/**
+ * Before a navigation: the spare entry becomes a plain one, so the new screen replaces it and nothing steps back
+ * under App Router. Tells whether there was one.
+ */
+export const takeSpareEntry = (): boolean => {
+  const { [GUARD_KEY]: spare, ...state } = historyState();
+  if (spare === undefined) return false;
+  window.history.replaceState(state, '', window.location.href);
+  return true;
+};
+
+/** The next `popstate` is ours (the spare entry dropped): it stops at App Router, which has restored the same screen. */
 const swallowNextPopState = (): void => {
   window.addEventListener(
     'popstate',
@@ -34,11 +45,11 @@ const swallowNextPopState = (): void => {
  * KD-4 for what no link or button sees: closing the tab and the browser's Back. While `leaveGuard` holds
  * unsaved changes, `beforeunload` makes the browser ask its own question, and a spare history entry turns
  * Back into the MC-11 question: "Stay" puts the spare entry back, "Leave without saving" goes one more
- * step back to the previous screen. Once the hold is released the spare entry is dropped again.
+ * step back to the previous screen. Once the hold is released without a navigation the spare entry is dropped again;
+ * a navigation takes its place (`takeSpareEntry`).
  *
- * App Router has no API for this: the capture listener on `window` runs before its own `popstate` listener and
- * stops it. Only a live browser proves that (the L1 check of Back with unsaved changes); if it fails, the Back part leaves
- * this hook and Back goes without a question, while links, "New chat" and the tab keep asking.
+ * App Router has no API for this. Chrome calls the `popstate` listeners of `window` in the order they were added, so
+ * App Router restores the entry below first: it has the same address, and the screen stays as it is.
  */
 export function useLeaveGuardHistory(): void {
   const { leaveGuard } = useShellServices();
@@ -64,7 +75,7 @@ export function useLeaveGuardHistory(): void {
     window.addEventListener('popstate', onPopState, { capture: true });
     pushGuard();
 
-    // Still on the spare entry and nothing held again: step off it, out of App Router's sight.
+    // Still on the spare entry and nothing held again: step off it; the entry below has the same screen.
     const dropGuard = (): void => {
       if (isHeld(leaveGuard.getState()) || !isGuardCurrent()) return;
       swallowNextPopState();
@@ -75,7 +86,7 @@ export function useLeaveGuardHistory(): void {
       window.removeEventListener('beforeunload', onBeforeUnload);
       window.removeEventListener('popstate', onPopState, { capture: true });
       // A release is often followed at once by a navigation (a link, "New chat", delete): the drop waits a task,
-      // and a screen App Router has pushed in the meantime keeps the spare entry rather than racing it.
+      // and finds no spare entry when the navigation has taken it.
       window.setTimeout(dropGuard, 0);
     };
   }, [holding, leaveGuard]);

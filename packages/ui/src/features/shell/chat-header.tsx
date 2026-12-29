@@ -35,6 +35,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
 import { TooltipIconButton } from '../../tooltip-icon-button';
 import { ShimmerLabel } from '../../documents/form-parts';
 import { useAppPath } from '../../app-platform';
+import { WINDOW_TABS_ATTRIBUTE } from '../../focus';
 import type { Resource } from '../../use-resource';
 import { useFeedStoreSelector } from '../chat/feed/feed-context';
 import {
@@ -73,7 +74,7 @@ export type ChatHeaderViewProps = {
   workspaceOpen: boolean;
   onToggleWorkspace: () => void;
   onNewChat: () => void;
-  /** Content of the HD-03 slot in place of the title, with its own `h1`. */
+  /** Content of the HD-03 slot in place of the title, with its own `h1`; a row of its own under `tabs`. */
   heading?: ReactNode;
   /** The app's row of open screens: it takes the title's place, and «+» closes the header at any width. */
   tabs?: ReactNode;
@@ -123,8 +124,17 @@ export function ChatHeaderView({
   const newChatShortcut = useShortcutLabel('new-chat');
   const findShortcut = useShortcutLabel('find-in-conversation');
 
-  return (
-    <ShellHeader className={tabs === undefined ? undefined : 'flex-nowrap'}>
+  const windowTabsProps = { [WINDOW_TABS_ATTRIBUTE]: '' };
+  const twoRows = tabs !== undefined && heading !== undefined;
+
+  const chrome = (
+    <ShellHeader
+      className={cn(
+        tabs !== undefined && 'flex-nowrap',
+        // The seam lies under the whole header.
+        twoRows && 'max-md:border-b-0',
+      )}
+    >
       <WithTooltip
         label={t('header.menuTooltip', { shortcut: sidebarShortcut })}
       >
@@ -144,12 +154,17 @@ export function ChatHeaderView({
           </span>
         </Button>
       </WithTooltip>
-      {tabs}
-      {heading ?? (
-        <PageTitle
-          title={title}
-          className={tabs === undefined ? undefined : 'sr-only'}
-        />
+      {tabs === undefined ? (
+        (heading ?? <PageTitle title={title} />)
+      ) : (
+        <>
+          <div {...windowTabsProps} className="contents">
+            {tabs}
+          </div>
+          {heading === undefined && (
+            <PageTitle title={title} className="sr-only" />
+          )}
+        </>
       )}
       {action}
       {onFind !== undefined && (
@@ -204,6 +219,13 @@ export function ChatHeaderView({
         </TooltipIconButton>
       )}
     </ShellHeader>
+  );
+  if (!twoRows) return chrome;
+  return (
+    <>
+      {chrome}
+      <ShellHeader>{heading}</ShellHeader>
+    </>
   );
 }
 
@@ -271,7 +293,7 @@ type ChatHeaderProps = Pick<ChatHeaderViewProps, 'tabs'> & {
 
 /**
  * HD-01 container: derives the title from the route and the runtime, and wires the shell actions.
- * `/account` → "My access" (MC-7); `/notifications` → "Notifications" (attention-push MC-12); a panel or library address → the slot its screen fills through
+ * `/account` → "My access" (MC-7), in a row of its own under the app's row of open screens; `/notifications` → "Notifications" (attention-push MC-12); a panel or library address → the slot its screen fills through
  * `PageHeader` (AD-01, LB-01); none of them has the panel button.
  */
 export function ChatHeader({
@@ -287,8 +309,14 @@ export function ChatHeader({
   const tSchema = useTranslations('shell.schema');
   const tCentre = useTranslations('notificationCentre');
   const route = parseShellRoute(useAppPath());
-  const title = useHeaderTitle();
+  const threadTitle = useHeaderTitle();
   const routeTitle = ROUTE_TITLES[route.kind];
+  const title: HeaderTitle =
+    route.kind === 'notifications'
+      ? { kind: 'text', text: tCentre('title'), pending: false }
+      : routeTitle === undefined
+        ? threadTitle
+        : { kind: 'text', text: t(routeTitle), pending: false };
   const training = useFeedStoreSelector(
     useConversationFeed(),
     (state) => state.view?.training ?? null,
@@ -307,13 +335,7 @@ export function ChatHeader({
 
   return (
     <ChatHeaderView
-      title={
-        route.kind === 'notifications'
-          ? { kind: 'text', text: tCentre('title'), pending: false }
-          : routeTitle === undefined
-            ? title
-            : { kind: 'text', text: t(routeTitle), pending: false }
-      }
+      title={title}
       bell={
         <NotificationBell
           variant="header"
@@ -322,7 +344,13 @@ export function ChatHeader({
       }
       hasNews={hasNews}
       tabs={tabs}
-      heading={isPageRoute(route) ? <PageHeaderSlot /> : undefined}
+      heading={
+        isPageRoute(route) ? (
+          <PageHeaderSlot />
+        ) : tabs !== undefined && route.kind === 'account' ? (
+          <PageTitle title={title} />
+        ) : undefined
+      }
       action={
         route.kind === 'chat' && (
           <>

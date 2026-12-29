@@ -1,24 +1,57 @@
 'use client';
 
-import type { McpConnectTarget } from '@overture-os/client';
-import type { McpSignIn } from '@overture-os/ui';
+import {
+  mcpConnectReturnOf,
+  mcpConnectUrl,
+  type McpConnectReturn,
+  type McpConnectTarget,
+} from '@overture-os/client';
+import type { McpSignIn, ShellServices } from '@overture-os/ui';
 import {
   createContext,
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { takeDesktopConnect } from '@/features/account/desktop-connect';
 import {
+  desktopReturnAddress,
+  takeDesktopConnect,
+} from '@/features/account/desktop-connect';
+import {
+  dropConnectReturn,
   takeConnectReturn,
-  type ConnectReturn,
 } from '@/features/account/connect-return';
 import { logger } from '@/lib/logger';
-import { mcpApi } from '@overture-os/client';
+
+/**
+ * A sign-in that Desktop started in this tab ends in Desktop, not on the page it returned to. A layout effect takes the
+ * outcome off the address before the page's own effects read it; what is not for Desktop, "My access" shows itself.
+ */
+export function useDesktopConnectReturn(
+  mcpConnections: ShellServices['mcpConnections'],
+): void {
+  useLayoutEffect(() => {
+    const { pathname, search } = window.location;
+    const outcome = mcpConnectReturnOf(new URLSearchParams(search));
+    if (outcome === null) return;
+    const request = takeDesktopConnect(pathname, outcome);
+    if (request === null) return;
+    dropConnectReturn();
+    void desktopReturnAddress(request, outcome.kind).then((address) => {
+      if (address === null) {
+        mcpConnections.signInEnded(request.server, outcome.kind);
+        return;
+      }
+      logger.info('mcp connect returned to desktop', outcome);
+      window.location.replace(address);
+    });
+  }, [mcpConnections]);
+}
 
 /** The server whose OAuth sign-in, started from its card, came back unfinished (CC-01, «Вход не завершён»). */
 const ConnectReturnContext = createContext<string | null>(null);
@@ -31,7 +64,7 @@ function useChatConnectReturn(): string | null {
   const t = useTranslations('account.connections');
   const [failed, setFailed] = useState<string | null>(null);
   // An effect event: a change of the interface language must not take the address again.
-  const applyReturn = useEffectEvent((outcome: ConnectReturn) => {
+  const applyReturn = useEffectEvent((outcome: McpConnectReturn) => {
     logger.info('chat: mcp connect returned', {
       kind: outcome.kind,
       server: outcome.server,
@@ -42,14 +75,9 @@ function useChatConnectReturn(): string | null {
   });
   useEffect(() => {
     const outcome = takeConnectReturn();
-    if (outcome === null) return;
-    const desktopReturn = takeDesktopConnect(window.location.pathname, outcome);
-    if (desktopReturn) window.location.replace(desktopReturn);
-    else {
-      // The address is read and cleaned once after mount.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      applyReturn(outcome);
-    }
+    // The address is read and cleaned once after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (outcome !== null) applyReturn(outcome);
   }, []);
   return failed;
 }
@@ -62,15 +90,15 @@ export function WebMcpReturnScope({ children }: { children: ReactNode }) {
   );
 }
 
-/** The sign-in takes this tab and comes back to the conversation with its outcome in the address. */
-export function useWebMcpSignIn({
-  server,
-  decisionId,
-}: McpConnectTarget): McpSignIn {
+/** The sign-in takes this tab and comes back to the conversation or "My access" with its outcome in the address. */
+export function useWebMcpSignIn(target: McpConnectTarget): McpSignIn {
+  const { server } = target;
   return {
-    href: mcpApi.connectUrl(server, decisionId),
+    href: mcpConnectUrl(
+      server,
+      target.from === 'card' ? target.decisionId : undefined,
+    ),
     failed: useContext(ConnectReturnContext) === server,
-    onSignIn: () =>
-      logger.info('[web-feed] connect card sign-in', { decisionId, server }),
+    onSignIn: () => logger.info('mcp sign-in started', target),
   };
 }

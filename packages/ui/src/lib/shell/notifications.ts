@@ -43,9 +43,10 @@ export type NotificationsStore = StoreApi<NotificationsState> & {
   connect: (language: Language) => Promise<void>;
   /**
    * Sends the test notification to this browser's subscription (Flow 2). `gone` unsubscribes the browser and leaves
-   * the device not connected; a request that failed is logged and answers `unreachable` (DD DC-7).
+   * the device not connected; a request that failed is logged and answers `unreachable` (DD DC-7). Absent where the
+   * app shows its notifications without push: there the test is one of them.
    */
-  sendTest: () => Promise<PushOutcome>;
+  sendTest?: () => Promise<PushOutcome>;
   /**
    * The endpoint of the browser's subscription, read from the browser now (DD Invariant 4); null without push support
    * or a subscription. A browser error is thrown to the caller.

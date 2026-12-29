@@ -11,7 +11,7 @@ import {
   Loader2Icon,
 } from 'lucide-react';
 
-/** The app's notices, in the theme of the page. */
+/** The app's notices, in the theme of the page. They stand above a page's save row, so its buttons stay free. */
 export function Toaster() {
   const { theme } = useTheme();
   const t = useTranslations('common');
@@ -22,7 +22,7 @@ export function Toaster() {
       position="bottom-right"
       closeButton
       containerAriaLabel={t('notifications')}
-      className="toaster group [--border-radius:var(--radius-md)]! [--normal-bg:var(--popover)]! [--normal-border:var(--border)]! [--normal-text:var(--popover-foreground)]! [--width:356px]!"
+      className="toaster group [--border-radius:var(--radius-md)]! [--normal-bg:var(--popover)]! [--normal-border:var(--border)]! [--normal-text:var(--popover-foreground)]! [--width:356px]! [body:has([data-slot=page-footer]:not(:empty))_&]:[--mobile-offset-bottom:4.5rem]! [body:has([data-slot=page-footer]:not(:empty))_&]:[--offset-bottom:4.5rem]!"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

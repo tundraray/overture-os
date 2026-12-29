@@ -4,7 +4,6 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { ThemeId } from '@overture-os/contracts';
-import { ThemePicker, type ThemeChoice } from '@/components/theme-picker';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
@@ -16,6 +15,8 @@ import {
   useShellServices,
   PageHeader,
   isThemeId,
+  ThemePicker,
+  type ThemeChoice,
   useAdminTitles,
 } from '@overture-os/ui';
 

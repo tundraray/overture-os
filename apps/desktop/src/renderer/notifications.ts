@@ -34,7 +34,6 @@ export const createNotificationsStore = (): NotificationsStore =>
     {
       refresh: async () => {},
       connect: async () => {},
-      sendTest: async () => 'unreachable' as const,
       endpoint: async () => null,
       ask: async () => 'granted' as const,
       dismissOffer: () => {},

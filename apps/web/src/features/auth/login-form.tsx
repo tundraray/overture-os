@@ -12,6 +12,7 @@ import {
   FieldGroup,
   FieldLabel,
   FieldSeparator,
+  PasswordField,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -27,7 +28,6 @@ import {
   nextPath,
   type ProviderButtonList,
 } from '@overture-os/contracts';
-import { PasswordField } from '@/components/password-field';
 import { describeApiError, isApiRequestError } from '@overture-os/client';
 import { authApi } from '@/features/auth/auth-api';
 import {

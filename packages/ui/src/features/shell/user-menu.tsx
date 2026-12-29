@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import {
   KeyboardIcon,
-  KeyRoundIcon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
@@ -15,7 +14,11 @@ import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { ACCOUNT_PATH } from '@overture-os/contracts';
-import { describeApiError, ACCOUNT_THEME_PATH } from '@overture-os/client';
+import {
+  describeApiError,
+  ACCOUNT_THEME_PATH,
+  THEME_SECTION_ID,
+} from '@overture-os/client';
 import type { SpendState } from '@overture-os/client';
 import { RailUserMenu } from '../../user-menu';
 import { useAppPlatform, useLogger } from '../../app-platform';
@@ -29,11 +32,13 @@ import {
 import { Skeleton } from '../../skeleton';
 import { SCREEN_EDIT } from '../../documents/leave-guard';
 import type { ShellTranslator } from '../../translators';
+import { anchorFocusTarget, focusShellTarget } from '../../focus';
 import { formatMonth, type Formatter } from '../../formats';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { ShellLink } from '../../shell-link';
 import { useCurrentTheme } from './use-current-theme';
+import { SECTIONS } from './section-list';
 import { useSpend } from './use-spend';
 
 /** The mode next-themes keeps (TM-01); the colour theme is chosen on "My access" (theming UXRD, TP-02). */
@@ -107,6 +112,7 @@ export function UserMenu({
   const toConnect = useToConnectCount();
   const { currentUser, leaveGuard } = useShellServices();
   const platform = useAppPlatform();
+  const path = platform.usePath();
   const { openShortcuts } = useShellActions();
   const user = useStore(currentUser, (current) => current.user);
 
@@ -151,8 +157,8 @@ export function UserMenu({
       }
     >
       <DropdownMenuItem render={<ShellLink href={ACCOUNT_PATH} />}>
-        <KeyRoundIcon aria-hidden />
-        {t('userMenu.myAccess')}
+        <SECTIONS.account.Icon aria-hidden />
+        {t(SECTIONS.account.label)}
         {/* The trigger's name already tells a screen reader the count. */}
         {toConnect > 0 && (
           <span
@@ -179,7 +185,20 @@ export function UserMenu({
           </DropdownMenuRadioItem>
         ))}
       </DropdownMenuRadioGroup>
-      <DropdownMenuItem render={<ShellLink href={ACCOUNT_THEME_PATH} />}>
+      <DropdownMenuItem
+        render={
+          <ShellLink
+            href={ACCOUNT_THEME_PATH}
+            onNavigate={() => {
+              // A page that opens focuses the section from its address; the open one is told here.
+              if (path === ACCOUNT_PATH)
+                focusShellTarget(anchorFocusTarget(THEME_SECTION_ID), logger, {
+                  byCommand: true,
+                });
+            }}
+          />
+        }
+      >
         <PaletteIcon aria-hidden />
         {t('userMenu.theme', {
           theme: tTheme(`names.${colourTheme}`),

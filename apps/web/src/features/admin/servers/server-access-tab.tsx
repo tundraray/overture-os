@@ -1,5 +1,6 @@
 'use client';
 
+import { audienceApi } from '@overture-os/client';
 import {
   Button,
   Input,
@@ -50,7 +51,6 @@ import {
   type LevelDraft,
 } from '../levels/use-level-draft';
 import { roleToolsServerPath } from '../roles/role-tools-tab';
-import { audienceApi } from '@/features/library/audience-api';
 
 type AccessRead = { access: ServerAccess; roles: readonly RoleSummary[] };
 

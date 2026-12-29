@@ -3,22 +3,12 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 
 /**
- * The direction between the areas that live here: `shell` fills the shared shell of `@overture-os/ui` with the
- * sections; `space` → `apps`; `schedules`, `apps`, `tracker` and `admin` → `library` → `account` → `auth`.
- * An area imports the ones below it only, and never `shell`: what it takes from the shell comes from
- * `@overture-os/ui`, and what it renders of an area above it comes through `ShellServices.slots`. Every area may also
- * import `lib`, `components` and `hooks`. Tests compose the shell themselves and are not checked.
+ * The direction between the areas that live here: `shell` fills the shared shell of `@overture-os/ui` with the admin
+ * panel and imports the others; `admin` → `account`. No area imports `shell`: what it takes from the shell comes from
+ * `@overture-os/ui`. Every area may also import `lib`, `components` and `hooks`. Tests compose the shell themselves
+ * and are not checked.
  */
-const AREAS_BELOW = {
-  auth: [],
-  account: ['auth'],
-  library: ['account', 'auth'],
-  admin: ['library', 'account', 'auth'],
-  schedules: ['library', 'account', 'auth'],
-  apps: ['library', 'account', 'auth'],
-  space: ['apps', 'library', 'account', 'auth'],
-  tracker: ['library', 'account', 'auth'],
-};
+const AREAS_BELOW = { auth: [], account: [], admin: ['account'] };
 const AREAS = [...Object.keys(AREAS_BELOW), 'shell'];
 const AREA_TESTS = ['src/**/*.test.ts', 'src/**/*.test.tsx'];
 const areaRules = Object.entries(AREAS_BELOW).map(([area, below]) => ({
@@ -34,7 +24,7 @@ const areaRules = Object.entries(AREAS_BELOW).map(([area, below]) => ({
               (other) => other !== area && !below.includes(other),
             ).map((other) => `@/features/${other}/**`),
             message:
-              'Against the direction between areas: move the shared part to src/components, packages/ui or the lower area, or render it through ShellServices.slots.',
+              'Against the direction between areas: move the shared part to src/components, packages/ui or the lower area.',
           },
         ],
       },
@@ -67,31 +57,28 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // Interface text lives in the message catalogues (src/i18n/translations, not linted);
+    // Interface text lives in the message catalogues (`*.json`, not linted);
     // Russian text or the 'ru-RU' locale in code means a phrase escaped them. Tests are English too;
     // the exceptions are the files that check Russian itself or a non-ASCII id.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: [
-      'src/i18n/i18n.test.tsx',
-      'src/features/account/language-section.test.tsx',
-    ],
+    ignores: ['src/i18n/i18n.test.tsx'],
     rules: {
       'no-restricted-syntax': [
         'error',
         {
           selector: 'Literal[value=/[А-Яа-яЁё]/]',
           message:
-            'Interface text belongs in the message catalogue (src/i18n/translations).',
+            'Interface text belongs in a message catalogue (packages/ui/src/translations, or src/i18n/translations for sign-in and the error pages).',
         },
         {
           selector: 'TemplateElement[value.raw=/[А-Яа-яЁё]/]',
           message:
-            'Interface text belongs in the message catalogue (src/i18n/translations).',
+            'Interface text belongs in a message catalogue (packages/ui/src/translations, or src/i18n/translations for sign-in and the error pages).',
         },
         {
           selector: 'JSXText[value=/[А-Яа-яЁё]/]',
           message:
-            'Interface text belongs in the message catalogue (src/i18n/translations).',
+            'Interface text belongs in a message catalogue (packages/ui/src/translations, or src/i18n/translations for sign-in and the error pages).',
         },
         {
           selector: "Literal[value='ru-RU']",

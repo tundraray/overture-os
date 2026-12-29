@@ -7,9 +7,9 @@ import {
   DialogTitle,
   passwordResetRules,
   AdminForm,
+  PasswordField,
 } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
-import { PasswordField } from '@/components/password-field';
 import { adminApi } from '@/features/admin/admin-api';
 
 type ResetPasswordDialogProps = {

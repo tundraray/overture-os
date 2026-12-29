@@ -173,8 +173,8 @@ export const isPageRoute = (route: ShellRoute): boolean =>
   route.kind === 'trackerTask' ||
   isSpaceRoute(route);
 
-/** Space and the pages of its items: the rail shows "Space" as the current section there. */
-export const isSpaceRoute = (route: ShellRoute): boolean =>
+/** Space and the pages of its items. */
+const isSpaceRoute = (route: ShellRoute): boolean =>
   route.kind === 'space' ||
   route.kind === 'document' ||
   route.kind === 'file' ||

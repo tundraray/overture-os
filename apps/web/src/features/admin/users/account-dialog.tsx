@@ -10,11 +10,11 @@ import {
   type AccountValues,
   AdminForm,
   AdminTextField,
+  PasswordField,
 } from '@overture-os/ui';
 import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { PasswordField } from '@/components/password-field';
 import { adminApi } from '@/features/admin/admin-api';
 
 const EMPTY: AccountValues = { login: '', name: '', email: '', password: '' };

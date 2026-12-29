@@ -30,7 +30,6 @@ import {
   type AdminUserSummary,
   type AgentContent,
   type AppearanceSettings,
-  type MyModel,
   type ConversationView,
   type CopyResult,
   type DeepAgentContent,
@@ -303,16 +302,6 @@ export function mcpServerView(
     tools,
   });
 }
-
-/** What a chat model added without capabilities shows in "My access" (model-catalogue `MyModel`). */
-export const PLAIN_MY_MODEL = {
-  reasoningLevels: [],
-  vision: false,
-  toolCalling: true,
-  contextWindowTokens: null,
-  description: null,
-  main: false,
-} satisfies Partial<MyModel>;
 
 /** GET /api/admin/model-defaults: neither model chosen, never set. */
 export function modelDefaults(

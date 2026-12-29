@@ -19,8 +19,7 @@ import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
 import { RoleNameDialog } from './role-name-dialog';
-import { audienceApi } from '@/features/library/audience-api';
-import { adminRecordPath } from '@overture-os/client';
+import { adminRecordPath, audienceApi } from '@overture-os/client';
 
 type RolesTranslator = ReturnType<typeof useTranslations<'admin.roles'>>;
 

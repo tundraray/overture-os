@@ -26,8 +26,7 @@ import type { AdminUserSummary, UserStatus } from '@overture-os/contracts';
 import { usePagedResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
 import { AccountDialog } from './account-dialog';
-import { audienceApi } from '@/features/library/audience-api';
-import { adminRecordPath } from '@overture-os/client';
+import { adminRecordPath, audienceApi } from '@overture-os/client';
 
 const EMPTY_VALUE = '—';
 

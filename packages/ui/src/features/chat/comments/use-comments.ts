@@ -18,6 +18,7 @@ import { type Resource, useResource } from '../../../use-resource';
 import { useReadErrors } from '../../../read-errors';
 import type { AnnouncementKey } from '../../../announcer-store';
 import { useLogger } from '../../../app-platform';
+import { useReloadOnReconnect } from '../../../lib/shell/use-reload-on-reconnect';
 import { useReloadOnThreadChange } from '../../../session-task-list';
 import { useShellServices } from '../../../lib/shell/shell-services';
 
@@ -58,7 +59,7 @@ export function useComments({
   updatedAt: string | undefined;
   /** False for a viewer without comments and until the document is read. */
   enabled: boolean;
-  /** The conversation whose changes read the comments again; null — they are read once. */
+  /** The conversation whose changes read the comments again; null — only a new opening of the live stream does. */
   liveThreadId: string | null;
   /** The saved text is another one now: the document has to be read again. */
   onTextChanged: () => void;
@@ -76,6 +77,7 @@ export function useComments({
     enabled && resource.status !== 'error' ? liveThreadId : null,
     resource.reload,
   );
+  useReloadOnReconnect(resource, { enabled: enabled && liveThreadId === null });
   const [filter, setFilter] = useState<CommentsFilter>('open');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<NewComment | null>(null);

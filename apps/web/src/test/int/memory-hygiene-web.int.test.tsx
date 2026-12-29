@@ -5,7 +5,7 @@
 // Harness (as self-learning-web.int.test.tsx): `renderWithRuntime({ pathname })` with mocked next/navigation; MSW server from
 //   '@/test/msw-server' (`onUnhandledRequest: 'error'`); answers built to pass the schemas of `packages/contracts`
 //   (`AgentMemoryView` with the `deleted` flag, `MemoryHistoryView`, `RevertMemoryBody`). The page under test is the memory page of a
-//   deep agent (`memoryPath(id)`, `features/library/memory/memory-page.tsx` over the shared `memory-table.tsx`).
+//   deep agent (`memoryPath(id)`, `packages/ui, features/library/memory-page.tsx` over the shared `memory-table.tsx`).
 // Mock boundary: network (MSW) only.
 //
 // Server-side proofs are not repeated here: who may open the history or revert, the 409 rule itself and the versions' content are

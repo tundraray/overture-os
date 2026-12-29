@@ -22,7 +22,6 @@ export {
 } from './alert-dialog';
 export { AnswerLinkContext } from './answer-link';
 export {
-  AppLink,
   type AppLinkProps,
   type AppNotifications,
   type AppPlatform,
@@ -33,23 +32,8 @@ export {
 export { builtinName, builtinRoleName } from './builtin-name';
 export { Button, buttonVariants } from './button';
 export { Checkbox } from './checkbox';
-export { Chip } from './chip';
-export {
-  CollapsibleContent,
-  CollapsibleRoot,
-  CollapsibleTrigger,
-} from './collapsible-root';
-export {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from './combobox';
-export { RECORD_KIND_ICON } from './composer-records';
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
 export type { McpSignIn } from './connect-card';
-export { fileKindIcon } from './conversation-file';
-export { ConversationStateLabel } from './conversation-state';
 export {
   ActionsMenu,
   DataTable,
@@ -62,29 +46,14 @@ export {
 } from './data-table';
 export {
   Dialog,
-  DialogClose,
   DialogCloseLabel,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from './dialog';
-export { BlockFieldRoom } from './documents/block-editor/block-field-room';
-export {
-  isBeingWritten,
-  isEditable,
-  takesComments,
-} from './documents/document-access';
-export {
-  type DocumentView,
-  Writing,
-  useCopyText,
-  useDocumentView,
-} from './documents/document-view';
 export { CAPTION, Counter, textOverflow } from './documents/form-parts';
 export { SCREEN_EDIT, isHeld, leaveThenGo } from './documents/leave-guard';
-export { useEdgeScroll } from './documents/use-edge-scroll';
 export { useSavedShown } from './documents/use-saved-shown';
 export {
   DropdownMenu,
@@ -92,112 +61,38 @@ export {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-export { deviceLine, useBrowserTraits } from './features/account/device-line';
-export { MyMemoryTable } from './features/account/my-memory-table';
 export { InstructionOverflowError } from './features/chat/cards/instructions-card';
 export { preprocessMath } from './features/chat/content/markdown-text';
-export { FileView } from './features/chat/file-view';
-export { useFileDownload, useOpenPdf } from './features/chat/open-file';
 export { Thread } from './features/chat/thread/thread.aui';
-export { schemaText } from './features/library/agent-script-change';
+export { BLANK_SKILL, blankAgent } from './features/library/agent-fields';
 export {
-  DefinitionView,
-  RecipientNoteView,
-} from './features/library/definition-view';
+  RecordEditor,
+  type RecordEditorSource,
+  useCreatedHandoff,
+} from './features/library/record-editor';
+export { DeepAgentCard } from './features/library/deep-agent-card';
+export { MemoryPage } from './features/library/memory-page';
+export { audienceText } from './features/library/share-dialog';
 export {
-  type LibraryErrorText,
-  copyFailed,
-  describeLibraryError,
-  isHiddenFromViewer,
-} from './features/library/library-errors';
-export {
-  RecordLabel,
-  RecordLabelRest,
-  useLiveRecord,
-} from './features/library/record-label';
-export { DeleteRecordDialog } from './features/library/delete-record-dialog';
-export {
-  RecordConflictError,
-  useRecordAction,
-} from './features/library/record-action';
-export { RecordSkeleton } from './features/library/record-skeleton';
-export {
-  type AgentDefinition,
-  type AgentRecord,
-  type EditorDefinition,
   type EditorRecord,
   type ShownRecord,
-  type SkillDefinition,
-  changedFieldLabel,
-  definitionOf,
-  editorChanges,
-  hasHolders,
-  recipientNote,
-  sharedWithViewer,
   shownInLibrary,
 } from './features/library/record-rules';
-export { ScriptView, asScript } from './features/library/script-view';
-export {
-  useAppendInNewChat,
-  useInChat,
-  useLeaveThenGo,
-} from './features/library/use-in-chat';
-export { AppRead, type AppRecord } from './features/apps/app-read';
-export { LazyAppView } from './features/apps/lazy-app-view';
-export { ScheduleDialog } from './features/schedules/schedule-dialog';
-export {
-  ScheduleStateBadge,
-  nextRunLine,
-  ruleLine,
-  scheduleRefusalText,
-  useReloadAfterTerm,
-  useScheduleList,
-  zoneLine,
-} from './features/schedules/schedule-parts';
-export { describeSchedulesError } from './features/schedules/schedules-errors';
 export { ChatShell } from './features/shell/chat-shell';
 export {
   type CreateShellServicesOptions,
   createShellServices,
 } from './features/shell/create-shell-services';
 export { SIDEBAR_ID } from './features/shell/nav-rail';
+export { sectionOf } from './features/shell/section-list';
+export {
+  SectionScreen,
+  hasSectionScreen,
+} from './features/shell/section-screens';
 export { useOpenPath } from './features/shell/notifications/use-open-path';
 export { shellDocument } from './features/shell/shell-document';
 export { useThreadTitles } from './features/shell/use-thread-titles';
 export { UserMenu } from './features/shell/user-menu';
-export { NewTaskField } from './features/tracker/new-task-field';
-export { isOverdue } from './features/tracker/overdue';
-export {
-  TaskBody,
-  type TaskHeaderParts,
-  useLiveTask,
-} from './features/tracker/task-body';
-export { TaskSkeleton } from './features/tracker/task-layout';
-export {
-  TaskDueCell,
-  TaskNarrowLine,
-  TaskParentPrefix,
-  TaskPriorityCell,
-  TaskStateCell,
-  useTaskRowFacts,
-} from './features/tracker/task-row-parts';
-export { TaskSummaryName } from './features/tracker/task-summary-name';
-export { describeTrackerError } from './features/tracker/tracker-errors';
-export {
-  TrackerDueIcon,
-  TrackerPriorityIcon,
-  TrackerSubtaskCount,
-} from './features/tracker/tracker-fields';
-export {
-  TrackerLabelFilter,
-  TrackerLabelsText,
-} from './features/tracker/tracker-labels';
-export {
-  TRACKER_STATUSES,
-  TrackerStatusGlyph,
-  TrackerStatusIcon,
-  TrackerStatusSelect,
-} from './features/tracker/tracker-status';
 export {
   Field,
   FieldDescription,
@@ -246,25 +141,14 @@ export {
 } from './form-rules';
 export {
   type Formatter,
-  formatDay,
-  formatFileSize,
   formatListTime,
-  formatMonth,
   formatQuota,
-  formatRecordModel,
   formats,
-  localDate,
-  utcMonthOf,
 } from './formats';
 export { Input } from './input';
 export { isSaveShortcut } from './keyboard-shortcuts';
 export { Label } from './label';
-export {
-  NarrowPageLoading,
-  PageLoadError,
-  WidePageLoading,
-  orOnFailure,
-} from './lazy-screen';
+export { PageLoadError, WidePageLoading, orOnFailure } from './lazy-screen';
 export type {
   NotificationPermissionState,
   NotificationsState,
@@ -273,7 +157,6 @@ export type {
 export {
   type ShellActions,
   ShellActionsContext,
-  useShellActions,
 } from './lib/shell/shell-actions';
 export {
   type ShellServices,
@@ -286,11 +169,7 @@ export type {
 } from './lib/shell/shell-slots';
 export { useAdminRight } from './lib/shell/use-admin-right';
 export { useAdminTitles } from './lib/shell/use-admin-titles';
-export { useAnnounceRefusals } from './lib/shell/use-announce-refusals';
-export { useReloadOnAnyChange } from './lib/shell/use-reload-on-any-change';
-export { useEnableNotifications } from './lib/shell/use-enable-notifications';
 export { LoginFrame } from './login-frame';
-export { MemoryTable } from './memory-table';
 export type { ModelListRow } from './model-list-view';
 export {
   ModelList,
@@ -307,14 +186,17 @@ export {
 export { noSubscription } from './no-subscription';
 export { PageContainer, PageFooter } from './page-container';
 export { PageHeader } from './page-header';
-export { pageTitle } from './page-title';
+export { APP_NAME, pageTitle } from './page-title';
+export {
+  NO_PASSWORD_MANAGER,
+  PasswordField,
+  RevealInput,
+} from './password-field';
 export { Popover, PopoverContent } from './popover';
 export { RadioGroup, RadioGroupItem } from './radio-group';
 export { createReadErrors } from './read-errors';
-export type { ChangedField } from './record-changes';
 export { SavingSwitch } from './saving-switch';
-export { formatRunTime } from './schedule-rule-field';
-export { Segments } from './segments';
+export { RecordPlaceholder } from './record-placeholder';
 export {
   Select,
   SelectContent,
@@ -341,7 +223,6 @@ export { SidebarProvider, useIsMobile, useSidebar } from './sidebar';
 export { Skeleton } from './skeleton';
 export { StateBadge, type StateBadgeState } from './state-badge';
 export { Switch } from './switch';
-export { TabLoading } from './tab-state';
 export {
   Table,
   TableBody,
@@ -355,10 +236,11 @@ export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
 export { Textarea } from './textarea';
 export {
   THEME_ATTRIBUTE,
-  THEME_IDS,
   isThemeId,
+  paintTheme,
   readTheme,
 } from './theme-change';
+export { ThemePicker, type ThemeChoice } from './theme-picker';
 export { ThreadNotice } from './thread-notice';
 export { Toaster } from './toaster';
 export { TokenField } from './token-field';
@@ -373,7 +255,6 @@ export { uiMessages } from './translations';
 export type {
   LibraryTranslator,
   ModelsTranslator,
-  SchedulesTranslator,
   ServersTranslator,
 } from './translators';
 export {
@@ -383,10 +264,8 @@ export {
 export { useCopyToClipboard } from './use-copy-to-clipboard';
 export { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
 export { useDocumentTitle } from './use-document-title';
-export { type PointerDragMove, usePointerDrag } from './use-pointer-drag';
 export {
   type Page,
-  type PagedResource,
   type Resource,
   usePagedResource,
   useResource,

@@ -18,8 +18,7 @@ import { toast } from 'sonner';
 import { ROLE_NAME_MAX_LENGTH } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { audienceApi } from '@/features/library/audience-api';
-import { adminRecordPath } from '@overture-os/client';
+import { adminRecordPath, audienceApi } from '@overture-os/client';
 
 /** The "Copy from role" choice that copies nothing. */
 const NO_COPY = 'none';

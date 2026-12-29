@@ -9,10 +9,11 @@ import {
   FieldError,
   FieldLabel,
   CAPTION,
+  NO_PASSWORD_MANAGER,
+  RevealInput,
 } from '@overture-os/ui';
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { NO_PASSWORD_MANAGER, RevealInput } from '@/components/password-field';
 
 export type SecretFieldProps = {
   id: string;

@@ -7,6 +7,7 @@ import type {
   ThreadDocumentsView,
   DocumentSummary,
 } from '@overture-os/contracts';
+import { useAppPlatform } from '../app-platform';
 import { Button } from '../button';
 import { useReloadOnThreadChange } from '../session-task-list';
 import { Skeleton } from '../skeleton';
@@ -26,7 +27,7 @@ import { ROW_BUTTON } from './document-editor';
 import { writingDirectly, isBeingWritten } from './document-access';
 import { useVersionAuthor } from './document-versions';
 
-import type { DocumentCardData } from '@overture-os/client';
+import { spacePath, type DocumentCardData } from '@overture-os/client';
 const noDocuments: ThreadDocumentsView = { documents: [] };
 
 /** The first read waits for a thread; subsequent reads follow changes to that conversation. */
@@ -205,6 +206,7 @@ export function DocumentTabBody({
   } = useDocumentPlatform();
   const tChat = useTranslations('chat');
   const copyText = useCopyText();
+  const { navigate } = useAppPlatform();
   const {
     resource,
     lost,
@@ -214,7 +216,11 @@ export function DocumentTabBody({
     comments,
     commentsRef,
     content,
-  } = useDocumentView({ documentId, draftKey });
+  } = useDocumentView({
+    documentId,
+    draftKey,
+    onLeave: () => navigate(spacePath()),
+  });
   return (
     <TabState
       resource={resource}

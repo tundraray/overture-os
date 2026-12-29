@@ -12,6 +12,7 @@ import { ThemeProvider } from 'next-themes';
 import { toast } from 'sonner';
 import { IntlProvider, useTranslations } from 'use-intl';
 import {
+  APP_NAME,
   uiMessages,
   formats,
   Button,
@@ -27,7 +28,12 @@ import { DesktopShell } from './desktop-shell';
 import { logger } from './logger';
 import { useComputerTimeZone } from './time-zone';
 import { chooseTheme } from './window-storage';
-import { closeWorkspace, openWorkspace, type Workspace } from './workspace';
+import {
+  closeWorkspace,
+  openWorkspace,
+  type UserChange,
+  type Workspace,
+} from './workspace';
 import './styles.css';
 
 function SignIn() {
@@ -126,8 +132,11 @@ async function nextWorkspace(
   state: Exclude<DesktopSession, { status: 'reconnecting' }>,
 ): Promise<Workspace | null> {
   const user = state.status === 'signed-in' ? state.user : null;
-  if (previous !== null && previous.user.id === user?.id)
+  if (previous !== null && previous.user.id === user?.id) {
+    // The answer may bring a choice made on another device.
+    previous.services.currentUser.setState({ user });
     return { ...previous, user };
+  }
   if (previous !== null)
     await closeWorkspace(previous, {
       expired: state.status === 'signed-out' && state.expired,
@@ -145,6 +154,17 @@ function App() {
   const current = useRef(workspace);
   const user = workspace?.user ?? null;
   const timeZone = useComputerTimeZone();
+  const show = useCallback((next: Workspace | null) => {
+    current.current = next;
+    setWorkspace(next);
+  }, []);
+  const changeUser = useCallback(
+    (change: UserChange) => {
+      const open = current.current;
+      if (open !== null) show({ ...open, user: { ...open.user, ...change } });
+    },
+    [show],
+  );
   const [status, setStatus] = useState<
     'checking' | 'reconnecting' | 'ready' | 'failed'
   >('checking');
@@ -166,19 +186,20 @@ function App() {
         return;
       }
       void nextWorkspace(current.current, state).then((next) => {
-        current.current = next;
-        setWorkspace(next);
+        show(next);
         setStatus('ready');
       });
     });
     open();
     return unsubscribe;
-  }, [open]);
+  }, [open, show]);
 
   useEffect(() => {
     document.documentElement.lang = user?.language ?? 'en';
     // Until the server answers and after an expired session the window keeps the saved theme.
     if (user !== null) chooseTheme(effectiveTheme(user));
+    // The closed shell has let the title go; its last page is not for whoever signs in next.
+    else document.title = APP_NAME;
   }, [user]);
 
   const connected = status === 'ready';
@@ -210,6 +231,7 @@ function App() {
                   key={workspace.user.id}
                   tabs={workspace.tabs}
                   services={workspace.services}
+                  changeUser={changeUser}
                 />
                 <Toaster />
               </>

@@ -17,7 +17,8 @@ export function useOpenPath(): (path: string) => void {
         platform,
         leaveGuard,
         address: path,
-        arrived: () => focusShellTarget(focusTargetOf(path), logger),
+        arrived: () =>
+          focusShellTarget(focusTargetOf(path), logger, { byCommand: true }),
       }),
     [leaveGuard, platform, logger],
   );

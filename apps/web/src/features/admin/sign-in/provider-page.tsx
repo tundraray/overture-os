@@ -11,6 +11,7 @@ import {
   PageHeader,
   ThreadNotice,
   useAdminTitles,
+  RecordPlaceholder,
 } from '@overture-os/ui';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
@@ -25,7 +26,6 @@ import {
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { isApiRequestError, adminPath } from '@overture-os/client';
-import { RecordPlaceholder } from '@/components/admin-header';
 import { CopyValue } from '@/components/copy-value';
 import { SecretField } from '@/components/secret-field';
 import {

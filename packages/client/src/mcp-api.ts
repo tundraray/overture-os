@@ -4,7 +4,6 @@ import {
   type McpConnection,
   type SaveMcpTokenBody,
 } from '@overture-os/contracts';
-import { mcpConnectUrl } from './mcp-connect';
 import { apiRequest } from './api-request';
 
 const McpConnectionListSchema = z.array(McpConnectionSchema);
@@ -39,5 +38,4 @@ export const mcpApi = {
   connections,
   disconnect,
   saveToken,
-  connectUrl: mcpConnectUrl,
 };

@@ -4,6 +4,7 @@ import {
   activeAddress,
   createWindowTabs,
   followConversations,
+  opensInTab,
   type WindowTabs,
 } from './window-tabs';
 
@@ -18,7 +19,8 @@ const keyOf = (tabs: WindowTabs, address: string): string => {
 
 type Status = ReturnType<typeof createShellStatusStore>;
 
-// Catches: a conversation open twice, a first message whose tab stays an empty chat, a tab of a deleted conversation.
+// Catches: a conversation open twice, a first message whose tab stays an empty chat, a tab of a deleted conversation,
+// a second tab of one section, a tab lost when its address is replaced.
 it.each<{
   name: string;
   act: (tabs: WindowTabs, status: Status) => void;
@@ -26,14 +28,25 @@ it.each<{
   active: string;
 }>([
   {
-    name: 'an open path takes the new query and gets no second tab',
+    name: 'an open path takes the new query and anchor and gets no second tab',
     act: (tabs) => {
       tabs.open(A);
       tabs.open(B);
-      tabs.open(`${A}?m=5`);
+      tabs.open(`${A}?m=5#today`);
     },
-    opened: ['/', `${A}?m=5`, B],
-    active: `${A}?m=5`,
+    opened: ['/', `${A}?m=5#today`, B],
+    active: `${A}?m=5#today`,
+  },
+  {
+    name: 'a page replaced by its list, open in another tab, closes',
+    act: (tabs) => {
+      tabs.open('/schedules');
+      tabs.open(A);
+      tabs.open('/schedules/s1');
+      tabs.move(keyOf(tabs, '/schedules/s1'), '/schedules');
+    },
+    opened: ['/', '/schedules', A],
+    active: '/schedules',
   },
   {
     name: 'closing the tab on view selects its right neighbour',
@@ -114,4 +127,16 @@ it.each<{
 
   expect(tabs.getState().tabs.map(({ address }) => address)).toEqual(opened);
   expect(activeAddress(tabs.getState())).toBe(active);
+});
+
+// Catches: a section thrown out to the browser, or the admin panel and an unknown address opened as a tab.
+it.each([
+  { address: '/', inTab: true },
+  { address: A, inTab: true },
+  { address: '/schedules', inTab: true },
+  { address: '/schedules/s1?from=list#history', inTab: true },
+  { address: '/admin/users', inTab: false },
+  { address: '/unknown', inTab: false },
+])('$address opens in a tab: $inTab', ({ address, inTab }) => {
+  expect(opensInTab(address)).toBe(inTab);
 });

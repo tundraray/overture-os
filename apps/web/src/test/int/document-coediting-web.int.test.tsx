@@ -358,13 +358,13 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     conversation.answer(() => NOT_FOUND('DOCUMENT_NOT_FOUND'));
     await user.click(await screen.findByRole('button', { name: 'Save' }));
     await user.click(await screen.findByRole('button', { name: 'To Space' }));
-    expect(router.push).toHaveBeenCalledWith('/space');
+    expect(router.replace).toHaveBeenCalledWith('/space');
     expect(screen.queryByRole('alertdialog')).toBeNull();
 
     // The router commits the new address later than the click.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(back).not.toHaveBeenCalled();
-    window.history.pushState(null, '', '/space');
+    window.history.replaceState(null, '', '/space');
     setPathname('/space');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(back).not.toHaveBeenCalled();

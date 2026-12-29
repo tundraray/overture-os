@@ -39,6 +39,8 @@ import {
 import { cn } from '../../utils';
 import { Checkbox } from '../../checkbox';
 import { useAppPlatform, useLogger } from '../../app-platform';
+import { leaveTo } from '../../lib/shell/leave-to';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { AdminRadioField, AdminTextField } from '../../admin-form';
 import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
@@ -193,7 +195,8 @@ export function ScheduleForm({
   const tThread = useTranslations('shell.thread');
   const locale = LanguageSchema.parse(useLocale());
   const format = useFormatter();
-  const { navigate } = useAppPlatform();
+  const platform = useAppPlatform();
+  const { leaveGuard } = useShellServices();
   const id = useId();
   const chatAgents = useChatAgents();
   const [start] = useState(() => startOf(mode, new Date()));
@@ -332,7 +335,9 @@ export function ScheduleForm({
       {
         action: {
           label: t('dialog.open'),
-          onClick: () => navigate(schedulePath(saved.id)),
+          // The notice outlives the page: another screen may hold unsaved changes by now.
+          onClick: () =>
+            leaveTo({ platform, leaveGuard, address: schedulePath(saved.id) }),
         },
       },
     );

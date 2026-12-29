@@ -19,6 +19,20 @@ export function readTheme(): ThemeId {
 }
 
 /**
+ * Puts the theme on the whole page in the same frame. Colour transitions are off for the frame of the change, as
+ * next-themes does for the mode: otherwise `transition-colors` stretches the repaint over 150 ms.
+ */
+export function paintTheme(id: ThemeId): void {
+  const noTransitions = document.createElement('style');
+  noTransitions.append('*,*::before,*::after{transition:none!important}');
+  document.head.append(noTransitions);
+  document.documentElement.setAttribute(THEME_ATTRIBUTE, id);
+  // Reading the computed style applies the new colours while transitions are still off.
+  window.getComputedStyle(document.body).getPropertyValue('color');
+  requestAnimationFrame(() => noTransitions.remove());
+}
+
+/**
  * Calls `listener` whenever the page's theme values may have changed: the theme or the mode on `<html>`, or the
  * contrast preference. Returns the unsubscribe.
  */

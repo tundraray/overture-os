@@ -11,8 +11,10 @@ import {
 import { createPortal } from 'react-dom';
 import { ChevronRightIcon } from 'lucide-react';
 import { cn } from './utils';
+import { useAppPlatform } from './app-platform';
 import { pageTitle } from './page-title';
 import { ShellLink } from './shell-link';
+import { Skeleton } from './skeleton';
 import { useDocumentTitle } from './use-document-title';
 
 const PAGE_HEADER_SLOT_ID = 'page-header-slot';
@@ -53,6 +55,8 @@ export function PageHeaderSlot() {
 type PageHeaderProps = {
   /** The page's title: a section's title on a list, the record's name on a record page. */
   title: string;
+  /** The record is still read: `title` is its section's, and a skeleton stands in the `h1`'s place. */
+  loading?: boolean;
   /** The pages above this one, outermost first, each linked before the title. */
   parents?: readonly { title: string; href: string }[];
   /** The area the page belongs to, named in the tab after the parent (the panel's "Admin panel"). */
@@ -69,12 +73,13 @@ type PageHeaderProps = {
 
 /**
  * The screen's header, drawn into the shell header's slot so that its buttons and dialogs stay in the screen's
- * state. The `h1` is the shell's `page-title` focus target. The screen also titles the tab:
+ * state. The `h1` is the shell's `page-title` focus target. The screen also names the window's tab and titles the page:
  * "{title} — {parents, nearest first} — {area} — Overture OS", leaving out the parts it has not
  * (MC-1, MC-7, MC-18).
  */
 export function PageHeader({
   title,
+  loading = false,
   parents = [],
   area,
   titleField,
@@ -89,6 +94,8 @@ export function PageHeader({
     area,
   ].filter((part): part is string => part !== undefined);
   useDocumentTitle(pageTitle(...tabParts));
+  const { useScreenTitle } = useAppPlatform();
+  useScreenTitle(loading ? undefined : title);
   if (slot === null) return null;
 
   return createPortal(
@@ -109,15 +116,19 @@ export function PageHeader({
             />
           </Fragment>
         ))}
-        {titleField ?? (
-          <h1
-            tabIndex={-1}
-            data-shell-focus="page-title"
-            title={title}
-            className="min-w-16 shrink truncate px-1 text-ui font-medium outline-none"
-          >
-            {title}
-          </h1>
+        {loading ? (
+          <Skeleton className="h-4 w-40" />
+        ) : (
+          (titleField ?? (
+            <h1
+              tabIndex={-1}
+              data-shell-focus="page-title"
+              title={title}
+              className="min-w-16 shrink truncate px-1 text-ui font-medium outline-none"
+            >
+              {title}
+            </h1>
+          ))
         )}
         {badge}
       </div>

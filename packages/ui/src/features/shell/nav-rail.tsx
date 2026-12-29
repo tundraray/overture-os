@@ -1,10 +1,7 @@
 'use client';
 
 import {
-  ClockIcon,
-  LibraryBigIcon,
   MessagesSquareIcon,
-  ShapesIcon,
   ShieldCheckIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -12,7 +9,6 @@ import { useTranslations } from 'use-intl';
 
 import {
   adminPath,
-  isSpaceRoute,
   libraryPath,
   parseShellRoute,
   schedulesPath,
@@ -29,10 +25,18 @@ import { useAdminRight } from '../../lib/shell/use-admin-right';
 import { NotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
 import { WhatsNewButton } from './whats-new';
-import { TRACKER_ICON } from '../../tracker-icon';
+import { SECTIONS, sectionOf } from './section-list';
 
 /** `id` of SB-01, the card the rail's "Sidebar" button controls (rendered expanded and collapsed). */
 export const SIDEBAR_ID = 'shell-sidebar';
+
+/** The sections in the rail's order, each with the address of its list. */
+const RAIL_SECTIONS = [
+  { section: SECTIONS.tasks, href: trackerPath() },
+  { section: SECTIONS.library, href: libraryPath() },
+  { section: SECTIONS.space, href: spacePath() },
+  { section: SECTIONS.schedules, href: schedulesPath() },
+];
 
 /** Hover shows the name after 300 ms; focus shows it at once (design system, rail-button). */
 const TOOLTIP_DELAY_MS = 300;
@@ -84,34 +88,16 @@ export function NavRail({ onMobilePick }: NavRailProps) {
             current={route.kind === 'chat' || route.kind === 'archive'}
             onPick={onPick}
           />
-          <RailLink
-            href={trackerPath()}
-            label={t('sidebar.tasks')}
-            icon={TRACKER_ICON}
-            current={route.kind === 'tracker' || route.kind === 'trackerTask'}
-            onPick={onPick}
-          />
-          <RailLink
-            href={libraryPath()}
-            label={t('sidebar.library')}
-            icon={LibraryBigIcon}
-            current={route.kind === 'library'}
-            onPick={onPick}
-          />
-          <RailLink
-            href={spacePath()}
-            label={t('sidebar.space')}
-            icon={ShapesIcon}
-            current={isSpaceRoute(route)}
-            onPick={onPick}
-          />
-          <RailLink
-            href={schedulesPath()}
-            label={t('sidebar.schedules')}
-            icon={ClockIcon}
-            current={route.kind === 'schedules' || route.kind === 'schedule'}
-            onPick={onPick}
-          />
+          {RAIL_SECTIONS.map(({ section, href }) => (
+            <RailLink
+              key={href}
+              href={href}
+              label={t(section.label)}
+              icon={section.Icon}
+              current={sectionOf(route) === section}
+              onPick={onPick}
+            />
+          ))}
         </div>
         {adminRight === 'admin' && (
           <div className="mt-2 flex">

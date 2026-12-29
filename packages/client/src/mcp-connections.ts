@@ -4,6 +4,10 @@ import { createCoalescedRunner } from './coalesced-runner';
 import { describeApiError } from './api-request';
 import type { LiveStore } from './live-store';
 import { mcpApi } from './mcp-api';
+import type { McpConnectReturn } from './mcp-connect';
+
+/** `failed` and `connected` wait for the section "Connections" to show them. */
+export type McpSignInState = 'pending' | 'failed' | 'connected';
 
 type McpConnectionsState = {
   /**
@@ -11,6 +15,8 @@ type McpConnectionsState = {
    * (personal-token C3 web); empty until the first read.
    */
   rows: readonly McpConnection[];
+  /** Sign-ins from "My access" by server, where the app stays open during them; reading the list changes none. */
+  signIns: Readonly<Record<string, McpSignInState>>;
 };
 
 /**
@@ -29,6 +35,15 @@ export type McpConnectionsStore = StoreApi<McpConnectionsState> & {
   saveToken: (server: string, token: string) => Promise<void>;
   /** A connection was saved or removed in this tab outside the two calls above (the chat's connect card). */
   changed: () => void;
+  signInStarted: (server: string) => void;
+  signInEnded: (
+    server: string,
+    outcome: 'connected' | 'failed' | 'cancelled',
+  ) => void;
+  /** A sign-in from a card drops the earlier failure of the same server that nobody has seen. */
+  connectedByCard: (server: string) => void;
+  /** Hands over the outcomes to show and forgets them. */
+  takeSignInOutcomes: () => McpConnectReturn[];
 };
 
 export function createMcpConnectionsStore({
@@ -40,7 +55,10 @@ export function createMcpConnectionsStore({
     error(message: string, fields: Record<string, unknown>): void;
   };
 }): McpConnectionsStore {
-  const store = createStore<McpConnectionsState>()(() => ({ rows: [] }));
+  const store = createStore<McpConnectionsState>()(() => ({
+    rows: [],
+    signIns: {},
+  }));
   const reads = createCoalescedRunner(
     async () => store.setState({ rows: await mcpApi.connections() }),
     { minIntervalMs: 0 },
@@ -69,6 +87,14 @@ export function createMcpConnectionsStore({
       ),
     }));
 
+  const setSignIn = (server: string, state: McpSignInState | null): void =>
+    store.setState(({ signIns }) => {
+      const { [server]: _previous, ...others } = signIns;
+      return {
+        signIns: state === null ? others : { ...others, [server]: state },
+      };
+    });
+
   return Object.assign(store, {
     read: (): Promise<void> => reads.request(),
     disconnect: async (server: string): Promise<void> => {
@@ -86,5 +112,26 @@ export function createMcpConnectionsStore({
       changed();
     },
     changed,
+    signInStarted: (server: string): void => setSignIn(server, 'pending'),
+    signInEnded: (
+      server: string,
+      outcome: 'connected' | 'failed' | 'cancelled',
+    ): void => {
+      setSignIn(server, outcome === 'cancelled' ? null : outcome);
+      if (outcome === 'connected') changed();
+    },
+    connectedByCard: (server: string): void => {
+      if (store.getState().signIns[server] === 'failed')
+        setSignIn(server, null);
+    },
+    takeSignInOutcomes: (): McpConnectReturn[] => {
+      const outcomes: McpConnectReturn[] = [];
+      for (const [server, kind] of Object.entries(store.getState().signIns)) {
+        if (kind === 'pending') continue;
+        outcomes.push({ kind, server });
+        setSignIn(server, null);
+      }
+      return outcomes;
+    },
   });
 }
