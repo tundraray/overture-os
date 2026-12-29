@@ -24,13 +24,13 @@ import type {
   FileRefusal,
 } from './composer-files';
 
-/** The composer of a new conversation (`/`). */
+/** The composer of a new conversation outside projects (`/`). */
 export const NEW_THREAD_TARGET = 'new';
 
 /** The dialog that sends one message to the selected conversations: one draft, whatever the selection. */
 export const SELECTED_TARGET = 'selected';
 
-/** A conversation id, `NEW_THREAD_TARGET` or `SELECTED_TARGET`. */
+/** A conversation id, `NEW_THREAD_TARGET`, a project's new chat (`projectTarget`) or `SELECTED_TARGET`. */
 export type SeedTarget = string;
 
 export type ComposerFile = ComposerAttachment & {
@@ -133,6 +133,11 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
    * else the saved one — and `null` while a template text waits or the user is not read yet.
    */
   open: (target: SeedTarget) => string | null;
+  /**
+   * The field of the conversation list's item `itemId` now belongs to `target`; true when it still holds the draft of
+   * another target, which the target's own replaces.
+   */
+  takeField: (itemId: string, target: SeedTarget) => boolean;
   /** The text of the target's field changed. */
   type: (target: SeedTarget, text: string) => void;
   /** The quote over the target's field changed; `undefined` — it went. */
@@ -310,6 +315,8 @@ export function createComposerSeed({
   const { getState: get, setState: set } = store;
   /** Targets whose field opened: only they are saved, so a seed put before its field reads the key loses nothing. */
   const opened = new Set<SeedTarget>();
+  /** Whose draft each item's field holds: new chats share one, and a conversation being created keeps it. */
+  const fieldOwners = new Map<string, SeedTarget>();
   const savedChips = new WeakSet<SeedChip>();
   const outgoing = new Set<Promise<unknown>>();
   const userId = (): string | null => currentUser.getState().user?.id ?? null;
@@ -425,13 +432,20 @@ export function createComposerSeed({
       if (plan) nextPlans.add(to);
       // The field follows its conversation: its content is saved under `to`, and `from` is emptied.
       if (opened.has(from)) opened.add(to);
+      for (const [itemId, owner] of fieldOwners)
+        if (owner === from) fieldOwners.set(itemId, to);
+      const text = typed.get(from);
+      const there = typed.get(to) ?? '';
       set({
         typed: withEntry(
           without(typed, from),
           to,
-          typed.has(from)
-            ? beforeText(typed.get(from) ?? '', typed.get(to) ?? '')
-            : typed.get(to),
+          text === undefined
+            ? typed.get(to)
+            : // The conversation's field may have opened with the text before the move.
+              holdsText(there, text)
+              ? there
+              : beforeText(text, there),
         ),
         quotes: withEntry(
           without(quotes, from),
@@ -583,6 +597,11 @@ export function createComposerSeed({
             : withEntry(files, target, saved.files.map(savedTile)),
       });
       return text === undefined || text === '' ? null : text;
+    },
+    takeField: (itemId: string, target: SeedTarget): boolean => {
+      const owner = fieldOwners.get(itemId);
+      fieldOwners.set(itemId, target);
+      return owner !== undefined && owner !== target;
     },
     type: (target: SeedTarget, text: string): void => {
       const { typed } = get();

@@ -55,15 +55,26 @@ import { httpError } from '../common/api-error';
 const resumable = (schedule: ScheduleRow): boolean =>
   schedule.state !== 'completed' && schedule.pausedBecause === null;
 
-/** One history row; a deleted conversation is not offered: its id is `null`. */
+/** The conversation the schedule answers in; without a title it is of a project closed to the owner and names nothing. */
+function conversationOf(
+  id: string | null,
+  title: string | null,
+  open: boolean,
+): ScheduleView['conversation'] {
+  if (id === null) return null;
+  if (title === null) return { deleted: true, id: null, title: '' };
+  return open ? { deleted: false, id, title } : { deleted: true, id, title };
+}
+
+/** One history row; a conversation the owner may not open is not offered: its id is `null`. */
 const toRunView = ({
   run,
-  conversationDeletedAt,
+  conversationOpen,
 }: ScheduleRunListRow): ScheduleRunView => ({
   id: run.id,
   dueAt: run.dueAt.toISOString(),
   manual: run.manual,
-  conversationId: conversationDeletedAt === null ? run.conversationId : null,
+  conversationId: conversationOpen ? run.conversationId : null,
   refusal: SendRefusalSchema.nullable().parse(run.refusal),
 });
 
@@ -192,14 +203,14 @@ export class SchedulesService {
   }
 
   /**
-   * The saved schedule as the body of a change, and whether its conversation is deleted: a change from the chat
+   * The saved schedule as the body of a change, and whether its conversation is deleted or closed to him: a change from the chat
    * keeps every field it does not name (chat-scheduling KD-1), the zone and language included (AC-15.3).
    */
   async savedBody(
     id: string,
     ownerId: string,
   ): Promise<{ body: ScheduleBody; conversationDeleted: boolean }> {
-    const { schedule, conversationDeletedAt } = await this.owned(id, ownerId);
+    const { schedule, conversationOpen } = await this.owned(id, ownerId);
     return {
       body: {
         name: schedule.name,
@@ -212,7 +223,7 @@ export class SchedulesService {
         language: LanguageSchema.parse(schedule.language),
         access: ScheduleAccessSchema.parse(schedule.access),
       },
-      conversationDeleted: conversationDeletedAt !== null,
+      conversationDeleted: !conversationOpen,
     };
   }
 
@@ -337,7 +348,7 @@ export class SchedulesService {
   async runNow(id: string, ownerId: string): Promise<ScheduleRunView> {
     await this.owned(id, ownerId);
     const run = await this.triggers.runNow(id);
-    return toRunView({ run, conversationDeletedAt: null });
+    return toRunView({ run, conversationOpen: true });
   }
 
   /** The chip of the schedule's agent by the chip rule now (AC-01.3); `null` — it does not pass. */
@@ -493,7 +504,7 @@ export class SchedulesService {
   private async toView({
     schedule,
     conversationTitle,
-    conversationDeletedAt,
+    conversationOpen,
   }: OwnedScheduleRow): Promise<ScheduleView> {
     const { ownerId } = schedule;
     // One after another: `manage_schedule` reads the view inside the step's transaction, on one client.
@@ -508,14 +519,11 @@ export class SchedulesService {
       target: ScheduleTargetSchema.parse(schedule.target),
       createdAt: schedule.createdAt.toISOString(),
       agent,
-      conversation:
-        schedule.conversationId === null
-          ? null
-          : {
-              id: schedule.conversationId,
-              title: conversationTitle ?? '',
-              deleted: conversationDeletedAt !== null,
-            },
+      conversation: conversationOf(
+        schedule.conversationId,
+        conversationTitle,
+        conversationOpen,
+      ),
       state: ScheduleStateSchema.parse(schedule.state),
       pausedBecause: SchedulePauseReasonSchema.nullable().parse(
         schedule.pausedBecause,

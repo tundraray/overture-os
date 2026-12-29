@@ -10,6 +10,7 @@ import {
   MoreHorizontalIcon,
   RotateCwIcon,
   SquarePenIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { Button } from './button';
 import {
@@ -185,11 +186,16 @@ export function ChatHistoryError({
   );
 }
 
-export function ArchiveNavigation({
+/** A row under "New chat" that leads to a screen of the section "Chats". */
+export function SidebarNavigation({
+  Icon,
+  label,
   isActive,
   ...props
-}: ComponentProps<typeof SidebarMenuButton>) {
-  const t = useTranslations('shell.sidebar');
+}: ComponentProps<typeof SidebarMenuButton> & {
+  Icon: LucideIcon;
+  label: string;
+}) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -197,8 +203,8 @@ export function ArchiveNavigation({
         aria-current={isActive ? 'page' : undefined}
         {...props}
       >
-        <ArchiveIcon aria-hidden className="text-subtle-foreground" />
-        <span>{t('archive')}</span>
+        <Icon aria-hidden className="text-subtle-foreground" />
+        <span>{label}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );

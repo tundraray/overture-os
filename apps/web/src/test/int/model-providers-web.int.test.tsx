@@ -1376,10 +1376,14 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     await user.keyboard('{Enter}');
     const watchUrl = `${API}/api/events?watch=thread%3At-1`;
     await waitFor(() => expect(fresh.current()?.url).toBe(watchUrl));
-    newChat.setPathname('/chat/t-1');
-    await waitFor(() => expect(fresh.current()?.url).toBe(watchUrl));
     fresh.emit('ready', {});
-    await screen.findByText(NOT_CONFIGURED);
+    // The pathname follows the URL as Next does: to the created conversation, then back once the shell leaves it.
+    await waitFor(() => expect(window.location.pathname).toBe('/chat/t-1'));
+    newChat.setPathname('/chat/t-1');
+    await waitFor(() =>
+      expect(newChat.router.replace).toHaveBeenLastCalledWith('/'),
+    );
+    window.history.replaceState(null, '', '/');
     newChat.setPathname('/');
 
     // Assert (row B, DC-5): MC-11 under the field as an alert that describes it; the typed text is still there; no reply error block

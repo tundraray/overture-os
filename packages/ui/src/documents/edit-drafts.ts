@@ -18,7 +18,7 @@ export type EditDraft = {
 type SavedText = { text: string; version: number };
 
 export type EditDraftsState = {
-  /** By the panel tab's key `document:{threadId}:{documentId}`, or the path of the document's page. */
+  /** By the panel tab's key, or the path of the document's page. */
   drafts: Readonly<Record<string, EditDraft>>;
   /** The edits taken off by «Cancel», by the same key, each while its notice offers to bring it back. */
   cancelled: Readonly<Record<string, EditDraft>>;

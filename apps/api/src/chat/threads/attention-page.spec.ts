@@ -32,6 +32,7 @@ const item = (
       : new Date(Date.UTC(2026, 11, 1, 9, minute)).toISOString(),
   answered: true,
   titleSetByHand: false,
+  projectId: null,
 });
 
 /** Every page of `items`, following `nextCursor` until `null`: the ids of each page. */

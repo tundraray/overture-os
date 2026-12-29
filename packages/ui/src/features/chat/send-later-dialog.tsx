@@ -3,7 +3,7 @@ import { useId, useRef, useState, type RefObject } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useAui } from '@assistant-ui/react';
-import type { FeedStore, SeedTarget } from '@overture-os/client';
+import { screenOf, type FeedStore, type SeedTarget } from '@overture-os/client';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useFeed } from './feed/feed-context';
 import { seatTools, takeSeat } from './feed/use-feed-runtime';
@@ -84,7 +84,7 @@ function SendLaterBody({
   target: SeedTarget;
   onClose: () => void;
 }) {
-  const { composerSeed, announcer } = useShellServices();
+  const { composerSeed, announcer, panel } = useShellServices();
   const aui = useAui();
   const seat = { composerSeed, target };
   const t = useTranslations('chat');
@@ -109,6 +109,7 @@ function SendLaterBody({
         tile.status === 'uploaded' ? [tile.summary] : [],
       ),
       pills: pills.get(target) ?? [],
+      screen: screenOf(panel.getState(), target),
     });
     takeSeat(seat);
     composerSeed.takeFiles(target);

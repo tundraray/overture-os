@@ -912,7 +912,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
 }
 
 /** Empty: no header; the icon, then the screen's two lines. Its action is the screen's main button in the header. */
-function EmptyTable({ Icon, title, description }: DataTableEmpty) {
+export function EmptyTable({ Icon, title, description }: DataTableEmpty) {
   return (
     <div className="flex flex-col items-center gap-1 py-12 text-center">
       <Icon aria-hidden className="mb-2 size-6 text-muted-foreground" />

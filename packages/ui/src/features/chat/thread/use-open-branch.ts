@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import type { ForkRequest, ThreadSummary } from '@overture-os/contracts';
 import { describeApiError, threadPath } from '@overture-os/client';
 import { useThreadTransferErrors } from '../../../thread-transfer-errors';
+import { isMaterialClosed } from '../../../send-refusal';
 import { useAppPlatform, useLogger } from '../../../app-platform';
 import { focusShellTarget } from '../../../focus';
 import { useBesideTab } from '../../../lib/shell/beside-tab';
@@ -12,16 +13,17 @@ import { useShellServices } from '../../../lib/shell/shell-services';
 
 /**
  * Forks a conversation (improvements KD-2): the branch, or null after a refusal, which is logged and shown as the
- * create-and-test MC-18 notice. Shared by the ways into a branch — its address and the beside conversation's tab.
+ * notice, unless the caller shows a closed document or file of the edit itself. Shared by the ways into a branch — its address and the beside conversation's tab.
  */
 export function useForkThread(): (
   threadId: string,
   body?: ForkRequest,
+  onMaterialClosed?: () => void,
 ) => Promise<ThreadSummary | null> {
   const { forkFailure } = useThreadTransferErrors();
   const logger = useLogger();
   const { apiClient } = useShellServices();
-  return async (threadId, body) => {
+  return async (threadId, body, onMaterialClosed) => {
     try {
       return await apiClient.forkThread(threadId, body);
     } catch (error) {
@@ -32,7 +34,9 @@ export function useForkThread(): (
         editSeq: body?.edit?.seq,
         ...describeApiError(error),
       });
-      toast.error(forkFailure(error));
+      if (onMaterialClosed !== undefined && isMaterialClosed(error))
+        onMaterialClosed();
+      else toast.error(forkFailure(error));
       return null;
     }
   };
@@ -47,14 +51,15 @@ export function useForkThread(): (
 export function useOpenBranch(): (
   threadId: string,
   body?: ForkRequest,
+  onMaterialClosed?: () => void,
 ) => Promise<boolean> {
   const { navigate, logger } = useAppPlatform();
   const { announcer } = useShellServices();
   const tThread = useTranslations('shell.thread');
   const fork = useForkThread();
   const beside = useBesideTab();
-  return async (threadId, body) => {
-    const thread = await fork(threadId, body);
+  return async (threadId, body, onMaterialClosed) => {
+    const thread = await fork(threadId, body, onMaterialClosed);
     if (thread === null) return false;
     if (beside === null) {
       navigate(threadPath(thread.id));

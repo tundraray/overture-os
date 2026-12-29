@@ -13,6 +13,7 @@ import {
   type RootSession,
   signalConversation,
   toRootSession,
+  ShownMessages,
   ViewOperations,
   ConversationOperations,
   ControlOperations,
@@ -38,6 +39,7 @@ import {
   type Mention,
   type MentionRef,
   mentionRefOf,
+  type MessageContext,
   type MessageTool,
   type ModelChoice,
   choosesTrainer,
@@ -66,6 +68,7 @@ import {
   Db,
   DelayedMessagesRepository,
   MessagesRepository,
+  ProjectsRepository,
   type RootPosition,
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
@@ -98,6 +101,7 @@ import {
   toAgentTree,
   toConfirmation,
   toHistoryEntry,
+  shownPending,
   toPending,
   testRunSummaryOf,
   toWindowFields,
@@ -109,22 +113,22 @@ import { ownedRoot } from './owned-root';
 import { TitleService } from './title.service';
 import { TrainingService } from '../../training/training.service';
 import { MentionsService } from '../mentions/mentions.service';
+import { ScreensService } from '../screens/screens.service';
 import { PromptsService } from '../prompts/prompts.service';
-import { toDelayedMessage } from '../delayed/delayed-message';
+import { shownDelayed } from '../delayed/delayed-message';
 import { httpError } from '../../common/api-error';
 
 /**
- * A message as its sender composed it: the text, the tools, the files and the mentions' references (composer-context
- * KD-3).
+ * A message as its sender composed it: the text, the tools, the files, the mentions' references and what he had open.
  */
 export type OutgoingMessage = Pick<
   SendThreadMessageRequest,
-  'text' | 'tools' | 'files' | 'mentions'
+  'text' | 'tools' | 'files' | 'mentions' | 'screen'
 >;
 
 /**
- * A message sent: its id (`null` — it started the conversation), whether it did, the title's state and its files —
- * the attached ones and those of its mentions' snapshots.
+ * A message sent: its id (`null` — it started the conversation), whether it did, the title's state and the files the
+ * user attached.
  */
 export interface SentMessage {
   readonly messageId: string | null;
@@ -133,11 +137,13 @@ export interface SentMessage {
   readonly files: readonly FileSummary[];
 }
 
-/** The references of the messages' mentions in these entries (composer-context DC-5). */
+/** The references of the messages' mentions in these entries but the closed ones, which name nothing. */
 function mentionRefsOf(entries: readonly AgentHistoryEntry[]): MentionRef[] {
   return entries.flatMap((entry) =>
     entry.kind === 'task' || entry.kind === 'user_message'
-      ? entry.content.mentions.map(mentionRefOf)
+      ? entry.content.mentions
+          .map(mentionRefOf)
+          .filter((ref): ref is MentionRef => ref.id !== null)
       : [],
   );
 }
@@ -193,6 +199,7 @@ export class ConversationsService {
     private readonly db: Db,
     private readonly titles: TitleService,
     private readonly mentions: MentionsService,
+    private readonly screens: ScreensService,
     /** The rule of the starred: which messages of the window are (composer-context KD-4). */
     private readonly prompts: PromptsService,
     @Inject(ViewOperations) private readonly views: ViewOperations,
@@ -202,6 +209,7 @@ export class ConversationsService {
     @Inject(StartOperations) private readonly starts: StartOperations,
     @Inject(TaskControl) private readonly tasks: TaskControl,
     @Inject(Inbox) private readonly inbox: Inbox,
+    @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
     private readonly library: LibraryService,
     /** The check of a conversation's model choice (turn-context KD-2). */
     private readonly access: AccessService,
@@ -216,6 +224,8 @@ export class ConversationsService {
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
     @Inject(TrackerTasksRepository)
     private readonly trackerTasks: TrackerTasksRepository,
+    /** Whether the user sees the project a first message starts the conversation in. */
+    private readonly projects: ProjectsRepository,
     /** The conversation's delayed messages for its view (composer-context KD-6). */
     @Inject(DelayedMessagesRepository)
     private readonly delayedRows: DelayedMessagesRepository,
@@ -317,6 +327,17 @@ export class ConversationsService {
     return { threads: page.map(toThreadSummary), nextCursor };
   }
 
+  /** The user's conversations of the project outside the archive, last changed first, with their states. */
+  async ofProject(
+    projectId: string,
+    ownerId: string,
+  ): Promise<ThreadListItem[]> {
+    const roots = (
+      await this.conversations.projectRoots(projectId, ownerId)
+    ).map(toRootSession);
+    return roots.map(await this.listItems(roots));
+  }
+
   /**
    * The list items of these conversations: their states' facts are read in one query, and `answered` comes from the
    * same facts (read-marks KD-4).
@@ -343,6 +364,7 @@ export class ConversationsService {
             : (conversationStateAt(rootFacts)?.toISOString() ?? null),
         answered: rootFacts !== undefined && rootFacts.lastAnswerSeq !== null,
         titleSetByHand: root.titleSetByHand,
+        projectId: root.projectId,
       };
     };
   }
@@ -368,7 +390,7 @@ export class ConversationsService {
   /**
    * Flow 1 of design-fork.md and Flow 3 of improvements design-server.md: forks the owner's conversation — whole or
    * through the message `throughSeq` into a new one waiting for a message, or before the message `edit.seq` with the
-   * edited text, which the fork answers. The edit's tools are checked first, as a send's. A boundary on no message it
+   * edited text, which the fork answers. The edit's tools and what the user had open are checked first, as a send's. A boundary on no message it
    * may end at is 400 `VALIDATION_FAILED`, a refusal by the tree 409 `FORK_REFUSED` with its reason, a refused start
    * 409 `START_REFUSED`; nothing is created.
    */
@@ -381,22 +403,23 @@ export class ConversationsService {
     const tools = await this.resolvedTools(ownerId, edit?.tools);
     if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
     // The edit's snapshots are made anew, in new files (DC-4); a refused fork leaves those files unsent (DD Risks).
-    const snapshots =
+    const edited =
       edit === undefined
         ? undefined
-        : await this.mentions.snapshots(ownerId, edit.mentions ?? []);
+        : { ...edit, ...(await this.snapshots(ownerId, edit)) };
     const forked = await this.conversationOps.fork({
       threadId,
       ownerId,
-      ...(edit !== undefined
+      ...(edited !== undefined
         ? {
             boundary: {
               kind: 'edit',
-              seq: edit.seq,
-              text: edit.text,
+              seq: edited.seq,
+              text: edited.text,
               tools,
-              mentions: snapshots?.mentions ?? [],
-              mentionFiles: snapshots?.files ?? [],
+              mentions: edited.mentions,
+              screen: edited.screen,
+              snapshotFiles: edited.files,
             },
           }
         : {}),
@@ -498,12 +521,19 @@ export class ConversationsService {
    * is a repeat: `messageId` null and nothing is created. A refusal rolls the key back with the rest, so a send after
    * it runs anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model
    * and level of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is
-   * created. A model without a level gets the model's recommended level (model-catalogue runtime KD-7).
+   * created. A model without a level gets the model's recommended level. `projectId` is
+   * the project a first message starts the conversation in.
    */
   async send(
     threadId: string,
     ownerId: string,
-    { sendKey, model, reasoning, ...message }: SendThreadMessageRequest,
+    {
+      sendKey,
+      model,
+      reasoning,
+      projectId,
+      ...message
+    }: SendThreadMessageRequest,
   ): Promise<SendMessageResponse> {
     const choice: ModelChoice | undefined =
       model === undefined
@@ -515,12 +545,10 @@ export class ConversationsService {
           };
     const sent = await this.db.transaction(async () =>
       (await this.sendKeys.claim(ownerId, sendKey))
-        ? this.sendWithoutKey(
-            threadId,
-            ownerId,
-            message,
-            choice === undefined ? {} : { choice },
-          )
+        ? this.sendWithoutKey(threadId, ownerId, message, {
+            ...(choice === undefined ? {} : { choice }),
+            ...(projectId === undefined ? {} : { projectId }),
+          })
         : undefined,
     );
     this.logger.info('conversation send', {
@@ -530,6 +558,7 @@ export class ConversationsService {
       outcome: sent === undefined ? 'repeat' : 'new',
       fileIds: message.files ?? [],
       mentions: message.mentions ?? [],
+      screen: message.screen ?? null,
     });
     if (sent === undefined) return { messageId: null };
     if (sent.untitled)
@@ -550,33 +579,36 @@ export class ConversationsService {
    * file is 404 `FILE_NOT_FOUND`, a record out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2); so is the right to ask for the
    * test-run trainer (`checkTestRunStart`), also of a delayed message when it goes out. A schedule's
    * mark goes into the message or the root's `task` entry; `title` names a new conversation, `trackerTask` marks its
-   * root's input and `choice` is the model of a first message. The mentions' snapshots are made after those checks,
-   * each after its owner check; an unavailable one is no error (AC-01.7). No title generation starts. It opens no
+   * root's input, `choice` is the model of a first message and `projectId` the project of a new conversation, outside
+   * projects without it. The mentions' snapshots are made after those checks,
+   * each after its owner check; an unavailable one is no error. What the user had open is checked too, and one
+   * closed to him refuses the send (`ScreensService`); without it the message carries its conversation alone. No title generation starts. It opens no
    * transaction: inside the caller's every write of the send — the snapshot files too — joins it, so the caller
    * commits the message with its own rows (Flow 1).
    */
   async sendWithoutKey(
     threadId: string,
     ownerId: string,
-    { text, files: fileIds, tools: choices, mentions = [] }: OutgoingMessage,
+    { text, files: fileIds, tools: choices, ...referred }: OutgoingMessage,
     options: {
       readonly schedule?: ScheduleMark;
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
+      readonly projectId?: string;
     } = {},
   ): Promise<SentMessage> {
-    if (!isUuid(threadId)) throw httpError('THREAD_NOT_FOUND');
+    const existing = await this.sendTarget(threadId, ownerId);
     const { files, tools } = await this.checkedParts(ownerId, {
       files: fileIds,
       tools: choices,
     });
     if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
-    const snapshots = await this.mentions.snapshots(ownerId, mentions);
+    const snapshots = await this.snapshots(ownerId, referred);
     const messageFiles = [...files, ...snapshots.files];
     const { schedule, ...opening } = options;
     const delivered = await this.deliver(
-      threadId,
+      { threadId, existing },
       ownerId,
       text,
       {
@@ -585,10 +617,42 @@ export class ConversationsService {
         ...(messageFiles.length === 0 ? {} : { files: messageFiles }),
         // A task mention is a snapshot only: no tracker mark, no task link (AC-01.8).
         mentions: snapshots.mentions,
+        screen: snapshots.screen,
       },
       opening,
     );
-    return { ...delivered, files: messageFiles };
+    return { ...delivered, files };
+  }
+
+  /**
+   * What the message refers to as it is kept: the checked screen, then the mentions with their snapshots, and the files
+   * of the snapshots too long for the entry.
+   */
+  private async snapshots(
+    ownerId: string,
+    { screen, mentions = [] }: Pick<OutgoingMessage, 'screen' | 'mentions'>,
+  ) {
+    const open = await this.screens.checked(ownerId, screen);
+    const mentioned = await this.mentions.snapshots(ownerId, mentions);
+    return {
+      screen: open.screen,
+      mentions: mentioned.mentions,
+      files: [...open.files, ...mentioned.files],
+    };
+  }
+
+  /**
+   * The owner's conversation a message goes to, `undefined` for an id nobody has used: the message starts it. An id
+   * taken by a conversation he does not see is `THREAD_NOT_FOUND` before the message itself is checked.
+   */
+  private async sendTarget(
+    threadId: string,
+    ownerId: string,
+  ): Promise<RootSession | undefined> {
+    if (!isUuid(threadId)) throw httpError('THREAD_NOT_FOUND');
+    if ((await this.conversations.find(threadId)) === undefined)
+      return undefined;
+    return this.owned(threadId, ownerId);
   }
 
   /**
@@ -611,51 +675,72 @@ export class ConversationsService {
   /**
    * DC-1: the first message creates the root, with the conversation's id and the text as its task (`messageId` null);
    * any later one goes into the root's queue and moves the conversation up. `untitled` — the conversation's title is
-   * empty; `opening` — the title, the tracker mark and the model choice of a new conversation: a running one refuses
-   * a choice with 400 `VALIDATION_FAILED`, a new one checks it first (turn-context KD-2). A root the start procedure refuses is `START_REFUSED` from `agents`, and
-   * no conversation appears. The id of a deleted conversation is taken by its rows: `start` gets `TASK_EXISTS` and
-   * `owned()` answers 404, for its owner and anyone else alike. A send to a conversation deleted meanwhile is
+   * empty; `opening` — the title, the tracker mark, the model choice and the project of a new conversation: a running one
+   * refuses a choice and another project than its own with 400 `VALIDATION_FAILED`, a new one checks both first,
+   * and a project the owner does not see is 404 `PROJECT_NOT_FOUND`. A root the start procedure refuses is `START_REFUSED` from `agents`, and
+   * no conversation appears. `existing` is {@link sendTarget}'s: an id taken after it was read makes `start` get
+   * `TASK_EXISTS`, and `owned()` answers. A send to a conversation deleted meanwhile is
    * `AGENT_NOT_FOUND` of `agents`: the delete and the send take turns on the root task's lock.
    */
   private async deliver(
-    threadId: string,
+    {
+      threadId,
+      existing,
+    }: {
+      readonly threadId: string;
+      readonly existing: RootSession | undefined;
+    },
     ownerId: string,
     text: string,
     parts: {
       readonly tools: readonly MessageTool[];
       readonly schedule?: ScheduleMark;
       readonly files?: readonly FileSummary[];
-      readonly mentions?: readonly Mention[];
+      readonly mentions: readonly Mention[];
+      readonly screen: MessageContext['screen'];
     },
     opening: {
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
+      readonly projectId?: string;
     } = {},
   ): Promise<{
     readonly messageId: string | null;
     readonly created: boolean;
     readonly untitled: boolean;
   }> {
-    const existing = await this.conversationOps.root(threadId, ownerId);
     if (opening.choice !== undefined) {
       if (existing !== undefined) throw httpError('VALIDATION_FAILED');
       await this.checkChoice(ownerId, opening.choice);
     }
-    if (
-      existing === undefined &&
-      (await this.start(threadId, ownerId, text, { ...parts, ...opening }))
-    )
-      return { messageId: null, created: true, untitled: true };
+    if (existing === undefined) {
+      if (
+        opening.projectId !== undefined &&
+        (await this.projects.find(opening.projectId, ownerId)) === undefined
+      )
+        throw httpError('PROJECT_NOT_FOUND');
+      if (await this.start(threadId, ownerId, text, { ...parts, ...opening }))
+        return { messageId: null, created: true, untitled: true };
+    }
     // The id is taken: by the user's root (`start` lost to a simultaneous first send), or by a
     // task that is not their conversation, another user's included.
     const root = existing ?? (await this.owned(threadId, ownerId));
+    if (opening.projectId !== undefined && opening.projectId !== root.projectId)
+      throw httpError('VALIDATION_FAILED');
     // A trainer's conversation (trainer-continue KD-1, KD-2): the check and the spend window commit with the message.
     const trainingRow = await this.training.ofConversation(threadId);
     const { messageId } = await this.db.transaction(async () => {
       if (trainingRow !== undefined)
         await this.training.admit(trainingRow, ownerId, 'message');
-      return this.control.send({ agentId: threadId, ownerId, text, ...parts });
+      const { screen, ...rest } = parts;
+      return this.control.send({
+        agentId: threadId,
+        ownerId,
+        text,
+        ...rest,
+        context: { projectId: root.projectId, threadId, screen },
+      });
     });
     await this.conversations.touchRoot(threadId, ownerId);
     return { messageId, created: false, untitled: root.title === '' };
@@ -989,6 +1074,7 @@ export class ConversationsService {
     ]);
     return {
       thread,
+      projectId: owned.projectId,
       chat: {
         // A trainer's conversation is an ordinary one while it takes a message (trainer-continue KD-1).
         ...chatStatus({ root, task, training: closedReason !== null }),
@@ -1007,7 +1093,11 @@ export class ConversationsService {
         costUsd: Number(costUsd),
       },
       ...toWindowFields(window, query),
-      pending: toPending(messages, views, scripts, confirmations),
+      pending: await shownPending(
+        this.shownMessages,
+        ownerId,
+        toPending(messages, views, scripts, confirmations),
+      ),
       decisions,
       agents: toAgentTree(views, threadId),
       scripts,
@@ -1027,7 +1117,7 @@ export class ConversationsService {
           : { id: tracked.task.id, title: tracked.task.title },
       unavailableMentions,
       starredSeqs,
-      delayed: delayed.map(toDelayedMessage),
+      delayed: await shownDelayed(this.shownMessages, ownerId, delayed),
       grantedTools,
     };
   }
@@ -1134,10 +1224,12 @@ export class ConversationsService {
       readonly tools: readonly MessageTool[];
       readonly schedule?: ScheduleMark;
       readonly files?: readonly FileSummary[];
-      readonly mentions?: readonly Mention[];
+      readonly mentions: readonly Mention[];
+      readonly screen: MessageContext['screen'];
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
+      readonly projectId?: string;
     },
   ): Promise<boolean> {
     try {

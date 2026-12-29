@@ -2,7 +2,17 @@
 
 import { useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
-import { parseShellRoute, type FeedStore } from '@overture-os/client';
+import {
+  NEW_THREAD_TARGET,
+  isNewChatTarget,
+  newChatTargetOf,
+  historyStatusOf,
+  isProjectShown,
+  isThreadTaken,
+  parseShellRoute,
+  type FeedStore,
+  type SeedTarget,
+} from '@overture-os/client';
 import { useAppPath } from '../../app-platform';
 import { useShellServices, useShellStatus } from './shell-services';
 import { selectMainItem } from './main-thread';
@@ -24,7 +34,7 @@ export function useMainViewState(): MainViewState {
   const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
   const switchError = useAuiState((s) => s.threads.switchError);
   const historyStatus = useShellStatus((s) =>
-    mainRemoteId === undefined ? undefined : s.history[mainRemoteId],
+    mainRemoteId === undefined ? undefined : historyStatusOf(s, mainRemoteId),
   );
 
   return {
@@ -37,6 +47,51 @@ export function useMainViewState(): MainViewState {
     routeThreadId,
     mainRemoteId,
   };
+}
+
+/**
+ * Whether the conversation or the project of the address is shown: its panel, actions and commands exist only then.
+ * `opening` — not confirmed yet, so nothing of it is named.
+ */
+export type PlaceView = 'shown' | 'opening' | 'closed';
+
+export function usePlaceView(): PlaceView {
+  const route = parseShellRoute(useAppPath());
+  const { view } = useMainViewState();
+  const projectShown = useShellStatus(
+    (s) => route.kind !== 'project' || isProjectShown(s, route.projectId),
+  );
+  if (!projectShown) return 'closed';
+  if (view.kind === 'switching') return 'opening';
+  return view.kind === 'thread' && !view.deleted ? 'shown' : 'closed';
+}
+
+/** Whether the thread on screen is another new chat's by now, so nothing of `target` can be sent. */
+export function useThreadTaken(target: SeedTarget | undefined): boolean {
+  const itemId = useAuiState((s) => selectMainItem(s)?.id);
+  return useShellStatus(
+    (s) =>
+      itemId !== undefined &&
+      target !== undefined &&
+      isNewChatTarget(target) &&
+      isThreadTaken(s, itemId, target),
+  );
+}
+
+/**
+ * What the message field and the panel belong to: the conversation of the address, the one the page's first message has
+ * just created, or the page's new chat.
+ */
+export function useChatPlace(): SeedTarget {
+  const route = parseShellRoute(useAppPath());
+  const { routeThreadId, mainRemoteId } = useMainViewState();
+  const newChat = newChatTargetOf(route) ?? NEW_THREAD_TARGET;
+  const startedHere = useShellStatus(
+    (s) =>
+      mainRemoteId !== undefined && s.startedFrom[mainRemoteId] === newChat,
+  );
+  if (routeThreadId !== undefined) return routeThreadId;
+  return startedHere && mainRemoteId !== undefined ? mainRemoteId : newChat;
 }
 
 /**

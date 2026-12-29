@@ -1,7 +1,7 @@
 'use client';
 
 import type { FC } from 'react';
-import { NEW_THREAD_TARGET, type SeedTarget } from '@overture-os/client';
+import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
 import { ChatMeter } from '../../../conversation-meter';
 import { Skeleton } from '../../../skeleton';
 import { useFeedSelector } from '../feed/feed-context';
@@ -19,7 +19,7 @@ export const ConversationMeter: FC<{ target: SeedTarget }> = ({ target }) => {
     (state) => (state.view?.kind === 'thread' ? state.view.chat : null),
     null,
   );
-  if (target === NEW_THREAD_TARGET || place === 'none') return null;
+  if (isNewChatTarget(target) || place === 'none') return null;
   if (chat === null) return <Skeleton className="h-4 w-14" />;
   return <ChatMeter chat={chat} />;
 };

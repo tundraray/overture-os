@@ -2,6 +2,7 @@ import { ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
 import { McpConnectTargetSchema } from '@overture-os/client';
 import type { Logger } from '@overture-os/common';
+import { ProjectPreferencesSchema } from '@overture-os/contracts';
 import {
   AttentionSchema,
   NotificationSchema,
@@ -97,4 +98,12 @@ export function registerBridge(
     actions.closeNotification,
   );
   handle('setAttention', z.tuple([AttentionSchema]), actions.setAttention);
+  const project = z.tuple([z.uuid()]);
+  handle('readProject', project, actions.readProject);
+  handle('chooseProjectFolder', project, actions.chooseProjectFolder);
+  handle(
+    'saveProjectSidebar',
+    z.tuple([z.uuid(), ProjectPreferencesSchema]),
+    actions.saveProjectSidebar,
+  );
 }

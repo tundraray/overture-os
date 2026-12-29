@@ -16,6 +16,7 @@ import {
   type MessageTool,
   type ModelChoice,
   type RestartResponse,
+  type Screen,
   type SendMessageResponse,
   type ToolPair,
   toToolChoice,
@@ -64,6 +65,7 @@ type MessageContent = {
   tools: readonly MessageTool[];
   files: readonly ComposerFile[];
   pills: readonly Pill[];
+  screen?: Screen | undefined;
 };
 
 /** A composer's message that did not go, with everything it carried. */
@@ -76,14 +78,15 @@ type FailedMessage = SendFailure &
     conversationRemoved: boolean;
   };
 
-/** Whether two messages carry the same text, tools, files and mentions. */
+/** Whether two messages carry the same text, tools, files, mentions and open material. */
 function sameContent(a: MessageContent, b: MessageContent): boolean {
-  const carried = ({ text, tools, files, pills }: MessageContent) =>
+  const carried = ({ text, tools, files, pills, screen }: MessageContent) =>
     JSON.stringify([
       text,
       tools.map(toToolChoice),
       files.map((file) => file.key),
       pills.map((pill) => pill.ref),
+      screen,
     ]);
   return carried(a) === carried(b);
 }
@@ -168,6 +171,8 @@ type SendOptions = {
    * field — and the optimistic entry shows them until the re-read (Flow 1).
    */
   pills?: readonly Pill[];
+  /** The document or file open beside the field at the press; a trainer's conversation and a sub-agent's chat send none. */
+  screen?: Screen | undefined;
   /** The message creates its conversation: a failure removes it, unless a message sent after still waits in it. */
   createsConversation?: boolean;
 };
@@ -292,6 +297,7 @@ export type DelayedFieldMessage = {
   /** The field's tiles, all uploaded: «Send later» is unavailable while one uploads or failed (AC-11.5). */
   files: readonly FileSummary[];
   pills: readonly Pill[];
+  screen: Screen | undefined;
 };
 
 /** The records a message carries, for its log records. */
@@ -320,6 +326,8 @@ export type CreateFeedStoreInput = {
   onActivity?: () => void;
   /** A composer's message did not go; called before `sendFailure` shows it. */
   onNotSent?: (message: Pick<MessageContent, 'text' | 'files'>) => void;
+  /** The project of a conversation started here: each message names it, since the first one the server takes creates the conversation. */
+  projectId?: () => string | undefined;
 };
 
 export function createFeedStore({
@@ -330,6 +338,7 @@ export function createFeedStore({
   logger,
   onActivity,
   onNotSent,
+  projectId = () => undefined,
 }: CreateFeedStoreInput): FeedStore {
   const ids =
     source.kind === 'thread'
@@ -427,7 +436,8 @@ export function createFeedStore({
     const before = get();
     const refreshing = before.loaded;
     const eligible = new Set(before.optimistic.map((entry) => entry.localId));
-    if (!refreshing) setHistory('loading');
+    // A closed conversation read again stays closed until the answer.
+    if (!refreshing && before.loadError !== 'not_found') setHistory('loading');
 
     let result;
     let updated: Map<number, HistoryEntry>;
@@ -495,6 +505,10 @@ export function createFeedStore({
       loadError: null,
       refreshFailed: false,
     });
+    if (view.kind === 'thread')
+      status
+        ?.getState()
+        .noteProjects([{ id: view.threadId, projectId: view.projectId }]);
     setHistory('ready');
     // MC-25 only from a re-read: the first load announces nothing.
     if (refreshing && before.view !== null) announce(before.view, view, added);
@@ -607,9 +621,9 @@ export function createFeedStore({
         ...extra,
       });
       if (isApiRequestError(error) && error.kind === 'not_found') {
-        if (error.code === 'THREAD_NOT_FOUND') setHistory('deleted');
-        if (error.code === 'AGENT_NOT_FOUND') set({ loadError: 'not_found' });
-        // The decision is gone with its conversation: the re-read shows "Not found" (Flow 2).
+        if (error.code === 'AGENT_NOT_FOUND' && source.kind === 'agent')
+          set({ loadError: 'not_found' });
+        // The decision is gone, perhaps with its conversation: the re-read tells which.
         if (error.code === 'DECISION_NOT_FOUND') await reads.request();
       }
       // trainer-continue KD-3: the screen is behind the server — the re-read puts the footer by the new closing reason.
@@ -669,6 +683,7 @@ export function createFeedStore({
     /** The message's waiting tray entry, which its accepted entry replaces. */
     waitingId: string | null;
     pills: readonly Pill[];
+    screen?: Screen | undefined;
     createsConversation: boolean;
   };
 
@@ -688,6 +703,7 @@ export function createFeedStore({
       quiet,
       waitingId,
       pills,
+      screen,
       createsConversation,
     }: Delivery,
   ): Promise<void> {
@@ -707,6 +723,7 @@ export function createFeedStore({
           where,
           tools,
           pills,
+          screen,
           createsConversation,
         });
       throw error;
@@ -779,18 +796,20 @@ export function createFeedStore({
       tools,
       tiles,
       pills,
+      screen,
       createsConversation,
     }: {
       tools: readonly MessageTool[];
       tiles: readonly ComposerFile[];
       pills: readonly Pill[];
+      screen: Screen | undefined;
       createsConversation: boolean;
     },
   ): Promise<void> {
     const failed = get().sendFailure;
     const sendKey =
       failed !== null &&
-      sameContent(failed, { text, tools, files: tiles, pills })
+      sameContent(failed, { text, tools, files: tiles, pills, screen })
         ? failed.sendKey
         : crypto.randomUUID();
     set({ sendFailure: null });
@@ -831,6 +850,7 @@ export function createFeedStore({
           where: firstMessage() ? 'first_message' : 'message',
           tools,
           pills,
+          screen,
           createsConversation,
           uploadFailed: true,
         });
@@ -844,6 +864,7 @@ export function createFeedStore({
         quiet: false,
         waitingId,
         pills,
+        screen,
         createsConversation,
       });
     })();
@@ -857,9 +878,10 @@ export function createFeedStore({
     sendKey: string,
     tools: readonly MessageTool[],
     files: readonly ComposerFile[],
-    { choice, pills = [] }: SendOptions,
-  ): Promise<SendMessageResponse> =>
-    source.kind === 'thread'
+    { choice, pills = [], screen }: SendOptions,
+  ): Promise<SendMessageResponse> => {
+    const project = projectId();
+    return source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
           ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
           ...choice,
@@ -868,8 +890,11 @@ export function createFeedStore({
             files: summariesOf(files).map((summary) => summary.id),
           }),
           ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
+          ...(screen !== undefined && { screen }),
+          ...(project !== undefined && { projectId: project }),
         })
       : api.sendAgentMessage(source.agentId, text, sendKey);
+  };
 
   const interruptCall = (): Promise<InterruptResponse> =>
     source.kind === 'thread'
@@ -912,17 +937,17 @@ export function createFeedStore({
       if (draft !== get().draft) set({ draft });
     },
     send: (text: string, options: SendOptions = {}) => {
-      // Only a conversation's message carries tools (KD-5); a trainer's never does (trainer-continue TN-01).
-      const tools =
+      // Only a conversation's message carries tools and the open material; a trainer's never does.
+      const { tools = [], screen } =
         source.kind === 'thread' && get().view?.training?.isRoot !== true
-          ? (options.tools ?? [])
-          : [];
+          ? options
+          : {};
       const call: Send = async (sendKey, files) => {
         // A refusal of a message with records is logged by `command` with `recordIds` and its code.
         const extra = recordFields(tools);
         const { messageId } = await command(
           'send',
-          () => sendCall(text, sendKey, tools, files, options),
+          () => sendCall(text, sendKey, tools, files, { ...options, screen }),
           extra,
         );
         if (chosenRecords(tools).length > 0)
@@ -950,6 +975,7 @@ export function createFeedStore({
         tools,
         tiles: options.files ?? [],
         pills: options.pills ?? [],
+        screen,
         createsConversation: options.createsConversation ?? false,
       });
     },

@@ -1,6 +1,6 @@
 {
-  "id": "f8225ef2-71ca-421f-b334-0aa801b540c0",
-  "prevId": "87290ba2-a807-4a81-8ff2-196e4754976d",
+  "id": "dec8f25f-253f-41cd-99cd-1f1b225426d1",
+  "prevId": "2339eb76-3a98-4ddb-a325-1be63177f472",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2247,55 +2247,31 @@
           "name": "state",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "provider_id": {
           "name": "provider_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "nonce": {
           "name": "nonce",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "code_verifier": {
           "name": "code_verifier",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "next": {
           "name": "next",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
-        },
-        "code_hash": {
-          "name": "code_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "redirect_uri": {
-          "name": "redirect_uri",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "challenge": {
-          "name": "challenge",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "expires_at": {
           "name": "expires_at",
@@ -2326,20 +2302,6 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
-        },
-        "identity_login_requests_user_id_identity_users_id_fk": {
-          "name": "identity_login_requests_user_id_identity_users_id_fk",
-          "tableFrom": "identity_login_requests",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "identity_users",
-          "schemaTo": "app",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2350,22 +2312,10 @@
             "state"
           ],
           "nullsNotDistinct": false
-        },
-        "identity_login_requests_code_hash_key": {
-          "name": "identity_login_requests_code_hash_key",
-          "columns": [
-            "code_hash"
-          ],
-          "nullsNotDistinct": false
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "identity_login_requests_fields_check": {
-          "name": "identity_login_requests_fields_check",
-          "value": "(row(\"app\".\"identity_login_requests\".\"state\", \"app\".\"identity_login_requests\".\"provider_id\", \"app\".\"identity_login_requests\".\"nonce\", \"app\".\"identity_login_requests\".\"code_verifier\", \"app\".\"identity_login_requests\".\"next\") is not null and row(\"app\".\"identity_login_requests\".\"code_hash\", \"app\".\"identity_login_requests\".\"user_id\", \"app\".\"identity_login_requests\".\"redirect_uri\", \"app\".\"identity_login_requests\".\"challenge\") is null) or (row(\"app\".\"identity_login_requests\".\"state\", \"app\".\"identity_login_requests\".\"provider_id\", \"app\".\"identity_login_requests\".\"nonce\", \"app\".\"identity_login_requests\".\"code_verifier\", \"app\".\"identity_login_requests\".\"next\") is null and row(\"app\".\"identity_login_requests\".\"code_hash\", \"app\".\"identity_login_requests\".\"user_id\", \"app\".\"identity_login_requests\".\"redirect_uri\", \"app\".\"identity_login_requests\".\"challenge\") is not null)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.identity_sessions": {
@@ -2378,12 +2328,6 @@
           "primaryKey": true,
           "notNull": true,
           "default": "gen_random_uuid()"
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         },
         "token_hash": {
           "name": "token_hash",
@@ -2462,12 +2406,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "identity_sessions_source_check": {
-          "name": "identity_sessions_source_check",
-          "value": "\"app\".\"identity_sessions\".\"source\" in ('web', 'desktop')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.models": {

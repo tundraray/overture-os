@@ -8,7 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import type { McpConnectTarget, uploadFile } from '@overture-os/client';
-import type { Language, ThemeId } from '@overture-os/contracts';
+import type {
+  Language,
+  ProjectPreferences,
+  ThemeId,
+} from '@overture-os/contracts';
 import type { OfferedAddress } from './address-confirm';
 import type { McpSignIn } from './connect-card';
 import type { DocumentPlatform } from './documents/document-platform';
@@ -28,6 +32,21 @@ export type AppNotifications = {
   close: (key: string) => void;
   /** Tells the key of a clicked notification; the returned function stops it. */
   onClick: (listener: (key: string) => void) => () => void;
+};
+
+/** What the employee's computer keeps of a project for him alone. */
+export type ProjectOnComputer = {
+  /** The project's folder; the path never leaves the computer. */
+  folder: string | null;
+  sidebar: ProjectPreferences;
+};
+
+export type ProjectsOnComputer = {
+  read: (projectId: string) => Promise<ProjectOnComputer>;
+  /** Opens the system's window; `null` — closed without a choice, and the folder stays. */
+  chooseFolder: (projectId: string) => Promise<string | null>;
+  /** The settings left out stay as they were. */
+  saveSidebar: (projectId: string, change: ProjectPreferences) => Promise<void>;
 };
 
 /** The app's logger, as the shared code writes to it. */
@@ -89,6 +108,8 @@ export type AppPlatform = {
     input: Omit<Parameters<typeof uploadFile>[0], 'headers'>,
   ) => ReturnType<typeof uploadFile>;
   document: DocumentPlatform;
+  /** Absent in a browser, which has no folders and keeps no settings of a project apart. */
+  projectsOnComputer?: ProjectsOnComputer;
   /** The page that takes an `inline-vis` document where the app's content policy forbids one written into the frame. */
   visualizationFrame?: string;
   logger: AppLogger;

@@ -1,15 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import type { ItemAudienceBody } from '@overture-os/contracts';
+import {
+  type ItemAudience,
+  type ItemAudienceBody,
+  ItemLevelSchema,
+} from '@overture-os/contracts';
 import {
   IdentityRolesRepository,
   type SharedSubject,
   SharesRepository,
 } from '@overture-os/db';
-import { httpError } from '../../common/api-error';
+import { apiError, httpError } from '../../common/api-error';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { decideAudience } from './audience-rules';
 
-/** The holders of whatever is shared: a personal record, a plugin, a document or a file. */
+/** The holders of whatever is shared: a personal record, a plugin, a document, a file or a project. */
 @Injectable()
 export class Audiences {
   constructor(
@@ -29,6 +33,23 @@ export class Audiences {
       users: rows.flatMap(({ userId, level }) =>
         userId === null ? [] : [{ id: userId, level }],
       ),
+    };
+  }
+
+  /** The circle with the names of its holders, by name. */
+  async named({
+    everyone,
+    roles,
+    users,
+  }: ItemAudienceBody): Promise<ItemAudience> {
+    const [roleNames, userNames] = await Promise.all([
+      this.identity.roleNames(roles.map(({ id }) => id)),
+      this.identity.userNames(users.map(({ id }) => id)),
+    ]);
+    return {
+      everyone,
+      roles: withLevels(roleNames, roles),
+      users: withLevels(userNames, users),
     };
   }
 
@@ -64,4 +85,32 @@ export class Audiences {
     await this.shares.replace(subject, decision.holders);
     return { before, after: decision.holders };
   }
+}
+
+function withLevels(
+  names: readonly { readonly id: string; readonly name: string }[],
+  holders: ItemAudienceBody['roles'],
+): ItemAudience['roles'] {
+  return names.flatMap(({ id, name }) =>
+    holders
+      .filter((holder) => holder.id === id)
+      .map(({ level }) => ({ id, name, level })),
+  );
+}
+
+/** What is only viewed, a file or a project, takes no other level: 400 VALIDATION_FAILED. */
+export function assertViewOnly({
+  everyone,
+  roles,
+  users,
+}: ItemAudienceBody): void {
+  const { view } = ItemLevelSchema.enum;
+  if (
+    [everyone ?? view, ...[...roles, ...users].map(({ level }) => level)].some(
+      (level) => level !== view,
+    )
+  )
+    throw apiError(400, 'VALIDATION_FAILED', [
+      `level: only the level ${view} is allowed`,
+    ]);
 }

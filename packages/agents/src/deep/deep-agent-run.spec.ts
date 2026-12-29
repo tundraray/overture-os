@@ -103,6 +103,7 @@ const briefTask: AgentHistoryEntry = {
     sentAt: null,
     files: [],
     mentions: [],
+    context: null,
   },
 };
 

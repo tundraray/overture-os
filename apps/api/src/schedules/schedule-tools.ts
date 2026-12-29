@@ -75,7 +75,7 @@ function scheduleText(view: ScheduleView): string {
     `  rule: ${JSON.stringify(view.rule)} in ${view.timeZone}`,
     `  next run: ${view.nextRunAt === null ? 'none' : localTime(new Date(view.nextRunAt), view.timeZone)}`,
     `  agent: ${view.agent === null ? 'the chat agent' : `${view.agent.id} ${view.agent.name}${view.agent.available ? '' : ' (unavailable)'}`}`,
-    `  replies: ${view.target === 'this_conversation' && view.conversation !== null ? `this_conversation ${view.conversation.id}${view.conversation.deleted ? ' (deleted)' : ''}` : view.target}`,
+    `  replies: ${[view.target, view.conversation?.id, view.conversation?.deleted && '(deleted)'].filter(Boolean).join(' ')}`,
     `  access: ${view.access}`,
     `  instruction: ${view.instruction}`,
   ].join('\n');

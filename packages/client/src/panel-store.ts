@@ -1,6 +1,10 @@
+import type { Screen } from '@overture-os/contracts';
 import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { sourceKeyOf, type FeedSource } from './feed-source';
+import { NEW_THREAD_TARGET, type SeedTarget } from './composer-seed';
+import { isNewChatTarget } from './new-chat-target';
+import type { CurrentUserStore } from './current-user';
 
 /** The panel's element id (WS-01): the target of HD-04 `aria-controls`. */
 export const WORKSPACE_ID = 'workspace-panel';
@@ -32,9 +36,9 @@ const TabSchema = z.discriminatedUnion('kind', [
    * its key is its kind. No name: the pill reads the conversation's current title.
    */
   z.object({ kind: z.literal('beside'), threadId: z.string() }),
+  /** A document by its number alone: a colleague's one names no conversation. */
   z.object({
     kind: z.literal('document'),
-    threadId: z.string(),
     documentId: z.number().int(),
     name: z.string(),
   }),
@@ -114,7 +118,7 @@ export function tabKey(tab: PanelTab): string {
   if (CONVERSATION_VIEWS.has(tab.kind)) return tab.kind;
   switch (tab.kind) {
     case 'document':
-      return `document:${tab.threadId}:${tab.documentId}`;
+      return `document:${tab.documentId}`;
     case 'visualization':
       return `visualization:${sourceKeyOf(tab.source)}:${tab.seq}:${tab.start}:${tab.end}`;
     case 'mcp_app':
@@ -148,9 +152,24 @@ type SavedPanel = z.infer<typeof SavedPanelSchema>;
 
 const EMPTY: SavedPanel = { tabs: [], selected: null, open: false };
 
-/** One key per conversation (KD-3). */
-export const panelStorageKey = (threadId: string): string =>
-  `aos_panel_tabs:${threadId}`;
+const STORAGE_PREFIX = 'aos_panel_tabs:';
+
+/** One key per employee and conversation: the next employee of the browser does not get the tabs. */
+export const panelStorageKey = (userId: string, threadId: string): string =>
+  `${STORAGE_PREFIX}${userId}:${threadId}`;
+
+/** The tabs of `moved` join those opened in `panel` meanwhile, which stay as they are. */
+function joined(panel: SavedPanel, moved: SavedPanel): SavedPanel {
+  const keys = new Set(panel.tabs.map(tabKey));
+  return {
+    tabs: [
+      ...panel.tabs,
+      ...moved.tabs.filter((tab) => !keys.has(tabKey(tab))),
+    ],
+    selected: panel.tabs.length > 0 ? panel.selected : moved.selected,
+    open: panel.open || moved.open,
+  };
+}
 
 /** Selects the tab with the same key, or puts it at the end and selects it; the panel opens. */
 function withTab(panel: SavedPanel, tab: PanelTab): SavedPanel {
@@ -213,18 +232,32 @@ function parseSavedPanel(raw: string | null): SavedPanel {
  */
 export type PanelFocus = 'pill' | 'beside-composer';
 
+/** A document as its tab shows it; `version` is null for a user who sees only the current text. */
+export type ShownDocument = { title: string; version: number | null };
+
 type PanelState = SavedPanel & {
-  /** The conversation on screen; null on `/` until its first message gives it an id. */
+  /** The document of the selected tab as it was last on screen; null until it is read, and once it is gone. */
+  shownDocument: (ShownDocument & { documentId: number }) | null;
+  /**
+   * Whether the selected tab's document or file goes with a message: `offered` since the tab was chosen or seen,
+   * `unseen` while the panel has been hidden since its place opened, `dismissed` until the next choice of a tab.
+   */
+  material: 'offered' | 'unseen' | 'dismissed';
+  /** The conversation or the new chat on screen. */
+  place: SeedTarget;
+  /** Changes with each place shown, and stays when a new chat becomes its conversation: a tab keeps its view by it. */
+  visit: number;
+  /** The conversation on screen; null in a new chat until its first message creates one. */
   threadId: string | null;
-  /** The list item on screen: the same item getting an id is the same conversation (KD-3). */
-  itemId: string | null;
   /** The focus an open from the screen asks for; null once taken. */
   focusPending: PanelFocus | null;
 };
 
 export type PanelStore = StoreApi<PanelState> & {
-  /** The conversation on screen changed: its saved tabs come back, or a new conversation keeps its tabs under its new id. */
-  showThread: (threadId: string | null, itemId: string) => void;
+  /** The conversation or new chat on screen changed: its tabs come back. A new chat's tabs live in memory only. */
+  show: (place: SeedTarget) => void;
+  /** The tabs of `from` go to `to`: a new chat became a conversation, or the conversation was removed with its first message. */
+  move: (from: SeedTarget, to: SeedTarget) => void;
   /**
    * Opens `tab` in `threadId`'s panel, remembers `opener` for Esc on the tab row and asks for `focus`, the selected
    * pill by default, or by null leaves focus to the caller. A conversation not on screen gets the tab in its saved value only (KD-2).
@@ -252,6 +285,14 @@ export type PanelStore = StoreApi<PanelState> & {
   reopenClosed: () => void;
   /** Opens or hides the panel of the conversation on screen; the tabs stay. */
   toggle: () => void;
+  /** The document's tab in `place` shows this now; null — the document is gone. */
+  showDocument: (
+    place: SeedTarget,
+    documentId: number,
+    shown: ShownDocument | null,
+  ) => void;
+  /** The open document or file does not go with a message until the next choice of a tab. */
+  dismissMaterial: () => void;
   /** The button that opened the tab in this tab session, while it is still in the page. */
   openerOf: (key: string) => HTMLElement | null;
 };
@@ -273,60 +314,98 @@ type PanelLogger = {
 export function createPanelStore({
   logger,
   storage,
+  currentUser,
 }: {
   logger: PanelLogger;
   /** Read at each use: the browser may refuse access, and the Next server has none. */
-  storage: () => Pick<Storage, 'getItem' | 'setItem'>;
+  storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  currentUser: Pick<CurrentUserStore, 'getState' | 'subscribe'>;
 }): PanelStore {
   const store = createStore<PanelState>()(() => ({
     ...EMPTY,
+    place: NEW_THREAD_TARGET,
+    visit: 0,
     threadId: null,
-    itemId: null,
     focusPending: null,
+    shownDocument: null,
+    material: 'unseen',
   }));
   const openers = new Map<string, HTMLElement>();
-  /** The closed tabs of each conversation, the last closed at the end; never saved, so a reload forgets them. */
-  const closed = new Map<string, readonly PanelTab[]>();
+  /** The closed tabs of each place, the last closed at the end; never saved, so a reload forgets them. */
+  const closed = new Map<SeedTarget, readonly PanelTab[]>();
+  const newChats = new Map<SeedTarget, SavedPanel>();
 
-  const read = (threadId: string): SavedPanel => {
+  const read = (place: SeedTarget): SavedPanel => {
+    if (isNewChatTarget(place)) return newChats.get(place) ?? EMPTY;
+    const { user } = currentUser.getState();
+    if (user === null) return EMPTY;
     try {
-      return parseSavedPanel(storage().getItem(panelStorageKey(threadId)));
+      return parseSavedPanel(
+        storage().getItem(panelStorageKey(user.id, place)),
+      );
     } catch (error) {
       logger.warn('[shell] panel tabs unreadable', {
-        threadId,
+        threadId: place,
         error: String(error),
       });
       return EMPTY;
     }
   };
 
-  const write = (threadId: string, panel: SavedPanel): void => {
+  const write = (place: SeedTarget, panel: SavedPanel): void => {
     const value: SavedPanel = {
       tabs: panel.tabs,
       selected: panel.selected,
       open: panel.open,
     };
+    if (isNewChatTarget(place)) {
+      newChats.set(place, value);
+      return;
+    }
+    const { user } = currentUser.getState();
+    if (user === null) return;
     try {
-      storage().setItem(panelStorageKey(threadId), JSON.stringify(value));
+      storage().setItem(panelStorageKey(user.id, place), JSON.stringify(value));
     } catch (error) {
       // A full or blocked storage: the panel keeps working for this tab session.
       logger.warn('[shell] panel tabs not saved', {
-        threadId,
+        threadId: place,
         error: String(error),
       });
     }
   };
 
-  /** Applies a change to the panel on screen and saves it under the conversation's key. */
-  const change = (next: (panel: SavedPanel) => SavedPanel): void => {
+  /** Applies a change to the panel on screen and saves it under its place. */
+  const change = (
+    next: (panel: SavedPanel) => SavedPanel,
+    material: PanelState['material'] = 'offered',
+  ): void => {
     const state = store.getState();
     const panel = next(state);
     store.setState({
+      material,
+      shownDocument:
+        panel.selected === state.selected ? state.shownDocument : null,
       tabs: panel.tabs,
       selected: panel.selected,
       open: panel.open,
     });
-    if (state.threadId !== null) write(state.threadId, panel);
+    write(state.place, panel);
+  };
+
+  const onScreen = (place: SeedTarget) => ({
+    place,
+    threadId: isNewChatTarget(place) ? null : place,
+  });
+
+  /** The panel of a place as it opens: a hidden one offers nothing for a message. */
+  const opened = (place: SeedTarget) => {
+    const panel = read(place);
+    return {
+      ...panel,
+      shownDocument: null,
+      material: panel.open ? ('offered' as const) : ('unseen' as const),
+    };
   };
 
   const openerKey = (threadId: string | null, key: string): string =>
@@ -349,25 +428,46 @@ export function createPanelStore({
     store.setState({ focusPending: focus });
   };
 
-  return Object.assign(store, {
-    showThread: (threadId: string | null, itemId: string): void => {
-      const state = store.getState();
-      if (state.threadId === threadId && state.itemId === itemId) return;
-      // A conversation started on `/` got its id: it keeps its tabs and saves them under it.
-      if (
-        state.itemId === itemId &&
-        state.threadId === null &&
-        threadId !== null
-      ) {
-        store.setState({ threadId });
-        write(threadId, state);
-        return;
-      }
-      store.setState({
-        ...(threadId === null ? EMPTY : read(threadId)),
-        threadId,
-        itemId,
+  // The saved tabs are known by the employee's id, which arrives after the first screen.
+  currentUser.subscribe(({ user }, before) => {
+    if (user === null || user.id === before.user?.id) return;
+    const { place } = store.getState();
+    if (!isNewChatTarget(place)) store.setState(opened(place));
+    try {
+      // Tabs once saved without the employee are readable by anyone in the browser.
+      for (const key of Object.keys(storage()))
+        if (key.startsWith(STORAGE_PREFIX) && key.split(':').length === 2)
+          storage().removeItem(key);
+    } catch (error) {
+      logger.warn('[shell] old panel tabs not removed', {
+        error: String(error),
       });
+    }
+  });
+
+  return Object.assign(store, {
+    show: (place: SeedTarget): void => {
+      const { place: left, visit } = store.getState();
+      if (left !== place)
+        store.setState({
+          ...opened(place),
+          ...onScreen(place),
+          visit: visit + 1,
+        });
+    },
+    move: (from: SeedTarget, to: SeedTarget): void => {
+      const moved = read(from);
+      const panel = joined(read(to), moved);
+      const { place } = store.getState();
+      // A second message of the same new chat finds nothing left to move.
+      if (moved.tabs.length > 0 || moved.open) {
+        write(to, panel);
+        if (place === to) store.setState(opened(to));
+      }
+      newChats.delete(from);
+      closed.set(to, [...(closed.get(to) ?? []), ...(closed.get(from) ?? [])]);
+      closed.delete(from);
+      if (place === from) store.setState({ ...panel, ...onScreen(to) });
     },
     open,
     openHidden: (threadId: string, tab: PanelTab): void =>
@@ -381,22 +481,23 @@ export function createPanelStore({
     selectAdjacent: (step: 1 | -1): void =>
       change((panel) => withAdjacentTab(panel, step)),
     close: (key: string): void => {
-      const { threadId, tabs } = store.getState();
+      const { place, tabs, selected, material } = store.getState();
       const tab = tabs.find((candidate) => tabKey(candidate) === key);
-      if (threadId !== null && tab !== undefined)
-        closed.set(threadId, [...(closed.get(threadId) ?? []), tab]);
-      change((panel) => withoutTab(panel, key));
+      if (tab !== undefined)
+        closed.set(place, [...(closed.get(place) ?? []), tab]);
+      change(
+        (panel) => withoutTab(panel, key),
+        key === selected ? 'offered' : material,
+      );
     },
-    hasClosedTab: (): boolean => {
-      const { threadId } = store.getState();
-      return threadId !== null && (closed.get(threadId)?.length ?? 0) > 0;
-    },
+    hasClosedTab: (): boolean =>
+      (closed.get(store.getState().place)?.length ?? 0) > 0,
     reopenClosed: (): void => {
-      const { threadId, tabs } = store.getState();
-      const stack = threadId === null ? undefined : closed.get(threadId);
+      const { place, threadId, tabs } = store.getState();
+      const stack = closed.get(place);
       const tab = stack?.at(-1);
-      if (threadId === null || stack === undefined || tab === undefined) return;
-      closed.set(threadId, stack.slice(0, -1));
+      if (stack === undefined || tab === undefined) return;
+      closed.set(place, stack.slice(0, -1));
       const key = tabKey(tab);
       // The open tab keeps its params: a beside conversation opened since is not swapped for the closed one.
       if (tabs.some((other) => tabKey(other) === key)) {
@@ -405,7 +506,22 @@ export function createPanelStore({
       }
       open(threadId, tab);
     },
-    toggle: (): void => change((panel) => ({ ...panel, open: !panel.open })),
+    toggle: (): void => {
+      const { material } = store.getState();
+      change(
+        (panel) => ({ ...panel, open: !panel.open }),
+        material === 'unseen' ? 'offered' : material,
+      );
+    },
+    showDocument: (
+      place: SeedTarget,
+      documentId: number,
+      shown: ShownDocument | null,
+    ): void => {
+      if (store.getState().place === place)
+        store.setState({ shownDocument: shown && { ...shown, documentId } });
+    },
+    dismissMaterial: (): void => store.setState({ material: 'dismissed' }),
     openerOf: (key: string): HTMLElement | null => {
       const opener = openers.get(openerKey(store.getState().threadId, key));
       return opener?.isConnected === true ? opener : null;
@@ -424,4 +540,40 @@ export function besideTabOf(
 /** The selected tab; null when Overview is selected. */
 export function selectedTabOf(state: PanelState): PanelTab | null {
   return state.tabs.find((tab) => tabKey(tab) === state.selected) ?? null;
+}
+
+/** The document or file of the panel that goes with the next message. */
+export type OpenMaterial =
+  | ({ kind: 'document' } & ShownDocument & { documentId: number })
+  | { kind: 'file'; fileId: string; name: string };
+
+/** What the field of `place` offers to send: the selected tab's document or file; null for any other tab or place. */
+export function openMaterialOf(
+  state: PanelState,
+  place: SeedTarget,
+): OpenMaterial | null {
+  if (state.place !== place || state.material !== 'offered') return null;
+  const tab = selectedTabOf(state);
+  if (tab?.kind === 'file')
+    return { kind: 'file', fileId: tab.fileId, name: tab.name };
+  const { shownDocument } = state;
+  return tab?.kind === 'document' &&
+    shownDocument?.documentId === tab.documentId
+    ? { kind: 'document', ...shownDocument }
+    : null;
+}
+
+/** What a message written at `place` tells the server of the open panel; undefined — the conversation alone. */
+export function screenOf(
+  state: PanelState,
+  place: SeedTarget,
+): Exclude<Screen, { kind: 'thread' }> | undefined {
+  const material = openMaterialOf(state, place);
+  if (material === null) return undefined;
+  if (material.kind === 'file')
+    return { kind: 'file', fileId: material.fileId };
+  const { documentId, version } = material;
+  return version === null
+    ? undefined
+    : { kind: 'document', documentId, version };
 }

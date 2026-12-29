@@ -49,7 +49,8 @@ interface PastTaskDeps {
 const PAST_TASKS_SCANNED = 50;
 
 /**
- * The past tasks of the agent, newest first, whose runs called no MCP tool the owner has no right to
+ * The past tasks of the agent outside the projects the owner does not see, newest first, whose runs called no MCP tool
+ * he has no right to
  * (design-training.md, KD-2): the tasks of a round and every trainer's read take them by this one rule.
  * A past call names only its server and tool, so the gate is asked of the tool in the server's current list;
  * a tool gone from the list, of a switched-off server, or switched off is not available (access-levels KD-4).
@@ -61,9 +62,10 @@ async function pastTaskRows(
   deps: PastTaskDeps,
   ownerId: string,
   agentId: string,
-  filter: Omit<PastTasksOptions, 'limit'> = {},
+  filter: Omit<PastTasksOptions, 'viewerId' | 'limit'> = {},
 ) {
   const past = await deps.conversationRows.pastTasks(agentId, {
+    viewerId: ownerId,
     limit: PAST_TASKS_SCANNED,
     ...filter,
   });
@@ -92,7 +94,7 @@ export async function pastTaskIds(
   deps: PastTaskDeps,
   ownerId: string,
   agentId: string,
-  filter: Omit<PastTasksOptions, 'limit'> = {},
+  filter: Omit<PastTasksOptions, 'viewerId' | 'limit'> = {},
 ): Promise<string[]> {
   return (await pastTaskRows(deps, ownerId, agentId, filter)).map(
     (row) => row.id,

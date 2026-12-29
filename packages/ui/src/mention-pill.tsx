@@ -76,7 +76,7 @@ export function MessagePillsView({
   if (mentions.length === 0) return null;
   return (
     <div className="flex max-w-full flex-wrap justify-end gap-2">
-      {mentions.map(({ ref, title, unavailable }) => {
+      {mentions.map(({ ref, title, unavailable }, index) => {
         const Icon = MENTION_KIND_ICON[ref.kind];
         const kind = t('kind', { kind: ref.kind });
         const name = title ?? kind;
@@ -88,10 +88,10 @@ export function MessagePillsView({
             </span>
           </>
         );
-        if (unavailable)
+        if (unavailable || ref.id === null)
           return (
             <span
-              key={mentionKey(ref)}
+              key={ref.id === null ? index : mentionKey(ref)}
               title={t('unavailable')}
               className={cn(
                 PILL_CLASS,

@@ -116,7 +116,8 @@ it('another employee finds nothing but drafts in the storage', () => {
   enterStorage(ANNA.id);
   const draft = `aos_composer:${ANNA.id}:plan`;
   localStorage.setItem(draft, '{}');
-  for (const key of ['theme', 'aos_sidebar_width', 'aos_panel_tabs:plan'])
+  const tabs = `aos_panel_tabs:${ANNA.id}:plan`;
+  for (const key of ['theme', 'aos_sidebar_width', tabs])
     localStorage.setItem(key, 'mine');
   saveAddress(PLAN);
 

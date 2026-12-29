@@ -14,6 +14,9 @@ export {
   type ToolAccess,
 } from './access-gate';
 export { reportOf } from './agent/step/deliver';
+export type { UserMessageEntry } from './session/history';
+export { attachedFiles } from './session/history-entries';
+export { ShownMessages } from './session/shown-messages';
 export { taskQuestion } from './start/brief';
 export type { AgentView } from './session/agent-view';
 export { inRootLaunchSet } from './start/chat-listing';
@@ -139,7 +142,7 @@ export {
   type UserRevert,
   NotepadDocuments,
 } from './tools/notepad/notepad-documents';
-export { ConversationFiles } from './files/conversation-files';
+export { ConversationFiles, type SnapshotOf } from './files/conversation-files';
 export {
   downloadMediaType,
   FileNameSchema,

@@ -154,6 +154,7 @@ const API_ERRORS: Record<
   DELAYED_NOT_FOUND: { status: 404, message: 'Delayed message not found' },
   SEND_AT_PASSED: { status: 400, message: 'Send time has passed' },
   SECTION_NOT_FOUND: { status: 404, message: 'Section not found' },
+  PROJECT_NOT_FOUND: { status: 404, message: 'Project not found' },
   EXPORT_TOO_LARGE: { status: 422, message: 'Export too large' },
   IMPORT_INVALID: { status: 400, message: 'Not an export file' },
   IMPORT_FILE_TOO_LARGE: {

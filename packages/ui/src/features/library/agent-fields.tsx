@@ -1289,7 +1289,11 @@ export function AgentsField({
         multiple
         items={candidates}
         value={selected}
-        onValueChange={choose}
+        onValueChange={(next: FieldCandidate[], details) => {
+          // Esc over the closed list would take every record away.
+          if (details.reason === 'escape-key') details.allowPropagation();
+          else choose(next);
+        }}
         isItemEqualToValue={(item: FieldCandidate, value: FieldCandidate) =>
           item.id === value.id
         }
@@ -1345,7 +1349,7 @@ export function AgentsField({
                   <Chip
                     icon={RECORD_KIND_ICON[offeredRow.kind]}
                     name={offeredRow.name}
-                    plugin={offeredRow.plugin?.name}
+                    detail={offeredRow.plugin?.name}
                     onRemove={() => remove(agentId)}
                   />
                 ) : (

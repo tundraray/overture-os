@@ -391,6 +391,9 @@ export class ThreadsController {
       ...(request.reasoning === undefined
         ? {}
         : { reasoning: request.reasoning }),
+      ...(request.projectId === undefined
+        ? {}
+        : { projectId: request.projectId }),
     })),
   )
   @RouteOutcome((sent: SendMessageResponse) => ({ messageId: sent.messageId }))

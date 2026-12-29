@@ -38,7 +38,7 @@ import {
   type HistoryView,
   type VersionMode,
 } from './document-versions';
-import type { EditableDocument } from '@overture-os/client';
+import type { EditableDocument, ShownDocument } from '@overture-os/client';
 import type { Resource } from '../use-resource';
 import { useLogger, type AppLogger } from '../app-platform';
 import type { EditDraft } from './edit-drafts';
@@ -63,6 +63,8 @@ type FocusTarget = 'return' | 'comments' | 'review' | 'text';
 export type DocumentView = {
   /** The document as shown: the last read or the answer to a change made since. */
   resource: Resource<Document>;
+  /** The document and the version of it on screen; null once it is gone, undefined until it is read. */
+  shown: ShownDocument | null | undefined;
   /** The document can no longer be changed and only the unsaved edit is left of it: nothing else is offered. */
   lost: boolean;
   /** False while the versions, the proposal or the comments stand in place of the text. */
@@ -397,7 +399,21 @@ export function useDocumentView({
     </>
   );
 
+  const shown = ((): DocumentView['shown'] => {
+    if (isNotFound(read.error)) return null;
+    if (current === undefined) return undefined;
+    return {
+      title: current.title,
+      version: !isEditable(current)
+        ? null
+        : view.name === 'version'
+          ? view.version
+          : current.version,
+    };
+  })();
+
   return {
+    shown,
     resource:
       lost === null
         ? { ...read, data }

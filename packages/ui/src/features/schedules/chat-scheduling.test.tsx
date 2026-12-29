@@ -19,7 +19,11 @@ import {
   scheduleCardOf,
   type ScheduleCardData,
 } from '@overture-os/client';
-import { historyEntry, conversationView } from '@overture-os/contracts/testing';
+import {
+  currentUser,
+  historyEntry,
+  conversationView,
+} from '@overture-os/contracts/testing';
 import {
   act,
   render,
@@ -236,13 +240,21 @@ describe('ScheduleTab', () => {
       schedule({ id: 's-1', name: 'Payments summary' }),
       schedule({ id: 's-2', name: 'Night errors' }),
     );
+    // Saved tabs are kept per signed-in employee.
+    server.use(
+      http.get(`${API}/api/auth/me`, () => HttpResponse.json(currentUser())),
+    );
     const services = createTestShellServices();
+    services.currentUser.load();
+    await waitFor(() =>
+      expect(services.currentUser.getState().user).not.toBeNull(),
+    );
     services.panel.open('t1', {
       kind: 'schedule',
       scheduleId: 's-2',
       name: 'Second',
     });
-    services.panel.showThread('t1', 't1');
+    services.panel.show('t1');
     services.panel.open('t1', {
       kind: 'schedule',
       scheduleId: 's-1',

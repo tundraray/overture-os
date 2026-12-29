@@ -7,7 +7,7 @@ import { useEffect, useState, type FC, type ReactNode } from 'react';
 import {
   isActionChip,
   isRecordChip,
-  NEW_THREAD_TARGET,
+  isNewChatTarget,
   type Pill,
   type SeedChip,
   type SeedTarget,
@@ -32,7 +32,14 @@ import {
   useComposerFocusTarget,
 } from '../../../lib/shell/beside-tab';
 import { selectMainItem } from '../../../lib/shell/main-thread';
+import { useThreadTaken } from '../../../lib/shell/main-view-state';
 import { ConversationMeter } from './conversation-meter';
+import {
+  isSent,
+  MaterialPill,
+  useMaterialNote,
+  useOpenMaterial,
+} from './open-material';
 import { QuotaLine } from './quota-line';
 import { NO_FILES } from './composer-field';
 import { Composer, NO_PILLS } from './composer.aui';
@@ -81,10 +88,10 @@ export const SeededComposer: FC<{
 }> = ({ sendBlocked, placeholder, target }) => {
   const t = useTranslations('chat');
   const format = useFormatter();
-  const { composerSeed, announcer, status, currentUser } = useShellServices();
-  const newThreadFailure = useStore(
-    status,
-    (state) => state.newThreadSendFailure,
+  const { composerSeed, announcer, status, currentUser, panel } =
+    useShellServices();
+  const newThreadFailure = useStore(status, ({ newThreadSendFailure }) =>
+    newThreadSendFailure?.target === target ? newThreadSendFailure : null,
   );
   const chips = useStore(
     composerSeed,
@@ -98,6 +105,8 @@ export const SeededComposer: FC<{
     composerSeed,
     (state) => state.pills.get(target) ?? NO_PILLS,
   );
+  const material = useOpenMaterial(target);
+  const materialNote = useMaterialNote(material);
   const action = chips.find(isActionChip) ?? null;
   const records = chips.filter(isRecordChip);
   const onlyRecord = records.length === 1 ? records[0] : undefined;
@@ -113,9 +122,13 @@ export const SeededComposer: FC<{
   // shown is the placeholder's or the previous conversation's. Only the target's own field is saved and restored. The
   // beside conversation's tab mounts its runtime and field anew for each conversation: its field is always its own.
   const beside = useBesideTab() !== null;
-  const fieldOwner = useAuiState(
-    (s) => selectMainItem(s)?.remoteId ?? NEW_THREAD_TARGET,
-  );
+  const ownsField = useAuiState((s) => {
+    const item = selectMainItem(s);
+    if (item?.remoteId !== undefined) return item.remoteId === target;
+    // While a page's first message creates its conversation, the runtime keeps that field for the new chat opened next.
+    return isNewChatTarget(target);
+  });
+  const threadTaken = useThreadTaken(target);
   const model = useModelNodes(target);
   // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
@@ -143,23 +156,29 @@ export const SeededComposer: FC<{
     composerSeed.removePill(target, pill.ref);
     focusShellTarget(focusTarget, logger);
   };
+  const dismissMaterial = (): void => {
+    panel.dismissMaterial();
+    focusShellTarget(focusTarget, logger);
+  };
   // MN-02: Backspace in the empty field removes the last pill, and the last chip once no pill is left.
   const lastPill = pills.at(-1);
   const lastChip = chips.at(-1);
   const removeLast =
     lastPill !== undefined
       ? () => removePill(lastPill)
-      : lastChip === undefined
-        ? undefined
-        : () => removeChip(lastChip);
+      : isSent(material)
+        ? dismissMaterial
+        : lastChip === undefined
+          ? undefined
+          : () => removeChip(lastChip);
 
   return (
     <Composer
-      sendBlocked={sendBlocked}
+      sendBlocked={sendBlocked || (!beside && (!ownsField || threadTaken))}
       placeholder={
         action !== null
           ? t(
-              target === NEW_THREAD_TARGET
+              isNewChatTarget(target)
                 ? 'composer.testRun.placeholderNew'
                 : 'composer.testRun.placeholderThread',
             )
@@ -174,7 +193,7 @@ export const SeededComposer: FC<{
       }
       newThreadFailure={newThreadFailure}
       textTarget={target}
-      savedTarget={beside || fieldOwner === target ? target : undefined}
+      savedTarget={beside || ownsField ? target : undefined}
       actions={
         <>
           <ComposerActions target={target} />
@@ -184,7 +203,7 @@ export const SeededComposer: FC<{
       picker={model.picker}
       mention={mention}
       chip={
-        chips.length === 0 && pills.length === 0 ? null : (
+        chips.length === 0 && pills.length === 0 && !isSent(material) ? null : (
           <>
             {action !== null && (
               <Chip
@@ -201,6 +220,10 @@ export const SeededComposer: FC<{
                 onRemove={() => removeChip(record)}
               />
             ))}
+            <MaterialPill
+              material={material}
+              onRemove={() => focusShellTarget(focusTarget, logger)}
+            />
             {pills.map((pill) => (
               <FieldPill
                 key={mentionKey(pill.ref)}
@@ -212,6 +235,7 @@ export const SeededComposer: FC<{
         )
       }
       onEmptyBackspace={removeLast}
+      materialNote={materialNote}
       note={
         action === null || capUsd === null
           ? undefined

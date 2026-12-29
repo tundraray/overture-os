@@ -10,7 +10,7 @@ import { cn } from './utils';
 export function Chip({
   icon: Icon,
   name,
-  plugin,
+  detail,
   title,
   label = name,
   removeLabel,
@@ -19,8 +19,8 @@ export function Chip({
 }: {
   icon: LucideIcon;
   name: string;
-  /** A plugin's record names its plugin after the name (record-label.md, the chip variant). */
-  plugin?: string;
+  /** What follows the name and is never cut: a record's plugin (record-label.md, the chip variant), a document's version. */
+  detail?: string;
   title?: string;
   /** The group's accessible name; the name by default. */
   label?: string;
@@ -49,9 +49,9 @@ export function Chip({
       >
         {name}
       </span>
-      {plugin !== undefined && (
+      {detail !== undefined && (
         <span className="text-muted-foreground shrink-0 text-caption">
-          · {plugin}
+          · {detail}
         </span>
       )}
       {onRemove !== undefined && (

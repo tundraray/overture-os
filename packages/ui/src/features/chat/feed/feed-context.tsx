@@ -14,6 +14,7 @@ import {
 import { useStore } from 'zustand';
 import type { PanelTab, PanelTabKind } from '@overture-os/client';
 import {
+  isChatRoute,
   parseShellRoute,
   type FeedState,
   type FeedStore,
@@ -120,7 +121,7 @@ const PANEL_CONVERSATION_TABS: ReadonlySet<PanelTabKind> = new Set(['run']);
 
 /**
  * Opening a tab of `kind` from the feed (feed-widgets KD-6, FW-08, FW-09) in the panel of the conversation on screen;
- * only a conversation has the panel. Null — the feed has nowhere to open it, or `kind` is
+ * only a conversation and a new chat have the panel. Null — the feed has nowhere to open it, or `kind` is
  * null: the caller has no tab.
  */
 export function useOpenTab(
@@ -131,7 +132,7 @@ export function useOpenTab(
   const onScreen = useStore(panel, (state) => state.threadId);
   const route = parseShellRoute(useAppPath());
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
-  if (kind === null || route.kind !== 'chat') return null;
+  if (kind === null || !isChatRoute(route)) return null;
   return beside !== null &&
     threadId !== onScreen &&
     PANEL_CONVERSATION_TABS.has(kind)

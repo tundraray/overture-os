@@ -2,9 +2,9 @@
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import {
-  NEW_THREAD_TARGET,
   type SeedTarget,
   isBusy,
+  isNewChatTarget,
   models,
 } from '@overture-os/client';
 import { ChatModelMenu, MODEL_PICKER_SKELETON } from '../../../model-picker';
@@ -23,7 +23,7 @@ import { useReadErrors } from '../../../read-errors';
  */
 export function ModelPicker(props: MenuProps) {
   const place = useFeedSelector(pickerPlace, pickerPlace(null));
-  if (props.target !== NEW_THREAD_TARGET && place !== 'button')
+  if (!isNewChatTarget(props.target) && place !== 'button')
     return place === 'skeleton' ? MODEL_PICKER_SKELETON : null;
   return <ModelMenu {...props} />;
 }
@@ -37,7 +37,7 @@ type MenuProps = {
 
 function ModelMenu({ target, open: heldOpen, onOpenChange }: MenuProps) {
   const tErrors = useTranslations('errors');
-  const fresh = target === NEW_THREAD_TARGET;
+  const fresh = isNewChatTarget(target);
   const feed = useFeed();
   const { composerSeed } = useShellServices();
   const chat = useFeedSelector(

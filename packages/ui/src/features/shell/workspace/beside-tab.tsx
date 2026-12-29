@@ -4,12 +4,17 @@ import { useEffect, useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { threadPath, type FeedStore } from '@overture-os/client';
+import {
+  isConversationShown,
+  threadPath,
+  type FeedStore,
+} from '@overture-os/client';
 import { BesideHeading } from '../../../beside-chat';
 import { leaveThenGo } from '../../../documents/leave-guard';
 import { useAppPlatform, useLogger } from '../../../app-platform';
 import { TabClosed, type GoneItem } from '../../../tab-state';
 import { TabError } from '../../../panel-read';
+import { CopyTyped } from '../../../thread-notice';
 import { focusShellTarget } from '../../../focus';
 import { isFinePointer } from '../../../use-media-query';
 import {
@@ -65,7 +70,7 @@ function useBesideFeed(threadId: string): FeedStore {
 
 /**
  * The conversation's title for the pill and the conversation row (KD-1): from its read, before that from its row in
- * the conversation list, without a name MC-13. Read where the shell's runtime is, outside the tab's own.
+ * the conversation list, without a name or closed a neutral one. Read where the shell's runtime is, outside the tab's own.
  */
 function useBesideTitle(threadId: string): string {
   const t = useTranslations('shell.panel.beside');
@@ -78,7 +83,8 @@ function useBesideTitle(threadId: string): string {
       s.threads.threadItems.find((item) => item.remoteId === threadId)?.title ??
       '',
   );
-  const title = (readTitle ?? listTitle).trim();
+  const shown = useShellStatus((state) => isConversationShown(state, threadId));
+  const title = shown ? (readTitle ?? listTitle).trim() : '';
   return title === '' ? t('untitled') : title;
 }
 
@@ -90,9 +96,9 @@ export function BesideName({ threadId }: { threadId: string }) {
 /**
  * The tab's body (FW-11; C3 «открыть беседу рядом», «живой ответ»): the conversation row and the main area's `Thread`
  * over the beside conversation's store, in the tab's context. Mounted anew for each conversation (keyed by it), so a
- * new one gets its own runtime and field. While it is on screen the second stream watches the conversation (KD-3,
- * Invariant 5), and its `Thread` marks the conversation read as the main area does. A conversation the store read as
- * 404, or one deleted meanwhile, shows «no longer exists» without feed or field — a foreign one looks the same (KD-6);
+ * new one gets its own runtime and field. While it is on screen the second stream watches the conversation,
+ * and its `Thread` marks the conversation read as the main area does. A conversation that is
+ * closed or deleted shows «no longer exists» without feed or field — a foreign one looks the same;
  * another failed first read shows the error with "Try again".
  */
 export function BesideTabBody({
@@ -108,9 +114,7 @@ export function BesideTabBody({
   const title = useBesideTitle(threadId);
   const loaded = useStore(feed, (state) => state.loaded);
   const loadError = useStore(feed, (state) => state.loadError);
-  const deleted = useShellStatus(
-    (state) => state.history[threadId] === 'deleted',
-  );
+  const shown = useShellStatus((state) => isConversationShown(state, threadId));
   // KD-2: the message goes with the field's chip, pills, tiles and plan mode of this conversation.
   // The beside conversation's plan cards read its own list (chat-elements KD-2).
   const chatTasks = useChatTasks(feed);
@@ -125,9 +129,13 @@ export function BesideTabBody({
 
   const tab = useBesideOpener();
 
-  if (loadError === 'not_found' || deleted) {
+  if (!shown) {
     const gone: GoneItem = 'conversation';
-    return <TabClosed text={t('gone', { item: gone })} onClose={onClose} />;
+    return (
+      <TabClosed text={t('gone', { item: gone })} onClose={onClose}>
+        <CopyTyped target={threadId} />
+      </TabClosed>
+    );
   }
   if (!loaded && loadError === 'failed')
     return <TabError text={t('loadError')} onRetry={() => void feed.load()} />;

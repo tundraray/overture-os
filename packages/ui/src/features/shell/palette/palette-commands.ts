@@ -35,6 +35,7 @@ import {
 } from '@overture-os/client';
 import { foldForMatch } from '../../../fold-for-match';
 import type { Shortcut } from '../../../keyboard-shortcuts';
+import { PROJECT_ICON } from '../../../project-icon';
 import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 
 /** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */
@@ -64,6 +65,7 @@ export type PaletteCommand =
   | { kind: 'compact' }
   | { kind: 'new-chat' }
   | { kind: 'import' }
+  | { kind: 'open-projects' }
   | { kind: 'open-archive' }
   | { kind: 'collapse-list' }
   | { kind: 'expand-list' }
@@ -169,6 +171,7 @@ export function paletteGroups({
   const general: PaletteCommand[] = [
     { kind: 'new-chat' },
     { kind: 'import' },
+    { kind: 'open-projects' },
     { kind: 'open-archive' },
     { kind: sidebarOpen ? 'collapse-list' : 'expand-list' },
     ...(panel === null
@@ -253,6 +256,7 @@ const COMMAND_ICONS: Readonly<Record<PaletteCommand['kind'], LucideIcon>> = {
   compact: FoldVerticalIcon,
   'new-chat': SquarePenIcon,
   import: FileUpIcon,
+  'open-projects': PROJECT_ICON,
   'open-archive': ArchiveIcon,
   'collapse-list': PanelLeftIcon,
   'expand-list': PanelLeftOpenIcon,

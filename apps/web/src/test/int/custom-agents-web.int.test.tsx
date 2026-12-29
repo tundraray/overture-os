@@ -827,7 +827,11 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     // Arrange (row 3, the tab): `a3` ran Anna's agent on version 1; the live record is at version 2
     resetRow();
     serveRuns([liveAgent]);
-    saveAgentTab('a', { agentId: 'a3', name: 'Check of incident 41' });
+    saveAgentTab(
+      'a',
+      { agentId: 'a3', name: 'Check of incident 41' },
+      BORIS.id,
+    );
     const tabView = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
     const tab = await screen.findByRole('complementary', { name: 'Panel' });
     const restart = await within(tab).findByRole('button', {

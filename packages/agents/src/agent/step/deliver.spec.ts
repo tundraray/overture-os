@@ -250,6 +250,7 @@ const sent = {
     tools: [],
     files: [],
     mentions: [],
+    context: null,
   },
   revive: true,
   createdAt: new Date('2026-12-21T10:00:00.000Z'),
@@ -273,6 +274,7 @@ const userEntry = {
     sentAt: '2026-12-21T10:00:00.000Z',
     files: [],
     mentions: [],
+    context: null,
   },
 };
 

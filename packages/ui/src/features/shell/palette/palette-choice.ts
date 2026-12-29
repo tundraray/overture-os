@@ -1,6 +1,11 @@
 'use client';
 
-import { type PanelTab, archivePath, threadPath } from '@overture-os/client';
+import {
+  type PanelTab,
+  archivePath,
+  projectsPath,
+  threadPath,
+} from '@overture-os/client';
 import { useSidebar } from '../../../sidebar';
 import type { PaletteStep, PaletteChoice } from './palette-list';
 import { useAppPath, useLogger } from '../../../app-platform';
@@ -104,6 +109,9 @@ export function usePaletteChoice({
           return;
         case 'import':
           actions.importFromFile();
+          return;
+        case 'open-projects':
+          actions.leaveTo(projectsPath());
           return;
         case 'open-archive':
           actions.leaveTo(archivePath());

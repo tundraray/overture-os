@@ -5,6 +5,7 @@ import {
   eq,
   getTableColumns,
   inArray,
+  not,
   or,
   type SQL,
   sql,
@@ -17,6 +18,7 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+import { isHiddenSnapshot, seesTree } from './project-visibility';
 
 /** A row of `files`, its bytes included. */
 export type FileRow = typeof files.$inferSelect;
@@ -59,12 +61,39 @@ export class FilesRepository {
     return row;
   }
 
-  /** The files among `ids` that belong to `ownerId`, without their bytes; another's and a missing id are absent. */
+  /**
+   * The files among `ids` that belong to `ownerId`, without their bytes; another's, a missing id and a snapshot hidden
+   * from him are absent.
+   */
   findOwned(ids: readonly string[], ownerId: string) {
     return this.db.client
       .select(withoutBytes)
       .from(files)
-      .where(and(inArray(files.id, [...ids]), eq(files.ownerId, ownerId)));
+      .where(
+        and(
+          inArray(files.id, [...ids]),
+          eq(files.ownerId, ownerId),
+          not(isHiddenSnapshot),
+        ),
+      );
+  }
+
+  /** The ids of the reader's own files among these that are snapshots hidden from him. */
+  async hiddenSnapshots(
+    ids: readonly string[],
+    readerId: string,
+  ): Promise<string[]> {
+    const rows = await this.db.client
+      .select({ id: files.id })
+      .from(files)
+      .where(
+        and(
+          inArray(files.id, [...ids]),
+          eq(files.ownerId, readerId),
+          isHiddenSnapshot,
+        ),
+      );
+    return rows.map((row) => row.id);
   }
 
   /** The bytes of the files among `ids` that belong to `ownerId`; another's and a missing id are absent. */
@@ -78,9 +107,28 @@ export class FilesRepository {
   /**
    * The files of `ownerId` the entries of the tree `rootId` refer to, newest first, each once, with the conversation
    * that saved one (its name and task type), null for an upload. `unwritten` — the files of messages being delivered,
-   * which no entry refers to yet, listed as if one did.
+   * which no entry refers to yet, listed as if one did. The snapshots hidden from the owner are among them: an agent
+   * reads this list.
    */
   listInTree(rootId: string, ownerId: string, unwritten: readonly string[]) {
+    return this.inTree(
+      ownerId,
+      or(
+        inArray(files.id, this.treeFileIds(rootId)),
+        inArray(files.id, [...unwritten]),
+      ),
+    );
+  }
+
+  /** {@link listInTree} as the owner sees it: without the snapshots hidden from him. */
+  shownInTree(rootId: string, ownerId: string) {
+    return this.inTree(
+      ownerId,
+      and(inArray(files.id, this.treeFileIds(rootId)), not(isHiddenSnapshot)),
+    );
+  }
+
+  private inTree(ownerId: string, condition: SQL | undefined) {
     return this.db.client
       .select({
         ...withoutBytes,
@@ -90,21 +138,14 @@ export class FilesRepository {
       .from(files)
       .leftJoin(conversations, eq(conversations.id, files.addedBy))
       .leftJoin(runtimeTasks, eq(runtimeTasks.taskId, files.addedBy))
-      .where(
-        and(
-          eq(files.ownerId, ownerId),
-          or(
-            inArray(files.id, this.treeFileIds(rootId)),
-            inArray(files.id, [...unwritten]),
-          ),
-        ),
-      )
+      .where(and(eq(files.ownerId, ownerId), condition))
       .orderBy(desc(files.createdAt), desc(files.id));
   }
 
   /**
    * A file by its id without its bytes, with its owner and the root of the conversation whose agent added it (null — a
-   * user's upload); `deletedAt` is set when that conversation is deleted. The caller decides who may read it.
+   * user's upload); `deletedAt` is set when that conversation is deleted, `rootSeen` is false when the owner does not
+   * see its project. A snapshot hidden from its owner reads as a missing file. The caller decides who may read it.
    */
   async findItem(id: string) {
     const [row] = await this.db.client
@@ -114,11 +155,12 @@ export class FilesRepository {
         ownerEmail: identityUsers.email,
         rootId: runtimeTasks.rootId,
         deletedAt: runtimeTasks.deletedAt,
+        rootSeen: seesTree(runtimeTasks.rootId, files.ownerId),
       })
       .from(files)
       .innerJoin(identityUsers, eq(identityUsers.id, files.ownerId))
       .leftJoin(runtimeTasks, eq(runtimeTasks.taskId, files.addedBy))
-      .where(eq(files.id, id));
+      .where(and(eq(files.id, id), not(isHiddenSnapshot)));
     return row;
   }
 

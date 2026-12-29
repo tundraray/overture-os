@@ -16,6 +16,7 @@ function task(seq: number): HistoryEntry {
       sentAt: null,
       files: [],
       mentions: [],
+      context: null,
     },
   };
 }

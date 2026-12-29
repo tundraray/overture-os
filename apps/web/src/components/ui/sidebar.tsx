@@ -13,9 +13,9 @@ function saveOpen(open: boolean) {
   document.cookie = `${SIDEBAR_STATE_COOKIE}=${open}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
 }
 
-function saveWidth(to: number, from: number) {
+function saveWidth(to: number) {
   document.cookie = `${SIDEBAR_WIDTH_COOKIE}=${to}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
-  logger.info('shell: sidebar width saved', { from, to });
+  logger.info('shell: sidebar width saved', { to });
 }
 
 export function SidebarProvider(

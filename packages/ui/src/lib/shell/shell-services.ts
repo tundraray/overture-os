@@ -3,9 +3,11 @@
 import { createContext, useContext } from 'react';
 import type { AuiConfig } from '@assistant-ui/react';
 import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import type { StoreApi } from 'zustand/vanilla';
-import type { MyModels } from '@overture-os/contracts';
+import type { MyModels, Project, RecordSummary } from '@overture-os/contracts';
 import type {
+  AccessState,
   AwaitingCountStore,
   SearchStore,
   PanelStore,
@@ -16,7 +18,7 @@ import type {
   NotificationCentreStore,
   CurrentUserStore,
   FeedStore,
-  LibraryIndex,
+  ListIndex,
   FeedTargetStore,
   createThreadListAdapter,
   PlacesStore,
@@ -53,6 +55,8 @@ export type ThreadFeeds = {
   forThread: (remoteId: string, itemId?: string) => FeedStore;
   /** Whether the agent the stream watches — a conversation's root or a sub-agent in its tree — works now. */
   isAnswering: (target: LiveTarget | null) => boolean;
+  /** The conversation's store, if it was opened here; reads nothing. */
+  known: (remoteId: string) => FeedStore | undefined;
   /** The conversation was deleted: its store stops reading and is dropped. */
   forget: (remoteId: string) => void;
 };
@@ -81,7 +85,9 @@ export type ShellServices = {
    */
   readonly notificationCentre: NotificationCentreStore;
   /** Live data of library records (KD-2); created on first read, so a visit without records reads nothing. */
-  readonly libraryIndex: LibraryIndex;
+  readonly libraryIndex: ListIndex<RecordSummary>;
+  /** The projects the user sees, by name; created on first read, read again each time the live stream opens. */
+  readonly projects: ListIndex<Project>;
   /** The conversation search (conversation-search KD-7); created on first read, outlives navigation and the drawer. */
   readonly search: SearchStore;
   /** The archive screen's search, only in the archive (history-organisation KD-5); created on first read. */
@@ -138,4 +144,15 @@ export function useShellServices(): ShellServices {
 /** Subscribes to a slice of ShellStatus (statuses the runtime does not keep). */
 export function useShellStatus<T>(selector: (state: ShellStatusState) => T): T {
   return useStore(useShellServices().status, selector);
+}
+
+/** What tells the open conversations and projects from the closed ones, for the shared answers about many rows. */
+export function useAccess(): AccessState {
+  return useShellStatus(
+    useShallow(({ history, projectOf, closedProjects }) => ({
+      history,
+      projectOf,
+      closedProjects,
+    })),
+  );
 }

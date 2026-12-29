@@ -1,7 +1,7 @@
 import type { NotificationLevel } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LibraryErrorContext } from './library-error-context';
-import type { ComposerFile } from './composer-seed';
+import type { ComposerFile, SeedTarget } from './composer-seed';
 
 export type HistoryStatus =
   'loading' | 'ready' | 'not_found' | 'load_failed' | 'deleted';
@@ -22,8 +22,14 @@ export type SendFailure = {
   context: LibraryErrorContext;
 };
 
-/** The first message of a new conversation that did not go; `threadId` — the conversation created for it and removed. */
-export type NewThreadSendFailure = SendFailure & { threadId?: string };
+/**
+ * The first message of a new conversation that did not go; `target` — the new chat it was written in, `threadId` — the
+ * conversation created for it and removed.
+ */
+export type NewThreadSendFailure = SendFailure & {
+  target: SeedTarget;
+  threadId?: string;
+};
 
 /**
  * Shell facts the assistant-ui runtime does not keep (or swallows). The store never mirrors
@@ -48,6 +54,15 @@ export type ShellStatusState = {
    * with at the save (live-feed KD-7): the row shows the saved level until the list reads the row anew.
    */
   savedLevels: Readonly<Record<string, SavedLevel>>;
+  /** The new chat each conversation created in this tab was started in, until the conversation opens at its own address. */
+  startedFrom: Readonly<Record<string, SeedTarget>>;
+  /** The new chat whose first message is creating the conversation of a list item, keyed by item id. */
+  creatingFrom: Readonly<Record<string, SeedTarget>>;
+  /** The projects that answered "not found" or left the user's list, until they are listed or read again. */
+  closedProjects: Readonly<Record<string, true>>;
+  /** The project of every conversation the user has read or listed, keyed by remoteId; `null` — outside projects. */
+  projectOf: Readonly<Record<string, string | null>>;
+  /** A conversation deleted while open stays so: a later answer about it changes nothing. */
   setHistory: (remoteId: string, status: HistoryStatus) => void;
   setLoadMoreFailed: (failed: boolean) => void;
   setTitleWaiting: (remoteId: string, waiting: boolean) => void;
@@ -55,7 +70,60 @@ export type ShellStatusState = {
   forgetThread: (remoteId: string) => void;
   setNewThreadSendFailure: (failure: NewThreadSendFailure | null) => void;
   saveLevel: (remoteId: string, saved: SavedLevel) => void;
+  setStartedFrom: (remoteId: string, target: SeedTarget | null) => void;
+  setCreatingFrom: (itemId: string, target: SeedTarget | null) => void;
+  setProjectClosed: (projectId: string, closed: boolean) => void;
+  noteProjects: (
+    threads: readonly { id: string; projectId: string | null }[],
+  ) => void;
 };
+
+/** What tells the user's open conversations and projects from the closed ones. */
+export type AccessState = Pick<
+  ShellStatusState,
+  'history' | 'projectOf' | 'closedProjects'
+>;
+
+/** Whether the user still sees the project. */
+export const isProjectShown = (
+  { closedProjects }: Pick<ShellStatusState, 'closedProjects'>,
+  projectId: string,
+): boolean => !(projectId in closedProjects);
+
+/** The conversation's history status as the user may see it: a closed project closes its conversations. */
+export const historyStatusOf = (
+  status: AccessState,
+  threadId: string,
+): HistoryStatus | undefined => {
+  const projectId = status.projectOf[threadId] ?? null;
+  return projectId === null || isProjectShown(status, projectId)
+    ? status.history[threadId]
+    : 'not_found';
+};
+
+/** Whether the user still sees the conversation: any place that names it or shows its content asks this. */
+export const isConversationShown = (
+  status: AccessState,
+  threadId: string,
+): boolean => {
+  const history = historyStatusOf(status, threadId);
+  return history !== 'not_found' && history !== 'deleted';
+};
+
+/** Whether a row of the history or of a search stays: its conversation and its project are both shown. */
+export const isRowShown = (
+  status: AccessState,
+  { threadId, projectId }: { threadId?: string; projectId: string | null },
+): boolean =>
+  (threadId === undefined || isConversationShown(status, threadId)) &&
+  (projectId === null || isProjectShown(status, projectId));
+
+/** Whether the first message of another new chat is creating the list item's conversation: a message of `target` would go there. */
+export const isThreadTaken = (
+  { creatingFrom }: Pick<ShellStatusState, 'creatingFrom'>,
+  itemId: string,
+  target: SeedTarget,
+): boolean => (creatingFrom[itemId] ?? target) !== target;
 
 export type SavedLevel = {
   level: NotificationLevel | null;
@@ -89,9 +157,14 @@ export function createShellStatusStore(): ShellStatusStore {
     activityAt: {},
     newThreadSendFailure: null,
     savedLevels: {},
+    startedFrom: {},
+    creatingFrom: {},
+    closedProjects: {},
+    projectOf: {},
     setHistory: (remoteId, status) =>
       set((state) =>
-        state.history[remoteId] === status
+        state.history[remoteId] === status ||
+        state.history[remoteId] === 'deleted'
           ? state
           : { history: { ...state.history, [remoteId]: status } },
       ),
@@ -117,6 +190,7 @@ export function createShellStatusStore(): ShellStatusStore {
         titleWaiting: without(state.titleWaiting, remoteId),
         activityAt: without(state.activityAt, remoteId),
         savedLevels: without(state.savedLevels, remoteId),
+        startedFrom: without(state.startedFrom, remoteId),
       })),
     setNewThreadSendFailure: (failure) =>
       set({ newThreadSendFailure: failure }),
@@ -124,5 +198,45 @@ export function createShellStatusStore(): ShellStatusStore {
       set((state) => ({
         savedLevels: { ...state.savedLevels, [remoteId]: saved },
       })),
+    setStartedFrom: (remoteId, target) =>
+      set((state) => ({
+        startedFrom:
+          target === null
+            ? without(state.startedFrom, remoteId)
+            : { ...state.startedFrom, [remoteId]: target },
+      })),
+    setCreatingFrom: (itemId, target) =>
+      set((state) => ({
+        creatingFrom:
+          target === null
+            ? without(state.creatingFrom, itemId)
+            : { ...state.creatingFrom, [itemId]: target },
+      })),
+    setProjectClosed: (projectId, closed) =>
+      set((state) =>
+        isProjectShown(state, projectId) === !closed
+          ? state
+          : {
+              closedProjects: closed
+                ? { ...state.closedProjects, [projectId]: true }
+                : without(state.closedProjects, projectId),
+            },
+      ),
+    noteProjects: (threads) =>
+      set((state) => {
+        const added = threads.filter(
+          ({ id, projectId }) => state.projectOf[id] !== projectId,
+        );
+        return added.length === 0
+          ? state
+          : {
+              projectOf: {
+                ...state.projectOf,
+                ...Object.fromEntries(
+                  added.map(({ id, projectId }) => [id, projectId]),
+                ),
+              },
+            };
+      }),
   }));
 }

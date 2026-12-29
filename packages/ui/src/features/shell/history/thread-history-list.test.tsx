@@ -37,6 +37,7 @@ const entry = (
   state: null,
   answered: false,
   titleSetByHand: false,
+  projectId: null,
   notificationLevel: null,
   ...overrides,
 });

@@ -136,7 +136,7 @@ export class DocumentCommentsService {
 
   /**
    * Sends the comment to the document's conversation as the owner's message, once; the mark and the message are one
-   * transaction. 404 THREAD_NOT_FOUND — the conversation is deleted, 409 COMMENT_CLOSED — the comment is resolved,
+   * transaction. 404 THREAD_NOT_FOUND — the owner has no conversation to go to (`liveThreadId`), 409 COMMENT_CLOSED — the comment is resolved,
    * deleted or already handed.
    */
   async hand(

@@ -24,6 +24,8 @@ export type ThreadListEntry = {
   answered: boolean;
   /** The user titled it by hand: no "Update title" (read-marks KD-5). */
   titleSetByHand: boolean;
+  /** The project it belongs to; `null` — outside projects. */
+  projectId: string | null;
   /** The conversation's own notification level; `null` — as the user's default (live-feed KD-7). */
   notificationLevel: NotificationLevel | null;
 };

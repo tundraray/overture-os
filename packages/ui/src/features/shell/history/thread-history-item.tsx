@@ -24,6 +24,8 @@ import { useCopyThreadLink } from '../../../lib/shell/use-copy-thread-link';
 import { useExportThread } from '../../../lib/shell/use-export-thread';
 import { ShellLink } from '../../../shell-link';
 import { useSidebar } from '../../../sidebar';
+import { PROJECT_ICON } from '../../../project-icon';
+import { useProjectName } from '../../../lib/shell/use-project-name';
 import { isFinePointer } from '../../../use-media-query';
 import { selectedPillElement } from '../../../workspace-panel';
 import { cn } from '../../../utils';
@@ -98,7 +100,9 @@ export function ThreadHistoryItem({
 }: ThreadHistoryItemProps) {
   const logger = useLogger();
   const t = useTranslations('shell.thread');
+  const tProjects = useTranslations('projects');
   const remoteId = entry.remoteId;
+  const projectName = useProjectName(entry.projectId);
   const { isMobile, setOpenMobile } = useSidebar();
   const copyLink = useCopyThreadLink();
   const exportThread = useExportThread();
@@ -191,7 +195,9 @@ export function ThreadHistoryItem({
     >
       <Tooltip
         open={tooltipOpen}
-        onOpenChange={(open) => setTooltipOpen(open && isTruncated())}
+        onOpenChange={(open) =>
+          setTooltipOpen(open && (projectName !== null || isTruncated()))
+        }
       >
         <ChatHistoryButton
           {...{
@@ -238,16 +244,29 @@ export function ThreadHistoryItem({
             ) : undefined
           }
           afterLabel={
-            silent && (
-              <BellOffIcon
-                aria-hidden
-                className="size-3.5 shrink-0 text-muted-foreground"
-              />
-            )
+            <>
+              {entry.projectId !== null && (
+                <PROJECT_ICON
+                  aria-hidden
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                />
+              )}
+              {silent && (
+                <BellOffIcon
+                  aria-hidden
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                />
+              )}
+            </>
           }
           labelRef={labelRef}
           status={
             <>
+              {projectName !== null && (
+                <span className="sr-only">
+                  {tProjects('chatMark', { name: projectName })}
+                </span>
+              )}
               {silent && <span className="sr-only">{t('silentMark')}</span>}
               {state !== null && (
                 <>
@@ -272,8 +291,15 @@ export function ThreadHistoryItem({
             {label}
           </span>
         </ChatHistoryButton>
-        <TooltipContent side="right" align="center">
-          {label}
+        <TooltipContent
+          side="right"
+          align="center"
+          className="flex-col items-start gap-0"
+        >
+          <span>{label}</span>
+          {projectName !== null && (
+            <span>{tProjects('ofChat', { name: projectName })}</span>
+          )}
         </TooltipContent>
       </Tooltip>
     </ThreadHistoryRow>

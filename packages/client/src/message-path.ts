@@ -45,6 +45,12 @@ export const threadIdOf = (pathname: string): string | undefined =>
     ? undefined
     : singleSegment(pathname, CHAT_PATH_PREFIX);
 
+export const PROJECTS_PATH = '/projects';
+export const PROJECTS_PATH_PREFIX = `${PROJECTS_PATH}/`;
+/** The page of a project; an unknown and a closed one show "not found" there. */
+export const projectPath = (id: string): string =>
+  `${PROJECTS_PATH_PREFIX}${encodeURIComponent(id)}`;
+
 export const SPACE_PATH = '/space';
 export const SPACE_PATH_PREFIX = `${SPACE_PATH}/`;
 export const DOCUMENT_PATH_PREFIX = `${SPACE_PATH_PREFIX}documents/`;

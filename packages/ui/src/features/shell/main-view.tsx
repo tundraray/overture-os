@@ -1,8 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useAuiState } from '@assistant-ui/react';
-import { parseShellRoute, NEW_THREAD_TARGET } from '@overture-os/client';
+import {
+  isChatRoute,
+  NEW_THREAD_TARGET,
+  parseShellRoute,
+} from '@overture-os/client';
 import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
 import { lazyScreen, PageLoadError, WidePageLoading } from '../../lazy-screen';
@@ -19,10 +23,16 @@ import {
 import { MessageLinkButton } from '../chat/thread/message-link-button';
 import { MessageStar } from '../chat/thread/message-star';
 import {
+  useChatPlace,
   useConversationFeed,
   useMainViewState,
 } from '../../lib/shell/main-view-state';
 import { ShellWelcome } from '../chat/thread/shell-welcome';
+import {
+  ProjectOverview,
+  ProjectPageProvider,
+  useProjectPage,
+} from '../projects/project-page';
 import { ArchivedStrip } from '../archive/archived-strip';
 import { AskAsideButton, AskAsideSelectionAction } from './workspace/ask-aside';
 import {
@@ -74,6 +84,11 @@ export const THREAD_COMPONENTS: ThreadComponents = {
   UserMessageBody: EditableUserMessage,
   SelectionAction: AskAsideSelectionAction,
 };
+/** A project's page: a new chat under the project's lists. */
+const PROJECT_COMPONENTS: ThreadComponents = {
+  ...THREAD_COMPONENTS,
+  EmptyPage: ProjectOverview,
+};
 /** E-8: the open thread was deleted elsewhere — the feed stays, the notice takes the composer's place. */
 const DELETED_THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
@@ -83,23 +98,32 @@ const DELETED_THREAD_COMPONENTS: ThreadComponents = {
 /**
  * The main area by route: a conversation — the feed (its skeleton with a send-blocked composer while the URL thread
  * resolves; E-8 notice once deleted), or TH-06 / TH-07; `/chat/archive` — the archive (history-organisation HO-07);
- * `/notifications` — the notification centre (attention-push AP-09); any other path — the app's screen of the section.
+ * `/notifications` — the notification centre; a project's page — a new chat under the project's lists;
+ * any other path — the app's screen of the section.
  */
 export function MainView() {
   const path = useAppPath();
   const { SectionScreen } = useAppPlatform();
-  const { kind } = parseShellRoute(path);
-  if (kind === 'archive') return <ArchiveScreen />;
-  if (kind === 'notifications') return <NotificationCentreScreen />;
-  if (kind !== 'chat') return <SectionScreen path={path} />;
-  return <ConversationView />;
+  const route = parseShellRoute(path);
+  if (route.kind === 'archive') return <ArchiveScreen />;
+  if (route.kind === 'notifications') return <NotificationCentreScreen />;
+  if (!isChatRoute(route)) return <SectionScreen path={path} />;
+  return (
+    <ProjectPageProvider
+      projectId={route.kind === 'project' ? route.projectId : undefined}
+    >
+      <ConversationView />
+    </ProjectPageProvider>
+  );
 }
 
 function ConversationView() {
   const logger = useLogger();
   const { view, routeThreadId, mainRemoteId } = useMainViewState();
   const { newChat, leaveTo, retrySwitch, retryHistory } = useShellActions();
-  const { libraryIndex, composerSeed } = useShellServices();
+  const { libraryIndex, composerSeed, feeds } = useShellServices();
+  const project = useProjectPage();
+  const place = useChatPlace();
   const feed = useConversationFeed();
   // The run labels and the cards read the library list on entering each conversation (KD-2).
   useEffect(() => {
@@ -111,29 +135,23 @@ function ConversationView() {
     (s) => s.thread.isLoading && s.thread.messages.length === 0,
   );
   const notFound = view.kind === 'not-found';
-  // custom-agents Flow 3: the conversation a chip was put for is gone — the chip goes to a new one (CH-01).
+  // The conversation a chip was put for is gone — the chip goes to a new one. A
+  // conversation that was open here stays on its notice with what was typed in it.
   useEffect(() => {
+    if (!notFound || routeThreadId === undefined) return;
+    const chips = composerSeed.getState().chips.get(routeThreadId) ?? [];
     if (
-      !notFound ||
-      routeThreadId === undefined ||
-      !composerSeed.getState().chips.has(routeThreadId)
+      chips.every(composerSeed.isSavedChip) ||
+      feeds.known(routeThreadId)?.getState().view != null
     )
       return;
     composerSeed.move(routeThreadId, NEW_THREAD_TARGET);
     leaveTo('/');
     focusShellTarget('composer', logger);
-  }, [notFound, routeThreadId, composerSeed, leaveTo, logger]);
-  // The conversation the runtime held while the address last named one. The address may have named another: one that
-  // was not found or has not loaded yet.
-  const [leftThreadId, setLeftThreadId] = useState(mainRemoteId);
-  if (routeThreadId !== undefined && mainRemoteId !== leftThreadId)
-    setLeftThreadId(mainRemoteId);
-  // The composer's seed target: the conversation, or the new one on `/` until its first message creates it. After
-  // «New chat» the runtime holds the conversation just left for a moment: the target is already the new one.
-  const createdThreadId =
-    mainRemoteId === leftThreadId ? undefined : mainRemoteId;
-  const seedTarget = routeThreadId ?? createdThreadId ?? NEW_THREAD_TARGET;
+  }, [notFound, routeThreadId, composerSeed, feeds, leaveTo, logger]);
 
+  if (project.missing)
+    return <ThreadNotice variant="project-not-found" typedIn={place} />;
   switch (view.kind) {
     // One element for both kinds: the composer is not remounted when the history arrives.
     case 'thread':
@@ -145,19 +163,27 @@ function ConversationView() {
               components={
                 view.kind === 'thread' && view.deleted
                   ? DELETED_THREAD_COMPONENTS
-                  : THREAD_COMPONENTS
+                  : project.projectId === undefined
+                    ? THREAD_COMPONENTS
+                    : PROJECT_COMPONENTS
               }
               historyPending={
                 view.kind === 'switching' ||
                 (routeThreadId !== undefined && bodyLoading)
               }
-              seedTarget={seedTarget}
+              sendBlocked={
+                project.projectId !== undefined &&
+                project.read.data === undefined
+              }
+              seedTarget={place}
             />
           </MessageEditProvider>
         </FeedProvider>
       );
     case 'not-found':
-      return <ThreadNotice variant="not-found" onNewChat={newChat} />;
+      return (
+        <ThreadNotice variant="not-found" typedIn={place} onNewChat={newChat} />
+      );
     case 'load-error': {
       const onRetry = () => {
         if (view.retry === 'switch' && routeThreadId !== undefined)

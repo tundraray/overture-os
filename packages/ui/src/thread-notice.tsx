@@ -2,29 +2,42 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import {
+  CheckIcon,
+  CopyIcon,
   SearchXIcon,
   ShieldOffIcon,
   SquarePenIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
 import {
   adminPath,
   libraryPath,
+  projectsPath,
   schedulesPath,
   spacePath,
   trackerPath,
   type AdminSection,
+  type SeedTarget,
 } from '@overture-os/client';
 import { Button, buttonVariants } from './button';
 import { pageTitle } from './page-title';
 import { AppLink, useAppPlatform } from './app-platform';
 import { useShellActions } from './lib/shell/shell-actions';
+import { useShellServices } from './lib/shell/shell-services';
+import { useCopyToClipboard } from './use-copy-to-clipboard';
 import { useDocumentTitle } from './use-document-title';
 
 export type ThreadNoticeProps =
   | {
-      variant: 'not-found' | 'load-error' | 'deleted';
+      variant: 'not-found';
+      /** The message field the screen took the place of: what was typed there can be copied. */
+      typedIn: SeedTarget;
+      onNewChat: () => void;
+    }
+  | {
+      variant: 'load-error' | 'deleted';
       /** "Retry"; shown for `load-error` only. */
       onRetry?: () => void;
       onNewChat: () => void;
@@ -48,6 +61,8 @@ export type ThreadNoticeProps =
   | { variant: 'task-not-found' }
   /** task-tracker TT-08 «Error» (MC-6): the task could not be read. */
   | { variant: 'task-load-error'; onRetry: () => void }
+  /** A project's page for a closed or missing project: one screen for both, naming nothing of it. */
+  | { variant: 'project-not-found'; typedIn: SeedTarget }
   /** An app's page for a deleted, closed or missing app: one screen for all three, naming nothing of the app. */
   | { variant: 'app-not-found' }
   /** An app's page could not be read. */
@@ -72,6 +87,7 @@ const COPY = {
   'schedule-load-error': 'scheduleLoadError',
   'task-not-found': 'taskNotFound',
   'task-load-error': 'taskLoadError',
+  'project-not-found': 'projectNotFound',
   'app-not-found': 'appNotFound',
   'app-load-error': 'appLoadError',
   'item-not-found': 'itemNotFound',
@@ -141,6 +157,19 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           </AppLink>
         </NoticeScreen>
       );
+    case 'project-not-found':
+      return (
+        <NoticeScreen
+          variant={props.variant}
+          Icon={SearchXIcon}
+          tab={pageTitle(t('notice.projectNotFound.title'))}
+        >
+          <AppLink href={projectsPath()} className={buttonVariants()}>
+            {t('notice.toProjects')}
+          </AppLink>
+          <CopyTyped target={props.typedIn} />
+        </NoticeScreen>
+      );
     case 'app-not-found':
       return (
         <NoticeScreen
@@ -191,10 +220,33 @@ export function ThreadNotice(props: ThreadNoticeProps) {
             <SquarePenIcon aria-hidden />
             {t('sidebar.newChat')}
           </Button>
+          {props.variant === 'not-found' && (
+            <CopyTyped target={props.typedIn} />
+          )}
         </NoticeScreen>
       );
     }
   }
+}
+
+/** Copies the unsent text of the field that is gone; nothing when it was empty. */
+export function CopyTyped({ target }: { target: SeedTarget }) {
+  const t = useTranslations('shell.notice');
+  const { composerSeed, currentUser } = useShellServices();
+  const { isCopied, copyToClipboard } = useCopyToClipboard();
+  const known = useStore(currentUser, (state) => state.user !== null);
+  // A field that was not opened here since the reload has its text only in the storage.
+  useEffect(() => {
+    if (known) composerSeed.open(target);
+  }, [composerSeed, known, target]);
+  const text = useStore(composerSeed, (state) => state.typed.get(target) ?? '');
+  if (text === '') return null;
+  return (
+    <Button variant="outline" onClick={() => void copyToClipboard(text)}>
+      {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+      {isCopied ? t('typedCopied') : t('copyTyped')}
+    </Button>
+  );
 }
 
 type NoticeScreenProps = {
@@ -214,7 +266,10 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
   const title = t(`${COPY[variant]}.title`);
   const { useScreenTitle } = useAppPlatform();
   useDocumentTitle(tab);
-  useScreenTitle(tab === undefined ? undefined : title);
+  // A closed project's window tab is named by the app itself: the project's own name returns with the access.
+  useScreenTitle(
+    tab === undefined || variant === 'project-not-found' ? undefined : title,
+  );
 
   useEffect(() => {
     headingRef.current?.focus();

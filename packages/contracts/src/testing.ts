@@ -68,6 +68,7 @@ export function conversationMatch(
       marks: [{ start: 6, end: 21 }],
     },
     archivedAt: null,
+    projectId: null,
     ...overrides,
   });
 }
@@ -266,6 +267,7 @@ export function conversationView(
 ): ConversationView {
   return ConversationViewSchema.parse({
     thread: threadSummary({ id: 't1' }),
+    projectId: null,
     chat: {
       status: 'idle',
       failureReason: null,
@@ -401,14 +403,14 @@ export function modelProviderView(
 
 /**
  * Body of GET /api/threads; validated by ThreadListResponseSchema. A thread without `state` is read and idle, without
- * `answered` not answered yet, without `titleSetByHand` titled by the model.
+ * `answered` not answered yet, without `titleSetByHand` titled by the model, without `projectId` outside projects.
  */
 export function threadList(
   threads: (ThreadSummary &
     Partial<
       Pick<
         ThreadListResponse['threads'][number],
-        'state' | 'stateAt' | 'answered' | 'titleSetByHand'
+        'state' | 'stateAt' | 'answered' | 'titleSetByHand' | 'projectId'
       >
     >)[],
   nextCursor: string | null = null,
@@ -419,6 +421,7 @@ export function threadList(
       stateAt: null,
       answered: false,
       titleSetByHand: false,
+      projectId: null,
       ...thread,
     })),
     pinned: [],

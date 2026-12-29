@@ -16,7 +16,7 @@ import { ShellServicesContext } from '../../lib/shell/shell-services';
 let pathname = '/chat/a';
 const usePath = () => pathname;
 
-const PLAN = 'document:a:1';
+const PLAN = 'document:1';
 
 afterEach(() => {
   toast.dismiss();

@@ -119,6 +119,8 @@ export const ThreadListItemSchema = ThreadSummarySchema.extend({
   stateAt: z.iso.datetime().nullable(),
   answered: z.boolean(),
   titleSetByHand: z.boolean(),
+  /** The project of the conversation; `null` — outside projects. */
+  projectId: z.uuid().nullable(),
 });
 export type ThreadListItem = z.infer<typeof ThreadListItemSchema>;
 
@@ -226,6 +228,8 @@ export const ConversationMatchSchema = z.object({
   titleMarks: MarkedTextSchema.shape.marks,
   snippet: MarkedTextSchema.nullable(),
   archivedAt: z.iso.datetime().nullable(),
+  /** The project of the conversation; `null` — outside projects. */
+  projectId: z.uuid().nullable(),
 });
 export type ConversationMatch = z.infer<typeof ConversationMatchSchema>;
 
@@ -273,9 +277,16 @@ export const PromptHistoryResponseSchema = z.object({
 });
 export type PromptHistoryResponse = z.infer<typeof PromptHistoryResponseSchema>;
 
-/** Body of PATCH /api/threads/:threadId. Surrounding whitespace is trimmed before the length check. */
+/** A title a user gives: surrounding whitespace is trimmed before the length check. */
+export const ThreadTitleSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(THREAD_TITLE_MAX_LENGTH);
+
+/** Body of PATCH /api/threads/:threadId. */
 export const RenameThreadRequestSchema = z.object({
-  title: z.string().trim().min(1).max(THREAD_TITLE_MAX_LENGTH),
+  title: ThreadTitleSchema,
 });
 export type RenameThreadRequest = z.infer<typeof RenameThreadRequestSchema>;
 
@@ -319,7 +330,7 @@ export type ThreadArchivedRequest = z.infer<typeof ThreadArchivedRequestSchema>;
 
 /** Body of POST /api/sections and PATCH /api/sections/:sectionId: the name after trimming, as a conversation title. */
 export const SectionNameRequestSchema = z.object({
-  name: z.string().trim().min(1).max(THREAD_TITLE_MAX_LENGTH),
+  name: ThreadTitleSchema,
 });
 export type SectionNameRequest = z.infer<typeof SectionNameRequestSchema>;
 
@@ -362,6 +373,7 @@ export const ThreadsErrorCodeSchema = z.enum([
   'DELAYED_NOT_FOUND',
   'SEND_AT_PASSED',
   'SECTION_NOT_FOUND',
+  'PROJECT_NOT_FOUND',
   'EXPORT_TOO_LARGE',
   'IMPORT_INVALID',
   'IMPORT_FILE_TOO_LARGE',
@@ -496,7 +508,7 @@ export const DOCUMENT_MAX_CHARS = 200_000;
 export const DocumentIdSchema = z.int32().positive();
 
 /** The number of a version of a document, from 1 without gaps (document-coediting KD-1). */
-const DocumentVersionNumberSchema = z.int32().positive();
+export const DocumentVersionNumberSchema = z.int32().positive();
 
 /** What a version of a document did to its saved text (document-coediting KD-1). */
 export const DocumentVersionKindSchema = z.enum([
@@ -584,7 +596,8 @@ export const DocumentSchema = z.discriminatedUnion('access', [
     ...readerFields,
     ...editorFields,
     access: z.literal('owner'),
-    agentId: DocumentSummarySchema.shape.agentId,
+    /** `null` — the conversation's project is closed to the owner. */
+    agentId: DocumentSummarySchema.shape.agentId.nullable(),
     threadId: ItemThreadIdSchema,
     /** The document's conversation takes no changes: the writing routes answer DOCUMENT_READ_ONLY. */
     readOnly: z.boolean(),

@@ -26,6 +26,7 @@ import { DelayedMessagesService } from './delayed/delayed-messages.service';
 import { EventsController } from './live/events.controller';
 import { FilesController } from './files.controller';
 import { LiveHub } from './live/live-hub';
+import { ScreensService } from './screens/screens.service';
 import { SearchController } from './search/search.controller';
 import { SectionsController } from './sections/sections.controller';
 import { SectionsService } from './sections/sections.service';
@@ -46,7 +47,7 @@ import { TitleService } from './threads/title.service';
  * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
  * event of an owner without streams to `PushService` (attention-push KD-1). A send, a retry, the view and the documents of a trainer's
  * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message (trainer-continue KD-1).
- * One document, its comments and one file are read through `ItemAccess` of `SpaceModule`.
+ * One document, its comments, one file and what the user had open at a send are read through `ItemAccess` of `SpaceModule`.
  */
 @Module({
   imports: [
@@ -84,6 +85,7 @@ import { TitleService } from './threads/title.service';
     DocumentCommentsService,
     ThreadFilesService,
     MentionsService,
+    ScreensService,
     PromptsService,
     DelayedMessagesService,
     ConversationSearchService,

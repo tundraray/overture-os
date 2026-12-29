@@ -26,6 +26,7 @@ export {
   type AppNotifications,
   type AppPlatform,
   AppPlatformContext,
+  type ProjectOnComputer,
   useAppPath,
   useAppPlatform,
 } from './app-platform';

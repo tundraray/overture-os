@@ -10,7 +10,8 @@
     "library": "Library",
     "space": "Space",
     "schedules": "Schedules",
-    "archive": "Archive"
+    "archive": "Archive",
+    "projects": "Projects"
   },
   "tabs": {
     "label": "Open tabs",
@@ -308,7 +309,14 @@
       "title": "There is no such item",
       "description": "It was deleted, is no longer shared with you, or never existed."
     },
-    "toSpace": "To Space"
+    "toSpace": "To Space",
+    "projectNotFound": {
+      "title": "There is no such project",
+      "description": "It is closed to you, or the link is wrong."
+    },
+    "toProjects": "Go to projects",
+    "copyTyped": "Copy what you typed",
+    "typedCopied": "Copied"
   },
   "panel": {
     "name": "Panel",
@@ -458,6 +466,7 @@
       "copy-link": "Copy link to conversation",
       "new-chat": "New chat",
       "import": "Import conversation from file",
+      "open-projects": "Open projects",
       "open-archive": "Open archive",
       "collapse-list": "Collapse conversation list",
       "expand-list": "Expand conversation list",

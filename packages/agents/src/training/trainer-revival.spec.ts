@@ -53,6 +53,7 @@ async function revive(facts: Case) {
             sentAt: null,
             files: [],
             mentions: [],
+            context: null,
           },
         }),
       },

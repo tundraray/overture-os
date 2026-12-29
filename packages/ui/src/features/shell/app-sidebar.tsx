@@ -1,15 +1,19 @@
 'use client';
 
 import { useRef, type MouseEvent } from 'react';
-import { XIcon } from 'lucide-react';
+import { ArchiveIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { archivePath, parseShellRoute } from '@overture-os/client';
+import {
+  archivePath,
+  parseShellRoute,
+  projectsPath,
+} from '@overture-os/client';
 import { USER_MENU_ATTRIBUTE } from '../../user-menu';
 import { useSidebar, Sidebar } from '../../sidebar';
 import { Button } from '../../button';
-import { ChatSidebar, ArchiveNavigation } from '../../chat-sidebar';
+import { ChatSidebar, SidebarNavigation } from '../../chat-sidebar';
 import { HistorySelectionProvider } from '../../history-selection';
 import { SidebarContent } from '../../sidebar-menu';
 import { ImportThreadAction } from '../../thread-history-row';
@@ -17,6 +21,7 @@ import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
 import { useMediaQuery } from '../../use-media-query';
 import { useAppPath, useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
+import { PROJECT_ICON } from '../../project-icon';
 import { ShellLink } from '../../shell-link';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { useShellServices } from '../../lib/shell/shell-services';
@@ -76,6 +81,12 @@ export function AppSidebar() {
   const onMobilePick = (): void => {
     actionOwnsFocus.current = true;
     setOpenMobile(false);
+  };
+
+  const onScreenPick = (): void => {
+    if (!isMobile) return;
+    onMobilePick();
+    focusShellTarget('page-title', logger);
   };
 
   const onHistoryClick = (event: MouseEvent<HTMLElement>): void => {
@@ -142,19 +153,26 @@ export function AppSidebar() {
               />
             }
             navigation={
-              <ArchiveNavigation
-                isActive={route.kind === 'archive'}
-                render={
-                  <ShellLink
-                    href={archivePath()}
-                    onClick={() => {
-                      if (!isMobile) return;
-                      onMobilePick();
-                      focusShellTarget('page-title', logger);
-                    }}
-                  />
-                }
-              />
+              <>
+                <SidebarNavigation
+                  Icon={PROJECT_ICON}
+                  label={t('projects')}
+                  isActive={
+                    route.kind === 'projects' || route.kind === 'project'
+                  }
+                  render={
+                    <ShellLink href={projectsPath()} onClick={onScreenPick} />
+                  }
+                />
+                <SidebarNavigation
+                  Icon={ArchiveIcon}
+                  label={t('archive')}
+                  isActive={route.kind === 'archive'}
+                  render={
+                    <ShellLink href={archivePath()} onClick={onScreenPick} />
+                  }
+                />
+              </>
             }
           >
             <ConversationSearch>

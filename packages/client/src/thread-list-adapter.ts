@@ -5,6 +5,8 @@ import type { ThreadsApiClient } from './threads-api-client';
 import type { LiveStore } from './live-store';
 import { describeApiError } from './api-request';
 import { startThread } from './start-thread';
+import { NEW_THREAD_TARGET, type SeedTarget } from './composer-seed';
+import { projectIdOfTarget } from './new-chat-target';
 import type { ShellStatusStore } from './shell-status-store';
 import { createTitlePollStream, type TitlePollInput } from './title-poller';
 import type { PlacesStore } from './places-store';
@@ -43,8 +45,8 @@ export type ThreadListAdapterDeps = {
 };
 
 /**
- * Only rows of `GET /api/threads` carry `state`, `answered` and `titleSetByHand`; a single thread read has none: no
- * mark, no answer, a model's title.
+ * Only rows of `GET /api/threads` carry `state`, `answered`, `titleSetByHand` and `projectId`; a single thread read
+ * has none: no mark, no answer, a model's title, no project.
  */
 type ReadThread = ThreadSummary | ThreadListResponse['threads'][number];
 
@@ -56,6 +58,7 @@ const customOf = (thread: ReadThread) => ({
   answered: 'answered' in thread && thread.answered,
   /** The user titled it by hand: the row offers no "Update title" (read-marks KD-5). */
   titleSetByHand: 'titleSetByHand' in thread && thread.titleSetByHand,
+  projectId: 'projectId' in thread ? thread.projectId : null,
   notificationLevel: thread.notificationLevel,
   /** The archive mark (KD-2): the list hides a row that carries it. */
   archivedAt: thread.archivedAt,
@@ -75,6 +78,9 @@ export type ThreadListAdapter = {
     threads: RemoteThreadMetadata[];
     nextCursor: string | undefined;
   }>;
+  /** The new chat of the page on screen: a conversation is started in it. */
+  newChat: () => SeedTarget;
+  setNewChat: (target: SeedTarget) => void;
   initialize: (threadId: string) => Promise<{ remoteId: string }>;
   fetch: (threadId: string) => Promise<RemoteThreadMetadata>;
   rename: (remoteId: string, newTitle: string) => Promise<void>;
@@ -111,12 +117,17 @@ export function createThreadListAdapter({
   live,
   places,
 }: ThreadListAdapterDeps): ThreadListAdapter {
+  let newChat: SeedTarget = NEW_THREAD_TARGET;
   const empty = new Set<string>();
   const unsaved = new Set<string>();
   const created = new Map<string, ReturnType<typeof customOf>>();
   const quiet = new Set<string>();
 
   return {
+    newChat: () => newChat,
+    setNewChat: (target) => {
+      newChat = target;
+    },
     markEmpty: (remoteId) => void empty.add(remoteId),
     markUnsaved: (remoteId) => void unsaved.add(remoteId),
     createdCustom: (remoteId) => created.get(remoteId),
@@ -128,6 +139,7 @@ export function createThreadListAdapter({
           isNextPage ? { cursor: params.after } : {},
         );
         if (isNextPage) {
+          status.getState().noteProjects(page.threads);
           status.getState().setLoadMoreFailed(false);
           places.markNextPage();
           return {
@@ -139,12 +151,14 @@ export function createThreadListAdapter({
         const pinned = page.pinned ?? [];
         const sections = page.sections ?? [];
         places.readFirstPage({ pinned, sections });
+        const threads = [
+          ...pinned,
+          ...sections.flatMap((section) => section.threads),
+          ...page.threads,
+        ];
+        status.getState().noteProjects(threads);
         return {
-          threads: [
-            ...pinned,
-            ...sections.flatMap((section) => section.threads),
-            ...page.threads,
-          ].map(toRemoteMetadata),
+          threads: threads.map(toRemoteMetadata),
           nextCursor: page.nextCursor ?? undefined,
         };
       } catch (error) {
@@ -157,8 +171,12 @@ export function createThreadListAdapter({
       }
     },
     async initialize() {
+      const target = newChat;
       const thread = await startThread({ api, status, live });
-      created.set(thread.id, customOf(thread));
+      const projectId = projectIdOfTarget(target);
+      created.set(thread.id, { ...customOf(thread), projectId });
+      status.getState().noteProjects([{ id: thread.id, projectId }]);
+      status.getState().setStartedFrom(thread.id, target);
       return { remoteId: thread.id };
     },
     async fetch(threadId) {

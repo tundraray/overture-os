@@ -14,8 +14,10 @@ import { useTranslations } from 'use-intl';
 import type { ThreadForksResponse } from '@overture-os/contracts';
 import {
   WORKSPACE_ID,
+  isChatRoute,
   isPageRoute,
   parseShellRoute,
+  projectPath,
   recordPath,
   threadPath,
   trackerTaskPath,
@@ -48,12 +50,16 @@ import { selectMainItem } from '../../lib/shell/main-thread';
 import {
   useConversationFeed,
   useMainViewState,
+  type PlaceView,
 } from '../../lib/shell/main-view-state';
 import type { TourStepName } from '../../lib/shell/tour-step';
 import { useShortcutLabel } from './use-global-shortcuts';
 import { useReadErrors } from '../../read-errors';
 import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
 import { TRACKER_ICON } from '../../tracker-icon';
+import { PROJECT_ICON } from '../../project-icon';
+import { useConversationProject } from '../projects/use-conversation-project';
+import { useProjectName } from '../../lib/shell/use-project-name';
 import { PageHeaderSlot } from '../../page-header';
 import { NotificationBell } from './notification-bell';
 import { NewsDot, useHasNews } from './whats-new';
@@ -76,6 +82,8 @@ export type ChatHeaderViewProps = {
   onNewChat: () => void;
   /** Content of the HD-03 slot in place of the title, with its own `h1`; a row of its own under `tabs`. */
   heading?: ReactNode;
+  /** With `tabs` the heading's title stands on the tab: it is hidden here, and its actions stay in the row of tabs. */
+  titleOnTab?: boolean;
   /** The app's row of open screens: it takes the title's place, and «+» closes the header at any width. */
   tabs?: ReactNode;
   /** HD-04, the panel button (feed-widgets MC-1): the panel from 1024 px, the drawer below it; only a conversation has it. */
@@ -110,6 +118,7 @@ export function ChatHeaderView({
   onToggleWorkspace,
   onNewChat,
   heading,
+  titleOnTab = false,
   tabs,
   showWorkspaceToggle = true,
   action,
@@ -125,7 +134,7 @@ export function ChatHeaderView({
   const findShortcut = useShortcutLabel('find-in-conversation');
 
   const windowTabsProps = { [WINDOW_TABS_ATTRIBUTE]: '' };
-  const twoRows = tabs !== undefined && heading !== undefined;
+  const twoRows = tabs !== undefined && heading !== undefined && !titleOnTab;
 
   const chrome = (
     <ShellHeader
@@ -163,6 +172,11 @@ export function ChatHeaderView({
           </div>
           {heading === undefined && (
             <PageTitle title={title} className="sr-only" />
+          )}
+          {titleOnTab && (
+            <div data-title-on-tab className="contents">
+              {heading}
+            </div>
           )}
         </>
       )}
@@ -287,6 +301,7 @@ function PageTitle({
 }
 
 type ChatHeaderProps = Pick<ChatHeaderViewProps, 'tabs'> & {
+  placeView: PlaceView;
   workspaceOpen: boolean;
   onToggleWorkspace: () => void;
 };
@@ -298,6 +313,7 @@ type ChatHeaderProps = Pick<ChatHeaderViewProps, 'tabs'> & {
  */
 export function ChatHeader({
   tabs,
+  placeView,
   workspaceOpen,
   onToggleWorkspace,
 }: ChatHeaderProps) {
@@ -351,9 +367,12 @@ export function ChatHeader({
           <PageTitle title={title} />
         ) : undefined
       }
+      titleOnTab={route.kind === 'project'}
       action={
-        route.kind === 'chat' && (
+        route.kind === 'chat' &&
+        placeView === 'shown' && (
           <>
+            <ProjectButton />
             <TrackerTaskCaption />
             <ForksButton />
             {run?.testRun === true && run.agentId !== null && (
@@ -378,17 +397,54 @@ export function ChatHeader({
         )
       }
       onFind={
-        route.kind === 'chat' && mainRemoteId !== undefined
+        route.kind === 'chat' &&
+        placeView === 'shown' &&
+        mainRemoteId !== undefined
           ? () => {
               findInConversation();
             }
           : undefined
       }
-      showWorkspaceToggle={route.kind === 'chat' && run === null}
+      showWorkspaceToggle={
+        isChatRoute(route) && placeView !== 'closed' && run === null
+      }
       workspaceOpen={workspaceOpen}
       onToggleWorkspace={onToggleWorkspace}
       onNewChat={newChat}
     />
+  );
+}
+
+/** What the conversation belongs to: a link with its name, below 640 px the icon alone. */
+const ORIGIN_LINK = buttonVariants({
+  variant: 'ghost',
+  size: 'sm',
+  className: 'min-w-0 shrink max-sm:size-8 max-sm:px-0 max-sm:touch:size-10',
+});
+
+/** The project of the open conversation. */
+function ProjectButton() {
+  const t = useTranslations('projects');
+  const projectId = useConversationProject() ?? null;
+  const name = useProjectName(projectId);
+  if (projectId === null || name === null) return null;
+  const label = t('ofChat', { name });
+  return (
+    <WithTooltip label={label}>
+      <ShellLink
+        href={projectPath(projectId)}
+        aria-label={label}
+        className={ORIGIN_LINK}
+      >
+        <PROJECT_ICON aria-hidden />
+        <span
+          aria-hidden
+          className="min-w-0 max-w-50 truncate max-sm:hidden lg:max-w-80"
+        >
+          {name}
+        </span>
+      </ShellLink>
+    </WithTooltip>
   );
 }
 
@@ -412,12 +468,7 @@ function TrackerTaskCaption() {
       <ShellLink
         href={trackerTaskPath(task.id)}
         aria-label={caption}
-        className={buttonVariants({
-          variant: 'ghost',
-          size: 'sm',
-          className:
-            'min-w-0 shrink max-sm:size-8 max-sm:px-0 max-sm:touch:size-10',
-        })}
+        className={ORIGIN_LINK}
       >
         <TRACKER_ICON aria-hidden />
         <span aria-hidden className="truncate max-sm:hidden">

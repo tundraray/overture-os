@@ -321,7 +321,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
         await delayedOf(apiB).remove(thread, later.id),
       ])
         expect((await expectError(answer, 404)).errorCode).toBe(
-          'DELAYED_NOT_FOUND',
+          'THREAD_NOT_FOUND',
         );
 
       // A fork keeps no rows; a deleted row is gone and tells the stream

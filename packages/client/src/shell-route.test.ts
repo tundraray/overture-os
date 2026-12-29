@@ -25,8 +25,14 @@ describe('lib/shell-route', () => {
     { pathname: '/chat/a/b', expected: { kind: 'chat' } },
     { pathname: null, expected: { kind: 'chat' } },
     { pathname: '/account', expected: { kind: 'account' } },
+    // A project address never opens a new chat outside the project.
+    { pathname: '/projects', expected: { kind: 'projects' } },
+    {
+      pathname: '/projects/p1',
+      expected: { kind: 'project', projectId: 'p1' },
+    },
   ])(
-    'shell routes parse into chat, archive, notifications and «My access»: $pathname',
+    'shell routes parse into chat, archive, notifications, projects and «My access»: $pathname',
     ({ pathname, expected }) => {
       expect(parseShellRoute(pathname)).toEqual(expected);
     },

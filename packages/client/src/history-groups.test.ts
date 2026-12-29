@@ -31,6 +31,7 @@ function entry(id: string, activityAt: Date | number): ThreadListEntry {
     state: null,
     answered: false,
     titleSetByHand: false,
+    projectId: null,
     notificationLevel: null,
   };
 }

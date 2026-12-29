@@ -58,6 +58,8 @@ export const Composer: FC<{
   onEmptyBackspace?: () => void;
   /** The line under the field that describes it: the action chip's cap note (create-and-test MC-2); none without it. */
   note?: ReactNode;
+  /** The line on what the agent will not see of the open document; it describes the field too. */
+  materialNote?: string | null;
   /**
    * The quota line (chat-elements EL-05), last under the capsule. It may render nothing, so it does not describe the
    * field: it is announced by itself when it appears.
@@ -88,6 +90,7 @@ export const Composer: FC<{
   newThreadFailure = null,
   onEmptyBackspace,
   note,
+  materialNote = null,
   quotaLine,
   files = NO_FILES,
   fileRow = null,
@@ -118,7 +121,12 @@ export const Composer: FC<{
   const sendFailed = failure !== null;
   const failureId = useId();
   const noteId = useId();
-  const describedBy = [sendFailed && failureId, note !== undefined && noteId]
+  const materialNoteId = useId();
+  const describedBy = [
+    sendFailed && failureId,
+    materialNote !== null && materialNoteId,
+    note !== undefined && noteId,
+  ]
     .filter(Boolean)
     .join(' ');
   // What disables today's library "Send" by the conversation's state; the text itself is checked by `canSend`.
@@ -261,6 +269,15 @@ export const Composer: FC<{
           className={FILE_LINE_CLASS}
         >
           {failure}
+        </p>
+      )}
+      {materialNote !== null && (
+        <p
+          id={materialNoteId}
+          role="status"
+          className="text-muted-foreground mt-1 px-2.5 text-caption wrap-break-word"
+        >
+          {materialNote}
         </p>
       )}
       {note !== undefined && (

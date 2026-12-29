@@ -15,7 +15,7 @@ import {
   type TriggerItem,
   type TriggerMatcher,
 } from '@assistant-ui/react';
-import { NEW_THREAD_TARGET, type SeedTarget } from '@overture-os/client';
+import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
 import {
   type AgentMention,
   type ComposerOption,
@@ -44,7 +44,7 @@ export function useAgentMention(target: SeedTarget): AgentMention {
   const triggers = useComposerTriggers({
     enabled: true,
     text,
-    threadId: target === NEW_THREAD_TARGET ? undefined : target,
+    threadId: isNewChatTarget(target) ? undefined : target,
     ...useChatRecords(),
     agentCommands: useAgentCommands(target),
     mentionOptions: apiClient.mentionOptions,

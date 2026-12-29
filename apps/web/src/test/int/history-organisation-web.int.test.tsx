@@ -74,6 +74,7 @@ function firstPage({
     stateAt: null,
     answered: false,
     titleSetByHand: false,
+    projectId: null,
   });
   return {
     threads: dates.map(item),

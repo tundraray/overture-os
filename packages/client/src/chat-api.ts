@@ -50,6 +50,7 @@ import {
   type DelayedMessage,
   type SendDelayedResponse,
   type MentionRef,
+  type Screen,
   type ToolChoice,
   type Section,
   type SectionNameRequest,
@@ -156,6 +157,7 @@ export function createChatApi(apiRequest: ChatRequest) {
     tools: readonly ToolChoice[];
     files: readonly string[];
     mentions: readonly MentionRef[];
+    screen: Screen | undefined;
   };
 
   /**
@@ -164,7 +166,7 @@ export function createChatApi(apiRequest: ChatRequest) {
    */
   async function delayMessage(
     threadId: string,
-    { text, sendAt, tools, files, mentions }: DelayedInput,
+    { text, sendAt, tools, files, mentions, screen }: DelayedInput,
   ): Promise<DelayedMessage> {
     const body: DelayMessageRequest = {
       text,
@@ -172,6 +174,7 @@ export function createChatApi(apiRequest: ChatRequest) {
       ...(tools.length > 0 && { tools: [...tools] }),
       ...(files.length > 0 && { files: [...files] }),
       ...(mentions.length > 0 && { mentions: [...mentions] }),
+      ...(screen !== undefined && { screen }),
     };
     return apiRequest({
       path: `${threadRoute(threadId)}/delayed`,

@@ -15,6 +15,7 @@ const sentAtTen = (seq: number, text: string): HistoryEntry => ({
     sentAt: AT.toISOString(),
     files: [],
     mentions: [],
+    context: null,
   },
 });
 const platformMessage = (

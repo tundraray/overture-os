@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpConnectTarget } from '@overture-os/client';
-import type { CurrentUser } from '@overture-os/contracts';
+import type { CurrentUser, ProjectPreferences } from '@overture-os/contracts';
+import type { ProjectOnComputer } from '@overture-os/ui';
 
 /** The window marks an upload with an id of its own; the main process takes the mark off before the request leaves. */
 export const UPLOAD_ID_HEADER = 'x-upload-id';
@@ -54,6 +55,14 @@ export type DesktopActions = {
   closeNotification: (key: string) => Promise<void>;
   /** The dot on the taskbar icon while `count` is above zero. */
   setAttention: (attention: z.infer<typeof AttentionSchema>) => Promise<void>;
+  /** What this computer keeps of the project for the signed-in employee. */
+  readProject: (projectId: string) => Promise<ProjectOnComputer>;
+  /** Opens the system's window; `null` — closed without a choice, and the folder stays. */
+  chooseProjectFolder: (projectId: string) => Promise<string | null>;
+  saveProjectSidebar: (
+    projectId: string,
+    change: ProjectPreferences,
+  ) => Promise<void>;
 };
 
 export type Desktop = DesktopActions & {

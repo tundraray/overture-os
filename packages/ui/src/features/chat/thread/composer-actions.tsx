@@ -8,7 +8,7 @@ import { ACCOUNT_PATH } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 
 import {
-  NEW_THREAD_TARGET,
+  isNewChatTarget,
   TEST_RUN_ACTION,
   type SeedTarget,
 } from '@overture-os/client';
@@ -107,7 +107,7 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
       <MyPromptsDialog
         open={promptsOpen}
         onOpenChange={setPromptsOpen}
-        threadId={target !== NEW_THREAD_TARGET && withMessages ? target : null}
+        threadId={!isNewChatTarget(target) && withMessages ? target : null}
         onChoose={insertPrompt}
         finalFocus={() => shellTargetElement(field)}
       />
@@ -132,7 +132,7 @@ function useSendLaterState(
   const { composerSeed } = useShellServices();
   const tiles = useStore(composerSeed, (state) => state.files.get(target));
   const empty = useAuiState((s) => s.composer.text.trim() === '');
-  if (target === NEW_THREAD_TARGET || !withMessages) return 'noMessages';
+  if (isNewChatTarget(target) || !withMessages) return 'noMessages';
   if (tiles?.some((tile) => tile.status === 'failed') === true) return 'failed';
   if (tiles?.some((tile) => tile.status !== 'uploaded') === true)
     return 'uploading';

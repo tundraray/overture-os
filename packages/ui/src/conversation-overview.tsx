@@ -125,12 +125,10 @@ function WaitingRow({
 /** «Documents»: newest first; a row opens the document's tab, the heading the view «Documents». */
 export function DocumentsWidget({
   widget,
-  threadId,
   onOpen,
   openDocument,
 }: {
   widget: WidgetItems<DocumentSummary>;
-  threadId: string;
   onOpen: ((button: HTMLElement) => void) | null;
   openDocument:
     | ((
@@ -177,7 +175,6 @@ export function DocumentsWidget({
                   openDocument(
                     {
                       kind: 'document',
-                      threadId,
                       documentId: document.id,
                       name: document.title,
                     },

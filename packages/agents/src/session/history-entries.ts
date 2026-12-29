@@ -4,8 +4,12 @@ import {
   HistoryEventSchema,
   ToolOutcomeSchema,
   DocumentRefSchema,
+  type FileSummary,
   FileSummarySchema,
+  type Mention,
   MentionSchema,
+  type MessageContext,
+  MessageContextSchema,
   MessageToolSchema,
   RunInterruptionSchema,
   ScheduleMarkSchema,
@@ -130,6 +134,29 @@ export const RequestStartSchema = z.object({
 });
 export type RequestStart = z.infer<typeof RequestStartSchema>;
 
+/** The files of a message without the one that holds the snapshot of the document the user had open. */
+export function filesWithoutOpenDocument(message: {
+  readonly files: readonly FileSummary[];
+  readonly context: MessageContext | null;
+}): FileSummary[] {
+  const { files, context } = message;
+  const snapshotId =
+    context?.screen.kind === 'document' ? context.screen.fileId : null;
+  return files.filter((file) => file.id !== snapshotId);
+}
+
+/** The files the user attached to a message himself: its files without the snapshots of what it refers to. */
+export function attachedFiles(message: {
+  readonly files: readonly FileSummary[];
+  readonly mentions: readonly Mention[];
+  readonly context: MessageContext | null;
+}): FileSummary[] {
+  const snapshotIds = new Set(message.mentions.map(({ fileId }) => fileId));
+  return filesWithoutOpenDocument(message).filter(
+    (file) => !snapshotIds.has(file.id),
+  );
+}
+
 /**
  * The content of a history entry by its kind (design-agents.md, Contract «HistoryEntry»): the `content`
  * of an `messages` row. A tool call is an item of its `model_answer`; what happened to it are the
@@ -152,6 +179,8 @@ export const HistoryContentSchemas = {
     files: z.array(FileSummarySchema),
     /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
     mentions: z.array(MentionSchema),
+    /** What the user had open when he sent the message; `null` — it was sent without a context. */
+    context: MessageContextSchema.nullable(),
   }),
   /**
    * A message of the user, with what he chose for it and the mark
@@ -168,6 +197,8 @@ export const HistoryContentSchemas = {
     files: z.array(FileSummarySchema),
     /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
     mentions: z.array(MentionSchema),
+    /** What the user had open when he sent the message; `null` — it was sent without a context. */
+    context: MessageContextSchema.nullable(),
   }),
   /** A message of the parent agent. */
   agent_message: z.object({ text: z.string(), agentId: z.string() }),

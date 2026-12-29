@@ -21,7 +21,7 @@ import { LazyAppView } from './lazy-app-view';
 
 import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';
-import { appPath, NEW_THREAD_TARGET } from '@overture-os/client';
+import { appPath } from '@overture-os/client';
 
 /**
  * The app's tab of the conversation's panel: the app in its current version under the tab row, with the
@@ -135,12 +135,12 @@ function useTabToChat(): ToChat | null {
 function useTabToField(): ToField {
   const { panel, composerSeed } = useShellServices();
   const logger = useLogger();
-  const threadId = useStore(panel, (state) => state.threadId);
+  const place = useStore(panel, (state) => state.place);
   return useCallback(
     (text: string) => {
-      composerSeed.append(threadId ?? NEW_THREAD_TARGET, text);
+      composerSeed.append(place, text);
       showField(panel, logger);
     },
-    [threadId, panel, composerSeed, logger],
+    [place, panel, composerSeed, logger],
   );
 }

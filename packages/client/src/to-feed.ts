@@ -81,6 +81,8 @@ export type FeedView = {
       training: ConversationView['training'];
       /** The root's «seen through» mark at the latest read (improvements KD-4). */
       seenThroughSeq: number;
+      /** The project of the conversation; `null` — outside projects. */
+      projectId: ConversationView['projectId'];
       /** The tracker task the conversation is linked to, its title as of the latest read (task-tracker KD-5). */
       trackerTask: ConversationView['trackerTask'];
       /** The mention references the user cannot open now, as of the latest read (composer-context DC-5). */
@@ -137,6 +139,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       focus: page.focus,
       training: page.training,
       seenThroughSeq: page.seenThroughSeq,
+      projectId: page.projectId,
       trackerTask: page.trackerTask,
       unavailableMentions: page.unavailableMentions,
       starredSeqs: page.starredSeqs,

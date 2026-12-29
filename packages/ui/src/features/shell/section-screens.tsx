@@ -34,6 +34,10 @@ const ScheduleScreen = lazyScreen(
   NARROW,
 );
 
+const ProjectsScreen = lazyScreen(
+  () => import('../projects/projects-screen').then((m) => m.ProjectsScreen),
+  WIDE,
+);
 const LibraryScreen = lazyScreen(
   () => import('../library/library-screen').then((m) => m.LibraryScreen),
   WIDE,
@@ -97,6 +101,8 @@ function screenOf(route: ShellRoute): ReactElement | null {
       return <SchedulesScreen />;
     case 'schedule':
       return <ScheduleScreen key={route.scheduleId} id={route.scheduleId} />;
+    case 'projects':
+      return <ProjectsScreen />;
     case 'library':
       return libraryScreenOf(route.page);
     case 'space':
@@ -122,6 +128,8 @@ function screenOf(route: ShellRoute): ReactElement | null {
 export const SectionScreen = ({ path }: { path: string }) =>
   screenOf(parseShellRoute(path));
 
-/** Whether an address of the site leads to a section screen that every app has. */
-export const hasSectionScreen = (address: string): boolean =>
-  screenOf(parseShellRoute(pathOf(address))) !== null;
+/** Whether an address of the site leads to a section that every app has; a project's page is the chat's own. */
+export const hasSectionScreen = (address: string): boolean => {
+  const route = parseShellRoute(pathOf(address));
+  return route.kind === 'project' || screenOf(route) !== null;
+};

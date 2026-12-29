@@ -28,6 +28,10 @@ export const DIALOG_POPUP = cn(
   SHEET_DIALOG_PADDING,
 );
 
+/** Below 768 px the window takes the whole screen in place of the bottom sheet. */
+export const FULL_SCREEN_DIALOG =
+  'max-md:h-dvh max-md:max-h-dvh! max-md:content-start max-md:rounded-none! max-md:border-0';
+
 export const DIALOG_HEADER = 'flex flex-col gap-1.5 text-left';
 
 export const DIALOG_FOOTER =

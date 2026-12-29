@@ -29,6 +29,7 @@ const entry = (title: string | undefined): ThreadListEntry => ({
   state: null,
   answered: false,
   titleSetByHand: false,
+  projectId: null,
   notificationLevel: null,
 });
 

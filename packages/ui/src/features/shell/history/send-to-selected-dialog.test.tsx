@@ -25,6 +25,7 @@ const recipient = (id: string): MessageRecipient => ({
   state: null,
   answered: false,
   titleSetByHand: false,
+  projectId: null,
   notificationLevel: null,
 });
 

@@ -11,7 +11,7 @@ import { threadPath } from '@overture-os/client';
 import { ConversationStateLabel } from '../../conversation-state';
 import { formatListTime } from '../../formats';
 import { RECORD_KIND_ICON } from '../../composer-records';
-import { ShellLink } from '../../shell-link';
+import { LinkRow } from '../../link-row';
 
 /**
  * TT-08, tracker-conversations.md: the task's conversations, the latest delegation first, deleted ones as rows
@@ -95,32 +95,27 @@ function ConversationRow({
     );
 
   return (
-    <li className="border-b border-border last:border-b-0">
-      <ShellLink
-        href={threadPath(conversation.id)}
-        className="flex flex-col gap-0.5 rounded-sm px-1 py-2 hover:bg-state-hover focus-inset"
+    <LinkRow href={threadPath(conversation.id)}>
+      <span className="sr-only">
+        {title}
+        {conversation.state !== null &&
+          tThread(`stateMark.${conversation.state}`)}
+        , {agentName}, {delegated}
+      </span>
+      {conversation.state !== null && (
+        <ConversationStateLabel
+          state={conversation.state}
+          label={tThread(`state.${conversation.state}`)}
+        />
+      )}
+      <span
+        aria-hidden
+        className="flex items-start gap-1 text-ui text-foreground"
       >
-        <span className="sr-only">
-          {title}
-          {conversation.state !== null &&
-            tThread(`stateMark.${conversation.state}`)}
-          , {agentName}, {delegated}
-        </span>
-        {conversation.state !== null && (
-          <ConversationStateLabel
-            state={conversation.state}
-            label={tThread(`state.${conversation.state}`)}
-          />
-        )}
-        <span
-          aria-hidden
-          className="flex items-start gap-1 text-ui text-foreground"
-        >
-          <span className="line-clamp-2">{title}</span>
-          <ArrowUpRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-        </span>
-        <span aria-hidden>{agentLine}</span>
-      </ShellLink>
-    </li>
+        <span className="line-clamp-2">{title}</span>
+        <ArrowUpRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+      </span>
+      <span aria-hidden>{agentLine}</span>
+    </LinkRow>
   );
 }

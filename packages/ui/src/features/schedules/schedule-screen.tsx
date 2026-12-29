@@ -371,7 +371,7 @@ function Settings({ schedule }: { schedule: ScheduleView }) {
   const conversation = schedule.conversation;
   const conversationTitle = titleOf(schedule, tThread('untitled'));
   const conversationLink = (chunks: ReactNode) =>
-    conversation === null ? (
+    !conversation?.id ? (
       chunks
     ) : (
       <ShellLink

@@ -26,6 +26,7 @@ import {
 } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
+import { audienceFields } from '../library/records/audience-fields';
 import { SpaceService } from './space.service';
 
 /**
@@ -66,13 +67,7 @@ export class SpaceController {
   }
 
   /** 403 ADMIN_REQUIRED, 422 RECORD_REJECTED `holder_not_found`, 400 — a file shared above `view`. */
-  @RouteRequest((body) =>
-    validFields(ItemAudienceBodySchema, body, (audience) => ({
-      everyone: audience.everyone,
-      roles: audience.roles.length,
-      users: audience.users.length,
-    })),
-  )
+  @RouteRequest(audienceFields)
   @Put(':kind/:id/audience')
   setAudience(
     @Param('kind', new ZodValidationPipe(SharedItemKindSchema))

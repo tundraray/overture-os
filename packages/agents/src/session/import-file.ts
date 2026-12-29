@@ -1,7 +1,12 @@
-import { chosenRecords, THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
+import {
+  chosenRecords,
+  mentionedRootOf,
+  THREAD_TITLE_MAX_LENGTH,
+} from '@overture-os/contracts';
 import { holdsNul } from '@overture-os/db';
 import { FileNameSchema } from '../files/file-rules';
 import { type ExportFile, ExportFileSchema, hasRepeats } from './export-file';
+import { filesWithoutOpenDocument } from './history-entries';
 
 type ExportEntry = ExportFile['entries'][number];
 
@@ -68,7 +73,7 @@ function exportFileOf(json: unknown) {
 
 /**
  * The entries as an import writes them (history-organisation KD-6): what ties them to the source's other rows or to
- * the source's model stays behind — the schedule mark and the plan mode of a message, the subagent tasks of a
+ * the source's model stays behind — the schedule mark, the plan mode and the context of a message, the subagent tasks of a
  * delegated call (its children are not in the file, so an open one closes as interrupted like any other call) and
  * the reasoning parts of a model answer: without the source's signature a provider may refuse them on the next turn.
  * The order of the answer's parts names the reasoning, so it goes too.
@@ -86,6 +91,8 @@ export function importedEntries(
             ...entry.content,
             tools: chosenRecords(entry.content.tools),
             schedule: null,
+            files: filesWithoutOpenDocument(entry.content),
+            context: null,
           },
         };
       case 'tool_sent': {
@@ -104,6 +111,24 @@ export function importedEntries(
         return entry;
     }
   });
+}
+
+/** The root conversation each snapshot file of a mention came from; a file of nothing else is not in the map. */
+export function mentionedRootsByFile(
+  entries: readonly ExportEntry[],
+): Map<string, string> {
+  return new Map(
+    entries.flatMap((entry) =>
+      entry.kind === 'task' || entry.kind === 'user_message'
+        ? entry.content.mentions.flatMap((mention): [string, string][] => {
+            const rootId = mentionedRootOf(mention);
+            return mention.fileId === null || rootId === null
+              ? []
+              : [[mention.fileId, rootId]];
+          })
+        : [],
+    ),
+  );
 }
 
 /**

@@ -13,10 +13,13 @@ import { useAui } from '@assistant-ui/react';
 import {
   groupThreads,
   describeApiError,
+  isChatRoute,
   parseShellRoute,
   threadPath,
   startThread,
   adjacentThread,
+  isConversationShown,
+  isProjectShown,
   listEntriesOf,
 } from '@overture-os/client';
 import { isMobileViewport } from '../../sidebar';
@@ -78,8 +81,18 @@ export function ShellActionsProvider({
     if (pending && pathname === '/') focusAfterNewChat(logger);
   }, [pathname, logger]);
 
-  const actions = useMemo<ShellActions>(
-    () => ({
+  const actions = useMemo<ShellActions>(() => {
+    /** Whether the address is a chat that is shown: a closed one has neither a panel nor anything to find in. */
+    const chatShown = (): boolean => {
+      const route = parseShellRoute(pathname);
+      const status = services.status.getState();
+      if (route.kind === 'project')
+        return isProjectShown(status, route.projectId);
+      if (route.kind === 'chat' && route.threadId !== undefined)
+        return isConversationShown(status, route.threadId);
+      return isChatRoute(route);
+    };
+    return {
       // No network: the server thread is created by the first send (initialize), never by "New chat".
       newChat: () =>
         leaveThenGo(services.leaveGuard, () => {
@@ -106,12 +119,14 @@ export function ShellActionsProvider({
         // The list's own order, read at the key press: the list itself may be off screen in the closed drawer.
         const neighbour = () => {
           const threads = aui.threads.getState();
-          const { activityAt, savedLevels } = services.status.getState();
+          const status = services.status.getState();
+          const { activityAt, savedLevels } = status;
           const now = new Date();
           const { entries } = listEntriesOf({
             items: threads.threadItems,
             activityAt,
             savedLevels,
+            shown: status,
             createdCustom: services.listAdapter.createdCustom,
             now,
           });
@@ -137,7 +152,7 @@ export function ShellActionsProvider({
         });
       },
       selectAdjacentTab: (step) => {
-        if (parseShellRoute(pathname).kind !== 'chat') return;
+        if (!chatShown()) return;
         services.panel.selectAdjacent(step);
         // The pill's visible name, read once it is drawn — a hidden panel mounts first (MC-16).
         requestAnimationFrame(() => {
@@ -149,8 +164,7 @@ export function ShellActionsProvider({
         });
       },
       reopenClosedTab: () => {
-        if (parseShellRoute(pathname).kind === 'chat')
-          services.panel.reopenClosed();
+        if (chatShown()) services.panel.reopenClosed();
       },
       importFromFile: () => importInput.current?.click(),
       newChatWith: async (text, tab) => {
@@ -176,15 +190,15 @@ export function ShellActionsProvider({
         focusShellTarget('composer', logger);
       },
       findInConversation: () => {
-        if (parseShellRoute(pathname).kind !== 'chat') return false;
+        if (parseShellRoute(pathname).kind !== 'chat' || !chatShown())
+          return false;
         const threadId = mainItemOf(aui.threads.getState())?.remoteId;
         if (threadId === undefined) return false;
         openConversationFind(services.conversationFind, threadId);
         return true;
       },
-    }),
-    [aui, pathname, platform, navigate, services, logger],
-  );
+    };
+  }, [aui, pathname, platform, navigate, services, logger]);
 
   return (
     <ShellServicesContext.Provider value={services}>

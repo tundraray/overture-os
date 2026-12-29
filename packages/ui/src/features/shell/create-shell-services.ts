@@ -8,6 +8,7 @@ import {
   type SearchStore,
   besideTabOf,
   createPanelStore,
+  followProjects,
   isFocusInPanel,
   type PanelStore,
   createLiveStore,
@@ -27,8 +28,8 @@ import {
   launchNodesOf,
   statusOf,
   createSpendStore,
-  createLibraryIndex,
-  type LibraryIndex,
+  createListIndex,
+  type ListIndex,
   createSearchStore,
   createFeedTargetStore,
   createComposerSeed,
@@ -42,7 +43,9 @@ import {
   createFeedModelsRead,
   userApi,
   libraryApi,
+  projectsApi,
 } from '@overture-os/client';
+import type { Project, RecordSummary } from '@overture-os/contracts';
 import { createElement } from 'react';
 import { AuiConfig, Tools } from '@assistant-ui/react';
 import { useTranslations } from 'use-intl';
@@ -145,6 +148,8 @@ type ThreadFeedsDeps = {
   notifications: NotificationsStore;
   panel: PanelStore;
   composerSeed: ComposerSeed;
+  /** The project a conversation was started in here. */
+  projectOf: (remoteId: string) => string | null;
   logger: AppLogger;
 };
 
@@ -178,6 +183,7 @@ function createThreadFeeds({
   notifications,
   panel,
   composerSeed,
+  projectOf,
   logger,
 }: ThreadFeedsDeps): ThreadFeeds {
   const feeds = new Map<string, { store: FeedStore; release: () => void }>();
@@ -198,6 +204,7 @@ function createThreadFeeds({
         onActivity: () =>
           noteThreadMessageAccepted({ status, notifications }, itemId),
         onNotSent: (message) => returnMessage(composerSeed, remoteId, message),
+        projectId: () => projectOf(remoteId) ?? undefined,
       });
       const receive = createThreadFeed(remoteId, {
         hasHistory() {
@@ -237,6 +244,7 @@ function createThreadFeeds({
       if (status.getState().history[remoteId] !== 'ready') void store.load();
       return store;
     },
+    known: (remoteId) => feeds.get(remoteId)?.store,
     isAnswering: (target) => {
       if (target === null) return false;
       const source = sourceOfKey(target);
@@ -293,6 +301,7 @@ export function createShellServices({
   const panel = createPanelStore({
     logger,
     storage: () => window.localStorage,
+    currentUser,
   });
   const composerSeed = createComposerSeed({ currentUser, logger });
   const feeds = createThreadFeeds({
@@ -304,6 +313,8 @@ export function createShellServices({
     notifications,
     panel,
     composerSeed,
+    projectOf: (remoteId) =>
+      listAdapter.createdCustom(remoteId)?.projectId ?? null,
     logger,
   });
   const places = createPlacesStore({
@@ -322,7 +333,8 @@ export function createShellServices({
   });
   let awaitingCount: AwaitingCountStore | undefined;
   let notificationCentre: NotificationCentreStore | undefined;
-  let libraryIndex: LibraryIndex | undefined;
+  let libraryIndex: ListIndex<RecordSummary> | undefined;
+  let projects: ListIndex<Project> | undefined;
   let search: SearchStore | undefined;
   let archiveSearch: SearchStore | undefined;
   let paletteSearch: SearchStore | undefined;
@@ -368,11 +380,24 @@ export function createShellServices({
       return notificationCentre;
     },
     get libraryIndex() {
-      libraryIndex ??= createLibraryIndex({
+      libraryIndex ??= createListIndex({
         read: libraryApi.list,
+        label: 'library',
         logger,
       });
       return libraryIndex;
+    },
+    get projects() {
+      if (projects === undefined) {
+        projects = createListIndex({
+          read: projectsApi.list,
+          label: 'projects',
+          logger,
+        });
+        live.onReady(projects.refresh);
+        followProjects({ projects, status, feedOf: feeds.known });
+      }
+      return projects;
     },
     get search() {
       search ??= createSearchStore({

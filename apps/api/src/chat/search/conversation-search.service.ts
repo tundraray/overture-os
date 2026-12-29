@@ -49,6 +49,7 @@ function toMatch(row: ConversationSearchRow): ConversationMatch {
     titleMarks: inTitle ? parseHeadline(row.headline ?? '').marks : [],
     snippet: inTitle ? null : snippetOf(row),
     archivedAt: row.rootArchivedAt,
+    projectId: row.rootProjectId,
   };
 }
 

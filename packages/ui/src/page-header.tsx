@@ -52,6 +52,12 @@ export function PageHeaderSlot() {
   return <div id={PAGE_HEADER_SLOT_ID} ref={attach} className="contents" />;
 }
 
+/** Whether the page's title stands on the window's tab, not in the header: what replaces it is drawn in the page. */
+export function useTitleOnTab(): boolean {
+  const slot = useContext(PageHeaderSlotContext)?.slot;
+  return slot?.closest('[data-title-on-tab]') != null;
+}
+
 type PageHeaderProps = {
   /** The page's title: a section's title on a list, the record's name on a record page. */
   title: string;
@@ -74,8 +80,8 @@ type PageHeaderProps = {
 /**
  * The screen's header, drawn into the shell header's slot so that its buttons and dialogs stay in the screen's
  * state. The `h1` is the shell's `page-title` focus target. The screen also names the window's tab and titles the page:
- * "{title} — {parents, nearest first} — {area} — Overture OS", leaving out the parts it has not
- * (MC-1, MC-7, MC-18).
+ * "{title} — {parents, nearest first} — {area} — Overture OS", leaving out the parts it has not.
+ * Where the title stands on the window's tab, its line is left to screen readers.
  */
 export function PageHeader({
   title,
@@ -100,7 +106,7 @@ export function PageHeader({
 
   return createPortal(
     <>
-      <div className="flex min-w-24 flex-1 items-center gap-2">
+      <div className="flex min-w-24 flex-1 items-center gap-2 in-data-title-on-tab:sr-only">
         {parents.map((parent) => (
           <Fragment key={parent.href}>
             {/* Below 768 px the title needs the line: the parents stay one tap away in the sidebar. */}

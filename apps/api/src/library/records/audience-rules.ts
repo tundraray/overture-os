@@ -26,11 +26,11 @@ const sameHolders = (a: Holders, b: Holders): boolean => {
 };
 
 /**
- * Who a personal record, a plugin, a document or a file is shared with, each holder with his level. "All users" is no
- * holder — it has no membership rows — so choosing it is written as `everyone`. An administrator sets any circle of
- * existing roles and users; an owner or a lead without that right changes only the users, "all" and the roles stay
- * as they are, their levels too (`admin_required`, answered 403 ADMIN_REQUIRED). A role or a user that does not
- * exist — `holder_not_found`.
+ * Who a personal record, a plugin, a document, a file or a project is shared with, each holder with his level.
+ * "All users" is no holder — it has no membership rows — so choosing it is written as `everyone`. An administrator sets
+ * any circle of existing roles and users; an owner or a lead without that right changes only the users, "all" and the
+ * roles stay as they are, their levels too (`admin_required`, answered 403 ADMIN_REQUIRED). A role or a user that does
+ * not exist — `holder_not_found`.
  */
 export function decideAudience(input: AudienceInput):
   | { readonly kind: 'allowed'; readonly holders: ItemAudienceBody }

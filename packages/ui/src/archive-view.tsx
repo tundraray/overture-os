@@ -12,6 +12,7 @@ import {
 import { useTranslations } from 'use-intl';
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 import {
+  isConversationShown,
   isSearchActive,
   matchKey,
   type SearchStore,
@@ -23,6 +24,8 @@ import { Input } from './input';
 import { Skeleton } from './skeleton';
 import { ShowMoreButton } from './show-more-button';
 import { useNow } from './use-now';
+import { useAccess } from './lib/shell/shell-services';
+import { useShownSearch } from './lib/shell/use-shown-search';
 import {
   ArchiveRow,
   ARCHIVE_LINK_ATTRIBUTE,
@@ -158,14 +161,14 @@ export function ArchiveView({
   onRestore: (threadId: string, title: string | null) => void;
 }) {
   const t = useTranslations('shell.archive');
-  const state = useSyncExternalStore(
-    search.subscribe,
-    search.getState,
-    search.getInitialState,
+  const state = useShownSearch(search);
+  const access = useAccess();
+  const items = archive.items.filter(({ id }) =>
+    isConversationShown(access, id),
   );
   const now = useNow();
 
-  if (archive.status === 'ready' && !archive.items.length && state.query === '')
+  if (archive.status === 'ready' && !items.length && state.query === '')
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-ui">
         <ArchiveIcon
@@ -204,7 +207,7 @@ export function ArchiveView({
       {isSearchActive(state) ? (
         <FoundRows store={search} state={state} renderRow={renderRow} />
       ) : (
-        <ArchiveList archive={archive} renderRow={renderRow} />
+        <ArchiveList archive={{ ...archive, items }} renderRow={renderRow} />
       )}
     </>
   );

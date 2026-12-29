@@ -53,9 +53,12 @@ export function TabState<T>({
 export function TabClosed({
   text,
   onClose,
+  children,
 }: {
   text: string;
   onClose: () => void;
+  /** One more action beside "Close tab". */
+  children?: ReactNode;
 }) {
   const t = useTranslations('shell.panel');
   return (
@@ -65,9 +68,12 @@ export function TabClosed({
     >
       <FileX aria-hidden className="text-muted-foreground size-6" />
       <p className="text-foreground text-ui">{text}</p>
-      <Button variant="outline" size="sm" onClick={onClose}>
-        {t('closeTab')}
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="outline" size="sm" onClick={onClose}>
+          {t('closeTab')}
+        </Button>
+        {children}
+      </div>
     </div>
   );
 }

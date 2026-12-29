@@ -1,6 +1,6 @@
-/** The sidebar card's width in pixels. */
-export const SIDEBAR_MAX_WIDTH = 460;
-export const SIDEBAR_MIN_WIDTH = 240;
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '@overture-os/contracts';
+
+/** The sidebar card's width in pixels when nothing is saved. */
 export const SIDEBAR_DEFAULT_WIDTH = 320;
 
 /** The feed's reserved space beside the sidebar and the workspace. */

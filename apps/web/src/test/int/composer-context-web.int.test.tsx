@@ -338,6 +338,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
       files: [],
       tools: [],
       mentions: [],
+      screen: null,
       sendAt: '2099-01-01T09:00:00.000Z',
       createdAt: fixtureTime(3),
       refusal,

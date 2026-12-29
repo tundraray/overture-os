@@ -16,6 +16,8 @@ import {
   NOTIFICATIONS_PATH,
   LIBRARY_PATH,
   LIBRARY_PATH_PREFIX,
+  PROJECTS_PATH,
+  PROJECTS_PATH_PREFIX,
   recordPath,
   singleSegment,
   threadIdOf,
@@ -148,6 +150,8 @@ export type ShellRoute =
   | { kind: 'chat'; threadId?: string }
   | { kind: 'archive' }
   | { kind: 'notifications' }
+  | { kind: 'projects' }
+  | { kind: 'project'; projectId: string }
   | { kind: 'account' }
   | { kind: 'library'; page: LibraryPage }
   | { kind: 'schedules' }
@@ -161,17 +165,23 @@ export type ShellRoute =
   | { kind: 'admin'; section: AdminSection; page: AdminPage };
 
 /**
- * A screen with its own `PageHeader` and no composer: the panel, the library, the schedules, the tracker and Space with its items. The
- * shell header gives it the header slot, the skip link leads to its `h1`, and it titles the tab itself.
+ * A screen with its own `PageHeader`: the panel, the library, the projects, the schedules, the tracker and Space with its
+ * items. The shell header gives it the header slot, and it titles the tab itself.
  */
 export const isPageRoute = (route: ShellRoute): boolean =>
   route.kind === 'admin' ||
   route.kind === 'library' ||
+  route.kind === 'projects' ||
+  route.kind === 'project' ||
   route.kind === 'schedules' ||
   route.kind === 'schedule' ||
   route.kind === 'tracker' ||
   route.kind === 'trackerTask' ||
   isSpaceRoute(route);
+
+/** A screen of the chat: its feed or a new chat's page with the message field, and the panel of tabs beside it. */
+export const isChatRoute = (route: ShellRoute): boolean =>
+  route.kind === 'chat' || route.kind === 'project';
 
 /** Space and the pages of its items. */
 const isSpaceRoute = (route: ShellRoute): boolean =>
@@ -185,6 +195,9 @@ export const archivePath = (): string => ARCHIVE_PATH;
 
 /** The only way the notification centre's path is built. */
 export const notificationsPath = (): string => NOTIFICATIONS_PATH;
+
+/** The only way the project list path is built; a project's page is `projectPath`. */
+export const projectsPath = (): string => PROJECTS_PATH;
 
 /** The only way the library list path is built. */
 export const libraryPath = (): string => LIBRARY_PATH;
@@ -356,6 +369,13 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
   if (pathname === ARCHIVE_PATH) return { kind: 'archive' };
   if (pathname === LIBRARY_PATH || pathname.startsWith(LIBRARY_PATH_PREFIX)) {
     return { kind: 'library', page: parseLibraryPage(pathname) };
+  }
+  // `/projects`, an id after it; any other path under it opens the list.
+  if (pathname === PROJECTS_PATH || pathname.startsWith(PROJECTS_PATH_PREFIX)) {
+    const projectId = singleSegment(pathname, PROJECTS_PATH_PREFIX);
+    return projectId === undefined
+      ? { kind: 'projects' }
+      : { kind: 'project', projectId };
   }
   // `/schedules`, an id after it; any other path under it opens the list.
   if (

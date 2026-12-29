@@ -22,6 +22,7 @@ const question: HistoryEntry = {
     sentAt: null,
     files: [],
     mentions: [],
+    context: null,
   },
 };
 const answer: HistoryEntry = {

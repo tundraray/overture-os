@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import type { ConversationMatch, MarkedText } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'use-intl';
 import { formatListTime } from './formats';
+import { useProjectName } from './lib/shell/use-project-name';
 import { MarkedTextView } from './marked-text';
 
 /** Marks a match link: ↑/↓ of the match list and ↓ from the search field move focus between these. */
@@ -70,21 +71,35 @@ export function useWhere(match: ConversationMatch | null): string | null {
     : t('inMessage');
 }
 
+/** The project of a found conversation: its line under the title and its words in the accessible name. */
+export function useProjectOfMatch(match: ConversationMatch | null): {
+  project: string | null;
+  mark: string;
+} {
+  const t = useTranslations('projects');
+  const name = useProjectName(match?.projectId ?? null);
+  return name === null
+    ? { project: null, mark: '' }
+    : { project: t('ofChat', { name }), mark: t('matchMark', { name }) };
+}
+
 /**
  * What a match row says (search-result.md): the title, the date — «Archived · » before it for an archived
- * conversation (AC-02.5) — the where-found line and the accessible name. The sidebar's row and the palette's read it.
+ * conversation — the project, the where-found line and the accessible name. The sidebar's row and the palette's read it.
  */
 export function useMatchText(match: ConversationMatch, now: Date) {
   const t = useTranslations('shell');
   const format = useFormatter();
   const where = useWhere(match);
+  const { project, mark } = useProjectOfMatch(match);
   const title = match.title ?? t('thread.untitled');
   const listTime = formatListTime(format, match.at, now);
   const archived = match.archivedAt !== null;
   const date = archived
     ? t('search.archivedDate', { date: listTime })
     : listTime;
-  const nameTitle = archived ? t('search.archivedTitle', { title }) : title;
+  const nameTitle =
+    (archived ? t('search.archivedTitle', { title }) : title) + mark;
   const name =
     where === null || match.snippet === null
       ? t('search.titleMatchName', { title: nameTitle, date: listTime })
@@ -94,7 +109,7 @@ export function useMatchText(match: ConversationMatch, now: Date) {
           date: listTime,
           snippet: match.snippet.text,
         });
-  return { title, date, where, name };
+  return { title, date, project, where, name };
 }
 
 export function SearchResult({
@@ -108,7 +123,7 @@ export function SearchResult({
   now: Date;
   link: ReactElement;
 }) {
-  const { title, date, where, name } = useMatchText(match, now);
+  const { title, date, project, where, name } = useMatchText(match, now);
   const row = useRender({
     defaultTagName: 'button',
     render: link,
@@ -136,6 +151,11 @@ export function SearchResult({
               {date}
             </span>
           </span>
+          {project !== null && (
+            <span className="truncate text-caption text-muted-foreground">
+              {project}
+            </span>
+          )}
           {where !== null && (
             <span className="truncate text-caption text-muted-foreground">
               {where}

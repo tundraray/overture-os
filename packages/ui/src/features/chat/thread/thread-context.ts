@@ -12,6 +12,7 @@ import { useFeedSelector } from '../feed/feed-context';
 
 /**
  * Optional component overrides for the thread. `Welcome` replaces the empty thread's section.
+ * `EmptyPage`, when set, is the page of an empty thread in place of `Welcome` and the suggestions, over the docked field.
  * `DeletedNotice`, when set, marks the thread as deleted elsewhere (E-8): it
  * renders after the feed in place of the tray and the composer.
  * `FeedHeader` renders above the first message of the feed (a sub-agent's
@@ -38,6 +39,7 @@ export type ThreadComponents = {
   UserMessageBody?: ComponentType<{ children: ReactNode }> | undefined;
   SelectionAction?: ComponentType | undefined;
   Welcome?: ComponentType | undefined;
+  EmptyPage?: ComponentType | undefined;
   DeletedNotice?: ComponentType | undefined;
   FeedHeader?: ComponentType | undefined;
   TaskBrief?: ComponentType | undefined;

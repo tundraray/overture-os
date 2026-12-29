@@ -25,6 +25,7 @@ import {
   searchVector,
 } from './helpers';
 import { identityUsers } from './identity-users';
+import { projects } from './projects';
 import { runtimeTasks } from './runtime-tasks';
 
 export const conversations = app.table(
@@ -146,6 +147,10 @@ export const conversations = app.table(
     sectionId: uuid('section_id').references(() => conversationSections.id, {
       onDelete: 'set null',
     }),
+    /** Set only on a root, when it is created: the project the conversation belongs to; null — outside projects. */
+    projectId: uuid('project_id').references(() => projects.id, {
+      onDelete: 'restrict',
+    }),
     /** Set only on a root: when the owner archived it; the place stays, so a return puts it back. */
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
@@ -161,6 +166,8 @@ export const conversations = app.table(
     index('conversations_forked_from_idx').on(t.forkedFromId),
     /** The conversations of a section: the `set null` of a deleted section. */
     index('conversations_section_idx').on(t.sectionId),
+    /** The conversations of a project. */
+    index('conversations_project_idx').on(t.projectId),
     /** The owner's conversations, last changed first; the condition is the repository's `isRoot`. */
     index('conversations_owner_page_idx')
       .on(t.ownerId, t.updatedAt.desc(), t.id.desc())
@@ -175,7 +182,7 @@ export const conversations = app.table(
     ),
     check(
       'conversations_root_check',
-      sql`(${t.title} is not null) = (${t.parentId} is null) and (${t.updatedAt} is not null) = (${t.parentId} is null) and (${t.parentId} is null or (${t.pinnedAt} is null and ${t.sectionId} is null and ${t.archivedAt} is null))`,
+      sql`(${t.title} is not null) = (${t.parentId} is null) and (${t.updatedAt} is not null) = (${t.parentId} is null) and (${t.parentId} is null or (${t.pinnedAt} is null and ${t.sectionId} is null and ${t.archivedAt} is null and ${t.projectId} is null))`,
     ),
     /** One place at a time: a pinned conversation is in no section (KD-1, Invariant 1). */
     check(

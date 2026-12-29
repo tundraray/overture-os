@@ -1,3 +1,5 @@
+import ruProjects from './translations/ru/projects.json';
+import enProjects from './translations/en/projects.json';
 import ruSchedules from './translations/ru/schedules.json';
 import ruSpace from './translations/ru/space.json';
 import ruTracker from './translations/ru/tracker.json';
@@ -32,6 +34,7 @@ import ruFormats from './translations/ru/formats.json';
 import ruShell from './translations/ru/shell.json';
 
 const en = {
+  projects: enProjects,
   schedules: enSchedules,
   space: enSpace,
   tracker: enTracker,
@@ -50,6 +53,7 @@ const en = {
   shell: enShell,
 };
 const ru: typeof en = {
+  projects: ruProjects,
   schedules: ruSchedules,
   space: ruSpace,
   tracker: ruTracker,

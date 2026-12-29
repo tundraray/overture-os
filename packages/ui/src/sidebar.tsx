@@ -3,12 +3,17 @@ import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { mergeProps } from '@base-ui/react/merge-props';
 import { XIcon, PanelLeftIcon, PanelLeftOpenIcon } from 'lucide-react';
+import { useStore } from 'zustand';
+import {
+  createSidebarStore,
+  sidebarSettingsOf,
+  type SidebarStore,
+} from '@overture-os/client';
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '@overture-os/contracts';
 import { Button } from './button';
 import { cn } from './utils';
 import {
   SIDEBAR_DEFAULT_WIDTH,
-  SIDEBAR_MIN_WIDTH,
-  SIDEBAR_MAX_WIDTH,
   SIDEBAR_DRAWN_WIDTH,
   clampSidebarWidth,
   sidebarRoom,
@@ -61,9 +66,11 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
-  /** The saved width in px, 240–460. */
+  /** The settings the sidebar is drawn by, and where each is kept. */
+  settings: SidebarStore;
+  /** The width in force in px, 240–460. */
   width: number;
-  /** Keeps a width the user chose with the handle: state, the optional persistence callback. */
+  /** Keeps a width the user chose with the handle. */
   saveWidth: (width: number) => void;
   /** The open workspace's width with its handle line, or null once it closes; the sidebar yields to it. */
   setWorkspaceWidth: (width: number | null) => void;
@@ -93,6 +100,7 @@ function SidebarProvider({
   defaultWidth = SIDEBAR_DEFAULT_WIDTH,
   onOpenChange,
   onWidthChange,
+  defaultProject,
   className,
   style,
   children,
@@ -100,14 +108,42 @@ function SidebarProvider({
 }: React.ComponentProps<'div'> & {
   defaultOpen?: boolean;
   defaultWidth?: number;
+  /** The project the first frame belongs to, with its settings. */
+  defaultProject?: Parameters<typeof createSidebarStore>[0]['project'];
+  /** The ordinary settings alone: a project's are kept apart. */
   onOpenChange?: (open: boolean) => void;
-  onWidthChange?: (width: number, previous: number) => void;
+  onWidthChange?: (width: number) => void;
 }) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
-  const [open, _setOpen] = React.useState(defaultOpen);
-  const [width, setWidth] = React.useState(defaultWidth);
+  const [settings] = React.useState(() =>
+    createSidebarStore({
+      ordinary: { sidebarOpen: defaultOpen, sidebarWidth: defaultWidth },
+      saveOrdinary: (change) => {
+        if ('sidebarOpen' in change) onOpenChange?.(change.sidebarOpen);
+        else onWidthChange?.(change.sidebarWidth);
+      },
+      project: defaultProject,
+    }),
+  );
+  const open = useStore(
+    settings,
+    (state) => !state.folded && sidebarSettingsOf(state).sidebarOpen,
+  );
+  const width = useStore(
+    settings,
+    (state) => sidebarSettingsOf(state).sidebarWidth,
+  );
+  const placed = useStore(settings, (state) => state.placed);
   const wrapperRef = React.useRef<HTMLDivElement>(null);
+
+  // The frame with a project's settings is laid out while the transitions are off, then they are back.
+  React.useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (placed === 0 || wrapper === null) return;
+    wrapper.getBoundingClientRect();
+    wrapper.removeAttribute('data-placed');
+  }, [placed]);
 
   // A drawer left open while widening the window stays closed when it narrows again.
   React.useEffect(() => {
@@ -120,22 +156,19 @@ function SidebarProvider({
       { persist = true }: SetSidebarOpenOptions = {},
     ) => {
       const openState = typeof value === 'function' ? value(open) : value;
-      _setOpen(openState);
-
-      if (persist) onOpenChange?.(openState);
+      settings.fold(!persist && !openState);
+      if (persist) settings.change({ sidebarOpen: openState });
     },
-    [open, onOpenChange],
+    [open, settings],
   );
 
   const saveWidth = React.useCallback(
     (next: number) => {
       // The drag wrote the width straight into the root's style; state takes it over from here.
       wrapperRef.current?.style.setProperty('--sidebar-saved', `${next}px`);
-      if (next === width) return;
-      setWidth(next);
-      onWidthChange?.(next, width);
+      if (next !== width) settings.change({ sidebarWidth: next });
     },
-    [width, onWidthChange],
+    [width, settings],
   );
 
   const setWorkspaceWidth = React.useCallback((next: number | null) => {
@@ -172,6 +205,7 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      settings,
       width,
       saveWidth,
       setWorkspaceWidth,
@@ -185,6 +219,7 @@ function SidebarProvider({
       isMobile,
       openMobile,
       toggleSidebar,
+      settings,
       width,
       saveWidth,
       setWorkspaceWidth,
@@ -197,6 +232,7 @@ function SidebarProvider({
       <div
         ref={wrapperRef}
         data-slot="sidebar-wrapper"
+        data-placed={placed === 0 ? undefined : placed}
         style={
           {
             '--sidebar-saved': `${width}px`,
@@ -205,7 +241,7 @@ function SidebarProvider({
           } as React.CSSProperties
         }
         className={cn(
-          'group/sidebar-wrapper flex h-dvh w-full overflow-hidden md:bg-frame md:pr-(--frame-edge) md:pb-(--frame-edge) data-resizing:cursor-col-resize data-resizing:select-none',
+          'group/sidebar-wrapper flex h-dvh w-full overflow-hidden md:bg-frame md:pr-(--frame-edge) md:pb-(--frame-edge) data-resizing:cursor-col-resize data-resizing:select-none data-placed:[--duration-panel:0ms]',
           className,
         )}
         {...props}

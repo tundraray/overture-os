@@ -1,7 +1,8 @@
 'use client';
 import { ArrowUpRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { type ComponentProps } from 'react';
+import { useCallback, type ComponentProps } from 'react';
+import { useStore } from 'zustand';
 import type { ThreadDocumentsView } from '@overture-os/contracts';
 import {
   documentPath,
@@ -9,6 +10,7 @@ import {
   feedThreadIdOf,
   type DocumentPartData,
   type NewDocumentData,
+  type ShownDocument,
 } from '@overture-os/client';
 import { cn } from '../../../utils';
 import { buttonVariants } from '../../../button';
@@ -103,7 +105,7 @@ export function DocumentsTab({
         if (threadId !== null)
           panel.open(
             threadId,
-            { kind: 'document', threadId, documentId: id, name: title },
+            { kind: 'document', documentId: id, name: title },
             button,
           );
       }}
@@ -112,18 +114,31 @@ export function DocumentsTab({
 }
 
 export function DocumentTab(
-  props: Omit<ComponentProps<typeof DocumentTabBody>, 'pageAction'>,
+  props: Omit<ComponentProps<typeof DocumentTabBody>, 'pageAction' | 'onShown'>,
 ) {
+  const { documentId } = props;
+  const { panel } = useShellServices();
+  const place = useStore(panel, (state) => state.place);
+  // Another conversation with the same document opens it anew: an earlier version read in one is not on screen in the other.
+  const visit = useStore(panel, (state) => state.visit);
+  const onShown = useCallback(
+    (shown: ShownDocument | null) =>
+      panel.showDocument(place, documentId, shown),
+    [panel, place, documentId],
+  );
   const t = useTranslations('agents.documents');
   // A document of a trainer's conversation is not in Space: it has no page to share or delete it on.
   const inSpace = useFeedStoreSelector(
     useConversationFeed(),
     ({ view }) => view !== null && view.training === null,
-    false,
+    // A new chat's panel holds only documents opened from their project.
+    true,
   );
   return (
     <DocumentTabBody
+      key={visit}
       {...props}
+      onShown={onShown}
       pageAction={
         inSpace
           ? (data) => (

@@ -2,6 +2,7 @@ import {
   CHAT_TASK_TYPE,
   type FileSummary,
   type Mention,
+  type MessageContext,
   type MessageTool,
   type ModelChoice,
   type NotificationLevel,
@@ -114,6 +115,10 @@ export interface SessionStart {
   readonly files?: readonly FileSummary[];
   /** The mentions of the first message with their snapshots (composer-context KD-1); none when absent. */
   readonly mentions?: readonly Mention[];
+  /** At a conversation's root, what the user had open when he sent the first message; no context when absent. */
+  readonly screen?: MessageContext['screen'];
+  /** At a conversation's root, the project it belongs to for good; outside projects when absent. */
+  readonly projectId?: string;
 }
 
 /** A `conversations` row: the run's name, parent, origin read through its version, and first-run mark. */
@@ -186,6 +191,8 @@ export interface RootSession {
   readonly sectionId: string | null;
   /** When it was archived; `null` — not in the archive. */
   readonly archivedAt: Date | null;
+  /** The project it belongs to; `null` — outside projects. */
+  readonly projectId: string | null;
 }
 
 /** Reads a root's row as a root session; a row without a title or a list time is not a root's. */
@@ -217,6 +224,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
     pinnedAt: row.pinnedAt,
     sectionId: row.sectionId,
     archivedAt: row.archivedAt,
+    projectId: row.projectId,
   };
 }
 
@@ -327,6 +335,7 @@ export class Sessions {
         subagent: run.subagent,
         firstRun,
         forkedThroughSeq: start.forkedThroughSeq ?? null,
+        projectId: start.projectId ?? null,
       },
       // The tools of a conversation's first message stay on the root's task (plan Notes 9a).
       {
@@ -336,6 +345,14 @@ export class Sessions {
         sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
         files: [...(start.files ?? [])],
         mentions: [...(start.mentions ?? [])],
+        context:
+          start.screen === undefined
+            ? null
+            : {
+                projectId: start.projectId ?? null,
+                threadId: taskId,
+                screen: start.screen,
+              },
       },
       start.firstEntryAt,
     );

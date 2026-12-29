@@ -24,24 +24,10 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
 
-describe('Shell: sending into a thread deleted elsewhere (AC-08.5e, UXRD E-8 / TH-07 "Deleted while open")', () => {
-  // AC-08.5e: "If a send got 404 THREAD_NOT_FOUND (the conversation was deleted in another tab), then the system shall
-  //   keep the feed visible, show the notice «Chat deleted» / «It was deleted in another tab or window.»
-  //   with the «New chat» button and without «Regenerate», and hide the composer."
-  // Traces: PRD FR-06 / AC-16.1 (deleted thread does not "resurrect"); design-web.md Flow 1 «Failure handling»: 404
-  //   THREAD_NOT_FOUND on POST /api/threads/:id/messages leaves no optimistic entry and turns the conversation «deleted»
-  //   (FeedStore → ShellStatus 'deleted' → resolveMainView → ThreadComponents.DeletedNotice; Thread hides the composer).
-  // EARS: If-then (404 THREAD_NOT_FOUND branch of POST /api/threads/:id/messages; other refusals = MC-27, covered by UC-2)
-  // ROI: 2.1 | Business Value: 7 (no zombie thread, a clear dead end) | Frequency: 2 (multi-tab only) | Legal: false | Defect Detection: 9 (the 404 code must reach ShellStatus through the feed store)
-  // Behavior: /chat/a open with history → send "One more question" → POST /api/threads/a/messages 404 { errorCode: 'THREAD_NOT_FOUND' }
-  //   → after the feed an inline notice «Chat deleted» + «New chat» (no TH-08 block, no «Regenerate»);
-  //   composer hidden; feed stays
-  // Primary failure mode: the 404 is shown as the generic TH-08 block (or its English server text) instead of the notice,
-  //   the composer stays, the feed disappears, or a silent POST /api/threads resurrects the thread
-  // @category: edge-case
-  // @dependency: FeedStore.send (404 → ShellStatus deleted), resolveMainView, Thread (composer hidden), DeletedNotice slot, MSW
-  // @complexity: high
-  it('AC-08.5e: 404 THREAD_NOT_FOUND on send shows the inline «Chat deleted» notice instead of the error block, hides the composer, keeps the feed', async () => {
+describe('Shell: sending into a conversation that is gone', () => {
+  // Catches: the 404 shown as an ordinary send error over a feed that must not stay on screen, the typed text lost, or
+  //   a silent POST /api/threads that brings the conversation back.
+  it('a 404 on send replaces the feed with «Chat not found», which gives the unsent text back', async () => {
     // Arrange
     const threadA = threadSummary({ id: 'a', title: 'Conversation A' });
     let sendCalls = 0;
@@ -75,7 +61,7 @@ describe('Shell: sending into a thread deleted elsewhere (AC-08.5e, UXRD E-8 / T
       }),
     );
     const user = userEvent.setup();
-    const { container, router, setPathname } = renderWithRuntime({
+    const { router, setPathname } = renderWithRuntime({
       pathname: '/chat/a',
       pointer: 'fine',
     });
@@ -86,49 +72,30 @@ describe('Shell: sending into a thread deleted elsewhere (AC-08.5e, UXRD E-8 / T
       screen.getByRole('textbox', { name: 'Message' }),
       'One more question{Enter}',
     );
-    const title = await screen.findByText('Chat deleted');
 
-    // Assert (notice, in place of the TH-08 block)
-    const reason = screen.getByText('It was deleted in another tab or window.');
+    // Assert
     expect(
-      screen.getByText('First answer').compareDocumentPosition(title),
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    // An inline notice in the feed, not a screen: h2 under the page h1 (design ThreadNotice `deleted`).
-    expect(
-      screen.queryByRole('heading', { level: 1, name: 'Chat deleted' }),
-    ).toBeNull();
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Chat deleted' }),
-    ).toBe(title);
-    expect(screen.getByRole('alert')).toBe(reason);
-    const notice = title.closest<HTMLElement>('section');
-    if (notice === null)
-      throw new Error('«Chat deleted» is not inside its notice section');
-    const newChat = within(notice).getByRole('button', { name: 'New chat' });
-    expect(newChat).toHaveAccessibleDescription(
-      'It was deleted in another tab or window.',
-    );
-    expect(
-      screen.queryAllByRole('button', { name: 'Regenerate' }),
-    ).toHaveLength(0);
-    expect(container).not.toHaveTextContent(/Couldn't get a reply/);
-    expect(container).not.toHaveTextContent('Thread not found');
-    expect(container.querySelector('[data-slot="message-error"]')).toBeNull();
-
-    // Assert (feed and composer)
+      await screen.findByRole('heading', { level: 1, name: 'Chat not found' }),
+    ).toHaveFocus();
+    expect(screen.queryByText('First answer')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
-    for (const text of ['First question', 'First answer']) {
-      expect(screen.getByText(text)).toBeInTheDocument();
-    }
-    // Focus was in the composer that is now hidden: it moves to «New chat» (UXRD 7.4).
-    expect(newChat).toHaveFocus();
+    await user.click(
+      screen.getByRole('button', { name: 'Copy what you typed' }),
+    );
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe('One more question');
 
     // Assert (no resurrection)
     expect(sendCalls).toBe(1);
     expect(createCalls).toBe(0);
 
     // Act 2
-    await user.click(newChat);
+    await user.click(
+      within(screen.getByRole('region', { name: 'Chat not found' })).getByRole(
+        'button',
+        { name: 'New chat' },
+      ),
+    );
 
     // Assert 2
     expect(router.push).toHaveBeenCalledWith('/');

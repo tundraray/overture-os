@@ -84,7 +84,8 @@ import {
 } from './round-move';
 import { reAsksOf, selfLearningSettings } from './training-reads';
 
-const PAST_DELETED = 'The past task was deleted.';
+/** Why a past task its owner deleted, or one of a project the starter does not see, leaves the round. */
+const PAST_UNAVAILABLE = 'The past task is not available.';
 
 /** The pool's task of the base's replays, closed by code when they end. */
 const REPLAY_BASE_TASK = 2;
@@ -120,7 +121,7 @@ type ReplayStart =
       readonly description: string;
     }
   | { readonly kind: 'refused'; readonly refusal: StartRefusal }
-  | { readonly kind: 'deleted' };
+  | { readonly kind: 'unavailable' };
 
 /** A child this step starts in its commit, and the place of the list its id goes into. */
 type Launch = StartChildRequest & {
@@ -320,7 +321,8 @@ async function withRunsReset(
 
 /**
  * A replay of a past task on a version, under the past run's name and description, on the version's model or else
- * the past run's, checked by `resolveStart` on behalf of the starter; a past task its owner deleted is not replayed.
+ * the past run's, checked by `resolveStart` on behalf of the starter; a past task its owner deleted or
+ * one of a project the starter does not see is not replayed.
  */
 async function replayStart(
   input: StepInput,
@@ -328,11 +330,12 @@ async function replayStart(
   version: Awaited<ReturnType<Trainer['startDeps']['library']['version']>>,
 ): Promise<ReplayStart> {
   const { trainer, ctx, training } = input;
-  const live = await trainer.conversationRows.pastTasks(training.agentId, {
+  const available = await trainer.conversationRows.pastTasks(training.agentId, {
+    viewerId: agentOwner(ctx),
     limit: 1,
     conversationId: pastId,
   });
-  if (live.length === 0) return { kind: 'deleted' };
+  if (available.length === 0) return { kind: 'unavailable' };
   const past = await trainer.sessions.get(pastId);
   if (past === undefined) throw new Error(`Past task ${pastId} has no session`);
   const resolved = await resolveStart(
@@ -381,8 +384,8 @@ async function baseStep(input: StepInput): Promise<Plan> {
     if (version === undefined) break;
     if (replay.replayId !== null || replay.excluded !== null) continue;
     const start = await replayStart(input, replay.pastConversationId, version);
-    if (start.kind === 'deleted')
-      baseReplays[index] = { ...replay, excluded: PAST_DELETED };
+    if (start.kind === 'unavailable')
+      baseReplays[index] = { ...replay, excluded: PAST_UNAVAILABLE };
     else if (start.kind === 'refused') {
       refusals.push(start.refusal);
       baseReplays[index] = {
@@ -535,8 +538,8 @@ async function decidePair(
           index,
         },
       };
-    if (start.kind === 'deleted')
-      return { pair: notAssessed(pair, 'start_refused', PAST_DELETED) };
+    if (start.kind === 'unavailable')
+      return { pair: notAssessed(pair, 'start_refused', PAST_UNAVAILABLE) };
     return {
       pair: notAssessed(
         pair,
@@ -575,10 +578,10 @@ async function decidePair(
   ]);
   if (baseText === null && attemptText === null)
     return { pair: { ...pair, base: NO_RESULT, attempt: NO_RESULT } };
-  const past = await pastOf(trainer, base.pastConversationId);
-  // A past task its owner deleted while the attempt ran is recorded as a refused start, as one deleted before it.
+  const past = await pastOf(trainer, base.pastConversationId, owner);
+  // A past task gone while the attempt ran is recorded as a refused start, as one gone before it.
   if (past === undefined)
-    return { pair: notAssessed(pair, 'start_refused', PAST_DELETED) };
+    return { pair: notAssessed(pair, 'start_refused', PAST_UNAVAILABLE) };
   if (baseText === null || attemptText === null)
     return {
       pair: {
@@ -966,14 +969,20 @@ export async function reportDocument(
 
 /**
  * What the judge sees of a past task: its task, its report or else its short answer, and the user's re-asks;
- * `undefined` once its owner has deleted it.
+ * `undefined` once its owner has deleted it or its project is closed to the starter.
  */
 async function pastOf(
   trainer: Trainer,
   pastId: string,
+  starterId: string,
 ): Promise<PastTask | undefined> {
+  const available = await trainer.trainingRows.availablePastTasks(
+    [pastId],
+    starterId,
+  );
+  if (available.length === 0) return undefined;
   const past = await trainer.sessions.get(pastId);
-  if (past === undefined) return undefined;
+  if (past === undefined) throw new Error(`Past task ${pastId} has no session`);
   const task = await trainer.tasks.get(pastId, past.ownerId);
   return {
     task: await trainer.history.taskText(pastId),

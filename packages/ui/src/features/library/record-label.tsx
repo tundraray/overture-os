@@ -253,7 +253,7 @@ function RecordChip({
     <Chip
       icon={RECORD_KIND_ICON[data.kind]}
       name={data.name}
-      plugin={data.plugin ?? undefined}
+      detail={data.plugin ?? undefined}
       title={hint === null ? data.name : `${data.name} · ${hint.text}`}
       onRemove={onRemove}
     />

@@ -14,6 +14,7 @@ import {
 } from '../rules/request-tools';
 import { catalogueSections, unavailableSections } from './catalogue-sections';
 import { entriesOf } from './deliver';
+import { hiddenMaterialSection } from './message-materials';
 import { modeSections } from './mode-sections';
 import { attendanceOf, messageMarksOf } from './offered-tools';
 import { skillSections } from './skill-block';
@@ -72,7 +73,7 @@ export async function readStepRequest(
   // The turn's tools with the scripts of the skills the step loaded and the owner's records: read once for the
   // sections and the calls, never kept.
   const tools = await stepToolsOf(agent, ctx, turn, state);
-  const { scheduleId, planMode, awaitsTrainer } = await messageMarksOf(
+  const { scheduleId, planMode, awaitsTrainer, written } = await messageMarksOf(
     agent,
     ctx,
     delivered,
@@ -115,6 +116,7 @@ export async function readStepRequest(
           connectable: turn.connectable,
         }),
         ...unavailableSections(unavailable),
+        ...hiddenMaterialSection(written, state.entries),
         ...modeSections({ planMode, awaitsTrainer, attendance }),
       ],
       timeZone: context.timeZone,

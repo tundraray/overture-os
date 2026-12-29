@@ -33,6 +33,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FULL_SCREEN_DIALOG,
 } from '../../dialog';
 import { CAPTION } from '../../documents/form-parts';
 import { FormError, FormNote } from '../../form-feedback';
@@ -70,10 +71,6 @@ export type ShareRecord = Pick<
  */
 type ShareVariant = 'user' | 'admin';
 
-/** Below 768 px the window takes the whole screen in place of the bottom sheet. */
-export const SHARE_DIALOG =
-  'max-md:h-dvh max-md:max-h-dvh! max-md:content-start max-md:rounded-none! max-md:border-0';
-
 type ShareDialogProps = {
   record: ShareRecord;
   variant: ShareVariant;
@@ -104,7 +101,7 @@ function ShareDialog({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="wide" className={SHARE_DIALOG}>
+      <DialogContent size="wide" className={FULL_SCREEN_DIALOG}>
         <DialogHeader>
           <DialogTitle>
             {t('share.title', { name: builtinName(record, locale) })}
@@ -410,7 +407,9 @@ export function AudienceForm({
   admin,
   ...props
 }: AudienceFormProps & { admin: boolean }) {
-  return admin ? (
+  // A right taken away while the form is open refuses the save: the form stays with the choice and the reason.
+  const [openedByAdmin] = useState(admin);
+  return openedByAdmin ? (
     <AdminHoldersForm {...props} />
   ) : (
     <HoldersForm {...props} roles={null} />
@@ -580,7 +579,11 @@ function HolderSearch({
       // The list is already narrowed: roles here, users by the server.
       filter={null}
       value={[...chosen]}
-      onValueChange={onChange}
+      onValueChange={(next: Holder[], details) => {
+        // Esc over the closed list would take every holder away; it closes the dialog.
+        if (details.reason === 'escape-key') details.allowPropagation();
+        else onChange(next);
+      }}
       isItemEqualToValue={(item: Holder, value: Holder) =>
         holderKey(item) === holderKey(value)
       }
@@ -589,6 +592,8 @@ function HolderSearch({
       onInputValueChange={setQuery}
     >
       <ComboboxInput
+        // The holders may be read after the dialog has opened, so the field takes focus when it appears.
+        autoFocus
         render={<Input className="text-ui" />}
         aria-label={t(lead ? 'share.searchUser' : 'share.search')}
         placeholder={t(

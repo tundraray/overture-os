@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { DelayedMessage } from '@overture-os/contracts';
 import { ApiRequestError } from '@overture-os/client';
 import { testTranslator } from './test-support';
 import {
@@ -10,6 +11,10 @@ import {
 const t = testTranslator('chat');
 
 const CHIP = { id: 'r1', kind: 'agent', name: 'Log review' } as const;
+const of = (
+  tools: DelayedMessage['tools'],
+  screen: DelayedMessage['screen'] = null,
+) => ({ tools, screen });
 
 /** A refusal as `apiRequest` builds it; the body's own text must never reach the screen. */
 const refused = (status: number, code: string): ApiRequestError =>
@@ -27,22 +32,38 @@ describe('texts of a delayed message', () => {
   it.each<[string, () => string | null, string | null]>([
     [
       'refusal agent_unavailable names the chip',
-      () => delayedReasonText(t, 'agent_unavailable', [CHIP]),
+      () => delayedReasonText(t, 'agent_unavailable', of([CHIP])),
       'agent “Log review” is no longer available to you',
     ],
     [
       'refusal agent_unavailable of several records names none',
       () =>
-        delayedReasonText(t, 'agent_unavailable', [
-          CHIP,
-          { ...CHIP, id: 'r2', name: 'Review' },
-        ]),
+        delayedReasonText(
+          t,
+          'agent_unavailable',
+          of([CHIP, { ...CHIP, id: 'r2', name: 'Review' }]),
+        ),
       'one of the chosen agents and skills is no longer available to you',
     ],
     [
       'refusal conversation_closed',
-      () => delayedReasonText(t, 'conversation_closed', [CHIP]),
+      () => delayedReasonText(t, 'conversation_closed', of([CHIP])),
       'the conversation no longer accepts messages',
+    ],
+    [
+      'refusal not_accepted of a message with an open document points at it',
+      () =>
+        delayedReasonText(
+          t,
+          'not_accepted',
+          of([], { kind: 'document', documentId: 7, version: 3 }),
+        ),
+      'the open document or file may no longer be available. Send the text again without it',
+    ],
+    [
+      'refusal not_accepted of a message without one',
+      () => delayedReasonText(t, 'not_accepted', of([])),
+      "the platform didn't accept the message",
     ],
     [
       'delay refused with RECORD_NOT_FOUND',

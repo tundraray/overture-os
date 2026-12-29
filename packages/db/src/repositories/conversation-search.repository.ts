@@ -12,7 +12,6 @@ import {
   agentVersions,
   conversations,
   USER_MESSAGE_KINDS,
-  isStarredText,
   messages,
   messageText,
   runtimeTasks,
@@ -28,6 +27,7 @@ import {
   storableText,
 } from '../schema/helpers';
 import { seenByOwner } from './seen-by-owner';
+import { isStarredText } from './starred-text';
 
 /** Position of a found place in the search order: its time in ms and its place key. */
 export interface SearchPosition {
@@ -72,6 +72,8 @@ export type ConversationSearchRow = {
   readonly rootTitle: string;
   /** When the root was archived, ISO with ms; `null` outside the archive. */
   readonly rootArchivedAt: string | null;
+  /** The root's project; `null` outside projects. */
+  readonly rootProjectId: string | null;
   readonly conversationId: string;
   /** The conversation of the place has a parent: a sub-agent's. */
   readonly subagent: boolean;
@@ -204,7 +206,8 @@ export class ConversationSearchRepository {
       input.threadId === undefined
         ? sql``
         : sql`and ${place.id}::text = ${input.threadId} and ${place.parentId} is null`;
-    const live = sql`${task.taskId} = ${place.id} and ${seenByOwner(place, task, input.ownerId)} ${inThread}`;
+    const live = sql`${task.taskId} = ${place.id} and ${root.id} = ${task.rootId}
+      and ${seenByOwner({ conversation: place, task, root }, input.ownerId)} ${inThread}`;
     /** A built-in start tool (an MCP tool of the same name has a server and is searched). */
     const notStartTool = (content: AnyPgColumn) =>
       sql`not ((${content} ->> 'server') is null and (${content} ->> 'tool') in (${sql.join(START_TOOLS.map(literal), sql`, `)}))`;
@@ -224,7 +227,7 @@ export class ConversationSearchRepository {
         select 't:' || ${place.id} as key, ${atMs(place.updatedAt)} as at, ${literal(title)} as place,
           ${place.id} as conversation_id, null::integer as seq, null::text as call_id, null::text as tool,
           null::integer as entry_seq, ${task.rootId} as root_id
-        from ${conversations} ${place}, ${runtimeTasks} ${task}
+        from ${conversations} ${place}, ${runtimeTasks} ${task}, ${conversations} ${root}
         where ${searchVector(place.title)} @@ ${query} and ${place.parentId} IS NULL and ${live}
         union all
         select case when ${entry.kind} = ${literal(toolResult)}
@@ -234,7 +237,8 @@ export class ConversationSearchRepository {
           case when ${entry.kind} = ${literal(toolResult)} then ${literal(toolResult)} else ${literal(message)} end,
           ${entry.conversationId}, ${entry.seq},
           ${entry.callId}, ${entry.content} ->> 'tool', ${entry.seq}, ${task.rootId}
-        from ${messages} ${entry}, ${conversations} ${place}, ${runtimeTasks} ${task}
+        from ${messages} ${entry}, ${conversations} ${place}, ${runtimeTasks} ${task},
+          ${conversations} ${root}
         where ${searchVector(messageText(entry.content))} @@ ${query}
           and ${isOneOf(entry.kind, SEARCHED_MESSAGE_KINDS)}
           and ${place.id} = ${entry.conversationId} and ${live}
@@ -246,7 +250,7 @@ export class ConversationSearchRepository {
           ${literal(toolResult)}, ${result.conversationId}, ${record.seq}, ${result.callId}, ${record.content} ->> 'tool',
           null, ${task.rootId}
         from ${toolResults} ${result}, ${messages} ${record}, ${conversations} ${place},
-          ${runtimeTasks} ${task}
+          ${runtimeTasks} ${task}, ${conversations} ${root}
         where ${searchVector(result.text)} @@ ${query}
           and ${record.conversationId} = ${result.conversationId} and ${record.callId} = ${result.callId}
           and ${record.kind} = ${literal(toolResult)} and ${notStartTool(record.content)}
@@ -261,6 +265,7 @@ export class ConversationSearchRepository {
       select page.key, to_char(page.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at,
         page.place, page.root_id as "rootId", ${root.title} as "rootTitle",
         to_char(${root.archivedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "rootArchivedAt",
+        ${root.projectId} as "rootProjectId",
         page.conversation_id as "conversationId", ${place.parentId} is not null as subagent,
         coalesce(${place.subagent}, ${agents.name}) as name,
         coalesce(procedure_parent.seq, page.seq) as seq, page.call_id as "callId", page.tool, fragment.headline,
@@ -355,7 +360,7 @@ export class ConversationSearchRepository {
           ${isOneOf(entry.kind, SEARCHED_MESSAGE_KINDS)}
           and ${isOneOf(entry.kind, USER_MESSAGE_KINDS)}
           and ${place.id} = ${entry.conversationId} and ${place.parentId} is null
-          and ${task.taskId} = ${place.id} and ${seenByOwner(place, task, input.ownerId)}
+          and ${task.taskId} = ${place.id} and ${seenByOwner({ conversation: place, task, root: place }, input.ownerId)}
           ${inThread}
           and ${messageText(entry.content)} <> ''
           and jsonb_typeof(${entry.content} -> 'schedule') is distinct from 'object'

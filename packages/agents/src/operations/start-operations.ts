@@ -115,9 +115,11 @@ export class StartOperations {
     schedule,
     files,
     mentions,
+    screen,
     title,
     trackerTask,
     choice,
+    projectId,
   }: StartRequest): Promise<{ agentId: string }> {
     const started = await startRun(
       this.starting,
@@ -140,6 +142,8 @@ export class StartOperations {
         ...(schedule === undefined ? {} : { schedule }),
         ...(files === undefined ? {} : { files }),
         ...(mentions === undefined ? {} : { mentions }),
+        ...(screen === undefined ? {} : { screen }),
+        ...(projectId === undefined ? {} : { projectId }),
       },
       {
         ...(agentId === undefined ? {} : { agentId }),
@@ -192,8 +196,8 @@ export class StartOperations {
         callerModel: await this.parentModel(task.parentId),
       },
     );
-    // A restarted child keeps the call that started the agent it replaces; its task keeps its files (DC-12)
-    // and its mentions with their snapshots (composer-context Invariant 3).
+    // A restarted child keeps the call that started the agent it replaces; its task keeps its files,
+    // its mentions with their snapshots and what the user had open.
     const assignment = await this.history.task(agentId);
     const restartStart: SessionStart = {
       run: started.run,
@@ -201,6 +205,9 @@ export class StartOperations {
       prompt: assignment.text,
       files: assignment.files,
       mentions: assignment.mentions,
+      ...(assignment.context === null
+        ? {}
+        : { screen: assignment.context.screen }),
       ...(session.startCallId === null
         ? {}
         : { startCallId: session.startCallId }),

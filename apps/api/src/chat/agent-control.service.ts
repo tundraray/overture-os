@@ -7,6 +7,7 @@ import {
   type McpAppAnswer,
   type McpAppScope,
   mcpToolName,
+  ShownMessages,
   ViewOperations,
   ConversationOperations,
   ControlOperations,
@@ -45,6 +46,8 @@ import {
   Inbox,
   monthOf,
   QUESTION_TASK_TYPE,
+  RuntimeError,
+  type Task,
   TaskControl,
   TokenLedger,
 } from '@overture-os/runtime';
@@ -58,6 +61,7 @@ import {
   toConfirmation,
   toHistoryEntry,
   toDeepAgentRunView,
+  shownPending,
   toPending,
   testRunSummaryOf,
   toWindowFields,
@@ -67,11 +71,10 @@ import { TrainingService } from '../training/training.service';
 const agentNotFound = () => httpError('AGENT_NOT_FOUND');
 
 /**
- * The agent routes, decisions and spend (design-chat.md, Contract Definitions, KD-7,
- * DC-3). Each agent page checks ownership through the agents package and
- * refuses a conversation's root: for the web the root is not an agent. A malformed, missing or foreign
- * id answers as a missing one. Agents and the conversations — their root sessions — are reached only
- * through `agents` and `runtime`.
+ * The agent routes, decisions and spend. Each route reads the task by its owner and the root of its tree as the owner's conversation; an agent page
+ * refuses a conversation's root: for the web the root is not an agent. A malformed, missing or foreign id and one in a
+ * conversation closed to the owner answer as a missing one. Agents and the conversations — their root sessions — are
+ * reached only through `agents` and `runtime`.
  */
 @Injectable()
 export class AgentControlService {
@@ -85,6 +88,7 @@ export class AgentControlService {
     @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(StartOperations) private readonly starts: StartOperations,
     @Inject(Inbox) private readonly inbox: Inbox,
+    @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
     @Inject(TokenLedger) private readonly ledger: TokenLedger,
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
     @Inject(ConversationsRepository)
@@ -119,11 +123,9 @@ export class AgentControlService {
     ownerId: string,
     query: HistoryQuery,
   ): Promise<AgentPageView> {
-    const task = await this.ownedTask(requestedAgentId, ownerId);
+    const task = await this.seenAgentTask(requestedAgentId, ownerId);
     if (task.parentId === null) throw agentNotFound();
     const agentId = task.taskId;
-    const conversation = await this.conversationOps.root(task.rootId, ownerId);
-    if (conversation === undefined) throw agentNotFound();
     const [
       { agents: views, confirmations, scripts },
       window,
@@ -153,11 +155,15 @@ export class AgentControlService {
     return {
       agent: {
         ...toAgentView(view),
-        threadId: conversation.rootId,
+        threadId: task.rootId,
         ...(parentDescription === undefined ? {} : { parentDescription }),
       },
       ...toWindowFields(window, query),
-      pending: toPending(messages, views, scripts, confirmations),
+      pending: await shownPending(
+        this.shownMessages,
+        ownerId,
+        toPending(messages, views, scripts, confirmations),
+      ),
       decisions: confirmations
         .filter((confirmation) => confirmation.agentId === agentId)
         .map((confirmation) => toConfirmation(confirmation, views)),
@@ -220,7 +226,7 @@ export class AgentControlService {
    * A malformed, missing or foreign id is `AGENT_NOT_FOUND`.
    */
   async tasks(agentId: string, ownerId: string): Promise<AgentTasksView> {
-    if (!isUuid(agentId)) throw agentNotFound();
+    await this.seenAgentTask(agentId, ownerId);
     return this.views.taskList(agentId, ownerId);
   }
 
@@ -263,7 +269,7 @@ export class AgentControlService {
    */
   async stop(agentId: string, ownerId: string): Promise<StopResponse> {
     if (!isUuid(agentId)) throw agentNotFound();
-    const task = await asAgent(this.taskControl.get(agentId, ownerId));
+    const task = await asAgent(this.seenTask(agentId, ownerId));
     if (
       task.parentId === null &&
       (await this.training.ofConversation(agentId)) === undefined
@@ -296,6 +302,7 @@ export class AgentControlService {
     decision: DecisionRequest,
   ): Promise<DecisionResponse> {
     if (!isUuid(decisionId)) throw httpError('DECISION_NOT_FOUND');
+    await this.seenTask(decisionId, ownerId);
     const outcome = await mcpAnswer(
       this.control.resolveConfirmation({
         decisionId,
@@ -346,7 +353,7 @@ export class AgentControlService {
     ownerId: string,
     request: McpAppRequest,
   ): Promise<McpAppResponse> {
-    await this.ownedTask(agentId, ownerId);
+    await this.seenAgentTask(agentId, ownerId);
     if (request.method === 'resources/list') return { resources: [] };
     const scope: McpAppScope = {
       ownerId,
@@ -373,9 +380,25 @@ export class AgentControlService {
     return { month, costUsd };
   }
 
-  private ownedTask(agentId: string, ownerId: string) {
+  /**
+   * The owner's task whose conversation he sees; one in a conversation closed to him is `TASK_NOT_FOUND` of the
+   * runtime, as a missing one.
+   */
+  private async seenTask(taskId: string, ownerId: string): Promise<Task> {
+    const task = await this.taskControl.get(taskId, ownerId);
+    if ((await this.conversationOps.root(task.rootId, ownerId)) === undefined)
+      throw new RuntimeError('TASK_NOT_FOUND', `Task ${taskId} not found`);
+    return task;
+  }
+
+  /** The task of an agent in a conversation the owner sees, its root included. */
+  private seenAgentTask(agentId: string, ownerId: string): Promise<Task> {
     if (!isUuid(agentId)) throw agentNotFound();
-    return agentTask(this.taskControl, agentId, ownerId);
+    return agentTask(
+      { get: (id, owner) => this.seenTask(id, owner) },
+      agentId,
+      ownerId,
+    );
   }
 
   /** The owner's agent outside the conversation root. */
@@ -385,7 +408,11 @@ export class AgentControlService {
   ): Promise<AgentsAgentView> {
     if (!isUuid(agentId)) throw agentNotFound();
     const view = await this.views.get(agentId, ownerId);
-    if (view.parentId === null) throw agentNotFound();
+    if (
+      view.parentId === null ||
+      (await this.conversationOps.root(view.rootId, ownerId)) === undefined
+    )
+      throw agentNotFound();
     return view;
   }
 }

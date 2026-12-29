@@ -3,11 +3,11 @@ import { signalConversation } from '@overture-os/agents';
 import {
   type ItemAudience,
   type ItemAudienceBody,
-  ItemLevelSchema,
+  type ProjectView,
   SPACE_PAGE_SIZE,
   type SharedItemKind,
+  SpaceDocumentSchema,
   SpaceItemSchema,
-  type SpaceItem,
   type SpacePage,
   type SpaceQuery,
 } from '@overture-os/contracts';
@@ -23,7 +23,7 @@ import {
 } from '@overture-os/db';
 import { z } from 'zod';
 import { AuditLog } from '../audit/audit-log';
-import { apiError, httpError } from '../common/api-error';
+import { httpError } from '../common/api-error';
 import {
   CursorTimeSchema,
   decodeCursor,
@@ -31,7 +31,7 @@ import {
 } from '../common/opaque-cursor';
 import { personName } from '../common/person-name';
 import { IdentityDirectory } from '../identity/identity-directory';
-import { Audiences } from '../library/records/audiences';
+import { assertViewOnly, Audiences } from '../library/records/audiences';
 import { ItemAccess, itemNotFound, liveThreadId } from './item-access';
 
 const SpaceCursorSchema = z.strictObject({
@@ -40,9 +40,9 @@ const SpaceCursorSchema = z.strictObject({
   id: z.string(),
 }) satisfies z.ZodType<SpacePosition>;
 
-/** An item of the list as its viewer may see it: only the owner learns of the conversation. */
-function toSpaceItem(row: SpaceRow): SpaceItem {
-  return SpaceItemSchema.parse({
+/** The fields of an item as its viewer may see it: only the owner learns of the conversation. */
+function itemFields(row: SpaceRow) {
+  return {
     ...row,
     updatedAt: new Date(row.updatedMs).toISOString(),
     owner: {
@@ -51,7 +51,7 @@ function toSpaceItem(row: SpaceRow): SpaceItem {
     },
     ...(row.kind === 'document' ? { id: Number(row.id) } : {}),
     ...(row.access === 'owner' ? { threadId: row.rootId } : {}),
-  });
+  };
 }
 
 /** A document or a file its owner manages. */
@@ -109,7 +109,7 @@ export class SpaceService {
     const shown = rows.slice(0, SPACE_PAGE_SIZE);
     const last = shown.at(-1);
     return {
-      items: shown.map(toSpaceItem),
+      items: shown.map((row) => SpaceItemSchema.parse(itemFields(row))),
       total,
       nextCursor:
         last === undefined || rows.length === shown.length
@@ -122,13 +122,23 @@ export class SpaceService {
     };
   }
 
+  /** Every document of the project's conversations the viewer may open, last changed first. */
+  async projectDocuments(
+    viewerId: string,
+    projectId: string,
+  ): Promise<ProjectView['documents']> {
+    const viewer = await this.identity.viewerOf(viewerId);
+    const rows = await this.items.projectDocuments(viewer, projectId);
+    return rows.map((row) => SpaceDocumentSchema.parse(itemFields(row)));
+  }
+
   async audience(
     actor: Actor,
     kind: SharedItemKind,
     id: string,
   ): Promise<ItemAudience> {
     const { subject } = await this.owned(actor.id, kind, id);
-    return this.named(await this.audiences.of(subject));
+    return this.audiences.named(await this.audiences.of(subject));
   }
 
   /** Replaces the holders of the item with their levels; the change and its audit event are one transaction. */
@@ -149,7 +159,7 @@ export class SpaceService {
       await this.audit('space_audience', actor.id, item, circle);
       return circle.after;
     });
-    return this.named(after);
+    return this.audiences.named(after);
   }
 
   /**
@@ -221,23 +231,6 @@ export class SpaceService {
     };
   }
 
-  /** The circle with the names of its holders, by name. */
-  private async named({
-    everyone,
-    roles,
-    users,
-  }: ItemAudienceBody): Promise<ItemAudience> {
-    const [roleNames, userNames] = await Promise.all([
-      this.identity.roleNames(roles.map(({ id }) => id)),
-      this.identity.userNames(users.map(({ id }) => id)),
-    ]);
-    return {
-      everyone,
-      roles: withLevels(roleNames, roles),
-      users: withLevels(userNames, users),
-    };
-  }
-
   private audit(
     kind: 'space_audience' | 'space_delete',
     actorId: string,
@@ -263,28 +256,4 @@ export class SpaceService {
       outcome: 'ok',
     });
   }
-}
-
-/** A file and a picture are only viewed: 400 VALIDATION_FAILED for any other level. */
-function assertViewOnly({ everyone, roles, users }: ItemAudienceBody): void {
-  const { view } = ItemLevelSchema.enum;
-  if (
-    [everyone ?? view, ...[...roles, ...users].map(({ level }) => level)].some(
-      (level) => level !== view,
-    )
-  )
-    throw apiError(400, 'VALIDATION_FAILED', [
-      `level: a file is shared only at the level ${view}`,
-    ]);
-}
-
-function withLevels(
-  names: readonly { readonly id: string; readonly name: string }[],
-  holders: ItemAudienceBody['roles'],
-): ItemAudience['roles'] {
-  return names.flatMap(({ id, name }) =>
-    holders
-      .filter((holder) => holder.id === id)
-      .map(({ level }) => ({ id, name, level })),
-  );
 }

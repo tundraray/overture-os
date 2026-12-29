@@ -22,6 +22,7 @@ import {
   runtimeTasks,
 } from '../schema';
 import { literal } from '../schema/helpers';
+import { seesTree } from './project-visibility';
 import { holdsViewer, type LibraryViewer } from './shares.repository';
 
 /** What a portion of Space reads: whose list, which group and which kinds. */
@@ -49,7 +50,10 @@ export type SpaceRow = {
   readonly mediaType: string | null;
   readonly size: number | null;
   readonly access: ItemAccessLevel;
-  /** The root of the live conversation the item appeared in; null — it is deleted, or the item is an app. */
+  /**
+   * The root of the live conversation the item appeared in; null — it is deleted, its owner does not see its project,
+   * or the item is an app.
+   */
   readonly rootId: string | null;
   readonly updatedMs: number;
   readonly ownerId: string;
@@ -64,12 +68,17 @@ const LEVELS = sql`array[${sql.join(ItemLevelSchema.options.map(literal), sql`, 
 const milliseconds = (time: AnyPgColumn): SQL =>
   sql`floor(extract(epoch from ${time}) * 1000)::float8`;
 
-/** The live root of the joined task's tree. */
-const liveRoot = sql`case when ${runtimeTasks.deletedAt} is null then ${runtimeTasks.rootId} end`;
+/** The root of the joined task's tree while it is live and the item's owner sees its project. */
+const openRoot = (ownerId: AnyPgColumn): SQL =>
+  sql`case when ${runtimeTasks.deletedAt} is null and ${seesTree(runtimeTasks.rootId, ownerId)} then ${runtimeTasks.rootId} end`;
 
 /** The joined task belongs to a chat's tree and neither it nor a task above it is a trainer. */
 const inChat = sql`exists (select 1 from ${runtimeTasks} root_task where root_task.task_id = ${runtimeTasks.rootId} and root_task.type = ${CHAT_TASK_TYPE})
   and ${runtimeTasks.taskId} not in (select task_id from under_trainer)`;
+
+/** The joined task belongs to a conversation of the project. */
+const inProject = (projectId: string): SQL =>
+  sql`exists (select 1 from ${conversations} project_root where project_root.id = ${runtimeTasks.rootId} and project_root.project_id = ${projectId})`;
 
 /** A person's own app a list may show. */
 const personalApp = sql`${agents.kind} = 'app' and ${agents.pluginId} is null and ${agents.deletedAt} is null and ${agents.activeVersionId} is not null`;
@@ -93,8 +102,7 @@ export class SpaceRepository {
         : sql`(items."updatedMs", items.kind, items.id) < (${after.at}::float8, ${after.kind}::text, ${after.id}::text)`;
     const result = await this.db.client.execute<SpaceRow>(sql`
       ${this.items(query)}
-      select items.*, ${identityUsers.name} as "ownerName", ${identityUsers.email} as "ownerEmail"
-        from items join ${identityUsers} on ${identityUsers.id} = items."ownerId"
+      ${this.namedItems()}
         where ${start}
         order by items."updatedMs" desc, items.kind desc, items.id desc
         limit ${limit}`);
@@ -109,6 +117,21 @@ export class SpaceRepository {
     return result.rows[0]!.total;
   }
 
+  /** Every document of the project's conversations Space shows the viewer in either group, last changed first. */
+  async projectDocuments(
+    viewer: LibraryViewer,
+    projectId: string,
+  ): Promise<SpaceRow[]> {
+    const lists = [this.ownLists(viewer.id), this.sharedLists(viewer)].map(
+      ({ documents: list }) => sql`${list} and ${inProject(projectId)}`,
+    );
+    const result = await this.db.client.execute<SpaceRow>(sql`
+      ${this.withItems(viewer.id, lists)}
+      ${this.namedItems()}
+        order by items."updatedMs" desc, items.id desc`);
+    return result.rows;
+  }
+
   /** Whether the document or the file is among the viewer's own items. */
   async isMine(
     viewer: LibraryViewer,
@@ -121,19 +144,30 @@ export class SpaceRepository {
     return result.rows.length > 0;
   }
 
-  /** The `with` clause of the list `items`; the tasks under the viewer's trainers are found once for it. */
+  /** The items of the list with their owners' names. */
+  private namedItems(): SQL {
+    return sql`select items.*, ${identityUsers.name} as "ownerName", ${identityUsers.email} as "ownerEmail"
+        from items join ${identityUsers} on ${identityUsers.id} = items."ownerId"`;
+  }
+
+  /** The `with` clause of the list `items` of a query. */
   private items({ viewer, group, filter }: SpaceListQuery): SQL {
     const lists =
       group === 'mine' ? this.ownLists(viewer.id) : this.sharedLists(viewer);
     const chosen = filter === 'all' ? Object.values(lists) : [lists[filter]];
+    return this.withItems(viewer.id, chosen);
+  }
+
+  /** The `with` clause of `items` over these lists; the tasks under the viewer's trainers are found once for it. */
+  private withItems(viewerId: string, lists: readonly SQL[]): SQL {
     return sql`with recursive under_trainer as (
         select ${runtimeTasks.taskId} as task_id
           from ${runtimeTasks} join ${conversations} on ${conversations.id} = ${runtimeTasks.taskId}
-          where ${conversations.ownerId} = ${viewer.id} and ${runtimeTasks.type} = ${TRAINER_TASK_TYPE}
+          where ${conversations.ownerId} = ${viewerId} and ${runtimeTasks.type} = ${TRAINER_TASK_TYPE}
         union
         select ${runtimeTasks.taskId}
           from ${runtimeTasks} join under_trainer on ${runtimeTasks.parentId} = under_trainer.task_id
-      ), items as (${sql.join(chosen, sql` union all `)})`;
+      ), items as (${sql.join([...lists], sql` union all `)})`;
   }
 
   private ownLists(ownerId: string): Record<Exclude<SpaceFilter, 'all'>, SQL> {
@@ -177,7 +211,7 @@ export class SpaceRepository {
     return sql`select 'document' as kind, ${documents.id}::text as id, ${documents.title} as title,
         ${documents.description} as description, ${documents.report} as report,
         null::text as "fileKind", null::text as "mediaType", null::int as size, ${access} as access,
-        ${liveRoot} as "rootId", ${milliseconds(documentVersions.createdAt)} as "updatedMs",
+        ${openRoot(conversations.ownerId)} as "rootId", ${milliseconds(documentVersions.createdAt)} as "updatedMs",
         ${conversations.ownerId} as "ownerId"
       from ${documents}
       join ${documentVersions} on ${documentVersions.documentId} = ${documents.id} and ${documentVersions.version} = ${documents.currentVersion}
@@ -190,7 +224,7 @@ export class SpaceRepository {
     return sql`select 'file' as kind, ${files.id}::text as id, ${files.name} as title,
         null::text as description, null::boolean as report,
         ${files.kind} as "fileKind", ${files.mediaType} as "mediaType", ${files.size} as size, ${access} as access,
-        ${liveRoot} as "rootId", ${milliseconds(files.createdAt)} as "updatedMs", ${files.ownerId} as "ownerId"
+        ${openRoot(files.ownerId)} as "rootId", ${milliseconds(files.createdAt)} as "updatedMs", ${files.ownerId} as "ownerId"
       from ${files}
       join ${runtimeTasks} on ${runtimeTasks.taskId} = ${files.addedBy}`;
   }

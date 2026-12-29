@@ -2,6 +2,7 @@ import {
   LibraryErrorCode,
   ThreadsErrorCodeSchema,
   chosenRecords,
+  type DelayedMessage,
   type SendRefusal,
   type MessageTool,
 } from '@overture-os/contracts';
@@ -30,12 +31,13 @@ export const isSendAtPassed = (error: unknown): boolean =>
 /**
  * The reason under a refused row. «Agent unavailable» names the message's one record, and none of several: the refusal
  * does not say which. A refusal this conversation cannot have reads as any other: an unavailable agent of a row without
- * records, or `model_unavailable`, which only the start of a new conversation gives.
+ * records, or `model_unavailable`, which only the start of a new conversation gives. A message with an open document or
+ * file points at it without a name: the row keeps only its number.
  */
 export function delayedReasonText(
   t: ChatTranslator,
   refusal: SendRefusal,
-  tools: readonly MessageTool[],
+  { tools, screen }: Pick<DelayedMessage, 'tools' | 'screen'>,
 ): string {
   const [record, ...others] = chosenRecords(tools);
   if (refusal === 'agent_unavailable' && record !== undefined)
@@ -44,17 +46,25 @@ export function delayedReasonText(
       : t('delayed.reasons.one_unavailable');
   if (refusal === 'conversation_closed')
     return t('delayed.reasons.conversation_closed');
-  return t('delayed.reasons.not_accepted');
+  return t(
+    screen === null || screen.kind === 'thread'
+      ? 'delayed.reasons.not_accepted'
+      : 'delayed.reasons.material_closed',
+  );
 }
 
 /** MC-8: the line of the dialog «Send later» after a refused delay other than `SEND_AT_PASSED`. */
 export const delayRefusedText = (
   t: ChatTranslator,
   error: unknown,
-  tools: readonly MessageTool[],
+  tools: MessageTool[],
 ): string =>
   t('sendLater.refused', {
-    reason: delayedReasonText(t, delayRefusalOf(error), tools),
+    // The open document or file is checked only when the message goes.
+    reason: delayedReasonText(t, delayRefusalOf(error), {
+      tools,
+      screen: null,
+    }),
   });
 
 /**

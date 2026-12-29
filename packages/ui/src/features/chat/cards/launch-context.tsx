@@ -8,14 +8,10 @@ import type {
   RunOrigin,
 } from '@overture-os/contracts';
 import { useStore } from 'zustand';
-import {
-  parseShellRoute,
-  NEW_THREAD_TARGET,
-  type SeedTarget,
-} from '@overture-os/client';
+import type { SeedTarget } from '@overture-os/client';
+import { useChatPlace } from '../../../lib/shell/main-view-state';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { StateBadge } from '../../../state-badge';
-import { useAppPath } from '../../../app-platform';
 import { useFeedSelector } from '../feed/feed-context';
 import { changedAfterRun, recordNamed } from '../../library/record-rules';
 
@@ -67,16 +63,13 @@ export function ChangedAfterRun({
   );
 }
 
-/** The conversation the card stands in: a sub-agent's own one, or the open conversation of the route. */
+/** The conversation the card stands in: a sub-agent's own one, or the one on screen. */
 export function useCardThread(): SeedTarget {
   const agentThread = useFeedSelector(
     (state) =>
       state.view?.kind === 'agent' ? state.view.agent.threadId : null,
     null,
   );
-  const route = parseShellRoute(useAppPath());
-  if (agentThread !== null) return agentThread;
-  return route.kind === 'chat' && route.threadId !== undefined
-    ? route.threadId
-    : NEW_THREAD_TARGET;
+  const place = useChatPlace();
+  return agentThread ?? place;
 }

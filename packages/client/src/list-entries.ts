@@ -4,7 +4,12 @@ import {
   type ConversationState,
   type NotificationLevel,
 } from '@overture-os/contracts';
-import { rowLevel, type SavedLevel } from './shell-status-store';
+import {
+  isRowShown,
+  rowLevel,
+  type AccessState,
+  type SavedLevel,
+} from './shell-status-store';
 import { entryActivityAt } from './entry-activity';
 import type { ThreadListEntry, ThreadOrigin } from './history-selection';
 
@@ -23,6 +28,8 @@ export type ListEntriesInput = {
   /** ShellStatus `activityAt`: the local lift of a row by item id (D-11). */
   activityAt: Readonly<Record<string, number>>;
   savedLevels: Readonly<Record<string, SavedLevel>>;
+  /** What was found closed since the rows were read. */
+  shown: AccessState;
   /** The `custom` of a conversation made in this tab before the library holds it (the list adapter's). */
   createdCustom: (remoteId: string) => Record<string, unknown> | undefined;
   now: Date;
@@ -53,6 +60,7 @@ export function listEntriesOf({
   items,
   activityAt,
   savedLevels,
+  shown,
   createdCustom,
   now,
 }: ListEntriesInput): {
@@ -67,6 +75,9 @@ export function listEntriesOf({
       item.custom ??
       (item.remoteId === undefined ? undefined : createdCustom(item.remoteId));
     if (typeof custom?.archivedAt === 'string') return [];
+    const projectId =
+      typeof custom?.projectId === 'string' ? custom.projectId : null;
+    if (!isRowShown(shown, { threadId: item.remoteId, projectId })) return [];
     const listedLevel = listedLevelOf(custom?.notificationLevel);
     listedLevels.set(item.id, listedLevel);
     return [
@@ -86,6 +97,7 @@ export function listEntriesOf({
         state: conversationStateOf(custom?.state),
         answered: custom?.answered === true,
         titleSetByHand: custom?.titleSetByHand === true,
+        projectId,
         notificationLevel: rowLevel(
           listedLevel,
           item.remoteId === undefined ? undefined : savedLevels[item.remoteId],

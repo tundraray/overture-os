@@ -4,12 +4,12 @@ import type { Db } from '../db';
 import {
   conversations,
   USER_MESSAGE_KINDS,
-  isStarredText,
   messageStars,
   messages,
   messageText,
 } from '../schema';
 import { isOneOf } from '../schema/helpers';
+import { isStarredText } from './starred-text';
 
 const entry = alias(messages, 'entry');
 const place = alias(conversations, 'place');

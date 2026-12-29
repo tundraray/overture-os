@@ -321,7 +321,7 @@ sequenceDiagram
 - `writing` — прогон глубокого агента ещё работает.
 - `proposal` — `null` или `writer` (имя агента, менявшего предложение последним), `at` (время этого изменения; веб возвращает его как `expectedProposalAt`) и `afterSave` (человек сохранял или возвращал версию после его появления).
 
-**Document** — объединение по доступу смотрящего: читатель не получает ни версий, ни предложения, редактор получает `text` и `proposalText` (или `null`), а `readOnly` — только владелец. Поля каждого доступа — [space design-sharing.md, Contract Definitions](../space/design-sharing.md#contract-definitions). **DocumentVersionSummary** — `version`, `kind` (`created`, `changed`, `accepted`, `reverted`), авторы, `at`, `revertedFrom`. **DocumentVersion** добавляет `text`.
+**Document** — объединение по доступу смотрящего: читатель не получает ни версий, ни предложения, редактор получает `text` и `proposalText` (или `null`), а `agentId`, `threadId` и `readOnly` — только владелец. `agentId` у него равен `null`, пока проект беседы ему не виден. Поля каждого доступа — [space design-sharing.md, Contract Definitions](../space/design-sharing.md#contract-definitions). **DocumentVersionSummary** — `version`, `kind` (`created`, `changed`, `accepted`, `reverted`), авторы, `at`, `revertedFrom`. **DocumentVersion** добавляет `text`.
 
 **Инструменты блокнота**
 
@@ -428,3 +428,4 @@ sequenceDiagram
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
 | 2.0 | 2026-12-26 | Правка раздела по заголовку (KD-8), тексты ведут к правке прежнего документа (KD-9), размер части (KD-10), имя человека в версиях (KD-11); документ приведён к нынешним классам |
 | 2.1 | 2026-12-26 | Один документ — по адресу `/api/documents/:id` с доступом через `ItemAccess`, форма `Document` зависит от доступа, сохранение, принятие и отклонение несут `expectedProposalAt` (space) |
+| 2.2 | 2026-12-29 | По коду: `agentId` владельца равен `null`, пока проект беседы не виден (Contract Definitions) |

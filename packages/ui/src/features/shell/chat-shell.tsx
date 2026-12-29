@@ -1,18 +1,23 @@
 'use client';
 
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useAui } from '@assistant-ui/react';
 import { CloudOff } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { useAuiState } from '@assistant-ui/react';
 import { useStore } from 'zustand';
 import {
   setAdminRequiredHandler,
   setUnauthorizedHandler,
   type LiveStore,
+  isChatRoute,
   isPageRoute,
   MESSAGE_PARAM,
   messageSeqOf,
   parseShellRoute,
+  besideTabOf,
+  createCoalescedRunner,
+  watchNotFound,
+  type ShellStatusState,
   type FeedStore,
 } from '@overture-os/client';
 import { WorkspaceLayout } from '../../workspace-panel';
@@ -25,12 +30,16 @@ import { FeedProvider, useFeedSelector } from '../chat/feed/feed-context';
 import { ChatTasksContext, type ChatTasks } from '../../lib/shell/chat-tasks';
 import {
   useShellServices,
+  useShellStatus,
   type ShellServices,
 } from '../../lib/shell/shell-services';
+import { ProjectSidebarWatch } from '../projects/project-sidebar';
 import { useThreadDocuments } from '../chat/cards/notepad-document';
 import {
+  useChatPlace,
   useConversationFeed,
   useMainViewState,
+  usePlaceView,
 } from '../../lib/shell/main-view-state';
 import { useGlobalShortcuts } from './use-global-shortcuts';
 import { AppSidebar } from './app-sidebar';
@@ -78,6 +87,8 @@ export function ChatShell({
       <DocumentMarkupContext value={DOCUMENT_MARKUP}>
         <SessionWatch />
         <AdminRightWatch />
+        <NotFoundWatch />
+        <ProjectSidebarWatch />
         <ShellTimeZoneSync />
         <ShellAnnouncer />
         <GlobalShortcuts />
@@ -110,31 +121,48 @@ function ShellMain({
   children,
 }: Pick<ChatShellProps, 'tabs' | 'children'>) {
   const route = parseShellRoute(useAppPath());
-  // Panel and library routes have no panel (feed-widgets UXRD FW-09): its button is hidden.
-  const workspaceAllowed = route.kind === 'chat';
-  const { conversationFind, feedTargets, live, panel } = useShellServices();
+  const placeView = usePlaceView();
+  // Screens other than a chat and a closed conversation or project have no panel, and its button is hidden.
+  const workspaceAllowed = isChatRoute(route) && placeView !== 'closed';
+  const { conversationFind, feedTargets, live, panel, status } =
+    useShellServices();
   const logger = useLogger();
   const feed = useConversationFeed();
   // Every conversation's plan cards read its list; the tab «Plan» is left out of a run's conversation (KD-6).
   const chatTasks = useChatTasks(workspaceAllowed ? feed : null);
 
-  // The panel follows the conversation on screen: its saved tabs come back (feed-widgets KD-3, Flow 1).
+  // The panel follows the conversation or the new chat on screen: its tabs come back.
   const { mainRemoteId } = useMainViewState();
-  const mainItemId = useAuiState((s) => s.threadListItem.id);
+  const place = useChatPlace();
   useEffect(() => {
-    panel.showThread(mainRemoteId ?? null, mainItemId);
-  }, [panel, mainRemoteId, mainItemId]);
+    panel.show(place);
+  }, [panel, place]);
+
+  // From here on the conversation is told from its page by its own address.
+  const openedThreadId = route.kind === 'chat' ? route.threadId : undefined;
+  const justStarted = useShellStatus(
+    (s) => openedThreadId !== undefined && openedThreadId in s.startedFrom,
+  );
+  useEffect(() => {
+    if (justStarted && openedThreadId !== undefined)
+      status.getState().setStartedFrom(openedThreadId, null);
+  }, [justStarted, openedThreadId, status]);
 
   return (
     <WorkspaceLayout
       workspaceAllowed={workspaceAllowed}
+      workspaceReady={placeView === 'shown'}
       panel={panel}
       renderPanel={(onHide) => (
         <PanelContent feed={feed} chatTasks={chatTasks} onHide={onHide} />
       )}
       after={
         <>
-          <CommandPalette feed={feed} chatTasks={chatTasks} />
+          <CommandPalette
+            feed={feed}
+            chatTasks={chatTasks}
+            placeShown={placeView === 'shown'}
+          />
           <ShortcutsDialog />
           <Tour />
           {children}
@@ -148,13 +176,18 @@ function ShellMain({
             <PageTop>
               <ChatHeader
                 tabs={tabs}
-                workspaceOpen={workspaceOpen && workspaceAllowed}
+                placeView={placeView}
+                workspaceOpen={workspaceOpen}
                 onToggleWorkspace={toggleWorkspace}
               />
               <ConnectionBar live={live} />
             </PageTop>
             <ConversationFind
-              threadId={route.kind === 'chat' ? (mainRemoteId ?? null) : null}
+              threadId={
+                route.kind === 'chat' && placeView === 'shown'
+                  ? (mainRemoteId ?? null)
+                  : null
+              }
               store={conversationFind}
               onClose={() => feedTargets.open(null)}
               focusFallback={() => focusShellTarget('composer', logger)}
@@ -218,7 +251,8 @@ function PanelContentData({
  */
 function SkipLink() {
   const t = useTranslations('shell.skipLink');
-  const panel = isPageRoute(parseShellRoute(useAppPath()));
+  const route = parseShellRoute(useAppPath());
+  const panel = isPageRoute(route) && !isChatRoute(route);
   const target: FocusTarget = panel ? 'page-title' : 'composer';
   const onClick = (event: MouseEvent<HTMLAnchorElement>): void => {
     event.preventDefault();
@@ -251,6 +285,55 @@ function AdminRightWatch() {
   }, [currentUser]);
   return null;
 }
+
+/**
+ * A conversation or a project answered "not found" leaves the screen, whichever request asked, and the history is read
+ * again when one is closed or comes back.
+ */
+function NotFoundWatch() {
+  const aui = useAui();
+  const services = useShellServices();
+  const { status, feeds, panel } = services;
+  const { mainRemoteId } = useMainViewState();
+  useEffect(
+    () =>
+      watchNotFound({
+        status,
+        feedOf: feeds.known,
+        openThreadIds: () =>
+          [mainRemoteId, besideTabOf(panel.getState())?.threadId].filter(
+            (id) => id !== undefined,
+          ),
+        refreshProjects: () => void services.projects.refresh(),
+      }),
+    [status, feeds, panel, services, mainRemoteId],
+  );
+  useEffect(() => {
+    const reads = createCoalescedRunner(() => aui.threads.reload(), {
+      minIntervalMs: 0,
+    });
+    const stop = status.subscribe((state, before) => {
+      if (closedOf(state) === closedOf(before)) return;
+      reads.request().catch(() => undefined);
+      services.notificationCentre.refresh();
+    });
+    return () => {
+      stop();
+      reads.cancel();
+    };
+  }, [aui, status, services]);
+  return null;
+}
+
+/** The conversations and projects found closed, as one comparable text. */
+const closedOf = ({
+  history,
+  closedProjects,
+}: Pick<ShellStatusState, 'history' | 'closedProjects'>): string =>
+  [
+    ...Object.keys(closedProjects),
+    ...Object.keys(history).filter((id) => history[id] === 'not_found'),
+  ].join();
 
 /**
  * Every 401 inside the shell ends the session of the page (DC-13). The handler is checked when a response arrives, so

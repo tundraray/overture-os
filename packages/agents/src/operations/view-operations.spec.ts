@@ -95,6 +95,7 @@ describe('ViewOperations.historyTree', () => {
       { withPending: () => read('interrupts', new Set(['interrupted'])) },
       { displays: () => Promise.resolve([{}]) },
       {} as never,
+      {} as never,
     );
 
     const { agents, confirmations, scripts } = await views.historyTree(

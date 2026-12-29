@@ -1,7 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
-  app,
   BrowserWindow,
   dialog,
   Notification,
@@ -30,6 +28,11 @@ import {
 import { attentionDot } from './attention-dot';
 import { connectInBrowser } from './mcp-connect';
 import { browserLogin } from './browser-login';
+import {
+  changeProject,
+  employeeFolder,
+  readProject,
+} from './employee-projects';
 import { sendUpload } from './upload';
 
 declare global {
@@ -319,7 +322,7 @@ export function createDesktop(
     if (profile?.id !== user.id) {
       if (profile) closeProfile();
       const active = lifetime.signal;
-      await mkdir(join(app.getPath('userData'), 'profiles', user.id), {
+      await mkdir(employeeFolder(user.id), {
         recursive: true,
       }).catch((error: NodeJS.ErrnoException) => {
         // The original message holds the folder's path, which must not reach the log.
@@ -459,6 +462,32 @@ export function createDesktop(
         label,
       );
     },
+    readProject: async (projectId) =>
+      readProject(activeSession().userId, projectId),
+    async chooseProjectFolder(projectId) {
+      const { userId } = activeSession();
+      const owner = BrowserWindow.fromWebContents(window);
+      if (!owner) return null;
+      const { folder } = await readProject(userId, projectId);
+      const { canceled, filePaths } = await dialog.showOpenDialog(owner, {
+        properties: ['openDirectory'],
+        ...(folder !== null && { defaultPath: folder }),
+      });
+      const [chosen] = filePaths;
+      // The session may have ended under the open window: nobody else learns the path.
+      if (canceled || chosen === undefined || profile?.id !== userId)
+        return null;
+      await changeProject(userId, projectId, (project) => ({
+        ...project,
+        folder: chosen,
+      }));
+      return chosen;
+    },
+    saveProjectSidebar: async (projectId, change) =>
+      changeProject(activeSession().userId, projectId, (project) => ({
+        ...project,
+        sidebar: { ...project.sidebar, ...change },
+      })),
     currentUser,
     signIn,
     async cancelSignIn() {

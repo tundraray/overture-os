@@ -155,6 +155,16 @@ function testRunRefused(
   return failedText(t, 'test_run', error);
 }
 
+const MATERIAL_CODES: ReadonlySet<string | undefined> = new Set([
+  ThreadsErrorCodeSchema.enum.ITEM_FORBIDDEN,
+  ThreadsErrorCodeSchema.enum.DOCUMENT_NOT_FOUND,
+  ThreadsErrorCodeSchema.enum.FILE_NOT_FOUND,
+]);
+
+/** The message was refused for a document or file it carries that the user can no longer open. */
+export const isMaterialClosed = (error: unknown): boolean =>
+  isApiRequestError(error) && MATERIAL_CODES.has(error.code);
+
 /** What the sender knows of a refused message that the refusal does not say. */
 export type SendContext = {
   /** `test_run` — a message for the trainer, refused as its start. */
@@ -174,6 +184,7 @@ export function sendRefusalText(
   { where, kind, name }: SendContext,
   link: RunningLink,
 ): ReactNode {
+  if (isMaterialClosed(error)) return t('materialClosed');
   if (where === 'test_run') return testRunRefused(t, error, link);
   if (!isApiRequestError(error) || error.code === undefined) return null;
   const { code, reason, testRun } = error;

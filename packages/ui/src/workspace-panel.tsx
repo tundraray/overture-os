@@ -22,6 +22,7 @@ import {
   type PanelStore,
   type PanelFocus,
 } from '@overture-os/client';
+import { SIDEBAR_MIN_WIDTH } from '@overture-os/contracts';
 import {
   SHELF_BACKDROP,
   SHELF_POPUP,
@@ -29,7 +30,7 @@ import {
   SidebarInset,
   useSidebar,
 } from './sidebar';
-import { FEED_MIN_WIDTH, SIDEBAR_MIN_WIDTH } from './shell';
+import { FEED_MIN_WIDTH } from './shell';
 import { cn } from './utils';
 import {
   ResizableHandle,
@@ -244,12 +245,15 @@ export function toggleElement(): HTMLElement | null {
 export function WorkspaceLayout({
   panel,
   workspaceAllowed,
+  workspaceReady,
   children,
   renderPanel,
   after,
 }: {
   panel: PanelStore;
   workspaceAllowed: boolean;
+  /** While false the panel keeps its place beside the feed and is empty; the shelf waits. */
+  workspaceReady: boolean;
   children: (open: boolean, toggle: () => void) => ReactNode;
   renderPanel: (hide: () => void) => ReactNode;
   after?: ReactNode;
@@ -313,7 +317,8 @@ export function WorkspaceLayout({
     return () => window.removeEventListener('resize', foldWithoutRoom);
   }, [workspaceVisible, setSidebarOpen, noRoomForBoth]);
 
-  const workspaceShelfOpen = workspaceOpen && workspaceAllowed && !desktop;
+  const workspaceShelfOpen =
+    workspaceOpen && workspaceAllowed && workspaceReady && !desktop;
 
   // Esc on the shelf: back to the button that opened the selected tab while it is on screen, else the panel button.
   const returnFocusElement = (): HTMLElement | false | null => {
@@ -379,14 +384,14 @@ export function WorkspaceLayout({
             onClose={closeWorkspace}
             onWidthChange={setWorkspaceWidth}
           >
-            {renderPanel(closeWorkspace)}
+            {workspaceReady && renderPanel(closeWorkspace)}
           </WorkspacePanel>
         )}
       </ResizablePanelGroup>
       {workspaceAllowed && !desktop && (
         <WorkspaceDrawer
           panel={panel}
-          open={workspaceOpen}
+          open={workspaceShelfOpen}
           onClose={hidePanel}
           returnFocus={returnFocusElement}
         >

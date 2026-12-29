@@ -103,6 +103,7 @@
       "name_taken": "Could not activate: the skill name “{name}” is already taken"
     }
   },
+  "materialClosed": "Not sent: the document or file in this message is no longer available to you. Remove it and send again.",
   "fork": {
     "reason": {
       "answering": "the agent is still answering",

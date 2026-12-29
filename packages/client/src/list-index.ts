@@ -1,50 +1,45 @@
-import type { RecordSummary } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createCoalescedRunner } from './coalesced-runner';
 import { describeApiError } from './api-request';
 
-export type LibraryIndexStatus = 'idle' | 'loading' | 'ready' | 'error';
-
-export type LibraryIndexState = {
+type ListIndexState<T> = {
   /** `idle` before the first read; `error` — the last read failed, `records` keeps the list before it. */
-  status: LibraryIndexStatus;
-  /** The records the viewer sees, by id; `null` until a read succeeds. */
-  records: ReadonlyMap<string, RecordSummary> | null;
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  /** The records the viewer sees, by id, in the server's order; `null` until a read succeeds. */
+  records: ReadonlyMap<string, T> | null;
   /** Ids asked by `refreshMissing` whose extra read has settled: a record still missing then is unavailable. */
   missingChecked: ReadonlySet<string>;
 };
 
-/**
- * The live data of library records for every screen (design-web.md, KD-2): one `GET /api/library`
- * shared by the library, the run labels, the cards and the editors.
- */
-export type LibraryIndex = StoreApi<LibraryIndexState> & {
+/** The live data of a whole list for every screen: one read shared by the list's own screen and by every label of a row. */
+export type ListIndex<T> = StoreApi<ListIndexState<T>> & {
   /**
    * Reads the list. Asked while a read is in flight, it gets one more read after that one (shared by every
    * request made meanwhile), so the list it settles with is read after the caller's own change. Never rejects.
    */
   refresh: () => Promise<void>;
   /**
-   * Reads the list once more for a record the read list lacks: one made after the read (a chat creating an agent).
+   * Reads the list once more for a record the read list lacks: one made or opened to the viewer after the read.
    * Once per id — a record still missing after that read is unavailable, and asking again reads nothing.
    */
   refreshMissing: (recordId: string) => void;
   /** The row of `recordId`; `null` — the list is read and the record is not in it; `undefined` — not read yet. */
-  summaryOf: (recordId: string) => RecordSummary | null | undefined;
+  summaryOf: (recordId: string) => T | null | undefined;
 };
 
-export type CreateLibraryIndexInput = {
-  read: () => Promise<RecordSummary[]>;
+export function createListIndex<T extends { id: string }>({
+  read,
+  label,
+  logger,
+}: {
+  read: () => Promise<T[]>;
+  /** Names the list in the log. */
+  label: string;
   logger: {
     warn(message: string, fields: Record<string, unknown>): void;
   };
-};
-
-export function createLibraryIndex({
-  read,
-  logger,
-}: CreateLibraryIndexInput): LibraryIndex {
-  const store = createStore<LibraryIndexState>()(() => ({
+}): ListIndex<T> {
+  const store = createStore<ListIndexState<T>>()(() => ({
     status: 'idle',
     records: null,
     missingChecked: new Set(),
@@ -59,8 +54,8 @@ export function createLibraryIndex({
         records: new Map(rows.map((row) => [row.id, row])),
       });
     } catch (error) {
-      // The list before the failure stays: a label keeps its last known state (Flow 3, Failure handling).
-      logger.warn('library: list read failed', describeApiError(error));
+      // The list before the failure stays: a label keeps its last known state.
+      logger.warn(`${label}: list read failed`, describeApiError(error));
       store.setState({ status: 'error' });
     }
   }
@@ -80,7 +75,7 @@ export function createLibraryIndex({
         })),
       );
     },
-    summaryOf: (recordId: string): RecordSummary | null | undefined => {
+    summaryOf: (recordId: string): T | null | undefined => {
       const { records } = store.getState();
       return records === null ? undefined : (records.get(recordId) ?? null);
     },

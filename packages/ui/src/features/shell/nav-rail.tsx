@@ -85,7 +85,12 @@ export function NavRail({ onMobilePick }: NavRailProps) {
             href="/"
             label={t('sidebar.chats')}
             icon={MessagesSquareIcon}
-            current={route.kind === 'chat' || route.kind === 'archive'}
+            current={
+              route.kind === 'chat' ||
+              route.kind === 'archive' ||
+              route.kind === 'projects' ||
+              route.kind === 'project'
+            }
             onPick={onPick}
           />
           {RAIL_SECTIONS.map(({ section, href }) => (

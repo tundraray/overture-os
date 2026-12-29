@@ -79,11 +79,10 @@ import { TrainingLine } from '../training/training-line';
 const documentTab = (
   data: DocumentPartData | NewDocumentData,
   name: string,
-  { threadId }: { threadId: string | null },
 ): PanelTab | null =>
-  data.documentId === null || data.inherited || threadId === null
+  data.documentId === null || data.inherited
     ? null
-    : { kind: 'document', threadId, documentId: data.documentId, name };
+    : { kind: 'document', documentId: data.documentId, name };
 
 /**
  * Each of the four tools that start agents (chat-aui-model KD-3): the step's subagent block draws its calls, so the call

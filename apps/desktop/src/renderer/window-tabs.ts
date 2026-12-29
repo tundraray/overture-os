@@ -1,6 +1,7 @@
 import {
   ARCHIVE_PATH,
   NOTIFICATIONS_PATH,
+  newChatPath,
   pathOf,
   threadIdOf,
   threadPath,
@@ -128,39 +129,38 @@ export function createWindowTabs(address = NEW_CHAT_PATH): WindowTabs {
 
 /**
  * Keeps the tabs off screen with their conversations: a new chat left before its first message was sent gets the path
- * of the conversation created for it, and a conversation deleted here becomes a new chat, as does, on screen too, the
- * one whose first message did not go.
+ * of the conversation created for it, and a conversation deleted here becomes a new chat. The one whose first message
+ * did not go gives its tab, on screen too, back to the page it was started on.
  */
 export const followConversations = (
   tabs: WindowTabs,
   status: ShellStatusStore,
 ): (() => void) =>
   status.subscribe((now, previous) => {
-    const { history, newThreadSendFailure: failure } = now;
-    const before = previous.history;
+    const { history, startedFrom, newThreadSendFailure: failure } = now;
     if (
       failure?.threadId !== undefined &&
       failure !== previous.newThreadSendFailure
     ) {
       const unsent = tabOf(tabs.getState().tabs, threadPath(failure.threadId));
-      if (unsent !== undefined) tabs.move(unsent.key, NEW_CHAT_PATH);
+      if (unsent !== undefined)
+        tabs.move(unsent.key, newChatPath(failure.target));
     }
-    if (history === before) return;
-    const state = tabs.getState();
-    for (const { key, address } of state.tabs) {
-      const threadId = threadIdOf(pathOf(address));
-      if (
-        threadId !== undefined &&
-        threadId in before &&
-        !(threadId in history)
-      )
-        tabs.move(key, NEW_CHAT_PATH);
+    if (history !== previous.history)
+      for (const { key, address } of tabs.getState().tabs) {
+        const threadId = threadIdOf(pathOf(address));
+        if (
+          threadId !== undefined &&
+          threadId in previous.history &&
+          !(threadId in history)
+        )
+          tabs.move(key, NEW_CHAT_PATH);
+      }
+    if (startedFrom === previous.startedFrom) return;
+    for (const [threadId, target] of Object.entries(startedFrom)) {
+      if (threadId in previous.startedFrom) continue;
+      const waiting = tabOf(tabs.getState().tabs, newChatPath(target));
+      if (waiting !== undefined && waiting.key !== tabs.getState().active)
+        tabs.move(waiting.key, threadPath(threadId));
     }
-    const waiting = tabOf(state.tabs, NEW_CHAT_PATH);
-    if (waiting === undefined || waiting.key === state.active) return;
-    // A conversation read from the server is `loading` first; one created here is `ready` at once.
-    const created = Object.keys(history).find(
-      (id) => !(id in before) && history[id] === 'ready',
-    );
-    if (created !== undefined) tabs.move(waiting.key, threadPath(created));
   });

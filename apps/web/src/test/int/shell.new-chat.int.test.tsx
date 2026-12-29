@@ -353,7 +353,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
       screen.getByRole('textbox', { name: 'Message' });
     /**
      * Sends what the field holds as the first message of conversation `id`, which is refused. The pathname follows the
-     * URL as Next does: `/chat/<id>` once the conversation is created, back to `/` once the shell leaves it.
+     * URL as Next does: `/chat/<id>` once the shell writes it, back to `/` once the shell leaves the removed one.
      */
     const sendRefusedFirstMessage = async (id: string): Promise<void> => {
       const watchUrl = `${API}/api/events?watch=thread%3A${id}`;
@@ -361,11 +361,13 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
       await user.click(composer());
       await user.keyboard('{Enter}');
       await waitFor(() => expect(live.current()?.url).toBe(watchUrl));
-      setPathname(`/chat/${id}`);
-      await waitFor(() => expect(live.current()?.url).toBe(watchUrl));
       live.emit('ready', {});
-      await screen.findByText(REFUSAL);
+      await waitFor(() => expect(window.location.pathname).toBe(`/chat/${id}`));
+      setPathname(`/chat/${id}`);
+      await waitFor(() => expect(router.replace).toHaveBeenLastCalledWith('/'));
+      window.history.replaceState(null, '', '/');
       setPathname('/');
+      await screen.findByText(REFUSAL);
     };
 
     // Act: the first message of a new conversation is refused

@@ -146,6 +146,11 @@ export const describeApiError = (
 export type UnauthorizedHandler = (code: string | undefined) => void;
 export type AdminRequiredHandler = () => void;
 
+export type NotFoundListener = (
+  answer: Pick<ApiRequestError, 'path' | 'code'>,
+) => void;
+
+const notFoundListeners = new Set<NotFoundListener>();
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 let adminRequiredHandler: AdminRequiredHandler | null = null;
 
@@ -161,6 +166,12 @@ export function setAdminRequiredHandler(
   handler: AdminRequiredHandler | null,
 ): void {
   adminRequiredHandler = handler;
+}
+
+/** Hears every 404 with its path and `errorCode` before the caller gets the error; the returned call ends it. */
+export function onNotFound(listener: NotFoundListener): () => void {
+  notFoundListeners.add(listener);
+  return () => void notFoundListeners.delete(listener);
 }
 
 /**
@@ -212,8 +223,8 @@ export async function apiRequest<T>({
 }
 
 /**
- * The error of a failed answer from its status and parsed body. The answers every caller shares — 401 and 403
- * `ADMIN_REQUIRED` — go to their one handler first.
+ * The error of a failed answer from its status and parsed body. The answers every caller shares — 401, 403
+ * `ADMIN_REQUIRED` and 404 — go to their handlers first.
  */
 function failureOf(
   status: number,
@@ -224,6 +235,9 @@ function failureOf(
   if (status === 401) unauthorizedHandler?.(details.code);
   else if (status === 403 && details.code === IdentityErrorCode.ADMIN_REQUIRED)
     adminRequiredHandler?.();
+  else if (status === 404)
+    for (const listener of notFoundListeners)
+      listener({ path: where.path, code: details.code });
   return new ApiRequestError({
     kind: status === 404 ? 'not_found' : 'http',
     ...where,

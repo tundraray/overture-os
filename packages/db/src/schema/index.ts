@@ -20,6 +20,13 @@ export * from './conversation-tasks';
 export * from './conversation-sections';
 
 // ---------------------------------------------------------------------------------------------
+// Projects: a named group of conversations its owner opens to others
+// through `agent_shares`, and the settings a user keeps the same on his computers in a project.
+// ---------------------------------------------------------------------------------------------
+export * from './projects';
+export * from './project-preferences';
+
+// ---------------------------------------------------------------------------------------------
 // MCP registry and user accounts (enterprise-access/design-mcp-connect.md, Data Model, KD-1).
 // Owned by the `agents` package (ADR-0014). Tokens and the client secret are stored as is.
 // ---------------------------------------------------------------------------------------------
@@ -56,7 +63,7 @@ export * from './access-grants';
 // by the `library` module of `apps/api` (ADR-0016). An agent points to its active version; a version is an
 // immutable `content` in the form of the agent's kind, checked by the kind's schema in `@overture-os/contracts`.
 // A holder is a role or a user with FK and cascade, as in `access_grants`, or "everyone"; the `space` module of
-// `apps/api` reads and writes the holders of documents and files in the same table.
+// `apps/api` reads and writes the holders of documents and files in the same table, which holds those of projects too.
 // ---------------------------------------------------------------------------------------------
 export * from './agents';
 export * from './agent-versions';

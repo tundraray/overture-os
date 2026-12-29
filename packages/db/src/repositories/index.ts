@@ -28,6 +28,7 @@ import { RuntimeInboxRepository } from './runtime-inbox.repository';
 import { RuntimeModelCallsRepository } from './runtime-model-calls.repository';
 import { RuntimeTasksRepository } from './runtime-tasks.repository';
 import { SchedulesRepository } from './schedules.repository';
+import { ProjectsRepository } from './projects.repository';
 import { PushSubscriptionsRepository } from './push-subscriptions.repository';
 import { SendKeysRepository } from './send-keys.repository';
 import { SettingsRepository } from './settings.repository';
@@ -67,6 +68,7 @@ export * from './runtime-inbox.repository';
 export * from './runtime-model-calls.repository';
 export * from './runtime-tasks.repository';
 export * from './schedules.repository';
+export * from './projects.repository';
 export * from './push-subscriptions.repository';
 export * from './send-keys.repository';
 export * from './settings.repository';
@@ -108,6 +110,7 @@ export const REPOSITORIES = [
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
   SchedulesRepository,
+  ProjectsRepository,
   PushSubscriptionsRepository,
   SendKeysRepository,
   SettingsRepository,

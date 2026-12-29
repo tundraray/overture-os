@@ -35,6 +35,10 @@ const desktop: Desktop = {
   showNotification: (notification) => invoke('showNotification', notification),
   closeNotification: (key) => invoke('closeNotification', key),
   setAttention: (attention) => invoke('setAttention', attention),
+  readProject: (projectId) => invoke('readProject', projectId),
+  chooseProjectFolder: (projectId) => invoke('chooseProjectFolder', projectId),
+  saveProjectSidebar: (projectId, change) =>
+    invoke('saveProjectSidebar', projectId, change),
   onNotificationClick: (listener) => subscribe('notificationClick', listener),
   onSession: (listener) => subscribe('session', listener),
   onUploadProgress: (listener) => subscribe('uploadProgress', listener),

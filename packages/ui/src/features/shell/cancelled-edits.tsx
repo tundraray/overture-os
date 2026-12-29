@@ -14,9 +14,11 @@ export function CancelledEdits() {
   const place =
     route.kind === 'chat'
       ? route.threadId
-      : route.kind === 'document'
-        ? route.documentId
-        : undefined;
+      : route.kind === 'project'
+        ? route.projectId
+        : route.kind === 'document'
+          ? route.documentId
+          : undefined;
   const { editDrafts } = useShellServices();
   return <CancelledDocumentEdits editDrafts={editDrafts} place={place} />;
 }

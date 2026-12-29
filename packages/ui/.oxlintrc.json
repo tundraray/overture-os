@@ -1,7 +1,7 @@
 {
   // The order between the areas of the shared shell: `shell` composes every area; `agents`, `training`, `schedules`,
   // `apps`, `tracker`, `search` and `notification-centre` -> `chat` -> `library` -> `account`; `archive` -> `search`;
-  // `space` -> `apps`.
+  // `space` -> `apps`; `projects` -> `chat`.
   // An area takes from an area above it only through `src/lib/shell/` and `ShellServices.slots`. Each override restates
   // the root import bans: oxlint replaces the options of a rule. Tests compose areas themselves and are not checked.
   "extends": ["../../.oxlintrc.json"],
@@ -51,7 +51,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|tracker|search|archive|notification-centre|chat|library)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|search|archive|notification-centre|chat|library)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -80,7 +80,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|tracker|search|archive|notification-centre|chat)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|search|archive|notification-centre|chat)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -109,7 +109,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|tracker|search|archive|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|search|archive|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -138,7 +138,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|training|schedules|apps|tracker|search|archive|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|training|schedules|apps|tracker|search|archive|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -167,7 +167,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|schedules|apps|tracker|search|archive|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|schedules|apps|tracker|search|archive|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -196,7 +196,36 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|apps|tracker|search|archive|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|apps|tracker|search|archive|notification-centre)/",
+                "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
+              },
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+              },
+              {
+                "group": ["@mastra/*", "@mastra/**"],
+                "message": "ADR-0004: Mastra is declared by packages/agents only."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/projects/**"],
+      "excludeFiles": ["src/**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|tracker|search|archive|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -225,7 +254,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|agents|training|schedules|tracker|search|archive|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|agents|training|schedules|tracker|search|archive|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -254,7 +283,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|tracker|search|archive|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|tracker|search|archive|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -283,7 +312,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|search|archive|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|search|archive|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -312,7 +341,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|tracker|archive|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|archive|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -341,7 +370,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|tracker|search|archive)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|search|archive)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {
@@ -370,7 +399,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.\\./)+(shell|space|agents|training|schedules|apps|tracker|notification-centre)/",
+                "regex": "^(\\.\\./)+(shell|projects|space|agents|training|schedules|apps|tracker|notification-centre)/",
                 "message": "Against the direction between areas: move the shared part below the areas, or render it through ShellServices.slots."
               },
               {

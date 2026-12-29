@@ -14,6 +14,7 @@ import {
   canFork,
   feedSeqOf,
   isComposerMessage,
+  screenOf,
   selectThreadId,
   type FeedState,
 } from '@overture-os/client';
@@ -23,12 +24,20 @@ import { useTranslations } from 'use-intl';
 import { useMessageFiles } from '../conversation-file';
 import { useFeedSelector } from '../feed/feed-context';
 import { useMessageMentions } from './mention-pill';
+import {
+  isSent,
+  MaterialPill,
+  useMaterialNote,
+  useOpenMaterial,
+} from './open-material';
 import { useMessageTools } from './message-tools';
 import { messageTextOf } from './to-main-chat';
 import { useOpenBranch } from './use-open-branch';
 import { Button } from '../../../button';
 import { TooltipIconButton } from '../../../tooltip-icon-button';
 import { Textarea } from '../../../textarea';
+import { FILE_LINE_CLASS } from '../../../attachment-row';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { FieldPill, mentionKey } from '../../../mention-pill';
 
 type EditState = {
@@ -133,13 +142,25 @@ function MessageEditField({
   const mentions = useMessageMentions();
   const openBranch = useOpenBranch();
   const t = useTranslations('chat.edit');
+  const tErrors = useTranslations('errors');
+  const { panel } = useShellServices();
+  const material = useOpenMaterial(threadId);
+  const materialNote = useMaterialNote(material);
   const { close } = useEditState();
   const [text, setText] = useState(initialText);
   // composer-context AC-07.5, MN-02: the original's pills; one is removed with «✕», none is added here.
-  const [pills, setPills] = useState(mentions);
+  // A closed one names nothing, so it is not among them.
+  const [pills, setPills] = useState(() =>
+    mentions.flatMap(({ ref, title }) =>
+      ref.id === null ? [] : [{ ref, title }],
+    ),
+  );
   const [sending, setSending] = useState(false);
+  const [materialClosed, setMaterialClosed] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const hintId = useId();
+  const noteId = useId();
+  const refusalId = useId();
 
   useEffect(() => {
     const field = fieldRef.current;
@@ -154,14 +175,19 @@ function MessageEditField({
   const submit = async (): Promise<void> => {
     if (empty || sending) return;
     setSending(true);
+    setMaterialClosed(false);
+    const screen = screenOf(panel.getState(), threadId);
     const edit: NonNullable<ForkRequest['edit']> = {
       seq,
       text: trimmed,
       ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
       // Only a non-empty list goes: an edit without mentions carries none (composer-context DC-4).
       ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
+      ...(screen !== undefined && { screen }),
     };
-    const opened = await openBranch(threadId, { edit });
+    const opened = await openBranch(threadId, { edit }, () =>
+      setMaterialClosed(true),
+    );
     // A refusal keeps the field with its text (IM-13, a refused branch); the branch replaces the screen otherwise.
     setSending(false);
     if (opened) close(false);
@@ -190,8 +216,12 @@ function MessageEditField({
       // In the bubble's place: as wide as a bubble may be, the whole column on a narrow screen.
       className="flex w-full max-w-[70%] min-w-0 flex-col gap-2 max-md:max-w-full"
     >
-      {pills.length > 0 && (
+      {(pills.length > 0 || isSent(material)) && (
         <div className="flex flex-wrap gap-2">
+          <MaterialPill
+            material={material}
+            onRemove={() => fieldRef.current?.focus()}
+          />
           {pills.map((pill) => (
             <FieldPill
               key={mentionKey(pill.ref)}
@@ -209,13 +239,33 @@ function MessageEditField({
       <Textarea
         ref={fieldRef}
         aria-label={t('action')}
-        aria-describedby={hintId}
+        aria-describedby={[
+          materialClosed && refusalId,
+          materialNote !== null && noteId,
+          hintId,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         value={text}
         disabled={sending}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
         className="text-reading rounded-2xl px-4 py-2.5"
       />
+      {materialClosed && (
+        <p id={refusalId} role="alert" className={FILE_LINE_CLASS}>
+          {tErrors('materialClosed')}
+        </p>
+      )}
+      {materialNote !== null && (
+        <p
+          id={noteId}
+          role="status"
+          className="text-muted-foreground text-caption wrap-break-word"
+        >
+          {materialNote}
+        </p>
+      )}
       <p id={hintId} className="text-muted-foreground text-caption">
         {t('hint')}
       </p>

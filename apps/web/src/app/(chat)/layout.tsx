@@ -2,6 +2,8 @@ import { Suspense, type ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { parseSidebarOpen, parseSidebarWidth } from '@overture-os/ui';
 import {
+  parseSidebarProject,
+  SIDEBAR_PROJECT_COOKIE,
   SIDEBAR_STATE_COOKIE,
   SIDEBAR_WIDTH_COOKIE,
 } from '@/lib/shell/sidebar-settings';
@@ -32,6 +34,9 @@ async function ChatShellWithSidebarCookies({ children }: ChatLayoutProps) {
       )}
       defaultSidebarWidth={parseSidebarWidth(
         store.get(SIDEBAR_WIDTH_COOKIE)?.value,
+      )}
+      defaultSidebarProject={parseSidebarProject(
+        store.get(SIDEBAR_PROJECT_COOKIE)?.value,
       )}
     >
       {children}

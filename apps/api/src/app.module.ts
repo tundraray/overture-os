@@ -14,6 +14,7 @@ import { AccessAdminModule } from './access/access-admin.module';
 import { AppsModule } from './apps/apps.module';
 import { LibraryApiModule } from './library/library-api.module';
 import { MemoryApiModule } from './memory/memory-api.module';
+import { ProjectsModule } from './projects/projects.module';
 import { PushModule } from './push/push.module';
 import { SchedulesModule } from './schedules/schedules.module';
 import { SpaceModule } from './space/space.module';
@@ -42,6 +43,7 @@ import { RouteLoggingInterceptor } from './common/route-logging.interceptor';
     LibraryApiModule,
     AppsModule,
     SpaceModule,
+    ProjectsModule,
     MemoryApiModule,
     TrainingApiModule,
     ChatModule,

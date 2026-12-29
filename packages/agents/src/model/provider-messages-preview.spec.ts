@@ -98,6 +98,7 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
     sentAt: null,
     files: [],
     mentions: [],
+    context: null,
   },
 });
 const agentMessage = (seq: number, text: string): HistoryEntry => ({

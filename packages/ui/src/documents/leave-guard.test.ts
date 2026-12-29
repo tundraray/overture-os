@@ -16,8 +16,8 @@ type Outcome = {
 const RECORD: LeaveSubject = { kind: 'record', name: 'Log review' };
 const PLAN: LeaveSubject = { kind: 'document', title: 'Plan' };
 const NOTES: LeaveSubject = { kind: 'document', title: 'Notes' };
-const PLAN_KEY = 'document:t1:1';
-const NOTES_KEY = 'document:t1:2';
+const PLAN_KEY = 'document:1';
+const NOTES_KEY = 'document:2';
 
 /** Each row drives a fresh guard and returns the answer of its question. */
 const cases: Array<

@@ -56,6 +56,7 @@ import { useAppPath, useLogger } from '../../../app-platform';
 import { focusAfterNewChat, focusShellTarget } from '../../../focus';
 import {
   useShellServices,
+  useAccess,
   useShellStatus,
 } from '../../../lib/shell/shell-services';
 import { useOpenBranch } from '../../chat/thread/use-open-branch';
@@ -502,6 +503,7 @@ export function ThreadHistoryList() {
     (s) => besideTabOf(s)?.threadId ?? null,
   );
   const savedLevels = useShellStatus((s) => s.savedLevels);
+  const access = useAccess();
   const defaultLevel = useStore(
     services.currentUser,
     (s) => s.user?.notificationLevel ?? null,
@@ -517,10 +519,11 @@ export function ThreadHistoryList() {
         items: threadItems,
         activityAt,
         savedLevels,
+        shown: access,
         createdCustom: services.listAdapter.createdCustom,
         now,
       }),
-    [threadItems, activityAt, now, services, savedLevels],
+    [threadItems, activityAt, now, services, savedLevels, access],
   );
   const pinned = useStore(services.places, (s) => s.pinned);
   const placedSections = useStore(services.places, (s) => s.sections);

@@ -5,7 +5,7 @@ import {
 } from '@overture-os/contracts';
 import { z } from 'zod';
 
-import type { NewHistoryEntry } from '../../session/history';
+import type { NewHistoryEntry, UserMessageEntry } from '../../session/history';
 import type { Attendance } from '../../tools/tool';
 import type { SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
@@ -21,23 +21,27 @@ import {
 const ROOT = 'root-1';
 const SUBAGENT = 'agent-2';
 
+/** The root's last message in the history. */
+const writtenMessage = (plan: boolean): UserMessageEntry => ({
+  seq: 5,
+  kind: 'user_message',
+  createdAt: new Date('2026-12-05T10:00:00.000Z'),
+  content: {
+    text: 'create a task',
+    tools: plan ? [{ kind: 'plan' }] : [],
+    schedule: null,
+    sentAt: null,
+    files: [],
+    mentions: [],
+    context: null,
+  },
+});
+
 function agentWith(
   plan: boolean,
   approved: boolean,
 ): Pick<BaseAgent, 'history' | 'messageRows'> {
-  const history = {
-    lastMessage: () =>
-      Promise.resolve({
-        kind: 'user_message',
-        content: {
-          text: 'create a task',
-          tools: plan ? [{ kind: 'plan' }] : [],
-          schedule: null,
-          sentAt: null,
-          files: [],
-        },
-      }),
-  };
+  const history = { lastMessage: () => Promise.resolve(writtenMessage(plan)) };
   const messageRows = {
     succeededSinceLastMessage: () => Promise.resolve(approved),
   };
@@ -57,6 +61,7 @@ const DELIVERED: NewHistoryEntry = {
     sentAt: null,
     files: [],
     mentions: [],
+    context: null,
   },
 };
 
@@ -76,7 +81,7 @@ describe('plan mode of a step', () => {
       false,
       true,
       ROOT,
-      { scheduleId: null, planMode: true, awaitsTrainer: false },
+      { scheduleId: null, planMode: true, awaitsTrainer: false, written: null },
       [DELIVERED],
     ],
     [
@@ -84,28 +89,48 @@ describe('plan mode of a step', () => {
       true,
       false,
       ROOT,
-      { scheduleId: null, planMode: true, awaitsTrainer: false },
+      {
+        scheduleId: null,
+        planMode: true,
+        awaitsTrainer: false,
+        written: writtenMessage(true),
+      },
     ],
     [
       'ends with an approved order of steps',
       true,
       true,
       ROOT,
-      { scheduleId: null, planMode: false, awaitsTrainer: false },
+      {
+        scheduleId: null,
+        planMode: false,
+        awaitsTrainer: false,
+        written: writtenMessage(true),
+      },
     ],
     [
       'does not apply to a subagent step',
       true,
       false,
       SUBAGENT,
-      { scheduleId: null, planMode: false, awaitsTrainer: false },
+      {
+        scheduleId: null,
+        planMode: false,
+        awaitsTrainer: false,
+        written: null,
+      },
     ],
     [
       'is off for a message without the mark',
       false,
       false,
       ROOT,
-      { scheduleId: null, planMode: false, awaitsTrainer: false },
+      {
+        scheduleId: null,
+        planMode: false,
+        awaitsTrainer: false,
+        written: writtenMessage(false),
+      },
     ],
   ])('%s', async (_, plan, approved, taskId, expected, delivered = []) => {
     await expect(

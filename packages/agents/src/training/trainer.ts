@@ -84,7 +84,7 @@ export class Trainer extends BaseAgent {
   @Inject(TrainingsRepository)
   readonly trainingRows!: Pick<
     TrainingsRepository,
-    'find' | 'update' | 'writeTests'
+    'find' | 'update' | 'writeTests' | 'availablePastTasks'
   >;
   /** The version its round proposed and the trained agent. */
   @Inject(AgentsRepository)

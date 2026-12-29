@@ -6,15 +6,23 @@ import {
   AssistantRuntimeProvider,
   AuiConfig,
   Suggestions,
+  useAui,
   useAuiState,
   useRemoteThreadListRuntime,
 } from '@assistant-ui/react';
 import type { LiveStore, LiveTarget } from '@overture-os/client';
-import { parseShellRoute } from '@overture-os/client';
+import {
+  NEW_THREAD_TARGET,
+  newChatTargetOf,
+  parseShellRoute,
+} from '@overture-os/client';
 import { useAppPath, useAppPlatform } from '../../app-platform';
 import { useThreadFeedRuntime } from '../chat/feed/use-feed-runtime';
-import type { ShellServices } from '../../lib/shell/shell-services';
-import { selectMainItem } from '../../lib/shell/main-thread';
+import {
+  useShellServices,
+  type ShellServices,
+} from '../../lib/shell/shell-services';
+import { mainItemOf, selectMainItem } from '../../lib/shell/main-thread';
 import { syncUrlWithThread } from './url-sync';
 import { welcomeSuggestions } from './welcome-suggestions';
 import { ShellActionsProvider } from './shell-actions-provider';
@@ -56,14 +64,15 @@ export function ChatRuntimeProvider({
     adapter: services.listAdapter,
     threadId,
     runtimeHook,
-    // The URL mirrors the thread only on conversation paths: the archive keeps its own path.
-    onThreadIdChange: (remoteId) => syncUrlWithThread({ remoteId, platform }),
+    onThreadIdChange: (remoteId) =>
+      syncUrlWithThread({ remoteId, platform, status: services.status }),
   });
 
   return (
     <AssistantRuntimeProvider runtime={runtime} config={config}>
       <ShellActionsProvider services={services}>
         <LiveWatch live={services.live} />
+        <NewChatWatch />
         {children}
       </ShellActionsProvider>
     </AssistantRuntimeProvider>
@@ -105,5 +114,34 @@ function useLiveWatch(live: LiveStore): void {
 
 function LiveWatch({ live }: { live: LiveStore }) {
   useLiveWatch(live);
+  return null;
+}
+
+/**
+ * Tells the runtime which new chat the page starts. Every new chat's page shares the runtime's one empty thread. Once
+ * the first message of another page has its conversation, this page gets an empty thread of its own; for a page opened
+ * from a conversation the runtime does so itself.
+ */
+function NewChatWatch() {
+  const aui = useAui();
+  const route = parseShellRoute(useAppPath());
+  const threadId = route.kind === 'chat' ? route.threadId : undefined;
+  const target = newChatTargetOf(route);
+  const { listAdapter, status } = useShellServices();
+  const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
+  const leftThreadId = useRef(threadId);
+  useEffect(() => {
+    listAdapter.setNewChat(target ?? NEW_THREAD_TARGET);
+  }, [listAdapter, target]);
+  useEffect(() => {
+    const fromThread = leftThreadId.current !== undefined;
+    leftThreadId.current = threadId;
+    if (fromThread || target === undefined) return;
+    const main = mainItemOf(aui.threads.getState());
+    // The switch cannot be taken back, so it waits for the conversation: the user may return to the page it opens on.
+    if (main === undefined || mainRemoteId === undefined) return;
+    if (status.getState().creatingFrom[main.id] !== target)
+      aui.threads.switchToNewThread();
+  }, [aui, status, target, threadId, mainRemoteId]);
   return null;
 }

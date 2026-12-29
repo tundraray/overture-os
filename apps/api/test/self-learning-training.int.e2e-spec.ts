@@ -71,6 +71,7 @@ import {
   shareThroughPlugin,
 } from './support/library';
 import { BACKOFFICE_SERVER } from './support/mcp-servers';
+import { createProject } from './support/projects';
 import {
   briefTask,
   startDeepAgentInChat,
@@ -1168,6 +1169,64 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           (event) => event.kind === 'training_activate',
         ),
       ).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // Catches: access to the project asked of the conversation's author, who sees it, instead of the starter of the training;
+  //   a project's past task named in the trainer's list, read by its id or replayed in the round; a rule that also takes away
+  //   the same author's past tasks outside projects.
+  it(
+    "TR-6: the trainer of a starter who does not see the project never meets the past task of that project, and reads the same author's one outside projects",
+    async () => {
+      const anya = await user(ownTrainers);
+      await pluginLeads.add(anya);
+      const boris = await user(plain);
+      const { record, prompts } = await agentWithPastTasks(anya, 'project', {
+        plugin: { recipients: [boris] },
+      });
+      const borisApi = chatApi(harness.app, boris);
+      const { id: projectId } = await createProject(borisApi, 'TR-6 closed');
+      const pastOfBoris = async (place: { readonly projectId?: string }) => {
+        const past = await startDeepAgentInChat(harness.model, borisApi, {
+          record: { id: record.id, name: listedNameOf(record) },
+          question: `Question ${prompts.past}`,
+          chatTask: `Start ${randomUUID()}`,
+          ...place,
+        });
+        await untilAgentStatus(
+          borisApi,
+          past.threadId,
+          past.deepAgentId,
+          'completed',
+        );
+        return past.deepAgentId;
+      };
+      const closed = await pastOfBoris({ projectId });
+      const outside = await pastOfBoris({});
+      harness.model.script({ task: trainerTask(record.name, 2) }, [
+        {
+          calls: [
+            { tool: 'past_tasks', args: {} },
+            { tool: 'read_past_task', args: { conversation: closed } },
+            { tool: 'read_past_task', args: { conversation: outside } },
+          ],
+        },
+        { calls: [taskUpdate(ATTEMPT_1_PROPOSAL, 'completed')] },
+      ]);
+
+      const trainingId = await started(anya, record.id);
+      const done = await untilTraining(anya, record.id, trainingId, 'done');
+
+      // Anya's own past tasks and Boris's one outside projects; the round has a place for a fifth
+      expect(done.tasks).toHaveLength(PAST_TASKS + 1);
+      const { entries } = await chatApi(harness.app, anya).history(trainingId);
+      const [list] = toolResults(entries, 'past_tasks');
+      expect(list?.text).toContain(outside);
+      expect(list?.text).not.toContain(closed);
+      expect(
+        toolResults(entries, 'read_past_task').map(({ outcome }) => outcome),
+      ).toEqual(['refused', 'success']);
     },
     TEST_TIMEOUT_MS,
   );

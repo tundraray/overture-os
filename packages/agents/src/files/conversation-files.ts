@@ -7,7 +7,11 @@ import {
   parseSettingsValue,
   type ThreadFile,
 } from '@overture-os/contracts';
-import { FilesRepository, SettingsRepository } from '@overture-os/db';
+import {
+  FilesRepository,
+  type NewFileRow,
+  SettingsRepository,
+} from '@overture-os/db';
 import { History, type NewHistoryEntry } from '../session/history';
 import { Sessions } from '../session/sessions';
 import { agentFiles, givenFiles } from './agent-files';
@@ -18,13 +22,17 @@ import {
   uploadedFileType,
 } from './file-rules';
 
-/** A user's upload as the route received it. */
+/** What a snapshot file holds: the open document, or a mention of the root conversation or of its document. */
+export type SnapshotOf = Pick<NewFileRow, 'openDocument' | 'mentionedRootId'>;
+
+/** A user's upload as the route received it, or a snapshot the platform makes of what his message refers to. */
 export interface FileUpload {
   readonly ownerId: string;
   readonly name: string;
   readonly bytes: Buffer;
   /** The type the browser declared for the part; absent or empty when it declared none. */
   readonly declaredType: string | undefined;
+  readonly snapshotOf?: SnapshotOf;
 }
 
 /**
@@ -36,6 +44,8 @@ export interface FileImport {
   readonly id: string;
   readonly ownerId: string;
   readonly addedBy: string | null;
+  /** The root conversation whose mention's snapshot it holds; `null` — it holds none. */
+  readonly mentionedRootId: string | null;
   readonly name: string;
   readonly bytes: Buffer;
   readonly declaredType: string;
@@ -144,8 +154,10 @@ export class ConversationFiles {
     name,
     bytes,
     declaredType,
+    snapshotOf,
   }: FileUpload): Promise<FileSummary> {
     const row = await this.rows.insert({
+      ...snapshotOf,
       ownerId,
       addedBy: null,
       name,
@@ -297,7 +309,7 @@ export class ConversationFiles {
 
   /**
    * The summaries of the files a message names, in its order and each once, when every one belongs to the sender;
-   * `undefined` when any is another's or missing, which read alike (conversation-files DC-2).
+   * `undefined` when any is another's, missing or a snapshot hidden from him, which read alike.
    */
   async ownSummaries(
     ownerId: string,
@@ -315,8 +327,11 @@ export class ConversationFiles {
     return (await this.rows.find(fileId, ownerId))?.bytes;
   }
 
-  /** The files of `ownerId` the entries of the tree `rootId` refer to, newest first, with who added each (Flow 3). */
+  /**
+   * The files of `ownerId` the entries of the tree `rootId` refer to, newest first, with who added each, but the
+   * snapshots hidden from him.
+   */
   async listInTree(rootId: string, ownerId: string): Promise<ThreadFile[]> {
-    return (await this.rows.listInTree(rootId, ownerId, [])).map(threadFileOf);
+    return (await this.rows.shownInTree(rootId, ownerId)).map(threadFileOf);
   }
 }

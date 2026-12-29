@@ -18,6 +18,7 @@ import {
   type MentionOptionsResponse,
   type MentionRef,
   distinctMentionRefs,
+  mentionedRootOf,
   TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
 import {
@@ -27,11 +28,8 @@ import {
 } from '@overture-os/db';
 
 import { lastTaskComments, taskText } from '../task-text';
-import {
-  conversationSnapshot,
-  snapshotFileName,
-  snapshotPlacement,
-} from './mention-rules';
+import { conversationSnapshot } from './mention-rules';
+import { storedSnapshot } from './stored-snapshot';
 
 /** The mentioned as its owner sees it now: its title and its text. */
 interface Mentioned {
@@ -90,16 +88,14 @@ export class MentionsService {
         this.logger.info('mention unavailable', { ownerId, ref });
         continue;
       }
-      const placement = snapshotPlacement(mentioned.text, maxFileBytes);
-      const file =
-        placement.kind === 'inline'
-          ? undefined
-          : await this.files.upload({
-              ownerId,
-              name: snapshotFileName(mentioned.title, ref.kind),
-              bytes: placement.bytes,
-              declaredType: 'text/plain',
-            });
+      const file = await storedSnapshot(this.files, {
+        ownerId,
+        kind: ref.kind,
+        title: mentioned.title,
+        text: mentioned.text,
+        maxFileBytes,
+        snapshotOf: { mentionedRootId: mentionedRootOf(ref) },
+      });
       if (file !== undefined) files.push(file);
       mentions.push({
         ...ref,

@@ -158,7 +158,6 @@ function ThreadOverview({
       <PlanWidget widget={tasks} offered={offered.has('tasks')} />
       <DocumentsWidget
         widget={documents}
-        threadId={threadId}
         onOpen={useOpenView(DOCUMENTS_VIEW, offered.has('documents'))}
         openDocument={useOpenTab('document')}
       />

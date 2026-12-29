@@ -614,7 +614,7 @@ sequenceDiagram
 
 - `id`, `name`, `instruction`, `rule`, `timeZone`, `target`, `createdAt`.
 - `agent` — `null` для агента чата, иначе чип (`ChipRecord`) и `available` — проходит ли агент правило чипа сейчас (UXRD SH-05, «недоступен»).
-- `conversation` — беседа ответа расписания «эта беседа»: `id`, `title` и `deleted`; `null` при `new_conversation`. Название удалённой беседы тоже приходит: оно нужно тексту паузы (UXRD MC-8).
+- `conversation` — беседа ответа расписания «эта беседа»: `id`, `title` и `deleted`; `null` при `new_conversation`. Название удалённой беседы тоже приходит: оно нужно тексту паузы (UXRD MC-8). У беседы проекта, который сотруднику не виден, это `{deleted: true, id: null, title: ""}`.
 - `access` — `read` или `full`.
 - `state` — `active`, `paused` или `completed`.
 - `pausedBecause` — `conversation_deleted` или `null`.
@@ -625,8 +625,8 @@ sequenceDiagram
 
 - `id`, `dueAt` — срок, за который расписание сработало; у ручного — момент нажатия.
 - `manual` — срабатывание «вручную».
-- `conversationId` — беседа, куда расписание написало; `null`, если отправка отклонена или эта беседа удалена (AC-08.2).
-- `refusal` — причина отказа `SendRefusal` или `null`, если сообщение ушло. Строка, где `null` оба поля, — срабатывание, чью беседу потом удалили; веб показывает «—».
+- `conversationId` — беседа, куда расписание написало; `null`, если отправка отклонена, эта беседа удалена (AC-08.2) или её проект сотруднику не виден.
+- `refusal` — причина отказа `SendRefusal` или `null`, если сообщение ушло. Строка, где `null` оба поля, — срабатывание, чью беседу потом удалили или закрыли вместе с проектом; веб показывает «—».
 
 **`SendRefusal`** — почему чат не принял сообщение: `agent_unavailable`, `conversation_closed`, `model_unavailable`, `not_accepted`. Значения и ошибки, из которых они получаются, — KD-8. Тем же типом отвечают отложенные сообщения ([composer-context design-server.md](../composer-context/design-server.md#contract-definitions)).
 
@@ -770,3 +770,4 @@ stateDiagram-v2
 | 1.6 | 2026-12-06 | Сверка с кодом: беседу проверяет `ConversationOperations.root` |
 | 1.7 | 2026-12-23 | По PRD 1.7: причина отказа в строке срабатывания (KD-8), строка за срок с паузой, уведомление владельцу (KD-9, FR-20), причина в списке, истории и после «Запустить сейчас» |
 | 1.8 | 2026-12-26 | По коду: метку расписания веб читает в ответах беседы и истории сабагента |
+| 1.9 | 2026-12-29 | По коду: беседа закрытого проекта в `ScheduleView` и `ScheduleRunView` (Contract Definitions) |

@@ -135,6 +135,12 @@ const DESKTOP_WINDOW = {
   useMcpSignIn: useDesktopMcpSignIn,
   uploadFile: sendFile,
   visualizationFrame: './visualization-frame.html',
+  projectsOnComputer: {
+    read: (projectId) => window.desktop.readProject(projectId),
+    chooseFolder: (projectId) => window.desktop.chooseProjectFolder(projectId),
+    saveSidebar: (projectId, change) =>
+      window.desktop.saveProjectSidebar(projectId, change),
+  },
   logger,
 } satisfies Partial<AppPlatform>;
 

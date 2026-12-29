@@ -1,24 +1,29 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createStore } from 'zustand/vanilla';
+import { currentUser } from '@overture-os/contracts/testing';
+import type { CurrentUserState } from './current-user';
 import {
   besideTabOf,
   createPanelStore,
   panelStorageKey,
+  screenOf,
   tabKey,
   type PanelStore,
   type PanelTab,
 } from './panel-store';
+import { NEW_THREAD_TARGET } from './composer-seed';
+import { projectTarget } from './new-chat-target';
 
 const A = 'thread-a';
 const B = 'thread-b';
+const PROJECT = projectTarget('p1');
 const DOC_1: PanelTab = {
   kind: 'document',
-  threadId: A,
   documentId: 1,
   name: 'Plan',
 };
 const DOC_2: PanelTab = {
   kind: 'document',
-  threadId: A,
   documentId: 2,
   name: 'Notes',
 };
@@ -33,15 +38,27 @@ const saved = new Map<string, string>();
 const storage = () => ({
   getItem: (key: string) => saved.get(key) ?? null,
   setItem: (key: string, value: string) => void saved.set(key, value),
+  removeItem: (key: string) => void saved.delete(key),
 });
 beforeEach(() => saved.clear());
+
+const ANNA = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c61';
+const BORIS = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c62';
+const newStore = (userId = ANNA): PanelStore =>
+  createPanelStore({
+    logger: noLog,
+    storage,
+    currentUser: createStore<CurrentUserState>(() => ({
+      user: currentUser({ id: userId }),
+    })),
+  });
 
 /** A fresh store, as after a reload, with conversation A on screen. */
 const storeOnA = (): PanelStore => storeOnThread(A);
 
 function storeOnThread(threadId: string): PanelStore {
-  const store = createPanelStore({ logger: noLog, storage });
-  store.showThread(threadId, 'item-a');
+  const store = newStore();
+  store.show(threadId);
   return store;
 }
 
@@ -69,8 +86,8 @@ describe('panel store', () => {
         return store;
       },
       panel: {
-        tabs: ['document:thread-a:1', 'document:thread-a:2'],
-        selected: 'document:thread-a:1',
+        tabs: ['document:1', 'document:2'],
+        selected: 'document:1',
         open: true,
       },
     },
@@ -86,7 +103,7 @@ describe('panel store', () => {
         return reloaded;
       },
       panel: {
-        tabs: ['beside', 'document:thread-a:1'],
+        tabs: ['beside', 'document:1'],
         selected: 'beside',
         open: true,
       },
@@ -114,13 +131,13 @@ describe('panel store', () => {
         store.open(A, { kind: 'schema' });
         store.open(A, DOC_1);
         store.open(A, DOC_2);
-        store.select('document:thread-a:1');
-        store.close('document:thread-a:1');
+        store.select('document:1');
+        store.close('document:1');
         return store;
       },
       panel: {
-        tabs: ['schema', 'document:thread-a:2'],
-        selected: 'document:thread-a:2',
+        tabs: ['schema', 'document:2'],
+        selected: 'document:2',
         open: true,
       },
     },
@@ -129,12 +146,12 @@ describe('panel store', () => {
       act: (store) => {
         store.open(A, DOC_1);
         store.open(A, DOC_2);
-        store.close('document:thread-a:2');
+        store.close('document:2');
         return store;
       },
       panel: {
-        tabs: ['document:thread-a:1'],
-        selected: 'document:thread-a:1',
+        tabs: ['document:1'],
+        selected: 'document:1',
         open: true,
       },
     },
@@ -143,7 +160,7 @@ describe('panel store', () => {
       name: 'close of the only tab selects Overview and keeps the panel open',
       act: (store) => {
         store.open(A, DOC_1);
-        store.close('document:thread-a:1');
+        store.close('document:1');
         return store;
       },
       panel: { tabs: [], selected: null, open: true },
@@ -156,8 +173,8 @@ describe('panel store', () => {
         return store;
       },
       panel: {
-        tabs: ['document:thread-a:1'],
-        selected: 'document:thread-a:1',
+        tabs: ['document:1'],
+        selected: 'document:1',
         open: false,
       },
     },
@@ -165,18 +182,18 @@ describe('panel store', () => {
       name: 'tabs of A are not shown in B and come back on A',
       act: (store) => {
         store.open(A, DOC_1);
-        store.showThread(B, 'item-b');
+        store.show(B);
         expect(panelOf(store)).toEqual({
           tabs: [],
           selected: null,
           open: false,
         });
-        store.showThread(A, 'item-a');
+        store.show(A);
         return store;
       },
       panel: {
-        tabs: ['document:thread-a:1'],
-        selected: 'document:thread-a:1',
+        tabs: ['document:1'],
+        selected: 'document:1',
         open: true,
       },
     },
@@ -190,7 +207,7 @@ describe('panel store', () => {
         return storeOnA();
       },
       panel: {
-        tabs: ['schema', 'document:thread-a:1'],
+        tabs: ['schema', 'document:1'],
         selected: 'schema',
         open: false,
       },
@@ -199,7 +216,7 @@ describe('panel store', () => {
       name: 'a value that does not parse reads as an empty panel',
       act: () => {
         saved.set(
-          panelStorageKey(A),
+          panelStorageKey(ANNA, A),
           '{"tabs":[{"kind":"nope"}],"selected":null,"open":true}',
         );
         return storeOnA();
@@ -211,7 +228,7 @@ describe('panel store', () => {
       name: 'a saved Overview with tabs open reads as Overview after a reload',
       act: () => {
         saved.set(
-          panelStorageKey(A),
+          panelStorageKey(ANNA, A),
           '{"tabs":[{"kind":"schema"},{"kind":"files"}],"selected":null,"open":true}',
         );
         return storeOnA();
@@ -219,15 +236,73 @@ describe('panel store', () => {
       panel: { tabs: ['schema', 'files'], selected: null, open: true },
     },
     {
-      name: 'a conversation started on `/` keeps its tabs under the id it gets',
+      name: 'a conversation started on a project page takes its tabs, and the page starts empty again',
       act: () => {
-        const store = createPanelStore({ logger: noLog, storage });
-        store.showThread(null, 'item-new');
-        store.open(null, { kind: 'schema' });
-        store.showThread(A, 'item-new');
+        const store = newStore();
+        store.show(PROJECT);
+        store.open(null, DOC_1);
+        store.move(PROJECT, A);
+        store.show(PROJECT);
+        expect(store.getState().tabs).toEqual([]);
         return storeOnA();
       },
-      panel: { tabs: ['schema'], selected: 'schema', open: true },
+      panel: { tabs: ['document:1'], selected: 'document:1', open: true },
+    },
+    {
+      name: 'tabs come back to the project page when its first message did not go',
+      act: () => {
+        const store = newStore();
+        store.show(PROJECT);
+        store.open(null, DOC_1);
+        store.move(PROJECT, A);
+        store.move(A, PROJECT);
+        expect(store.getState().threadId).toBeNull();
+        return store;
+      },
+      panel: { tabs: ['document:1'], selected: 'document:1', open: true },
+    },
+    {
+      // Two messages sent before the conversation exists move the tabs twice, and a tab opens before the refusal.
+      name: 'tabs moved twice and one opened meanwhile all come back to the project page',
+      act: () => {
+        const store = newStore();
+        store.show(PROJECT);
+        store.open(null, DOC_1);
+        store.move(PROJECT, A);
+        store.move(PROJECT, A);
+        store.show(PROJECT);
+        store.open(null, DOC_2);
+        store.move(A, PROJECT);
+        return store;
+      },
+      panel: {
+        tabs: ['document:2', 'document:1'],
+        selected: 'document:2',
+        open: true,
+      },
+    },
+    {
+      name: 'the next employee of the browser gets none of the tabs',
+      act: (store) => {
+        store.open(A, DOC_1);
+        const next = newStore(BORIS);
+        next.show(A);
+        return next;
+      },
+      panel: { tabs: [], selected: null, open: false },
+    },
+    {
+      name: 'tabs of a project page are not shown in a new chat and come back on the page',
+      act: () => {
+        const store = newStore();
+        store.show(PROJECT);
+        store.open(null, DOC_1);
+        store.show(NEW_THREAD_TARGET);
+        expect(store.getState().tabs).toEqual([]);
+        store.show(PROJECT);
+        return store;
+      },
+      panel: { tabs: ['document:1'], selected: 'document:1', open: true },
     },
     {
       name: 'open for a conversation not on screen changes only its saved value',
@@ -238,7 +313,7 @@ describe('panel store', () => {
           selected: null,
           open: false,
         });
-        store.showThread(B, 'item-b');
+        store.show(B);
         return store;
       },
       panel: { tabs: ['run'], selected: 'run', open: true },
@@ -255,7 +330,7 @@ describe('panel store', () => {
         return store;
       },
       panel: {
-        tabs: ['schema', 'document:thread-a:1'],
+        tabs: ['schema', 'document:1'],
         selected: 'schema',
         open: true,
       },
@@ -271,7 +346,7 @@ describe('panel store', () => {
         return store;
       },
       panel: {
-        tabs: ['schema', 'document:thread-a:1'],
+        tabs: ['schema', 'document:1'],
         selected: null,
         open: true,
       },
@@ -283,16 +358,16 @@ describe('panel store', () => {
         store.open(A, { kind: 'schema' });
         store.open(A, DOC_1);
         store.open(A, DOC_2);
-        store.close('document:thread-a:1');
-        store.close('document:thread-a:2');
+        store.close('document:1');
+        store.close('document:2');
         store.reopenClosed();
         store.reopenClosed();
         expect(store.hasClosedTab()).toBe(false);
         return store;
       },
       panel: {
-        tabs: ['schema', 'document:thread-a:2', 'document:thread-a:1'],
-        selected: 'document:thread-a:1',
+        tabs: ['schema', 'document:2', 'document:1'],
+        selected: 'document:1',
         open: true,
       },
     },
@@ -300,15 +375,15 @@ describe('panel store', () => {
       name: 'reopen of a tab open again selects it and adds no second one',
       act: (store) => {
         store.open(A, DOC_1);
-        store.close('document:thread-a:1');
+        store.close('document:1');
         store.open(A, DOC_1);
         store.open(A, DOC_2);
         store.reopenClosed();
         return store;
       },
       panel: {
-        tabs: ['document:thread-a:1', 'document:thread-a:2'],
-        selected: 'document:thread-a:1',
+        tabs: ['document:1', 'document:2'],
+        selected: 'document:1',
         open: true,
       },
     },
@@ -324,7 +399,7 @@ describe('panel store', () => {
         return store;
       },
       panel: {
-        tabs: ['beside', 'document:thread-a:1'],
+        tabs: ['beside', 'document:1'],
         selected: 'beside',
         open: true,
       },
@@ -333,11 +408,11 @@ describe('panel store', () => {
       name: 'closed tabs of A are not reopened in B',
       act: (store) => {
         store.open(A, DOC_1);
-        store.close('document:thread-a:1');
-        store.showThread(B, 'item-b');
+        store.close('document:1');
+        store.show(B);
         expect(store.hasClosedTab()).toBe(false);
         store.reopenClosed();
-        store.showThread(A, 'item-a');
+        store.show(A);
         expect(store.hasClosedTab()).toBe(true);
         return store;
       },
@@ -353,5 +428,148 @@ describe('panel store', () => {
     },
   ])('$name', ({ act, panel }) => {
     expect(panelOf(act(storeOnA()))).toEqual(panel);
+  });
+});
+
+// Catches: a message sent with another document, version or conversation's material than the one the user chose last.
+describe('the open document or file a message goes with', () => {
+  const FILE_1: PanelTab = {
+    kind: 'file',
+    fileId: 'f1',
+    threadId: A,
+    name: 'q3.csv',
+  };
+  const document = (documentId: number, version: number) => ({
+    kind: 'document',
+    documentId,
+    version,
+  });
+  const file = { kind: 'file', fileId: 'f1' };
+  /** Opens a document's tab, which then shows `version` of it; null — its current text without a number. */
+  const read = (store: PanelStore, tab: PanelTab, version: number | null) => {
+    store.open(A, tab);
+    if (tab.kind === 'document')
+      store.showDocument(A, tab.documentId, { title: tab.name, version });
+  };
+
+  it.each<{
+    name: string;
+    act: (store: PanelStore) => PanelStore | void;
+    screen: object | undefined;
+  }>([
+    {
+      name: 'a document not read yet: nothing, not the previous one',
+      act: (store) => {
+        read(store, DOC_1, 4);
+        store.open(A, DOC_2);
+      },
+      screen: undefined,
+    },
+    {
+      name: 'a tab without a document or file: nothing',
+      act: (store) => {
+        read(store, DOC_1, 4);
+        store.open(A, { kind: 'schema' });
+      },
+      screen: undefined,
+    },
+    {
+      name: 'an earlier version opened, or a new one arrived: the version on screen',
+      act: (store) => {
+        read(store, DOC_1, 4);
+        store.showDocument(A, 1, { title: 'Plan', version: 2 });
+      },
+      screen: document(1, 2),
+    },
+    {
+      name: 'only the current text is open to the user: nothing',
+      act: (store) => read(store, DOC_1, null),
+      screen: undefined,
+    },
+    {
+      name: 'the panel hidden: stays',
+      act: (store) => {
+        read(store, DOC_1, 4);
+        store.toggle();
+      },
+      screen: document(1, 4),
+    },
+    {
+      name: 'dismissed: nothing, also after the panel is hidden and shown',
+      act: (store) => {
+        read(store, DOC_1, 4);
+        store.dismissMaterial();
+        store.toggle();
+        store.toggle();
+      },
+      screen: undefined,
+    },
+    {
+      name: 'dismissed, then the tab chosen again: back',
+      act: (store) => {
+        read(store, DOC_1, 4);
+        store.dismissMaterial();
+        store.select('document:1');
+      },
+      screen: document(1, 4),
+    },
+    {
+      name: 'dismissed, then another tab closed: nothing still',
+      act: (store) => {
+        read(store, FILE_1, null);
+        read(store, DOC_1, 4);
+        store.dismissMaterial();
+        store.close('file:f1');
+      },
+      screen: undefined,
+    },
+    {
+      name: 'back in the conversation with the panel open: the material',
+      act: (store) => {
+        read(store, DOC_1, 4);
+        read(store, FILE_1, null);
+        store.dismissMaterial();
+        store.show(B);
+        expect(screenOf(store.getState(), B)).toBeUndefined();
+        store.show(A);
+      },
+      screen: file,
+    },
+    {
+      name: 'after a reload with the panel hidden: nothing until it is shown',
+      act: (store) => {
+        read(store, FILE_1, null);
+        store.toggle();
+        const reloaded = storeOnA();
+        expect(screenOf(reloaded.getState(), A)).toBeUndefined();
+        reloaded.toggle();
+        return reloaded;
+      },
+      screen: file,
+    },
+    {
+      name: 'a document shown late by a conversation already left: nothing here',
+      act: (store) => {
+        store.open(B, DOC_1);
+        read(store, DOC_1, 4);
+        store.show(B);
+        store.showDocument(A, 1, { title: 'Plan', version: 4 });
+        expect(screenOf(store.getState(), B)).toBeUndefined();
+      },
+      screen: undefined,
+    },
+    {
+      name: 'the conversation beside is not offered it',
+      act: (store) => {
+        store.open(A, BESIDE_1);
+        store.open(A, FILE_1);
+        expect(screenOf(store.getState(), 'thread-c')).toBeUndefined();
+      },
+      screen: file,
+    },
+  ])('$name', ({ act, screen }) => {
+    const store = storeOnA();
+    const left = act(store) ?? store;
+    expect(screenOf(left.getState(), A)).toEqual(screen);
   });
 });

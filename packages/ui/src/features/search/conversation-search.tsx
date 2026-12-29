@@ -4,6 +4,7 @@ import { useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
 import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { useShownSearch } from '../../lib/shell/use-shown-search';
 import { ShellLink } from '../../shell-link';
 import { useSidebar } from '../../sidebar';
 import { isFinePointer } from '../../use-media-query';
@@ -15,7 +16,6 @@ import {
   type ReactNode,
   type KeyboardEvent,
   type MouseEvent,
-  useSyncExternalStore,
   type RefObject,
 } from 'react';
 import type { ConversationMatch } from '@overture-os/contracts';
@@ -50,11 +50,7 @@ const resultLinksOf = (root: HTMLElement | null): HTMLElement[] =>
 export function ConversationSearch({ children }: { children: ReactNode }) {
   const store = useShellServices().search;
   const t = useTranslations('shell.search');
-  const state = useSyncExternalStore(
-    store.subscribe,
-    store.getState,
-    store.getInitialState,
-  );
+  const state = useShownSearch(store);
   const { query } = state;
   const active = isSearchActive(state);
   const rootRef = useRef<HTMLDivElement>(null);

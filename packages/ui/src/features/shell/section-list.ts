@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ShellRoute } from '@overture-os/client';
+import { PROJECT_ICON } from '../../project-icon';
 import { TRACKER_ICON } from '../../tracker-icon';
 import type { ShellTranslator } from '../../translators';
 
@@ -17,6 +18,7 @@ type Section = {
 
 /** The employee's sections as the rail, the user menu and a window's tab name and draw them. */
 export const SECTIONS = {
+  projects: { Icon: PROJECT_ICON, label: 'sidebar.projects' },
   tasks: { Icon: TRACKER_ICON, label: 'sidebar.tasks' },
   library: { Icon: LibraryBigIcon, label: 'sidebar.library' },
   space: { Icon: ShapesIcon, label: 'sidebar.space' },
@@ -25,6 +27,8 @@ export const SECTIONS = {
 } as const satisfies Record<string, Section>;
 
 const SECTION_OF: Partial<Record<ShellRoute['kind'], keyof typeof SECTIONS>> = {
+  projects: 'projects',
+  project: 'projects',
   tracker: 'tasks',
   trackerTask: 'tasks',
   library: 'library',

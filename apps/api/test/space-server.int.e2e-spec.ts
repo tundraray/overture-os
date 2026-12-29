@@ -38,6 +38,7 @@ import type { Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { allowRole, removeRunRows } from './support/access';
 import {
+  answerOf,
   type ChatApi,
   chatApi,
   expectBody,
@@ -50,6 +51,7 @@ import {
   conversationsSetup,
   startConversation,
 } from './support/library';
+import { agentDocument } from './support/projects';
 import { apiRequest, seedSuperAdmin, type Session } from './support/session';
 
 const TEST_TIMEOUT_MS = 300_000;
@@ -97,25 +99,6 @@ async function person(): Promise<ChatApi> {
   const api = await setup.newUser();
   users.push(api.session.id);
   return api;
-}
-
-/** Writes a document as the agent `agentId` does; its number. */
-async function agentDocument(
-  agentId: string,
-  title: string,
-  text = 'First text.',
-): Promise<string> {
-  const { id } = await harness.app.get(Db).transaction(() =>
-    harness.app.get(NotepadDocuments).create({
-      conversationId: agentId,
-      title,
-      description: `About ${title}`,
-      report: false,
-      text,
-      authorId: agentId,
-    }),
-  );
-  return String(id);
 }
 
 /** The agent adds `text` to the document: once a person has saved it, this goes into its proposal. */
@@ -234,7 +217,7 @@ async function fullDocument(
   owner: ChatApi,
   threadId: string,
 ): Promise<FullDocument> {
-  const id = await agentDocument(threadId, 'Plan');
+  const id = await agentDocument(harness.app, threadId, 'Plan');
   await expectBody(
     owner.raw('put', `/documents/${id}`, {
       text: 'Saved text.',
@@ -255,12 +238,6 @@ async function fullDocument(
     proposalAt: document.proposal.at,
   };
 }
-
-/** The status of an answer, with the code of a refusal. */
-const answerOf = ({ status, body }: Response): string =>
-  status < 400
-    ? String(status)
-    : `${status} ${(body as { errorCode?: string }).errorCode}`;
 
 /** Who asks: two people the item is not open to, a holder at a level, the owner. */
 type Actor = 'stranger' | 'admin' | ItemLevel | 'owner';
@@ -782,6 +759,7 @@ describe('Space, the server side (real AppModule, real Postgres)', () => {
 
       const owner = await person();
       const own = await agentDocument(
+        harness.app,
         (await startConversation(owner)).id,
         'Not for all',
       );
@@ -809,6 +787,7 @@ describe('Space, the server side (real AppModule, real Postgres)', () => {
         ).status,
       ).toBe(200);
       const shared = await agentDocument(
+        harness.app,
         (await startConversation(adminApi)).id,
         'For all',
       );
@@ -865,21 +844,22 @@ describe('Space, the server side (real AppModule, real Postgres)', () => {
       );
       // One transaction gives all of them one time, so only the kind and the id order them.
       const [sharedFile] = await harness.app.get(Db).transaction(async () => {
-        for (const title of manyTitles) await agentDocument(kept.id, title);
+        for (const title of manyTitles)
+          await agentDocument(harness.app, kept.id, title);
         return [await agentFile(owner, kept.id, 'kept.csv')];
       });
       await sharedApp(owner.session.id, colleague.session.id, 'Shared app');
-      const orphan = await agentDocument(doomed.id, 'Orphan');
+      const orphan = await agentDocument(harness.app, doomed.id, 'Orphan');
       const orphanFile = await agentFile(owner, doomed.id, 'orphan.csv');
 
       // A deep agent of the chat makes items; a trainer and the agents it tests do not.
       const deepAgent = await childConversation(kept.id, DEEP_AGENT_TASK_TYPE);
-      await agentDocument(deepAgent, 'Deep report');
+      await agentDocument(harness.app, deepAgent, 'Deep report');
       const trainer = await childConversation(kept.id, TRAINER_TASK_TYPE);
       const tested = await childConversation(trainer, DEEP_AGENT_TASK_TYPE);
       const outside = [
-        await agentDocument(trainer, 'Of the trainer'),
-        await agentDocument(tested, 'Of the tested agent'),
+        await agentDocument(harness.app, trainer, 'Of the trainer'),
+        await agentDocument(harness.app, tested, 'Of the tested agent'),
       ];
       for (const id of outside) {
         expect((await documentOf(owner, id)).access).toBe('owner');

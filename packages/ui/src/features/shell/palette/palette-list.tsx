@@ -383,7 +383,7 @@ export function PaletteList({
   );
 }
 
-/** A conversation found by the palette's search (search-result.md, «В палитре»): where found and the snippet in one line. */
+/** A conversation found by the palette's search (search-result.md, «В палитре»): the project, where found and the snippet in one line. */
 function PaletteMatch({
   match,
   position,
@@ -393,9 +393,9 @@ function PaletteMatch({
   position: number;
   now: Date;
 }) {
-  const { title, date, where, name } = useMatchText(match, now);
+  const { title, date, project, where, name } = useMatchText(match, now);
   const snippet = match.snippet === null ? '' : plainLine(match.snippet.text);
-  const detail = [where ?? '', snippet]
+  const detail = [project ?? '', where ?? '', snippet]
     .filter((part) => part !== '')
     .join(' · ');
   return (

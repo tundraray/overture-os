@@ -68,15 +68,18 @@ function rowsOf(threads: readonly ThreadListItem[], group: Group) {
  */
 export function NotificationCentreView({
   store,
+  isShown,
   renderThreadLink,
 }: {
   store: NotificationCentreStore;
+  /** Whether the user still sees the row's conversation. */
+  isShown: (thread: ThreadListItem) => boolean;
   renderThreadLink: RenderThreadLink;
 }) {
   const t = useTranslations('notificationCentre');
   const {
     status,
-    threads,
+    threads: loaded,
     counts,
     marking,
     nextCursor,
@@ -87,6 +90,7 @@ export function NotificationCentreView({
     store.getState,
     store.getInitialState,
   );
+  const threads = loaded.filter(isShown);
   const rootRef = useRef<HTMLDivElement>(null);
   const emptyRef = useRef<HTMLParagraphElement>(null);
   const [marked, setMarked] = useState(false);

@@ -126,6 +126,7 @@ const message = {
   sentAt: null,
   files: [],
   mentions: [],
+  context: null,
 };
 const task = {
   seq: 1,

@@ -18,6 +18,7 @@ const row = (
   state: null,
   answered: false,
   titleSetByHand: false,
+  projectId: null,
   notificationLevel: null,
 });
 

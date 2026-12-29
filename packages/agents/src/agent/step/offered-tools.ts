@@ -7,7 +7,7 @@ import {
 import type { StepContext } from '@overture-os/runtime';
 
 import { awaitsTrainer } from '../../training/start-trainer';
-import type { NewHistoryEntry } from '../../session/history';
+import type { NewHistoryEntry, UserMessageEntry } from '../../session/history';
 import type { Attendance, ToolCaller } from '../../tools/tool';
 import { procedureReadTool } from '../../tools/procedure-read-only';
 import { isMcp, type SessionTool } from '../../tools/tool-registry';
@@ -25,6 +25,8 @@ export interface MessageMarks {
   readonly planMode: boolean;
   /** The step is the root's own, and the message asks for the trainer none was started for yet (`awaitsTrainer`). */
   readonly awaitsTrainer: boolean;
+  /** The message itself, when the step is the root's own and the message is already in the history. */
+  readonly written: UserMessageEntry | null;
 }
 
 /**
@@ -47,12 +49,13 @@ export async function messageMarksOf(
       scheduleId: schedule?.scheduleId ?? null,
       planMode: inPlanMode(tools),
       awaitsTrainer: choosesTrainer(tools),
+      written: null,
     };
   }
   const last = await agent.history.lastMessage(ctx.rootId);
   const scheduleId = last?.content.schedule?.scheduleId ?? null;
   if (last === undefined || !isRoot)
-    return { scheduleId, planMode: false, awaitsTrainer: false };
+    return { scheduleId, planMode: false, awaitsTrainer: false, written: null };
   return {
     scheduleId,
     planMode:
@@ -62,6 +65,7 @@ export async function messageMarksOf(
         PROPOSE_STEPS_TOOL,
       )),
     awaitsTrainer: await awaitsTrainer(agent.messageRows, ctx.rootId, last),
+    written: last,
   };
 }
 

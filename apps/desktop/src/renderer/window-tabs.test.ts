@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { createShellStatusStore, threadPath } from '@overture-os/client';
+import {
+  createShellStatusStore,
+  NEW_THREAD_TARGET,
+  projectPath,
+  projectTarget,
+  threadPath,
+} from '@overture-os/client';
 import {
   activeAddress,
   createWindowTabs,
@@ -10,6 +16,7 @@ import {
 
 const A = threadPath('a');
 const B = threadPath('b');
+const PROJECT = projectPath('p');
 
 const keyOf = (tabs: WindowTabs, address: string): string => {
   const tab = tabs.getState().tabs.find((each) => each.address === address);
@@ -72,9 +79,40 @@ it.each<{
     name: 'a new chat left before its conversation was created gets its path',
     act: (tabs, status) => {
       tabs.open(B);
-      status.getState().setHistory('a', 'ready');
+      status.getState().setStartedFrom('a', NEW_THREAD_TARGET);
     },
     opened: [A, B],
+    active: B,
+  },
+  {
+    name: 'a conversation started on a project page takes its tab and leaves the new chat alone',
+    act: (tabs, status) => {
+      tabs.open(PROJECT);
+      tabs.open(B);
+      status.getState().setStartedFrom('a', projectTarget('p'));
+    },
+    opened: ['/', A, B],
+    active: B,
+  },
+  {
+    name: 'a first message refused on a project page gives the tab back to the project',
+    act: (tabs, status) => {
+      tabs.open(A);
+      status.getState().setHistory('a', 'ready');
+      tabs.open(B);
+      status.getState().setNewThreadSendFailure({
+        target: projectTarget('p'),
+        threadId: 'a',
+        text: 'Budget',
+        files: [],
+        uploadFailed: false,
+        sendKey: 'k1',
+        cause: null,
+        context: { where: 'first_message' },
+      });
+      status.getState().forgetThread('a');
+    },
+    opened: ['/', PROJECT, B],
     active: B,
   },
   {
@@ -106,6 +144,7 @@ it.each<{
       tabs.open(B);
       tabs.open(A);
       status.getState().setNewThreadSendFailure({
+        target: NEW_THREAD_TARGET,
         threadId: 'a',
         text: 'Budget',
         files: [],

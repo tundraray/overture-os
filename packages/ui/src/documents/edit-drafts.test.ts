@@ -4,8 +4,8 @@ import { createEditDrafts, type EditDrafts } from './edit-drafts';
 import { createLeaveGuard, type LeaveGuard } from './leave-guard';
 import { openEditor, typeAfter } from '../testing';
 
-const PLAN = 'document:t1:1';
-const NOTES = 'document:t1:2';
+const PLAN = 'document:1';
+const NOTES = 'document:2';
 /** Both drafts on the version they were opened at. */
 const AS_OPENED = { [PLAN]: 3, [NOTES]: 3 };
 

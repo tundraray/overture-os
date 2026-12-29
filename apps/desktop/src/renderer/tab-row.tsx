@@ -10,6 +10,8 @@ import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import {
   ARCHIVE_PATH,
+  isConversationShown,
+  isProjectShown,
   NOTIFICATIONS_PATH,
   parseShellRoute,
   pathOf,
@@ -35,23 +37,32 @@ const PAGE_ICONS: Partial<Record<string, LucideIcon>> = {
 
 /**
  * The name of a tab: a section's screen tells its own, and the section's name stands there until then; a conversation
- * keeps its last known title when it leaves the history.
+ * keeps its last known title when it leaves the history. A closed project or conversation has the title of its notice.
  */
 function useTabNames(): (tab: WindowTab) => string {
   const t = useTranslations('shell');
   const tCentre = useTranslations('notificationCentre');
   const titles = useThreadTitles();
+  const { status } = useShellServices();
+  const shown = useStore(status);
   const [known, setKnown] = useState(titles);
   if ([...titles].some(([id, title]) => known.get(id) !== title))
     setKnown(new Map([...known, ...titles]));
   return ({ address, name }) => {
     const path = pathOf(address);
-    const section = sectionOf(parseShellRoute(path));
-    if (section !== undefined) return name ?? t(section.label);
+    const route = parseShellRoute(path);
+    const section = sectionOf(route);
+    if (section !== undefined)
+      return route.kind === 'project' && !isProjectShown(shown, route.projectId)
+        ? t('notice.projectNotFound.title')
+        : (name ?? t(section.label));
     if (path === NEW_CHAT_PATH) return t('sidebar.newChat');
     if (path === ARCHIVE_PATH) return t('page.archive');
     if (path === NOTIFICATIONS_PATH) return tCentre('title');
-    return known.get(threadIdOf(path) ?? '') || t('thread.untitled');
+    const threadId = threadIdOf(path) ?? '';
+    return isConversationShown(shown, threadId)
+      ? known.get(threadId) || t('thread.untitled')
+      : t('notice.notFound.title');
   };
 }
 

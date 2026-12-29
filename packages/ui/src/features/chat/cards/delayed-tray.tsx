@@ -51,7 +51,7 @@ export function DelayedTray({ delayed, folded }: DelayedTrayProps) {
   const t = useTranslations('chat');
   useAnnounceRefusals(delayed, (row, refusal) => ({
     key: 'announce.delayedRefused',
-    values: { reason: delayedReasonText(t, refusal, row.tools) },
+    values: { reason: delayedReasonText(t, refusal, row) },
   }));
   return feed && <DelayedRows feed={feed} delayed={delayed} folded={folded} />;
 }
@@ -138,7 +138,7 @@ function DelayedRows({
               const reason =
                 row.refusal === null
                   ? null
-                  : delayedReasonText(tChat, row.refusal, row.tools);
+                  : delayedReasonText(tChat, row.refusal, row);
               return (
                 <li
                   key={row.id}

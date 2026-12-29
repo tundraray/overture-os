@@ -6,6 +6,7 @@ import { useStore } from 'zustand';
 import {
   isSearchActive,
   type PanelTab,
+  isChatRoute,
   parseShellRoute,
   type FeedStore,
 } from '@overture-os/client';
@@ -19,6 +20,7 @@ import { useShellActions } from '../../../lib/shell/shell-actions';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useThreadDocuments } from '../../chat/cards/notepad-document';
 import { useMainViewState } from '../../../lib/shell/main-view-state';
+import { useShownSearch } from '../../../lib/shell/use-shown-search';
 import { useAdminTitles } from '../../../lib/shell/use-admin-titles';
 import { menuViews } from '../workspace/panel-tabs';
 import { selectRun } from '../workspace/schema-panel';
@@ -35,13 +37,15 @@ type PaletteProps = {
   feed: FeedStore | null;
   /** The conversation's task list, which decides the view «Plan» of the menu «+». */
   chatTasks: ChatTasks;
+  /** Whether the chat of the address is shown: its commands and views exist only then. */
+  placeShown: boolean;
 };
 
 /**
  * HO-11: the command palette over any screen (history-organisation KD-5), opened by Ctrl/⌘+K. A chosen command runs
  * once the window has closed, so the focus it sets is not taken back by the window's own return of focus.
  */
-export function CommandPalette({ feed, chatTasks }: PaletteProps) {
+export function CommandPalette({ feed, chatTasks, placeShown }: PaletteProps) {
   const open = useShellDialog() === 'palette';
   const { closeShellDialog } = useShellActions();
   const { paletteSearch } = useShellServices();
@@ -61,6 +65,7 @@ export function CommandPalette({ feed, chatTasks }: PaletteProps) {
         <FeedProvider feed={feed}>
           <PaletteBody
             chatTasks={chatTasks}
+            placeShown={placeShown}
             step={step}
             onStep={setStep}
             onRun={run}
@@ -71,7 +76,7 @@ export function CommandPalette({ feed, chatTasks }: PaletteProps) {
   );
 }
 
-type PaletteBodyProps = {
+type PaletteBodyProps = Pick<PaletteProps, 'placeShown'> & {
   chatTasks: ChatTasks;
   step: PaletteStep | null;
   onStep: (step: PaletteStep | null) => void;
@@ -80,7 +85,13 @@ type PaletteBodyProps = {
 };
 
 /** The open palette's field and list; mounted only while the window is open, so a closed palette reads nothing. */
-function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
+function PaletteBody({
+  chatTasks,
+  placeShown,
+  step,
+  onStep,
+  onRun,
+}: PaletteBodyProps) {
   const t = useTranslations('shell');
   const tLibrary = useTranslations('library');
   const aui = useAui();
@@ -107,22 +118,23 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
   const sidebar = useSidebar();
   const admin = useAdminRight() === 'admin';
   const adminTitles = useAdminTitles();
-  const search = useStore(services.paletteSearch);
+  const search = useShownSearch(services.paletteSearch);
 
   const [query, setQuery] = useState('');
   const [stepText, setStepText] = useState('');
   const [nameError, setNameError] = useState(false);
 
-  const remoteId = route.kind === 'chat' ? mainRemoteId : undefined;
+  const inChat = placeShown && isChatRoute(route);
+  const remoteId =
+    placeShown && route.kind === 'chat' ? mainRemoteId : undefined;
   const sectionId =
     remoteId === undefined
       ? null
       : (sections.find((section) => section.threadIds.includes(remoteId))?.id ??
         null);
-  const views: PanelTab[] =
-    route.kind === 'chat'
-      ? menuViews({ chatTasks, documents, run: runOfThread })
-      : [];
+  const views: PanelTab[] = inChat
+    ? menuViews({ chatTasks, documents, run: runOfThread })
+    : [];
   const sidebarOpen = sidebar.isMobile ? sidebar.openMobile : sidebar.open;
 
   const groups = paletteGroups({
@@ -130,15 +142,14 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
       remoteId === undefined
         ? null
         : { pinned: pinnedIds.includes(remoteId), archived, compactable },
-    panel:
-      route.kind === 'chat'
-        ? {
-            open: panelOpen,
-            views: views.map((view) => view.kind),
-            // Read as the palette opens: the window closes before any change to the stack.
-            hasClosedTab: services.panel.hasClosedTab(),
-          }
-        : null,
+    panel: inChat
+      ? {
+          open: panelOpen,
+          views: views.map((view) => view.kind),
+          // Read as the palette opens: the window closes before any change to the stack.
+          hasClosedTab: services.panel.hasClosedTab(),
+        }
+      : null,
     sidebarOpen,
     admin,
   });

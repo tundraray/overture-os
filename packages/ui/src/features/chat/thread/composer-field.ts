@@ -14,6 +14,8 @@ import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import { useAui, useAuiState } from '@assistant-ui/react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useBesideTab } from '../../../lib/shell/beside-tab';
+import { mainItemOf, selectMainItem } from '../../../lib/shell/main-thread';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useFeedSelector } from '../feed/feed-context';
 import { describeLibraryError } from '../../library/library-errors';
@@ -98,7 +100,9 @@ export function useSeedText(target: SeedTarget | undefined): void {
 
 /**
  * composer-context KD-1: the field of `target` is saved after every change and, once the user is read, opens with
- * its saved content — the text only into an empty field; the caret lands after it as the value is set. The quote over
+ * its saved content — the text only into an empty field, or in place of another target's draft, which the runtime leaves
+ * in the field new chats and a conversation being created share. The runtime may give the target another field, which
+ * then opens the same way; the caret lands after it as the value is set. The quote over
  * the field is saved and restored with it (KD-3): the target's quote in memory — the user's, or the one a branch of
  * "Ask aside" waits with — replaces the field's.
  */
@@ -108,23 +112,36 @@ export function useSavedField(target: SeedTarget | undefined): void {
   const known = useStore(currentUser, (state) => state.user !== null);
   const text = useAuiState((s) => s.composer.text);
   const quote = useAuiState((s) => s.composer.quote);
+  const mainItemId = useAuiState((s) => selectMainItem(s)?.id);
+  // The beside conversation's field is mounted anew for each conversation: it never holds another one's draft.
+  const itemId = useBesideTab() === null ? mainItemId : undefined;
   const openedRef = useRef<SeedTarget | null>(null);
   useEffect(() => {
     if (!known || target === undefined) return;
     openedRef.current = target;
     const saved = composerSeed.open(target);
-    if (saved !== null && aui.composer.getState().text === '')
+    const foreign =
+      itemId !== undefined && composerSeed.takeField(itemId, target);
+    if (foreign) aui.composer.setText(saved ?? '');
+    else if (saved !== null && aui.composer.getState().text === '')
       aui.composer.setText(saved);
     const savedQuote = composerSeed.getState().quotes.get(target);
-    if (savedQuote !== undefined) aui.composer.setQuote(savedQuote);
-  }, [aui, composerSeed, known, target]);
-  // Runs after the open above: it reads the field as the open left it, not the text this render saw.
+    if (foreign || savedQuote !== undefined) aui.composer.setQuote(savedQuote);
+  }, [aui, composerSeed, itemId, known, target]);
+  // Runs after the open above: it reads the field as the open left it, not the text this render saw, and what was typed
+  // before the user was read.
   useEffect(() => {
     if (target === undefined || openedRef.current !== target) return;
+    // The runtime has already put another, empty field here: the effect above opens it once its item is rendered.
+    if (
+      itemId !== undefined &&
+      mainItemOf(aui.threads.getState())?.id !== itemId
+    )
+      return;
     const field = aui.composer.getState();
     composerSeed.type(target, field.text);
     composerSeed.quote(target, field.quote);
-  }, [aui, composerSeed, target, text, quote]);
+  }, [aui, composerSeed, itemId, known, target, text, quote]);
 }
 
 /**

@@ -3,7 +3,6 @@
 'use client';
 
 import {
-  MessageNotSentError,
   useAui,
   useAuiState,
   useExternalStoreRuntime,
@@ -32,6 +31,7 @@ import {
   LibraryErrorCode,
   type MessageTool,
   type ModelChoice,
+  type Screen,
 } from '@overture-os/contracts';
 
 import type { AppLogger } from '../../../app-platform';
@@ -42,8 +42,8 @@ import {
   isApiRequestError,
   isActionChip,
   isRecordChip,
-  NEW_THREAD_TARGET,
   returnMessage,
+  screenOf,
   TEST_RUN_ACTION,
   type ComposerFile,
   type ComposerSeed,
@@ -53,6 +53,7 @@ import {
   type FeedState,
   type FeedStore,
   isBusy,
+  isThreadTaken,
   liveTail,
   settledFeed,
   type FeedView,
@@ -114,6 +115,8 @@ type SeatExtras = {
   choice?: ModelChoice;
   /** The tiles the send took from the seat (conversation-files KD-1): uploaded or still uploading. */
   files?: readonly ComposerFile[];
+  /** The document or file open beside the field at the press. */
+  screen?: Screen | undefined;
   /** The message creates its conversation, which a failure removes. */
   createsConversation?: boolean;
 };
@@ -133,7 +136,7 @@ async function sendToFeed(
   feed: FeedStore,
   text: string,
   seat?: ComposerSeat,
-  { choice, files = [], createsConversation = false }: SeatExtras = {},
+  { choice, files = [], screen, createsConversation = false }: SeatExtras = {},
 ): Promise<void> {
   const { tools, pills } =
     seat === undefined ? { tools: [], pills: [] } : takeSeat(seat);
@@ -143,6 +146,7 @@ async function sendToFeed(
       choice,
       files,
       pills,
+      screen,
       createsConversation,
     });
   } catch (error) {
@@ -213,11 +217,14 @@ export function sendFromSeat(
   feed: FeedStore,
   text: string,
   seat: ComposerSeat,
+  screen?: Screen,
 ): Promise<void> {
   // conversation-files KD-2: the tiles are taken where the chips are read.
   const files = seat.composerSeed.takeFiles(seat.target);
   if (text === '' && files.length === 0) return Promise.resolve();
-  return seat.composerSeed.sending(sendToFeed(feed, text, seat, { files }));
+  return seat.composerSeed.sending(
+    sendToFeed(feed, text, seat, { files, screen }),
+  );
 }
 
 function useFeedState(feed: FeedStore | null): FeedState | null {
@@ -357,7 +364,7 @@ export function neverSaved({
  * the message is sent (KD-1, KD-2). Once the feed shows the first model answer, the item asks for
  * its title once (spike S-1, c): the library asks only right after `initialize()`, before any answer.
  * Every message carries the chips of its own composer target (custom-agents KD-5): the conversation's
- * id, or `NEW_THREAD_TARGET` for the first message of a new one.
+ * id, or the page's new chat for the first message of a new one.
  */
 export function useThreadFeedRuntime(
   services: ShellServices,
@@ -383,35 +390,41 @@ export function useThreadFeedRuntime(
 
   const sendFirst = useCallback(
     async (text: string): Promise<void> => {
-      const { composerSeed } = services;
+      const { composerSeed, listAdapter, panel } = services;
+      // The user may be on another page by the time of an answer.
+      const target = listAdapter.newChat();
+      // Another page's message is creating this thread's conversation: the text waits in its own field.
+      if (isThreadTaken(services.status.getState(), itemId, target)) {
+        composerSeed.append(target, text);
+        return;
+      }
       // The tiles are taken before a new conversation is created.
-      const files = composerSeed.takeFiles(NEW_THREAD_TARGET);
+      const files = composerSeed.takeFiles(target);
       if (text === '' && files.length === 0) return;
-      // The seam of the spike on a chip in a new conversation (custom-agents KD-5): the new conversation's chips, pills
-      // and plan mode are read before `initialize()`, which gives the item its remoteId and so moves the composer to
-      // another target.
-      const fresh = { composerSeed, target: NEW_THREAD_TARGET };
-      const carried =
-        seatTools(fresh).length > 0 ||
-        composerSeed.getState().pills.has(NEW_THREAD_TARGET);
+      const screen = screenOf(panel.getState(), target);
+      // The library empties the field, whose hook may no longer be on this page to save that.
+      composerSeed.type(target, '');
+      composerSeed.quote(target, undefined);
       // turn-context KD-1: the choice stays on the new conversation's composer until the first message is accepted.
-      const choice = composerSeed.getState().choices.get(NEW_THREAD_TARGET);
-      const { setNewThreadSendFailure } = services.status.getState();
+      const choice = composerSeed.getState().choices.get(target);
+      const { setNewThreadSendFailure, setCreatingFrom } =
+        services.status.getState();
       setNewThreadSendFailure(null);
+      setCreatingFrom(itemId, target);
       let created: string;
       try {
         ({ remoteId: created } = await aui.threadListItem.initialize());
       } catch (error) {
+        setCreatingFrom(itemId, null);
         logger.error(
           '[web-shell] thread create failed',
           describeApiError(error),
         );
-        // The chips and plan mode stay at `new`: they are taken only from a created conversation's seat.
-        returnMessage(composerSeed, NEW_THREAD_TARGET, { text, files });
-        if (files.length === 0) throw new MessageNotSentError();
-        // The library returns only the text for this error: a message with files comes back as a failure, so the
-        // composer gets its tiles too and follows the ones still uploading (conversation-files KD-1).
+        // The chips and plan mode stay at the new chat: they are taken only from a created conversation's seat.
+        returnMessage(composerSeed, target, { text, files });
+        // The library would return the text to the field on screen, which may be another page's by now.
         setNewThreadSendFailure({
+          target,
           text,
           files,
           uploadFailed: false,
@@ -422,20 +435,21 @@ export function useThreadFeedRuntime(
         return;
       }
       setCreatedId(created);
-      // The chips, pills and plan mode follow their conversation: the created one's field holds them until the send is
-      // accepted.
-      if (carried) composerSeed.move(NEW_THREAD_TARGET, created);
+      // The chips, pills, plan mode and what was typed since follow their conversation: the created one's field holds
+      // them until the send is accepted.
+      composerSeed.move(target, created);
+      panel.move(target, created);
       // The created conversation is already watched (the list adapter's `initialize`), so its answer is not lost.
       const createdFeed = services.feeds.forThread(created, itemId);
       await sendToFeed(
         createdFeed,
         text,
         { composerSeed, target: created },
-        { choice, files, createsConversation: true },
+        { choice, files, screen, createsConversation: true },
       );
       const { sendFailure: failure } = createdFeed.getState();
       if (failure === null) {
-        composerSeed.choose(NEW_THREAD_TARGET, null);
+        composerSeed.choose(target, null);
         return;
       }
       // A message sent after the first still waits in this conversation: the conversation stays for it, and its
@@ -444,20 +458,26 @@ export function useThreadFeedRuntime(
       // The first message did not go — refused, or a file failed to upload — so the conversation is empty: it is
       // removed, and its failure (text, tiles and notice), chips, pills and plan mode go back to the new conversation's
       // composer. A copy of the failure: the composer returns each failure object once; a tile returned twice stands once.
-      setNewThreadSendFailure({ ...failure, threadId: created });
-      composerSeed.move(created, NEW_THREAD_TARGET);
-      if (neverSaved(failure)) services.listAdapter.markUnsaved(created);
-      else services.listAdapter.markEmpty(created);
-      // The library opens a new conversation, which moves the URL to `/`.
+      setNewThreadSendFailure({ ...failure, target, threadId: created });
+      composerSeed.move(created, target);
+      panel.move(created, target);
+      if (neverSaved(failure)) listAdapter.markUnsaved(created);
+      else listAdapter.markEmpty(created);
+      // The library opens a new conversation, which moves the URL back to the page of the new chat.
       aui.threadListItem.delete();
     },
     [aui, itemId, logger, services],
   );
   const send = useCallback(
     (text: string): Promise<void> => {
-      const { composerSeed } = services;
+      const { composerSeed, panel } = services;
       return feed !== null && remoteId !== undefined
-        ? sendFromSeat(feed, text, { composerSeed, target: remoteId })
+        ? sendFromSeat(
+            feed,
+            text,
+            { composerSeed, target: remoteId },
+            screenOf(panel.getState(), remoteId),
+          )
         : composerSeed.sending(sendFirst(text));
     },
     [feed, remoteId, sendFirst, services],

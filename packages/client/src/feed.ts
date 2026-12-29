@@ -13,11 +13,12 @@ import {
   type LiveEvent,
   type Mention,
   type MentionRef,
+  type ShownMentionRef,
   type ToolSource,
 } from '@overture-os/contracts';
 
 export type MessageMention = {
-  ref: MentionRef;
+  ref: ShownMentionRef;
   title: string | null;
   unavailable: boolean;
 };
@@ -40,6 +41,7 @@ export function mentionsAndTiles(
         ref,
         title: mention.title,
         unavailable:
+          ref.id === null ||
           mention.title === null ||
           unavailable.some((other) => sameMentionRef(other, ref)),
       };

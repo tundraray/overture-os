@@ -15,6 +15,7 @@ const said = (seq: number, text: string): HistoryEntry => ({
     sentAt: null,
     files: [],
     mentions: [],
+    context: null,
   },
 });
 const failed = (seq: number, reason: string): HistoryEntry => ({

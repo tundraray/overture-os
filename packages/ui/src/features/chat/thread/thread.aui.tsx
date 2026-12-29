@@ -41,6 +41,7 @@ import {
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useBesideTab } from '../../../lib/shell/beside-tab';
+import { useThreadTaken } from '../../../lib/shell/main-view-state';
 import { useAttachFiles } from './composer-file-row';
 import { FileDropZone } from './file-drop-zone';
 import { NewDivider } from '../cards/event-line';
@@ -74,6 +75,8 @@ type ThreadProps = {
    * skeleton, the composer stays docked and editable, sending is blocked until the history arrives.
    */
   historyPending?: boolean | undefined;
+  /** Sending waits for the page around the thread, whose empty state is shown meanwhile. */
+  sendBlocked?: boolean | undefined;
   /** The composer's placeholder: the conversation's by default, MC-12 in a sub-agent's chat. */
   composerPlaceholder?: string | undefined;
   /**
@@ -125,6 +128,7 @@ const ThreadHistorySkeleton: FC = () => {
 export const Thread: FC<ThreadProps> = ({
   components = EMPTY_COMPONENTS,
   historyPending = false,
+  sendBlocked = false,
   composerPlaceholder,
   seedTarget,
 }) => {
@@ -136,6 +140,7 @@ export const Thread: FC<ThreadProps> = ({
       <ThreadRoot
         isEmpty={isNewChat && !historyPending}
         historyPending={historyPending}
+        sendBlocked={sendBlocked || historyPending}
         placeholder={composerPlaceholder ?? t('placeholder')}
         seedTarget={seedTarget}
       />
@@ -146,11 +151,13 @@ export const Thread: FC<ThreadProps> = ({
 const ThreadRoot: FC<{
   isEmpty: boolean;
   historyPending: boolean;
+  sendBlocked: boolean;
   placeholder: string;
   seedTarget: SeedTarget | undefined;
-}> = ({ isEmpty, historyPending, placeholder, seedTarget }) => {
+}> = ({ isEmpty, historyPending, sendBlocked, placeholder, seedTarget }) => {
   const {
     Welcome = ShellWelcome,
+    EmptyPage,
     DeletedNotice,
     ArchivedNotice,
     FeedHeader,
@@ -206,11 +213,11 @@ const ThreadRoot: FC<{
                     className="overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
                   />
                 }
-                welcome={isEmpty && <Welcome />}
+                welcome={isEmpty && !EmptyPage && <Welcome />}
                 overlay={takesQuote && <FeedSelectionActions />}
                 footer={
                   <ThreadPrimitive.ViewportFooter>
-                    <ThreadScrollToBottom />
+                    {!(isEmpty && EmptyPage) && <ThreadScrollToBottom />}
                     {DeletedNotice ? (
                       <DeletedNotice />
                     ) : trainer !== null ? (
@@ -222,13 +229,13 @@ const ThreadRoot: FC<{
                             <FeedTray />
                             {seedTarget === undefined ? (
                               <Composer
-                                sendBlocked={historyPending}
+                                sendBlocked={sendBlocked}
                                 placeholder={trainerPlaceholder}
                                 chip={null}
                               />
                             ) : (
                               <TrainerComposer
-                                sendBlocked={historyPending}
+                                sendBlocked={sendBlocked}
                                 placeholder={trainerPlaceholder}
                                 target={seedTarget}
                               />
@@ -247,26 +254,26 @@ const ThreadRoot: FC<{
                         <FeedTray />
                         {seedTarget === undefined ? (
                           <Composer
-                            sendBlocked={historyPending}
+                            sendBlocked={sendBlocked}
                             placeholder={placeholder}
                             chip={null}
                           />
                         ) : (
                           <SeededComposer
-                            sendBlocked={historyPending}
+                            sendBlocked={sendBlocked}
                             placeholder={placeholder}
                             target={seedTarget}
                           />
                         )}
                       </>
                     )}
-                    {!historyPending && (
+                    {!historyPending && !EmptyPage && (
                       <AuiIf
                         condition={(s) =>
                           isNewChatView(s) && s.composer.isEmpty
                         }
                       >
-                        <ThreadSuggestions />
+                        <ThreadSuggestions target={seedTarget} />
                       </AuiIf>
                     )}
                   </ThreadPrimitive.ViewportFooter>
@@ -294,6 +301,7 @@ const ThreadRoot: FC<{
                     )}
 
                     <ThreadLoadEarlier />
+                    {isEmpty && EmptyPage && <EmptyPage />}
 
                     <ChatFeed data-slot="aui_message-group">
                       <ThreadPrimitive.Messages>
@@ -540,8 +548,11 @@ const ThreadScrollToBottom: FC = () => {
 };
 
 // TH-03: one column below 640 px, a 2×2 grid from 640 px; the tiles cascade in 40 ms apart.
-const ThreadSuggestions: FC = () => {
+const ThreadSuggestions: FC<{ target: SeedTarget | undefined }> = ({
+  target,
+}) => {
   const t = useTranslations('chat');
+  const disabled = useThreadTaken(target);
   return (
     <div
       role="group"
@@ -549,20 +560,21 @@ const ThreadSuggestions: FC = () => {
       className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 [&>*:nth-child(2)]:[animation-delay:40ms] [&>*:nth-child(3)]:[animation-delay:80ms] [&>*:nth-child(4)]:[animation-delay:120ms]"
     >
       <ThreadPrimitive.Suggestions>
-        {() => <ThreadSuggestionItem />}
+        {() => <ThreadSuggestionItem disabled={disabled} />}
       </ThreadPrimitive.Suggestions>
     </div>
   );
 };
 
-const ThreadSuggestionItem: FC = () => {
+const ThreadSuggestionItem: FC<{ disabled: boolean }> = ({ disabled }) => {
   return (
     <SuggestionPrimitive.Trigger
       send
+      disabled={disabled}
       render={
         <button
           type="button"
-          className="bg-background hover:bg-state-hover fade-in slide-in-from-bottom-2 animate-in fill-mode-both control-transition flex min-h-12 w-full flex-col justify-center rounded-lg border px-3 py-2.5 text-start animation-duration-300"
+          className="bg-background hover:bg-state-hover fade-in slide-in-from-bottom-2 animate-in fill-mode-both control-transition flex min-h-12 w-full flex-col justify-center rounded-lg border px-3 py-2.5 text-start animation-duration-300 disabled:pointer-events-none disabled:opacity-50"
         />
       }
     >

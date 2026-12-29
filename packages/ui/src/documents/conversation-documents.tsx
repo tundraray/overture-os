@@ -1,5 +1,5 @@
 'use client';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { CopyIcon, Hand, History, MessageSquareText } from 'lucide-react';
 import type {
@@ -24,10 +24,14 @@ import {
   DocumentError,
 } from './document-view';
 import { ROW_BUTTON } from './document-editor';
-import { writingDirectly, isBeingWritten } from './document-access';
+import { writingDirectly, isBeingWritten, isEditable } from './document-access';
 import { useVersionAuthor } from './document-versions';
 
-import { spacePath, type DocumentCardData } from '@overture-os/client';
+import {
+  spacePath,
+  type DocumentCardData,
+  type ShownDocument,
+} from '@overture-os/client';
 const noDocuments: ThreadDocumentsView = { documents: [] };
 
 /** The first read waits for a thread; subsequent reads follow changes to that conversation. */
@@ -192,12 +196,15 @@ export function DocumentTabBody({
   documentId,
   pageAction,
   draftKey,
+  onShown,
   onClose,
 }: {
   documentId: number;
   pageAction?: (data: Document) => ReactNode;
   /** The panel tab's key: the draft's and the leave hold's key. */
   draftKey: string;
+  /** Takes the document and the version of it on screen each time they change; null — the document is gone. */
+  onShown: (shown: ShownDocument | null) => void;
   onClose: () => void;
 }) {
   const t = useTranslations('agents.documents');
@@ -208,6 +215,7 @@ export function DocumentTabBody({
   const copyText = useCopyText();
   const { navigate } = useAppPlatform();
   const {
+    shown,
     resource,
     lost,
     onText,
@@ -221,6 +229,12 @@ export function DocumentTabBody({
     draftKey,
     onLeave: () => navigate(spacePath()),
   });
+  const known = shown !== undefined;
+  const title = shown?.title;
+  const version = shown?.version ?? null;
+  useEffect(() => {
+    if (known) onShown(title === undefined ? null : { title, version });
+  }, [known, title, version, onShown]);
   return (
     <TabState
       resource={resource}
@@ -260,16 +274,18 @@ export function DocumentTabBody({
                     {t('comments.button', { count: comments.count })}
                   </Button>
                 )}
-                <Button
-                  ref={returnRef}
-                  variant="ghost"
-                  size="sm"
-                  className={ROW_BUTTON}
-                  onClick={openVersions}
-                >
-                  <History aria-hidden className="size-3.5" />
-                  {t('versions.open')}
-                </Button>
+                {isEditable(data) && (
+                  <Button
+                    ref={returnRef}
+                    variant="ghost"
+                    size="sm"
+                    className={ROW_BUTTON}
+                    onClick={openVersions}
+                  >
+                    <History aria-hidden className="size-3.5" />
+                    {t('versions.open')}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"

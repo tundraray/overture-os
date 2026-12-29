@@ -12,6 +12,7 @@
 - **Значение после входа на новом устройстве** приходит с сервера: API ставит cookie ответом при входе, и следующая загрузка страницы уже с ним. Cookie без `HttpOnly` при сохранении пишет сам веб; cookie с `HttpOnly` веб записать не может, и её ставит ответ на сохранение.
 - **Режим** светлый или тёмный в обоих клиентах хранит next-themes в своём ключе `localStorage`, второго хранилища у него нет. Web ставит режим до отрисовки скриптом самой библиотеки. В Desktop политика содержимого окна запрещает встроенный скрипт, поэтому режим ставит статичный файл из поставки `apps/desktop/src/renderer/public/assets/first-mode.js`. Окно создаётся скрытым и появляется по `ready-to-show`, уже в сохранённых режиме и теме. Цветовую тему окно записывает в `localStorage`, когда узнаёт сотрудника (`apps/desktop/src/renderer/window-storage.ts`), и тот же файл ставит её до первого кадра. Выход и вход другого сотрудника тему стирают.
 - **Сайдбар в Desktop** — cookie там нет: `DesktopShell` читает свёрнутость и ширину из `localStorage` окна (`apps/desktop/src/renderer/window-storage.ts`) до первой отрисовки и разбирает теми же функциями.
+- **Настройка того, что открыто по адресу**, — отмеченные настройки сайдбара проекта — лежит в cookie сессии `sidebar_project` с путём этого адреса и идентификатором сотрудника: значения другого сотрудника веб отбрасывает. Веб пишет её, пока проект на экране, и удаляет, уходя с адреса. После перезагрузки серверная раскладка рисует сайдбар проекта с первого кадра, а другим адресам cookie не достаётся.
 
 ## Reference
 
@@ -32,3 +33,4 @@
 - [design-web.md](../../features/i18n/design-web.md) — cookie `aos_locale` и языковой корень (KD-2)
 - [design-web-shell.md](../../features/chat-shell/design-web-shell.md) — cookie `sidebar_state`
 - [shell-layout/design-web.md](../../features/shell-layout/design-web.md) — cookie `sidebar_width` (KD-4)
+- [design-workspace.md](../../features/hybrid-workspace/design-workspace.md) — cookie `sidebar_project`

@@ -7,7 +7,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { formatListTime } from './formats';
 import { Button } from './button';
 import { MarkedTextView } from './marked-text';
-import { useWhere } from './search-result';
+import { useProjectOfMatch, useWhere } from './search-result';
 import { cn } from './utils';
 
 /** Holds the conversation id on a row: the screen finds a row's link by it after a restore or a deletion. */
@@ -38,6 +38,7 @@ export function ArchiveRow({
   menu: ReactNode;
 }) {
   const where = useWhere(match);
+  const { project, mark } = useProjectOfMatch(match);
   const found =
     where && match?.snippet ? { where, snippet: match.snippet } : null;
   const t = useTranslations('shell');
@@ -46,9 +47,9 @@ export function ArchiveRow({
   const date = formatListTime(format, archivedAt, now);
   const name =
     found === null
-      ? t('archive.rowName', { title: label, date })
+      ? t('archive.rowName', { title: label + mark, date })
       : t('archive.foundRowName', {
-          title: label,
+          title: label + mark,
           date,
           where: found.where,
           snippet: found.snippet.text,
@@ -72,6 +73,11 @@ export function ArchiveRow({
               {date}
             </span>
           </span>
+          {project !== null && (
+            <span className="truncate text-caption text-muted-foreground">
+              {project}
+            </span>
+          )}
           {found !== null && (
             <>
               <span className="truncate text-caption text-muted-foreground">

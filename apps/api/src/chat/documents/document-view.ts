@@ -52,7 +52,7 @@ export function toDocumentSummary(
 
 /**
  * The document as the viewer's access shows it: a reader and a commenter learn neither of versions nor of a proposal,
- * and only the owner learns of the conversation. To them `writing` means that the run writes the document directly: no
+ * and only the owner learns of the conversation, while its project is not closed to him. To them `writing` means that the run writes the document directly: no
  * proposal waits and a person did not write the current version. `readOnly` — the document's conversation takes no changes.
  */
 export function toDocument(
@@ -87,7 +87,7 @@ export function toDocument(
   return {
     ...editor,
     access,
-    agentId,
+    agentId: item.rootSeen ? agentId : null,
     threadId: liveThreadId(item),
     readOnly,
   };

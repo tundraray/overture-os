@@ -2,6 +2,7 @@ import type {
   Confirmation,
   FileSummary,
   Mention,
+  MessageContext,
   MessageTool,
   ForkRefusalReason,
   ModelChoice,
@@ -38,10 +39,14 @@ export interface StartRequest {
   readonly files?: readonly FileSummary[];
   /** The mentions of the first message with their snapshots, made by the caller (composer-context KD-1). */
   readonly mentions?: readonly Mention[];
+  /** What the user had open when he sent the first message, checked by the caller; no context when absent. */
+  readonly screen?: MessageContext['screen'];
   /** The conversation's title, written in the transaction that creates the root (schedules KD-6). */
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
   readonly trackerTask?: true;
+  /** The project the conversation starts in, one the owner sees, checked by the caller; outside projects when absent. */
+  readonly projectId?: string;
   /**
    * The model and reasoning level the user chose in the first message, checked by the caller (turn-context KD-2);
    * absent — the model of the start chain and `off`.
@@ -62,8 +67,10 @@ export type ForkBoundary =
       readonly tools: readonly MessageTool[];
       /** The edited text's mentions with their snapshots, made anew by the caller (composer-context DC-4). */
       readonly mentions: readonly Mention[];
-      /** The files of those snapshots: they join the files the edit keeps. */
-      readonly mentionFiles: readonly FileSummary[];
+      /** What the user had open when he sent the edit, checked by the caller. */
+      readonly screen: MessageContext['screen'];
+      /** The files of the snapshots of the mentions and of the open document: they join the files the edit keeps. */
+      readonly snapshotFiles: readonly FileSummary[];
     };
 
 /** A fork of the owner's conversation; the whole one without a boundary. */
@@ -127,6 +134,8 @@ export interface SendRequest extends AgentRef {
   readonly files?: readonly FileSummary[];
   /** The message's mentions with their snapshots, made by the caller (composer-context KD-1); none when absent. */
   readonly mentions?: readonly Mention[];
+  /** The conversation, its project and what the user had open, checked by the caller; none when absent. */
+  readonly context?: MessageContext;
 }
 
 export interface HistoryRequest extends AgentRef {

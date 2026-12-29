@@ -2,18 +2,26 @@
 
 import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
-import { MentionRefSchema, type MentionRef } from '@overture-os/contracts';
+import {
+  mentionedRootOf,
+  ShownMentionRefSchema,
+  type MentionRef,
+} from '@overture-os/contracts';
 import { z } from 'zod';
 import type { MessageMention } from '@overture-os/client';
-import { threadPath, trackerTaskPath } from '@overture-os/client';
+import {
+  isConversationShown,
+  threadPath,
+  trackerTaskPath,
+} from '@overture-os/client';
 import { MessagePillsView } from '../../../mention-pill';
 import { ShellLink } from '../../../shell-link';
 import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useShellServices, useAccess } from '../../../lib/shell/shell-services';
 
 const MessageMentionsSchema = z.array(
   z.object({
-    ref: MentionRefSchema,
+    ref: ShownMentionRefSchema,
     title: z.string().nullable(),
     unavailable: z.boolean(),
   }) satisfies z.ZodType<MessageMention>,
@@ -43,9 +51,17 @@ export const MessagePills: FC<{ mentions: readonly MessageMention[] }> = ({
 }) => {
   const { panel } = useShellServices();
   const beside = useBesideTab();
+  const access = useAccess();
+  // A conversation found closed since the message was read is not named any more.
+  const shown = mentions.map((mention) => {
+    const threadId = mentionedRootOf(mention.ref);
+    return threadId === null || isConversationShown(access, threadId)
+      ? mention
+      : { ...mention, title: null, unavailable: true };
+  });
   return (
     <MessagePillsView
-      mentions={mentions}
+      mentions={shown}
       link={(ref, name, props) => (
         <ShellLink
           {...props}
@@ -59,7 +75,6 @@ export const MessagePills: FC<{ mentions: readonly MessageMention[] }> = ({
               beside === null ? ref.threadId : panel.getState().threadId,
               {
                 kind: 'document',
-                threadId: ref.threadId,
                 documentId: Number(ref.id),
                 name,
               },

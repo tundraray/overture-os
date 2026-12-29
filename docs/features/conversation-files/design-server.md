@@ -112,7 +112,7 @@ Follows the [code system](../../code-system/README.md).
 
 - From the PRD: AC-01.1, AC-01.2, AC-01.3, AC-01.4, AC-01.5, AC-01.6, AC-01.7
 - Файл, загруженный до того, как беседа появилась, уходит с первым сообщением новой беседы и стоит в её первой записи (DC-1).
-- Сообщение, которое называет файл другого сотрудника или несуществующий id, отклоняется целиком 404 `FILE_NOT_FOUND`: ни беседа, ни строка очереди не пишутся (DC-2).
+- Сообщение, которое называет файл другого сотрудника или несуществующий id, отклоняется целиком 404 `FILE_NOT_FOUND`: ни беседа, ни строка очереди не пишутся (DC-2). Так же отклоняется сообщение, которое называет скрытый файл снимка, в том числе у его владельца ([Contract Definitions](#contract-definitions)).
 - Сообщение без текста и без файлов отклоняется 400 `VALIDATION_FAILED` (DC-3).
 - Первое сообщение без текста получает заголовок беседы по именам своих файлов (DC-4).
 - Сообщение с файлами, которое ждёт в очереди, видно в виде беседы со своими файлами (UXRD CF-06, лоток) (DC-5).
@@ -625,8 +625,8 @@ sequenceDiagram
 - **`POST /api/files`** — принимает один файл телом `multipart/form-data` с частью `file`; имя берётся из имени части в UTF-8. Других полей и частей тело не несёт. Возвращает 201 со сводкой файла. 413 `FILE_TOO_LARGE` — файл больше предела, поле `limitMb` называет предел; 400 `VALIDATION_FAILED` — нет части `file`, у неё пустое имя, имя длиннее 255 символов или несёт управляющие символы.
 - **`POST /api/threads/:threadId/messages`** — к телу добавлено необязательное поле `files`: id загруженных файлов отправителя по порядку плиток. `text` может быть пустым, если `files` не пуст; пустое сообщение без файлов — 400 `VALIDATION_FAILED`. 404 `FILE_NOT_FOUND` — хоть один id не принадлежит отправителю или не существует; ничего не записано. Тело `POST /api/agents/:agentId/messages` не меняется: файлы прикладывают только в новом чате, беседе и ветке.
 - **`POST /api/threads/:threadId/fork`** — `edit` — тело отправки `SendMessageRequestSchema` без `sendKey`, и поля `files` в нём тоже нет: ответвление с правкой переносит в новое сообщение файлы правленой записи. `edit.text` может быть пустым, если у правленой записи есть файлы; пустая правка записи без файлов — 400 `VALIDATION_FAILED`.
-- **`GET /api/threads/:threadId/files`** — файлы дерева беседы: `{ files }`, строки списка новыми сверху. 404 `THREAD_NOT_FOUND` — беседы нет, она чужая или удалена.
-- **`GET /api/files/:fileId/content`** — байты файла для владельца и держателя; сведения о файле отдаёт `GET /api/files/:fileId` ([space design-sharing.md, Contract Definitions](../space/design-sharing.md#contract-definitions)). Заголовки: `Content-Type` — тип по сигнатуре для вида `image` и `pdf`, `text/plain; charset=utf-8` для вида `text`, `application/octet-stream` для прочего; всегда `Content-Disposition: attachment` с именем файла в UTF-8, `X-Content-Type-Options: nosniff`. 404 `FILE_NOT_FOUND` — файла нет, он не принадлежит сотруднику и не открыт ему или номер не разобрать.
+- **`GET /api/threads/:threadId/files`** — файлы дерева беседы: `{ files }`, строки списка новыми сверху, без скрытых файлов снимков. 404 `THREAD_NOT_FOUND` — беседы нет, она чужая или удалена.
+- **`GET /api/files/:fileId/content`** — байты файла для владельца и держателя; сведения о файле отдаёт `GET /api/files/:fileId` ([space design-sharing.md, Contract Definitions](../space/design-sharing.md#contract-definitions)). Заголовки: `Content-Type` — тип по сигнатуре для вида `image` и `pdf`, `text/plain; charset=utf-8` для вида `text`, `application/octet-stream` для прочего; всегда `Content-Disposition: attachment` с именем файла в UTF-8, `X-Content-Type-Options: nosniff`. 404 `FILE_NOT_FOUND` — файла нет, он не принадлежит сотруднику и не открыт ему, это скрытый файл снимка или номер не разобрать.
 - **`GET /api/threads/:threadId/history`**, **`GET /api/agents/:agentId/history`** — в записях `task` и `user_message` добавлено `files`, в записи `tool_result` — `file`; в ждущем сообщении сотрудника (источник `user`) добавлено `files`.
 - **`GET /api/auth/me`** — в ответ добавлено `maxFileMb`: предел размера файла.
 - **`GET /api/admin/models`, `POST /api/admin/models`, `PATCH /api/admin/models/:id`** — у модели назначения `chat` добавлено поле `vision`; правка пишет аудит, как сегодня.
@@ -648,7 +648,9 @@ sequenceDiagram
 
 **Ошибки** — тело по `ApiErrorSchema` из `contracts` (`statusCode`, `message`, `errorCode`, `reason`), как у остальных маршрутов; код стоит в `errorCode`. Другой сотрудник и отсутствие отвечают одинаково.
 
-- `FILE_NOT_FOUND` — 404: файла нет или он не принадлежит сотруднику и не открыт ему.
+- `FILE_NOT_FOUND` — 404: файла нет, он не принадлежит сотруднику и не открыт ему или это скрытый файл снимка.
+
+**Скрытый файл снимка** — файл со снимком открытого документа или со снимком упоминания собственной беседы владельца файла, проект которой ему не виден. Человеку такой файл не отдают, в том числе его владельцу; агент его читает.
 - `FILE_TOO_LARGE` — 413: файл больше предела; в теле ещё `limitMb` — предел в мегабайтах. Это тело описывает своя схема в `contracts`, расширение `ApiErrorSchema`, как `StartRefusedErrorSchema`, и веб разбирает предел по ней.
 
 **Инструменты модели** (тексты для модели на английском; формулировки — у реализации)
@@ -741,3 +743,4 @@ stateDiagram-v2
 | 1.6 | 2026-12-12 | DC-10: лента ставит файл `save_file` нативной частью `file` за вызовом (chat-aui-model design-timeline.md, KD-5) |
 | 1.7 | 2026-12-26 | Байты файла — по адресу `/api/files/:id/content` с доступом через `ItemAccess`, без беседы; владелец удаляет файл, который сохранил агент (space) |
 | 1.7 | 2026-12-24 | Предел тела переписывания адресов проверен на Next 16.5.3 (Risks and Mitigation) |
+| 1.8 | 2026-12-29 | По коду: скрытые файлы снимков не отдаются человеку (DC-2, Contract Definitions) |
