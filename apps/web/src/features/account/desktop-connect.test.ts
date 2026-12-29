@@ -39,12 +39,4 @@ describe('the desktop connection return', () => {
       }),
     ).toBeNull();
   });
-  it('leaves ordinary Web returns alone', () => {
-    expect(
-      takeDesktopConnect('/chat/thread', {
-        kind: 'connected',
-        server: 'backoffice',
-      }),
-    ).toBeNull();
-  });
 });

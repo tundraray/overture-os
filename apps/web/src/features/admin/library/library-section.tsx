@@ -12,29 +12,34 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   builtinName,
+  DataTable,
+  resourceTableState,
+  type DataTableColumn,
+  type DataTableRow,
+  type Resource,
+  isNotFound,
+  type LibraryTranslator,
+  ShellLink,
+  shownInLibrary,
+  useAdminTitles,
+  PageHeader,
+  ThreadNotice,
 } from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { ChevronDownIcon, Package, PlusIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { RecordSummary } from '@overture-os/contracts';
-import { RecordPlaceholder, useAdminTitles } from '@/components/admin-header';
-import {
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-} from '@/components/data-table';
+import { RecordPlaceholder } from '@/components/admin-header';
 import { MemoryPage } from '@/features/library/memory/memory-page';
 import { audienceText } from '@/features/library/share-dialog';
-import { PageHeader } from '@/components/page-header';
-import { ShellLink } from '@/components/shell-link';
-import { ThreadNotice } from '@/components/thread-notice';
 
-import { useResource, type Resource } from '@/hooks/use-resource';
-import { systemLibraryApi } from '@/features/library/library-api';
-import { isNotFound } from '@/lib/admin-errors';
-import type { LibraryTranslator } from '@/i18n/catalog';
+import { useResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
+import { SelfLearningSettingsForm } from './self-learning-settings-form';
+import { LibrarySettingsForm } from './library-settings-form';
+import { RunningAgentsSettingsForm } from './running-agents-settings-form';
+import { useCreatedHandoff } from '@/features/library/record-editor';
+import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 import {
   adminLibraryTabPath,
   adminNewPath,
@@ -44,13 +49,8 @@ import {
   recordPath,
   type AdminPage,
   type LibraryTab,
-} from '@/lib/shell-route';
-import { SelfLearningSettingsForm } from './self-learning-settings-form';
-import { LibrarySettingsForm } from './library-settings-form';
-import { RunningAgentsSettingsForm } from './running-agents-settings-form';
-import { useCreatedHandoff } from '@/features/library/record-editor';
-import { shownInLibrary } from '@/features/library/record-rules';
-import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
+  systemLibraryApi,
+} from '@overture-os/client';
 
 type SectionTranslator = ReturnType<typeof useTranslations<'admin.library'>>;
 

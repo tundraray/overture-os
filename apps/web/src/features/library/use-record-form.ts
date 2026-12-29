@@ -1,13 +1,13 @@
 import { useMemo, useReducer } from 'react';
 import type { RecordAudience } from '@overture-os/contracts';
-import type { LibraryErrorText } from '@/features/library/library-errors';
 import {
+  type ChangedField,
+  type LibraryErrorText,
   definitionOf,
   editorChanges,
   type EditorDefinition,
   type EditorRecord,
-} from '@/features/library/record-rules';
-import { type ChangedField } from '@overture-os/ui';
+} from '@overture-os/ui';
 
 /**
  * State of the record editor's form (an agent or a skill) (design-web.md, KD-3, «State Transitions and Invariants»). The

@@ -2,11 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import {
-  conversationWithTurns,
-  threadList,
-  threadSummary,
-} from '@/test/fixtures';
+import { threadSummary, threadList } from '@overture-os/contracts/testing';
+import { conversationWithTurns } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

@@ -3,6 +3,7 @@
 import { Button } from '../button';
 import { cn } from '../utils';
 import { useMemo, useState, type RefObject } from 'react';
+import { useLogger } from '../app-platform';
 import { ArrowLeft, Hand } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
@@ -127,7 +128,8 @@ export function ProposalView({
   const t = useTranslations('agents.documents');
   const tDiff = useTranslations('common.textDiff');
   const format = useFormatter();
-  const { apiClient, logger } = useDocumentPlatform();
+  const { apiClient } = useDocumentPlatform();
+  const logger = useLogger();
   const { proposal, proposalText } = document;
   // The time the view opened on: a later one is «updated» (text-diff.md, «Обновилось»).
   const [openedAt] = useState(proposal?.at ?? null);

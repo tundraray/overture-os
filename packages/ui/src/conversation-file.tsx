@@ -106,7 +106,7 @@ export const fileKindIcon = (name: string): LucideIcon =>
   KIND_ICON[fileKind(name)];
 
 /** An object URL of the file for its preview, released when the tile goes. */
-export function useObjectUrl(file: Blob | undefined): string | undefined {
+function useObjectUrl(file: Blob | undefined): string | undefined {
   const [entry, setEntry] = useState<{ file: Blob; url: string }>();
   useEffect(() => {
     if (!file) return;
@@ -187,9 +187,7 @@ export const ComposerFileTile: FC<{
   const failed = tile.status === 'failed';
   const info =
     tile.status === 'uploading'
-      ? tile.progress === null
-        ? t('uploadingPending')
-        : t('uploading', { progress: tile.progress })
+      ? t('uploading', { progress: tile.progress })
       : failed
         ? t('failed')
         : formatFileSize(tFormats, size);
@@ -249,13 +247,8 @@ export const ComposerFileTile: FC<{
           className="bg-border absolute inset-x-0 bottom-0 h-0.5"
         >
           <span
-            className={cn(
-              'bg-muted-foreground block h-full',
-              tile.progress === null && 'animate-pulse',
-            )}
-            style={{
-              width: tile.progress === null ? undefined : `${tile.progress}%`,
-            }}
+            className="bg-muted-foreground block h-full"
+            style={{ width: `${tile.progress}%` }}
           />
         </span>
       )}
@@ -287,10 +280,10 @@ export const ComposerFileTile: FC<{
   );
 };
 
-/** Downloads use a real link in the browser and the system save dialog in Desktop. */
+/** The link to a file, which a press downloads. */
 export const FileDownload: FC<{
   file: FileSummary;
-  href?: string;
+  href: string;
   download: (file: FileSummary) => void;
   className: string;
   children: ReactNode;
@@ -309,7 +302,7 @@ export const FileDownload: FC<{
             event.preventDefault();
             download(file);
           }}
-          render={href ? <a href={href} /> : <button type="button" />}
+          render={<a href={href} />}
         >
           {children}
         </TooltipTrigger>

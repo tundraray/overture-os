@@ -5,8 +5,10 @@ import type {
 } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import type { ChatApi } from './chat-api';
+import { describeApiError } from './api-request';
 import { createCoalescedRunner } from './coalesced-runner';
+import type { LiveStore } from './live-store';
+import type { ThreadsApiClient } from './threads-api-client';
 
 /** attention-push KD-4: the centre re-reads by live changes no more than once a second. */
 const REREAD_INTERVAL_MS = 1000;
@@ -45,13 +47,12 @@ export type NotificationCentreStore = StoreApi<NotificationCentreState> & {
 };
 
 type NotificationCentreInput = {
-  api: Pick<ChatApi, 'listThreads' | 'markAllSeen'>;
-  subscribe: (refresh: () => void) => () => void;
-  onError?: (
-    operation: 'read' | 'loadMore' | 'markAll',
-    error: unknown,
-    pages?: number,
-  ) => void;
+  api: Pick<ThreadsApiClient, 'listThreads' | 'markAllSeen'>;
+  live: Pick<LiveStore, 'onChange' | 'onReady'>;
+  logger: Record<
+    'warn' | 'error',
+    (message: string, fields: Record<string, unknown>) => void
+  >;
 };
 
 /** The sum of the groups' counts: the number on the bell; `null` before the first read. */
@@ -82,8 +83,8 @@ function centrePage(page: ThreadListResponse): {
  */
 export function createNotificationCentreStore({
   api,
-  subscribe,
-  onError,
+  live,
+  logger,
 }: NotificationCentreInput): NotificationCentreStore {
   const store = createStore<NotificationCentreState>()(() => ({
     status: 'loading',
@@ -127,7 +128,10 @@ export function createNotificationCentreStore({
         loadMoreFailed: false,
       });
     } catch (error) {
-      onError?.('read', error, wanted);
+      logger.warn('notification centre read failed', {
+        pages: wanted,
+        ...describeApiError(error),
+      });
       if (store.getState().status !== 'ready')
         store.setState({ status: 'error' });
     }
@@ -141,10 +145,15 @@ export function createNotificationCentreStore({
   };
 
   const follow = (): (() => void) => {
-    const unsubscribe = subscribe(read);
+    const stopChanges = live.onChange(
+      { kinds: ['state', 'summary', 'deleted'] },
+      read,
+    );
+    const stopReady = live.onReady(read);
     read();
     return () => {
-      unsubscribe();
+      stopChanges();
+      stopReady();
       runner.cancel();
     };
   };
@@ -171,7 +180,10 @@ export function createNotificationCentreStore({
         loadingMore: false,
       });
     } catch (error) {
-      onError?.('loadMore', error, pages);
+      logger.warn('notification centre page read failed', {
+        pages,
+        ...describeApiError(error),
+      });
       store.setState({ loadingMore: false, loadMoreFailed: true });
     }
   };
@@ -186,7 +198,7 @@ export function createNotificationCentreStore({
     try {
       await api.markAllSeen();
     } catch (error) {
-      onError?.('markAll', error);
+      logger.error('mark all seen failed', describeApiError(error));
       store.setState({ marking: false });
       return false;
     }

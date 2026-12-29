@@ -13,8 +13,7 @@ import {
   CODE_BLOCK_CLASS,
   CODE_BLOCK_WRAPPER_CLASS,
 } from '../../markdown-classes';
-import { DocumentMarkdown } from '../document-platform';
-import { CodeBlockHeader } from '../document-platform';
+import { DocumentText, DocumentCodeHeader } from '../document-platform';
 import { reportFenceTitle } from '../report-fence-title';
 
 /** Text the eye does not see: a formula next to it is drawn in its line and not as a formula of its own. */
@@ -60,11 +59,11 @@ export function BlockEditorView({ editor }: { editor: BlockEditor }) {
 function DrawnPlace({ shows }: { shows: Drawn }) {
   if (shows.kind === 'codeHeader')
     return (
-      <CodeBlockHeader language={shows.language} readCode={shows.readCode} />
+      <DocumentCodeHeader language={shows.language} readCode={shows.readCode} />
     );
   if (shows.kind === 'asIs') return <AsIsBlock text={shows.text} />;
   return shows.inline ? (
-    <DocumentMarkdown text={`${IN_LINE}${shows.text}`} />
+    <DocumentText text={`${IN_LINE}${shows.text}`} />
   ) : (
     <VisualBlock text={shows.text} />
   );
@@ -79,7 +78,7 @@ function AsIsBlock({ text }: { text: string }) {
       aria-label={t('asIs')}
       className={CODE_BLOCK_WRAPPER_CLASS}
     >
-      <CodeBlockHeader language={t('asIs')} readCode={() => text} />
+      <DocumentCodeHeader language={t('asIs')} readCode={() => text} />
       <pre className={CODE_BLOCK_CLASS}>
         <code>{text}</code>
       </pre>
@@ -104,7 +103,7 @@ function VisualBlock({ text }: { text: string }) {
       : t(TITLED_NAMES[kind], { title });
   return (
     <div role="group" aria-label={named}>
-      <DocumentMarkdown text={text} />
+      <DocumentText text={text} />
     </div>
   );
 }

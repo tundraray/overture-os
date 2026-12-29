@@ -9,11 +9,9 @@ import type { EditDrafts } from './edit-drafts';
 export function CancelledDocumentEdits({
   editDrafts,
   place,
-  toasterId,
 }: {
   editDrafts: EditDrafts;
   place?: string | number | null;
-  toasterId?: string;
 }) {
   const cancelled = useStore(editDrafts, (state) => state.cancelled);
   useEffect(
@@ -24,12 +22,7 @@ export function CancelledDocumentEdits({
     [place, editDrafts],
   );
   return Object.keys(cancelled).map((key) => (
-    <CancelledEdit
-      key={key}
-      draftKey={key}
-      editDrafts={editDrafts}
-      toasterId={toasterId}
-    />
+    <CancelledEdit key={key} draftKey={key} editDrafts={editDrafts} />
   ));
 }
 
@@ -37,11 +30,9 @@ export function CancelledDocumentEdits({
 function CancelledEdit({
   draftKey,
   editDrafts,
-  toasterId,
 }: {
   draftKey: string;
   editDrafts: EditDrafts;
-  toasterId?: string;
 }) {
   const t = useTranslations('agents.documents.editor');
   useEffect(() => {
@@ -51,7 +42,6 @@ function CancelledEdit({
       if (current) editDrafts.dropCancelled(draftKey);
     };
     const notice = toast(t('cancelled'), {
-      toasterId,
       action: {
         label: t('bringBack'),
         onClick: () => {
@@ -67,6 +57,6 @@ function CancelledEdit({
       current = false;
       toast.dismiss(notice);
     };
-  }, [editDrafts, draftKey, t, toasterId]);
+  }, [editDrafts, draftKey, t]);
   return null;
 }

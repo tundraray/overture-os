@@ -4,7 +4,7 @@ import {
 } from '@overture-os/contracts';
 
 /** The failure reasons of a model provider (model-providers UXRD MC-9). */
-export const PROVIDER_FAILURE_REASONS = [
+const PROVIDER_FAILURE_REASONS = [
   ...ProviderRefusalReasonSchema.options,
   'provider_key_rejected',
   'provider_unavailable',
@@ -18,7 +18,7 @@ export const isProviderFailureReason = (
   PROVIDER_FAILURE_REASONS.some((known) => known === reason);
 
 /** Failure reasons of the conversation's root that read as the reply error block TH-08. */
-export const CHAT_FAILURE_REASONS = [
+const CHAT_FAILURE_REASONS = [
   'model_error',
   'model_refused',
   'empty_answer',

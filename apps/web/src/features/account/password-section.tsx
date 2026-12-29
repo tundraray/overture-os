@@ -1,15 +1,13 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
+import { Button, settingsHeading, FieldGroup } from '@overture-os/ui';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { CircleX, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { IdentityValidationReason } from '@overture-os/contracts';
-import { FieldGroup } from '@/components/ui/field';
 import { PasswordField } from '@/components/password-field';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import { authApi } from '@/features/auth/auth-api';
 import { logger } from '@/lib/logger';
 

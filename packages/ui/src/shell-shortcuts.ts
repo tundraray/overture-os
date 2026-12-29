@@ -6,7 +6,8 @@ import {
   matchShortcut,
   type Shortcut,
 } from './keyboard-shortcuts';
-const noSubscription = () => () => {};
+import { noSubscription } from './no-subscription';
+
 export function useShellShortcuts(
   run: (shortcut: Exclude<Shortcut, 'toggle-sidebar'>) => boolean | void,
 ) {

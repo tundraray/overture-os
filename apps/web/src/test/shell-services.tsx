@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { createShellServices } from '@/features/shell/create-shell-services';
-import { ShellServicesContext } from '@/lib/shell/shell-services';
+import { ShellServicesContext } from '@overture-os/ui';
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 
 /** The shell's services for a component rendered without the shell, one set per mount. */
 export function ShellServicesProvider({ children }: { children: ReactNode }) {
-  const [services] = useState(() => createShellServices());
+  const [services] = useState(() => createWebShellServices());
   return (
     <ShellServicesContext.Provider value={services}>
       {children}

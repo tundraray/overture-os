@@ -33,9 +33,9 @@
 //   - `parseShellRoute` table (lib/shell-route.test.ts): `/library`, `/library/<id>`, `/library/new/agent` before the id, the
 //     panel's `/admin/library`, `/shared`, `new/...`, `<id>`; a tab is an address (DC-6, AC-24.1 half "the tab survives a
 //     reload and «Back»").
-//   - `describeLibraryError` table (features/library/library-errors.test.ts): every row of the design's errors table -> place and text; unknown code ->
+//   - `describeLibraryError` table (packages/ui, features/library/library-errors.test.ts): every row of the design's errors table -> place and text; unknown code ->
 //     «Couldn't save: {reason}».
-//   - the web rules table (features/library/record-rules.test.ts): «Use in chat» (AC-26.2, `missingRights` with a null subagent and a
+//   - the web rules table (packages/ui, features/library/record-rules.test.ts): «Use in chat» (AC-26.2, `missingRights` with a null subagent and a
 //     model), «changed after the run», «the note for the recipient», the one function comparing two agent definitions into field labels (MC-7).
 //   - `useRecordForm` reducer (features/library/use-record-form.test.ts): clean / changed / saving / saved / conflict, «has
 //     changes» as a comparison, «Discard changes», «Take the saved version» and «Undo» (invariants 1 and 2).
@@ -71,23 +71,20 @@ import {
   type RecordedRequest,
 } from '@/test/admin-support';
 import {
+  currentUser,
   agentPageView,
   fixtureTime,
   historyEntry,
-} from '@overture-os/contracts/testing';
-import {
+  conversationView,
+  threadSummary,
+  confirmation,
+  fixtureId,
   agentContent,
   agentNode,
-  confirmation,
-  conversationView,
-  copyResult,
-  currentUser,
-  fixtureId,
-  recordDetail,
-  recordSummary,
   threadList,
-  threadSummary,
-} from '@/test/fixtures';
+  recordSummary,
+} from '@overture-os/contracts/testing';
+import { copyResult, recordDetail } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { saveAgentTab } from '@/test/panel';

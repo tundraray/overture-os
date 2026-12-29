@@ -1,6 +1,14 @@
 'use client';
 
-import { Button, Segments } from '@overture-os/ui';
+import {
+  Button,
+  Segments,
+  PageContainer,
+  focusShellTarget,
+  useInChat,
+  useShellServices,
+  PageHeader,
+} from '@overture-os/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle, PlusIcon } from 'lucide-react';
@@ -11,18 +19,14 @@ import {
   type SpaceGroup,
   type SpaceItem,
 } from '@overture-os/contracts';
-import { PageContainer } from '@/components/page-container';
-import { PageHeader } from '@/components/page-header';
 import { LoadingGroups, RecordGroup } from '@/features/library/library-screen';
 import { CardGrid } from '@/features/library/record-card';
-import { useInChat } from '@/features/library/use-in-chat';
 import { usePagedResource } from '@/hooks/use-resource';
 import { useSpaceFilter } from '@/hooks/use-space-filter';
-import { focusShellTarget } from '@/lib/focus';
-import { spacePath } from '@/lib/shell-route';
-import { useShellServices } from '@/lib/shell/shell-services';
 import { spaceApi } from './space-api';
 import { SpaceCard } from './space-card';
+import { spacePath } from '@overture-os/client';
+import { logger } from '@/lib/logger';
 
 const itemKey = ({ kind, id }: SpaceItem): string => `${kind}:${id}`;
 
@@ -56,7 +60,7 @@ export function SpaceScreen() {
   const askInChat = () => inChat({ text: t('askTemplate') });
 
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
     // The cards of the viewer's apps take what may be done to them from the library's list.
     void libraryIndex.refresh();
   }, [libraryIndex]);

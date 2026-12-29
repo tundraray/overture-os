@@ -6,14 +6,16 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  accountRules,
+  type AccountValues,
+  AdminForm,
+  AdminTextField,
 } from '@overture-os/ui';
 import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { PasswordField } from '@/components/password-field';
 import { adminApi } from '@/features/admin/admin-api';
-import { accountRules, type AccountValues } from '@/lib/form-rules';
-import { AdminForm, AdminTextField } from '@/components/admin-form';
 
 const EMPTY: AccountValues = { login: '', name: '', email: '', password: '' };
 

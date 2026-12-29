@@ -69,11 +69,9 @@ function rowsOf(threads: readonly ThreadListItem[], group: Group) {
 export function NotificationCentreView({
   store,
   renderThreadLink,
-  toasterId,
 }: {
   store: NotificationCentreStore;
   renderThreadLink: RenderThreadLink;
-  toasterId?: string;
 }) {
   const t = useTranslations('notificationCentre');
   const {
@@ -136,7 +134,7 @@ export function NotificationCentreView({
     if (store.getState().marking) return;
     setMarked(false);
     if (!(await store.markAllSeen())) {
-      toast.error(t('markFailed'), { toasterId });
+      toast.error(t('markFailed'));
       return;
     }
     focusAfterMark.current = true;

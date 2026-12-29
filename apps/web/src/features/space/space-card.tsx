@@ -1,6 +1,12 @@
 'use client';
 
-import { fileContentUrl } from '@overture-os/client';
+import {
+  fileContentUrl,
+  appPath,
+  documentPath,
+  filePath,
+  threadPath,
+} from '@overture-os/client';
 import {
   formatFileSize,
   fileKindIcon,
@@ -8,28 +14,25 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  formatListTime,
+  ShellLink,
+  useFileDownload,
+  RECORD_KIND_ICON,
+  useLiveRecord,
 } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileTextIcon, ImageIcon, ImageOffIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { SpaceItem } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
 
 import {
   useAppOwnerActions,
   type OwnApp,
 } from '@/features/apps/app-owner-actions';
 
-import { useFileDownload } from '@/features/chat/open-file';
 import { GridCard, MenuTrigger } from '@/features/library/record-card';
-import {
-  RECORD_KIND_ICON,
-  useLiveRecord,
-} from '@/features/library/record-label';
 import { useSpaceFilter } from '@/hooks/use-space-filter';
-import { formatListTime } from '@/i18n/formats';
-import { appPath, documentPath, filePath, threadPath } from '@/lib/shell-route';
 import { useDocumentDownload, useOwnerActions } from './item-actions';
 
 type Item<K extends SpaceItem['kind']> = Extract<SpaceItem, { kind: K }>;

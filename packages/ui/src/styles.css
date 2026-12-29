@@ -644,6 +644,13 @@
   html {
     @apply font-sans;
   }
+  /*
+    An app's screen shows each block's failure in its place: the renderer hides its whole content on any query
+    error, and this rule, in the same layer as the reset that hides `[hidden]`, keeps the content shown.
+  */
+  .app-content[hidden] {
+    display: block !important;
+  }
   /* Lucide's 2 px line looks bolder than 13 px text (design system, Iconography). */
   .lucide {
     stroke-width: 1.75;
@@ -830,5 +837,29 @@
     inset-inline-start: 0.375rem;
     width: 1px;
     background-color: var(--border-seam);
+  }
+}
+
+/*
+ * Reduced motion: every transition and animation, infinite ones included, finishes at once. 0.01ms rather
+ * than 0 keeps transitionend and animationend firing for code that waits for them.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* question-card.md, States: under reduced motion a new step of the question card still fades in, without the shift. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-step-in {
+    --step-from: 0px !important;
+    animation-duration: var(--duration-fast) !important;
   }
 }

@@ -11,6 +11,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Switch,
+  CAPTION,
+  describeRefusal,
+  FormWarning,
+  useShellServices,
 } from '@overture-os/ui';
 import {
   useId,
@@ -26,12 +31,9 @@ import type {
   McpToolView,
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
-import { useShellServices } from '@/lib/shell/shell-services';
 
-import { Switch } from '@/components/ui/switch';
 import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
-import { CAPTION, describeRefusal, FormWarning } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
 type ToolGroup = 'changes' | 'reads';
@@ -169,7 +171,8 @@ export function ServerToolsTab({
       onToolSaved();
     } catch (cause) {
       setReviewError(
-        describeRefusal(tErrors, cause, { logEvent: LOG_EVENT })?.text ?? null,
+        describeRefusal(tErrors, cause, { logEvent: LOG_EVENT, logger })
+          ?.text ?? null,
       );
     } finally {
       setReviewing(false);
@@ -430,7 +433,8 @@ function ToolSettingsRow({
       await send(body);
     } catch (cause) {
       setError(
-        describeRefusal(tErrors, cause, { logEvent: LOG_EVENT })?.text ?? null,
+        describeRefusal(tErrors, cause, { logEvent: LOG_EVENT, logger })
+          ?.text ?? null,
       );
     } finally {
       setPending(null);

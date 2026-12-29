@@ -35,6 +35,13 @@ await buildRenderer({
   root: 'src/renderer',
   base: './',
   plugins: [tailwindcss()],
+  resolve: {
+    alias: {
+      '@openuidev/devtools': resolve(
+        '../../packages/ui/src/no-openui-devtools.ts',
+      ),
+    },
+  },
   build: {
     outDir: resolve('dist/renderer'),
     assetsInlineLimit: 0,

@@ -13,7 +13,7 @@
 
 ## Reference
 
-- `PageContainer` и `PageFooter` в `apps/web/src/components/page-container.tsx` ([shell-layout/design-web.md](../../features/shell-layout/design-web.md))
+- `PageContainer` и `PageFooter` в `packages/ui/src/page-container.tsx` ([shell-layout/design-web.md](../../features/shell-layout/design-web.md))
 
 ## Not For
 

@@ -8,6 +8,8 @@ import {
 } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowUpRight, LoaderCircle } from 'lucide-react';
+import { ThemeProvider } from 'next-themes';
+import { toast } from 'sonner';
 import { IntlProvider, useTranslations } from 'use-intl';
 import {
   uiMessages,
@@ -15,10 +17,17 @@ import {
   Button,
   DialogCloseLabel,
   LoginFrame,
+  Toaster,
+  TooltipProvider,
 } from '@overture-os/ui';
 
-import type { CurrentUser } from '@overture-os/contracts';
-import { Workspace } from './workspace';
+import { effectiveTheme } from '@overture-os/client';
+import type { DesktopSession } from '../shared/desktop';
+import { DesktopShell } from './desktop-shell';
+import { logger } from './logger';
+import { useComputerTimeZone } from './time-zone';
+import { chooseTheme } from './window-storage';
+import { closeWorkspace, openWorkspace, type Workspace } from './workspace';
 import './styles.css';
 
 function SignIn() {
@@ -108,8 +117,34 @@ function OpenFailed({ retry }: { retry: () => void }) {
   );
 }
 
+/**
+ * The workspace after the main process told of the session. Another employee, or nobody, gets it only once the previous
+ * one is closed; the same employee keeps it.
+ */
+async function nextWorkspace(
+  previous: Workspace | null,
+  state: Exclude<DesktopSession, { status: 'reconnecting' }>,
+): Promise<Workspace | null> {
+  const user = state.status === 'signed-in' ? state.user : null;
+  if (previous !== null && previous.user.id === user?.id)
+    return { ...previous, user };
+  if (previous !== null)
+    await closeWorkspace(previous, {
+      expired: state.status === 'signed-out' && state.expired,
+    }).catch((error: unknown) =>
+      logger.error('session not closed in order', { error }),
+    );
+  if (user === null) return null;
+  // Late notices of the previous employee's requests.
+  toast.dismiss();
+  return openWorkspace(user);
+}
+
 function App() {
-  const [user, setUser] = useState<CurrentUser | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const current = useRef(workspace);
+  const user = workspace?.user ?? null;
+  const timeZone = useComputerTimeZone();
   const [status, setStatus] = useState<
     'checking' | 'reconnecting' | 'ready' | 'failed'
   >('checking');
@@ -130,47 +165,68 @@ function App() {
         setStatus('reconnecting');
         return;
       }
-      setUser(state.status === 'signed-in' ? state.user : null);
-      setStatus('ready');
+      void nextWorkspace(current.current, state).then((next) => {
+        current.current = next;
+        setWorkspace(next);
+        setStatus('ready');
+      });
     });
     open();
     return unsubscribe;
   }, [open]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.lang = user?.language ?? 'en';
-    root.dataset.theme = user?.theme ?? user?.organizationTheme ?? 'graphite';
-    const colors = matchMedia('(prefers-color-scheme: dark)');
-    const update = () => root.classList.toggle('dark', colors.matches);
-    update();
-    colors.addEventListener('change', update);
-    return () => colors.removeEventListener('change', update);
+    document.documentElement.lang = user?.language ?? 'en';
+    // Until the server answers and after an expired session the window keeps the saved theme.
+    if (user !== null) chooseTheme(effectiveTheme(user));
   }, [user]);
 
   const connected = status === 'ready';
   const locale = user?.language ?? 'en';
   const messages = uiMessages[locale];
   return (
-    <IntlProvider
-      locale={locale}
-      messages={messages}
-      formats={formats}
-      timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
+    <ThemeProvider
+      // Another employee's mode is read from the storage anew.
+      key={user?.id}
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      enableColorScheme
+      disableTransitionOnChange
+      // An inert type: React runs no script it renders in the browser, and the content policy forbids one.
+      scriptProps={{ type: 'text/plain' }}
     >
-      <DialogCloseLabel value={messages.common.close}>
-        {user && <Workspace key={user.id} user={user} connected={connected} />}
-        {connected && !user && <SignIn />}
-        {status === 'failed' && <OpenFailed retry={open} />}
-        {(status === 'checking' || status === 'reconnecting') && (
-          <BlockingScreen>
-            {status === 'checking'
-              ? messages.shell.desktop.opening
-              : messages.shell.connectionLost}
-          </BlockingScreen>
-        )}
-      </DialogCloseLabel>
-    </IntlProvider>
+      <IntlProvider
+        locale={locale}
+        messages={messages}
+        formats={formats}
+        timeZone={timeZone}
+      >
+        <DialogCloseLabel value={messages.common.close}>
+          <TooltipProvider>
+            {workspace && (
+              <>
+                <DesktopShell
+                  key={workspace.user.id}
+                  tabs={workspace.tabs}
+                  services={workspace.services}
+                />
+                <Toaster />
+              </>
+            )}
+          </TooltipProvider>
+          {connected && !user && <SignIn />}
+          {status === 'failed' && <OpenFailed retry={open} />}
+          {(status === 'checking' || status === 'reconnecting') && (
+            <BlockingScreen>
+              {status === 'checking'
+                ? messages.shell.desktop.opening
+                : messages.shell.connectionLost}
+            </BlockingScreen>
+          )}
+        </DialogCloseLabel>
+      </IntlProvider>
+    </ThemeProvider>
   );
 }
 

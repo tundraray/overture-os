@@ -3,47 +3,34 @@
 import {
   Button,
   cn,
-  CodeLines,
-  DisclosureButton,
   Textarea,
+  AdminRadioField,
+  AdminSelectField,
+  AdminTextField,
+  CAPTION,
+  FormError,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  describeLibraryError,
+  type LibraryErrorText,
+  schemaText,
+  asScript,
+  ScriptView,
 } from '@overture-os/ui';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import {
   SKILL_SCRIPTS_MAX,
   ScriptSchema,
   type Script,
   type SkillScript,
 } from '@overture-os/contracts';
-import {
-  AdminRadioField,
-  AdminSelectField,
-  AdminTextField,
-  CAPTION,
-  FormError,
-} from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@/components/ui/field';
-import { describeApiError } from '@/lib/api/api-request';
-import {
-  describeLibraryError,
-  type LibraryErrorText,
-} from '@/features/library/library-errors';
+import { describeApiError } from '@overture-os/client';
 import { logger } from '@/lib/logger';
-import { ScriptHead, schemaText, scriptParts } from './agent-script-change';
 import { scriptSchemaReason } from './script-schema-reason';
 
 /** The fields a form error can name; class and owner are chosen, never typed. */
@@ -138,58 +125,6 @@ const BLANK: Script = {
   class: 'read',
   owner: null,
 };
-
-/** The on-a-card variant: the script with its code collapsed and, for whoever edits the agent, its actions. */
-function ScriptView({
-  script,
-  actions,
-  inSkill = false,
-}: {
-  script: Script;
-  actions: ReactNode;
-  inSkill?: boolean;
-}) {
-  const t = useTranslations('library.scripts');
-  const [open, setOpen] = useState(false);
-  const blocksId = useId();
-  return (
-    <article aria-label={script.name} className="flex flex-col gap-1 py-3">
-      <ScriptHead script={script} inSkill={inSkill} />
-      {/* Narrower than 768 px the actions go under the code, which keeps the whole width. */}
-      <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <DisclosureButton
-            open={open}
-            controls={blocksId}
-            onToggle={() => setOpen((value) => !value)}
-          >
-            {t(open ? 'hideSchemas' : 'showSchemas')}
-          </DisclosureButton>
-          {open && (
-            <div id={blocksId} className="flex flex-col gap-2">
-              {scriptParts(script).map(
-                ({ part, text }) =>
-                  text !== null && (
-                    <div key={part} className="flex min-w-0 flex-col gap-1">
-                      <p className={cn(CAPTION, 'text-muted-foreground')}>
-                        {t(`fields.${part}`)}
-                      </p>
-                      <CodeLines
-                        text={text}
-                        label={t(`fields.${part}`)}
-                        density="ui"
-                      />
-                    </div>
-                  ),
-              )}
-            </div>
-          )}
-        </div>
-        {actions}
-      </div>
-    </article>
-  );
-}
 
 type ScriptFormProps = {
   initial: Script;
@@ -644,9 +579,6 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
   );
 }
 
-/** A skill's script as the shared form and view hold it: a skill's script has no owner. */
-const asScript = (script: SkillScript): Script => ({ ...script, owner: null });
-
 const asSkillScript = ({
   name,
   description,
@@ -797,25 +729,5 @@ export function SkillScripts({
         {editing === 'new' && form('new', BLANK)}
       </div>
     </section>
-  );
-}
-
-/** "Scripts" on a skill's page (skill-record.md): the on-a-card variant without actions. */
-export function SkillScriptsView({
-  scripts,
-}: {
-  scripts: readonly SkillScript[];
-}) {
-  return (
-    <div className="divide-border flex flex-col divide-y">
-      {scripts.map((script) => (
-        <ScriptView
-          key={script.name}
-          script={asScript(script)}
-          inSkill
-          actions={null}
-        />
-      ))}
-    </div>
   );
 }

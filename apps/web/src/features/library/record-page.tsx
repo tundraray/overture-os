@@ -1,9 +1,29 @@
 'use client';
 
-import { Button, buttonVariants, Skeleton, builtinName } from '@overture-os/ui';
+import {
+  Button,
+  buttonVariants,
+  builtinName,
+  type Resource,
+  isNotFound,
+  focusShellTarget,
+  PageContainer,
+  ShellLink,
+  useShellServices,
+  recipientNote,
+  type EditorRecord,
+  type ShownRecord,
+  RecordLabel,
+  useInChat,
+  useAdminRight,
+  PageHeader,
+  ThreadNotice,
+  DefinitionView,
+  RecordSkeleton,
+} from '@overture-os/ui';
 import { useEffect, useId, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import type {
   LibraryChoices,
@@ -12,45 +32,28 @@ import type {
   RecordKind,
   RecordSummary,
 } from '@overture-os/contracts';
-import { useAdminRight } from '@/lib/shell/use-admin-right';
-import { PageHeader } from '@/components/page-header';
-import { ShellLink } from '@/components/shell-link';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { ThreadNotice } from '@/components/thread-notice';
-
-import { useResource, type Resource } from '@/hooks/use-resource';
-import { accessApi } from '@/features/account/access-api';
-import { isNotFound } from '@/lib/admin-errors';
-
-import { formatModel, type ModelNames } from '@overture-os/client';
-import { focusShellTarget } from '@/lib/focus';
-import { libraryApi } from '@/features/library/library-api';
+import { useResource } from '@/hooks/use-resource';
 import {
-  canUseInChat,
-  recipientNote,
-  type EditorRecord,
-  type ShownRecord,
-} from '@/features/library/record-rules';
-import {
+  formatModel,
+  type FormKind,
+  type ModelNames,
   adminRecordPath,
   libraryPath,
   newRecordPath,
   recordPath,
-  type FormKind,
-} from '@/lib/shell-route';
+  canUseInChat,
+  models as readModels,
+  libraryApi,
+} from '@overture-os/client';
 import { BLANK_SKILL, blankAgent } from './agent-fields';
 import { useCopyRecord } from './copy-record';
 import { AgentScripts } from './agent-script';
 import { DeepAgentCard, type DeepAgentRecord } from './deep-agent-card';
-import { DefinitionView } from './definition-view';
 import { PluginPage } from './plugins/plugin-page';
 import { RecordEditor, useCreatedHandoff } from './record-editor';
-import { RecordLabel } from './record-label';
-import { useInChat } from './use-in-chat';
-import { PageContainer } from '@/components/page-container';
+import { logger } from '@/lib/logger';
 
 /** Rows of the definition skeleton (UXRD RV-01, Loading). */
-const SKELETON_ROWS = [0, 1, 2, 3] as const;
 
 export type RecordPageProps = { id: string };
 
@@ -147,7 +150,7 @@ function EditorPage({
   created: boolean;
 }) {
   const choices = useResource(libraryApi.choices, 'choices', 'library');
-  const models = useResource(accessApi.models, 'models', 'library');
+  const models = useResource(readModels, 'models', 'library');
 
   if (choices.status === 'error')
     return (
@@ -175,7 +178,7 @@ function EditorPage({
 
 /** DA-13 of one's own deep agent, with the viewer's models for the definition. */
 function OwnDeepAgentPage({ record }: { record: DeepAgentRecord }) {
-  const models = useResource(accessApi.models, 'models', 'library');
+  const models = useResource(readModels, 'models', 'library');
   const choices = useResource(libraryApi.choices, 'choices', 'library');
   return (
     <DeepAgentCard
@@ -205,7 +208,7 @@ function RecordView({ record }: { record: ShownRecord }) {
   const missingModel = record.missingRights.find(
     (right) => right.subagent === null && right.model !== null,
   )?.model;
-  const models = useResource(accessApi.models, 'models', 'library');
+  const models = useResource(readModels, 'models', 'library');
   const choices = useResource(libraryApi.choices, 'choices', 'library');
   const modelNames = modelNamesOf(models.data, choices.data);
   // `missingRights` names only models without a right; a model of a provider that does not work is the viewer's own.
@@ -220,7 +223,7 @@ function RecordView({ record }: { record: ShownRecord }) {
 
   // UXRD, focus order: once the record is on screen, focus lands on its title.
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, [record.id]);
 
   return (
@@ -393,25 +396,5 @@ function ModelHint({
         kind,
       })}
     </Hint>
-  );
-}
-
-/** RV-01 Loading: the header's actions and the definition rows as skeletons. */
-export function RecordSkeleton() {
-  return (
-    <div aria-busy className="flex flex-col gap-4">
-      <div aria-hidden className="flex flex-col gap-2">
-        <Skeleton className="h-5 w-2/5" />
-        <Skeleton className="h-3 w-3/5" />
-      </div>
-      <div aria-hidden className="flex flex-col gap-3">
-        {SKELETON_ROWS.map((row) => (
-          <div key={row} className="flex flex-col gap-1.5">
-            <Skeleton className="h-3 w-1/5" />
-            <Skeleton className="h-4 w-4/5" />
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

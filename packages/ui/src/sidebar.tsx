@@ -566,46 +566,6 @@ export { Sidebar, SidebarInset, SidebarProvider, useSidebar };
 export const RAIL_BUTTON =
   'relative flex size-(--rail-button) shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground aria-[current=page]:bg-state-active aria-[current=page]:text-foreground data-popup-open:bg-state-active data-popup-open:text-foreground [&_svg]:size-4 touch:[&_svg]:size-5';
 
-export function NavRail({
-  label,
-  toggle,
-  children,
-  actions,
-  profile,
-}: {
-  label: string;
-  toggle: React.ReactNode;
-  children: React.ReactNode;
-  actions?: React.ReactNode;
-  profile: React.ReactNode;
-}) {
-  const { isMobile } = useSidebar();
-  return (
-    <div
-      data-slot="nav-rail"
-      className="flex w-(--rail-width) shrink-0 flex-col items-center"
-    >
-      {!isMobile && (
-        <div className="flex h-(--chrome-height) shrink-0 items-center justify-center">
-          {toggle}
-        </div>
-      )}
-      <nav
-        aria-label={label}
-        className="flex min-h-0 w-full flex-1 flex-col items-center"
-      >
-        {children}
-        <div className="mt-auto flex flex-col items-center gap-1.5">
-          {actions}
-          <div className="flex h-(--chrome-height) shrink-0 items-center justify-center">
-            {profile}
-          </div>
-        </div>
-      </nav>
-    </div>
-  );
-}
-
 export function SidebarToggle(props: React.ComponentProps<'button'>) {
   const { open, toggleSidebar } = useSidebar();
   return (

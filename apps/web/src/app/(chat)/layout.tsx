@@ -1,12 +1,11 @@
 import { Suspense, type ReactNode } from 'react';
 import { cookies } from 'next/headers';
-import { ChatShell } from '@/features/shell/chat-shell';
+import { parseSidebarOpen, parseSidebarWidth } from '@overture-os/ui';
 import {
   SIDEBAR_STATE_COOKIE,
   SIDEBAR_WIDTH_COOKIE,
-  parseSidebarOpen,
-  parseSidebarWidth,
 } from '@/lib/shell/sidebar-settings';
+import { WebChatShell } from '@/features/shell/web-chat-shell';
 
 type ChatLayoutProps = { children: ReactNode };
 
@@ -27,7 +26,7 @@ function ShellFallback() {
 async function ChatShellWithSidebarCookies({ children }: ChatLayoutProps) {
   const store = await cookies();
   return (
-    <ChatShell
+    <WebChatShell
       defaultSidebarOpen={parseSidebarOpen(
         store.get(SIDEBAR_STATE_COOKIE)?.value,
       )}
@@ -36,6 +35,6 @@ async function ChatShellWithSidebarCookies({ children }: ChatLayoutProps) {
       )}
     >
       {children}
-    </ChatShell>
+    </WebChatShell>
   );
 }

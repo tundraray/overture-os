@@ -24,14 +24,12 @@ import {
   agentPageView,
   conversationMatch,
   historyEntry,
-} from '@overture-os/contracts/testing';
-import {
-  agentNode,
   conversationView,
-  searchResponse,
-  threadList,
   threadSummary,
-} from '@/test/fixtures';
+  searchResponse,
+  agentNode,
+  threadList,
+} from '@overture-os/contracts/testing';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

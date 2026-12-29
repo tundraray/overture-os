@@ -8,6 +8,18 @@ import {
   ModelList,
   type ModelListState,
   type ModelListRow,
+  Field,
+  FieldError,
+  FieldLabel,
+  grantRules,
+  quotaUsdOf,
+  type GrantValues,
+  catalogueReadiness,
+  modelListRow,
+  modelOptions,
+  AdminForm,
+  AdminTextField,
+  CAPTION,
 } from '@overture-os/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type {
@@ -15,17 +27,9 @@ import type {
   Grant,
   GrantEffect,
 } from '@overture-os/contracts';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { grantRules, quotaUsdOf, type GrantValues } from '@/lib/form-rules';
-import {
-  catalogueReadiness,
-  modelListRow,
-  modelOptions,
-} from '@/components/model-options';
-import { AdminForm, AdminTextField, CAPTION } from '@/components/admin-form';
 
 export type GrantHolderRef =
   { kind: 'role'; id: string } | { kind: 'user'; id: string };

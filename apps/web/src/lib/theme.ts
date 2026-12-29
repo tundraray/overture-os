@@ -1,28 +1,8 @@
-import { THEME_ATTRIBUTE } from '@overture-os/ui';
-export { THEME_ATTRIBUTE, subscribeThemeChange } from '@overture-os/ui';
-import {
-  THEME_COOKIE,
-  ThemeIdSchema,
-  type ThemeId,
-} from '@overture-os/contracts';
+import { readTheme, THEME_ATTRIBUTE } from '@overture-os/ui';
+import { THEME_COOKIE, type ThemeId } from '@overture-os/contracts';
 import { logger } from '@/lib/logger';
 
-/** The built-in colour themes in card order (design system, Themes); each has its block in `@overture-os/ui/styles.css`. */
-export const THEME_IDS = ThemeIdSchema.options;
-
-/** The theme of a page without the attribute or with an unknown one: `@overture-os/ui/styles.css` puts it on `:root`. */
-export const DEFAULT_THEME: ThemeId = 'graphite';
-
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
-
-export const isThemeId = (value: unknown): value is ThemeId =>
-  THEME_IDS.some((id) => id === value);
-
-/** The theme on `<html>`; an attribute outside the list reads as the default, as the CSS draws it. */
-export function readTheme(): ThemeId {
-  const value = document.documentElement.getAttribute(THEME_ATTRIBUTE);
-  return isThemeId(value) ? value : DEFAULT_THEME;
-}
 
 /**
  * Applies the theme to the whole page in the same frame and keeps it in the cookie (design-engine.md, KD-2).

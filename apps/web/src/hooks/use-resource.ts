@@ -1,28 +1,12 @@
 import {
+  createReadErrors,
   useResource as useSharedResource,
   usePagedResource as useSharedPagedResource,
   type Page,
-  type ReadErrors,
 } from '@overture-os/ui';
-import { describeApiError } from '@/lib/api/api-request';
-import { isNotFound } from '@/lib/admin-errors';
 import { logger } from '@/lib/logger';
 
-export type {
-  ResourceStatus,
-  Resource,
-  Page,
-  PagedResource,
-} from '@overture-os/ui';
-
-export const readErrors: ReadErrors = {
-  isNotFound,
-  report(label, error) {
-    if (isNotFound(error))
-      logger.warn(`${label}: read found nothing`, describeApiError(error));
-    else logger.error(`${label}: read failed`, describeApiError(error));
-  },
-};
+const readErrors = createReadErrors(logger);
 
 export function useResource<T>(
   load: () => Promise<T>,

@@ -8,6 +8,9 @@ import {
 } from 'react';
 import { type DocumentApi } from '@overture-os/client';
 import type { TranslationValues } from 'use-intl';
+import { useAppPlatform } from '../app-platform';
+import { useShellServices } from '../lib/shell/shell-services';
+import { useReloadOnThreadChange } from '../session-task-list';
 import {
   useResource as useSharedResource,
   type ReadErrors,
@@ -18,7 +21,6 @@ import type { BLOCK_KIND_NAMES } from './block-editor/block-kinds';
 import type { LeaveGuard } from './leave-guard';
 import type { EditDrafts } from './edit-drafts';
 
-export type DocumentLogger = Pick<Console, 'warn' | 'info' | 'error'>;
 type MessageKey =
   | 'announce.copied'
   | 'announce.proposalArrived'
@@ -66,19 +68,9 @@ export type DocumentPlatform = {
   editDrafts: EditDrafts;
   leaveGuard: LeaveGuard;
   announcer: { getState(): { announce: DocumentAnnounce } };
-  logger: DocumentLogger;
   readErrors: ReadErrors;
   leave: () => void;
-  leaveLabel?: string;
-  toasterId?: string;
   useCommentsUI: (options: CommentOptions) => DocumentComments | null;
-  useReload: (threadId: string | null, reload: () => void) => void;
-  /** Tells that the live stream opened, also after a lost connection; the function stays the same between renders. */
-  onReady: (listener: () => void) => () => void;
-  useCopy: () => {
-    isCopied: boolean;
-    copyToClipboard: (text: string) => Promise<void>;
-  };
 };
 
 export type DocumentMarkup = {
@@ -94,12 +86,8 @@ function useDocumentMarkup() {
   if (!markup) throw new Error('A document needs its Markdown renderer.');
   return markup;
 }
-export const DocumentContext = createContext<DocumentPlatform | null>(null);
-export function useDocumentPlatform() {
-  const platform = useContext(DocumentContext);
-  if (!platform) throw new Error('A document needs its platform services.');
-  return platform;
-}
+export const useDocumentPlatform = (): DocumentPlatform =>
+  useAppPlatform().document;
 export function useDocumentResource<T>(
   load: () => Promise<T>,
   key: string,
@@ -111,43 +99,45 @@ export function useDocumentResource<T>(
  * Reads again on the changes of the conversation `threadId`. A failed read that follows no conversation is repeated
  * once the live stream opens, unless what it read is gone.
  */
-export function useReloadOnChange(
+export function useReloadDocument(
   threadId: string | null,
   { status, error, reload }: Resource<unknown>,
 ) {
   const {
-    useReload,
-    onReady,
     readErrors: { isNotFound },
   } = useDocumentPlatform();
+  const { onReady } = useShellServices().live;
   const liveThreadId = status === 'error' ? null : threadId;
-  useReload(liveThreadId, reload);
+  useReloadOnThreadChange(liveThreadId, reload);
   const retried =
     liveThreadId === null && error !== undefined && !isNotFound(error);
   useEffect(() => {
     if (retried) return onReady(reload);
   }, [retried, onReady, reload]);
 }
-export function DocumentMarkdown({ text }: { text: string }) {
+/** A document's text drawn by the app's Markdown. */
+export function DocumentText({ text }: { text: string }) {
   const { Markdown } = useDocumentMarkup();
   return <Markdown text={text} />;
 }
-export function CodeBlockHeader(props: {
+/** The header of a code block in a document, as the app's Markdown draws it. */
+export function DocumentCodeHeader(props: {
   language: string | undefined;
   readCode: () => string | undefined;
 }) {
   const { CodeHeader } = useDocumentMarkup();
   return <CodeHeader {...props} />;
 }
-export type TextComments = {
+export type DocumentTextComments = {
   comments: DocumentComments | null;
   openList: (() => void) | null;
 };
-export function CommentedText({
+/** A document's text with its comments, where it takes any. */
+export function DocumentCommentedText({
   comments,
   openList,
   ...props
-}: TextComments & CommentTextProps) {
+}: DocumentTextComments & CommentTextProps) {
   return comments ? comments.wrapText(props, openList) : props.children;
 }
 export function isDocumentRequestError(

@@ -3,12 +3,11 @@
 import {
   type CSSProperties,
   Fragment,
-  createContext,
-  useContext,
   useEffect,
   useMemo,
   useState,
 } from 'react';
+import { useLogger } from './app-platform';
 import type {
   BundledLanguage,
   HighlighterCore,
@@ -20,9 +19,6 @@ export type MarkdownWarning = (
   message: string,
   fields: Record<string, unknown>,
 ) => void;
-export const MarkdownWarningContext = createContext<
-  MarkdownWarning | undefined
->(undefined);
 
 const LIGHT_THEME = 'answer-light';
 const DARK_THEME = 'answer-dark';
@@ -115,16 +111,16 @@ export function readyFor(language: string): HighlighterCore | null {
 export function logNotColoured(
   language: string,
   error: unknown,
-  warn: MarkdownWarning | undefined,
+  warn: MarkdownWarning,
 ): void {
-  warn?.('chat answer: code highlighting not loaded', {
+  warn('chat answer: code highlighting not loaded', {
     language,
     error: error instanceof Error ? error.message : String(error),
   });
 }
 
 function useHighlighter(language: string): HighlighterCore | null {
-  const warn = useContext(MarkdownWarningContext);
+  const warn = useLogger().warn;
   const [loaded, setLoaded] = useState<{
     language: string;
     highlighter: HighlighterCore | null;

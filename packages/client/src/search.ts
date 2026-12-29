@@ -1,7 +1,10 @@
 import type { ConversationMatch } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import type { ChatApi } from './chat-api';
+import { describeApiError } from './api-request';
+import type { FeedTargetStore } from './feed-target-store';
+import type { PanelStore } from './panel-store';
+import type { ThreadsApiClient } from './threads-api-client';
 
 /** Pause after the last keystroke before a search starts (UXRD SR-01). */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -46,14 +49,17 @@ export type SearchStore = StoreApi<SearchState> & {
 };
 
 type SearchInput = {
-  api: Pick<ChatApi, 'searchConversations'>;
+  api: Pick<ThreadsApiClient, 'searchConversations'>;
+  /** The shell's one feed target: every instance of the search store sets it (history-organisation KD-3). */
+  feedTargets: Pick<FeedTargetStore, 'open'>;
+  /** A match of a sub-agent opens that agent's tab in its conversation's panel. */
+  panel: Pick<PanelStore, 'open'>;
+  logger: Record<
+    'info' | 'warn',
+    (message: string, fields: Record<string, unknown>) => void
+  >;
+  /** Searches only the archived conversations: the archive screen's instance (history-organisation KD-5). */
   archived?: boolean;
-  onOpen?: (
-    match: ConversationMatch | null,
-    position: number,
-    scoped: boolean,
-  ) => void;
-  onError?: (message: string, durationMs: number, error: unknown) => void;
 };
 
 /** Identifies a found place: one place is one match (DD KD-5). */
@@ -78,8 +84,9 @@ export const isSearchActive = (state: SearchState): boolean =>
  */
 export function createSearchStore({
   api,
-  onOpen,
-  onError,
+  feedTargets,
+  panel,
+  logger,
   archived = false,
 }: SearchInput): SearchStore {
   const store = createStore<SearchState>()(() => ({
@@ -144,16 +151,15 @@ export function createSearchStore({
       const [newest] = matches;
       if (newest === undefined) {
         set({ openedKey: null });
-        onOpen?.(null, 0, true);
+        feedTargets.open(null);
       } else open(newest, 1);
     } catch (error) {
       if (number !== requestNo) return;
       // The query text is the user's own words: never logged (DD §Security).
-      onError?.(
-        'conversation search failed',
-        Math.round(performance.now() - started),
-        error,
-      );
+      logger.warn('conversation search failed', {
+        durationMs: Math.round(performance.now() - started),
+        ...describeApiError(error),
+      });
       set({ status: 'failed' });
     }
   }
@@ -208,18 +214,42 @@ export function createSearchStore({
       }));
     } catch (error) {
       if (number !== requestNo) return;
-      onError?.(
-        'conversation search load more failed',
-        Math.round(performance.now() - started),
-        error,
-      );
+      logger.warn('conversation search load more failed', {
+        durationMs: Math.round(performance.now() - started),
+        ...describeApiError(error),
+      });
       set({ loadingMore: false, loadMoreFailed: true });
     }
   }
 
   function open(match: ConversationMatch, position: number): void {
     set({ openedKey: matchKey(match) });
-    onOpen?.(match, position, get().threadId !== null);
+    if (match.place === 'title') {
+      // A title match opens its conversation as usual: no feed target, so the open is logged here (DD §Security).
+      logger.info('conversation search match opened', {
+        place: match.place,
+        position,
+        found: true,
+      });
+      feedTargets.open(null);
+      return;
+    }
+    // Focus is left to the found place, which the agent's feed focuses once it is drawn.
+    if (match.agent !== null)
+      panel.open(match.threadId, { kind: 'agent', ...match.agent }, null, null);
+    feedTargets.open({
+      kind: 'place',
+      source:
+        match.agent === null
+          ? { kind: 'thread', threadId: match.threadId }
+          : { kind: 'agent', agentId: match.agent.agentId },
+      seq: match.seq,
+      callId: match.callId,
+      opener:
+        get().threadId === null
+          ? { kind: 'search', place: match.place, position }
+          : { kind: 'find', position },
+    });
   }
 
   function scope(threadId: string | null): void {

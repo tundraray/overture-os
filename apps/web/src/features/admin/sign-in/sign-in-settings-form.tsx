@@ -1,21 +1,24 @@
 'use client';
 
-import { cn } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
+import {
+  cn,
+  settingsHeading,
+  hoursToMinutes,
+  minutesToHours,
+  signInSettingsRules,
+  type SignInSettingsValues,
+  type Formatter,
+  AdminForm,
+  AdminTextField,
+  CAPTION,
+  DataTable,
+  resourceTableState,
+} from '@overture-os/ui';
 import { useId } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { SignInSettings } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import {
-  hoursToMinutes,
-  minutesToHours,
-  signInSettingsRules,
-  type SignInSettingsValues,
-} from '@/lib/form-rules';
-import type { Formatter } from '@/i18n/formats';
-import { AdminForm, AdminTextField, CAPTION } from '@/components/admin-form';
-import { DataTable, resourceTableState } from '@/components/data-table';
 
 /**
  * DC-7: the form shows hours; until an address is saved, the address the administrator opened the web at,

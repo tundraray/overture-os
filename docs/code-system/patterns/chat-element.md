@@ -6,16 +6,16 @@
 
 ## Shape
 
-- **Расположение** зависит от потребителей элемента. Компонент, который используют Web и Desktop, живёт в `packages/ui` и получает данные и действия через пропсы. Элементы, используемые только в Web, живут в `apps/web/src/components/assistant-ui/elements/`. Для оформления используются общие компоненты и роли дизайн-системы.
+- **Расположение** — `packages/ui`, откуда элемент берут Web и Desktop. Элемент, который всё получает пропсами, лежит в `src/`; элемент, связанный с runtime ленты (`.aui.tsx`), — в `src/features/chat/thread/`. Для оформления используются общие компоненты и роли дизайн-системы.
 - **Что копируется** — только элементы, на которых строится компонент, который фича переписывает. Работающий компонент, который фича меняет на месте, не заменяется копией. Части элемента, которые лента не использует, удаляются при копировании.
 - **Привязка к данным** — копируется вариант без `.aui`, который берёт всё из пропсов; данные ленты в него передаёт компонент области. Вариант `.aui` копируется, только когда он читает то, что лента действительно отдаёт библиотеке.
 - **Лицензия** — у файлов реестра нет заголовка лицензии, поэтому уведомление assistant-ui и текст MIT записываются в `THIRD_PARTY_NOTICES.md` вместе со списком скопированных файлов.
-- **Версии** — пакеты библиотеки закреплены точно: `@assistant-ui/react`, `@assistant-ui/react-markdown` и `@assistant-ui/tap` в `apps/web/package.json`, а `@assistant-ui/core` и `@assistant-ui/store`, которые `react` тянет по `^`, — в `overrides` корневого `package.json`. Обновление пакетов — отдельное изменение; копии элементов оно не трогает.
+- **Версии** — пакеты библиотеки закреплены точно: `@assistant-ui/react` и `@assistant-ui/react-markdown` в `packages/ui/package.json` и `apps/web/package.json`, `@assistant-ui/tap` в `packages/ui/package.json`. В `overrides` корневого `package.json` стоят `@assistant-ui/tap`, а также `@assistant-ui/core` и `@assistant-ui/store`, которые `react` тянет по `^`. Обновление пакетов — отдельное изменение; копии элементов оно не трогает.
 
 ## Reference
 
-- Обе оболочки используют карточку подтверждения, список вариантов и пошаговый вопрос из `@overture-os/ui`. Остальные элементы ленты Web описаны в [устройстве ленты](../../features/chat-aui-model/design-timeline.md).
-- `apps/web/src/components/assistant-ui/elements/plan.tsx` — копия компактного `Plan` из Tool UI (`PlanCompact`): задачи плана в карточке плана ленты, во вкладке «План» и в виджете «Обзора» ([design-overview.md](../../features/feed-widgets/design-overview.md), KD-7)
+- Элементы ленты описаны в [устройстве ленты](../../features/chat-aui-model/design-timeline.md).
+- `packages/ui/src/plan.tsx` — копия компактного `Plan` из Tool UI (`PlanCompact`): задачи плана в карточке плана ленты, во вкладке «План» и в виджете «Обзора» ([design-overview.md](../../features/feed-widgets/design-overview.md), KD-7)
 
 ## Not For
 
@@ -23,7 +23,7 @@
 |---|---|
 | примитив библиотеки (`MessagePrimitive`, `ComposerPrimitive`) | импорт из пакета `@assistant-ui/react`; примитив не копируется |
 | вид вызова инструмента в ленте | запись реестра по [feed-widget.md](./feed-widget.md); копия элемента — только его оформление |
-| базовый компонент shadcn/ui | `apps/web/src/components/ui/` по `components.json` |
+| базовый компонент shadcn/ui | общий лежит в `packages/ui/src/` (`button.tsx`), нужный только Web — в `apps/web/src/components/ui/` |
 
 ## Used In
 

@@ -1,6 +1,14 @@
 'use client';
 
 import {
+  type EditorMode,
+  type ModelNames,
+  libraryPath,
+  memoryPath,
+  recordPath,
+  libraryClientOf,
+} from '@overture-os/client';
+import {
   Button,
   Dialog,
   DialogClose,
@@ -9,37 +17,30 @@ import {
   DialogHeader,
   DialogTitle,
   builtinName,
+  focusShellTarget,
+  useShellServices,
+  describeLibraryError,
+  RecordLabel,
+  useAdminTitles,
+  PageHeader,
+  DefinitionView,
+  useRecordAction,
 } from '@overture-os/ui';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import {
   type DeepAgentBodyContent,
   pinnedRecordIds,
   type RecordDetail,
 } from '@overture-os/contracts';
-import { useAdminTitles } from '@/components/admin-header';
-import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/lib/shell/shell-services';
-
-import { type ModelNames } from '@overture-os/client';
-import { focusShellTarget } from '@/lib/focus';
-import { libraryClientOf } from '@/features/library/library-api';
-import { describeLibraryError } from '@/features/library/library-errors';
-import { recordAction } from '@/features/library/record-action';
-import { libraryPath, memoryPath, recordPath } from '@/lib/shell-route';
-import {
-  AgentsField,
-  useFieldCandidates,
-  type EditorMode,
-} from './agent-fields';
+import { AgentsField, useFieldCandidates } from './agent-fields';
 import { AgentScripts } from './agent-script';
 import { useCopyRecord } from './copy-record';
-import { DefinitionView } from './definition-view';
 import { EditorHeaderActions } from './editor-header';
-import { RecordLabel } from './record-label';
 import { useHeldRecord } from './use-held-record';
+import { logger } from '@/lib/logger';
 
 export type DeepAgentRecord = Extract<RecordDetail, { kind: 'deep_agent' }>;
 
@@ -63,6 +64,7 @@ export function DeepAgentCard({
   record: opened,
   modelNames,
 }: DeepAgentCardProps) {
+  const recordAction = useRecordAction();
   const system = mode === 'system';
   const client = libraryClientOf(mode);
   const { libraryIndex, slots } = useShellServices();
@@ -80,7 +82,7 @@ export function DeepAgentCard({
 
   // UXRD, focus order: once the card is on screen, focus lands on its title.
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, [record.id]);
 
   async function saveContent(

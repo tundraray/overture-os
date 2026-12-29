@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  failedText,
   Button,
   buttonVariants,
   Input,
@@ -15,6 +16,23 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   builtinName,
+  AppLink,
+  CAPTION,
+  FormError,
+  FormWarning,
+  SavingSwitch,
+  focusShellTarget,
+  formatDay,
+  ShellLink,
+  useShellServices,
+  describeLibraryError,
+  recipientNote,
+  RECORD_KIND_ICON,
+  RecordLabel,
+  PageHeader,
+  RecipientNoteView,
+  useRecordAction,
+  DeleteRecordDialog,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -24,9 +42,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import Link from 'next/link';
 
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { LoaderCircle, MoreHorizontalIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
@@ -38,30 +55,19 @@ import {
   type RecordDetail,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { CAPTION, FormError, FormWarning } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { SavingSwitch } from '@/components/saving-switch';
-import { PageHeader } from '@/components/page-header';
-import { ShellLink } from '@/components/shell-link';
-import { useShellServices } from '@/lib/shell/shell-services';
 
 import { useResource } from '@/hooks/use-resource';
-import { describeApiError } from '@/lib/api/api-request';
-import { focusShellTarget } from '@/lib/focus';
-import { formatDay } from '@/i18n/formats';
-import { failedText } from '@/i18n/server-text';
-import { libraryApi } from '@/features/library/library-api';
-import { describeLibraryError } from '@/features/library/library-errors';
-import { recordAction } from '@/features/library/record-action';
-import { recipientNote } from '@/features/library/record-rules';
+import {
+  describeApiError,
+  schedulesApi,
+  libraryPath,
+  recordPath,
+  libraryApi,
+} from '@overture-os/client';
 import { logger } from '@/lib/logger';
-import { schedulesApi } from '@/lib/api/schedules-api';
-import { libraryPath, recordPath } from '@/lib/shell-route';
 import { validateRecordText } from '../agent-fields';
-import { DeleteRecordDialog } from '../delete-record-dialog';
-import { RecipientNoteView } from '../definition-view';
 import { AddToPluginDialog, TextInput, droppedNames } from './plugin-dialogs';
-import { RECORD_KIND_ICON, RecordLabel } from '../record-label';
 import { RollbackRecordDialog } from '../rollback-record-dialog';
 import { useHeldRecord } from '../use-held-record';
 import { AudienceButton } from '../share-dialog';
@@ -96,6 +102,7 @@ async function schedulesOfPlugin(plugin: SwitchedPlugin): Promise<string[]> {
  * is a Caption under the switch, and the plugin stays on.
  */
 export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
+  const recordAction = useRecordAction();
   const { libraryIndex } = useShellServices();
   const t = useTranslations('library');
   const tErrors = useTranslations('errors');
@@ -216,7 +223,7 @@ export function PluginPage({
 
   // UXRD, focus order: once the plugin is on screen, focus lands on its title.
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, [plugin.id]);
 
   return (
@@ -303,6 +310,7 @@ function LeadPlugin({
   plugin: PluginRecord;
   reload: () => void;
 }) {
+  const recordAction = useRecordAction();
   const t = useTranslations('library');
   const tPage = useTranslations('library.pluginPage');
   const tErrors = useTranslations('errors');
@@ -613,6 +621,7 @@ function CompositionLine({
   onOpenAdded: () => void;
   reload: () => void;
 }) {
+  const recordAction = useRecordAction();
   const t = useTranslations('library');
   const tPage = useTranslations('library.pluginPage');
   const tErrors = useTranslations('errors');
@@ -973,12 +982,12 @@ function RecipientPlugin({
                 <span key={row.id}>
                   {index > 0 && ' · '}
                   {enabled ? (
-                    <Link
+                    <AppLink
                       href={recordPath(row.id)}
                       className="rounded-sm underline underline-offset-2"
                     >
                       {row.name}
-                    </Link>
+                    </AppLink>
                   ) : (
                     row.name
                   )}

@@ -3,20 +3,21 @@
 import { useEffect, useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
-import type { CurrentUserStore } from '@/features/auth/current-user';
-import { MyMemoryTable } from '@/features/account/my-memory-table';
-import {
-  focusShellTarget,
-  hashFocusTarget,
-  settingsHeading,
-} from '@/lib/focus';
 import { ConnectionsSection } from './connections-section';
 import { LanguageSection } from './language-section';
 import { ModelsSection } from './models-section';
 import { NotificationsSection } from './notifications-section';
 import { PasswordSection } from './password-section';
 import { ThemeSection } from './theme-section';
-import { PageContainer } from '@/components/page-container';
+import {
+  focusShellTarget,
+  hashFocusTarget,
+  settingsHeading,
+  PageContainer,
+  MyMemoryTable,
+} from '@overture-os/ui';
+import { logger } from '@/lib/logger';
+import type { CurrentUserStore } from '@overture-os/client';
 
 /**
  * Screen 3 "My access" (UXRD): sections one under another in the feed column (chat-shell UXRD, D-01);
@@ -39,7 +40,10 @@ export function AccountScreen({
   // instead — the menu's "Theme: …" to the checked theme card (theming UXRD, TP-02), a click on the test notification
   // and the palette's «Settings» to the section's heading (attention-push DC-8) — and the focus scrolls the page to it.
   useEffect(() => {
-    focusShellTarget(hashFocusTarget(window.location.hash) ?? 'page-title');
+    focusShellTarget(
+      hashFocusTarget(window.location.hash) ?? 'page-title',
+      logger,
+    );
   }, []);
 
   return (

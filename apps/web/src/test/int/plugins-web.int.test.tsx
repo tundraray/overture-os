@@ -15,7 +15,7 @@
 //     the API tests (apps/api/test/plugins-library.int.e2e-spec.ts and its neighbours). Every answer below is scripted.
 //   - a plugin's record without `canEdit` opens to read, not in the editor, with MC-22, «Copy to yourself» and the menu
 //     «Open», «Copy to yourself»: custom-agents-web.int.test.tsx INT-1.
-//   - «Use in chat» of a skill and «the note for the recipient»: the rows of features/library/record-rules.test.ts; the name of
+//   - «Use in chat» of a skill and «the note for the recipient»: the rows of record-rules.test.ts of packages/ui; the name of
 //     a plugin's record without its prefix: i18n/builtin-name.test.ts.
 //   - the composer «+» «Skills» section and the skill chip: shell.new-chat.int.test.tsx.
 
@@ -34,18 +34,20 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { trackRequests, type RecordedRequest } from '@/test/admin-support';
-import { fixtureTime } from '@overture-os/contracts/testing';
+import {
+  currentUser,
+  fixtureTime,
+  fixtureId,
+  agentContent,
+  threadList,
+  recordSummary,
+} from '@overture-os/contracts/testing';
 import {
   adminUserPage,
   adminUserSummary,
-  agentContent,
   copyResult,
-  currentUser,
-  fixtureId,
   recordDetail,
-  recordSummary,
   roleSummary,
-  threadList,
 } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

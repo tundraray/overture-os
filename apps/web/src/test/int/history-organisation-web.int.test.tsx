@@ -34,14 +34,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   conversationMatch,
   historyEntry,
-} from '@overture-os/contracts/testing';
-import {
   conversationView,
-  conversationWithTurns,
+  threadSummary,
   fixtureId,
   searchResponse,
-  threadSummary,
-} from '@/test/fixtures';
+} from '@overture-os/contracts/testing';
+import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

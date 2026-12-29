@@ -87,7 +87,7 @@ function Row({
   );
 }
 
-export function AgentTree({
+function AgentTree({
   nodes,
   onOpen,
 }: {

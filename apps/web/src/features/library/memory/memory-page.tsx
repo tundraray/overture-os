@@ -1,22 +1,32 @@
 'use client';
 
-import { buttonVariants, builtinName } from '@overture-os/ui';
+import {
+  buttonVariants,
+  builtinName,
+  focusShellTarget,
+  MemoryTable,
+  PageContainer,
+  ShellLink,
+  isHiddenFromViewer,
+  useAdminTitles,
+  PageHeader,
+  ThreadNotice,
+  RecordSkeleton,
+} from '@overture-os/ui';
 import { useEffect, useState } from 'react';
 import { Info } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { RecordDetail } from '@overture-os/contracts';
-import { RecordPlaceholder, useAdminTitles } from '@/components/admin-header';
-import { PageHeader } from '@/components/page-header';
-import { ShellLink } from '@/components/shell-link';
-import { ThreadNotice } from '@/components/thread-notice';
+import { RecordPlaceholder } from '@/components/admin-header';
 import { useResource } from '@/hooks/use-resource';
-import { focusShellTarget } from '@/lib/focus';
-import { libraryApi, systemLibraryApi } from '@/features/library/library-api';
-import { isHiddenFromViewer } from '@/features/library/library-errors';
-import { adminRecordPath, libraryPath, recordPath } from '@/lib/shell-route';
-import { RecordSkeleton } from '../record-page';
-import { MemoryTable } from '@/components/memory-table';
-import { PageContainer } from '@/components/page-container';
+import {
+  adminRecordPath,
+  libraryPath,
+  recordPath,
+  libraryApi,
+  systemLibraryApi,
+} from '@overture-os/client';
+import { logger } from '@/lib/logger';
 
 export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
 
@@ -127,7 +137,7 @@ function MemoryHeader({
   const titles = useAdminTitles();
   const t = useTranslations('library');
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, [record.id]);
 
   const library = variant === 'library';

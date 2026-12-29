@@ -9,7 +9,7 @@ import {
   type SpacePage,
   type SpaceQuery,
 } from '@overture-os/contracts';
-import { apiRequest } from '@/lib/api/api-request';
+import { apiRequest } from '@overture-os/client';
 
 /** A document, a file or a picture as the routes of sharing and deleting name it. */
 export type ItemRef = { kind: SharedItemKind; id: string };

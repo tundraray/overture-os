@@ -9,7 +9,7 @@ import type { Ctx } from '@milkdown/kit/ctx';
 import type { Node } from '@milkdown/kit/prose/model';
 import type { EditorState } from '@milkdown/kit/prose/state';
 import { getMarkdown } from '@milkdown/kit/utils';
-import type { DocumentLogger } from '../document-platform';
+import type { AppLogger } from '../../app-platform';
 import { keepSourceLines, type KeptLines } from './keep-lines';
 
 type OldBlock = { node: Node; source: string };
@@ -38,7 +38,7 @@ const childrenOf = (doc: Node): Node[] =>
 export function assembleMarkdown(
   ctx: Ctx,
   state: EditorState,
-  logger: DocumentLogger,
+  logger: AppLogger,
 ): string {
   const saved = markdownSourceKey.getState(state)?.current;
   // The serializer ends a text with a line break; a source without one stays without it.

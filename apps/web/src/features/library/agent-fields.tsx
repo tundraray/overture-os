@@ -1,5 +1,6 @@
 'use client';
 
+import { type EditorMode, formatModel, libraryApi } from '@overture-os/client';
 import {
   Button,
   Input,
@@ -14,6 +15,28 @@ import {
   Checkbox,
   Textarea,
   Chip,
+  CAPTION,
+  FormWarning,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  Label,
+  Switch,
+  modelListRow,
+  modelOptions,
+  type ModelOption,
+  useShellServices,
+  type AgentDefinition,
+  type SkillDefinition,
+  RECORD_KIND_ICON,
+  RecordLabel,
+  CollapsibleContent,
+  CollapsibleRoot,
+  CollapsibleTrigger,
+  formatRecordModel,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -23,9 +46,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-
 import { ChevronRightIcon, X } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import {
   ALL_SERVERS,
@@ -48,41 +70,8 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
-import { libraryApi } from '@/features/library/library-api';
-import { CAPTION, FormWarning } from '@/components/admin-form';
-import {
-  CollapsibleContent,
-  CollapsibleRoot,
-  CollapsibleTrigger,
-} from '@overture-os/ui';
-import { useShellServices } from '@/lib/shell/shell-services';
-
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from '@/components/ui/field';
-import { Label } from '@/components/ui/label';
-
-import { Switch } from '@/components/ui/switch';
-import {
-  modelListRow,
-  modelOptions,
-  type ModelOption,
-} from '@/components/model-options';
-
-import { formatRecordModel } from '@overture-os/ui';
-import { formatModel } from '@overture-os/client';
 import type { Locale } from '@/i18n/pick-locale';
-import type {
-  AgentDefinition,
-  SkillDefinition,
-} from '@/features/library/record-rules';
 import { SkillScripts } from './agent-script';
-import { RECORD_KIND_ICON, RecordLabel } from './record-label';
 
 /**
  * A failed check before sending (MC-8). `oneLineName` is not in MC-8: the contract's name rule refuses control
@@ -155,12 +144,6 @@ const partField = (index: number, key: keyof SkillPart): PartField =>
   `parts.${index}.${key}`;
 
 export type AgentFieldErrors = Partial<Record<AgentField, ReactNode>>;
-
-/**
- * `user` — the owner in the library; `system` — the administrator on a company record in the panel:
- * the whole registry with "All systems", the whole model catalogue, no owner's phrases (record-editor.md).
- */
-export type EditorMode = 'user' | 'system';
 
 /**
  * What the author may choose from: their systems and models, and the model and "Maximum steps" of a new

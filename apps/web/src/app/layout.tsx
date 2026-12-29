@@ -4,9 +4,7 @@ import './globals.css';
 import { LocaleRoot } from '@/i18n/locale-root';
 import { ThemeProvider } from '@/components/theme-provider';
 import { THEME_COOKIE } from '@overture-os/contracts';
-import { THEME_ATTRIBUTE } from '@/lib/theme';
-import { Toaster } from '@/components/ui/sonner';
-import { TooltipProvider } from '@overture-os/ui';
+import { TooltipProvider, THEME_ATTRIBUTE, Toaster } from '@overture-os/ui';
 
 export const metadata: Metadata = {
   title: 'Overture OS',

@@ -15,7 +15,7 @@
 //   for ConversationView, AgentPageView, AgentNode, Confirmation and the `/api/events` frames come with the tasks.
 // Mock boundary: network (MSW) and the event source injected into LiveStore (jsdom has no EventSource; the test supplies its own source and
 //   pushes `ready`, `tree` and `delta` frames through it) + next/navigation. LiveStore, FeedStore, to-feed, useFeedRuntime, the shell,
-//   assistant-ui and every component — real. Do NOT mock features/shell/*, features/chat/threads-api-client.ts, @assistant-ui/* or the stores.
+//   assistant-ui and every component — real. Do NOT mock features/shell/*, @overture-os/client, @assistant-ui/* or the stores.
 //   Contracts: docs/features/agent-platform/design-chat.md (ConversationView, AgentPageView, AgentNode, Confirmation, history `afterSeq`).
 import {
   DecisionRequestSchema,
@@ -41,21 +41,22 @@ import {
   agentPageView,
   fixtureTime,
   historyEntry,
-} from '@overture-os/contracts/testing';
-import {
-  agentNode,
-  confirmation,
   conversationView,
-  deferred,
+  threadSummary,
+  confirmation,
   fixtureId,
+  agentNode,
   pendingMessage,
   threadList,
-  threadSummary,
+} from '@overture-os/contracts/testing';
+import {
+  deferred,
   DEEP_AGENT_NAME,
   deepAgentOrigin,
   type Deferred,
 } from '@/test/fixtures';
-import { createTestLiveSource, type TestLiveSource } from '@/test/live-source';
+import type { TestLiveSource } from '@overture-os/client/testing';
+import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { saveAgentTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -488,14 +489,14 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
     await waitFor(() => expect(conversation.served).toBe(2));
     const draftHead = 'Started the research, ';
     live.emit('delta', {
-      agentId: 'root',
+      agentId: THREAD.id,
       generationId: 'generation-1',
       kind: 'text',
       offset: 0,
       text: draftHead,
     });
     live.emit('delta', {
-      agentId: 'root',
+      agentId: THREAD.id,
       generationId: 'generation-1',
       kind: 'text',
       offset: draftHead.length,
@@ -1370,7 +1371,7 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
 
     // Act: the root's answer starts streaming, then the stream errors and closes itself
     live.emit('delta', {
-      agentId: 'root',
+      agentId: THREAD.id,
       generationId: 'generation-1',
       kind: 'text',
       offset: 0,

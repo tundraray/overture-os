@@ -11,6 +11,11 @@ import {
   Counter,
   textOverflow,
   InstructionOverflowError,
+  CAPTION,
+  describeRefusal,
+  FormError,
+  FormWarning,
+  useShellServices,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -22,15 +27,8 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { LoaderCircle } from 'lucide-react';
-import {
-  CAPTION,
-  describeRefusal,
-  FormError,
-  FormWarning,
-} from '@/components/admin-form';
 
 import { useResource } from '@/hooks/use-resource';
-import { useShellServices } from '@/lib/shell/shell-services';
 import { logger } from '@/lib/logger';
 
 type OrganisationVariantProps = {
@@ -153,7 +151,7 @@ function OrganisationEditor({
       setText(answer.text);
       setJustSaved(true);
     } catch (cause) {
-      const refusal = describeRefusal(tErrors, cause, { logEvent });
+      const refusal = describeRefusal(tErrors, cause, { logEvent, logger });
       if (refusal !== null) setFormError(refusal.text);
     } finally {
       savingRef.current = false;

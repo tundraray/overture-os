@@ -1,65 +1,18 @@
-export * from './button';
-export * from './bottom-sheet';
-export * from './chat';
-export * from './dialog';
-export * from './input';
-export * from './login-frame';
-export * from './markdown-classes';
-export * from './message-actions';
-export * from './user-text';
-export * from './page-column';
-export * from './tabs';
-export * from './utils';
-export * from './sidebar-menu';
-export * from './chat-sidebar';
-export * from './shell';
-export * from './sidebar';
-export * from './show-more-button';
-export * from './marked-text';
-export * from './use-now';
-export * from './conversation-search';
-export * from './conversation-find';
-export * from './keyboard-shortcuts';
+export { openBrowserAddress } from './address-confirm';
+export { isListChanged, isNotFound, rereadOnNotFound } from './admin-errors';
 export {
-  SEARCH_MARK_CLASS,
-  SEARCH_MARK_USER_BUBBLE_CLASS,
-  UPPER_THIRD_CLASS,
-  titleAroundMark,
-  useMatchText,
-} from './search-result';
-export * from './archive-view';
-export * from './archived-strip';
-export { ARCHIVE_ROW_ATTRIBUTE } from './archive-row';
-export * from './dropdown-menu';
-export * from './tooltip';
-export * from './skeleton';
-export * from './select';
-export * from './combobox';
-export * from './popover';
-export * from './tooltip-icon-button';
-export * from './model-list';
-export * from './model-list-view';
-export * from './state-badge';
-export * from './use-debounced-value';
-export * from './fold-for-match';
-export * from './composer-add-menu';
-export * from './my-prompts';
-export * from './history-mark';
-export * from './plan-toggle';
-export * from './use-resource';
-export * from './conversation-file';
-export * from './attachment-row';
-export * from './model-picker';
-export * from './conversation-meter';
-export * from './feed-image';
-export * from './enlarged-image';
-export * from './markdown';
-export * from './formats';
-export * from './translations';
-export * from './user-menu';
+  AdminForm,
+  type AdminFormApi,
+  AdminRadioField,
+  type AdminRadioOption,
+  AdminSelectField,
+  AdminTextField,
+  FormWarning,
+  RECORD_TABS,
+  describeRefusal,
+} from './admin-form';
 export {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -67,221 +20,375 @@ export {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog';
-export { ThreadTitleField } from './thread-title-field';
+export { AnswerLinkContext } from './answer-link';
 export {
-  type DeleteThreadDialogProps,
-  DeleteThreadDialog,
-} from './delete-thread-dialog';
-export {
-  THREAD_ROW_ATTRIBUTE,
-  THREAD_LINK_ATTRIBUTE,
-  THREAD_LINK_SELECTOR,
-  rowsOf,
-  focusTargetAfterRemoval,
-  linkOfRow,
-  focusTargetAmong,
-  actionsButtonOf,
-} from './history-focus';
-export {
-  ThreadHistoryRow,
-  ArchiveMenu,
-  ImportThreadAction,
-} from './thread-history-row';
-export { useThreadTransferErrors } from './thread-transfer-errors';
-export { replyFailureText, firstMessageRefusal } from './reply-failure';
-export { Textarea } from './textarea';
+  AppLink,
+  type AppLinkProps,
+  type AppNotifications,
+  type AppPlatform,
+  AppPlatformContext,
+  useAppPath,
+  useAppPlatform,
+} from './app-platform';
+export { builtinName, builtinRoleName } from './builtin-name';
+export { Button, buttonVariants } from './button';
+export { Checkbox } from './checkbox';
 export { Chip } from './chip';
 export {
-  MENTION_KIND_ICON,
-  mentionKey,
-  FieldPill,
-  MessagePillsView,
-} from './mention-pill';
+  CollapsibleContent,
+  CollapsibleRoot,
+  CollapsibleTrigger,
+} from './collapsible-root';
 export {
-  MessageEditProvider,
-  EditMessageButton,
-  EditableUserMessage,
-  MessageEditField,
-} from './message-edit';
-export { trainerRefusal, ReplyError } from './reply-error';
-export * from './tool-outcome';
-export * from './timeline-row';
-export * from './status-glyph';
-export * from './tool-progress-row';
-export { builtinToolLabels } from './tool-labels';
-export { valueRows } from './value-row-format';
-export { DisclosureButton, CodeLines } from './script-toggle';
-export { ApprovalCardSummary, ApprovalButton } from './approval-card';
-export { RadioGroup, RadioGroupItem } from './radio-group';
-export { Checkbox } from './checkbox';
-export { KeyPlate } from './key-plate';
-export { Segments } from './segments';
-export { prefersReducedMotion } from './motion';
-export {
-  ErrorLine,
-  WaitingFrameContext,
-  type WaitingCardProps,
-  WaitingCard,
-  useDecisionSend,
-  useCardEdit,
-} from './card-parts';
-export { useAnswerRows } from './question-form/answer-text';
-export { type FieldDraft, typedNumber } from './question-form/form-draft';
-export { FieldRow } from './question-form/form-fields';
-export * from './tool-reason';
-export * from './has-message';
-export * from './toaster';
-export { builtinName, agentDescription, builtinRoleName } from './builtin-name';
-export { startOf } from './start-of';
-export {
-  recordCardOf,
-  waitingTitleOf,
-  waitingSource,
-  askedByChat,
-  openDecisions,
-} from './waiting-title';
-export { BRIEF_PARTS } from './decision-brief';
-export { DecisionCard } from './decision-card';
-export { QuestionCard, ElicitationCard } from './question-card';
-export {
-  type WaitingStackModel,
-  useWaitingStack,
-  WaitingStackView,
-} from './waiting-stack';
-export { ConversationWaitingStack } from './conversation-waiting-stack';
-export {
-  AgentDefinitionView,
-  definitionMarks,
-  DefinitionRow,
-  DefinitionLongText,
-  type DefinitionMarks,
-  type DefinitionRecordLabel,
-} from './agent-definition-view';
-export {
-  changedFields,
-  type ChangedField,
-  type RecordField,
-} from './record-changes';
-export { ProcedureDefinitionView } from './procedure-definition';
-export { RecordDecisionBody } from './record-decision-body';
-export { BriefLearningNote } from './brief-learning-note';
-export { HistoryGroups } from './history-groups';
-export type { RowPlace } from './move-to-section-menu';
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from './combobox';
+export { RECORD_KIND_ICON } from './composer-records';
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
-export { useMediaQuery } from './use-media-query';
+export type { McpSignIn } from './connect-card';
+export { fileKindIcon } from './conversation-file';
+export { ConversationStateLabel } from './conversation-state';
 export {
-  usePointerDrag,
-  type PointerDragMove,
-  type PointerDragOptions,
-} from './use-pointer-drag';
-export { nearestSurvivingKey } from './history-focus';
-export * from './conversation-state';
-export * from './notification-centre';
-export * from './notification-bell';
-export * from './rail-badge';
+  ActionsMenu,
+  DataTable,
+  type DataTableColumn,
+  type DataTableResult,
+  type DataTableRow,
+  type DataTableState,
+  LoadError,
+  resourceTableState,
+} from './data-table';
 export {
-  HistorySelection,
-  HistorySelectionProvider,
-  type RowSelection,
-} from './history-selection';
-export { ARCHIVE_NOTICE_MS, type SelectionActions } from './selection-bar';
-export { isSilent, type RowNotifications } from './thread-notifications-menu';
+  Dialog,
+  DialogClose,
+  DialogCloseLabel,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './dialog';
+export { BlockFieldRoom } from './documents/block-editor/block-field-room';
 export {
-  ThreadHistoryItem,
-  type ThreadHistoryItemProps,
-} from './thread-history-item';
+  isBeingWritten,
+  isEditable,
+  takesComments,
+} from './documents/document-access';
+export {
+  type DocumentView,
+  Writing,
+  useCopyText,
+  useDocumentView,
+} from './documents/document-view';
+export { CAPTION, Counter, textOverflow } from './documents/form-parts';
+export { SCREEN_EDIT, isHeld, leaveThenGo } from './documents/leave-guard';
+export { useEdgeScroll } from './documents/use-edge-scroll';
+export { useSavedShown } from './documents/use-saved-shown';
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './dropdown-menu';
+export { deviceLine, useBrowserTraits } from './features/account/device-line';
+export { MyMemoryTable } from './features/account/my-memory-table';
+export { InstructionOverflowError } from './features/chat/cards/instructions-card';
+export { preprocessMath } from './features/chat/content/markdown-text';
+export { FileView } from './features/chat/file-view';
+export { useFileDownload, useOpenPdf } from './features/chat/open-file';
+export { Thread } from './features/chat/thread/thread.aui';
+export { schemaText } from './features/library/agent-script-change';
+export {
+  DefinitionView,
+  RecipientNoteView,
+} from './features/library/definition-view';
+export {
+  type LibraryErrorText,
+  copyFailed,
+  describeLibraryError,
+  isHiddenFromViewer,
+} from './features/library/library-errors';
+export {
+  RecordLabel,
+  RecordLabelRest,
+  useLiveRecord,
+} from './features/library/record-label';
+export { DeleteRecordDialog } from './features/library/delete-record-dialog';
+export {
+  RecordConflictError,
+  useRecordAction,
+} from './features/library/record-action';
+export { RecordSkeleton } from './features/library/record-skeleton';
+export {
+  type AgentDefinition,
+  type AgentRecord,
+  type EditorDefinition,
+  type EditorRecord,
+  type ShownRecord,
+  type SkillDefinition,
+  changedFieldLabel,
+  definitionOf,
+  editorChanges,
+  hasHolders,
+  recipientNote,
+  sharedWithViewer,
+  shownInLibrary,
+} from './features/library/record-rules';
+export { ScriptView, asScript } from './features/library/script-view';
+export {
+  useAppendInNewChat,
+  useInChat,
+  useLeaveThenGo,
+} from './features/library/use-in-chat';
+export { AppRead, type AppRecord } from './features/apps/app-read';
+export { LazyAppView } from './features/apps/lazy-app-view';
+export { ScheduleDialog } from './features/schedules/schedule-dialog';
+export {
+  ScheduleStateBadge,
+  nextRunLine,
+  ruleLine,
+  scheduleRefusalText,
+  useReloadAfterTerm,
+  useScheduleList,
+  zoneLine,
+} from './features/schedules/schedule-parts';
+export { describeSchedulesError } from './features/schedules/schedules-errors';
+export { ChatShell } from './features/shell/chat-shell';
+export {
+  type CreateShellServicesOptions,
+  createShellServices,
+} from './features/shell/create-shell-services';
+export { SIDEBAR_ID } from './features/shell/nav-rail';
+export { useOpenPath } from './features/shell/notifications/use-open-path';
+export { shellDocument } from './features/shell/shell-document';
+export { useThreadTitles } from './features/shell/use-thread-titles';
+export { UserMenu } from './features/shell/user-menu';
+export { NewTaskField } from './features/tracker/new-task-field';
+export { isOverdue } from './features/tracker/overdue';
+export {
+  TaskBody,
+  type TaskHeaderParts,
+  useLiveTask,
+} from './features/tracker/task-body';
+export { TaskSkeleton } from './features/tracker/task-layout';
+export {
+  TaskDueCell,
+  TaskNarrowLine,
+  TaskParentPrefix,
+  TaskPriorityCell,
+  TaskStateCell,
+  useTaskRowFacts,
+} from './features/tracker/task-row-parts';
+export { TaskSummaryName } from './features/tracker/task-summary-name';
+export { describeTrackerError } from './features/tracker/tracker-errors';
+export {
+  TrackerDueIcon,
+  TrackerPriorityIcon,
+  TrackerSubtaskCount,
+} from './features/tracker/tracker-fields';
+export {
+  TrackerLabelFilter,
+  TrackerLabelsText,
+} from './features/tracker/tracker-labels';
+export {
+  TRACKER_STATUSES,
+  TrackerStatusGlyph,
+  TrackerStatusIcon,
+  TrackerStatusSelect,
+} from './features/tracker/tracker-status';
+export {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSeparator,
+  FieldSet,
+} from './field';
+export { focusShellTarget, hashFocusTarget, settingsHeading } from './focus';
+export { foldForMatch } from './fold-for-match';
 export { FormError, FormNote } from './form-feedback';
 export {
-  SendToSelectedDialog,
-  type SelectedDialogProps,
-  type SendToSelectedDialogProps,
-} from './send-to-selected-dialog';
+  type AccountValues,
+  type FieldRuleKey,
+  type GrantValues,
+  type ModelValues,
+  type SelfLearningSettingsValues,
+  type SignInSettingsValues,
+  type ToolResultSettingsValues,
+  accountRules,
+  fieldErrorText,
+  fileSettingsRules,
+  grantRules,
+  hoursToMinutes,
+  librarySettingsRules,
+  minutesToHours,
+  modelProviderRules,
+  modelRules,
+  parseDecimal,
+  parseGroupedInteger,
+  passwordResetRules,
+  providerRules,
+  quotaRules,
+  quotaUsdOf,
+  roleNameRules,
+  runningAgentsSettingsRules,
+  selfLearningSettingsRules,
+  serverNoteRules,
+  serverRules,
+  sharedTokenRules,
+  signInSettingsRules,
+  toolResultSettingsBodyOf,
+  toolResultSettingsRules,
+} from './form-rules';
 export {
-  WorkspaceLayout,
-  PANEL_BESIDE_QUERY,
-  selectedPillElement,
-} from './workspace-panel';
-export { WorkspaceTabs } from './workspace-tabs';
-export * from './markdown-policy';
+  type Formatter,
+  formatDay,
+  formatFileSize,
+  formatListTime,
+  formatMonth,
+  formatQuota,
+  formatRecordModel,
+  formats,
+  localDate,
+  utcMonthOf,
+} from './formats';
+export { Input } from './input';
+export { isSaveShortcut } from './keyboard-shortcuts';
+export { Label } from './label';
 export {
-  MarkdownText,
-  MarkdownAnswer,
-  CodeBody,
-  preprocessMath,
-  useMarkdownWriting,
-} from './markdown-text';
-export { AnswerLinkContext, AnswerLink } from './answer-link';
-export { AnswerSourcesContext } from './source-link';
+  NarrowPageLoading,
+  PageLoadError,
+  WidePageLoading,
+  orOnFailure,
+} from './lazy-screen';
+export type {
+  NotificationPermissionState,
+  NotificationsState,
+  NotificationsStore,
+} from './lib/shell/notifications';
 export {
-  colouredLines,
-  readyFor,
-  highlighterFor,
-  logNotColoured,
-} from './code-highlight';
-export { isFinePointer } from './use-media-query';
-export * from './panel-read';
-export * from './overview-widget';
-export * from './conversation-forks';
+  type ShellActions,
+  ShellActionsContext,
+  useShellActions,
+} from './lib/shell/shell-actions';
 export {
-  sourceCaption,
-  SourceCaption,
-  ScheduleCaption,
-} from './source-caption';
-export { plainLine } from './plain-line';
-export * from './conversation-outline';
-export { FenceCaption } from './fence-caption';
-export * from './beside-chat';
-export * from './once-fields';
-export * from './delayed-tray';
-export * from './send-later-dialog';
-export * from './send-later-terms';
-export * from './delayed-errors';
-export * from './message-tray';
-export * from './visualization-fence';
-export * from './visualization-document';
-export * from './use-fence-in-text';
-export * from './theme-change';
-export * from './inline-visualization';
-export * from './address-confirm';
-export * from './visualization-tab';
-export { PlainCodeBlock } from './markdown-text';
-export type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
-export * from './composer-records';
-export * from './tab-state';
-export * from './composer-triggers';
-export * from './reasoning';
-export * from './collapsible-root';
-export * from './use-isomorphic-layout-effect';
-export * from './use-seconds-since';
-export * from './activity-summary';
-export * from './run-activity';
-export * from './file-preview';
-export * from './conversation-files';
-export * from './agent-status';
-export * from './subagent-row';
-export * from './agent-tree';
-export * from './inherited-history';
-export { formatRunMinutes } from './formats';
-export * from './granted-tools';
-export * from './more-rows';
-export * from './conversation-file-tab';
-export * from './agent-controls';
-export * from './conversation-overview';
-export * from './agent-meta-line';
-export * from './subagent-block';
-export * from './subagent-list';
-export * from './agent-handoff';
-export { useOpenTarget } from './use-open-target';
-export * from './documents';
-export * from './connect-card';
+  type ShellServices,
+  ShellServicesContext,
+  useShellServices,
+} from './lib/shell/shell-services';
+export type {
+  AdminSidebarNavProps,
+  ShellSections,
+} from './lib/shell/shell-slots';
+export { useAdminRight } from './lib/shell/use-admin-right';
+export { useAdminTitles } from './lib/shell/use-admin-titles';
+export { useAnnounceRefusals } from './lib/shell/use-announce-refusals';
+export { useReloadOnAnyChange } from './lib/shell/use-reload-on-any-change';
+export { useEnableNotifications } from './lib/shell/use-enable-notifications';
+export { LoginFrame } from './login-frame';
+export { MemoryTable } from './memory-table';
+export type { ModelListRow } from './model-list-view';
+export {
+  ModelList,
+  type ModelListState,
+  useFoundAnnouncement,
+} from './model-list';
+export {
+  type ModelOption,
+  catalogueReadiness,
+  modelListRow,
+  modelOptions,
+  modelUnavailableReason,
+} from './model-options';
+export { noSubscription } from './no-subscription';
+export { PageContainer, PageFooter } from './page-container';
+export { PageHeader } from './page-header';
+export { pageTitle } from './page-title';
+export { Popover, PopoverContent } from './popover';
+export { RadioGroup, RadioGroupItem } from './radio-group';
+export { createReadErrors } from './read-errors';
+export type { ChangedField } from './record-changes';
+export { SavingSwitch } from './saving-switch';
+export { formatRunTime } from './schedule-rule-field';
+export { Segments } from './segments';
+export {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './select';
+export { failedText } from './server-text';
+export { ShellLink } from './shell-link';
+export {
+  SIDEBAR_DEFAULT_WIDTH,
+  parseSidebarOpen,
+  parseSidebarWidth,
+} from './shell';
+export { sendFromSeat } from './features/chat/feed/use-feed-runtime';
+export {
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from './sidebar-menu';
+export { SidebarProvider, useIsMobile, useSidebar } from './sidebar';
+export { Skeleton } from './skeleton';
+export { StateBadge, type StateBadgeState } from './state-badge';
+export { Switch } from './switch';
+export { TabLoading } from './tab-state';
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './table';
+export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
+export { Textarea } from './textarea';
+export {
+  THEME_ATTRIBUTE,
+  THEME_IDS,
+  isThemeId,
+  readTheme,
+} from './theme-change';
+export { ThreadNotice } from './thread-notice';
+export { Toaster } from './toaster';
 export { TokenField } from './token-field';
-export * from './chat-command-palette';
-export * from './chat-palette-commands';
-export * from './shortcut-help';
-export * from './shell-shortcuts';
+export { TooltipIconButton } from './tooltip-icon-button';
 export {
-  InstructionsCard,
-  InstructionOverflowError,
-} from './instructions-card';
-export { TrainerPlanCard } from './trainer-plan-card';
-export { OfferCard } from './trainer-offer-card';
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from './tooltip';
+export { uiMessages } from './translations';
+export type {
+  LibraryTranslator,
+  ModelsTranslator,
+  SchedulesTranslator,
+  ServersTranslator,
+} from './translators';
+export {
+  type AttentionNotificationsInput,
+  useAttentionNotifications,
+} from './use-attention-notifications';
+export { useCopyToClipboard } from './use-copy-to-clipboard';
+export { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
+export { useDocumentTitle } from './use-document-title';
+export { type PointerDragMove, usePointerDrag } from './use-pointer-drag';
+export {
+  type Page,
+  type PagedResource,
+  type Resource,
+  usePagedResource,
+  useResource,
+} from './use-resource';
+export { cn } from './utils';

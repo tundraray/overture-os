@@ -11,7 +11,7 @@ import { linkProps, type LinkPolicy } from './markdown-policy';
 type SafeLink = Exclude<LinkPolicy, { kind: 'unsafe' }>;
 export type LinkOpener = (href: string) => void | Promise<void>;
 
-/** Desktop dispatches links through its tab model and main process. Web follows the anchor. */
+/** Desktop opens links in its tabs or in the browser. Web follows the anchor. */
 export const AnswerLinkContext = createContext<LinkOpener | null>(null);
 
 /** The element a fragment names: by the id as written, as footnotes have it, or by the decoded one. */

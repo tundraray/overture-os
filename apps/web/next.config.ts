@@ -66,7 +66,7 @@ const nextConfig: NextConfig = {
   },
   turbopack: {
     resolveAlias: {
-      '@openuidev/devtools': './src/lib/no-openui-devtools.ts',
+      '@openuidev/devtools': '../../packages/ui/src/no-openui-devtools.ts',
     },
     rules: {
       '*.css': {

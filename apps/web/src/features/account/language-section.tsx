@@ -1,17 +1,19 @@
 'use client';
 
-import { settingsHeading } from '@/lib/focus';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { LanguageSchema, type Language } from '@overture-os/contracts';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@overture-os/ui';
-import { describeApiError } from '@/lib/api/api-request';
+import {
+  RadioGroup,
+  RadioGroupItem,
+  settingsHeading,
+  Label,
+  useShellServices,
+} from '@overture-os/ui';
+import { describeApiError, type CurrentUserStore } from '@overture-os/client';
 import { authApi } from '@/features/auth/auth-api';
-import type { CurrentUserStore } from '@/features/auth/current-user';
 import { logger } from '@/lib/logger';
 
 /** MC-2: each language is named in itself, so the option carries its own `lang` (UXRD Accessibility). */

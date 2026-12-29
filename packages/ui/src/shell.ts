@@ -24,6 +24,19 @@ export function clampSidebarWidth(width: number, room: number): number {
   );
 }
 
+/** The saved state of the sidebar: only `false` collapses; nothing saved keeps the sidebar open. */
+export function parseSidebarOpen(value: string | undefined): boolean {
+  return value !== 'false';
+}
+
+/** The saved width: a number out of 240–460 is drawn at the nearer limit, anything else at 320 (FR-05). */
+export function parseSidebarWidth(value: string | undefined): number {
+  const width =
+    value === undefined || value.trim() === '' ? NaN : Number(value);
+  if (!Number.isFinite(width)) return SIDEBAR_DEFAULT_WIDTH;
+  return clampSidebarWidth(width, Infinity);
+}
+
 type ShellWidths = {
   /** The sidebar column as drawn now (0 while collapsed). */
   sidebar: number;

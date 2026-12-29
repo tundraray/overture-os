@@ -13,19 +13,19 @@
 //   (built from @overture-os/contracts types, pass their schemas).
 //   Page address in tests: jsdom url 'http://api.test' (vitest.config.ts); relative `/api/...` requests resolve against it. TZ = 'Europe/Berlin'.
 // Mock boundary: network only (MSW) + the live event source + next/navigation (framework boundary). Runtime, stores,
-//   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, features/chat/threads-api-client.ts, features/chat/feed/*, lib/live/* or @assistant-ui/*.
+//   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, @overture-os/client, features/chat/feed/* or @assistant-ui/*.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { SendMessageResponse } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
-  conversationWithTurns,
-  fixtureId,
-  recordSummary,
-  threadList,
   threadSummary,
-} from '@/test/fixtures';
+  fixtureId,
+  threadList,
+  recordSummary,
+} from '@overture-os/contracts/testing';
+import { conversationWithTurns } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -393,6 +393,34 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     await waitFor(() => expect(composer()).toHaveValue(TEXT));
     expect(screen.getByText(REFUSAL)).toBeVisible();
     expect(screen.queryByText('Chat deleted')).toBeNull();
+  });
+
+  // Fails when: the first message is lost with a conversation the server did not create — the field stays empty, or the
+  //   text is not in the new chat's saved draft, where the next sign-in finds it.
+  it('a first message whose conversation was not created stays in the new chat', async () => {
+    server.use(
+      threadListHandler(() => HttpResponse.json(threadList([]))),
+      http.post(`${API}/api/threads`, () =>
+        HttpResponse.json({}, { status: 500 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithRuntime({ pathname: '/', pointer: 'fine' });
+    const composer = await screen.findByRole('textbox', { name: 'Message' });
+
+    await user.type(composer, 'Make a plan{Enter}');
+
+    await waitFor(() => expect(composer).toHaveValue('Make a plan'));
+    expect(
+      Object.entries(localStorage).filter(([key]) =>
+        key.startsWith('aos_composer:'),
+      ),
+    ).toEqual([
+      [
+        expect.stringMatching(/:new$/),
+        expect.stringContaining('"text":"Make a plan"'),
+      ],
+    ]);
   });
 
   // plugins CM-01, CM-02 (AC-06.1, AC-06.2 web half; UXRD MC-14): «+» lists every skill the user sees under «Skills» —

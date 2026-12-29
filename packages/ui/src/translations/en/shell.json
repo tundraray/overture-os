@@ -13,7 +13,7 @@
     "archive": "Archive"
   },
   "tabs": {
-    "label": "Open chats",
+    "label": "Open tabs",
     "newChat": "Open new chat",
     "close": "Close {title}"
   },
@@ -545,7 +545,7 @@
       },
       "firstRunTour": {
         "title": "A short tour of the interface",
-        "text": "Five tips show the main buttons. Take the tour again any time from the command palette."
+        "text": "Four tips show the main buttons. Take the tour again any time from the command palette."
       },
       "notificationCentre": {
         "title": "Notification centre",
@@ -596,7 +596,8 @@
         "title": "Notifications",
         "text": "Overture OS will tell you when an agent finishes or needs your decision. You can change this later in My access."
       }
-    }
+    },
+    "windowsNotificationsText": "Windows will notify you when an agent finishes or needs your decision. Choose the notification level in My access."
   },
   "find": {
     "open": "Find in conversation",

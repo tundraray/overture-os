@@ -63,12 +63,10 @@ const DIALOG_CONTENT_SIZE = {
 function DialogContent({
   className,
   children,
-  showCloseButton = true,
   closeDisabled = false,
   size = 'default',
   ...props
 }: DialogPrimitive.Popup.Props & {
-  showCloseButton?: boolean;
   /** "✕" stays in sight but does nothing now; Esc and a press outside are left to `onOpenChange`. */
   closeDisabled?: boolean;
   size?: keyof typeof DIALOG_CONTENT_SIZE;
@@ -92,22 +90,20 @@ function DialogContent({
       >
         <SheetHandle />
         {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            disabled={closeDisabled}
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-4 right-4 max-md:top-2 max-md:right-2"
-                size="icon-sm"
-              />
-            }
-          >
-            <XIcon />
-            <span className="sr-only">{closeLabel}</span>
-          </DialogPrimitive.Close>
-        )}
+        <DialogPrimitive.Close
+          data-slot="dialog-close"
+          disabled={closeDisabled}
+          render={
+            <Button
+              variant="ghost"
+              className="absolute top-4 right-4 max-md:top-2 max-md:right-2"
+              size="icon-sm"
+            />
+          }
+        >
+          <XIcon />
+          <span className="sr-only">{closeLabel}</span>
+        </DialogPrimitive.Close>
       </DialogPopup>
     </DialogPrimitive.Portal>
   );
@@ -125,13 +121,9 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
 
 function DialogFooter({
   className,
-  showCloseButton = false,
   children,
   ...props
-}: React.ComponentProps<'div'> & {
-  showCloseButton?: boolean;
-}) {
-  const closeLabel = React.useContext(DialogCloseLabel);
+}: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-footer"
@@ -139,11 +131,6 @@ function DialogFooter({
       {...props}
     >
       {children}
-      {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>
-          {closeLabel}
-        </DialogPrimitive.Close>
-      )}
     </div>
   );
 }

@@ -10,15 +10,14 @@ import {
   type RecordEditorSource,
 } from '@/features/library/record-editor';
 import { BLANK_SKILL, blankAgent } from '@/features/library/agent-fields';
-import { adminNewPath, type FormKind } from '@/lib/shell-route';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { catalogueReadiness } from '@/components/model-options';
-import { libraryApi } from '@/features/library/library-api';
-import type {
-  EditorRecord,
-  ShownRecord,
-} from '@/features/library/record-rules';
+import { adminNewPath, type FormKind, libraryApi } from '@overture-os/client';
+import {
+  catalogueReadiness,
+  type EditorRecord,
+  type ShownRecord,
+} from '@overture-os/ui';
 
 /**
  * `/admin/library/<id>` of a system record: AL-02, the record editor in mode `system` for an agent or

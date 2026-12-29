@@ -5,12 +5,12 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  passwordResetRules,
+  AdminForm,
 } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
 import { PasswordField } from '@/components/password-field';
 import { adminApi } from '@/features/admin/admin-api';
-import { passwordResetRules } from '@/lib/form-rules';
-import { AdminForm } from '@/components/admin-form';
 
 type ResetPasswordDialogProps = {
   open: boolean;

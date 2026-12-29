@@ -1,3 +1,4 @@
+import type { NotificationsStore } from '@overture-os/ui';
 // attention-push / web - the device's connection to push in the `notifications` store (DD KD-2, Flow 1, State Transitions).
 // Unit: the browser's `navigator.serviceWorker` and `PushManager` are fakes set by the test; MSW answers /api/push/key,
 // PUT /api/push/subscription and POST /api/push/test. The service worker script itself is checked in the browser.
@@ -7,10 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PushOutcome } from '@overture-os/contracts';
 import { server } from '@/test/msw-server';
 import { pushApi } from '@/features/shell/notifications/push-api';
-import {
-  createNotificationsStore,
-  type NotificationsStore,
-} from '@/lib/shell/notifications-store';
+import { createNotificationsStore } from '@/lib/shell/notifications-store';
 
 const API = 'http://api.test';
 const SERVER_KEY = Buffer.from('server-key-now').toString('base64url');

@@ -8,16 +8,16 @@ import {
   ThemePicker,
   type ThemeChoice,
 } from '@/components/theme-picker';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { describeApiError } from '@/lib/api/api-request';
-import { authApi } from '@/features/auth/auth-api';
 import {
+  describeApiError,
+  THEME_SECTION_ID,
   effectiveTheme,
   type CurrentUserStore,
-} from '@/features/auth/current-user';
+} from '@overture-os/client';
+import { authApi } from '@/features/auth/auth-api';
 import { logger } from '@/lib/logger';
-import { THEME_SECTION_ID } from '@/lib/shell-route';
 import { chooseTheme } from '@/lib/theme';
+import { useShellServices } from '@overture-os/ui';
 
 /**
  * TP-01 of the theming UXRD, the variant "User" (theme-picker): the checked card is the user's own theme

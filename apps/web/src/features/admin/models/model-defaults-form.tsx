@@ -1,7 +1,26 @@
 'use client';
 
-import { cn, ModelList, type ModelListRow } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
+import {
+  cn,
+  ModelList,
+  type ModelListRow,
+  settingsHeading,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  type Resource,
+  catalogueReadiness,
+  modelListRow,
+  modelOptions,
+  type ModelOption,
+  AdminForm,
+  CAPTION,
+  FormWarning,
+  DataTable,
+  type DataTableState,
+  type ModelsTranslator,
+} from '@overture-os/ui';
 import { useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type {
@@ -11,23 +30,7 @@ import type {
   ModelPurpose,
 } from '@overture-os/contracts';
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@/components/ui/field';
-import type { Resource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import {
-  catalogueReadiness,
-  modelListRow,
-  modelOptions,
-  type ModelOption,
-} from '@/components/model-options';
-import { AdminForm, CAPTION, FormWarning } from '@/components/admin-form';
-import { DataTable, type DataTableState } from '@/components/data-table';
-import type { ModelsTranslator } from '@/i18n/catalog';
 
 /** Constant ids, so "Make default" of the model dialog can move focus into the field of its purpose. */
 export const MODEL_DEFAULT_FIELD_ID = {

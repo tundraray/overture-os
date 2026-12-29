@@ -5,6 +5,20 @@ import {
   Skeleton,
   localDate,
   ConversationStateLabel,
+  formatDay,
+  isNotFound,
+  ShellLink,
+  useShellServices,
+  isOverdue,
+  TaskParentPrefix,
+  TaskSummaryName,
+  describeTrackerError,
+  TrackerDueIcon,
+  TrackerPriorityIcon,
+  TrackerSubtaskCount,
+  TrackerLabelsText,
+  TrackerStatusGlyph,
+  TrackerStatusSelect,
 } from '@overture-os/ui';
 import {
   useId,
@@ -23,28 +37,14 @@ import type {
   TrackerTaskStatus,
   TrackerTaskSummary,
 } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
-
-import { useShellServices } from '@/lib/shell/shell-services';
-import { formatDay } from '@/i18n/formats';
-import { isNotFound } from '@/lib/admin-errors';
-import { describeApiError } from '@/lib/api/api-request';
-import { logger } from '@/lib/logger';
-import { trackerTaskPath } from '@/lib/shell-route';
-import { startTimer } from '@/lib/timer';
-import { boardColumns, type PendingMove } from './board-columns';
-import { isOverdue } from './overdue';
-import { TaskParentPrefix } from './task-row-parts';
-import { TaskSummaryName } from './task-summary-name';
-import { trackerApi } from './tracker-api';
-import { describeTrackerError } from './tracker-errors';
 import {
-  TrackerDueIcon,
-  TrackerPriorityIcon,
-  TrackerSubtaskCount,
-} from './tracker-fields';
-import { TrackerLabelsText } from './tracker-labels';
-import { TrackerStatusGlyph, TrackerStatusSelect } from './tracker-status';
+  describeApiError,
+  trackerTaskPath,
+  startTimer,
+  trackerApi,
+} from '@overture-os/client';
+import { logger } from '@/lib/logger';
+import { boardColumns, type PendingMove } from './board-columns';
 import {
   BOARD_CARD_ATTRIBUTE,
   BOARD_COLUMN_ATTRIBUTE,

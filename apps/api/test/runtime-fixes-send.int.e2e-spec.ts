@@ -5,7 +5,7 @@
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
 // Budget: Integration 3 of 3, E2E 0 of 1-2. The browser half of the journey (the composer sending again after an error) is
-// the web unit test `apps/web/src/features/chat/feed/feed-store.test.ts`; the API half is INT-1 over real HTTP.
+// the web unit test `packages/client/src/feed-store.test.ts`; the API half is INT-1 over real HTTP.
 // Harness, naming and isolation as in `agent-platform-chat.int.e2e-spec.ts`: `createTestApp`, a unique user and a unique
 // conversation per test, no sleeps (synchronise on rows and the scripted model's calls).
 //

@@ -6,29 +6,31 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   Skeleton,
+  PageContainer,
+  isNotFound,
+  focusShellTarget,
+  RecordLabelRest,
+  useAppendInNewChat,
+  useShellActions,
+  PageHeader,
+  ThreadNotice,
+  AppRead,
+  type AppRecord,
+  LazyAppView,
 } from '@overture-os/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { PageContainer } from '@/components/page-container';
-import { PageHeader } from '@/components/page-header';
-import { ThreadNotice } from '@/components/thread-notice';
 
 import { MenuTrigger } from '@/features/library/record-card';
-import { RecordLabelRest } from '@/features/library/record-label';
 import { RollbackRecordDialog } from '@/features/library/rollback-record-dialog';
-import { useAppendInNewChat } from '@/features/library/use-in-chat';
 import {
   AudienceTrigger,
   audienceButtonText,
 } from '@/features/library/share-dialog';
 import { useSpaceFilter } from '@/hooks/use-space-filter';
-import { isNotFound } from '@/lib/admin-errors';
-import { focusShellTarget } from '@/lib/focus';
-import { spacePath } from '@/lib/shell-route';
-import { useShellActions } from '@/lib/shell/shell-actions';
-import { AppRead, type AppRecord } from './app-read';
-import { AppView } from './app-view';
 import { useAppOwnerActions } from './app-owner-actions';
+import { spacePath } from '@overture-os/client';
+import { logger } from '@/lib/logger';
 
 /**
  * An app's page: its header and the app's screen in the wide column, always in the current version (`AppRead`).
@@ -81,7 +83,7 @@ function AppPageView({
   );
 
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, [recordId]);
 
   return (
@@ -95,7 +97,7 @@ function AppPageView({
       </PageHeader>
       <section aria-label={record.name} tabIndex={-1} className="outline-none">
         {/* One screen per version: a new version starts with fresh filters and forms. */}
-        <AppView
+        <LazyAppView
           key={record.version}
           record={record}
           onUnavailable={onUnavailable}

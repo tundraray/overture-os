@@ -1,5 +1,6 @@
 'use client';
 
+import { useLogger } from './app-platform';
 import { Button } from './button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 import {
@@ -53,20 +54,10 @@ export type SelectionActions<Entry extends ThreadListEntry = ThreadListEntry> =
     mark: (entries: readonly Entry[], mark: Mark) => Promise<number>;
   };
 
-export type SelectionReport = {
-  action: string;
-  count: number;
-  threadIds: string[];
-  failed: number;
-  durationMs?: number;
-};
-
 type SelectionBarProps<Entry extends ThreadListEntry> = {
   /** The selected rows in the list's order; never empty. */
   entries: readonly Entry[];
   actions: SelectionActions<Entry>;
-  toasterId?: string | undefined;
-  onReport?: ((details: SelectionReport) => void) | undefined;
   /** "Send message": the list opens its dialog, which outlives the panel. */
   onSendMessage: (selected: MessageRecipients) => void;
   /** The "Send message" button: focus returns to it from a dialog that sent nothing. */
@@ -92,14 +83,13 @@ const threadIdsOf = (entries: readonly ThreadListEntry[]): string[] =>
 export function SelectionBar<Entry extends ThreadListEntry>({
   entries,
   actions,
-  toasterId,
-  onReport,
   onSendMessage,
   sendButtonRef,
   onClear,
   onRemoving,
   onRestored,
 }: SelectionBarProps<Entry>) {
+  const logger = useLogger();
   const t = useTranslations('shell.thread');
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -112,7 +102,7 @@ export function SelectionBar<Entry extends ThreadListEntry>({
     targets: readonly Entry[],
     failed: number,
   ): void => {
-    onReport?.({
+    logger.info('[web-shell] selection action done', {
       action,
       count: targets.length,
       threadIds: threadIdsOf(targets),
@@ -129,10 +119,7 @@ export function SelectionBar<Entry extends ThreadListEntry>({
     const failed = await work();
     setBusy(false);
     report(action, targets, failed);
-    if (failed > 0)
-      toast.error(t('selection.changeFailed', { count: failed }), {
-        toasterId,
-      });
+    if (failed > 0) toast.error(t('selection.changeFailed', { count: failed }));
     onClear();
   };
 
@@ -140,10 +127,7 @@ export function SelectionBar<Entry extends ThreadListEntry>({
     const restored = await actions.restore(archived);
     const failed = archived.length - restored.length;
     report('restore', archived, failed);
-    if (failed > 0)
-      toast.error(t('selection.changeFailed', { count: failed }), {
-        toasterId,
-      });
+    if (failed > 0) toast.error(t('selection.changeFailed', { count: failed }));
     const first = restored[0];
     if (first !== undefined) onRestored(first);
   };
@@ -158,15 +142,12 @@ export function SelectionBar<Entry extends ThreadListEntry>({
     report('archive', entries, failed);
     onClear();
     if (archived.length === 0) {
-      toast.error(t('selection.changeFailed', { count: failed }), {
-        toasterId,
-      });
+      toast.error(t('selection.changeFailed', { count: failed }));
       return;
     }
     toast(t('selection.archived', { count: archived.length }), {
       description:
         failed > 0 ? t('selection.changeFailed', { count: failed }) : undefined,
-      toasterId,
       duration: ARCHIVE_NOTICE_MS,
       action: {
         label: t('restore'),

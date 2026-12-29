@@ -2,7 +2,7 @@
 feature: hybrid-workspace
 part: desktop
 design: design-desktop.md
-plan: 1 of 2
+plan: 1 of 3
 temporary: true
 ---
 

@@ -81,28 +81,6 @@ export function ChatFeed({ className, ...props }: ComponentProps<'div'>) {
   return <div {...props} className={cn('feed mb-4 empty:hidden', className)} />;
 }
 
-/** Web already has a page heading in the header. In Desktop the greeting is the heading. */
-export function ChatWelcome({
-  as: Title,
-  title,
-  hint,
-}: {
-  as: 'p' | 'h1';
-  title: string;
-  hint: string;
-}) {
-  return (
-    <div className="mb-6 flex flex-col items-center gap-2 px-2 text-center max-md:my-auto">
-      <Title className="animate-in fade-in slide-in-from-bottom-2 fill-mode-both text-display duration-300 ease-(--ease-out)">
-        {title}
-      </Title>
-      <p className="text-muted-foreground animate-in fade-in slide-in-from-bottom-2 fill-mode-both text-body duration-300 ease-(--ease-out) [animation-delay:80ms]">
-        {hint}
-      </p>
-    </div>
-  );
-}
-
 export function UserMessageRoot({
   className,
   ...props

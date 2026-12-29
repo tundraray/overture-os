@@ -1,4 +1,4 @@
-export const CHAT_PATH_PREFIX = '/chat/';
+const CHAT_PATH_PREFIX = '/chat/';
 export const MESSAGE_PARAM = 'm';
 
 export const threadPath = (threadId: string): string =>
@@ -38,6 +38,7 @@ export function singleSegment(
 
 /** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
 export const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
+export const NOTIFICATIONS_PATH = '/notifications';
 
 export const threadIdOf = (pathname: string): string | undefined =>
   pathname === ARCHIVE_PATH

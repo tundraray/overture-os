@@ -1,5 +1,6 @@
 'use client';
 
+import { useCopyToClipboard } from '../use-copy-to-clipboard';
 import { Button } from '../button';
 import { cn } from '../utils';
 import { TooltipIconButton } from '../tooltip-icon-button';
@@ -15,6 +16,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { useLogger } from '../app-platform';
 import { Info, LoaderCircle, Redo2, Undo2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { flushSync } from 'react-dom';
@@ -24,8 +26,13 @@ import {
   DOCUMENT_MAX_CHARS,
   ThreadsErrorCodeSchema,
 } from '@overture-os/contracts';
-import { CAPTION, FormChoice, FormError } from './form-parts';
-import { Counter, textOverflow } from './form-parts';
+import {
+  CAPTION,
+  FormChoice,
+  FormError,
+  Counter,
+  textOverflow,
+} from './form-parts';
 import { diffTextLines } from './line-diff';
 import { TextDiff } from './text-diff';
 
@@ -35,16 +42,17 @@ import { scrollerOf } from './block-editor/text-place';
 import { TouchToolbar } from './block-editor/touch-toolbar';
 import { isReadOnly } from './document-access';
 import { useVersionAuthor } from './document-versions';
-import { CommentedText, type TextComments } from './document-platform';
-import { DocumentMarkdown } from './document-platform';
-import type { EditableDocument } from '@overture-os/client';
-import { useSavedShown } from './use-saved-shown';
 import {
+  DocumentCommentedText,
+  type DocumentTextComments,
+  DocumentText,
   describeDocumentError as describeApiError,
   isDocumentRequestError as isApiRequestError,
+  useDocumentPlatform,
 } from './document-platform';
+import type { EditableDocument } from '@overture-os/client';
+import { useSavedShown } from './use-saved-shown';
 import type { EditDraft } from './edit-drafts';
-import { useDocumentPlatform } from './document-platform';
 
 const SAVE_EVENT = '[web-feed] document save';
 
@@ -88,7 +96,7 @@ export function DocumentEditor({
 }: {
   /** The document as last read. */
   document: EditableDocument;
-  comments: TextComments;
+  comments: DocumentTextComments;
   draftKey: string;
   draft: EditDraft;
   /** What the last read says the viewer has lost. */
@@ -110,9 +118,9 @@ export function DocumentEditor({
   const {
     apiClient,
     editDrafts,
-    logger,
     readErrors: { isNotFound },
   } = useDocumentPlatform();
+  const logger = useLogger();
   const { editor, saving, baseVersion } = draft;
   const changed = useStore(editor.state, (state) => state.changed);
   /** The version the edit started from when «Save» asked which text stays; another start has nothing to choose yet. */
@@ -278,10 +286,10 @@ export function DocumentEditor({
 
   // Nothing typed is lost when the document turns read-only under an edit.
   if (isReadOnly(document) && !changed)
-    return <DocumentMarkdown text={document.text} />;
+    return <DocumentText text={document.text} />;
 
   return (
-    <CommentedText
+    <DocumentCommentedText
       {...comments}
       editor={editor}
       textVersion={baseVersion}
@@ -371,7 +379,7 @@ export function DocumentEditor({
           </div>
         </div>
       </div>
-    </CommentedText>
+    </DocumentCommentedText>
   );
 }
 
@@ -476,11 +484,10 @@ function AccessLost({
   onGiveUp: (to: 'saved' | 'space') => void;
 }) {
   const t = useTranslations('agents.documents.lost');
-  const { useCopy, leaveLabel, toasterId } = useDocumentPlatform();
-  const { isCopied, copyToClipboard } = useCopy();
+  const { isCopied, copyToClipboard } = useCopyToClipboard();
   useEffect(() => {
-    if (isCopied) toast(t('copied'), { toasterId });
-  }, [isCopied, t, toasterId]);
+    if (isCopied) toast(t('copied'));
+  }, [isCopied, t]);
   return (
     <FormChoice question={t(reason)}>
       <Button
@@ -501,7 +508,7 @@ function AccessLost({
         className={ROW_BUTTON}
         onClick={() => onGiveUp(reason === 'forbidden' ? 'saved' : 'space')}
       >
-        {reason === 'forbidden' ? t('showSaved') : (leaveLabel ?? t('toSpace'))}
+        {reason === 'forbidden' ? t('showSaved') : t('toSpace')}
       </Button>
     </FormChoice>
   );

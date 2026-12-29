@@ -1,6 +1,7 @@
 import { formatModel, type ModelNames } from '@overture-os/client';
 import { MEGABYTE } from '@overture-os/contracts';
-import type { createFormatter, Formats, useTranslations } from 'use-intl';
+import type { createFormatter, Formats } from 'use-intl';
+import type { FormatsTranslator } from './translators';
 
 /**
  * The shared date and number formats the interface-language provider receives (design-web.md;
@@ -50,11 +51,11 @@ export type Formatter = ReturnType<typeof createFormatter>;
 
 export type Moment = string | Date;
 
-export const toDate = (at: Moment): Date =>
+const toDate = (at: Moment): Date =>
   typeof at === 'string' ? new Date(at) : at;
 
 // Compared in the formatter's own time zone, so «today» is the viewer's today wherever this runs.
-export const sameDay = (format: Formatter, a: Date, b: Date): boolean =>
+const sameDay = (format: Formatter, a: Date, b: Date): boolean =>
   format.dateTime(a, 'dayOtherYear') === format.dateTime(b, 'dayOtherYear');
 
 /** The time in lists and the feed: “14:32” for today, otherwise “Nov 12, 14:32”. */
@@ -67,16 +68,66 @@ export function formatListTime(
   return format.dateTime(date, sameDay(format, date, now) ? 'time' : 'dayTime');
 }
 
+const sameYear = (format: Formatter, a: Date, b: Date): boolean =>
+  format.dateTime(a, { year: 'numeric' }) ===
+  format.dateTime(b, { year: 'numeric' });
+
+/** A calendar day without time, `YYYY-MM-DD` (a task's due date). */
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The day of a moment: “Nov 12”, with the year when it is not this year's. A calendar day `YYYY-MM-DD` reads as
+ * midnight UTC and prints in UTC, so it shows the day it names in every time zone (tracker-extras KD-5).
+ */
+export function formatDay(
+  format: Formatter,
+  at: Moment,
+  now: Date = new Date(),
+): string {
+  if (typeof at === 'string' && DAY_ONLY.test(at)) {
+    const day = new Date(`${at}T00:00:00Z`);
+    const thisYear =
+      format.dateTime(day, { year: 'numeric', timeZone: 'UTC' }) ===
+      format.dateTime(now, { year: 'numeric' });
+    return format.dateTime(day, thisYear ? 'day' : 'dayOtherYear', {
+      timeZone: 'UTC',
+    });
+  }
+  const date = toDate(at);
+  return format.dateTime(
+    date,
+    sameYear(format, date, now) ? 'day' : 'dayOtherYear',
+  );
+}
+
+/**
+ * A quota: a whole amount without cents — «100 $», “$100”; any other with cents, as spend reads beside it —
+ * «1 250,50 $», “$1,250.50”. Intl has no “0 or 2 decimals”, so the amount in cents decides.
+ */
+export function formatQuota(format: Formatter, usd: number): string {
+  return format.number(
+    usd,
+    Math.round(usd * 100) % 100 === 0 ? 'usdQuota' : 'usd',
+  );
+}
+
+/** The UTC month `YYYY-MM` of a moment: the month the API counts spend and quotas in. */
+export function utcMonthOf(at: Date): string {
+  return at.toISOString().slice(0, 7);
+}
+
+/** `2026-11` → “November”, for a “… for {month}” phrase. */
+export function formatMonth(format: Formatter, month: string): string {
+  return format.dateTime(new Date(`${month}-01T00:00:00Z`), 'month');
+}
+
 const KILOBYTE = 1024;
 
 /**
  * A file's size in the megabytes the administrator sets the limit in (conversation-file.md, Content Rules): bytes
  * and kilobytes whole, megabytes with one decimal — “512 B”, “48 KB”, “8.4 MB”.
  */
-export function formatFileSize(
-  t: ReturnType<typeof useTranslations<'formats'>>,
-  bytes: number,
-): string {
+export function formatFileSize(t: FormatsTranslator, bytes: number): string {
   if (bytes < KILOBYTE) return t('fileSize.bytes', { size: bytes });
   if (bytes < MEGABYTE)
     return t('fileSize.kilobytes', { size: Math.round(bytes / KILOBYTE) });
@@ -84,10 +135,7 @@ export function formatFileSize(
 }
 
 /** A duration by the foundations steps: "<1 s", "42 s", "3 min 5 s", "2 h 14 min". */
-export function formatDuration(
-  t: ReturnType<typeof useTranslations<'formats'>>,
-  ms: number,
-): string {
+export function formatDuration(t: FormatsTranslator, ms: number): string {
   if (ms < 1000) return t('duration.underSecond');
   const seconds = Math.floor(ms / 1000);
   if (seconds < 60) return t('duration.seconds', { seconds });
@@ -114,7 +162,7 @@ export const localDate = (at: Date): string =>
 
 /** The model a record runs on: `null` is the default chat model, named when `names` knows it. */
 export function formatRecordModel(
-  t: ReturnType<typeof useTranslations<'formats'>>,
+  t: FormatsTranslator,
   modelId: string | null,
   names?: ModelNames,
 ): string {
@@ -128,7 +176,7 @@ export function formatRecordModel(
 /** A coming moment by its day: “today, 18:00”, “tomorrow, 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
 export function formatComingTime(
   format: Formatter,
-  t: ReturnType<typeof useTranslations<'formats'>>,
+  t: FormatsTranslator,
   at: Moment,
   now: Date = new Date(),
 ): string {
@@ -141,8 +189,9 @@ export function formatComingTime(
   return format.dateTime(date, 'dayTime');
 }
 
+/** A running time in whole minutes, so its text changes once a minute: "<1 min", "3 min", "2 h 14 min". */
 export function formatRunMinutes(
-  t: ReturnType<typeof useTranslations<'formats'>>,
+  t: FormatsTranslator,
   seconds: number,
 ): string {
   const minutes = Math.floor(seconds / 60);

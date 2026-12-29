@@ -8,6 +8,7 @@ import type {
   DocumentSummary,
 } from '@overture-os/contracts';
 import { Button } from '../button';
+import { useReloadOnThreadChange } from '../session-task-list';
 import { Skeleton } from '../skeleton';
 import { TabState } from '../tab-state';
 import { formatListTime } from '../formats';
@@ -32,7 +33,6 @@ const noDocuments: ThreadDocumentsView = { documents: [] };
 export function useConversationDocuments(
   threadId: string | null,
   read: (id: string) => Promise<ThreadDocumentsView>,
-  useReload: (threadId: string | null, reload: () => void) => void,
   errors: ReadErrors,
 ) {
   const resource = useResource(
@@ -41,7 +41,7 @@ export function useConversationDocuments(
     'documents',
     errors,
   );
-  useReload(threadId, resource.reload);
+  useReloadOnThreadChange(threadId, resource.reload);
   return resource;
 }
 export function DocumentCard({

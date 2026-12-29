@@ -2,7 +2,7 @@
 feature: hybrid-workspace
 part: desktop
 design: design-desktop.md
-plan: 2 of 2
+plan: 2 of 3
 depends-on: 20261227-feature-desktop-app.md
 temporary: true
 ---
@@ -199,4 +199,4 @@ Electron и Chrome.
 
 - Проверка типов прошла во всех четырёх затронутых пакетах. E2E, integration и verify локально не запускают, их прогоняет CI; исход прогона в CI для этого плана не записан.
 - Запуск, сборка установщика и действующие границы — в [плане 1](./20261227-feature-desktop-app.md#notes).
-- Следующий шаг фичи — [WS-07, создание проекта](../implementation-plan-workspace.md#ws-07).
+- Следующий шаг фичи — [фаза 1 плана проектов](../workspace/20261229-feature-workspace-projects.md#phase-1-данные-проекта-и-общие-контракты).

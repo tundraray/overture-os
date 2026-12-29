@@ -1,15 +1,17 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import type { RecordSummary } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { builtinName } from '@overture-os/ui';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { libraryApi } from './library-api';
-import { describeLibraryError } from './library-errors';
-import { recordAction } from './record-action';
+import { libraryApi } from '@overture-os/client';
+import {
+  builtinName,
+  useShellServices,
+  describeLibraryError,
+  useRecordAction,
+} from '@overture-os/ui';
 
 /**
  * Confirms returning a plugin or an app from its active version to `toVersion`. One request with the version on the
@@ -42,6 +44,7 @@ export function RollbackRecordDialog({
   /** The request ended, with a success or a refusal. */
   onSettled?: () => void;
 }) {
+  const recordAction = useRecordAction();
   const t = useTranslations('library.pluginPage');
   const tErrors = useTranslations('errors');
   const locale = useLocale();

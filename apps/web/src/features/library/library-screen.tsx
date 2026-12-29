@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   Button,
   cn,
@@ -8,26 +9,26 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   builtinName,
+  focusShellTarget,
+  PageContainer,
+  useShellServices,
+  sharedWithViewer,
+  shownInLibrary,
+  useInChat,
+  PageHeader,
 } from '@overture-os/ui';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { ChevronDownIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
 import { useStore } from 'zustand';
 import type { RecordSummary } from '@overture-os/contracts';
-import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/lib/shell/shell-services';
-
-import { focusShellTarget } from '@/lib/focus';
 import type { Locale } from '@/i18n/pick-locale';
-import { newRecordPath, recordPath } from '@/lib/shell-route';
 import { LibraryCard } from './library-card';
 import { CardGrid, RecordCardSkeleton } from './record-card';
-import { sharedWithViewer, shownInLibrary } from './record-rules';
 import { NewPluginDialog, useMayLeadPlugins } from './plugins/plugin-dialogs';
-import { useInChat } from './use-in-chat';
-import { PageContainer } from '@/components/page-container';
+import { newRecordPath, recordPath } from '@overture-os/client';
+import { logger } from '@/lib/logger';
 
 /** Cards of a group skeleton. */
 const SKELETON_CARDS = [0, 1, 2] as const;
@@ -101,7 +102,7 @@ export function LibraryScreen() {
 
   // After the move to the page, focus lands on its title.
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, []);
 
   return (

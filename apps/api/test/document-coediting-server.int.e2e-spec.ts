@@ -17,7 +17,7 @@
 // - unit `packages/agents/src/tools/notepad/notepad-documents.spec.ts`: the version and proposal rule over the repository (kinds,
 //   authors, the base kept, a refusal that writes nothing, accept by the last author, reject without a version, save keeps the
 //   proposal). Here the same rule runs on the real SQL: the conditional updates, the row lock and the commit.
-// - unit `apps/web/src/features/chat/line-diff.test.ts`: the diff of the web.
+// - unit `packages/ui/src/documents/line-diff.test.ts`: the diff of the clients.
 // - `self-learning-notepad.int.e2e-spec.ts`: another user's conversation answers 404 on the list and the document; the deep
 //   agent's report document and `notepad_past`.
 // - contract schemas: the text limit and the version number of the bodies (library behaviour of zod).

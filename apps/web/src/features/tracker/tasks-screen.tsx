@@ -9,6 +9,16 @@ import {
   SelectTrigger,
   SelectValue,
   Segments,
+  LoadError,
+  focusShellTarget,
+  PageContainer,
+  useShellServices,
+  PageHeader,
+  useReloadOnAnyChange,
+  TRACKER_STATUSES,
+  TrackerStatusGlyph,
+  NewTaskField,
+  TrackerLabelFilter,
 } from '@overture-os/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ListChecksIcon } from 'lucide-react';
@@ -20,22 +30,11 @@ import {
   TrackerTaskSortSchema,
   type TrackerTaskSort,
 } from '@overture-os/contracts';
-import { LoadError } from '@/components/data-table';
-import { PageHeader } from '@/components/page-header';
-
-import { useShellServices } from '@/lib/shell/shell-services';
-import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
 import { useResource } from '@/hooks/use-resource';
-import { focusShellTarget } from '@/lib/focus';
 import { logger } from '@/lib/logger';
-import { TRACKER_LABEL_PARAM } from '@/lib/shell-route';
-import { trackerApi } from '@/features/tracker/tracker-api';
-import { TRACKER_STATUSES, TrackerStatusGlyph } from './tracker-status';
-import { PageContainer } from '@/components/page-container';
 import { BoardSkeleton, TaskBoard } from './task-board';
 import { EmptyList, ListSkeleton, TaskList, type Filter } from './task-list';
-import { NewTaskField } from './new-task-field';
-import { TrackerLabelFilter } from './tracker-labels';
+import { TRACKER_LABEL_PARAM, trackerApi } from '@overture-os/client';
 
 /** TX-01: the view of «Задачи», the one choice that outlives a reload (KD-2). */
 const ViewSchema = z.enum(['list', 'board']);
@@ -143,7 +142,7 @@ function TaskLists({
 
   // UXRD, focus order: after the move to the page, and after a task was deleted, focus lands on its h1.
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, []);
 
   /** TX-03: the filter goes, and focus lands on "New task". */

@@ -9,24 +9,27 @@ import type {
   RecordKind,
   RecordSummary,
 } from '@overture-os/contracts';
-import { useAdminRight } from '@/lib/shell/use-admin-right';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   builtinName,
+  type LibraryTranslator,
+  hasHolders,
+  useInChat,
+  useAdminRight,
+  DeleteRecordDialog,
 } from '@overture-os/ui';
-
-import { formatModel } from '@overture-os/client';
-import type { LibraryTranslator } from '@/i18n/catalog';
-import { canUseInChat, hasHolders } from '@/features/library/record-rules';
-import { adminRecordPath, recordPath } from '@/lib/shell-route';
+import {
+  formatModel,
+  adminRecordPath,
+  recordPath,
+  canUseInChat,
+} from '@overture-os/client';
 import { useCopyRecord } from './copy-record';
-import { DeleteRecordDialog } from './delete-record-dialog';
 import { AddToPluginDialog, useLedPlugins } from './plugins/plugin-dialogs';
 import { PluginSwitch } from './plugins/plugin-page';
 import { MenuTrigger, RecordCard } from './record-card';
-import { useInChat } from './use-in-chat';
 
 /** Systems a note names before "and {N} more". */
 const NAMED_SYSTEMS = 3;

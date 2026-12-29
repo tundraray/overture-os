@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   leaveThenGo,
+  useShellServices,
 } from '@overture-os/ui';
 import type { ReactNode, RefObject } from 'react';
 import { useRouter } from 'next/navigation';
@@ -18,9 +19,8 @@ import {
 import { useTranslations } from 'next-intl';
 
 import { MenuTrigger } from '@/features/library/record-card';
-import { threadPath } from '@/lib/shell-route';
-import { useShellServices } from '@/lib/shell/shell-services';
 import { useOwnerActions, type OwnItem } from './item-actions';
+import { threadPath } from '@overture-os/client';
 
 type Action = { label: string; run: () => void };
 type IconAction = Action & { Icon: LucideIcon };

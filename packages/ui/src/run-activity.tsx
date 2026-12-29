@@ -31,7 +31,6 @@ export type RunActivityProps = {
   summaryHidden?: boolean;
   /** The chain along the guide line: step segments and the rows that stay in view. */
   children: ReactNode;
-  className?: string;
 };
 
 /** Whether the step segments show: the summary's open state. */
@@ -46,7 +45,6 @@ export function RunActivity({
   onOpenChange,
   summaryHidden = false,
   children,
-  className,
 }: RunActivityProps) {
   return (
     <Collapsible
@@ -54,7 +52,7 @@ export function RunActivity({
       onOpenChange={onOpenChange}
       data-slot="run-activity"
       data-status={status}
-      className={cn('flex w-full min-w-0 flex-col', className)}
+      className="flex w-full min-w-0 flex-col"
     >
       <CollapsibleTrigger
         data-slot="chain-trigger"

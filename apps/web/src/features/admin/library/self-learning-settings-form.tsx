@@ -1,7 +1,24 @@
 'use client';
 
-import { Button, cn } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
+import {
+  Button,
+  cn,
+  settingsHeading,
+  parseDecimal,
+  selfLearningSettingsRules,
+  type SelfLearningSettingsValues,
+  AdminForm,
+  AdminRadioField,
+  AdminTextField,
+  CAPTION,
+  FormError,
+  describeRefusal,
+  type AdminFormApi,
+  DataTable,
+  resourceTableState,
+  Label,
+  Switch,
+} from '@overture-os/ui';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -13,24 +30,8 @@ import {
   type VectorStoreView,
 } from '@overture-os/contracts';
 import { adminApi } from '@/features/admin/admin-api';
-import {
-  parseDecimal,
-  selfLearningSettingsRules,
-  type SelfLearningSettingsValues,
-} from '@/lib/form-rules';
-import {
-  AdminForm,
-  AdminRadioField,
-  AdminTextField,
-  CAPTION,
-  FormError,
-  describeRefusal,
-  type AdminFormApi,
-} from '@/components/admin-form';
 import { SecretField, typedKey } from '@/components/secret-field';
-import { DataTable, resourceTableState } from '@/components/data-table';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { logger } from '@/lib/logger';
 
 /** The number fields of the form, in the order they stand; each also names its label and hint. */
 const NUMBER_FIELDS = [
@@ -126,6 +127,7 @@ function NightlyReviewRun({ lastStartedAt }: { lastStartedAt: string | null }) {
     } catch (cause) {
       const refusal = describeRefusal(tErrors, cause, {
         logEvent: 'admin: nightly review',
+        logger,
       });
       if (refusal !== null) setError(refusal.text);
     } finally {

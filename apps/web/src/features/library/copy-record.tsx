@@ -9,10 +9,16 @@ import {
   DialogHeader,
   DialogTitle,
   builtinName,
+  useAppPlatform,
+  FormError,
+  type LibraryTranslator,
+  useShellServices,
+  copyFailed,
+  useLeaveThenGo,
+  useRecordAction,
 } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -23,18 +29,13 @@ import {
   type RecordDetail,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { FormError } from '@/components/admin-form';
-import { useShellServices } from '@/lib/shell/shell-services';
-
-import { formatModel } from '@overture-os/client';
-import { describeApiError } from '@/lib/api/api-request';
-import type { LibraryTranslator } from '@/i18n/catalog';
-import { libraryApi } from '@/features/library/library-api';
-import { copyFailed } from '@/features/library/library-errors';
-import { recordAction } from '@/features/library/record-action';
+import {
+  formatModel,
+  describeApiError,
+  recordPath,
+  libraryApi,
+} from '@overture-os/client';
 import { logger } from '@/lib/logger';
-import { recordPath } from '@/lib/shell-route';
-import { useLeaveThenGo } from './use-in-chat';
 
 /** What a copy reads of a record: a library row, or a record page with its content. */
 export type CopySource = RecordSummary | RecordDetail;
@@ -164,8 +165,9 @@ export type CopyRecord = {
  * and its "Open" leads to the copy's page.
  */
 export function useCopyRecord(): CopyRecord {
+  const recordAction = useRecordAction();
   const { libraryIndex, announcer } = useShellServices();
-  const router = useRouter();
+  const { navigate } = useAppPlatform();
   const locale = useLocale();
   const t = useTranslations('errors');
   const tLibrary = useTranslations('library');
@@ -186,7 +188,7 @@ export function useCopyRecord(): CopyRecord {
       action: {
         label: tLibrary('open'),
         onClick: () =>
-          leaveThenGo(() => router.push(recordPath(result.record.id))),
+          leaveThenGo(() => navigate(recordPath(result.record.id))),
       },
     });
     announcer

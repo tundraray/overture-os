@@ -18,12 +18,8 @@ import type {
   MessageRecipients,
 } from '@overture-os/client';
 import { focusTargetAmong, focusTargetAfterRemoval } from './history-focus';
-import {
-  SelectionBar,
-  type SelectionActions,
-  type SelectionReport,
-} from './selection-bar';
-import type { SelectedDialogProps } from './send-to-selected-dialog';
+import { SelectionBar, type SelectionActions } from './selection-bar';
+import type { SelectedDialogProps } from './features/shell/history/send-to-selected-dialog';
 export type RowSelection = {
   selected: boolean;
   onSelect: (mode: 'toggle' | 'range') => void;
@@ -75,7 +71,7 @@ export function HistorySelectionProvider({
 }: {
   children: ReactNode;
   renderMessage: (props: SelectedDialogProps) => ReactNode;
-  focusFallback?: () => HTMLElement | null;
+  focusFallback: () => HTMLElement | null;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sendButtonRef = useRef<HTMLButtonElement>(null);
@@ -100,7 +96,7 @@ export function HistorySelectionProvider({
               !root ||
               root.closest('[data-slot="sidebar-inner"][inert], [hidden]')
             )
-              return focusFallback?.() ?? null;
+              return focusFallback();
             return sendButtonRef.current ?? focusTargetAmong(root, ids);
           },
         })}
@@ -115,17 +111,13 @@ export function HistorySelection<Entry extends ThreadListEntry>({
   focusComposer,
   onOpenMessage,
   children,
-  toasterId,
-  onReport,
 }: {
   groups: readonly HistoryGroup<Entry>[] | undefined;
   actions: SelectionActions<Entry>;
   openThreadId: string | undefined;
   focusComposer: () => void;
-  onOpenMessage?: () => void;
+  onOpenMessage: () => void;
   children: (selectionFor: (entry: Entry) => RowSelection) => ReactNode;
-  toasterId?: string;
-  onReport?: (details: SelectionReport) => void;
 }) {
   const session = useContext(SelectionContext);
   if (!session)
@@ -200,10 +192,8 @@ export function HistorySelection<Entry extends ThreadListEntry>({
         <SelectionBar
           entries={selectedEntries}
           actions={actions}
-          toasterId={toasterId}
-          onReport={onReport}
           onSendMessage={(selected) => {
-            onOpenMessage?.();
+            onOpenMessage();
             showMessage(selected);
           }}
           sendButtonRef={sendButtonRef}

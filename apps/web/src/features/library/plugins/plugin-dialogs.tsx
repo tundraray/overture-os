@@ -16,6 +16,19 @@ import {
   ComboboxOption,
   Textarea,
   builtinName,
+  useAppPlatform,
+  CAPTION,
+  FormError,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  useShellServices,
+  describeLibraryError,
+  RECORD_KIND_ICON,
+  shownInLibrary,
+  useLeaveThenGo,
+  useRecordAction,
 } from '@overture-os/ui';
 import {
   useId,
@@ -25,9 +38,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { useRouter } from 'next/navigation';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
@@ -37,23 +49,9 @@ import {
   type CopyResult,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { CAPTION, FormError } from '@/components/admin-form';
-import { useShellServices } from '@/lib/shell/shell-services';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@/components/ui/field';
 import type { Locale } from '@/i18n/pick-locale';
-import { libraryApi } from '@/features/library/library-api';
-import { describeLibraryError } from '@/features/library/library-errors';
-import { recordAction } from '@/features/library/record-action';
-import { recordPath } from '@/lib/shell-route';
 import { validateRecordText } from '../agent-fields';
-import { RECORD_KIND_ICON } from '../record-label';
-import { shownInLibrary } from '../record-rules';
-import { useLeaveThenGo } from '../use-in-chat';
+import { recordPath, libraryApi } from '@overture-os/client';
 
 /**
  * The plugin's dialogs (plugins UXRD NP-01, AP-01; design-web.md KD-10): "New plugin" and "Add to plugin",
@@ -218,10 +216,11 @@ export function NewPluginDialog({ open, onOpenChange }: DialogProps) {
 }
 
 function NewPluginForm({ onDone }: { onDone: () => void }) {
+  const recordAction = useRecordAction();
   const t = useTranslations('library');
   const tErrors = useTranslations('errors');
   const { libraryIndex } = useShellServices();
-  const router = useRouter();
+  const { navigate } = useAppPlatform();
   const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -258,7 +257,7 @@ function NewPluginForm({ onDone }: { onDone: () => void }) {
       );
       void libraryIndex.refresh();
       onDone();
-      router.push(recordPath(plugin.id));
+      navigate(recordPath(plugin.id));
     } catch (cause) {
       // `recordAction` has logged the refusal.
       const refusal = describeLibraryError(tErrors, cause, {
@@ -356,12 +355,13 @@ export function AddToPluginDialog(props: AddToPluginDialogProps) {
 }
 
 function AddToPluginForm(props: AddToPluginDialogProps) {
+  const recordAction = useRecordAction();
   const t = useTranslations('library');
   const tErrors = useTranslations('errors');
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
   const locale = useLocale();
-  const router = useRouter();
+  const { navigate } = useAppPlatform();
   const leaveThenGo = useLeaveThenGo();
   const ledPlugins = useLedPlugins();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -432,7 +432,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
               }),
         action: {
           label: t('addToPlugin.openPlugin'),
-          onClick: () => leaveThenGo(() => router.push(recordPath(plugin.id))),
+          onClick: () => leaveThenGo(() => navigate(recordPath(plugin.id))),
         },
       });
     } catch (cause) {

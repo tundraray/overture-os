@@ -16,7 +16,6 @@ export function Chip({
   removeLabel,
   nameClassName,
   onRemove,
-  className,
 }: {
   icon: LucideIcon;
   name: string;
@@ -29,7 +28,6 @@ export function Chip({
   removeLabel?: string;
   nameClassName?: string;
   onRemove?: () => void;
-  className?: string;
 }) {
   const t = useTranslations('common');
   return (
@@ -40,7 +38,6 @@ export function Chip({
       className={cn(
         'bg-muted animate-in fade-in-0 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md py-1 pl-2.5 duration-150',
         onRemove === undefined ? 'pr-2.5' : 'pr-1',
-        className,
       )}
     >
       <Icon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />

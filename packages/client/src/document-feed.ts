@@ -45,14 +45,7 @@ export function createdDocumentCard(
     ? null
     : { documentId: named.id, title: named.title, inherited };
 }
-export function draftDocumentCard(args: string, artifact: unknown) {
-  return createdDocumentCard(
-    parsePartialJsonObject(args),
-    artifact,
-    undefined,
-    false,
-  );
-}
+
 /** The partial text of a live append, only when both the document number and its text have arrived. */
 export function arrivingTextOf(
   draft: Draft | null,

@@ -1,12 +1,14 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { PageContainer } from '@/components/page-container';
-import { PageHeader } from '@/components/page-header';
-import { TabLoading } from '@/components/tab-state';
-import { Skeleton } from '@overture-os/ui';
+import {
+  Skeleton,
+  PageContainer,
+  TabLoading,
+  PageHeader,
+} from '@overture-os/ui';
 import { useSpaceFilter } from '@/hooks/use-space-filter';
-import { spacePath } from '@/lib/shell-route';
+import { spacePath } from '@overture-os/client';
 
 /** A document's or a file's page while it is read. */
 export function ItemPageLoading() {

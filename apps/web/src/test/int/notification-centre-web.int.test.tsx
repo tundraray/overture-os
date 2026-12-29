@@ -17,8 +17,12 @@ import type {
 } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { fixtureTime } from '@overture-os/contracts/testing';
-import { fixtureId, threadList, threadSummary } from '@/test/fixtures';
+import {
+  fixtureTime,
+  threadSummary,
+  fixtureId,
+  threadList,
+} from '@overture-os/contracts/testing';
 import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

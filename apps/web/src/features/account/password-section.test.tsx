@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Toaster } from '@/components/ui/sonner';
 import { server } from '@/test/msw-server';
 import { PasswordSection } from './password-section';
+import { Toaster } from '@overture-os/ui';
 
 const API = 'http://api.test';
 const CURRENT = 'old-password-123';

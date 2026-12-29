@@ -3,7 +3,7 @@ import { useMessages, useTranslations, useLocale } from 'use-intl';
 import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
 import { builtinToolLabels } from './tool-labels';
 import { agentDescription } from './builtin-name';
-import { waitingTitleOf } from './waiting-title';
+import { waitingTitleOf } from '@overture-os/client';
 
 export function useWaitingTitle(decision: Confirmation) {
   const title = waitingTitleOf(decision);

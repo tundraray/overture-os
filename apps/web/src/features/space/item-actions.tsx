@@ -4,11 +4,11 @@ import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { describeApiError, saveBlob } from '@/lib/api/api-request';
+import { describeApiError, saveBlob } from '@overture-os/client';
 import { logger } from '@/lib/logger';
-import { useShellServices } from '@/lib/shell/shell-services';
 import { ItemShareDialog } from './item-share-dialog';
 import { spaceApi, type ItemRef } from './space-api';
+import { useShellServices } from '@overture-os/ui';
 
 /** The viewer's own document, file or picture; `noun` words the texts about it. */
 export type OwnItem = ItemRef & {

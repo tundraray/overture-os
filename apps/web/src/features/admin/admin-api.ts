@@ -82,7 +82,7 @@ import {
   type UpdateToolResultSettingsBody,
   type UserLevels,
 } from '@overture-os/contracts';
-import { apiRequest } from '@/lib/api/api-request';
+import { apiRequest } from '@overture-os/client';
 
 /**
  * The admin panel's API client (design-admin.md, KD-3, Contract «`adminApi`»): one function per operation,

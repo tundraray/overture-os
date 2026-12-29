@@ -2,7 +2,7 @@ import { formatModel, isProviderFailureReason } from '@overture-os/client';
 import { ModelUnavailableReasonSchema } from '@overture-os/contracts';
 import type { useTranslations } from 'use-intl';
 
-type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
+export type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
 
 /**
  * MC-11 by the reason, "Couldn't get a reply." for a model error (chat-shell TH-08) and for any

@@ -51,7 +51,7 @@ import {
   CODE_BLOCK_WRAPPER_CLASS,
 } from '../../markdown-classes';
 import { matchShortcut } from '../../keyboard-shortcuts';
-import type { DocumentLogger } from '../document-platform';
+import type { AppLogger } from '../../app-platform';
 import { assembleMarkdown } from './assemble-markdown';
 import { readVerbatim } from './block-kinds';
 import { createBlocks, type BlockChange, type Blocks } from './blocks';
@@ -153,7 +153,7 @@ function setMarkdownStyle(ctx: Ctx): void {
 }
 
 type BlockEditorOptions = {
-  logger: DocumentLogger;
+  logger: AppLogger;
   markdown: string;
   texts: {
     /** Names the text for a screen reader, and `description` tells it the keys. */

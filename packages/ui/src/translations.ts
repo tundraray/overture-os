@@ -12,6 +12,7 @@ import ruTools from './translations/ru/tools.json';
 import enTools from './translations/en/tools.json';
 import enAdmin from './translations/en/admin.json';
 import enAgents from './translations/en/agents.json';
+import enApps from './translations/en/apps.json';
 import enAnnounce from './translations/en/announce.json';
 import enChat from './translations/en/chat.json';
 import enCommon from './translations/en/common.json';
@@ -20,6 +21,7 @@ import enFormats from './translations/en/formats.json';
 import enShell from './translations/en/shell.json';
 import ruAdmin from './translations/ru/admin.json';
 import ruAgents from './translations/ru/agents.json';
+import ruApps from './translations/ru/apps.json';
 import ruAnnounce from './translations/ru/announce.json';
 import ruChat from './translations/ru/chat.json';
 import ruCommon from './translations/ru/common.json';
@@ -34,6 +36,7 @@ const en = {
   admin: enAdmin,
   agents: enAgents,
   announce: enAnnounce,
+  apps: enApps,
   chat: enChat,
   common: enCommon,
   errors: enErrors,
@@ -50,6 +53,7 @@ const ru: typeof en = {
   admin: ruAdmin,
   agents: ruAgents,
   announce: ruAnnounce,
+  apps: ruApps,
   chat: ruChat,
   common: ruCommon,
   errors: ruErrors,

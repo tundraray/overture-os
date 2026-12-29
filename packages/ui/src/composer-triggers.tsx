@@ -419,7 +419,6 @@ export function ComposerOptionLabel({
   const Icon = row.icon;
   return (
     <>
-      {' '}
       <Icon
         aria-hidden
         className="text-muted-foreground mt-0.5 size-4 shrink-0"

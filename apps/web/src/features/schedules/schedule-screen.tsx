@@ -1,6 +1,34 @@
 'use client';
 
-import { Button, StateBadge, Skeleton } from '@overture-os/ui';
+import {
+  Button,
+  StateBadge,
+  Skeleton,
+  FormWarning,
+  ActionsMenu,
+  DataTable,
+  resourceTableState,
+  type DataTableColumn,
+  type DataTableRow,
+  type PagedResource,
+  type SchedulesTranslator,
+  type Formatter,
+  isNotFound,
+  focusShellTarget,
+  formatRunTime,
+  PageContainer,
+  ShellLink,
+  PageHeader,
+  ThreadNotice,
+  useReloadOnAnyChange,
+  describeSchedulesError,
+  ScheduleDialog,
+  ruleLine,
+  scheduleRefusalText,
+  ScheduleStateBadge,
+  useReloadAfterTerm,
+  zoneLine,
+} from '@overture-os/ui';
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { HistoryIcon, LoaderCircle } from 'lucide-react';
@@ -11,45 +39,17 @@ import {
   type ScheduleRunView,
   type ScheduleView,
 } from '@overture-os/contracts';
-import { FormWarning } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { usePagedResource, useResource } from '@/hooks/use-resource';
 import {
-  ActionsMenu,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-} from '@/components/data-table';
-import { PageHeader } from '@/components/page-header';
-import { ShellLink } from '@/components/shell-link';
-import { ThreadNotice } from '@/components/thread-notice';
-
-import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
-import {
-  usePagedResource,
-  useResource,
-  type PagedResource,
-} from '@/hooks/use-resource';
-import type { SchedulesTranslator } from '@/i18n/catalog';
-import type { Formatter } from '@/i18n/formats';
-import { isNotFound } from '@/lib/admin-errors';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
-import { focusShellTarget } from '@/lib/focus';
+  describeApiError,
+  isApiRequestError,
+  schedulesApi,
+  schedulesPath,
+  threadPath,
+  startTimer,
+} from '@overture-os/client';
 import { logger } from '@/lib/logger';
-import { schedulesApi } from '@/lib/api/schedules-api';
-import { describeSchedulesError } from '@/features/schedules/schedules-errors';
-import { schedulesPath, threadPath } from '@/lib/shell-route';
-import { startTimer } from '@/lib/timer';
-import { ScheduleDialog } from './schedule-dialog';
-import {
-  ruleLine,
-  scheduleRefusalText,
-  ScheduleStateBadge,
-  useReloadAfterTerm,
-  zoneLine,
-} from './schedule-parts';
-import { formatRunTime } from '@/components/schedule-rule-field';
-import { PageContainer } from '@/components/page-container';
 
 /** Rows of the settings skeleton (SH-05, Loading). */
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5] as const;
@@ -123,7 +123,7 @@ function SchedulePage({
 
   // UXRD, focus order: once the schedule is on screen, focus lands on its title.
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, [scheduleId]);
 
   const tThread = useTranslations('shell.thread');

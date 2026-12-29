@@ -1,6 +1,25 @@
 'use client';
 
-import { Button, Input, cn } from '@overture-os/ui';
+import {
+  Button,
+  Input,
+  cn,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type Resource,
+  CAPTION,
+  FormNote,
+  FormWarning,
+  DataTable,
+  LoadError,
+  type DataTableColumn,
+  type DataTableRow,
+  ShellLink,
+} from '@overture-os/ui';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -9,25 +28,8 @@ import {
   type RoleLevels,
   type RoleServerLevel,
 } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { useResource, type Resource } from '@/hooks/use-resource';
+import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { adminPath, adminRecordPath } from '@/lib/shell-route';
-import { CAPTION, FormNote, FormWarning } from '@/components/admin-form';
-import {
-  DataTable,
-  LoadError,
-  type DataTableColumn,
-  type DataTableRow,
-} from '@/components/data-table';
 import {
   FilterRadios,
   LevelSelect,
@@ -57,6 +59,7 @@ import {
   type DraftRow,
   type LevelDraft,
 } from '../levels/use-level-draft';
+import { adminPath, adminRecordPath } from '@overture-os/client';
 
 /** The query parameter that opens a role's "Tools" on one server's row (access-levels C3 web, addresses). */
 const SERVER_PARAM = 'server';

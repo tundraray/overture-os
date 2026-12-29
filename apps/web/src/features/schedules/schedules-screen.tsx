@@ -1,32 +1,31 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ClockIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
-import { schedulePath, type ScheduleView } from '@overture-os/contracts';
 import {
+  Button,
   DataTable,
   resourceTableState,
   type DataTableColumn,
   type DataTableResult,
   type DataTableRow,
-} from '@/components/data-table';
-import { PageHeader } from '@/components/page-header';
-import type { SchedulesTranslator } from '@/i18n/catalog';
-import type { Formatter } from '@/i18n/formats';
-import { focusShellTarget } from '@/lib/focus';
-import { useAnnounceRefusals } from '@/lib/shell/use-announce-refusals';
-import { threadPath } from '@/lib/shell-route';
-import {
+  type SchedulesTranslator,
+  type Formatter,
+  focusShellTarget,
+  PageContainer,
+  useAnnounceRefusals,
+  PageHeader,
   nextRunLine,
   ruleLine,
   scheduleRefusalText,
   useScheduleList,
-} from './schedule-parts';
-import { ScheduleDialog } from './schedule-dialog';
-import { PageContainer } from '@/components/page-container';
+  ScheduleDialog,
+} from '@overture-os/ui';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ClockIcon } from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
+import { schedulePath, type ScheduleView } from '@overture-os/contracts';
+import { threadPath } from '@overture-os/client';
+import { logger } from '@/lib/logger';
 
 /**
  * The page "Schedules": the user's schedules in the server's order — active by the next run, then paused, then
@@ -55,7 +54,7 @@ export function SchedulesScreen() {
 
   // UXRD, focus order: after the move to the page, and after a schedule was deleted, focus lands on its h1.
   useEffect(() => {
-    focusShellTarget('page-title');
+    focusShellTarget('page-title', logger);
   }, []);
 
   /** The line under a schedule whose last trigger was refused; a screen reader hears the schedule's name in it. */

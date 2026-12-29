@@ -6,6 +6,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  FormNote,
+  type LibraryTranslator,
+  describeLibraryError,
+  useShellServices,
 } from '@overture-os/ui';
 import { useMemo } from 'react';
 import { TriangleAlert } from 'lucide-react';
@@ -13,8 +17,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import type { ItemAudience } from '@overture-os/contracts';
-import { FormNote } from '@/components/admin-form';
-import { describeLibraryError } from '@/features/library/library-errors';
 import {
   AudienceForm,
   holdersText,
@@ -25,11 +27,9 @@ import {
   type Holder,
 } from '@/features/library/share-dialog';
 import { useResource } from '@/hooks/use-resource';
-import type { LibraryTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
-import { describeApiError } from '@/lib/api/api-request';
+import { describeApiError } from '@overture-os/client';
 import { logger } from '@/lib/logger';
-import { useShellServices } from '@/lib/shell/shell-services';
 import type { OwnItem } from './item-actions';
 import { spaceApi } from './space-api';
 

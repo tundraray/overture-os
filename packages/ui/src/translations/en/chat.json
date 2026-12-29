@@ -1,8 +1,6 @@
 {
   "placeholder": "Ask anything…",
   "historyLoading": "Loading chat…",
-  "connectFailed": "Couldn't connect to this chat.",
-  "confirmInWeb": "Open this chat in Web to confirm the pending action.",
   "caption": {
     "assignment": "Assignment",
     "fromChat": "From chat",
@@ -253,7 +251,6 @@
     },
     "files": {
       "tile": "{name}, {size}",
-      "uploadingPending": "Uploading…",
       "uploading": "Uploading · {progress}%",
       "failed": "Upload failed",
       "remove": "Remove “{name}”",

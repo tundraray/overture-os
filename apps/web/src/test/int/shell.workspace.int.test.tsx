@@ -17,14 +17,14 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
-import { historyEntry } from '@overture-os/contracts/testing';
 import {
-  agentNode,
+  historyEntry,
   conversationView,
-  fixtureId,
-  threadList,
   threadSummary,
-} from '@/test/fixtures';
+  fixtureId,
+  agentNode,
+  threadList,
+} from '@overture-os/contracts/testing';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

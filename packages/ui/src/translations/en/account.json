@@ -4,9 +4,33 @@
       "all": "All events",
       "decisions_and_failures": "Decisions and failures",
       "off": "Off"
+    },
+    "browser": {
+      "default": "The browser doesn't show Overture OS notifications yet.",
+      "denied": "The browser blocked notifications for Overture OS. Allow them in the site settings — the icon left of the address.",
+      "insecure": "Notifications are unavailable: the browser shows them only on a secure (https) address. Ask your administrator to open Overture OS over https.",
+      "unsupported": "This browser doesn't show notifications."
+    },
+    "device": {
+      "connected": "This device gets notifications even when Overture OS tabs are closed.",
+      "connecting": "Connecting this device…",
+      "failed": "This device gets notifications only while an Overture OS tab is open.",
+      "tabOnly": "This browser shows notifications only while an Overture OS tab is open: it can't show them when the tab is closed."
     }
   },
   "connections": {
     "connectFailed": "Couldn't connect the {server} account: sign-in was canceled or not finished. Try again."
+  },
+  "memory": {
+    "title": "My memory",
+    "empty": "Agents haven't remembered anything about you yet",
+    "intro": "What agents remembered about you. This memory is shared by all your conversations."
+  },
+  "theme": {
+    "names": {
+      "graphite": "Graphite",
+      "petrol": "Petrol",
+      "nord": "Nord"
+    }
   }
 }

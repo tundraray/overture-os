@@ -6,6 +6,13 @@ import {
   DialogHeader,
   DialogTitle,
   cn,
+  isNotFound,
+  modelProviderRules,
+  AdminForm,
+  AdminRadioField,
+  AdminTextField,
+  CAPTION,
+  type AdminFormApi,
 } from '@overture-os/ui';
 import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
@@ -18,19 +25,10 @@ import {
   type UpdateModelProviderBody,
 } from '@overture-os/contracts';
 import { adminApi } from '@/features/admin/admin-api';
-import { isNotFound } from '@/lib/admin-errors';
-import { modelProviderRules } from '@/lib/form-rules';
 import {
   DEFAULT_PROVIDER_NAME,
   providerKindText,
 } from '@/features/admin/models/provider-kind';
-import {
-  AdminForm,
-  AdminRadioField,
-  AdminTextField,
-  CAPTION,
-  type AdminFormApi,
-} from '@/components/admin-form';
 import { SecretField, typedKey } from '@/components/secret-field';
 
 type ProviderValues = {

@@ -1,13 +1,10 @@
 import {
-  CurrentUserSchema,
   DesktopAuthorizationSchema,
   ProviderButtonListSchema,
-  type CurrentUser,
   type DesktopAuthorization,
   type DesktopAuthorizeBody,
   type Language,
   type LanguageBody,
-  type NewsSeenBody,
   type NotificationLevel,
   type NotificationLevelBody,
   type PasswordChangeBody,
@@ -16,13 +13,8 @@ import {
   type SignOutBody,
   type ThemeBody,
   type ThemeId,
-  type TimeZoneBody,
 } from '@overture-os/contracts';
-import { apiRequest } from '@/lib/api/api-request';
-
-async function me(): Promise<CurrentUser> {
-  return apiRequest({ path: '/api/auth/me', schema: CurrentUserSchema });
-}
+import { apiRequest } from '@overture-os/client';
 
 function authorizeDesktop(
   body: DesktopAuthorizeBody,
@@ -79,23 +71,6 @@ async function saveTheme(theme: ThemeId | null): Promise<void> {
   await apiRequest({ path: '/api/auth/me/theme', method: 'PUT', body });
 }
 
-/** 204; 400 `VALIDATION_FAILED` for a zone outside the IANA database (turn-context KD-7). */
-async function saveTimeZone(timeZone: string): Promise<void> {
-  const body: TimeZoneBody = { timeZone };
-  await apiRequest({ path: '/api/auth/me/time-zone', method: 'PUT', body });
-}
-
-/** 204; the newest "What's new" entry the user has seen (news-and-tour KD-1). */
-async function saveNewsSeen(newsSeenId: string): Promise<void> {
-  const body: NewsSeenBody = { newsSeenId };
-  await apiRequest({ path: '/api/auth/me/news-seen', method: 'PUT', body });
-}
-
-/** 204; the user finished or skipped the first-run tour (news-and-tour KD-1). */
-async function saveTourDone(): Promise<void> {
-  await apiRequest({ path: '/api/auth/me/tour-done', method: 'PUT' });
-}
-
 /** The provider sign-in answers 302 to the provider, so the tab goes to this address instead of a request. */
 function providerSignInUrl(providerId: string, next: string): string {
   const query = new URLSearchParams({ next }).toString();
@@ -103,7 +78,6 @@ function providerSignInUrl(providerId: string, next: string): string {
 }
 
 export const authApi = {
-  me,
   authorizeDesktop,
   signOut,
   providers,
@@ -112,8 +86,5 @@ export const authApi = {
   saveLanguage,
   saveNotificationLevel,
   saveTheme,
-  saveTimeZone,
-  saveNewsSeen,
-  saveTourDone,
   providerSignInUrl,
 };

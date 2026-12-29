@@ -24,11 +24,20 @@ import {
   useDebouncedValue,
   builtinName,
   builtinRoleName,
+  CAPTION,
+  FormError,
+  FormNote,
+  type Resource,
+  type LibraryTranslator,
+  useShellServices,
+  describeLibraryError,
+  useRecordAction,
 } from '@overture-os/ui';
+import { libraryApi } from '@overture-os/client';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { LoaderCircle, User, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -40,16 +49,10 @@ import {
   type RecordSummary,
   type RoleList,
 } from '@overture-os/contracts';
-import { CAPTION, FormError, FormNote } from '@/components/admin-form';
-import { useShellServices } from '@/lib/shell/shell-services';
 
-import { useResource, type Resource } from '@/hooks/use-resource';
+import { useResource } from '@/hooks/use-resource';
 import { audienceApi } from './audience-api';
-import type { LibraryTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
-import { libraryApi } from '@/features/library/library-api';
-import { describeLibraryError } from '@/features/library/library-errors';
-import { recordAction } from '@/features/library/record-action';
 
 /** What the dialog reads of a record: a plugin, or one's own agent, skill or deep agent. */
 export type ShareRecord = Pick<
@@ -316,6 +319,7 @@ function RecordAudienceForm({
   admin: boolean;
   onDone: (saved: RecordDetail) => void;
 }) {
+  const recordAction = useRecordAction();
   const { libraryIndex } = useShellServices();
   const t = useTranslations('library');
   const tErrors = useTranslations('errors');

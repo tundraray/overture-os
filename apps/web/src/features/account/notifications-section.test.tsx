@@ -5,17 +5,17 @@
 // Not tested: the exact wording of MC-4 (translation files, lint checks key parity), the offer LF-03 and its cookie (a
 // cookie write of one line; the offer is driven by the same permission store, proven by the first test), that a browser's
 // permission dialog opens.
+import { currentUser } from '@overture-os/contracts/testing';
 
 import { render, screen, waitFor } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ShellServicesContext } from '@/lib/shell/shell-services';
-import { Toaster } from '@/components/ui/sonner';
-import { createShellServices } from '@/features/shell/create-shell-services';
-import { currentUser } from '@/test/fixtures';
+
 import { server } from '@/test/msw-server';
 import { NotificationsSection } from './notifications-section';
+import { ShellServicesContext, Toaster } from '@overture-os/ui';
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 
 const API = 'http://api.test';
 
@@ -47,7 +47,7 @@ function setBrowser({ secure, permission, answer = 'granted' }: Browser) {
 
 /** The section over services built in the browser state set before the call (the store reads it at creation). */
 function renderSection() {
-  const services = createShellServices();
+  const services = createWebShellServices();
   services.currentUser.setState({
     user: currentUser({ notificationLevel: 'all' }),
   });

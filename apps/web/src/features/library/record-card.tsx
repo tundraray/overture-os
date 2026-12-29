@@ -1,6 +1,13 @@
 'use client';
 
-import { Button, cn, DropdownMenuTrigger, Skeleton } from '@overture-os/ui';
+import {
+  Button,
+  cn,
+  DropdownMenuTrigger,
+  Skeleton,
+  RECORD_KIND_ICON,
+  RecordLabel,
+} from '@overture-os/ui';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -10,8 +17,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { RecordSummary } from '@overture-os/contracts';
-
-import { RECORD_KIND_ICON, RecordLabel } from './record-label';
 
 const CARD_CLASS =
   'border-border bg-card flex min-w-0 flex-col gap-1 rounded-lg border px-4 py-3';

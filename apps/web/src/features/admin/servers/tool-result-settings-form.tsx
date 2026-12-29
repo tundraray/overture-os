@@ -1,18 +1,20 @@
 'use client';
 
-import { settingsHeading } from '@/lib/focus';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ToolResultSettings } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import {
+  settingsHeading,
   toolResultSettingsBodyOf,
   toolResultSettingsRules,
   type ToolResultSettingsValues,
-} from '@/lib/form-rules';
-import { AdminForm, AdminTextField } from '@/components/admin-form';
-import { DataTable, resourceTableState } from '@/components/data-table';
+  AdminForm,
+  AdminTextField,
+  DataTable,
+  resourceTableState,
+} from '@overture-os/ui';
 
 /** tool-result-reading R-5 (no UXRD): each field's label is `admin.servers.toolResults.<key>`, its hint `<key>Hint`. */
 const FIELDS = ['storeFromChars', 'previewChars', 'readMaxTokens'] as const;

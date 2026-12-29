@@ -1,6 +1,17 @@
 'use client';
 
-import { cn, Button, RadioGroup, RadioGroupItem } from '@overture-os/ui';
+import {
+  cn,
+  Button,
+  RadioGroup,
+  RadioGroupItem,
+  Label,
+  settingsHeading,
+  useShellServices,
+  useEnableNotifications,
+  deviceLine,
+  useBrowserTraits,
+} from '@overture-os/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Share } from 'lucide-react';
@@ -10,16 +21,13 @@ import {
   type NotificationLevel,
   type PushOutcome,
 } from '@overture-os/contracts';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
-import { Label } from '@/components/ui/label';
-import { describeApiError } from '@/lib/api/api-request';
+import {
+  describeApiError,
+  NOTIFICATIONS_SECTION_ID,
+  type CurrentUserStore,
+} from '@overture-os/client';
 import { authApi } from '@/features/auth/auth-api';
-import type { CurrentUserStore } from '@/features/auth/current-user';
-import { settingsHeading } from '@/lib/focus';
 import { logger } from '@/lib/logger';
-import { NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
-import { deviceLine, useBrowserTraits } from './device-line';
 
 /** MC-4: "Off" has no hint. */
 const LEVEL_HINT = {

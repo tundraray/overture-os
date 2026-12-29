@@ -1,13 +1,18 @@
 'use client';
 
-import { settingsHeading } from '@/lib/focus';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { parseDecimal, runningAgentsSettingsRules } from '@/lib/form-rules';
-import { AdminForm, AdminTextField } from '@/components/admin-form';
-import { DataTable, resourceTableState } from '@/components/data-table';
+import {
+  settingsHeading,
+  parseDecimal,
+  runningAgentsSettingsRules,
+  AdminForm,
+  AdminTextField,
+  DataTable,
+  resourceTableState,
+} from '@overture-os/ui';
 
 /** Called after `runningAgentsSettingsRules` passed, so the text reads as a whole number. */
 async function save({ perUser }: { perUser: string }): Promise<void> {

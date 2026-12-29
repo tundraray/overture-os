@@ -1,14 +1,14 @@
-import { SIDEBAR_DEFAULT_WIDTH } from '@overture-os/ui';
+import { SIDEBAR_DEFAULT_WIDTH, Toaster } from '@overture-os/ui';
 import { act, render, type RenderResult } from '@testing-library/react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import { vi, type Mock } from 'vitest';
-import { ChatShell } from '@/features/shell/chat-shell';
-import { Toaster } from '@/components/ui/sonner';
 import type { Locale } from '@/i18n/pick-locale';
 import { TestIntlProvider } from './intl';
-import { createTestLiveSource, type TestLiveSource } from './live-source';
-import { setTestMedia, type TestMedia } from './setup';
+import type { TestLiveSource } from '@overture-os/client/testing';
+import { createTestLiveSource } from './live-source';
+import { setTestMedia, type TestMedia } from '@overture-os/ui/testing';
+import { WebChatShell } from '@/features/shell/web-chat-shell';
 
 type RouterMethod =
   'back' | 'forward' | 'refresh' | 'push' | 'replace' | 'prefetch';
@@ -108,7 +108,7 @@ export type RenderWithRuntimeResult = RenderResult & {
 };
 
 /**
- * Mounts the shell as the `(chat)` layout does — ChatShell with its ChatRuntimeProvider — plus the app-wide
+ * Mounts the shell as the `(chat)` layout does — WebChatShell with its ChatRuntimeProvider — plus the app-wide
  * `<Toaster />`, inside the interface-language provider (English unless `locale` picks another), against the MSW server. Only the network (MSW), the live event source, `next/navigation`
  * and the same-tab navigation (`location.assign`) are emulated.
  */
@@ -140,14 +140,14 @@ export function renderWithRuntime({
   const result = render(
     <RouterContext.Provider value={pagesRouter}>
       <TestIntlProvider locale={locale}>
-        <ChatShell
+        <WebChatShell
           defaultSidebarOpen={defaultSidebarOpen}
           defaultSidebarWidth={defaultSidebarWidth}
           openEventSource={liveSource.open}
           location={{ assign }}
         >
           {null}
-        </ChatShell>
+        </WebChatShell>
         <Toaster />
       </TestIntlProvider>
     </RouterContext.Provider>,

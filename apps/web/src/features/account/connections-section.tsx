@@ -7,8 +7,9 @@ import {
   StateBadge,
   type StateBadgeState,
   Skeleton,
+  settingsHeading,
+  useShellServices,
 } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
 import {
   useEffect,
   useEffectEvent,
@@ -26,7 +27,7 @@ import { useStore } from 'zustand';
 import type { McpConnection } from '@overture-os/contracts';
 
 import { TokenField } from '@/components/secret-field';
-import { describeApiError } from '@/lib/api/api-request';
+import { describeApiError, mcpApi } from '@overture-os/client';
 import { logger } from '@/lib/logger';
 import {
   dropServerParam,
@@ -34,9 +35,7 @@ import {
   takeConnectReturn,
   type ConnectReturn,
 } from '@/features/account/connect-return';
-import { mcpApi } from '@/features/account/mcp-api';
 import { useResource } from '@/hooks/use-resource';
-import { useShellServices } from '@/lib/shell/shell-services';
 
 type Load =
   | { status: 'loading' }

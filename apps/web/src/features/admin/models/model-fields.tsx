@@ -1,6 +1,21 @@
 'use client';
 
-import { cn, Checkbox } from '@overture-os/ui';
+import {
+  cn,
+  Checkbox,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  parseDecimal,
+  parseGroupedInteger,
+  type ModelValues,
+  type Formatter,
+  AdminTextField,
+  CAPTION,
+  type AdminFormApi,
+} from '@overture-os/ui';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -17,24 +32,6 @@ import {
   type PriceField,
   type PriceRates,
 } from '@overture-os/contracts';
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from '@/components/ui/field';
-import {
-  parseDecimal,
-  parseGroupedInteger,
-  type ModelValues,
-} from '@/lib/form-rules';
-import type { Formatter } from '@/i18n/formats';
-import {
-  AdminTextField,
-  CAPTION,
-  type AdminFormApi,
-} from '@/components/admin-form';
 
 /**
  * The fields of a catalogue model and the body they make (model-catalogue MK-04, KD-3): the model dialog draws them,

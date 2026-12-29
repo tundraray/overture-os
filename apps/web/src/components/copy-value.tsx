@@ -6,13 +6,12 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  useCopyToClipboard,
+  useShellServices,
 } from '@overture-os/ui';
 import { useEffect, useId, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useShellServices } from '@/lib/shell/shell-services';
-
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 
 /** settings-form, value copied: the check stays 2 s. */
 const COPIED_MS = 2000;

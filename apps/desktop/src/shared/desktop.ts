@@ -1,23 +1,9 @@
 import { z } from 'zod';
-import type {
-  ChatApi,
-  McpConnectTarget,
-  ThreadRefusal,
-} from '@overture-os/client';
-import {
-  FileSummarySchema,
-  type CurrentUser,
-  type FileSummary,
-  type LiveEvent,
-  type RecordSummary,
-  type ThreadSummary,
-} from '@overture-os/contracts';
+import type { McpConnectTarget } from '@overture-os/client';
+import type { CurrentUser } from '@overture-os/contracts';
 
-export const FileUploadSchema = z.object({
-  name: FileSummarySchema.shape.name,
-  type: z.string(),
-  bytes: z.instanceof(ArrayBuffer),
-});
+/** The window marks an upload with an id of its own; the main process takes the mark off before the request leaves. */
+export const UPLOAD_ID_HEADER = 'x-upload-id';
 
 export const UnsavedChangesPromptSchema = z.object({
   title: z.string(),
@@ -26,12 +12,27 @@ export const UnsavedChangesPromptSchema = z.object({
   leave: z.string(),
 });
 
+export const AttentionSchema = z.object({
+  count: z.number().int().nonnegative(),
+  /** Read aloud instead of the dot. */
+  label: z.string(),
+});
+
+export const NotificationSchema = z.object({
+  /** The conversation's id or the page's address; Windows accepts no longer one. */
+  key: z.string().min(1).max(64),
+  title: z.string().min(1).max(200),
+  body: z.string().max(1000),
+});
+
 export type DesktopSession =
   | { status: 'signed-in'; user: CurrentUser }
-  | { status: 'signed-out' }
+  /** `expired` — the server ended the session; false — the employee signed out. */
+  | { status: 'signed-out'; expired: boolean }
   | { status: 'reconnecting' };
 
-export type DesktopActions = Omit<ChatApi, 'getAgentTasks' | 'getRun'> & {
+/** What the window cannot do itself: the sign-in and the employee's computer. Every other request goes to the server. */
+export type DesktopActions = {
   setUnsavedChangesPrompt: (
     prompt: z.infer<typeof UnsavedChangesPromptSchema>,
   ) => Promise<void>;
@@ -43,44 +44,28 @@ export type DesktopActions = Omit<ChatApi, 'getAgentTasks' | 'getRun'> & {
   signIn: () => Promise<CurrentUser | null>;
   cancelSignIn: () => Promise<void>;
   signOut: () => Promise<void>;
-  uploadFile: (file: z.infer<typeof FileUploadSchema>) => Promise<FileSummary>;
-  readFileText: (fileId: string) => Promise<string>;
-  readFile: (fileId: string) => Promise<ArrayBuffer>;
-  saveFile: (fileId: string) => Promise<void>;
-  copyText: (text: string) => Promise<void>;
-  copyMessageLink: (threadId: string, seq: number) => Promise<void>;
-  openAnswerLink: (
-    href: string,
-    threadId: string,
-  ) => Promise<{ threadId: string; seq?: number } | null>;
-  copyThreadLink: (threadId: string) => Promise<void>;
-  exportThread: (
-    threadId: string,
-    title: string | null,
-    untitled: string,
+  /** Opens a page of the company's server by its path, or a full address, outside the app. */
+  openInBrowser: (target: string) => Promise<void>;
+  focusWindow: () => Promise<void>;
+  /** Replaces the shown notification with the same key. Windows may still forbid showing it. */
+  showNotification: (
+    notification: z.infer<typeof NotificationSchema>,
   ) => Promise<void>;
-  importThread: (titleSuffix: string) => Promise<ThreadSummary | null>;
-  readBriefLearning: (deepAgentName: string) => Promise<boolean>;
-  listRecords: () => Promise<RecordSummary[]>;
-  watch: (threadId: string | null) => Promise<void>;
-  watchAgent: (agentId: string) => Promise<void>;
-  unwatchAgent: (agentId: string) => Promise<void>;
-  unwatch: (threadId: string | null) => Promise<void>;
+  closeNotification: (key: string) => Promise<void>;
+  /** The dot on the taskbar icon while `count` is above zero. */
+  setAttention: (attention: z.infer<typeof AttentionSchema>) => Promise<void>;
 };
 
 export type Desktop = DesktopActions & {
-  onAgentEvent(
-    listener: (agentId: string, event: LiveEvent) => void,
-  ): () => void;
+  onNotificationClick(listener: (key: string) => void): () => void;
   onSession(listener: (state: DesktopSession) => void): () => void;
-  onEvent(
-    listener: (threadId: string | null, event: LiveEvent) => void,
+  /** The share of an upload's body sent to the server, 0–100: the page itself sees only the way to this process. */
+  onUploadProgress(
+    listener: (uploadId: string, percent: number) => void,
   ): () => void;
 };
 
-export type Reply<T> =
-  | { ok: true; value: T }
-  | { ok: false; message: string; refusal?: ThreadRefusal };
+export type Reply<T> = { ok: true; value: T } | { ok: false; message: string };
 
 declare global {
   interface Window {

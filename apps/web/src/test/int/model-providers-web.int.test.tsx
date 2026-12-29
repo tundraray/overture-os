@@ -77,20 +77,22 @@ import {
   trackRequests,
   type TrackedRequests,
 } from '@/test/admin-support';
-import { historyEntry } from '@overture-os/contracts/testing';
 import {
-  agentContent,
-  catalogModel,
-  conversationView,
   currentUser,
+  historyEntry,
+  conversationView,
+  threadSummary,
+  catalogModel,
   fixtureId,
-  modelDefaults,
   modelProviderView,
+  agentContent,
+  threadList,
+} from '@overture-os/contracts/testing';
+import {
+  modelDefaults,
   PLAIN_MY_MODEL,
   recordDetail,
   roleDetail,
-  threadList,
-  threadSummary,
 } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';

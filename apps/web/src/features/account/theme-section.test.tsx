@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ThemeId } from '@overture-os/contracts';
-import { ShellServicesContext } from '@/lib/shell/shell-services';
-import { createShellServices } from '@/features/shell/create-shell-services';
-import { currentUser } from '@/test/fixtures';
+import { currentUser } from '@overture-os/contracts/testing';
+
 import { server } from '@/test/msw-server';
 import { ThemeSection } from './theme-section';
+import { ShellServicesContext } from '@overture-os/ui';
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 
 const API = 'http://api.test';
 
@@ -54,7 +55,7 @@ describe('ThemeSection', () => {
       ),
     );
     document.documentElement.setAttribute('data-theme', 'petrol');
-    const services = createShellServices();
+    const services = createWebShellServices();
     services.currentUser.setState({
       user: currentUser({ theme: null, organizationTheme: 'petrol' }),
     });

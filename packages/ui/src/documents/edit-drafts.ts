@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { BlockEditor } from './block-editor/block-editor';
-import type { DocumentLogger } from './document-platform';
+import type { AppLogger } from '../app-platform';
 import { isHeld, type LeaveGuard } from './leave-guard';
 
 /** A document open for editing: the live editor and the saved version its text comes from. */
@@ -67,7 +67,7 @@ export function createEditDrafts({
   logger,
 }: {
   leaveGuard: LeaveGuard;
-  logger: DocumentLogger;
+  logger: AppLogger;
 }): EditDrafts {
   const store = createStore<EditDraftsState>()(() => ({
     drafts: {},

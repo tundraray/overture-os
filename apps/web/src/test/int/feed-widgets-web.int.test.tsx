@@ -20,17 +20,14 @@ import {
   agentPageView,
   fixtureTime,
   historyEntry,
-} from '@overture-os/contracts/testing';
-import {
-  agentNode,
-  confirmation,
   conversationView,
-  conversationWithTurns,
-  fixtureId,
-  sessionTask,
-  threadList,
   threadSummary,
-} from '@/test/fixtures';
+  confirmation,
+  fixtureId,
+  agentNode,
+  threadList,
+} from '@overture-os/contracts/testing';
+import { conversationWithTurns, sessionTask } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

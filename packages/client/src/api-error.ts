@@ -39,7 +39,7 @@ export function apiErrorFields(data: unknown) {
   };
 }
 
-/** Only fields needed to explain a refusal cross the desktop bridge. */
+/** The fields that explain a refusal. */
 const ThreadRefusalSchema = z.object({
   code: ApiErrorSchema.shape.errorCode.unwrap(),
   reason: ApiErrorSchema.shape.reason,

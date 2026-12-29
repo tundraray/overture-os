@@ -19,6 +19,15 @@ import { StatusGlyph } from './status-glyph';
 import { TokenField } from './token-field';
 
 type Pressed = 'connect' | 'notNow';
+/** An OAuth sign-in from the card: a page that takes the tab, or a sign-in beside the app that can be cancelled. */
+export type McpSignIn =
+  | { href: string; failed: boolean; onSignIn?: () => void }
+  | {
+      begin: () => Promise<void>;
+      pending: boolean;
+      failed: boolean;
+      cancel: () => void;
+    };
 /**
  * CC-01 (personal-token KD-3, KD-4): the card of an `agents.connect` decision in the waiting stack. A personal-token
  * server takes the token in the card's field: it lives only in the field's state and leaves it the moment «Connect» is
@@ -35,14 +44,7 @@ export function ConnectCardView({
 }: WaitingCardProps & {
   origin?: ReactNode;
   onConnected: (server: string) => void;
-  oauth:
-    | { href: string; failed: boolean; onSignIn?: () => void }
-    | {
-        begin: () => Promise<void>;
-        pending: boolean;
-        failed: boolean;
-        cancel: () => void;
-      };
+  oauth: McpSignIn;
 }) {
   const t = useTranslations('agents.connect');
   const cancelText = useTranslations('common');

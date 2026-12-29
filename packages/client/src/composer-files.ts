@@ -1,7 +1,7 @@
 import { MEGABYTE, type FileSummary } from '@overture-os/contracts';
 
 export type ComposerFileState =
-  | { status: 'uploading'; progress: number | null }
+  | { status: 'uploading'; progress: number }
   | { status: 'uploaded'; summary: FileSummary }
   | { status: 'failed'; error: unknown };
 

@@ -1,21 +1,23 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
+import {
+  Button,
+  settingsHeading,
+  AdminTextField,
+  describeRefusal,
+  FormError,
+  DataTable,
+  resourceTableState,
+  fieldErrorText,
+  fileSettingsRules,
+} from '@overture-os/ui';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { FileSettings } from '@overture-os/contracts';
-import {
-  AdminTextField,
-  describeRefusal,
-  FormError,
-} from '@/components/admin-form';
-import { DataTable, resourceTableState } from '@/components/data-table';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { fieldErrorText, fileSettingsRules } from '@/lib/form-rules';
 import { logger } from '@/lib/logger';
 
 const LOG_EVENT = 'admin: file settings';
@@ -54,7 +56,10 @@ function LimitField({
       toast.success(t('saved'));
       onSaved();
     } catch (cause) {
-      const refusal = describeRefusal(tErrors, cause, { logEvent: LOG_EVENT });
+      const refusal = describeRefusal(tErrors, cause, {
+        logEvent: LOG_EVENT,
+        logger,
+      });
       if (refusal !== null) setFormError(refusal.text);
     } finally {
       setSaving(false);

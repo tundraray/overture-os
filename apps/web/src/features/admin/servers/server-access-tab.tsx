@@ -8,6 +8,18 @@ import {
   PopoverContent,
   Checkbox,
   builtinRoleName,
+  Label,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type Resource,
+  CAPTION,
+  DataTable,
+  LoadError,
+  ShellLink,
 } from '@overture-os/ui';
 import { useId, useRef, useState } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
@@ -19,21 +31,9 @@ import type {
   RoleSummary,
   ServerAccess,
 } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
-import { Label } from '@/components/ui/label';
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { useResource, type Resource } from '@/hooks/use-resource';
+import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { CAPTION } from '@/components/admin-form';
-import { DataTable, LoadError } from '@/components/data-table';
 import { ChangedDot, LevelSelect, LevelTotal } from '../levels/level-select';
 import {
   NO_ROLE_LEVEL,

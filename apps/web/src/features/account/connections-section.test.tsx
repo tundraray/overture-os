@@ -4,10 +4,10 @@ import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { McpConnection } from '@overture-os/contracts';
-import { Toaster } from '@/components/ui/sonner';
 import { server } from '@/test/msw-server';
 import { ConnectionsSection } from './connections-section';
 import { ShellServicesProvider } from '@/test/shell-services';
+import { Toaster } from '@overture-os/ui';
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),

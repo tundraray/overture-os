@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { LibraryTranslator } from '@/i18n/catalog';
+import type { LibraryTranslator } from '@overture-os/ui';
 
 type FieldPart = 'name' | 'description' | 'type';
 

@@ -1,12 +1,45 @@
 import {
+  AGENTS_TOOL_CONFIRMATION,
   AgentPageViewSchema,
   AgentViewSchema,
+  CatalogModelSchema,
+  ConfirmationSchema,
   ConversationMatchSchema,
+  ConversationSearchResponseSchema,
+  ConversationViewSchema,
+  CurrentUserSchema,
   HistoryEntrySchema,
+  ModelProviderViewSchema,
+  ThreadSummarySchema,
+  modelProvider,
   type AgentPageView,
   type AgentView,
+  type CatalogModel,
+  type Confirmation,
   type ConversationMatch,
+  type ConversationSearchResponse,
+  type ConversationView,
+  type CurrentUser,
   type HistoryEntry,
+  type ModelProviderView,
+  type ThreadSummary,
+  ThreadListResponseSchema,
+  AgentNodeSchema,
+  PendingMessageSchema,
+  LibraryRecordCardSchema,
+  LIBRARY_RECORD_CONFIRMATION,
+  BackgroundScriptSchema,
+  AgentContentSchema,
+  type ThreadListResponse,
+  type AgentNode,
+  type PendingMessage,
+  type LibraryRecordCard,
+  type BackgroundScript,
+  type AgentContent,
+  DeepAgentContentSchema,
+  RecordSummarySchema,
+  type DeepAgentContent,
+  type RecordSummary,
 } from './index';
 
 // Each fixture passes its schema; times derive from FIXTURE_TIME.
@@ -43,7 +76,34 @@ export function fixtureTime(seconds: number): string {
   return new Date(Date.parse(FIXTURE_TIME) + seconds * 1000).toISOString();
 }
 
-export const FIXTURE_MODEL = 'claude-haiku-4-5';
+/** Body of GET /api/auth/me: a user with a local password, not an administrator. */
+export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
+  return CurrentUserSchema.parse({
+    id: '00000000-0000-4000-8000-000000000001',
+    email: 'anya@corp.example',
+    name: 'Anna Smith',
+    isAdmin: false,
+    hasPassword: true,
+    language: null,
+    trainOwn: false,
+    trainingCapUsd: 2,
+    managePlugins: false,
+    notificationLevel: 'all',
+    theme: null,
+    organizationTheme: 'graphite',
+    timeZone: null,
+    maxFileMb: 20,
+    // Far later than any "What's new" entry or the tour's release: the shell shows no dot and opens no tour.
+    createdAt: '2100-01-01T00:00:00.000Z',
+    newsSeenId: null,
+    tourDone: true,
+    ...overrides,
+  });
+}
+
+const FIXTURE_MODEL = 'claude-haiku-4-5';
+/** The model of a library record, by its full id. */
+const FIXTURE_RECORD_MODEL = 'anthropic/claude-haiku-4-5';
 
 /** An agent as the API returns it: a working child of the root `root` in thread `t1`. */
 export function agentView(
@@ -174,5 +234,314 @@ export function agentPageView(
     scripts: [],
     training: null,
     ...rest,
+  });
+}
+
+/** A thread as GET /api/threads returns it; validated by ThreadSummarySchema. */
+export function threadSummary(
+  overrides: Partial<ThreadSummary> & Pick<ThreadSummary, 'id'>,
+): ThreadSummary {
+  return ThreadSummarySchema.parse({
+    title: 'Conversation',
+    createdAt: FIXTURE_TIME,
+    updatedAt: FIXTURE_TIME,
+    forkable: true,
+    forkedFrom: null,
+    forkCount: 0,
+    notificationLevel: null,
+    pinned: false,
+    sectionId: null,
+    archivedAt: null,
+    ...overrides,
+  });
+}
+
+/**
+ * GET /threads/:id/history of an idle conversation `t1` with root `root` and nothing read yet. The user has seen
+ * every entry (no «New» divider) unless `seenThroughSeq` says otherwise.
+ */
+export function conversationView(
+  overrides: Partial<ConversationView> = {},
+): ConversationView {
+  return ConversationViewSchema.parse({
+    thread: threadSummary({ id: 't1' }),
+    chat: {
+      status: 'idle',
+      failureReason: null,
+      rootAgentId: 'root',
+      model: FIXTURE_MODEL,
+      reasoning: 'off',
+      retryable: false,
+      compactable: false,
+      waitReason: null,
+      contextTokens: null,
+      compactionThreshold: 180_000,
+      costUsd: 0,
+    },
+    entries: [],
+    nextAfterSeq: null,
+    hasOlder: false,
+    pending: [],
+    decisions: [],
+    agents: [],
+    scripts: [],
+    focus: null,
+    training: null,
+    seenThroughSeq: Math.max(
+      0,
+      ...(overrides.entries ?? []).map((entry) => entry.seq),
+    ),
+    trackerTask: null,
+    unavailableMentions: [],
+    starredSeqs: [],
+    delayed: [],
+    grantedTools: [],
+    ...overrides,
+  });
+}
+
+/** A UUID the contracts accept, distinct per `n`: `fixtureId(2)` = '00000000-0000-4000-8000-000000000002'. */
+export function fixtureId(n: number): string {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+}
+
+/** Body of GET /api/search; validated by ConversationSearchResponseSchema. */
+export function searchResponse(
+  matches: ConversationMatch[],
+  nextCursor: string | null = null,
+): ConversationSearchResponse {
+  return ConversationSearchResponseSchema.parse({ matches, nextCursor });
+}
+
+/** The fields of a card of any kind a test sets; the schema checks the card they make. */
+export type CardOverrides = { readonly decisionId: string } & {
+  readonly [Key in KeysOf<Confirmation>]?: unknown;
+};
+
+/** The keys of every kind of a union, not only those all kinds share. */
+type KeysOf<Union> = Union extends unknown ? keyof Union : never;
+
+/** An open tool confirmation of agent `a1`. */
+export function confirmation(overrides: CardOverrides): Confirmation {
+  return ConfirmationSchema.parse({
+    agentId: 'a1',
+    callId: 'c1',
+    description: 'Agent',
+    origin: null,
+    kind: AGENTS_TOOL_CONFIRMATION,
+    tool: 'create_ticket',
+    server: 'backoffice',
+    args: { title: 'Ticket' },
+    content: { title: 'Ticket' },
+    status: 'open',
+    resolution: null,
+    createdAt: FIXTURE_TIME,
+    resolvedAt: null,
+    ...overrides,
+  });
+}
+
+/** Row of GET /api/admin/models: a chat model with one price, no long-context rates. */
+export function catalogModel(
+  overrides: Partial<CatalogModel> & Pick<CatalogModel, 'id'>,
+): CatalogModel {
+  return CatalogModelSchema.parse({
+    name: 'Claude Sonnet 4.5',
+    purpose: 'chat',
+    reasoningLevels: [],
+    vision: false,
+    contextWindowTokens: null,
+    maxOutputTokens: null,
+    toolCalling: true,
+    pdfInput: false,
+    description: null,
+    main: false,
+    enabled: true,
+    provider: modelProvider(overrides.id),
+    prices: {
+      inputUsdPerMTok: 3,
+      outputUsdPerMTok: 15,
+      cacheWriteUsdPerMTok: 3.75,
+      cacheReadUsdPerMTok: 0.3,
+    },
+    longContext: null,
+    ...overrides,
+  });
+}
+
+/** Row of GET /api/admin/model-providers: `anthropic`, enabled, key set, ready, no catalogue models. */
+export function modelProviderView(
+  overrides: Partial<ModelProviderView> = {},
+): ModelProviderView {
+  return ModelProviderViewSchema.parse({
+    servesEmbeddings: (overrides.kind ?? 'anthropic') !== 'anthropic',
+    name: 'anthropic',
+    kind: 'anthropic',
+    baseUrl: null,
+    enabled: true,
+    apiKeySet: true,
+    apiKeyLast4: 'x7Qa',
+    keyRequired: true,
+    state: 'ready',
+    catalogModels: 0,
+    ...overrides,
+  });
+}
+
+/**
+ * Body of GET /api/threads; validated by ThreadListResponseSchema. A thread without `state` is read and idle, without
+ * `answered` not answered yet, without `titleSetByHand` titled by the model.
+ */
+export function threadList(
+  threads: (ThreadSummary &
+    Partial<
+      Pick<
+        ThreadListResponse['threads'][number],
+        'state' | 'stateAt' | 'answered' | 'titleSetByHand'
+      >
+    >)[],
+  nextCursor: string | null = null,
+): ThreadListResponse {
+  return ThreadListResponseSchema.parse({
+    threads: threads.map((thread) => ({
+      state: null,
+      stateAt: null,
+      answered: false,
+      titleSetByHand: false,
+      ...thread,
+    })),
+    pinned: [],
+    sections: [],
+    nextCursor,
+    counts: null,
+  });
+}
+
+/** An agent with its subtree; no children by default. */
+export function agentNode(
+  overrides: Partial<AgentNode> & Pick<AgentNode, 'agentId'>,
+): AgentNode {
+  const { children = [], ...view } = overrides;
+  return AgentNodeSchema.parse({ ...agentView(view), children });
+}
+
+/** A queued message: from the user by default. */
+export function pendingMessage(
+  overrides: Partial<PendingMessage> & Pick<PendingMessage, 'messageId'>,
+): PendingMessage {
+  return PendingMessageSchema.parse({
+    source: 'user',
+    text: 'Queued message',
+    files: [],
+    mentions: [],
+    createdAt: FIXTURE_TIME,
+    ...overrides,
+  });
+}
+
+/**
+ * An open record card of the chat (`library.record`, deep-agents DA-11): the conversation's root `root` asks to
+ * `{action}_record`; the arguments are the record's id and the definition after the change, as the model wrote them.
+ */
+export function recordConfirmation(
+  card: LibraryRecordCard,
+  overrides: CardOverrides,
+): Confirmation {
+  const content = LibraryRecordCardSchema.parse(card);
+  const recordId =
+    content.action === 'create' ? {} : { recordId: content.recordId };
+  return confirmation({
+    agentId: 'root',
+    description: 'Chat',
+    kind: LIBRARY_RECORD_CONFIRMATION,
+    tool: `${content.action}_record`,
+    server: null,
+    args: {
+      ...recordId,
+      ...(content.next === null ? {} : { kind: content.kind, ...content.next }),
+    },
+    content,
+    ...overrides,
+  });
+}
+
+/** A background script; it runs unless `state` and an end say otherwise. */
+export function backgroundScript(
+  overrides: Partial<BackgroundScript>,
+): BackgroundScript {
+  return BackgroundScriptSchema.parse({
+    id: 'script-1',
+    callId: 'c1',
+    title: 'Counting 5xx errors by service',
+    script: null,
+    startedAt: fixtureTime(1),
+    state: 'running',
+    ...overrides,
+  });
+}
+
+/** Content of an agent record: one system, no agents to start, no tools. */
+export function agentContent(
+  overrides: Partial<AgentContent> = {},
+): AgentContent {
+  return AgentContentSchema.parse({
+    prompt: 'Find the causes of the errors in the logs and list them.',
+    servers: ['logs'],
+    model: FIXTURE_RECORD_MODEL,
+    maxTurns: 20,
+    agents: [],
+    tools: [],
+    ...overrides,
+  });
+}
+
+/** Content of a deep agent record: one subagent «Analyst»; the deep agent writes the answer itself. */
+export function deepAgentContent(
+  overrides: Partial<DeepAgentContent> = {},
+): DeepAgentContent {
+  return DeepAgentContentSchema.parse({
+    prompt: 'Review the errors as a team and write a summary.',
+    servers: [],
+    model: FIXTURE_RECORD_MODEL,
+    maxTurns: 30,
+    subagents: [
+      {
+        name: 'Analyst',
+        description: 'Looks for the causes of errors',
+        prompt: 'Find the causes of the errors.',
+        servers: ['logs'],
+        model: FIXTURE_RECORD_MODEL,
+        maxTurns: 20,
+        maxRuns: 3,
+      },
+    ],
+    finalSubagent: null,
+    ...overrides,
+  });
+}
+
+/** Row of GET /api/library: the viewer's own personal agent «Log review», version 1, editable and deletable. */
+export function recordSummary(
+  overrides: Partial<RecordSummary> & Pick<RecordSummary, 'id'>,
+): RecordSummary {
+  return RecordSummarySchema.parse({
+    kind: 'agent',
+    name: 'Log review',
+    description: 'Looks for the causes of errors in the logs',
+    version: 1,
+    updatedAt: FIXTURE_TIME,
+    offerInChat: false,
+    builtinKey: null,
+    mine: true,
+    author: { id: fixtureId(1), name: 'Anna Smith', disabled: false },
+    audience: { roles: [] },
+    plugin: null,
+    enabled: null,
+    composition: null,
+    missingRights: [],
+    canEdit: true,
+    canShare: false,
+    canDelete: true,
+    ...overrides,
   });
 }

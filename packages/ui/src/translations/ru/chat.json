@@ -1,8 +1,6 @@
 {
   "placeholder": "Спросите что-нибудь…",
   "historyLoading": "Загружаем беседу…",
-  "connectFailed": "Не удалось подключиться к беседе.",
-  "confirmInWeb": "Чтобы подтвердить действие, откройте эту беседу в веб-версии.",
   "caption": {
     "assignment": "Поручение",
     "fromChat": "От беседы",
@@ -253,7 +251,6 @@
     },
     "files": {
       "tile": "{name}, {size}",
-      "uploadingPending": "Загружается…",
       "uploading": "Загружается · {progress} %",
       "failed": "Не загрузился",
       "remove": "Убрать «{name}»",

@@ -1,7 +1,15 @@
 'use client';
 
-import { useIsMobile, Button, StateBadge, Skeleton } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
+import {
+  useIsMobile,
+  Button,
+  StateBadge,
+  Skeleton,
+  settingsHeading,
+  formatMonth,
+  formatQuota,
+  utcMonthOf,
+} from '@overture-os/ui';
 import { Fragment, useId } from 'react';
 import { RotateCwIcon, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -11,9 +19,8 @@ import {
   type MyModels,
 } from '@overture-os/contracts';
 
-import { accessApi } from '@/features/account/access-api';
 import { useResource } from '@/hooks/use-resource';
-import { formatMonth, formatQuota, utcMonthOf } from '@/i18n/formats';
+import { models } from '@overture-os/client';
 
 const EMPTY_VALUE = '—';
 const SKELETON_WIDTHS = [
@@ -60,11 +67,7 @@ export function ModelsSection() {
   const format = useFormatter();
   const t = useTranslations('account');
   const tErrors = useTranslations('errors');
-  const read = useResource(
-    accessApi.models,
-    'my-models',
-    'account: access models',
-  );
+  const read = useResource(models, 'my-models', 'account: access models');
   const load: Load =
     read.status === 'ready' && read.data !== undefined
       ? { status: 'ready', data: read.data }

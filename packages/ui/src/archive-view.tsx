@@ -86,7 +86,7 @@ function neighbourOf(
 export function useArchiveRows(
   archive: ArchivePages,
   search: SearchStore,
-  focusTitle?: () => void,
+  focusTitle: () => void,
 ) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
@@ -118,8 +118,7 @@ export function useArchiveRows(
             `[${ARCHIVE_ROW_ATTRIBUTE}="${CSS.escape(pending)}"] ${ARCHIVE_LINK_SELECTOR}`,
           );
     if (link) link.focus();
-    else if (focusTitle) focusTitle();
-    else rootRef.current?.focus();
+    else focusTitle();
   }, [archive.status, archive.items, matches, focusTitle]);
 
   async function removeRow(
@@ -154,7 +153,7 @@ export function ArchiveView({
     item: ThreadSummary | ConversationMatch,
     open: () => void,
   ) => ReactElement;
-  menu?: (threadId: string, title: string | null) => ReactNode;
+  menu: (threadId: string, title: string | null) => ReactNode;
   leaving: ReadonlySet<string>;
   onRestore: (threadId: string, title: string | null) => void;
 }) {
@@ -193,7 +192,7 @@ export function ArchiveView({
         link={link(entry, () => {
           if (match) search.open(match, index + 1);
         })}
-        menu={menu?.(threadId, entry.title)}
+        menu={menu(threadId, entry.title)}
         leaving={leaving.has(threadId)}
         onRestore={() => onRestore(threadId, entry.title)}
       />

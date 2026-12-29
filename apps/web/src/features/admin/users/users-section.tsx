@@ -1,12 +1,12 @@
 'use client';
 
+import { UserList } from './user-list';
+import { UserPage } from './user-page';
 import {
   ADMIN_RECORD_TABS,
   type AdminPage,
   type AdminRecordTab,
-} from '@/lib/shell-route';
-import { UserList } from './user-list';
-import { UserPage } from './user-page';
+} from '@overture-os/client';
 
 type UsersSectionProps = {
   /** The list or one user's page, from the address. */

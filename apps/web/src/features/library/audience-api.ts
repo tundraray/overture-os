@@ -6,7 +6,7 @@ import {
   type RoleList,
   type ShareUserPage,
 } from '@overture-os/contracts';
-import { apiRequest } from '@/lib/api/api-request';
+import { apiRequest } from '@overture-os/client';
 
 interface UserPageQuery {
   query: string;

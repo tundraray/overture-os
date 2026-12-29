@@ -47,10 +47,9 @@ function useCutEdges(
 export const AttachmentRow: FC<{
   removeFile: (key: string) => void;
   focusField: () => void;
-  disabled?: boolean;
   files: readonly ComposerAttachment[];
   className?: string;
-}> = ({ removeFile, focusField, files, className, disabled }) => {
+}> = ({ removeFile, focusField, files, className }) => {
   const row = useRef<HTMLDivElement>(null);
   const removeButtons = useRef(new Map<string, HTMLButtonElement>());
   const { start, end } = useCutEdges(row, files.length);
@@ -70,7 +69,6 @@ export const AttachmentRow: FC<{
   return (
     <div
       ref={row}
-      inert={disabled}
       className={className}
       style={{
         maskImage: `linear-gradient(to right, ${start ? 'transparent' : 'black'}, black ${FADE}, black calc(100% - ${FADE}), ${end ? 'transparent' : 'black'})`,

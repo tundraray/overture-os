@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  failedText,
   useIsMobile,
   Button,
   Dialog,
@@ -20,6 +21,23 @@ import {
   useFoundAnnouncement,
   foldForMatch,
   Checkbox,
+  AdminSelectField,
+  AdminTextField,
+  CAPTION,
+  FormError,
+  type AdminFormApi,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type Resource,
+  fieldErrorText,
+  type FieldRuleKey,
+  type ModelValues,
+  useShellServices,
 } from '@overture-os/ui';
 import {
   useEffect,
@@ -46,35 +64,11 @@ import {
   type ProviderModel,
   type ProviderModelsLoad,
 } from '@overture-os/contracts';
-import {
-  AdminSelectField,
-  AdminTextField,
-  CAPTION,
-  FormError,
-  type AdminFormApi,
-} from '@/components/admin-form';
-
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 
 import { adminApi } from '@/features/admin/admin-api';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { useResource, type Resource } from '@/hooks/use-resource';
-import { failedText } from '@/i18n/server-text';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
+import { useResource } from '@/hooks/use-resource';
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 
-import {
-  fieldErrorText,
-  type FieldRuleKey,
-  type ModelValues,
-} from '@/lib/form-rules';
 import { logger } from '@/lib/logger';
 import {
   ChatModelFields,

@@ -13,7 +13,7 @@
 //   (built from @overture-os/contracts types, pass their schemas).
 //   Page address in tests: jsdom url 'http://api.test' (vitest.config.ts); relative `/api/...` requests resolve against it.
 // Mock boundary: network only (MSW) + the live event source + next/navigation (framework boundary). Runtime, stores,
-//   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, features/chat/threads-api-client.ts, features/chat/feed/*, lib/live/* or @assistant-ui/*.
+//   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, @overture-os/client, features/chat/feed/* or @assistant-ui/*.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
@@ -23,15 +23,15 @@ import type {
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { historyEntry } from '@overture-os/contracts/testing';
 import {
-  agentNode,
+  historyEntry,
   conversationView,
-  conversationWithTurns,
-  fixtureId,
-  threadList,
   threadSummary,
-} from '@/test/fixtures';
+  fixtureId,
+  agentNode,
+  threadList,
+} from '@overture-os/contracts/testing';
+import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -60,7 +60,7 @@ describe('Shell: thread list errors (FR-01, AC-01.5 / AC-01.7)', () => {
   // Fails when: the adapter passes the invalid payload through / throws into the React tree / blocks the composer;
   //   «Retry» does not re-request page 1, requests with a cursor, or the error state persists after success
   // @category: core-functionality
-  // @dependency: ThreadListAdapter, threads-api-client, ShellStatus, AppSidebar, ThreadHistoryList, Thread (composer), FeedStore,
+  // @dependency: ThreadListAdapter, threadsApiClient, ShellStatus, AppSidebar, ThreadHistoryList, Thread (composer), FeedStore,
   //   LiveStore (test source), MSW
   // @complexity: high
   it('AC-01.7 + AC-01.5: invalid list payload shows the sidebar error while the composer still sends a new chat; «Retry» re-requests page 1 and renders the list', async () => {

@@ -14,17 +14,13 @@
 //   Page address in tests: jsdom url 'http://api.test' (vitest.config.ts); relative `/api/...` requests resolve against it. TZ = 'Europe/Berlin'.
 //   deferred(): controllable promise used to hold an MSW response (design: "controllable deferred").
 // Mock boundary: network only (MSW) + the live event source + next/navigation (framework boundary). Runtime, stores,
-//   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, features/chat/threads-api-client.ts, features/chat/feed/*, lib/live/* or @assistant-ui/*.
+//   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, @overture-os/client, features/chat/feed/* or @assistant-ui/*.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import {
-  conversationWithTurns,
-  deferred,
-  threadList,
-  threadSummary,
-} from '@/test/fixtures';
+import { threadSummary, threadList } from '@overture-os/contracts/testing';
+import { conversationWithTurns, deferred } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -35,7 +31,7 @@ describe('Shell: opening a thread by URL (FR-02, FR-04, AC-02.2 / AC-02.5 / AC-0
   //   the feed skeleton, not the welcome."
   // AC-04.3 (merged into this test: the same deferred on GET /api/threads/x, released with a 404):
   //   "If /chat/<id> is someone else's or a missing conversation, then the system shall show TH-06 «Chat not found»
-  //   with «New chat», focus on the screen's h1." The 404 classification itself is proven by the unit threads-api-client.test.ts.
+  //   with «New chat», focus on the screen's h1." The 404 classification itself is proven by the unit packages/client/src/threads-api-client.test.ts.
   // EARS: While (state: thread not yet resolved), then If-then (404 branch; the 200 branch is covered by the F5 and AC-02.5 tests below)
   // ROI: 5.8 | Business Value: 7 (no misleading empty chat) | Frequency: 8 | Legal: false | Defect Detection: 8
   // ROI (AC-04.3): 3.0 | Business Value: 8 (no data leak, clear dead end) | Frequency: 3 | Legal: false | Defect Detection: 9

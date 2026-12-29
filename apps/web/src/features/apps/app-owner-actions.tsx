@@ -3,12 +3,11 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { RecordSummary } from '@overture-os/contracts';
-import { DeleteRecordDialog } from '@/features/library/delete-record-dialog';
 import {
   ShareRecordDialog,
   type ShareRecord,
 } from '@/features/library/share-dialog';
-import { useInChat } from '@/features/library/use-in-chat';
+import { useInChat, DeleteRecordDialog } from '@overture-os/ui';
 
 /** An app as its owner's actions read it. */
 export type OwnApp = ShareRecord & Pick<RecordSummary, 'canDelete'>;

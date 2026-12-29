@@ -1,6 +1,38 @@
 'use client';
 
-import { cn, builtinName, isSaveShortcut, SCREEN_EDIT } from '@overture-os/ui';
+import {
+  type EditorMode,
+  adminLibraryTabPath,
+  adminRecordPath,
+  libraryPath,
+  recordPath,
+  canUseInChat,
+  libraryClientOf,
+} from '@overture-os/client';
+import {
+  cn,
+  builtinName,
+  isSaveShortcut,
+  SCREEN_EDIT,
+  useAppPlatform,
+  FormError,
+  FormNote,
+  focusShellTarget,
+  PageFooter,
+  useShellServices,
+  describeLibraryError,
+  type LibraryErrorText,
+  changedFieldLabel,
+  type EditorDefinition,
+  type EditorRecord,
+  RecordLabel,
+  useInChat,
+  useAdminTitles,
+  PageHeader,
+  ThreadNotice,
+  RecordConflictError,
+  useRecordAction,
+} from '@overture-os/ui';
 import {
   useEffect,
   useId,
@@ -10,37 +42,9 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
+import { useLocale, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import { ALL_SERVERS, type RecordDetail } from '@overture-os/contracts';
-import { FormError, FormNote } from '@/components/admin-form';
-import { useAdminTitles } from '@/components/admin-header';
-import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/lib/shell/shell-services';
-import { ThreadNotice } from '@/components/thread-notice';
-import { focusShellTarget } from '@/lib/focus';
-import { libraryClientOf } from '@/features/library/library-api';
-import {
-  describeLibraryError,
-  type LibraryErrorText,
-} from '@/features/library/library-errors';
-import {
-  RecordConflictError,
-  recordAction,
-} from '@/features/library/record-action';
-import {
-  canUseInChat,
-  changedFieldLabel,
-  type EditorDefinition,
-  type EditorRecord,
-} from '@/features/library/record-rules';
-import {
-  adminLibraryTabPath,
-  adminRecordPath,
-  libraryPath,
-  recordPath,
-} from '@/lib/shell-route';
 import {
   AgentFields,
   SkillFields,
@@ -49,17 +53,14 @@ import {
   type AgentField,
   type AgentFieldErrors,
   type EditorChoices,
-  type EditorMode,
   useFieldCandidates,
 } from './agent-fields';
 import { useCopyRecord } from './copy-record';
 import { EditorHeaderActions } from './editor-header';
-import { RecordLabel } from './record-label';
 import { ConflictBlock, SavePanel } from './save-panel';
 import { useHeldRecord } from './use-held-record';
-import { useInChat } from './use-in-chat';
 import { useRecordForm } from './use-record-form';
-import { PageFooter } from '@/components/page-container';
+import { logger } from '@/lib/logger';
 
 /** The editor's two starts: an own agent or skill as saved, or the blank definition of a new one (KD-5). */
 export type RecordEditorSource =
@@ -131,12 +132,13 @@ export function RecordEditor({
   choices,
   created,
 }: RecordEditorProps) {
+  const recordAction = useRecordAction();
   const system = mode === 'system';
   const client = libraryClientOf(mode);
   const { libraryIndex, leaveGuard, announcer, createdHandoff } =
     useShellServices();
   const inChat = useInChat();
-  const router = useRouter();
+  const { navigate, replaceAddress } = useAppPlatform();
   const copy = useCopyRecord();
   const copyErrorId = useId();
   const formId = useId();
@@ -173,7 +175,7 @@ export function RecordEditor({
   useEffect(() => {
     if (focusName.current)
       formRef.current?.querySelector<HTMLElement>('[id$="-name"]')?.focus();
-    else focusShellTarget('page-title');
+    else focusShellTarget('page-title', logger);
   }, []);
 
   // A record just created opens "Saved".
@@ -249,10 +251,10 @@ export function RecordEditor({
           toast.success(tLibrary('editor.created', { kind: record.kind }));
         // The form is saved: nothing is held, so the new address replaces this one without a question. The
         // write is synchronous, onto the leave guard's spare entry, so the guard sees it is gone and stays put;
-        // `router.replace` commits later and races the guard's step back to the entry below, which keeps the old
+        // `navigate` with `replace` commits later and races the guard's step back to the entry below, which keeps the old
         // address (use-leave-guard-history).
         leaveGuard.release(SCREEN_EDIT);
-        window.history.replaceState(null, '', nextPage);
+        replaceAddress(nextPage);
         return;
       }
       const result = editorRecordOf(
@@ -511,7 +513,7 @@ export function RecordEditor({
               plugin !== null
                 ? {
                     label: tLibrary('editor.toPlugin', { plugin: plugin.name }),
-                    run: () => router.push(recordPath(plugin.id)),
+                    run: () => navigate(recordPath(plugin.id)),
                   }
                 : usable
                   ? {
@@ -531,7 +533,7 @@ export function RecordEditor({
             // deep-agents DA-14: a new system record leaves back to the tab "System".
             onCancel={
               newSystem
-                ? () => router.push(adminLibraryTabPath('system'))
+                ? () => navigate(adminLibraryTabPath('system'))
                 : undefined
             }
             nextStepRef={nextStepRef}

@@ -1,6 +1,11 @@
 'use client';
 
 import {
+  type EditorMode,
+  adminMemoryPath,
+  canUseInChat,
+} from '@overture-os/client';
+import {
   Button,
   buttonVariants,
   DropdownMenu,
@@ -8,20 +13,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   builtinName,
+  ShellLink,
+  hasHolders,
+  useInChat,
+  DeleteRecordDialog,
 } from '@overture-os/ui';
 import { useId, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { LoaderCircle, MoreHorizontalIcon } from 'lucide-react';
 import type { RecordAudience, RecordDetail } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
-
-import { canUseInChat, hasHolders } from '@/features/library/record-rules';
-import { adminMemoryPath } from '@/lib/shell-route';
-import type { EditorMode } from './agent-fields';
-import { DeleteRecordDialog } from './delete-record-dialog';
 import { AddToPluginDialog, useLedPlugins } from './plugins/plugin-dialogs';
 import { AudienceButton } from './share-dialog';
-import { useInChat } from './use-in-chat';
 
 export type EditorHeaderActionsProps = {
   mode: EditorMode;

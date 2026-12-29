@@ -28,21 +28,21 @@ import {
   agentPageView,
   fixtureTime,
   historyEntry,
+  conversationView,
+  threadSummary,
+  confirmation,
+  fixtureId,
+  agentNode,
+  recordConfirmation,
+  threadList,
+  deepAgentContent,
 } from '@overture-os/contracts/testing';
 import {
-  agentNode,
-  confirmation,
-  conversationView,
-  deepAgentContent,
   deepAgentOrigin,
   deepAgentRunView,
   delegation,
-  fixtureId,
-  recordConfirmation,
   recordDetail,
   sessionTask,
-  threadList,
-  threadSummary,
 } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { saveAgentTab } from '@/test/panel';

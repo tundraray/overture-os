@@ -16,13 +16,13 @@ import {
 } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
-import { historyEntry } from '@overture-os/contracts/testing';
 import {
-  confirmation,
+  historyEntry,
   conversationView,
-  threadList,
   threadSummary,
-} from '@/test/fixtures';
+  confirmation,
+  threadList,
+} from '@overture-os/contracts/testing';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

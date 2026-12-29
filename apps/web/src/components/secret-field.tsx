@@ -1,17 +1,18 @@
 'use client';
 
-import { cn, Button, StateBadge } from '@overture-os/ui';
-import { useEffect, useRef } from 'react';
-import { useTranslations } from 'next-intl';
-import { NO_PASSWORD_MANAGER, RevealInput } from '@/components/password-field';
-
 import {
+  cn,
+  Button,
+  StateBadge,
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from '@/components/ui/field';
-import { CAPTION } from './admin-form';
+  CAPTION,
+} from '@overture-os/ui';
+import { useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
+import { NO_PASSWORD_MANAGER, RevealInput } from '@/components/password-field';
 
 export type SecretFieldProps = {
   id: string;

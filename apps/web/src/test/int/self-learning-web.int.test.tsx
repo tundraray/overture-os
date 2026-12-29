@@ -21,15 +21,15 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { fixtureTime } from '@overture-os/contracts/testing';
 import {
+  fixtureTime,
   conversationView,
-  deepAgentContent,
-  fixtureId,
-  recordDetail,
-  threadList,
   threadSummary,
-} from '@/test/fixtures';
+  fixtureId,
+  threadList,
+  deepAgentContent,
+} from '@overture-os/contracts/testing';
+import { recordDetail } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

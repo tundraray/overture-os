@@ -12,7 +12,7 @@ import {
   logNotColoured,
   readyFor,
 } from '../../code-highlight';
-import type { DocumentLogger } from '../document-platform';
+import type { AppLogger } from '../../app-platform';
 
 const key = new PluginKey<DecorationSet>('codeColours');
 
@@ -54,7 +54,7 @@ function forEachCodeBlock(
 }
 
 /** Colours the code blocks as the reading view does; a block whose grammar is still loading is plain text until then. */
-export const codeColours = (logger: DocumentLogger) =>
+export const codeColours = (logger: AppLogger) =>
   $prose(() => {
     /** An unchanged block keeps its pieces: only the block being typed in is read again. */
     const known = new WeakMap<Node, Piece[]>();

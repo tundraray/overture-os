@@ -1,9 +1,8 @@
 'use client';
 
-import { DialogCloseLabel } from '@overture-os/ui';
+import { DialogCloseLabel, formats } from '@overture-os/ui';
 import { useEffect, type ReactNode } from 'react';
 import { NextIntlClientProvider, type IntlError } from 'next-intl';
-import { formats } from './formats';
 import type { Messages } from './catalog';
 import type { Locale, LocaleSource } from './pick-locale';
 import { logger } from '@/lib/logger';

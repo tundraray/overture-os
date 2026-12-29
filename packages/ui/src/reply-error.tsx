@@ -13,10 +13,10 @@ import {
   TrainingErrorCode,
 } from '@overture-os/contracts';
 import { Button } from './button';
-import { replyFailureText } from './reply-failure';
+import { replyFailureText, type ErrorsTranslator } from './reply-failure';
 
-type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
-type RunningLink = (id: string, children: ReactNode) => ReactNode;
+/** Draws the link to the conversation a running test run is in. */
+export type RunningLink = (id: string, children: ReactNode) => ReactNode;
 
 /**
  * trainer-continue MC-3: why a trainer's conversation refused a message (`send`) or a retry (`retry`); `null` — no reason

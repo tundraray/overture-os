@@ -5,9 +5,12 @@ import {
   AGENTS_CONNECT_CONFIRMATION,
   McpConnectCardSchema,
 } from '@overture-os/contracts';
-import { DesktopMcpReturnSchema, mcpConnectUrl } from '@overture-os/client';
-import { threadsApiClient } from '@/features/chat/threads-api-client';
-import { isApiRequestError } from '@/lib/api/api-request';
+import {
+  DesktopMcpReturnSchema,
+  mcpConnectUrl,
+  threadsApiClient,
+  isApiRequestError,
+} from '@overture-os/client';
 import { loginPath } from '@/features/auth/login-reason';
 import {
   desktopConnectResult,

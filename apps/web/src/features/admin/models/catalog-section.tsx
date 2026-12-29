@@ -1,7 +1,21 @@
 'use client';
 
-import { Button, cn, StateBadge } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
+import {
+  Button,
+  cn,
+  StateBadge,
+  settingsHeading,
+  type Resource,
+  modelUnavailableReason,
+  type Formatter,
+  CAPTION,
+  SavingSwitch,
+  DataTable,
+  resourceTableState,
+  type DataTableColumn,
+  type DataTableRow,
+  type ModelsTranslator,
+} from '@overture-os/ui';
 import { useId, useState } from 'react';
 import { BoxIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -15,23 +29,11 @@ import {
   type PriceRates,
 } from '@overture-os/contracts';
 
-import type { Resource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { modelUnavailableReason } from '@/components/model-options';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
-import type { Formatter } from '@/i18n/formats';
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import { logger } from '@/lib/logger';
-import { CAPTION } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { SavingSwitch } from '@/components/saving-switch';
-import {
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-} from '@/components/data-table';
 import { ModelDialog } from './model-dialog';
-import type { ModelsTranslator } from '@/i18n/catalog';
 
 const priceCells = (format: Formatter, prices: PriceRates): string[] =>
   PRICE_FIELDS.map((field) => format.number(prices[field], 'usdPrice'));

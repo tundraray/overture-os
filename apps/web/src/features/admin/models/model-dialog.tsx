@@ -6,6 +6,16 @@ import {
   DialogHeader,
   DialogTitle,
   cn,
+  fieldErrorText,
+  modelRules,
+  type ModelValues,
+  type ModelsTranslator,
+  AdminForm,
+  AdminRadioField,
+  AdminSelectField,
+  AdminTextField,
+  CAPTION,
+  type AdminFormApi,
 } from '@overture-os/ui';
 import { useRef } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -19,18 +29,8 @@ import {
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
 import { adminApi } from '@/features/admin/admin-api';
-import { fieldErrorText, modelRules, type ModelValues } from '@/lib/form-rules';
 import { providerKindText } from '@/features/admin/models/provider-kind';
-import { isApiRequestError } from '@/lib/api/api-request';
-import type { ModelsTranslator } from '@/i18n/catalog';
-import {
-  AdminForm,
-  AdminRadioField,
-  AdminSelectField,
-  AdminTextField,
-  CAPTION,
-  type AdminFormApi,
-} from '@/components/admin-form';
+import { isApiRequestError } from '@overture-os/client';
 import {
   ChatModelFields,
   ChatPrices,

@@ -1,21 +1,14 @@
 import { uiMessages } from '@overture-os/ui';
 import enAccount from './translations/en/account.json';
-import enApps from './translations/en/apps.json';
 import enLibrary from './translations/en/library.json';
 import enLogin from './translations/en/login.json';
 import enPages from './translations/en/pages.json';
-import enSchedules from './translations/en/schedules.json';
 import enSpace from './translations/en/space.json';
-import enTracker from './translations/en/tracker.json';
 import ruAccount from './translations/ru/account.json';
-import ruApps from './translations/ru/apps.json';
 import ruLibrary from './translations/ru/library.json';
 import ruLogin from './translations/ru/login.json';
 import ruPages from './translations/ru/pages.json';
-import ruSchedules from './translations/ru/schedules.json';
 import ruSpace from './translations/ru/space.json';
-import ruTracker from './translations/ru/tracker.json';
-import type { useTranslations } from 'next-intl';
 import type { Locale } from './pick-locale';
 
 /**
@@ -27,7 +20,9 @@ import type { Locale } from './pick-locale';
 const en = {
   ...uiMessages.en,
   account: {
+    ...uiMessages.en.account,
     ...enAccount,
+    theme: { ...enAccount.theme, ...uiMessages.en.account.theme },
     connections: {
       ...enAccount.connections,
       ...uiMessages.en.account.connections,
@@ -37,47 +32,33 @@ const en = {
       ...uiMessages.en.account.notifications,
     },
   },
-  apps: enApps,
   library: {
     ...uiMessages.en.library,
     ...enLibrary,
     screen: { ...uiMessages.en.library.screen, ...enLibrary.screen },
+    memory: { ...uiMessages.en.library.memory, ...enLibrary.memory },
+    row: { ...enLibrary.row, ...uiMessages.en.library.row },
+    scripts: { ...enLibrary.scripts, ...uiMessages.en.library.scripts },
+    skillFields: {
+      ...enLibrary.skillFields,
+      ...uiMessages.en.library.skillFields,
+    },
+    card: { ...enLibrary.card, ...uiMessages.en.library.card },
   },
   login: enLogin,
   pages: enPages,
-  schedules: { ...uiMessages.en.schedules, ...enSchedules },
   space: enSpace,
-  tracker: { ...uiMessages.en.tracker, ...enTracker },
 };
 
 /** The English catalog sets the type, so `tsc` rejects a Russian catalog missing a key. */
 export type Messages = typeof en;
 
-/*
- * Translate functions of a namespace, for pure text functions that take one as a parameter; components take
- * `useTranslations(namespace)`.
- */
-export type AgentsTranslator = ReturnType<typeof useTranslations<'agents'>>;
-export type AppsTranslator = ReturnType<typeof useTranslations<'apps'>>;
-export type ChatTranslator = ReturnType<typeof useTranslations<'chat'>>;
-export type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
-export type FormatsTranslator = ReturnType<typeof useTranslations<'formats'>>;
-export type LibraryTranslator = ReturnType<typeof useTranslations<'library'>>;
-export type SchedulesTranslator = ReturnType<
-  typeof useTranslations<'schedules'>
->;
-export type ShellTranslator = ReturnType<typeof useTranslations<'shell'>>;
-export type ModelsTranslator = ReturnType<
-  typeof useTranslations<'admin.models'>
->;
-export type ServersTranslator = ReturnType<
-  typeof useTranslations<'admin.servers'>
->;
-
 const ru: Messages = {
   ...uiMessages.ru,
   account: {
+    ...uiMessages.ru.account,
     ...ruAccount,
+    theme: { ...ruAccount.theme, ...uiMessages.ru.account.theme },
     connections: {
       ...ruAccount.connections,
       ...uiMessages.ru.account.connections,
@@ -87,17 +68,22 @@ const ru: Messages = {
       ...uiMessages.ru.account.notifications,
     },
   },
-  apps: ruApps,
   library: {
     ...uiMessages.ru.library,
     ...ruLibrary,
     screen: { ...uiMessages.ru.library.screen, ...ruLibrary.screen },
+    memory: { ...uiMessages.ru.library.memory, ...ruLibrary.memory },
+    row: { ...ruLibrary.row, ...uiMessages.ru.library.row },
+    scripts: { ...ruLibrary.scripts, ...uiMessages.ru.library.scripts },
+    skillFields: {
+      ...ruLibrary.skillFields,
+      ...uiMessages.ru.library.skillFields,
+    },
+    card: { ...ruLibrary.card, ...uiMessages.ru.library.card },
   },
   login: ruLogin,
   pages: ruPages,
-  schedules: { ...uiMessages.ru.schedules, ...ruSchedules },
   space: ruSpace,
-  tracker: { ...uiMessages.ru.tracker, ...ruTracker },
 };
 
 type MessageTree = { [key: string]: string | MessageTree };

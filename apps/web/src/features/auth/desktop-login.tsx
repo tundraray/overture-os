@@ -9,7 +9,11 @@ import {
   type DesktopLoginQuery,
 } from '@overture-os/contracts';
 import { Button } from '@overture-os/ui';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
+import {
+  describeApiError,
+  isApiRequestError,
+  userApi,
+} from '@overture-os/client';
 import { logger } from '@/lib/logger';
 import { authApi } from './auth-api';
 import { loginPath } from './login-reason';
@@ -31,7 +35,7 @@ export function DesktopLogin({
   useEffect(() => {
     if (!request || account !== 'loading') return;
     let active = true;
-    authApi.me().then(
+    userApi.me().then(
       (user) => {
         if (active) setAccount(user);
       },

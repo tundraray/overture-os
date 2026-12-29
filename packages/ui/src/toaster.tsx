@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
-import { Toaster as Sonner, type ToasterProps } from 'sonner';
+import { useTheme } from 'next-themes';
+import { Toaster as Sonner } from 'sonner';
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -10,16 +11,14 @@ import {
   Loader2Icon,
 } from 'lucide-react';
 
-export function Toaster({
-  id,
-  theme = 'system',
-}: Pick<ToasterProps, 'id' | 'theme'>) {
+/** The app's notices, in the theme of the page. */
+export function Toaster() {
+  const { theme } = useTheme();
   const t = useTranslations('common');
 
   return (
     <Sonner
-      id={id}
-      theme={theme}
+      theme={theme === 'light' || theme === 'dark' ? theme : 'system'}
       position="bottom-right"
       closeButton
       containerAriaLabel={t('notifications')}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCopyToClipboard } from '../use-copy-to-clipboard';
 import { Button } from '../button';
 import {
   useEffect,
@@ -14,7 +15,14 @@ import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import type { Document } from '@overture-os/contracts';
-import { useReloadOnChange } from './document-platform';
+import {
+  useReloadDocument,
+  DocumentCommentedText,
+  type DocumentTextComments,
+  DocumentText,
+  useDocumentResource as useResource,
+  useDocumentPlatform,
+} from './document-platform';
 import { TabReloadError } from '../tab-state';
 import type { BlockEditor } from './block-editor/block-editor';
 import { BlockEditorView } from './block-editor/block-editor-view';
@@ -29,15 +37,11 @@ import {
   type HistoryView,
   type VersionMode,
 } from './document-versions';
-import { CommentedText, type TextComments } from './document-platform';
-import { DocumentMarkdown } from './document-platform';
 import type { EditableDocument } from '@overture-os/client';
 import type { Resource } from '../use-resource';
-import { useDocumentResource as useResource } from './document-platform';
-import type { DocumentLogger } from './document-platform';
+import { useLogger, type AppLogger } from '../app-platform';
 import type { EditDraft } from './edit-drafts';
 import { isHeld } from './leave-guard';
-import { useDocumentPlatform } from './document-platform';
 
 /** From this width of the document the comments stand in a column beside the text. */
 const COLUMN_FROM_PX = 880;
@@ -142,7 +146,7 @@ export function useDocumentView({
   const data = lost !== null && edited !== null ? edited : current;
   const view: View = lost === null ? chosenView : { name: 'document' };
   const threadId = data?.access === 'owner' ? data.threadId : null;
-  useReloadOnChange(threadId, read);
+  useReloadDocument(threadId, read);
   const commented = lost === null && data !== undefined && takesComments(data);
   const comments = useCommentsUI({
     documentId,
@@ -245,7 +249,7 @@ export function useDocumentView({
   };
 
   const listShown = view.name === 'comments' && !wide && commented;
-  const textComments: TextComments = {
+  const textComments: DocumentTextComments = {
     comments,
     openList: wide ? null : () => setView({ name: 'comments' }),
   };
@@ -284,13 +288,13 @@ export function useDocumentView({
         />
       );
     if (!isEditable(document) || isReadOnly(document))
-      return <DocumentMarkdown text={document.text} />;
+      return <DocumentText text={document.text} />;
     return (
       <>
         {failed && <DocumentError onRetry={retry} />}
         {/* The editor that comes in place of the text has its blocks' field at the side. */}
         <BlockFieldRoom>
-          <DocumentMarkdown text={document.text} />
+          <DocumentText text={document.text} />
         </BlockFieldRoom>
       </>
     );
@@ -331,7 +335,7 @@ export function useDocumentView({
             announcer.getState().announce('announce.versionRestored', { at });
           }}
           onRefused={read.reload}
-          renderText={(text) => <DocumentMarkdown text={text} />}
+          renderText={(text) => <DocumentText text={text} />}
         />
       );
     return null;
@@ -417,7 +421,7 @@ export function useDocumentView({
 
 /** What the log says of an editor that did not come. */
 const logNotLoaded = (
-  logger: DocumentLogger,
+  logger: AppLogger,
   documentId: number,
   error: unknown,
 ): void =>
@@ -432,7 +436,8 @@ function useCreateEditor(): (
   editable: boolean,
 ) => Promise<BlockEditor> {
   const t = useTranslations('agents.documents');
-  const { announcer, logger, toasterId } = useDocumentPlatform();
+  const { announcer } = useDocumentPlatform();
+  const logger = useLogger();
   return async (markdown, editable) => {
     const { createBlockEditor } = await import('./block-editor/block-editor');
     return createBlockEditor({
@@ -445,8 +450,7 @@ function useCreateEditor(): (
         hint: editable ? t('editor.hint') : '',
         commented: t('comments.marked'),
       },
-      onPictureLeftOut: () =>
-        void toast(t('editor.picturesLeftOut'), { toasterId }),
+      onPictureLeftOut: () => void toast(t('editor.picturesLeftOut')),
       onBlockChange: (change) => {
         const { announce } = announcer.getState();
         if (change.type === 'deleted')
@@ -474,7 +478,8 @@ function useDraftEditor({
   /** An editor asked for by the user stands in place. */
   onStarted: () => void;
 }) {
-  const { editDrafts, logger } = useDocumentPlatform();
+  const { editDrafts } = useDocumentPlatform();
+  const logger = useLogger();
   const createEditor = useCreateEditor();
   const hasDraft = useStore(
     editDrafts,
@@ -553,8 +558,8 @@ function useDraftEditor({
 function CommentOnlyText({
   document: { id, text, updatedAt },
   ...comments
-}: TextComments & { document: Document }) {
-  const { logger } = useDocumentPlatform();
+}: DocumentTextComments & { document: Document }) {
+  const logger = useLogger();
   const [editor, setEditor] = useState<BlockEditor | null>(null);
   const create = useEffectEvent(useCreateEditor());
   useEffect(() => {
@@ -575,9 +580,9 @@ function CommentOnlyText({
       created?.destroy();
     };
   }, [id, text, logger]);
-  if (editor === null) return <DocumentMarkdown text={text} />;
+  if (editor === null) return <DocumentText text={text} />;
   return (
-    <CommentedText
+    <DocumentCommentedText
       {...comments}
       editor={editor}
       textVersion={updatedAt}
@@ -587,7 +592,7 @@ function CommentOnlyText({
       <div className="sticky -bottom-4 -mx-4 mt-auto -mb-4 group-data-page/document:bottom-0 group-data-page/document:-mb-8">
         <TouchToolbar editor={editor} />
       </div>
-    </CommentedText>
+    </DocumentCommentedText>
   );
 }
 
@@ -628,8 +633,8 @@ export function Writing() {
 
 /** Copies the saved text of a document and says so to a screen reader. */
 export function useCopyText(): (text: string) => void {
-  const { announcer, useCopy } = useDocumentPlatform();
-  const { isCopied, copyToClipboard } = useCopy();
+  const { announcer } = useDocumentPlatform();
+  const { isCopied, copyToClipboard } = useCopyToClipboard();
   useEffect(() => {
     if (isCopied) announcer.getState().announce('announce.copied');
   }, [isCopied, announcer]);

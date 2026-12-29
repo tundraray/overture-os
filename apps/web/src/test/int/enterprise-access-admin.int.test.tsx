@@ -18,8 +18,8 @@
 //   file proves only what the browser does with those answers: what it shows, what it sends, what it keeps.
 //
 // Proven by the unit tests next to the code, not here: `parseShellRoute` (lib/shell-route.test.ts), `useResource` (hooks/use-resource.test.tsx),
-//   `apiRequest` (lib/api/api-request.test.ts), `describeAdminError` (lib/admin-errors.test.ts), the form rules (lib/form-rules.test.ts),
-//   catalogue prices (i18n/formats.test.ts), `DataTable` focus after a removed row
+//   `apiRequest` (packages/client/src/api-request.test.ts), `describeAdminError` (lib/admin-errors.test.ts), the form rules (lib/form-rules.test.ts),
+//   catalogue prices (formats.test.ts of packages/ui), `DataTable` focus after a removed row
 //   (components/data-table.test.tsx) and `AdminForm` focus on the first field with an error (components/admin-form.test.tsx).
 //
 // `not automated`: density, tokens, contrast and the keyboard order across the panel (NFR-05, UC-N1) - the L1 browser table; the loss of a deleted
@@ -73,13 +73,17 @@ import {
   type TrackedRequests,
 } from '@/test/admin-support';
 import {
+  currentUser,
+  threadSummary,
+  catalogModel,
+  fixtureId,
+  threadList,
+} from '@overture-os/contracts/testing';
+import {
   adminUserDetail,
   adminUserPage,
   adminUserSummary,
-  catalogModel,
-  currentUser,
   deferred,
-  fixtureId,
   grant,
   mcpServerSummary,
   mcpServerView,
@@ -88,8 +92,6 @@ import {
   roleDetail,
   roleSummary,
   signInSettings,
-  threadList,
-  threadSummary,
 } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

@@ -27,16 +27,16 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { fixtureTime } from '@overture-os/contracts/testing';
 import {
-  deepAgentContent,
+  fixtureTime,
   fixtureId,
-  recordDetail,
   threadList,
-} from '@/test/fixtures';
+  deepAgentContent,
+} from '@overture-os/contracts/testing';
+import { recordDetail } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-import { memoryPath } from '@/lib/shell-route';
+import { memoryPath } from '@overture-os/client';
 
 const API = 'http://api.test';
 const AGENT_ID = fixtureId(91);

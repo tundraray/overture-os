@@ -1,15 +1,5 @@
 @import '@overture-os/ui/styles.css';
 
-@layer base {
-  /*
-    An app's screen shows each block's failure in its place: the renderer hides its whole content on any query
-    error, and this rule, in the same layer as the reset that hides `[hidden]`, keeps the content shown.
-  */
-  .app-content[hidden] {
-    display: block !important;
-  }
-}
-
 /* Keep model names beside the switches as the price columns scroll past. */
 .model-catalog [data-slot='table-container'] {
   --model-width: clamp(5.25rem, 100cqw - 14rem, 11rem);
@@ -35,29 +25,5 @@
     & tr > :nth-last-child(-n + 3) {
       padding-inline: 0.25rem;
     }
-  }
-}
-
-/*
- * Reduced motion: every transition and animation, infinite ones included, finishes at once. 0.01ms rather
- * than 0 keeps transitionend and animationend firing for code that waits for them.
- */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0ms !important;
-  }
-}
-
-/* question-card.md, States: under reduced motion a new step of the question card still fades in, without the shift. */
-@media (prefers-reduced-motion: reduce) {
-  .animate-step-in {
-    --step-from: 0px !important;
-    animation-duration: var(--duration-fast) !important;
   }
 }

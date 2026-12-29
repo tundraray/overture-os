@@ -4,6 +4,7 @@ import type { ZodType } from 'zod';
 import {
   AgentNodeSchema,
   ArchiveResponseSchema,
+  AwaitingCountSchema,
   ConversationSearchResponseSchema,
   ConversationViewSchema,
   DecisionResponseSchema,
@@ -26,6 +27,7 @@ import {
   ThreadSummarySchema,
   type AgentNode,
   type ArchiveResponse,
+  type AwaitingCount,
   type ConversationSearchResponse,
   type ConversationView,
   type DecisionRequest,
@@ -365,6 +367,14 @@ export function createChatApi(apiRequest: ChatRequest) {
     });
   }
 
+  /** The decisions waiting for the user in all their conversations. */
+  function getAwaitingCount(): Promise<AwaitingCount> {
+    return apiRequest({
+      path: '/api/agents/awaiting',
+      schema: AwaitingCountSchema,
+    });
+  }
+
   /** 204: every conversation of the user with a new answer or a failure is marked seen (attention-push KD-3). */
   async function markAllSeen(): Promise<void> {
     await apiRequest({ path: '/api/threads/seen', method: 'PUT' });
@@ -584,6 +594,7 @@ export function createChatApi(apiRequest: ChatRequest) {
     regenerateTitle,
     deleteThread,
     getThreadAgents,
+    getAwaitingCount,
     markSeen,
     markAllSeen,
     markUnread,
@@ -605,19 +616,3 @@ export function createChatApi(apiRequest: ChatRequest) {
 }
 
 export type ChatApi = ReturnType<typeof createChatApi>;
-
-/** Only the first accepted message creates history. Subscribe before sending it. */
-export async function startThread({
-  api,
-  markReady,
-  watch,
-}: {
-  api: Pick<ChatApi, 'createThread'>;
-  markReady: (threadId: string) => void;
-  watch: (threadId: string) => Promise<void>;
-}): Promise<ThreadSummary> {
-  const thread = await api.createThread();
-  markReady(thread.id);
-  await watch(thread.id);
-  return thread;
-}

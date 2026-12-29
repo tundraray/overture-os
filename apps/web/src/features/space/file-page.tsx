@@ -1,25 +1,30 @@
 'use client';
 
-import { formatFileSize, Button } from '@overture-os/ui';
+import {
+  formatFileSize,
+  Button,
+  PageContainer,
+  isNotFound,
+  focusShellTarget,
+  useFileDownload,
+  useOpenPdf,
+  useShellServices,
+  FileView,
+  PageHeader,
+  ThreadNotice,
+} from '@overture-os/ui';
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { FileItem } from '@overture-os/contracts';
-import { PageContainer } from '@/components/page-container';
-import { PageHeader } from '@/components/page-header';
-import { ThreadNotice } from '@/components/thread-notice';
-import { FileView } from '@/features/chat/file-view';
-import { useFileDownload, useOpenPdf } from '@/features/chat/open-file';
 import { useResource } from '@/hooks/use-resource';
 import { useSpaceFilter } from '@/hooks/use-space-filter';
-import { isNotFound } from '@/lib/admin-errors';
-import { focusShellTarget } from '@/lib/focus';
-import { spacePath } from '@/lib/shell-route';
-import { useShellServices } from '@/lib/shell/shell-services';
 import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
 import { ItemPageLoading } from './item-page-loading';
 import { spaceApi } from './space-api';
+import { spacePath } from '@overture-os/client';
+import { logger } from '@/lib/logger';
 
 /** The page of a file or a picture: what the conversation's tab shows of it, under a header of its own. */
 export function FilePage({ fileId }: { fileId: string }) {
@@ -40,7 +45,7 @@ export function FilePage({ fileId }: { fileId: string }) {
   );
   const loaded = data !== undefined;
   useEffect(() => {
-    if (loaded) focusShellTarget('page-title');
+    if (loaded) focusShellTarget('page-title', logger);
   }, [loaded]);
 
   if (isNotFound(error)) return <ThreadNotice variant="item-not-found" />;

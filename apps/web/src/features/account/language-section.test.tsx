@@ -2,11 +2,12 @@ import { render, screen, waitFor } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { createShellServices } from '@/features/shell/create-shell-services';
-import { currentUser } from '@/test/fixtures';
+import { currentUser } from '@overture-os/contracts/testing';
+
 import { server } from '@/test/msw-server';
-import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { LanguageSection } from './language-section';
+import { ShellServicesContext } from '@overture-os/ui';
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 
@@ -54,7 +55,7 @@ describe('LanguageSection', () => {
         () => new HttpResponse(null, { status }),
       ),
     );
-    const services = createShellServices();
+    const services = createWebShellServices();
     services.currentUser.setState({ user: currentUser({ language: 'ru' }) });
     const user = userEvent.setup();
     render(

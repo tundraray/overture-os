@@ -11,8 +11,20 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  settingsHeading,
+  type Resource,
+  isNotFound,
+  rereadOnNotFound,
+  formatListTime,
+  CAPTION,
+  DataTable,
+  resourceTableState,
+  type DataTableColumn,
+  type DataTableResult,
+  type DataTableRow,
+  SavingSwitch,
+  type ModelsTranslator,
 } from '@overture-os/ui';
-import { settingsHeading } from '@/lib/focus';
 import { useId, useRef, useState } from 'react';
 import { PlugIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -26,29 +38,18 @@ import {
   type ModelProviderView,
 } from '@overture-os/contracts';
 
-import type { Resource } from '@/hooks/use-resource';
-
-import { formatModel } from '@overture-os/client';
-import { adminApi } from '@/features/admin/admin-api';
-import { isNotFound, rereadOnNotFound } from '@/lib/admin-errors';
-import { providerKindText } from '@/features/admin/models/provider-kind';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
-import { formatListTime } from '@/i18n/formats';
-import { logger } from '@/lib/logger';
-import { startTimer } from '@/lib/timer';
-import { CAPTION } from '@/components/admin-form';
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableResult,
-  type DataTableRow,
-} from '@/components/data-table';
-import { SavingSwitch } from '@/components/saving-switch';
+  formatModel,
+  describeApiError,
+  isApiRequestError,
+  startTimer,
+} from '@overture-os/client';
+import { adminApi } from '@/features/admin/admin-api';
+import { providerKindText } from '@/features/admin/models/provider-kind';
+import { logger } from '@/lib/logger';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ModelProviderDialog } from './model-provider-dialog';
 import { ProviderModelsDialog } from './provider-models-dialog';
-import type { ModelsTranslator } from '@/i18n/catalog';
 
 const CHECK_EVENT = 'admin: model provider check';
 

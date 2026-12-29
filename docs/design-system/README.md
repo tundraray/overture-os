@@ -7,7 +7,7 @@
 | Источник | Ссылка | Что решает |
 |---|---|---|
 | shadcn/ui, стиль `base-nova`, `baseColor: neutral`, CSS-переменные (shadcn 4.23) | [ui.shadcn.com/docs/theming](https://ui.shadcn.com/docs/theming), [`apps/web/components.json`](../../apps/web/components.json) | Анатомия и поведение базовых компонентов, имена токенов нейтральных ролей |
-| assistant-ui 0.15 (лицензия MIT) | [assistant-ui.com](https://www.assistant-ui.com), [каталог элементов](https://www.assistant-ui.com/elements) | Примитивы ленты, сообщений, композера, вызовов инструментов и подтверждений. Общие элементы Web и Desktop живут в `@overture-os/ui`, элементы только для Web — в `apps/web/src/components/assistant-ui/elements/`. Спецификация компонента указывает его основу из каталога |
+| assistant-ui 0.15 (лицензия MIT) | [assistant-ui.com](https://www.assistant-ui.com), [каталог элементов](https://www.assistant-ui.com/elements) | Примитивы ленты, сообщений, композера, вызовов инструментов и подтверждений. Элементы чата живут в `@overture-os/ui` ([`packages/ui/src`](../../packages/ui/src)): общие для Web и Desktop, например `plan.tsx`, `conversation-file.tsx`, `attachment-row.tsx`, и блоки беседы в `features/chat/thread/*.aui.tsx`. Спецификация компонента указывает его основу из каталога |
 | Lucide (lucide-react 1.63) | [lucide.dev](https://lucide.dev) | Набор иконок |
 | Inter (Rasmus Andersson, лицензия OFL) и Geist Mono (Vercel, лицензия OFL) | [rsms.me/inter](https://rsms.me/inter), [vercel.com/font](https://vercel.com/font), [Типографика](./foundations.md#typography) | Inter для текста интерфейса и сообщений, Geist Mono для кода и технических значений |
 | Shiki, KaTeX, Mermaid (лицензия MIT у каждой) | [shiki.style](https://shiki.style), [katex.org](https://katex.org), [mermaid.js.org](https://mermaid.js.org) | Подсветка кода, формулы и схемы в тексте ответа ([foundations → Код, формулы и схемы в ответе](./foundations.md#код-формулы-и-схемы-в-ответе)) |
@@ -44,7 +44,7 @@ shadcn/ui и assistant-ui решают анатомию и поведение к
 - [Контейнер страницы](./components/page-container.md) — одна колонка по центру карточки содержимого шириной 808 или 1024 px или во всю ширину: поля, отступ под шапкой, прокрутка, затухание под шапкой, нижняя панель.
 - [Значок приложения](./components/app-icon.md) — знак Overture OS на вкладке, на экране «Домой» и в системных уведомлениях; точка внимания на вкладке, пока агент ждёт сотрудника.
 - [Кнопка полосы](./components/rail-button.md) — иконка раздела в полосе слева: тултип, текущий раздел, счётчик и точка.
-- [Вкладка-таблетка](./components/tab-pill.md) — вкладка правой панели в строке хрома: значок вида, «×» у каждой вкладки, закреплённая «Обзор» без «×», ряд с прокруткой и меню «+» видов беседы.
+- [Вкладка-таблетка](./components/tab-pill.md) — вкладка правой панели в строке хрома: значок вида, «×» у каждой вкладки, закреплённая «Обзор» без «×», ряд с прокруткой и меню «+» видов беседы; вариант для вкладок окна Desktop.
 - [Виджет «Обзора»](./components/overview-widget.md) — виджет вкладки «Обзор»: заголовок со счётом, до трёх строк превью и переход в полный вид предмета беседы.
 - [Компактная карточка](./components/compact-card.md) — результат работы агента в ленте в две строки с «Открыть»; полный вид — вкладка панели; у файла агента — ещё и «Скачать».
 - [Карточка артефакта](./components/artifact-card.md) — документ блокнота в ленте: название, строка о документе, «Пишет…» со счётом знаков и прибывающим текстом; нажатие целиком открывает вкладку панели.

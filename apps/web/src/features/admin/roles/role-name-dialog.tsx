@@ -6,6 +6,10 @@ import {
   DialogHeader,
   DialogTitle,
   builtinRoleName,
+  roleNameRules,
+  AdminForm,
+  AdminSelectField,
+  AdminTextField,
 } from '@overture-os/ui';
 import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -14,14 +18,8 @@ import { toast } from 'sonner';
 import { ROLE_NAME_MAX_LENGTH } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { roleNameRules } from '@/lib/form-rules';
-import { adminRecordPath } from '@/lib/shell-route';
-import {
-  AdminForm,
-  AdminSelectField,
-  AdminTextField,
-} from '@/components/admin-form';
 import { audienceApi } from '@/features/library/audience-api';
+import { adminRecordPath } from '@overture-os/client';
 
 /** The "Copy from role" choice that copies nothing. */
 const NO_COPY = 'none';

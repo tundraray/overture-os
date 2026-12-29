@@ -1,8 +1,6 @@
 {
-  "kind": "{kind, select, agent {агент} skill {скилл} plugin {плагин} app {приложение} other {глубокий агент}}",
   "cancel": "Отмена",
   "retry": "Повторить",
-  "open": "Открыть",
   "screen": {
     "title": "Библиотека",
     "createInChat": "Создать в чате",
@@ -26,7 +24,6 @@
   },
   "row": {
     "actions": "Действия: {name}",
-    "useInChat": "Использовать в чате",
     "copy": "Скопировать себе",
     "delete": "Удалить",
     "openInPanel": "Открыть в панели",
@@ -87,12 +84,6 @@
     "droppedSkills": "Не войдут скиллы, которых вы не видите: {names}",
     "removedSkills": "Не вошли скиллы, которых вы не видите: {names}"
   },
-  "delete": {
-    "title": "{kind, select, plugin {Удалить плагин «{name}»?} app {Удалить приложение «{name}»?} other {Удалить «{name}»?}}",
-    "onlyYou": "{kind, select, app {Приложение и все его записи пропадут у вас и у всех, кому вы его открыли.} skill {Скилл удалится насовсем. Агенты, к которым он подключён, будут работать без него.} plugin {Его агенты и скиллы пропадут у всех получателей. Беседы и ваши личные записи останутся.} other {{kind, select, agent {Агент} other {Глубокий агент}} удалится насовсем. Запуски, которые уже идут, доработают.}}",
-    "confirm": "Удалить",
-    "deleted": "{kind, select, agent {Агент удалён} skill {Скилл удалён} plugin {Плагин удалён} app {Приложение «{name}» удалено} other {Глубокий агент удалён}}"
-  },
   "share": {
     "title": "Поделиться «{name}»",
     "who": "Кто видит",
@@ -137,15 +128,8 @@
     },
     "failed": "Не удалось загрузить."
   },
-  "selfLearning": {
-    "hint": "Агент запоминает, где что нашёл, и это видят все его следующие запуски — кто бы их ни начал, даже без доступа к этим системам. То, что агент запомнил о пользователе, видит только этот пользователь.",
-    "kept": "Память сохранится: включите снова — агент продолжит с неё.",
-    "on": "Самообучение включено",
-    "off": "Самообучение выключено. Включить его может автор."
-  },
   "card": {
     "refineHint": "Чтобы изменить, нажмите «Доработать в чате».",
-    "saveFailed": "Не удалось сохранить. Попробуйте ещё раз.",
     "save": "Сохранить"
   },
   "scripts": {
@@ -156,29 +140,6 @@
     "editNamed": "Изменить: {name}",
     "delete": "Удалить",
     "deleteNamed": "Удалить: {name}",
-    "callerSelf": "Вызывает: сам агент",
-    "callerSubagent": "Вызывает: сабагент «{name}»",
-    "class": {
-      "read": "читает",
-      "write": "меняет данные"
-    },
-    "fields": {
-      "name": "Имя",
-      "nameHint": "Латинские буквы, цифры и _.",
-      "description": "Описание для агента",
-      "descriptionHint": "Когда звать скрипт и что он возвращает.",
-      "owner": "Кто вызывает",
-      "ownerSelf": "Сам агент",
-      "ownerSubagent": "Сабагент «{name}»",
-      "class": "Что делает",
-      "classRead": "Только читает",
-      "classWrite": "Меняет данные во внешних системах",
-      "code": "Код",
-      "inputSchema": "Схема входа",
-      "inputSchemaHint": "Список полей в JSON: у каждого поля имя, описание и тип — string, number, boolean или json. Вызов без одного из полей не запустится.",
-      "outputSchema": "Схема результата",
-      "outputSchemaHint": "Необязательно. Список полей в JSON, как во входе. Если задан, результат без одного из его полей вернётся ошибкой."
-    },
     "save": "Сохранить скрипт",
     "reread": "Перечитать",
     "deleteTitle": "Удалить скрипт «{name}»?",
@@ -207,267 +168,14 @@
         "noType": "нет типа — укажите string, number, boolean или json",
         "badType": "неизвестный тип «{type}» — укажите string, number, boolean или json"
       }
-    },
-    "change": {
-      "new": "новый",
-      "changed": "изменено",
-      "removed": "убран",
-      "before": "Было",
-      "after": "Стало"
-    },
-    "input": "Вход: <mono>{fields}</mono>",
-    "inputNone": "Вход: нет полей",
-    "output": "Результат: <mono>{fields}</mono>",
-    "showSchemas": "Показать схемы и код",
-    "hideSchemas": "Скрыть схемы и код"
+    }
   },
   "memory": {
-    "entry": "Память",
     "title": "Память «{name}»",
-    "openDeepAgent": "Открыть глубокого агента",
     "selfLearningOff": "Самообучение выключено: запуски не видят эту память и не пополняют её.",
-    "columns": {
-      "record": "Запись",
-      "changed": "Изменена"
-    },
-    "delete": "Удалить",
-    "history": "История",
-    "deletedBadge": "Удалена",
-    "deletedText": "Агент удалил эту запись. Вернуть её можно из истории.",
-    "loadFailed": "Не удалось загрузить память",
     "empty": {
       "title": "Агент пока ничего не запомнил",
       "text": "Записи появятся, когда агент решит что-то запомнить."
-    },
-    "deleteDialog": {
-      "title": "Удалить запись вместе с историей?",
-      "body": "{description}. Запись и все её версии исчезнут, агенты больше их не увидят. Вернуть нельзя."
-    },
-    "deleted": "Запись удалена",
-    "historyDialog": {
-      "title": "История записи",
-      "kind": {
-        "created": "Создана",
-        "changed": "Изменена",
-        "deleted": "Удалена",
-        "reverted": "Возвращена"
-      },
-      "byAgent": "агент",
-      "byYou": "вы",
-      "revert": "Вернуть эту версию",
-      "revertLabel": "Вернуть версию от {at}",
-      "reverted": "Версия от {at} возвращена",
-      "conflict": "Запись изменилась, пока была открыта история. Новая версия — сверху; если прежняя всё ещё нужна, верните её ещё раз.",
-      "loadFailed": "Не удалось загрузить историю"
-    }
-  },
-  "training": {
-    "openConversation": "Открыть беседу обучения",
-    "spent": "потрачено {spent} из {cap}",
-    "activate": "Сделать активной",
-    "continueHint": "Чтобы попробовать ещё, напишите тренеру в беседе — например, «переобучи, но не трогай модель».",
-    "activeSince": "Активна с {at}",
-    "progress": "Ход обучения",
-    "agentPrompt": "Инструкция агента",
-    "subagentPrompt": "Инструкция сабагента «{name}»",
-    "errors": "Ошибок",
-    "calls": "Вызовов инструментов",
-    "columns": {
-      "cost": "Стоимость"
-    },
-    "loadFailed": "Не удалось загрузить ход и итог",
-    "retry": "Повторить",
-    "activateTitle": "Сделать попытку {number} активной?",
-    "activateBody": "Новые беседы всех пользователей пойдут на версии {version}; начатые доработают на версии {base}.",
-    "activated": "Попытка {number} активна — версия {version}",
-    "train": "Обучить",
-    "willSpend": "Потратит не больше {cap}",
-    "startTitle": "Обучить «{name}»",
-    "goal": "Цель",
-    "goalHint": "Необязательно. Что изменить или чего не трогать.",
-    "goalPlaceholder": "Например: переведи агента на модель подешевле",
-    "startSpend": "Потратит не больше {cap} · до {attempts, plural, one {# попытки} other {# попыток}}",
-    "start": "Начать обучение",
-    "last": "Последнее обучение, {at}:",
-    "lastRecommended": "· рекомендована",
-    "lastNotRecommended": "· не рекомендована",
-    "openResult": "Открыть результат",
-    "tab": "Обучение",
-    "started": "{at} · {round, plural, =1 {} other {обучение # · }}с версии {version}",
-    "agentModel": "Модель агента: {before} → {after}",
-    "subagentModel": "Модель сабагента «{name}»: {before} → {after}",
-    "subagent": "Сабагент «{name}»",
-    "server": "Сервер «{name}»",
-    "subagentServer": "Сервер «{server}» сабагента «{name}»",
-    "skillAdded": "подключён",
-    "skillNewVersion": "новая версия",
-    "showText": "Показать текст",
-    "hideText": "Скрыть текст",
-    "activateFailedCheck": "Попытка не прошла проверку качества: {reason}.",
-    "activateNewSkills": "{count, plural, =1 {Новый скилл {names} станет вашим личным скиллом.} other {Новые скиллы {names} станут вашими личными скиллами.}}",
-    "skillName": "«{name}»",
-    "goalLine": "Цель: {text}",
-    "activateAttempt": "Сделать активной попытку {number}",
-    "activeAttempt": "Активна с {at}: попытка {number}."
-  },
-  "testRun": {
-    "tab": "Проверка",
-    "started": "{at} · по подтверждённому плану",
-    "progress": "Ход проверки",
-    "passedOne": "Прошло {passed} из {total} {total, plural, one {теста} other {тестов}}.",
-    "passedRounds": "Прошло тестов: {rounds}.",
-    "roundPassed": "{fix, plural, =0 {первая версия} other {исправление {fix}}} — {passed} из {total}",
-    "inLibrary": "Агент уже в вашей библиотеке — чтобы оставить его, ничего нажимать не нужно.",
-    "nothingToFix": "Тренер не нашёл, что исправить: {explanation}",
-    "nothingToFixBare": "Тренер не нашёл, что исправить.",
-    "notCreated": "Агент не создан.",
-    "deleted": "Агент удалён.",
-    "round": "{fix, plural, =0 {Первая версия} other {Исправление {fix}}}",
-    "activateTitle": "Сделать «Исправление {fix}» активной версией?",
-    "activateName": "Сделать активной: Исправление {fix}",
-    "activateBody": "Ваши новые беседы с агентом пойдут на ней; начатые доработают на прежней версии.",
-    "activated": "Исправление {fix} активно",
-    "delete": "Удалить агента",
-    "tests": "Тесты",
-    "passedRow": "Прошло тестов",
-    "passedOf": "{passed} из {total}",
-    "verdict": {
-      "passed": "прошёл",
-      "failed": "не прошёл",
-      "unchecked": "не проверен"
-    },
-    "notChecked": "Проверка кончилась раньше.",
-    "run": "Запуск",
-    "runName": "Запуск теста {number}, {round}",
-    "scoresName": "Баллы теста {number}, {round}",
-    "changes": "Что меняет исправление {fix}",
-    "agent": "Агент",
-    "showDefinition": "Показать определение",
-    "hideDefinition": "Скрыть определение"
-  },
-  "answerScores": {
-    "answerLine": "{name}: качество {quality}, {outcome}",
-    "awaiting": "ждёт оценки",
-    "critical": "Критическая ошибка: {text}",
-    "noResult": "Нет результата",
-    "reason": "Причина: {text}",
-    "notAssessed": {
-      "insufficient_data": "Оценке не хватило данных.",
-      "no_valid_answer": "Оценка не удалась: {reason}.",
-      "start_refused": "Оценка не удалась: {reason}.",
-      "judge_ended": "Проверка кончилась раньше."
-    },
-    "scores": "Баллы",
-    "scoresCaption": "Баллы по измерениям, от 0 до 4",
-    "dimension": "Измерение",
-    "score": "Баллы",
-    "dimensions": {
-      "correctness": "Правильность",
-      "completeness": "Полнота",
-      "goal_fit": "Соответствие цели",
-      "grounding": "Опора на данные",
-      "requirements": "Соблюдение требований",
-      "completion": "Доведено до результата",
-      "usefulness": "Пригодность для дела"
-    },
-    "workEnded": "Работа кончилась раньше."
-  },
-  "attempt": {
-    "list": "Попытки",
-    "title": "Попытка {number}",
-    "titleVersion": "Попытка {number} · версия {version}",
-    "preparing": "Тренер готовит версию",
-    "badge": {
-      "not_better": "не лучше",
-      "failed_check": "не прошла проверку",
-      "not_judged": "не оценена",
-      "best": "лучшая {on}"
-    },
-    "passed": "Прошла проверку качества: {quality} при {baseQuality} у версии {version}.",
-    "notBest": "Прошла проверку ({quality} при {baseQuality} у версии {version}), но не лучшая: {why}.",
-    "why": {
-      "quality": "качество не выше, чем у {kind, select, attempt {попытки {number}} other {версии {number}}}",
-      "cost": "решённая задача стоит {cost}, а у {kind, select, attempt {попытки {number}} other {версии {number}}} — {otherCost}",
-      "solved": "решает {solved} задач, а {kind, select, attempt {попытка {number}} other {версия {number}}} — {otherSolved}",
-      "solved_same_not_cheaper": "решает столько же задач, сколько {kind, select, attempt {попытка {number}} other {версия {number}}}, но не дешевле",
-      "solved_none": "не решила ни одной задачи"
-    },
-    "notJudged": {
-      "stopped": "Не оценена: обучение остановили.",
-      "capped": "Не оценена: обучение остановлено на потолке.",
-      "failed": "Не оценена: {reason}.",
-      "failedBare": "Не оценена: сбой обучения."
-    },
-    "numbers": "Решено {solved} из {assessed} · {cost} за решённую задачу{trend, select, cheaper { — на {percent} % дешевле} dearer { — на {percent} % дороже} same { — столько же} other {}}",
-    "numbersNone": "Решено 0 из {assessed} · стоимость решённой задачи не определена",
-    "details": "Подробнее",
-    "collapse": "Свернуть",
-    "detailsName": "Подробнее о попытке {number}",
-    "collapseName": "Свернуть попытку {number}",
-    "hypothesis": "Гипотеза",
-    "hypothesisParts": {
-      "observation": "Что заметил",
-      "change": "Что меняет",
-      "expectedEffect": "Чего ждёт",
-      "risk": "Чем рискует"
-    },
-    "changes": "Что меняет попытка",
-    "newSkillNote": "Станет вашим личным скиллом, если включить попытку.",
-    "numbersTitle": "Цифры",
-    "rows": {
-      "quality": "Качество",
-      "solved": "Решено задач",
-      "costPerSolved": "Стоимость решённой задачи",
-      "cost": "Стоимость",
-      "inputTokens": "Входные токены",
-      "outputTokens": "Выходные токены",
-      "modelCalls": "Вызовы модели",
-      "toolCalls": "Вызовы инструментов",
-      "time": "Время",
-      "errors": "Ошибки"
-    },
-    "beforeAfter": "{before} → {after}",
-    "diff": {
-      "fewer": "на {percent} % меньше",
-      "more": "на {percent} % больше",
-      "cheaper": "на {percent} % дешевле",
-      "dearer": "на {percent} % дороже",
-      "faster": "быстрее на {percent} %",
-      "slower": "медленнее на {percent} %"
-    },
-    "undefined": "не определено",
-    "tasks": "Задачи",
-    "version": "Версия {version}",
-    "outcome": {
-      "solved": "решена",
-      "not_solved": "не решена",
-      "critical": "критическая ошибка",
-      "not_judged": "не оценена"
-    },
-    "criticalVersion": "Критическая ошибка, версия {version}: {text}",
-    "criticalAttempt": "Критическая ошибка, попытка {number}: {text}",
-    "reasonVersion": "Причина, версия {version}: {text}",
-    "reasonAttempt": "Причина, попытка {number}: {text}",
-    "replay": "Повтор",
-    "replayName": "Повтор задачи {task} на версии {version}",
-    "scoresName": "Баллы задачи {task}",
-    "pairNumbers": "Вызовы {callsBefore} → {callsAfter} · Стоимость {costBefore} → {costAfter}",
-    "activateName": "Сделать активной: попытка {number}",
-    "failedCheck": "Не прошла проверку: {reason}.",
-    "failure": {
-      "critical_error": "критическая ошибка{task, select, none {} other { в задаче {task}}} — {error}",
-      "below_threshold": "качество {quality} ниже порога {threshold}",
-      "below_base": "качество {quality} ниже, чем {baseQuality} у версии {version}, больше чем на {drop}",
-      "low_coverage": "оценено {assessed} задач из {tasks}, нужно не меньше трёх"
-    },
-    "on": {
-      "quality": "по качеству",
-      "cost": "по цене",
-      "balanced": "в балансе",
-      "quality_cost": "по качеству и по цене",
-      "quality_balanced": "по качеству и в балансе",
-      "cost_balanced": "по цене и в балансе",
-      "all": "по всем трём"
     }
   },
   "kindTitle": "{kind, select, agent {Агент} skill {Скилл} plugin {Плагин} other {Глубокий агент}}",
@@ -484,8 +192,6 @@
     "offerInChat": "Агенты подключают сами",
     "offerInChatOn": "Скилл стоит в списке, по которому агент сам выбирает процедуру.",
     "offerInChatOff": "Скилл берут только по вашему выбору: в меню «+» или в поле «Скиллы» агента.",
-    "offerInChatValue": "агенты подключают сами",
-    "manualValue": "только вручную",
     "parts": "Части · {count}",
     "partsHint": "Длинные справочные куски, которые модель дочитывает, только когда нужно.",
     "partsEmpty": "Частей нет — вся процедура в инструкции.",
@@ -579,28 +285,5 @@
     "versionLineAnon": "Версия {version} · {date}",
     "activeBadge": "Активна",
     "showAll": "Показать все"
-  },
-  "round": {
-    "running": "Идёт попытка {number} из {limit}.",
-    "bestSoFar": "{count, plural, =1 {Лучшая пока: {items}.} other {Лучшие пока: {items}.}}",
-    "bestItem": "попытка {number} — {on}",
-    "recommendation": "Попытка {number} — {badge}: {reasons}.",
-    "reason": {
-      "quality": "качество {quality} против {baseQuality} у версии {version}",
-      "cost": "решённая задача стоит {cost} против {baseCost} у версии {version} — на {percent} % дешевле",
-      "costBaseNone": "решённая задача стоит {cost}, а версия {version} не решила ни одной",
-      "balancedMore": "решает {solved} из {assessed} задач, версия {version} — {baseSolved}",
-      "balancedCheaper": "решает столько же задач, сколько версия {version}, а решённая задача на {percent} % дешевле"
-    },
-    "missing": {
-      "quality": "Лучше версии {version} по качеству нет: ни у одной попытки, прошедшей проверку, качество не выше.",
-      "cost": "Лучше версии {version} по цене нет: ни одна попытка, прошедшая проверку, не дешевле на решённую задачу.",
-      "balanced": "Лучше версии {version} в балансе нет: ни одна попытка, прошедшая проверку, не решает больше задач и не дешевле при том же числе."
-    },
-    "noneBetter": "Ни одна попытка не лучше версии {version} — оставьте активную версию.",
-    "payback": "Обучение окупится через {tasks} решённых задач с попыткой {number}.",
-    "fewAssessed": "Оценено мало задач — выводу верить осторожно.",
-    "count": "Попыток: {attempts} из {limit}.{reason, select, nothing_to_improve { Тренер больше не нашёл, что улучшить.} budget { Бюджета на следующую попытку не хватило.} other {}}",
-    "noAttempt": "{reason, select, budget {Бюджета на попытку не хватило.} low_coverage {Повторить удалось меньше трёх прошлых задач, поэтому попыток не было.} other {Тренер не нашёл, что улучшить.}}"
   }
 }

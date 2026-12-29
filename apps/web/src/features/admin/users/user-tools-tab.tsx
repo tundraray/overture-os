@@ -6,6 +6,18 @@ import {
   cn,
   StateBadge,
   builtinRoleName,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type Resource,
+  CAPTION,
+  FormNote,
+  DataTable,
+  LoadError,
+  ShellLink,
 } from '@overture-os/ui';
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -18,21 +30,9 @@ import {
   type UserLevels,
   type UserServerLevel,
 } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { useResource, type Resource } from '@/hooks/use-resource';
+import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { adminPath } from '@/lib/shell-route';
-import { CAPTION, FormNote } from '@/components/admin-form';
-import { DataTable, LoadError } from '@/components/data-table';
 import {
   FilterRadios,
   LevelSelect,
@@ -56,6 +56,7 @@ import {
   type LevelDraft,
   type LevelValue,
 } from '../levels/use-level-draft';
+import { adminPath } from '@overture-os/client';
 
 type Marks = readonly ToolMark[];
 type UserLevelValue = LevelValue<UserLevel, Marks>;

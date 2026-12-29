@@ -1,6 +1,21 @@
 'use client';
 
-import { cn, Skeleton } from '@overture-os/ui';
+import {
+  cn,
+  Skeleton,
+  formatListTime,
+  ShellLink,
+  TrackerStatusIcon,
+  TaskSummaryName,
+  TaskDueCell,
+  TaskNarrowLine,
+  TaskParentPrefix,
+  TaskPriorityCell,
+  TaskStateCell,
+  useTaskRowFacts,
+  TrackerSubtaskCount,
+  TrackerLabelsText,
+} from '@overture-os/ui';
 import type { ReactNode } from 'react';
 import { ListChecksIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -8,22 +23,7 @@ import type {
   TrackerTaskStatus,
   TrackerTaskSummary,
 } from '@overture-os/contracts';
-import { ShellLink } from '@/components/shell-link';
-
-import { formatListTime } from '@/i18n/formats';
-import { trackerTaskPath } from '@/lib/shell-route';
-import { TrackerStatusIcon } from './tracker-status';
-import { TaskSummaryName } from './task-summary-name';
-import {
-  TaskDueCell,
-  TaskNarrowLine,
-  TaskParentPrefix,
-  TaskPriorityCell,
-  TaskStateCell,
-  useTaskRowFacts,
-} from './task-row-parts';
-import { TrackerSubtaskCount } from './tracker-fields';
-import { TrackerLabelsText } from './tracker-labels';
+import { trackerTaskPath } from '@overture-os/client';
 
 /** The filter's value: "Open" or one status (UXRD TT-02). */
 export type Filter = 'open' | TrackerTaskStatus;

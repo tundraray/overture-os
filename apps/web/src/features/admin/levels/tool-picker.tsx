@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
   Checkbox,
+  CAPTION,
 } from '@overture-os/ui';
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
@@ -22,8 +23,6 @@ import type {
   ToolCoverageState,
   ToolMark,
 } from '@overture-os/contracts';
-
-import { CAPTION } from '@/components/admin-form';
 
 export type ToolGroup = 'changes' | 'reads';
 

@@ -2,6 +2,7 @@
 
 import { Button } from '../button';
 import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useLogger } from '../app-platform';
 import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import {
@@ -17,17 +18,17 @@ import {
 } from './version-history';
 import { diffTextLines } from './line-diff';
 import { TextDiff } from './text-diff';
-import { useReloadOnChange } from './document-platform';
-import { isAccessLost, isReadOnly } from './document-access';
-import type { EditableDocument } from '@overture-os/client';
-import { useDocumentPlatform } from './document-platform';
-import { TabError } from '../panel-read';
-import { TabLoading } from '../tab-state';
-import { useDocumentResource as useResource } from './document-platform';
 import {
+  useReloadDocument,
+  useDocumentPlatform,
+  useDocumentResource as useResource,
   describeDocumentError as describeApiError,
   isDocumentRequestError as isApiRequestError,
 } from './document-platform';
+import { isAccessLost, isReadOnly } from './document-access';
+import type { EditableDocument } from '@overture-os/client';
+import { TabError } from '../panel-read';
+import { TabLoading } from '../tab-state';
 
 const REVERT_EVENT = '[web-feed] document revert';
 
@@ -131,7 +132,7 @@ export function DocumentHistory({
     String(document.id),
     'agents',
   );
-  useReloadOnChange(liveThreadId, versions);
+  useReloadDocument(liveThreadId, versions);
 
   const list = versions.data;
   const failed =
@@ -328,7 +329,8 @@ function VersionView({
   renderText: (text: string) => ReactNode;
 }) {
   const t = useTranslations('agents.documents.versions');
-  const { apiClient, logger } = useDocumentPlatform();
+  const { apiClient } = useDocumentPlatform();
+  const logger = useLogger();
   const describe = useDescribeVersion(list);
   const read = useResource(
     () =>
@@ -342,7 +344,7 @@ function VersionView({
     'agents',
   );
   // A version never changes, so only a failed read of it is repeated.
-  useReloadOnChange(null, read);
+  useReloadDocument(null, read);
   const [shownRead, previousRead] = read.data ?? [];
   const shownText = shownRead?.text;
   const previousText = previousRead?.text;
