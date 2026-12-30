@@ -251,8 +251,8 @@ function parseSavedField(
     : { invalid: parsed.error.message };
 }
 
-/** A tile of a saved field: uploaded before the page was left, so its summary is all there is. */
-const savedTile = (summary: FileSummary): ComposerFile => ({
+/** A tile of a file the server already has, so its summary is all there is: of a saved field, or added past the field. */
+export const uploadedTile = (summary: FileSummary): ComposerFile => ({
   key: crypto.randomUUID(),
   file: new File([], summary.name, { type: summary.mediaType }),
   upload: new AbortController(),
@@ -627,7 +627,7 @@ export function createComposerSeed({
         files:
           files.has(target) || saved.files.length === 0
             ? files
-            : withEntry(files, target, saved.files.map(savedTile)),
+            : withEntry(files, target, saved.files.map(uploadedTile)),
       });
       return text === undefined || text === '' ? null : text;
     },

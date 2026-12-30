@@ -61,7 +61,7 @@
     },
     "add": "Add to chat",
     "addLabel": "Add to chat: {file}",
-    "added": "In chat",
+    "added": "In your message",
     "addOther": "Add another file…",
     "outside": "This file is not from the project folder. Add it with “+” → “Attach files”",
     "noChanges": "No uncommitted changes",

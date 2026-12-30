@@ -10,12 +10,18 @@ import {
 } from 'react';
 import { CheckIcon, CircleXIcon, LoaderCircleIcon } from 'lucide-react';
 import {
+  extractToolResult,
   useDataSources,
   useTriggerAction,
   type BindSource,
 } from '@openuidev/react-lang';
 import { useTranslations } from 'use-intl';
-import type { AppComponentProps, ChangedFile } from '@overture-os/contracts';
+import { uploadedTile } from '@overture-os/client';
+import {
+  PROJECT_FOLDER_ACTIONS,
+  type AppComponentProps,
+  type ChangedFile,
+} from '@overture-os/contracts';
 import { useAppPlatform, type ProjectsOnComputer } from '../../app-platform';
 import { Button } from '../../button';
 import { FileName, fileKindIcon } from '../../conversation-file';
@@ -185,7 +191,7 @@ function NoChangesRead({
   );
 }
 
-/** Where a file is on its way to the conversation. */
+/** Where a file is on its way to the message being written. */
 type Adding =
   { kind: 'adding' } | { kind: 'added' } | { kind: 'failed'; text: ReactNode };
 
@@ -199,16 +205,18 @@ type FileAdding = {
   forget: () => void;
 };
 
-/** Adds files by the plugin's action, the same one the agent calls; each result is announced once. */
+/** Uploads files by the plugin's action, the same one the agent calls, and attaches each to the message being written. */
 function useFileAdding(plugin: OpenPlugin, action: string): FileAdding {
   const t = useTranslations('apps');
   const tErrors = useTranslations('errors');
   const { client, log } = useAppScreen();
-  const { announcer } = useShellServices();
+  const { announcer, composerSeed } = useShellServices();
+  const { threadId } = plugin.place;
   const [states, setStates] = useState<Readonly<Record<string, Adding>>>({});
 
   const add = async (path: string): Promise<void> => {
-    if (client === null) throw new Error('A file is added in the preview');
+    if (client === null || threadId === undefined)
+      throw new Error('A file is added in the preview or before the chat');
     const put = (state: Adding): void =>
       setStates((current) => ({ ...current, [path]: state }));
     put({ kind: 'adding' });
@@ -218,9 +226,13 @@ function useFileAdding(plugin: OpenPlugin, action: string): FileAdding {
     // A claimed call is a press of the action, not a reading of the screen.
     started.claim();
     // The client has logged a failure, and the log of calls holds how it reads.
-    await Promise.allSettled([call]);
+    const [answer] = await Promise.allSettled([call]);
     const outcome = await started.outcome;
-    if (outcome.kind === 'ok') {
+    if (answer.status === 'fulfilled') {
+      const file = PROJECT_FOLDER_ACTIONS.add_file.value.parse(
+        extractToolResult(answer.value),
+      );
+      composerSeed.addFiles(threadId, [uploadedTile(file)]);
       put({ kind: 'added' });
       announcer.getState().announce('apps.folder.added');
     } else if (isFailure(outcome))
@@ -235,7 +247,7 @@ function useFileAdding(plugin: OpenPlugin, action: string): FileAdding {
 
   return {
     states,
-    needsChat: plugin.place.threadId === undefined,
+    needsChat: threadId === undefined,
     add: (path) => void add(path),
     forget: () =>
       setStates((current) =>

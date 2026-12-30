@@ -71,7 +71,7 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
     {
       "name": "run_program",
       "title": "Run program",
-      "description": "Runs one command line in the system shell of the user's computer, cmd on Windows,; the working folder is the project folder. Returns the exit code and the output, of a long one the last 512 KB. The program gets no input and is stopped after 10 minutes: do not start servers or watch modes.",
+      "description": "Runs one command line in the system shell of the user's computer, cmd on Windows; the working folder is the project folder. Returns the exit code and the output, of a long one the last 512 KB. The program gets no input and is stopped after 10 minutes: do not start servers or watch modes.",
       "inputs": [
         {
           "name": "command",

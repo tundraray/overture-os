@@ -1,10 +1,15 @@
 import {
   ActionCallBodySchema,
   type ActionCallBody,
+  type FileSummary,
   type PluginActions,
 } from '@overture-os/contracts';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
-import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
+import {
+  createFeedStore,
+  type ComposerSeed,
+  type ThreadsApiClient,
+} from '@overture-os/client';
 import { silentAnnouncer } from '@overture-os/client/testing';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -19,6 +24,7 @@ import {
   waitFor,
   within,
 } from '../../test-support';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { silentLogger, TestAppPlatform } from '../../testing/app-platform';
 import { FeedProvider } from '../chat/feed/feed-context';
 import type { AppRecord } from './app-read';
@@ -96,6 +102,14 @@ const failed = (text: string) =>
     { status: 422 },
   );
 
+const UPLOADED: FileSummary = {
+  id: '00000000-0000-4000-8000-000000000001',
+  name: 'totals.csv',
+  mediaType: 'text/csv',
+  kind: 'other',
+  size: 10,
+};
+
 /** The tab of the conversation `t1` in a project, in the app's window on a computer with the project's folder. */
 function renderTab({
   read = () => HttpResponse.json({ value: CHANGES }),
@@ -116,6 +130,11 @@ function renderTab({
   feed?: Parameters<typeof FeedProvider>[0]['feed'];
 } & Partial<Pick<OpenPlugin, 'place' | 'projectId'>> = {}) {
   const reads: unknown[] = [];
+  const fields: ComposerSeed[] = [];
+  const Fields = () => {
+    fields.push(useShellServices().composerSeed);
+    return null;
+  };
   const presses: ActionCallBody[] = [];
   server.use(
     http.post('/api/apps/app-1/code/list_changes', async ({ request }) => {
@@ -126,7 +145,7 @@ function renderTab({
       const body = ActionCallBodySchema.parse(await request.json());
       presses.push(body);
       return addError === null
-        ? HttpResponse.json({ value: null })
+        ? HttpResponse.json({ value: UPLOADED })
         : failed(addError);
     }),
   );
@@ -139,6 +158,7 @@ function renderTab({
   render(
     <TestAppPlatform overrides={desktop ? { projectsOnComputer } : {}}>
       <ShellServicesProvider>
+        <Fields />
         <FeedProvider feed={feed}>
           <AppView
             record={FOLDER_APP}
@@ -151,7 +171,15 @@ function renderTab({
       </ShellServicesProvider>
     </TestAppPlatform>,
   );
-  return { reads, presses };
+  /** The files attached to the message being written in `t1`. */
+  const attached = () =>
+    fields[0]
+      .getState()
+      .files.get('t1')
+      ?.map((tile) =>
+        tile.status === 'uploaded' ? tile.summary : tile.status,
+      );
+  return { reads, presses, attached };
 }
 
 const rowOf = async (file: string): Promise<HTMLElement> => {
@@ -164,10 +192,10 @@ const rowOf = async (file: string): Promise<HTMLElement> => {
 
 describe("the project folder's tab", () => {
   // Catches: the button reads instead of running the action, a file added twice by one glance at the list, a deleted
-  // file offered, the focus lost with the button.
+  // file offered, the focus lost with the button, a file that is said to be added and is in no message.
   it('adds a changed file and offers it again once the list is read anew', async () => {
     const user = userEvent.setup();
-    const { reads, presses } = renderTab();
+    const { reads, presses, attached } = renderTab();
     const row = within(await rowOf('totals.csv'));
     expect(
       within(await rowOf('old.csv')).queryByRole('button'),
@@ -176,8 +204,9 @@ describe("the project folder's tab", () => {
     await user.click(
       row.getByRole('button', { name: 'Add to chat: totals.csv' }),
     );
-    const added = await row.findByText('In chat');
+    const added = await row.findByText('In your message');
     expect(added).toHaveFocus();
+    expect(attached()).toEqual([UPLOADED]);
     expect(presses).toMatchObject([
       { action: 'add_file', args: { path: 'totals.csv' } },
     ]);
@@ -219,7 +248,7 @@ describe("the project folder's tab", () => {
     {
       picked: { status: 'chosen', path: 'out/report.xlsx' },
       paths: ['out/report.xlsx'],
-      shown: /^In chat$/,
+      shown: /^In your message$/,
     },
   ])(
     'another file of the system window: $picked.status',

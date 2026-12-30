@@ -37,8 +37,8 @@ import { markTurn, newMark } from './turn-mark';
 const STEP_KIND = 'cli_turn';
 
 /**
- * How long the computer may take to stop a turn; then the server closes it alone. Outlasts what the desktop app gives a
- * program: up to 5 seconds to take the interrupt and 45 more to end its processes.
+ * How long the computer may take to stop a turn; then the server closes it alone. Outlasts the few seconds the
+ * desktop app gives a program to stop by itself.
  */
 const STOP_MS = 60_000;
 
