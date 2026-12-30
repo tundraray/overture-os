@@ -48,5 +48,5 @@
 - [design-steps.md](../../features/runtime-fixes/design-steps.md) — крючки прерывания и конца пишут частичный ответ; отметка переполнения в коммите шага (KD-1, KD-5)
 - [chat-forms/design.md](../../features/chat-forms/design.md) — вопрос посреди шага для запроса данных MCP-сервера (KD-4)
 - [design-personal-token.md](../../features/enterprise-access/design-personal-token.md) — вопрос посреди шага для входа, которого не хватило вызову, и один повтор вызова (KD-8)
-- [personal-assistant design-core.md](../../features/personal-assistant/design-core.md) — вопрос с итогом «продолжить»: карточка ассистента откладывает свой вызов и не держит разговор (KD-5), в том числе карточка входа (KD-12)
+- [personal-assistant design-core.md](../../features/personal-assistant/design-core.md) — вопрос с итогом «продолжить»: карточка ассистента откладывает свой вызов и не держит разговор (KD-5)
 - [design-code-execution.md](../../features/code-execution/design-code-execution.md) — намерение перед запуском кода; живой процесс скрипта переходит от шага к задаче `code_run` (KD-7, KD-13)
