@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { app } from 'electron';
 import { z } from 'zod';
+
 import { readJsonFile, writeJsonFile } from './json-file';
 
 const InstallationSchema = z.object({ installationId: z.uuid() });

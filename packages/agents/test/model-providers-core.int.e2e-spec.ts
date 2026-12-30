@@ -57,38 +57,40 @@
 
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { TextDelta } from '@overture-os/agents';
-import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
-import { type Database, runtimeModelCalls } from '@overture-os/db';
-import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
-import { monthOf } from '@overture-os/runtime';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+
+import type { TextDelta } from '@overture-os/agents';
 import {
   LOAD_TOOLS_TOOL,
   registerServer,
   removeServer,
 } from '@overture-os/agents/testing';
+import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
+import { runtimeModelCalls, type Database } from '@overture-os/db';
+import { newUser, waitFor } from '@overture-os/db/testing';
+import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
+import { monthOf } from '@overture-os/runtime';
+
 import {
-  type AgentsHarness,
   createAgentsHarness,
   historyLines,
   historyOf,
   setRootRecord,
   testRecord,
   waitForTaskStatus,
+  type AgentsHarness,
 } from './support/agentsHarness';
 import {
   FAKE_USAGE,
-  type FakeProvider,
-  type FakeProviderRequest,
   headersOf,
   readBody,
   startFakeProvider,
+  type FakeProvider,
+  type FakeProviderRequest,
 } from './support/fake-provider';
 import { runName } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -240,9 +242,9 @@ async function startSchemaProxy(target: string): Promise<SchemaProxy> {
         },
       );
       const text = await answer.text();
-      answer.headers.forEach((value, name) => {
+      for (const [name, value] of answer.headers) {
         if (!HOP_HEADERS.has(name)) response.setHeader(name, value);
-      });
+      }
       response.writeHead(answer.status);
       response.end(withRejectedKeywords(text));
     })().catch((error: unknown) => {
@@ -269,7 +271,7 @@ function keysIn(value: unknown): Set<string> {
   const keys = new Set<string>();
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) {
-      node.forEach(visit);
+      for (const item of node) visit(item);
     } else if (typeof node === 'object' && node !== null) {
       for (const [key, child] of Object.entries(node)) {
         keys.add(key);
@@ -704,7 +706,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       // Then: the provider saw its one request aborted, and the agent ends stopped (AC-03.2)
       await waitFor(
         () => sent()[kind],
-        (requests) => requests.length === 1 && requests[0]?.aborted === true,
+        (requests) => requests.length === 1 && requests[0]?.aborted,
         'the held request to be aborted',
       );
       expect((await harness.sessions.get(agentId, ownerId)).status).toBe(

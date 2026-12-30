@@ -1,27 +1,26 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   READ_FILE_TOOL,
   RUN_CODE_TOOL,
   SAVE_FILE_TOOL,
 } from '@overture-os/contracts';
-import { scriptToolName } from '../tools/script-tool-name';
 import {
   DocumentsRepository,
   SettingsRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER, MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
+import { McpAccounts } from '../mcp/mcp-accounts';
 import { History } from '../session/history';
 import type { RecordLibrary } from '../start/record-library';
-import { McpAccounts } from '../mcp/mcp-accounts';
 import { createAskUserTool } from '../tools/ask-user';
 import { createConnectServerTool } from '../tools/connect-server';
 import { createFileTools } from '../tools/files/file-tools';
-import { proposeStepsTool } from '../tools/propose-steps';
 import { MemoryRecords } from '../tools/memory/memory-records';
 import {
   createSearchMemoryTool,
@@ -30,14 +29,16 @@ import {
 import { createMemoryTools } from '../tools/memory/memory-tools';
 import { NotepadDocuments } from '../tools/notepad/notepad-documents';
 import { createNotepadTools } from '../tools/notepad/notepad-tools';
+import { proposeStepsTool } from '../tools/propose-steps';
 import { createReadSkillTool } from '../tools/read-skill';
 import { createToolResultTools } from '../tools/results/tool-result-tools';
 import { RunCodeTool } from '../tools/run-code/run-code';
+import { scriptToolName } from '../tools/script-tool-name';
 import type { AgentTool, ToolDeclaration } from '../tools/tool';
 import {
   declaredTools,
-  type SessionTool,
   sessionToolOf,
+  type SessionTool,
 } from '../tools/tool-registry';
 
 /** The file tools and `run_code` a kind declares (`BaseAgent.kindTools`): every kind but the nightly review. */

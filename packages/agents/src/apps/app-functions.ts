@@ -1,3 +1,7 @@
+import type { CallToolResult } from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import type {
   BridgeRequest,
   CodeRunner,
@@ -7,20 +11,17 @@ import type {
 } from '@overture-os/code-runner';
 import type { Logger } from '@overture-os/common';
 import {
-  type AppFunction,
-  type AppStoreOperation,
   AppStoreOperationSchema,
-  type McpAppFailureReason,
-  type McpAppRefusalReason,
-  type McpAppToolResult,
   StoreCreateArgsSchema,
   StoreDeleteArgsSchema,
   StoreListArgsSchema,
   StoreUpdateArgsSchema,
+  type AppFunction,
+  type AppStoreOperation,
+  type McpAppFailureReason,
+  type McpAppRefusalReason,
+  type McpAppToolResult,
 } from '@overture-os/contracts';
-import type { CallToolResult } from '@modelcontextprotocol/client';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import type { AccessAudit } from '../access-gate';
 import {
@@ -34,14 +35,15 @@ import { isJsonObject } from '../json-object';
 import { McpApps, type McpAppToolAnswer } from '../mcp/mcp-apps';
 import { answerText, scriptValueOf } from '../mcp/mcp-outcome';
 import { mcpToolNameParts } from '../mcp/mcp-tool';
+
 import {
   APP_FUNCTION_TIMEOUT_MS,
-  type AppFunctionAnswer,
-  type AppToolRefusal,
   appFunctionAnswer,
   appRunLimits,
+  type AppFunctionAnswer,
+  type AppToolRefusal,
 } from './app-function-rules';
-import { type AppStoreAnswer, AppStore, type AppStoreScope } from './app-store';
+import { AppStore, type AppStoreAnswer, type AppStoreScope } from './app-store';
 
 /** One run of an app's function: whose call on which app, the function of its active version and its `input`. */
 export interface AppFunctionRun {

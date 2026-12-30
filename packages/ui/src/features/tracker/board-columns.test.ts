@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import type { TrackerTaskStatus } from '@overture-os/contracts';
+
 import { boardColumns, dropStatus, type PendingMove } from './board-columns';
 
 type Card = { id: string; status: TrackerTaskStatus };

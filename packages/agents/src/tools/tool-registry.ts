@@ -1,27 +1,29 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import { ALL_SERVERS, type CalledAction } from '@overture-os/contracts';
 import {
   McpAccountsRepository,
   McpServersRepository,
   type McpServerRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import type { AccessGate, ToolAccess } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
 import { isConnected } from '../mcp/connection-term';
 import {
-  type McpTool,
   allowedServerTools,
   isModelVisible,
   isPersonalServer,
   mcpToolNameParts,
   storedMcpTools,
   usableServer,
+  type McpTool,
 } from '../mcp/mcp-tool';
 import { mcpToolDescription } from '../mcp/tool-shape';
 import type { JsonSchemaObject } from '../model/mastra-turn';
 import type { AgentToolDefinition } from '../session/history-entries';
+
 import type { ListedAction } from './plugin-action';
 import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
 
@@ -54,7 +56,7 @@ export type ToolGroup = 'runtime' | 'own' | 'external';
 /** A tool of the platform in an agent's list. */
 type PlatformSessionTool = OfferedTool & {
   readonly kind: ToolGroup;
-  readonly inputSchema: z.ZodType<unknown>;
+  readonly inputSchema: z.ZodType;
   readonly tool: AgentTool;
   /** The plugin's action the tool calls; absent on every other tool. */
   readonly action?: ListedAction;

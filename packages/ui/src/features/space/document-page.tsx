@@ -2,12 +2,10 @@
 
 import { MessageSquareText } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
-import type { Document } from '@overture-os/contracts';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { saveDocumentText } from './item-actions';
-import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
-import { ItemPage } from './item-page';
+
 import { documentPath, spacePath } from '@overture-os/client';
+import type { Document } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
 import { BlockFieldRoom } from '../../documents/block-editor/block-field-room';
@@ -22,8 +20,13 @@ import {
   Writing,
   type DocumentView,
 } from '../../documents/document-view';
+import { useSpaceFilter } from '../../lib/shell/use-space-filter';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
+
+import { saveDocumentText } from './item-actions';
+import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
+import { ItemPage } from './item-page';
 
 /** A document's page: what the viewer may do with it in the header, the document and its comments under it. */
 export function DocumentPage({ documentId }: { documentId: number }) {

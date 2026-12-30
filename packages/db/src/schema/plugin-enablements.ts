@@ -1,6 +1,7 @@
 import { primaryKey, uuid } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
 import { agents } from './agents';
+import { app } from './app';
 import { createdAt } from './helpers';
 import { identityUsers } from './identity-users';
 

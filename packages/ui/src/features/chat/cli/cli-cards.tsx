@@ -2,6 +2,8 @@
 
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { cliExecutorOf, cliNameOf } from '@overture-os/client';
 import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
@@ -9,7 +11,7 @@ import {
   type Confirmation,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import { cliExecutorOf, cliNameOf } from '@overture-os/client';
+
 import { ApprovalActions, ApprovalCardSummary } from '../../../approval-card';
 import {
   ErrorLine,
@@ -20,8 +22,9 @@ import {
 import { RowList } from '../../../value-rows';
 import { DocumentMarkdown } from '../content/document-markdown';
 import { useFeedSelector } from '../feed/feed-context';
+
 import { cliCallOf } from './cli-call';
-import { editDiffsOf, EditDiffs } from './cli-edit-diffs';
+import { EditDiffs, editDiffsOf } from './cli-edit-diffs';
 
 const ALLOW_ONCE: DecisionRequest = { approve: true };
 const ALLOW_UNTIL_REPLY_ENDS: DecisionRequest = {

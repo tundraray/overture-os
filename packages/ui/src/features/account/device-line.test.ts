@@ -1,6 +1,7 @@
 // attention-push / web - the rule of the device line AP-01 (DD FR-03, DC-4, Invariants 2, 3; UXRD AP-01, AP-03).
 
 import { describe, expect, it } from 'vitest';
+
 import { deviceLine, type BrowserTraits, type DeviceLine } from './device-line';
 
 const DESKTOP: BrowserTraits = {

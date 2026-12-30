@@ -1,6 +1,8 @@
-import type { Logger } from '@overture-os/common';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+
+import type { Logger } from '@overture-os/common';
+
 import * as schema from './schema';
 
 /** Drizzle client typed with the model of schema `app`. */

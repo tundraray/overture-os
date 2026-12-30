@@ -1,12 +1,13 @@
 import { index, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
+import { conversations } from './conversations';
 import {
   createdAt,
   externalJsonb,
   externalText,
   searchVector,
 } from './helpers';
-import { conversations } from './conversations';
 
 /**
  * The one place of a call's full result, keyed by the call of its session's history, with the known secrets masked:

@@ -27,9 +27,10 @@
  */
 'use client';
 
-import { cn } from './utils';
-import { useRef, type KeyboardEvent } from 'react';
 import { CheckIcon } from 'lucide-react';
+import { useRef, type KeyboardEvent } from 'react';
+
+import { cn } from './utils';
 
 /**
  * A step chip: a passed step with or without an answer, the current one, or one not reached yet — which no chip
@@ -77,8 +78,8 @@ export function QuestionFlow({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const from = chips.current.findIndex(
-      (chip) => chip === document.activeElement,
+    const from = chips.current.indexOf(
+      document.activeElement as HTMLButtonElement,
     );
     const step = event.key === 'ArrowRight' ? 1 : -1;
     for (

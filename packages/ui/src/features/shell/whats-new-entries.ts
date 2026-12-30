@@ -1,5 +1,5 @@
-import { ACCOUNT_PATH, type CurrentUser } from '@overture-os/contracts';
 import { NOTIFICATIONS_PATH } from '@overture-os/client';
+import { ACCOUNT_PATH, type CurrentUser } from '@overture-os/contracts';
 
 /** The key of an entry's title and text under `shell.whatsNew.entries` in both catalogues. */
 export type NewsEntryKey =

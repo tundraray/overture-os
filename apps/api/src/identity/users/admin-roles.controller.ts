@@ -10,6 +10,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
   CreateRoleBodySchema,
   UpdateRoleBodySchema,
@@ -20,9 +21,11 @@ import {
   type RoleSummary,
   type UpdateRoleBody,
 } from '@overture-os/contracts';
+
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { AdminOnly } from '../admin-only.decorator';
 import type { AuthedRequest } from '../auth-user';
+
 import { RolesService } from './roles.service';
 
 /** Roles and their assignment for an administrator (design-identity.md, Contract Definitions). */

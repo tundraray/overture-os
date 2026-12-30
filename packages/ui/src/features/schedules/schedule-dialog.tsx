@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -8,28 +9,32 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  schedulesApi,
+  startTimer,
+} from '@overture-os/client';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
-  SCHEDULE_NAME_MAX_LENGTH,
   LanguageSchema,
-  SchedulesErrorCodeSchema,
+  SCHEDULE_NAME_MAX_LENGTH,
   schedulePath,
+  SchedulesErrorCodeSchema,
   type ChipRecord,
   type ScheduleAccess,
   type ScheduleBody,
   type ScheduleTarget,
   type ScheduleView,
 } from '@overture-os/contracts';
-import {
-  describeApiError,
-  isApiRequestError,
-  startTimer,
-  schedulesApi,
-} from '@overture-os/client';
+
+import { AdminRadioField, AdminTextField } from '../../admin-form';
+import { useAppPlatform, useLogger } from '../../app-platform';
 import { Button } from '../../button';
+import { Checkbox } from '../../checkbox';
 import {
   Dialog,
   DIALOG_FOOTER,
@@ -37,16 +42,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../dialog';
-import { cn } from '../../utils';
-import { Checkbox } from '../../checkbox';
-import { useAppPlatform, useLogger } from '../../app-platform';
+import { CAPTION } from '../../documents/form-parts';
+import { FieldError } from '../../field';
+import { FormError } from '../../form-feedback';
 import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { failedText } from '../../server-text';
-import { AdminRadioField, AdminTextField } from '../../admin-form';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { FieldError } from '../../field';
+import { useConversationName } from '../../lib/shell/use-assistant';
 import {
   checkRule,
   defaultRuleDraft,
@@ -57,9 +58,10 @@ import {
   type RuleDraft,
   type RuleError,
 } from '../../schedule-rule-field';
+import { failedText } from '../../server-text';
+import { cn } from '../../utils';
 import { useChatAgents } from '../chat/thread/composer-actions';
 import { AgentField } from '../library/agent-field';
-import { useConversationName } from '../../lib/shell/use-assistant';
 
 /**
  * SP-04: the schedule dialog (settings-form, dialog form, comfortable density), opened by the schedules pages; the

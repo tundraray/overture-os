@@ -1,5 +1,5 @@
-import { ACCOUNT_PATH } from '@overture-os/contracts';
 import { adminPath, type SettingsAnchor } from '@overture-os/client';
+import { ACCOUNT_PATH } from '@overture-os/contracts';
 
 /**
  * A setting group the palette finds by name: a section of "My access" or a form of the panel. `label` is its key in

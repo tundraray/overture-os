@@ -1,8 +1,10 @@
-import {
-  type SessionTaskStatus,
-  SessionTaskStatusSchema,
-} from '@overture-os/contracts';
 import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+
+import {
+  SessionTaskStatusSchema,
+  type SessionTaskStatus,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { conversations, conversationTasks } from '../schema';
 

@@ -1,24 +1,26 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
   agentTask,
   asAgent,
+  ControlOperations,
   ConversationFiles,
+  ConversationOperations,
   McpApps,
-  type McpAppAnswer,
-  type McpAppScope,
   mcpToolName,
   ShownMessages,
-  ViewOperations,
-  ConversationOperations,
-  ControlOperations,
   StartOperations,
+  ViewOperations,
   type AgentView as AgentsAgentView,
+  type McpAppAnswer,
+  type McpAppScope,
 } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
   HISTORY_PAGE_SIZE,
   type ActionUnavailableError,
   type AgentPageView,
+  type AgentTasksView,
   type AnswersInvalidError,
   type AwaitingCount,
   type DecisionRequest,
@@ -34,7 +36,6 @@ import {
   type RestartResponse,
   type SendMessageRequest,
   type SendMessageResponse,
-  type AgentTasksView,
   type SpendResponse,
   type StopResponse,
 } from '@overture-os/contracts';
@@ -51,28 +52,30 @@ import {
   monthOf,
   QUESTION_TASK_TYPE,
   RuntimeError,
-  type Task,
   TaskControl,
   TokenLedger,
+  type Task,
 } from '@overture-os/runtime';
+
 import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
+import { TrainingService } from '../training/training.service';
+
 import { CliAccessService } from './cli/cli-access.service';
 import { shownDelayed } from './delayed/delayed-message';
 import {
   nextAfterSeqOf,
+  shownPending,
+  testRunSummaryOf,
   toAgentTree,
   toAgentView,
   toConfirmation,
-  toHistoryEntry,
   toDeepAgentRunView,
-  shownPending,
+  toHistoryEntry,
   toPending,
-  testRunSummaryOf,
   toWindowFields,
 } from './threads/conversation-view';
-import { TrainingService } from '../training/training.service';
 
 const agentNotFound = () => httpError('AGENT_NOT_FOUND');
 
@@ -171,9 +174,7 @@ export class AgentControlService {
       (candidate) => candidate.agentId === view.parentId,
     );
     const parentDescription =
-      parent === undefined || parent.parentId === null
-        ? undefined
-        : parent.description;
+      parent?.parentId == null ? undefined : parent.description;
     return {
       agent: {
         ...toAgentView(view),

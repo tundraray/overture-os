@@ -6,13 +6,14 @@ import type { Attendance } from '../../tools/tool';
 import type { AgentState } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { constantPrompt } from '../platform-rules';
-import { type RequestState, requestStateOf } from '../rules/request-start';
+import { requestStateOf, type RequestState } from '../rules/request-start';
 import {
   requestTools,
   startTools,
   toolsToLoad,
   unavailableTools,
 } from '../rules/request-tools';
+
 import { catalogueSections, unavailableSections } from './catalogue-sections';
 import { entriesOf } from './deliver';
 import { hiddenMaterialSection } from './message-materials';
@@ -20,7 +21,7 @@ import { modeSections } from './mode-sections';
 import { attendanceOf, messageMarksOf } from './offered-tools';
 import { skillSections } from './skill-block';
 import { listSections, readLists } from './state-message';
-import { type StepTools, stepToolsOf, type TurnTools } from './turn-tools';
+import { stepToolsOf, type StepTools, type TurnTools } from './turn-tools';
 
 /**
  * What a step with no open call read once, before it chose its work: the model step and the compaction step take their

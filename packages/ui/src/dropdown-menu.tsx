@@ -1,14 +1,15 @@
 'use client';
 
-import { cn } from './utils';
+import { Menu as MenuPrimitive } from '@base-ui/react/menu';
+import { CheckIcon, ChevronRightIcon } from 'lucide-react';
+
 import {
   SHEET_BACKDROP,
   SHEET_POPUP,
   SHEET_POSITIONER,
   SheetHandle,
 } from './bottom-sheet';
-import { Menu as MenuPrimitive } from '@base-ui/react/menu';
-import { ChevronRightIcon, CheckIcon } from 'lucide-react';
+import { cn } from './utils';
 
 export const MENU_ROW = 'touch:min-h-10';
 

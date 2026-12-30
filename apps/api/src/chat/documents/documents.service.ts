@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
+  NotepadDocuments,
+  signalChange,
   type UserAccept,
   type UserRead,
   type UserReject,
   type UserRevert,
-  NotepadDocuments,
-  signalChange,
 } from '@overture-os/agents';
 import type {
   AcceptProposalBody,
@@ -22,10 +23,12 @@ import {
   RuntimeTasksRepository,
   TrainingsRepository,
 } from '@overture-os/db';
+
 import { apiError, httpError } from '../../common/api-error';
 import { documentNumber } from '../../common/document-number';
 import { ItemAccess, liveThreadId } from '../../space/item-access';
 import { TrainingService } from '../../training/training.service';
+
 import { toDocument, toDocumentVersionSummary } from './document-view';
 
 /**

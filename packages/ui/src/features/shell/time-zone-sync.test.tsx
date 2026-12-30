@@ -1,10 +1,13 @@
 import { http, HttpResponse } from 'msw';
 import { IntlProvider } from 'use-intl';
 import { expect, it } from 'vitest';
+
 import { createCurrentUserStore } from '@overture-os/client';
 import { currentUser } from '@overture-os/contracts/testing';
+
 import { render, server, waitFor } from '../../test-support';
 import { silentLogger } from '../../testing/app-platform';
+
 import { TimeZoneSync } from './time-zone-sync';
 
 // Catches: after the computer's zone changes under an open window, the agent and new schedules keep the old one.

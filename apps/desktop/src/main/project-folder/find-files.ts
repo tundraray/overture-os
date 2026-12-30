@@ -1,12 +1,14 @@
 import { existsSync, type Dirent } from 'node:fs';
 import { glob, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
+
 import type {
   ProjectFolderArgs,
   ProjectFolderValue,
 } from '@overture-os/contracts';
-import type { ActionRun } from './action-run';
+
 import { ActionError, failureText } from './action-error';
+import type { ActionRun } from './action-run';
 import { placeInFolder, toSlashes } from './folder-path';
 
 type Found = ProjectFolderValue<'find_files'>;

@@ -1,13 +1,19 @@
 'use client';
-import { useTranslations } from 'use-intl';
+
 import {
   FileTextIcon,
   MessageSquareIcon,
   SquareCheckIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { MessageMention } from '@overture-os/client';
 import type { MentionKind, MentionRef } from '@overture-os/contracts';
+
 import { Chip } from './chip';
+import { cn } from './utils';
 
 /** mention.md, Anatomy: the kind's icon of a list row and a pill. */
 export const MENTION_KIND_ICON: Record<MentionKind, LucideIcon> = {
@@ -49,9 +55,6 @@ export function FieldPill({
   );
 }
 
-import { Fragment, type ReactNode } from 'react';
-import type { MessageMention } from '@overture-os/client';
-import { cn } from './utils';
 const PILL_CLASS =
   'inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium';
 const PILL_NAME_CLASS = 'min-w-0 max-w-50 truncate max-[480px]:max-w-40';

@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import { ConversationOperations } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  SEARCH_PAGE_SIZE,
   type HistoryEntry,
   type PromptHistoryQuery,
   type PromptHistoryResponse,
   type PromptHistoryRow,
-  SEARCH_PAGE_SIZE,
 } from '@overture-os/contracts';
 import {
   ConversationSearchRepository,
@@ -15,7 +17,8 @@ import {
   type SentTextInput,
   type SentTextRow,
 } from '@overture-os/db';
-import { z } from 'zod';
+
+import { httpError } from '../../common/api-error';
 import {
   CursorTimeSchema,
   decodeCursor,
@@ -24,7 +27,6 @@ import {
 import { parseHeadline } from '../search/search-snippet';
 import { strictThenLoose } from '../search/strict-then-loose';
 import { ownedRoot } from '../threads/owned-root';
-import { httpError } from '../../common/api-error';
 
 /**
  * Position of the last row of a page: its group (`s` — starred), its time in ms, its key, and `l` when the pages

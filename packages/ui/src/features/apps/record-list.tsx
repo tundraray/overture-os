@@ -1,10 +1,5 @@
 'use client';
 
-import { Button } from '../../button';
-import { Checkbox } from '../../checkbox';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { evaluate } from '@openuidev/lang-core';
 import {
   useDataSources,
@@ -13,16 +8,24 @@ import {
   type DataSources,
   type ParseResult,
 } from '@openuidev/react-lang';
+import { useState } from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
   AppStoreDataSchema,
   type AppComponentProps,
   type AppStoreData,
   type AppStoreRecord,
 } from '@overture-os/contracts';
+
+import { Button } from '../../button';
+import { Checkbox } from '../../checkbox';
 import { ConfirmDialog } from '../../confirm-dialog';
 import { FormError } from '../../form-feedback';
-import { useAppScreen } from './app-screen-context';
+import { useShellServices } from '../../lib/shell/shell-services';
+
 import { isActionPlan, mutationOf, useNotSavedText } from './app-controls';
+import { useAppScreen } from './app-screen-context';
 import { failedCall, isFailure, type CallFailure } from './call-outcome';
 
 /** What a row's write does: the operation and data come from the program, the record's id from the row. */

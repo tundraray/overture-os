@@ -41,16 +41,19 @@
 // - AC-01.1, AC-03.2 (after the refresh), AC-04.1: INT-2
 // - AC-01.2, AC-02.1, AC-02.2, AC-03.1, AC-03.2 (before the refresh): unit, as listed above
 
+import { describe, expect, it } from 'vitest';
+
+import {
+  createScriptedModel,
+  LOAD_TOOLS_TOOL,
+} from '@overture-os/agents/testing';
+import { newUser } from '@overture-os/db/testing';
 import {
   argsHash,
   createFixtureFiles,
   fixtureCallsOf,
 } from '@overture-os/mcp-fixture';
-import {
-  createScriptedModel,
-  LOAD_TOOLS_TOOL,
-} from '@overture-os/agents/testing';
-import { describe, expect, it } from 'vitest';
+
 import {
   codeCallRowsOf,
   createAgentsHarness,
@@ -63,7 +66,6 @@ import {
 } from './support/agentsHarness';
 import { runCode, toolCallIdOf } from './support/logs-reader';
 import { TRACKER_SERVER } from './support/mcp-servers';
-import { newUser } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;

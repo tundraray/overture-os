@@ -1,27 +1,29 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import {
   done,
-  type InCommitAgentTool,
   refused,
   ToolRegistry,
+  type InCommitAgentTool,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  type ActivityCall,
   ActivityCallSchema,
   activityPath,
-  type ActivityToolArgs,
   ActivityToolArgsSchema,
   AGENTS_TOOL_CONFIRMATION,
   MANAGE_ACTIVITY_TOOL,
   MANAGE_TASK_TOOL,
   parsePath,
+  type ActivityCall,
+  type ActivityToolArgs,
   type TaskConfirmationContent,
 } from '@overture-os/contracts';
 import {
-  type ActivityRow,
   AssistantActivitiesRepository,
+  type ActivityRow,
 } from '@overture-os/db';
+
 import { ActivitiesService } from './activities.service';
 import { ActivityLinksService } from './activity-links.service';
 

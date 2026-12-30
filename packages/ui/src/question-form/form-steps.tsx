@@ -1,20 +1,23 @@
 'use client';
 
-import { Button } from '../button';
-import { cn } from '../utils';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
   FORM_OTHER_MAX_LENGTH,
   type ChoiceStep,
   type Form,
   type FormAnswers,
 } from '@overture-os/contracts';
+
+import { Button } from '../button';
 import { OptionList } from '../option-list';
 import { Textarea } from '../textarea';
+import { cn } from '../utils';
+
 import { useAnswerRows } from './answer-text';
+import { FIELD_SURFACE } from './field-input';
 import { EMPTY_CHOICE, type ChoiceDraft } from './form-draft';
-import { FIELD_SURFACE } from './form-fields';
 
 /** The step's heading (part 7): Reading 16 / 26, 600 — the question goes on in the agent's voice of the feed. */
 const STEP_HEADING = 'text-foreground text-reading font-semibold break-words';

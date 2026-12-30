@@ -1,4 +1,16 @@
-import { type Logger, rememberSecret } from '@overture-os/common';
+import {
+  discoverOAuthServerInfo,
+  extractWWWAuthenticateParams,
+  LATEST_PROTOCOL_VERSION,
+  registerClient,
+  RegistrationRejectedError,
+  type AuthorizationServerMetadata,
+  type FetchLike,
+  type OAuthServerInfo,
+} from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+
+import { rememberSecret, type Logger } from '@overture-os/common';
 import {
   McpErrorCode,
   McpServerModeSchema,
@@ -15,48 +27,38 @@ import {
   type UpdateMcpToolBody,
 } from '@overture-os/contracts';
 import {
-  McpServersRepository,
   Db,
+  McpServersRepository,
   type McpServerPatch,
   type McpServerRow,
   type NewMcpServerRow,
 } from '@overture-os/db';
-import {
-  LATEST_PROTOCOL_VERSION,
-  RegistrationRejectedError,
-  discoverOAuthServerInfo,
-  extractWWWAuthenticateParams,
-  registerClient,
-  type AuthorizationServerMetadata,
-  type FetchLike,
-  type OAuthServerInfo,
-} from '@modelcontextprotocol/client';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { SECRET_MARK } from '../access-gate';
 import { AGENTS_CONFIG, AGENTS_LOGGER } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
-import {
-  CLIENT_INFO,
-  type McpAuth,
-  McpClient,
-  deadlineFetch,
-} from './mcp-client';
+
 import type { ConnectTarget } from './connect-requests';
 import { McpAccounts, type McpConnectReturn } from './mcp-accounts';
+import {
+  CLIENT_INFO,
+  deadlineFetch,
+  McpClient,
+  type McpAuth,
+} from './mcp-client';
 import { McpError, notFound } from './mcp-errors';
 import {
-  type McpFailureReason,
   failureName,
   mcpFailureReason,
   transportFailureReason,
+  type McpFailureReason,
 } from './mcp-failure';
 import {
-  type ListedMcpTool,
-  type McpTool,
   newToolsAfterRefresh,
   storedMcpTools,
   toMcpTool,
+  type ListedMcpTool,
+  type McpTool,
 } from './mcp-tool';
 import { checkServerUrl } from './server-url';
 import { shapeBlockOf } from './tool-shape';

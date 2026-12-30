@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { ConversationFiles, ConversationOperations } from '@overture-os/agents';
 import type { ThreadFilesResponse } from '@overture-os/contracts';
+
 import { ownedRoot } from './owned-root';
 
 /** The files of a conversation's tree for its owner. */

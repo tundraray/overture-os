@@ -51,6 +51,9 @@
 //     section following `hasPassword`. The real-browser journey is the part's manual L1 checklist.
 
 import { randomUUID } from 'node:crypto';
+import request, { type Response, type Test } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { createLatch } from '@overture-os/agents/testing';
 import {
   AdminUserDetailSchema,
@@ -64,23 +67,23 @@ import {
   type SignInError,
   type SignInSettings,
 } from '@overture-os/contracts';
-import request, { type Response, type Test } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { waitFor } from '@overture-os/db/testing';
+
 import { AccessService } from '../src/access/access.service';
 import { IdentityDirectory } from '../src/identity/identity-directory';
 import {
-  SESSION_COOKIE,
   frontendOrigin,
+  SESSION_COOKIE,
 } from '../src/identity/session/session-cookie';
+
 import {
   allowRole,
   grantTo,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
@@ -199,7 +202,9 @@ function routeKey(route: RegisteredRoute): string {
 
 /** The route's path under `/api` with every path parameter replaced by a random UUID. */
 function concretePath(route: RegisteredRoute): string {
-  return route.path.replace(/^\/api/, '').replace(/:\w+/g, () => randomUUID());
+  return route.path
+    .replace(/^\/api/, '')
+    .replaceAll(/:\w+/g, () => randomUUID());
 }
 
 /** Fails unless the response is `status` with `errorCode`. */
@@ -448,7 +453,7 @@ async function textColumnsHolding(
        ) AS found`,
       [values],
     );
-    if (rows[0]?.found === true) holding.push(`${table}.${column}`);
+    if (rows[0]?.found) holding.push(`${table}.${column}`);
   }
   return holding;
 }

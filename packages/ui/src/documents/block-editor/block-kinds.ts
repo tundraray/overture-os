@@ -1,5 +1,7 @@
 import type { Node } from '@milkdown/kit/prose/model';
+
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
+
 import {
   INLINE_VIS_LANGUAGE,
   MERMAID_LANGUAGE,

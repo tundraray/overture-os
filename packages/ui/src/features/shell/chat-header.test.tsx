@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { SIDEBAR_DEFAULT_WIDTH } from '../../shell';
-import { render, screen } from '../../test-support';
 import { SidebarProvider } from '../../sidebar';
+import { render, screen } from '../../test-support';
+
 import { ChatHeaderView, type HeaderTitle } from './chat-header';
 
 type ViewOptions = { title: HeaderTitle; workspaceOpen?: boolean };

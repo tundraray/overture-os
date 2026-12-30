@@ -1,27 +1,29 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import type {
   RunCodeArgs,
   ToolOutcome,
   ToolRefusalReason,
 } from '@overture-os/contracts';
-import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  OwnerDisabledError,
   type AccessAudit,
   type AccessGate,
-  OwnerDisabledError,
   type ToolAccess,
 } from '../access-gate';
 import { ACCESS_AUDIT, ACCESS_GATE } from '../agents.tokens';
 import { isMcpToolName } from '../mcp/mcp-tool';
-import { checkCall, type McpCall, reportCheck } from './call-check';
+
+import { checkCall, reportCheck, type McpCall } from './call-check';
 import type { CanCallEntry } from './run-code/can-call';
 import { refused, type ToolCaller } from './tool';
 import {
-  type AbortedExecution,
   callLog,
-  type LoggedCall,
   McpCalls,
+  type AbortedExecution,
+  type LoggedCall,
   type ToolExecution,
 } from './tool-execution';
 import { isMcp, targetOfName, ToolRegistry } from './tool-registry';
@@ -194,11 +196,11 @@ export class CodeCalls {
     // Before the rights: a switched-off tool is refused alike for everyone, the super-administrator included.
     const listed = tools.find((tool) => tool.name === name);
     if (listed !== undefined) {
-      const denied: AccessRefusal | null = !listed.mcp.enabled
-        ? 'tool_disabled'
-        : allows(listed.mcp)
+      const denied: AccessRefusal | null = listed.mcp.enabled
+        ? allows(listed.mcp)
           ? null
-          : 'no_access';
+          : 'no_access'
+        : 'tool_disabled';
       if (denied !== null) {
         await this.auditAccessRefusal(scope, listed.mcp, denied);
         return refuse(denied);

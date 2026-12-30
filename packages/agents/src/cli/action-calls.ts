@@ -15,7 +15,7 @@ import { checkAction, refusedRun } from '../apps/action-check';
 import { APP_FUNCTION_TIMEOUT_MS } from '../apps/app-function-rules';
 import { STEP_RESERVE_MS } from '../apps/local-action-runs';
 import { endingText } from '../model/provider-messages';
-import { type CallEnding, failedEnding } from '../session/call-records';
+import { failedEnding, type CallEnding } from '../session/call-records';
 import type { CallState } from '../session/call-state';
 import type {
   ActionCall,
@@ -25,12 +25,13 @@ import type {
 import type { ResolvedCall } from '../tools/call-check';
 import { pluginActionPair } from '../tools/plugin-action';
 import type { ToolExecution } from '../tools/tool-execution';
-import type { ConfirmContext } from '../tools/tool-runner';
 import {
-  type ActionTool,
   argsJsonSchema,
   isLocalAction,
+  type ActionTool,
 } from '../tools/tool-registry';
+import type { ConfirmContext } from '../tools/tool-runner';
+
 import type { RunningCli } from './attached-turn';
 import type { CliAgent } from './cli-agent';
 import { tellEntries } from './tell-entries';

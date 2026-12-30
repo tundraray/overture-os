@@ -1,19 +1,20 @@
 'use client';
 
 import {
-  type CSSProperties,
   Fragment,
   useEffect,
   useMemo,
   useState,
+  type CSSProperties,
 } from 'react';
-import { useLogger } from './app-platform';
 import type {
   BundledLanguage,
   HighlighterCore,
-  ThemeRegistration,
   ThemedToken,
+  ThemeRegistration,
 } from 'shiki';
+
+import { useLogger } from './app-platform';
 
 export type MarkdownWarning = (
   message: string,

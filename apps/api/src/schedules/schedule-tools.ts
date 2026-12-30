@@ -4,31 +4,33 @@ import {
   Injectable,
   type OnModuleInit,
 } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
   done,
-  type InCommitAgentTool,
   refused,
   ToolRegistry,
+  type InCommitAgentTool,
   type ToolRefusal,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
-import { IdentityUsersRepository } from '@overture-os/db';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 import {
   ApiErrorSchema,
   LIST_SCHEDULES_TOOL,
   MANAGE_SCHEDULE_TOOL,
   SCHEDULE_ACCESS_DROPPED_LINE,
   ScheduleAccessSchema,
-  type ScheduleBody,
-  type ScheduleCall,
   ScheduleCallSchema,
   SchedulesErrorCodeSchema,
-  type ScheduleToolArgs,
   ScheduleToolArgsSchema,
+  type ScheduleBody,
+  type ScheduleCall,
+  type ScheduleToolArgs,
   type ScheduleView,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+import { IdentityUsersRepository } from '@overture-os/db';
+import { CLOCK, type Clock } from '@overture-os/runtime';
+
 import { SchedulesService } from './schedules.service';
 
 // ---------- Descriptions ----------

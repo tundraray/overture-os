@@ -9,16 +9,18 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+
 import {
+  ItemAudienceBodySchema,
+  SharedItemKindSchema,
+  SpaceQuerySchema,
   type ItemAudience,
   type ItemAudienceBody,
-  ItemAudienceBodySchema,
   type SharedItemKind,
-  SharedItemKindSchema,
   type SpacePage,
   type SpaceQuery,
-  SpaceQuerySchema,
 } from '@overture-os/contracts';
+
 import {
   RouteOutcome,
   RouteRequest,
@@ -27,6 +29,7 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { audienceFields } from '../library/records/audience-fields';
+
 import { SpaceService } from './space.service';
 
 /**

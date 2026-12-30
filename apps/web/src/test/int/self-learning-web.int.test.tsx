@@ -8,6 +8,11 @@
 //
 // Server-side proofs are not repeated here: who may train, start, read the texts and activate is apps/api self-learning-training (TR-5).
 
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+
 import {
   TrainingErrorCode,
   type ConversationView,
@@ -17,18 +22,15 @@ import {
   type TrainingState,
   type TrainingView,
 } from '@overture-os/contracts';
-import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
 import {
-  fixtureTime,
   conversationView,
-  threadSummary,
-  fixtureId,
-  threadList,
   deepAgentContent,
+  fixtureId,
+  fixtureTime,
+  threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { recordDetail } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

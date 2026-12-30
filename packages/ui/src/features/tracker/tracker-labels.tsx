@@ -1,16 +1,18 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PlusIcon, XIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { trackerPath } from '@overture-os/client';
 import {
   TRACKER_LABEL_MAX_LENGTH,
   TrackerLabelSchema,
 } from '@overture-os/contracts';
-import { trackerPath } from '@overture-os/client';
+
 import { Button } from '../../button';
-import { cn } from '../../utils';
 import { ShellLink } from '../../shell-link';
+import { cn } from '../../utils';
 
 /** The look of a label: the source variant of the state badge, one line up to 160 px (tracker-labels.md, Anatomy). */
 const LABEL =

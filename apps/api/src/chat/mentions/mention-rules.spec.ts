@@ -1,5 +1,6 @@
-import type { AgentHistoryEntry } from '@overture-os/agents';
 import { describe, expect, it } from 'vitest';
+
+import type { AgentHistoryEntry } from '@overture-os/agents';
 
 import {
   conversationSnapshot,

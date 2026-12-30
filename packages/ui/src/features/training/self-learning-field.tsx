@@ -1,13 +1,14 @@
 'use client';
 
-import { useId, useState } from 'react';
 import { ArrowRight, Info, LoaderCircle } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { cn } from '../../utils';
+
 import { CAPTION } from '../../documents/form-parts';
-import { Switch } from '../../switch';
-import { ShellLink } from '../../shell-link';
 import type { SelfLearningFieldProps } from '../../lib/shell/shell-slots';
+import { ShellLink } from '../../shell-link';
+import { Switch } from '../../switch';
+import { cn } from '../../utils';
 
 /**
  * "Self-learning" on the deep agent's card (deep-agents UXRD DA-13; self-learning UXRD, MC-1): the switch saves

@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
+
 import { createLeaveGuard } from '../../documents/leave-guard';
+
 import { leaveTo } from './leave-to';
 
 // Catches: a question that throws the edit away although the screen with it stays, as the address opens in the browser.

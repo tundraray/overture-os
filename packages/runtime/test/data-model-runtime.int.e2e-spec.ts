@@ -14,6 +14,10 @@
 // UC-5 → DC-45: a stop of the parent takes the rows top-down, the end of a child bottom-up (its row, then the parent's
 //   for `child_finished`); Postgres rolls one of them back with `40P01`, and the engine repeats it.
 
+import { sql } from 'drizzle-orm';
+import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import { CHILD_FINISHED_KIND } from '@overture-os/contracts';
 import { newUser, waitFor } from '@overture-os/db/testing';
 import {
@@ -24,9 +28,7 @@ import {
   type TaskEndHookInput,
   type TaskHandler,
 } from '@overture-os/runtime';
-import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   childRowsOf,
   closeRuntimeDb,
@@ -40,8 +42,8 @@ import {
   DEAF_SIGNAL,
   HANDLER_ROWS_TABLE,
   scriptedHandler,
-  type StepView,
   uniqueType,
+  type StepView,
 } from './support/testHandlers';
 
 const TEST_TIMEOUT_MS = 180_000;

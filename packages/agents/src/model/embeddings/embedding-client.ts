@@ -1,6 +1,6 @@
 import {
-  type EmbeddingInputType,
   providerAdapter,
+  type EmbeddingInputType,
 } from '../providers/adapters';
 import type { ProviderConnection } from '../providers/provider-registry';
 

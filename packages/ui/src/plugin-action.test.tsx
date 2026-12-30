@@ -1,5 +1,6 @@
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+
 import { feedViewOf } from '@overture-os/client';
 import { feedMessages } from '@overture-os/client/testing';
 import type { HistoryEntry } from '@overture-os/contracts';
@@ -8,8 +9,9 @@ import {
   fixtureTime,
   historyEntry,
 } from '@overture-os/contracts/testing';
-import { pluginActionTitle, pluginName } from './plugin-action';
+
 import { ToolBlock } from './features/chat/thread/tool-block';
+import { pluginActionTitle, pluginName } from './plugin-action';
 import { render, screen, ShellServicesProvider } from './test-support';
 
 // The row reads only the message time and the message's parts from the assistant-ui store.

@@ -5,16 +5,16 @@ import {
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
-import { descriptionLine } from '../../start/chat-listing';
 import type { HistoryEntry, StateSection } from '../../session/history-entries';
+import { descriptionLine } from '../../start/chat-listing';
 import {
   pinnedSkills,
   type RecordHeader,
   type SkippedPin,
 } from '../../start/record-library';
 import { skillReading } from '../../tools/read-skill';
-import type { BaseAgent } from '../base-agent';
 import type { SessionHistory } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 import { skillKey } from '../rules/request-start';
 
 /** The skills a step loads, read in one `skills` call (plugins design-skills.md, KD-4, KD-5). */

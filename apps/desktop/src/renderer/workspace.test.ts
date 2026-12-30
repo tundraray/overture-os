@@ -1,9 +1,11 @@
-import { threadPath } from '@overture-os/contracts';
 import { afterEach, expect, it, vi } from 'vitest';
+
+import { threadPath } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
 import { sendFromSeat } from '@overture-os/ui';
-import { activeAddress } from './window-tabs';
+
 import { enterStorage, saveAddress } from './window-storage';
+import { activeAddress } from './window-tabs';
 import { closeWorkspace, openWorkspace, type Workspace } from './workspace';
 
 const ANNA = currentUser({ id: '00000000-0000-4000-8000-000000000001' });

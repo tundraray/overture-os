@@ -1,30 +1,31 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { LoaderCircleIcon, SquareIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import type { AgentNode } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
 
 import type { RunningScript } from '@overture-os/client';
+import type { AgentNode } from '@overture-os/contracts';
+
+import { agentStatusGlyph } from '../../../agent-status';
 import { AgentTreeSection } from '../../../agent-tree';
+import { useLogger } from '../../../app-platform';
 import { Button } from '../../../button';
-import { cn } from '../../../utils';
+import { focusShellTarget } from '../../../focus';
+import { formatRunMinutes } from '../../../formats';
+import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
+import { prefersReducedMotion } from '../../../motion';
+import { StatusGlyph } from '../../../status-glyph';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '../../../tooltip';
-import { prefersReducedMotion } from '../../../motion';
-import { StatusGlyph } from '../../../status-glyph';
 import { useSecondsSince } from '../../../use-seconds-since';
-import { agentStatusGlyph } from '../../../agent-status';
-import { formatRunMinutes } from '../../../formats';
-import { focusShellTarget } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useOpenAgent, useFeed } from '../feed/feed-context';
-import { useLogger } from '../../../app-platform';
+import { cn } from '../../../utils';
+import { useFeed, useOpenAgent } from '../feed/feed-context';
 
 /** A script that ended dissolves in 150 ms. */
 const LEAVE_MS = 150;

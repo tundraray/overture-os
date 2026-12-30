@@ -11,6 +11,9 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+
+import { McpRegistry } from '@overture-os/agents';
 import {
   McpServerNameSchema,
   RegisterMcpServerBodySchema,
@@ -25,12 +28,12 @@ import {
   type UpdateMcpServerBody,
   type UpdateMcpToolBody,
 } from '@overture-os/contracts';
-import { McpRegistry } from '@overture-os/agents';
-import type { Response } from 'express';
+
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
 import { refuseCrossSite } from '../identity/session/session.guard';
+
 import { McpAdminService } from './mcp-admin.service';
 import { mcpAnswer } from './mcp.errors';
 

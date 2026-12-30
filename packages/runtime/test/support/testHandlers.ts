@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+
 import type { Db } from '@overture-os/db';
 import type {
   ChildTask,
@@ -7,8 +10,6 @@ import type {
   StepResult,
   TaskHandler,
 } from '@overture-os/runtime';
-import { sql } from 'drizzle-orm';
-import { z } from 'zod';
 
 /**
  * Test handlers of the runtime: plain objects, so the in-process tests and the child process of

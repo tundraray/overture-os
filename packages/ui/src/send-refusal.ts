@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+
 import {
   formatModel,
   isApiRequestError,
@@ -16,8 +17,9 @@ import {
   type ModelRefusedReason,
   type RecordKind,
 } from '@overture-os/contracts';
-import { firstMessageRefusal, type ErrorsTranslator } from './reply-failure';
+
 import { runningLink, trainerRefusal } from './reply-error';
+import { firstMessageRefusal, type ErrorsTranslator } from './reply-failure';
 import { failedText } from './server-text';
 import { actionReasonText } from './tool-reason';
 import type { enErrors as errorMessages } from './translations';

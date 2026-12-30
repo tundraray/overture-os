@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, type RefObject } from 'react';
 import { MoreHorizontalIcon, ShareIcon } from 'lucide-react';
+import { useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { projectSidebarOf, projectsApi } from '@overture-os/client';
+
+import { projectsApi, projectSidebarOf } from '@overture-os/client';
+
 import { Button } from '../../button';
 import {
   DropdownMenu,

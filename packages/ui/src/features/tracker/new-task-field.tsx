@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle, PlusIcon } from 'lucide-react';
 import {
   useId,
   useState,
@@ -7,16 +8,17 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { LoaderCircle, PlusIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { trackerApi, describeApiError, startTimer } from '@overture-os/client';
+
+import { describeApiError, startTimer, trackerApi } from '@overture-os/client';
 import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
-import { Input } from '../../input';
-import { cn } from '../../utils';
 import { CAPTION } from '../../documents/form-parts';
+import { Input } from '../../input';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { failedText } from '../../server-text';
+import { cn } from '../../utils';
 
 /**
  * TT-04 "New task", and with a parent TX-08 "New subtask" (tracker-extras KD-7): Enter creates a task with the

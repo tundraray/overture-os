@@ -1,10 +1,4 @@
 import {
-  TrackerTaskPrioritySchema,
-  type TrackerTaskSort,
-  type TrackerTaskStatus,
-  TrackerTaskStatusSchema,
-} from '@overture-os/contracts';
-import {
   and,
   arrayContains,
   asc,
@@ -14,10 +8,18 @@ import {
   ilike,
   inArray,
   notInArray,
-  type SQL,
   sql,
+  type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+
+import {
+  TrackerTaskPrioritySchema,
+  TrackerTaskStatusSchema,
+  type TrackerTaskSort,
+  type TrackerTaskStatus,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   conversations,
@@ -26,6 +28,7 @@ import {
   trackerTaskEvents,
   trackerTasks,
 } from '../schema';
+
 import { containsPattern } from './contains-pattern';
 import { seesRootProject } from './project-visibility';
 

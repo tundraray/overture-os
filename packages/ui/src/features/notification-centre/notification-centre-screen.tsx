@@ -1,27 +1,29 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { BellIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import { isRowShown, type NotificationCentreStore } from '@overture-os/client';
 import {
   threadPath,
   type ConversationState,
   type ThreadListItem,
 } from '@overture-os/contracts';
-import { isRowShown, type NotificationCentreStore } from '@overture-os/client';
+
 import { Button } from '../../button';
-import { ReadError } from '../../read-error';
-import { ShowMoreButton } from '../../show-more-button';
-import { Skeleton } from '../../skeleton';
-import { PageContainer } from '../../page-container';
-import { ShellLink } from '../../shell-link';
-import { useAccess, useShellServices } from '../../lib/shell/shell-services';
-import { useNow } from '../../use-now';
-import { nearestSurvivingKey } from '../../history-focus';
 import { ConversationStateGlyph } from '../../conversation-state';
 import { formatListTime } from '../../formats';
+import { nearestSurvivingKey } from '../../history-focus';
+import { useAccess, useShellServices } from '../../lib/shell/shell-services';
 import { useConversationName } from '../../lib/shell/use-assistant';
+import { PageContainer } from '../../page-container';
+import { ReadError } from '../../read-error';
+import { ShellLink } from '../../shell-link';
+import { ShowMoreButton } from '../../show-more-button';
+import { Skeleton } from '../../skeleton';
+import { useNow } from '../../use-now';
 
 /** The groups of the centre in screen order. */
 const GROUPS = ['waiting_for_you', 'new_answer', 'failed'] as const;

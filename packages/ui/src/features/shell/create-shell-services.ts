@@ -1,74 +1,77 @@
 'use client';
 
+import { AuiConfig, Tools } from '@assistant-ui/react';
+import { createElement } from 'react';
+import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+import { createStore } from 'zustand/vanilla';
+
 import {
-  createAwaitingCountStore,
-  type AwaitingCountStore,
-  createThreadFeed,
-  sourceOfKey,
-  type SearchStore,
   besideTabOf,
+  createAwaitingCountStore,
+  createComposerSeed,
+  createCurrentUserStore,
+  createFeedModelsRead,
+  createFeedStore,
+  createFeedTargetStore,
+  createListIndex,
+  createLiveStore,
+  createMcpConnectionsStore,
+  createNotificationCentreStore,
   createPanelStore,
+  createPlacesStore,
+  createSearchStore,
+  createShellStatusStore,
+  createSpendStore,
+  createTabRelay,
+  createThreadFeed,
+  createThreadListAdapter,
   followProjects,
   isFocusInPanel,
-  type PanelStore,
-  createLiveStore,
-  type LiveStore,
-  type OpenEventSource,
-  createTabRelay,
-  type TabRelay,
-  threadsApiClient,
-  type ThreadsApiClient,
-  createNotificationCentreStore,
-  type NotificationCentreStore,
-  createMcpConnectionsStore,
-  createCurrentUserStore,
-  type CurrentUserStore,
-  createFeedStore,
-  type FeedStore,
   launchNodesOf,
-  statusOf,
-  createSpendStore,
-  createListIndex,
-  type ListIndex,
-  createSearchStore,
-  createFeedTargetStore,
-  createComposerSeed,
-  type ComposerSeed,
-  returnMessage,
-  createShellStatusStore,
-  type ShellStatusStore,
-  createThreadListAdapter,
-  createPlacesStore,
-  type OperationNotifier,
-  createFeedModelsRead,
-  userApi,
   libraryApi,
   projectsApi,
+  returnMessage,
+  sourceOfKey,
+  statusOf,
+  threadsApiClient,
+  userApi,
+  type AwaitingCountStore,
+  type ComposerSeed,
+  type CurrentUserStore,
+  type FeedStore,
+  type ListIndex,
+  type LiveStore,
+  type NotificationCentreStore,
+  type OpenEventSource,
+  type OperationNotifier,
+  type PanelStore,
+  type SearchStore,
+  type ShellStatusStore,
+  type TabRelay,
+  type ThreadsApiClient,
 } from '@overture-os/client';
 import type { Project, RecordSummary } from '@overture-os/contracts';
-import { createElement } from 'react';
-import { AuiConfig, Tools } from '@assistant-ui/react';
-import { useTranslations } from 'use-intl';
-import { toast } from 'sonner';
-import { createStore } from 'zustand/vanilla';
-import { createLeaveGuard } from '../../documents/leave-guard';
-import { createEditDrafts } from '../../documents/edit-drafts';
+
 import {
   announcerWhile,
   createAnnouncerStore,
   type AnnouncerStore,
 } from '../../announcer-store';
+import type { AppLogger } from '../../app-platform';
+import { createEditDrafts } from '../../documents/edit-drafts';
+import { createLeaveGuard } from '../../documents/leave-guard';
+import { noteThreadMessageAccepted } from '../../lib/shell/message-accepted';
+import type { NotificationsStore } from '../../lib/shell/notifications';
 import type {
   Handoff,
   HandoffState,
   ShellServices,
   ThreadFeeds,
 } from '../../lib/shell/shell-services';
-import type { NotificationsStore } from '../../lib/shell/notifications';
-import { McpAppSlot } from '../chat/mcp-app/mcp-app-frame';
-import type { AppLogger } from '../../app-platform';
-import { noteThreadMessageAccepted } from '../../lib/shell/message-accepted';
 import type { ShellSections } from '../../lib/shell/shell-slots';
+import { McpAppSlot } from '../chat/mcp-app/mcp-app-frame';
+
 import { createShellSlots } from './shell-slots';
 
 function createHandoff(): Handoff {

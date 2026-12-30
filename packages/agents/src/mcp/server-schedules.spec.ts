@@ -2,6 +2,7 @@ import type { AgentContent, DeepAgentContent } from '@overture-os/contracts';
 import type { OwnedScheduleRow, ScheduleRow } from '@overture-os/db';
 
 import { createLibraryDouble, type LibraryDouble } from '../testing';
+
 import { ServerSchedules } from './server-schedules';
 
 const OWNER = '00000000-0000-4000-8000-0000000000a1';

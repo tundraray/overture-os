@@ -2,13 +2,12 @@ import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   READ_FILE_TOOL,
   SAVE_FILE_TOOL,
+  type AnswerToolCall,
+  type BackgroundScript,
+  type Confirmation,
+  type HistoryEntry,
 } from '@overture-os/contracts';
-import type {
-  AnswerToolCall,
-  BackgroundScript,
-  Confirmation,
-  HistoryEntry,
-} from '@overture-os/contracts';
+
 import type { DraftCall } from './draft';
 
 /** A saved file belongs immediately after its call in the answer. */
@@ -95,11 +94,11 @@ export function toolProgress(
   const artifact = {
     // The answer entry may mark a call done before the feed has read its result: until then the call still runs.
     state:
-      result !== undefined
-        ? 'done'
-        : call.state === 'done'
+      result === undefined
+        ? call.state === 'done'
           ? 'sending'
-          : call.state,
+          : call.state
+        : 'done',
     outcome,
     server: call.server,
     fileName: fileNameOf(call, fileNames),

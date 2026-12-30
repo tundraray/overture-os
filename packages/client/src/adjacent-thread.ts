@@ -1,4 +1,5 @@
 import type { HistoryGroup } from './history-groups';
+
 /** Where Alt+↑ / Alt+↓ lead from the conversation on screen (history-organisation AC-11.1). */
 type AdjacentThread =
   | { kind: 'open'; remoteId: string }

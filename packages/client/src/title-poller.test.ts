@@ -1,14 +1,16 @@
 import type { AssistantStream } from 'assistant-stream';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { threadSummary } from '@overture-os/contracts/testing';
+
 import {
   createShellStatusStore,
   type ShellStatusStore,
 } from './shell-status-store';
+import { server } from './test-setup';
 import { threadsApiClient } from './threads-api-client';
 import { createTitlePollStream, type TitlePollInput } from './title-poller';
-import { server } from './test-setup';
 
 const REMOTE_ID = 't-1';
 const THREAD_URL = `http://api.test/api/threads/${REMOTE_ID}`;
@@ -40,10 +42,10 @@ function serveThread(respond: (requestNumber: number) => Response) {
 
 /** Every value `titleWaiting[t-1]` takes, in order, starting from the initial one. */
 function recordTitleWaiting(status: ShellStatusStore): boolean[] {
-  const values = [status.getState().titleWaiting[REMOTE_ID] === true];
+  const values = [Boolean(status.getState().titleWaiting[REMOTE_ID])];
   status.subscribe((state) => {
-    const waiting = state.titleWaiting[REMOTE_ID] === true;
-    if (waiting !== values[values.length - 1]) values.push(waiting);
+    const waiting = Boolean(state.titleWaiting[REMOTE_ID]);
+    if (waiting !== values.at(-1)) values.push(waiting);
   });
   return values;
 }

@@ -9,6 +9,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+
 import {
   AdminUserListQuerySchema,
   CreateLocalUserBodySchema,
@@ -23,9 +24,11 @@ import {
   type SetPersonalAdminBody,
   type ShareUserPage,
 } from '@overture-os/contracts';
+
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { AdminOnly, OpenToUsers } from '../admin-only.decorator';
 import type { AuthedRequest } from '../auth-user';
+
 import { UsersService } from './users.service';
 
 /** Users for an administrator (design-identity.md, Contract Definitions). */

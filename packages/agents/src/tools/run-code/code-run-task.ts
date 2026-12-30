@@ -1,22 +1,23 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import { errorText, type Logger } from '@overture-os/common';
 import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
 import {
-  type CallKey,
   CodeCallsRepository,
   SettingsRepository,
+  type CallKey,
 } from '@overture-os/db';
 import {
   jsonByteLength,
   RUNTIME_CONFIG,
+  TaskControl,
   type RuntimeConfig,
   type StepContext,
   type StepEffects,
   type StepResult,
   type Task,
-  TaskControl,
   type TaskEndHookInput,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { agentOwner } from '../../agent/agent-state';
 import { AGENTS_LOGGER } from '../../agents.tokens';
@@ -30,6 +31,7 @@ import {
 import type { BackgroundExecution } from '../tool';
 import type { ToolExecution } from '../tool-execution';
 import { failureTextOf } from '../tool-runner';
+
 import {
   BackgroundRuns,
   type FinishedScript,

@@ -1,11 +1,11 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { FolderInputIcon, FolderMinusIcon, FolderPlusIcon } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
 import type { ThreadPlaceRequest } from '@overture-os/contracts';
-import { useMediaQuery } from './use-media-query';
+
 import {
-  MENU_ROW,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -13,7 +13,9 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
+  MENU_ROW,
 } from './dropdown-menu';
+import { useMediaQuery } from './use-media-query';
 
 /** The row's place in the list and what its menu does with it (history-organisation HO-03). */
 export type RowPlace = {

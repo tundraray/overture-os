@@ -1,30 +1,32 @@
 'use client';
 
-import { isMobileViewport } from '../../sidebar';
+import { ArrowUpRightIcon } from 'lucide-react';
+import { useCallback, useMemo } from 'react';
+import { useMessages, useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
+import { appPath, recordPath } from '@overture-os/client';
+import type { PluginActions } from '@overture-os/contracts';
+
+import { isNotFound } from '../../admin-errors';
+import { useLogger, type AppLogger } from '../../app-platform';
 import { buttonVariants } from '../../button';
-import { cn } from '../../utils';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
 import { focusShellTarget } from '../../focus';
-import { ShellLink } from '../../shell-link';
 import {
   useShellServices,
   type ShellServices,
 } from '../../lib/shell/shell-services';
-import { useCallback, useMemo } from 'react';
-import { ArrowUpRightIcon } from 'lucide-react';
-import { useMessages, useTranslations } from 'use-intl';
-import { useStore } from 'zustand';
-import { isNotFound } from '../../admin-errors';
-import { useLogger, type AppLogger } from '../../app-platform';
+import { pluginName } from '../../plugin-action';
+import { ShellLink } from '../../shell-link';
+import { isMobileViewport } from '../../sidebar';
 import { TabLoading, TabState } from '../../tab-state';
-import { LazyAppView } from './lazy-app-view';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+import type { Resource } from '../../use-resource';
+import { cn } from '../../utils';
 
 import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';
-import { appPath, recordPath } from '@overture-os/client';
-import type { PluginActions } from '@overture-os/contracts';
-import { pluginName } from '../../plugin-action';
-import type { Resource } from '../../use-resource';
+import { LazyAppView } from './lazy-app-view';
 import type { OpenPlugin } from './plugin-calls';
 
 /** What the tab of a shipped plugin's app reads of its panel: the plugins' actions and where it is open. */

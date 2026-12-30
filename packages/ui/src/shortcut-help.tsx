@@ -1,5 +1,7 @@
 'use client';
-import { cn } from './utils';
+
+import { useTranslations } from 'use-intl';
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './dialog';
 import { KeyPlate } from './key-plate';
 import {
@@ -8,7 +10,8 @@ import {
   type Shortcut,
 } from './keyboard-shortcuts';
 import { useApplePlatform } from './shell-shortcuts';
-import { useTranslations } from 'use-intl';
+import { cn } from './utils';
+
 /** The spoken word of a modifier plaque (MC-13); a key that is not a modifier is read as it shows. */
 const SPOKEN_KEYS = {
   Ctrl: 'ctrl',

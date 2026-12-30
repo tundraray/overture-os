@@ -16,14 +16,17 @@
 //   rule (UC-2, `packages/contracts/src/access/access-levels.spec.ts`).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   availableTools,
   type RecordedModelCall,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
 import {
-  AGENTS_TOOL_CONFIRMATION,
   AdminUserDetailSchema,
+  AGENTS_TOOL_CONFIRMATION,
   GrantSchema,
   McpToolViewSchema,
   RoleDetailSchema,
@@ -38,8 +41,7 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   auditOf,
   grantTo,
@@ -55,8 +57,8 @@ import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
 import {
   apiRequest,
   createUser,
-  type Method,
   seedSuperAdmin,
+  type Method,
   type Session,
 } from './support/session';
 

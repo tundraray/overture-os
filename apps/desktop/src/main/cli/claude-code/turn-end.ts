@@ -1,6 +1,8 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { CliFailure, CliFailureReason } from '@overture-os/contracts';
 import { z } from 'zod';
+
+import type { CliFailure, CliFailureReason } from '@overture-os/contracts';
+
 import type { CliEnd } from '../adapter';
 
 type AssistantError = NonNullable<

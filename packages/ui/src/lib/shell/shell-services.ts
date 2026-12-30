@@ -1,36 +1,39 @@
 'use client';
 
-import { createContext, useContext } from 'react';
 import type { AuiConfig } from '@assistant-ui/react';
+import { createContext, useContext } from 'react';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import type { StoreApi } from 'zustand/vanilla';
-import type { MyModels, Project, RecordSummary } from '@overture-os/contracts';
+
 import type {
   AccessState,
   AwaitingCountStore,
-  SearchStore,
-  PanelStore,
-  ThreadsApiClient,
+  ComposerSeed,
+  createThreadListAdapter,
+  CurrentUserStore,
+  FeedStore,
+  FeedTargetStore,
+  ListIndex,
   LiveStore,
   LiveTarget,
   McpConnectionsStore,
   NotificationCentreStore,
-  CurrentUserStore,
-  FeedStore,
-  ListIndex,
-  FeedTargetStore,
-  createThreadListAdapter,
+  PanelStore,
   PlacesStore,
-  SpendStore,
-  ComposerSeed,
+  SearchStore,
   ShellStatusState,
   ShellStatusStore,
+  SpendStore,
+  ThreadsApiClient,
 } from '@overture-os/client';
-import type { NotificationsStore } from './notifications';
+import type { MyModels, Project, RecordSummary } from '@overture-os/contracts';
+
+import type { AnnouncerStore } from '../../announcer-store';
 import type { EditDrafts } from '../../documents/edit-drafts';
 import type { LeaveGuard } from '../../documents/leave-guard';
-import type { AnnouncerStore } from '../../announcer-store';
+
+import type { NotificationsStore } from './notifications';
 import type { ShellSlots } from './shell-slots';
 
 export type HandoffState = { page: string | null };

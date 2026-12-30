@@ -24,7 +24,7 @@ export function quotePieces(text: string): QuotePiece[] {
       quote,
       text: quote
         ? lines.join('\n')
-        : lines.join('\n').replace(/^\n+|\n+$/g, ''),
+        : lines.join('\n').replaceAll(/^\n+|\n+$/g, ''),
     }))
     .filter((piece) => piece.quote || piece.text !== '');
 }

@@ -1,20 +1,22 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import type { Logger } from '@overture-os/common';
+
 import {
+  createFrameDecoder,
+  createOutputLimit,
+  encodeFrame,
+  frameLimitOf,
+  parseExecutorMessage,
   type ExecutorMessage,
   type FailReason,
   type HostMessage,
   type ProtocolViolation,
   type RunLimits,
   type ScriptError,
-  createFrameDecoder,
-  createOutputLimit,
-  encodeFrame,
-  frameLimitOf,
-  parseExecutorMessage,
 } from './executor/protocol';
 
 /** The API process kills the executor this long after the run's time limit (Runtime settings). */

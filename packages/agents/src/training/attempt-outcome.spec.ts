@@ -1,6 +1,6 @@
 import type { Assessment, RunNumbers } from '@overture-os/contracts';
 
-import { type AttemptPair, attemptOutcome } from './attempt-outcome';
+import { attemptOutcome, type AttemptPair } from './attempt-outcome';
 
 const numbers = (costUsd: number, durationMs = 1000): RunNumbers => ({
   ending: 'completed',

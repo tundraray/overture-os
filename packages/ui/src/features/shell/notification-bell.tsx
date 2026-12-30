@@ -1,16 +1,19 @@
 'use client';
+
+import { BellIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
-import { BellIcon } from 'lucide-react';
 import { useStore } from 'zustand';
+
 import { attentionTotal, NOTIFICATIONS_PATH } from '@overture-os/client';
-import { ShellLink } from '../../shell-link';
+
+import { buttonVariants } from '../../button';
 import { useShellServices } from '../../lib/shell/shell-services';
 import type { TourStepName } from '../../lib/shell/tour-step';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { buttonVariants } from '../../button';
-import { RAIL_BUTTON } from '../../sidebar';
 import { RailBadge } from '../../rail-badge';
+import { ShellLink } from '../../shell-link';
+import { RAIL_BUTTON } from '../../sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
 import { cn } from '../../utils';
 
 /**

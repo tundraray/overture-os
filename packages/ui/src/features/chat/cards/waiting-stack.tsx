@@ -1,11 +1,12 @@
 'use client';
 
 import type { FeedView } from '@overture-os/client';
+
+import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   WaitingStackView,
   type WaitingStackModel,
 } from '../../../waiting-stack';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import { useFeed } from '../feed/feed-context';
 
 export function WaitingStack({

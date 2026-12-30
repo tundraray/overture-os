@@ -11,6 +11,8 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+
 import {
   McpAccounts,
   McpRegistry,
@@ -23,12 +25,13 @@ import {
   type McpConnection,
   type SaveMcpTokenBody,
 } from '@overture-os/contracts';
-import type { Response } from 'express';
+
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { frontendOrigin } from '../identity/session/session-cookie';
 import { refuseCrossSite } from '../identity/session/session.guard';
 import { IdentitySettings } from '../identity/sign-in/identity-settings';
+
 import {
   adminServerPage,
   McpAdminService,

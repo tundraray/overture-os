@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { ASSESSED_TASKS_MIN } from './training';
 
 import { INT4_MAX } from '../access/access';
 import { ApiKeySchema, BaseUrlSchema } from '../access/model-providers';
+
+import { ASSESSED_TASKS_MIN } from './training';
 
 /** The memory tool that finds records by the meaning of a question. */
 export const SEARCH_MEMORY_TOOL = 'search_memory';

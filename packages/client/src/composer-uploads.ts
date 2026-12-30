@@ -1,10 +1,10 @@
-import { selectAttachments } from './composer-files';
 import {
   ApiRequestError,
   describeApiError,
   isAbortError,
   type uploadFile,
 } from './api-request';
+import { selectAttachments } from './composer-files';
 import {
   beforeText,
   holdsText,
@@ -171,7 +171,7 @@ export function tilesAsUploaded(
   tiles: readonly ComposerFile[],
 ): () => readonly ComposerFile[] {
   const now: (ComposerFile | null)[] = [...tiles];
-  tiles.forEach((tile, index) => {
+  for (const [index, tile] of tiles.entries()) {
     tile.outcome.then(
       (summary) => {
         now[index] = withState(tile, { status: 'uploaded', summary });
@@ -182,7 +182,7 @@ export function tilesAsUploaded(
           : withState(tile, { status: 'failed', error });
       },
     );
-  });
+  }
   return () => now.filter((tile) => tile !== null);
 }
 

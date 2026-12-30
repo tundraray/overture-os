@@ -1,36 +1,39 @@
 'use client';
 
+import { ChevronDownIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
+import { newRecordPath, recordPath } from '@overture-os/client';
+import {
+  LanguageSchema,
+  type Language,
+  type RecordSummary,
+} from '@overture-os/contracts';
+
 import { AppLink, useAppPlatform } from '../../app-platform';
+import { builtinName } from '../../builtin-name';
 import { Button } from '../../button';
-import { cn } from '../../utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../dropdown-menu';
-import { builtinName } from '../../builtin-name';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { PageContainer } from '../../page-container';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { sharedWithViewer, shownInLibrary } from './record-rules';
-import { useInChat } from './use-in-chat';
 import { PageHeader } from '../../page-header';
+import { cn } from '../../utils';
+
+import { LibraryCard } from './library-card';
+import { NewPluginDialog, useMayLeadPlugins } from './plugin-dialogs';
 import { CardGrid } from './record-card';
 import { LoadingGroups, RecordGroup } from './record-group';
-import { NewPluginDialog, useMayLeadPlugins } from './plugin-dialogs';
-import { useId, useState, type ReactNode } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
-import { ChevronDownIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
-import { useStore } from 'zustand';
-import {
-  LanguageSchema,
-  type Language,
-  type RecordSummary,
-} from '@overture-os/contracts';
-import { LibraryCard } from './library-card';
+import { sharedWithViewer, shownInLibrary } from './record-rules';
+import { useInChat } from './use-in-chat';
 import { useLibraryListRead } from './use-library-list-read';
-import { newRecordPath, recordPath } from '@overture-os/client';
 
 /** A group of one turned-on plugin: the plugin and its records of the active release. */
 type PluginGroup = { plugin: RecordSummary; records: RecordSummary[] };

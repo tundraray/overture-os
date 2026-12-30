@@ -1,8 +1,8 @@
 import type { ModelVerdict } from '@overture-os/agents';
 import {
+  providerRefusalReason,
   type ModelRefusedReason,
   type ProviderReadiness,
-  providerRefusalReason,
   type ReasoningLevel,
 } from '@overture-os/contracts';
 

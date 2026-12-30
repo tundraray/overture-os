@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { modelListView, type ModelListRow } from './model-list-view';
 
 const row = (

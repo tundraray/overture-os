@@ -9,22 +9,25 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
+  SectionNameRequestSchema,
+  SectionOrderRequestSchema,
   type Section,
   type SectionNameRequest,
-  SectionNameRequestSchema,
   type SectionOrderRequest,
-  SectionOrderRequestSchema,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { SectionsService } from './sections.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
 } from '../../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import type { AuthedRequest } from '../../identity/auth-user';
+
+import { SectionsService } from './sections.service';
 
 /**
  * The user's sections of his conversation list (history-organisation design-server.md, «Разделы»): its own

@@ -19,18 +19,20 @@
 //   read); the `notepad_create` row in a subagent's feed (DC-15; the `notepad_create` record's rule `documentCardOf` reads
 //   no card outside a conversation's feed).
 
-import { DOCUMENT_MAX_CHARS, type Document } from '@overture-os/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import { DOCUMENT_MAX_CHARS, type Document } from '@overture-os/contracts';
 import {
+  conversationView,
   fixtureTime,
   historyEntry,
-  conversationView,
-  threadSummary,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

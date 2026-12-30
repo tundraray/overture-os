@@ -11,11 +11,13 @@
 
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import type { ConversationView } from '@overture-os/contracts';
-import { consoleSink, createLogger } from '@overture-os/common';
 import type { Response } from 'supertest';
 import { describe, expect, it } from 'vitest';
+
+import { consoleSink, createLogger } from '@overture-os/common';
+import type { ConversationView } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,

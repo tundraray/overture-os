@@ -1,7 +1,9 @@
-import type { FileSummary } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { FileSummary } from '@overture-os/contracts';
+
 import type { HistoryEntry } from '../session/history-entries';
+
 import { agentFiles } from './agent-files';
 
 const file = (id: string, name: string): FileSummary => ({

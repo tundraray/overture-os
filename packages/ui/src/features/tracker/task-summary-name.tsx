@@ -1,10 +1,12 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import type {
   TrackerTaskStatus,
   TrackerTaskSummary,
 } from '@overture-os/contracts';
+
 import { shownLabels } from './tracker-labels';
 
 /**

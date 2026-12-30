@@ -1,3 +1,6 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
   AgentMessageKindSchema,
   ASSISTANT_TASK_TYPE,
@@ -5,8 +8,6 @@ import {
 } from '@overture-os/contracts';
 import { RuntimeTasksRepository } from '@overture-os/db';
 import { Inbox, type StepMessage } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import type { ToolCaller } from './tool';
 

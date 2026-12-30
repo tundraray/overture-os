@@ -1,8 +1,9 @@
 import { tokensOfBytes } from '../../model/token-estimate';
 import {
-  type HistoryEntry,
   withoutInnerCalls,
+  type HistoryEntry,
 } from '../../session/history-entries';
+
 import { entryBytes } from './compaction-rules';
 
 /** The tail's share of the room the threshold leaves the history after the answer room: a quarter (context-compaction KD-5). */

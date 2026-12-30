@@ -1,9 +1,10 @@
 import {
-  type DeepAgentContent,
   SkillContentSchema,
+  type DeepAgentContent,
   type VersionSkill,
 } from '@overture-os/contracts';
 import type { AgentVersionRow } from '@overture-os/db';
+
 import { ownerReads, type RecordHeader } from '../start/record-library';
 
 /** The skill versions the pairs of these contents pin, for one read of them all. */

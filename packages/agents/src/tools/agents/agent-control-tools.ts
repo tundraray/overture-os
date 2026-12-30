@@ -1,12 +1,13 @@
-import {
-  AgentMessageKindSchema,
-  type AgentStatus,
-  TRAINER_TASK_TYPE,
-} from '@overture-os/contracts';
-import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import { type CliAccess, CLI_REFUSAL_TEXT } from '../../cli/cli-access';
+import {
+  AgentMessageKindSchema,
+  TRAINER_TASK_TYPE,
+  type AgentStatus,
+} from '@overture-os/contracts';
+import type { TaskControl } from '@overture-os/runtime';
+
+import { CLI_REFUSAL_TEXT, type CliAccess } from '../../cli/cli-access';
 import { agentStatus } from '../../session/agent-view';
 import { messagePayload } from '../../session/resume';
 import type { Sessions } from '../../session/sessions';
@@ -14,22 +15,22 @@ import {
   descendantOf,
   descendantsOf,
   hasOpenQuestion,
-  type RunningScript,
   runningScriptsOf,
   scriptTasksOf,
+  type RunningScript,
 } from '../../session/task-tree';
 import {
   admitTrainerRevival,
-  type RevivalTerms,
   revivalTerms,
+  type RevivalTerms,
   type TrainerRevivalDeps,
 } from '../../training/trainer-revival';
 import { trainingIdOf } from '../../training/training-tree';
 import {
   done,
+  refused,
   type InCommitAgentTool,
   type OutsideAgentTool,
-  refused,
   type ToolCaller,
 } from '../tool';
 

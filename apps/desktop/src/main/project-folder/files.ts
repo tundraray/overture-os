@@ -1,9 +1,11 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+
 import type {
   ProjectFolderArgs,
   ProjectFolderValue,
 } from '@overture-os/contracts';
+
 import { ActionError } from './action-error';
 import { requireInFolder } from './folder-path';
 

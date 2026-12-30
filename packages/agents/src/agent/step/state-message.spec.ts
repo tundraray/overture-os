@@ -3,7 +3,8 @@ import type { SessionTask } from '@overture-os/db';
 
 import type { StateSection } from '../../session/history-entries';
 import type { AgentSnapshot } from '../../tools/agents/agent-control-tools';
-import { type CurrentState, listSections } from './state-message';
+
+import { listSections, type CurrentState } from './state-message';
 
 function task(
   number: number,

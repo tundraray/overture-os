@@ -1,19 +1,21 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { ArrowRightIcon, GiftIcon, XIcon } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import { describeApiError, userApi } from '@overture-os/client';
-import { Button } from '../../button';
-import { Popover, PopoverContent } from '../../popover';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { formatDay } from '../../formats';
-import { ShellLink } from '../../shell-link';
-import { useShellServices } from '../../lib/shell/shell-services';
+
 import { useLogger } from '../../app-platform';
+import { Button } from '../../button';
+import { formatDay } from '../../formats';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { Popover, PopoverContent } from '../../popover';
+import { ShellLink } from '../../shell-link';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+
 import {
   NEWS_ENTRIES,
   recentEntries,

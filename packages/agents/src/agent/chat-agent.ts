@@ -1,29 +1,32 @@
+import { Inject } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   ASK_USER_TOOL,
   CREATE_APP_TOOL,
   EDIT_APP_TOOL,
-  PROPOSE_STEPS_TOOL,
+  MANAGE_TASK_TOOL,
   PRESENT_TOOL,
+  PROPOSE_STEPS_TOOL,
   READ_SKILL_TOOL,
   START_TRAINER_TOOL,
-  MANAGE_TASK_TOOL,
   TRACKER_REPORT_TOOL,
 } from '@overture-os/contracts';
-import { type RecordHeader } from '../start/record-library';
 import type { StepContext, StepMessage } from '@overture-os/runtime';
-import { Inject } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
 import { NOTEPAD_TOOLS_WITHOUT_PAST } from '../deep/deep-definition';
 import {
-  type CatalogueLines,
   CHAT_LISTING_BUDGET,
   chatListing,
+  type CatalogueLines,
 } from '../start/chat-listing';
-import type { AgentTool } from '../tools/tool';
+import { type RecordHeader } from '../start/record-library';
 import { presentTool } from '../tools/presentation/present';
+import type { AgentTool } from '../tools/tool';
 import { StartTrainer } from '../training/start-trainer';
+
+import { agentOwner } from './agent-state';
 import { BaseAgent } from './base-agent';
 import { withCoreAgentPolicy } from './core-policy';
 import { FILES_AND_CODE } from './own-tools';
@@ -34,7 +37,6 @@ import {
   type TurnAnswer,
   type TurnEnd,
 } from './step/model-step';
-import { agentOwner } from './agent-state';
 
 /**
  * The chat: the root of a conversation, the agent the user talks to (design-agents.md KD-2, KD-6). Its task

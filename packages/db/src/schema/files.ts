@@ -1,4 +1,3 @@
-import { FileKindSchema } from '@overture-os/contracts';
 import {
   boolean,
   check,
@@ -8,6 +7,9 @@ import {
   text,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import { FileKindSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { conversations } from './conversations';
 import { createdAt, externalText, isOneOf } from './helpers';

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+
 import { AnswerLinkContext } from '../answer-link';
 import {
   fireEvent,
@@ -7,6 +8,7 @@ import {
   ShellServicesProvider,
 } from '../test-support';
 import { openEditor } from '../testing';
+
 import { BlockEditorView } from './block-editor/block-editor-view';
 
 afterEach(() => vi.restoreAllMocks());

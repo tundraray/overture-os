@@ -1,37 +1,36 @@
 'use client';
 
-import { useLogger } from '../../../app-platform';
-import { ACTION_BUTTON_CLASS, CopyAction } from '../../../message-actions';
-import { useCopyToClipboard } from '../../../use-copy-to-clipboard';
-import { cn } from '../../../utils';
-import { LINK_CLASS, UNSAFE_LINK_CLASS } from '../../../markdown-classes';
-import { CodeHeading, MarkdownBody } from '../../../markdown';
-import { AnswerLink, AnswerLinkContext } from '../../../answer-link';
-import { type MarkdownWarning, HighlightedCode } from '../../../code-highlight';
-
+import { useAuiState } from '@assistant-ui/react';
 import {
-  type CodeHeaderProps,
   escapeCurrencyDollars,
-  type MarkdownTextPrimitiveProps,
   memoizeMarkdownComponents,
   normalizeMathDelimiters,
+  type CodeHeaderProps,
+  type MarkdownTextPrimitiveProps,
   type SyntaxHighlighterProps,
 } from '@assistant-ui/react-markdown';
 import {
-  type ComponentProps,
-  type FC,
   createContext,
   memo,
   useContext,
   useEffect,
   useMemo,
   useState,
+  type ComponentProps,
+  type FC,
 } from 'react';
-import { useAuiState } from '@assistant-ui/react';
 import { useTranslations } from 'use-intl';
 
+import { AnswerLink, AnswerLinkContext } from '../../../answer-link';
+import { useLogger } from '../../../app-platform';
+import { HighlightedCode, type MarkdownWarning } from '../../../code-highlight';
+import { CodeHeading, MarkdownBody } from '../../../markdown';
+import { LINK_CLASS, UNSAFE_LINK_CLASS } from '../../../markdown-classes';
 import { linkPolicy } from '../../../markdown-policy';
+import { ACTION_BUTTON_CLASS, CopyAction } from '../../../message-actions';
 import { SourceMark } from '../../../source-link';
+import { useCopyToClipboard } from '../../../use-copy-to-clipboard';
+import { cn } from '../../../utils';
 
 type MarkdownTextProps = {
   componentsByLanguage?: MarkdownTextPrimitiveProps['componentsByLanguage'];

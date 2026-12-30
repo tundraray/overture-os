@@ -1,15 +1,17 @@
 'use client';
 
-import {
-  schedulePath,
-  type ScheduleMark,
-  type Language,
-} from '@overture-os/contracts';
-import { useTranslations } from 'use-intl';
 import { ClockIcon } from 'lucide-react';
 import type { FC, ReactNode } from 'react';
-import { cn } from './utils';
+import { useTranslations } from 'use-intl';
+
+import {
+  schedulePath,
+  type Language,
+  type ScheduleMark,
+} from '@overture-os/contracts';
+
 import { agentDescription } from './builtin-name';
+import { cn } from './utils';
 
 /**
  * MC-9, MC-10 (the task captions — custom-agents MC-21): the caption above a message or an answer. On a conversation the task is the first

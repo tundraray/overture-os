@@ -1,11 +1,12 @@
 import { Buffer } from 'node:buffer';
 import { describe, expect, it } from 'vitest';
+
 import {
   createFrameDecoder,
   encodeFrame,
   frameLimitOf,
-  type OutputMessage,
   parseExecutorMessage,
+  type OutputMessage,
 } from './protocol';
 
 // Frames read alike however the stream is cut.

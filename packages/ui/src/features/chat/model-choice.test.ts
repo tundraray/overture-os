@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { pickerPlace, type PickerPlace } from './model-choice';
 
 // trainer-continue KD-4, Invariant 3, AC-09.2: the button stands only where the user writes; the skeleton only

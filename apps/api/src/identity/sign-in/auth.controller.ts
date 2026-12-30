@@ -11,6 +11,8 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import type { CookieOptions, Request, Response } from 'express';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AssistantNameBodySchema,
@@ -41,7 +43,7 @@ import {
   type ThemeBody,
   type TimeZoneBody,
 } from '@overture-os/contracts';
-import type { CookieOptions, Request, Response } from 'express';
+
 import { AuditLog } from '../../audit/audit-log';
 import {
   RouteRequest,
@@ -50,7 +52,6 @@ import {
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { SettingsService } from '../../settings/settings.service';
 import type { AuthedRequest } from '../auth-user';
-import { LOGIN_REQUEST_TTL_MS } from './login-request';
 import { ProvidersService } from '../providers/providers.service';
 import { Public } from '../public.decorator';
 import {
@@ -65,8 +66,10 @@ import {
   setThemeCookie,
 } from '../session/session-cookie';
 import { SessionStore } from '../session/session.store';
-import { SignInService } from './sign-in.service';
 import { UsersService } from '../users/users.service';
+
+import { LOGIN_REQUEST_TTL_MS } from './login-request';
+import { SignInService } from './sign-in.service';
 
 /** Binds a provider sign-in to the browser that started it: its value is the request's `state` (DC-4). */
 const LOGIN_COOKIE = 'aos_login';

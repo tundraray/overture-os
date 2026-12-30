@@ -1,11 +1,13 @@
+import type { Tool } from '@modelcontextprotocol/client';
+import { z } from 'zod';
+
 import {
   MCP_APP_URI_PREFIX,
   McpServerModeSchema,
   type McpAppRefusalReason,
 } from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
-import type { Tool } from '@modelcontextprotocol/client';
-import { z } from 'zod';
+
 import type { ToolAccess } from '../access-gate';
 import type { JsonSchemaObject } from '../model/mastra-turn';
 import type { ToolDisplay } from '../tools/tool';

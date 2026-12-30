@@ -23,6 +23,8 @@
 // AC-23.3 (data) for its delegations: E2E-1 steps 4-6
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   createLatch,
   type ScriptedToolCall,
@@ -34,15 +36,15 @@ import {
   type ConversationView,
   type CreateRecordBody,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { waitFor } from '@overture-os/db/testing';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';

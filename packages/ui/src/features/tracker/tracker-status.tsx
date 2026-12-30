@@ -1,26 +1,27 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import {
   ChartPieIcon,
   ChevronDownIcon,
-  LoaderCircleIcon,
   CircleCheckIcon,
   CircleHelpIcon,
   CircleIcon,
   CircleSlashIcon,
   CircleXIcon,
   ContrastIcon,
+  LoaderCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
   TrackerTaskStatusSchema,
   type ActivityStatus,
   type TrackerTaskStatus,
 } from '@overture-os/contracts';
+
 import { buttonVariants } from '../../button';
-import { cn } from '../../utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,8 +29,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '../../dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
 import { FadeSlot } from '../../status-glyph';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+import { cn } from '../../utils';
 
 /** The statuses from the start of the work to its end: the order of the menu and of the list's filter. */
 export const TRACKER_STATUSES = TrackerTaskStatusSchema.options;

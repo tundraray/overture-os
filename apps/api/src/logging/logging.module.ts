@@ -1,5 +1,7 @@
 import { Global, Module } from '@nestjs/common';
+
 import { LOGGER } from '@overture-os/common';
+
 import { createAppLogger } from './app-logger';
 import { NestLoggerAdapter } from './nest-logger.adapter';
 

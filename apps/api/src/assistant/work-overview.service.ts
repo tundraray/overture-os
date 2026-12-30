@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { turnZoneOf } from '@overture-os/agents';
 import {
   activityPath,
@@ -11,34 +12,36 @@ import {
   threadPath,
 } from '@overture-os/contracts';
 import {
-  type ActivityListRow,
   AssistantActivitiesRepository,
   ConversationsRepository,
   DelayedMessagesRepository,
   IdentityUsersRepository,
   MessagesRepository,
-  type RootConversationRow,
   RuntimeTasksRepository,
   SchedulesRepository,
   TrackerTasksRepository,
+  type ActivityListRow,
+  type RootConversationRow,
 } from '@overture-os/db';
 import {
   CLOCK,
-  type Clock,
   QUESTION_TASK_TYPE,
   TaskControl,
+  type Clock,
 } from '@overture-os/runtime';
+
 import { conversationState } from '../chat/threads/chat-status';
 import { OPEN_STATUSES } from '../tracker/tracker.service';
+
 import { targetsOf } from './activity-state';
-import { ownCards, type OwnCard, type WorkItem, workItems } from './work-items';
-import { assignmentScope } from './work-scope';
+import { ownCards, workItems, type OwnCard, type WorkItem } from './work-items';
 import type {
   ActivityWork,
   AssistantWork,
   WorkConversation,
   WorkRecords,
 } from './work-records';
+import { assignmentScope } from './work-scope';
 
 const { in_progress, needs_decision } = ActivityStatusSchema.enum;
 

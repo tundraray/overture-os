@@ -7,7 +7,9 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
+
 import type { ConversationTraining } from '@overture-os/contracts';
+
 import { useCliClosed } from '../cli/cli-closed';
 import { useFeedSelector } from '../feed/feed-context';
 

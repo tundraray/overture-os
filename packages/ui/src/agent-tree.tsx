@@ -1,15 +1,19 @@
 'use client';
-import { useState, useId, type ReactNode } from 'react';
-import { isActive } from '@overture-os/client';
-import { cn } from './utils';
-import { Share2, ChevronDownIcon } from 'lucide-react';
-import { LanguageSchema, type AgentNode } from '@overture-os/contracts';
+
+import { ChevronDownIcon, Share2 } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
+
+import { isActive } from '@overture-os/client';
+import { LanguageSchema, type AgentNode } from '@overture-os/contracts';
+
 import { agentStatusView, type AgentStatusView } from './agent-status';
-import { SubagentRow, type OpenAgent } from './subagent-row';
 import { agentDescription } from './builtin-name';
 import { formatRunMinutes } from './formats';
+import { SubagentRow, type OpenAgent } from './subagent-row';
 import { useSecondsSince } from './use-seconds-since';
+import { cn } from './utils';
+
 export const subtreeWaits = (node: AgentNode): boolean =>
   node.status === 'awaiting_confirmation' || node.children.some(subtreeWaits);
 /** The icon of a conversation's sub-agents: their tree, their panel tab and the Overview's widget. */

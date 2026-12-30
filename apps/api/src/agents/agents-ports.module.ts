@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
@@ -13,6 +14,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import { Db, RuntimeTasksRepository } from '@overture-os/db';
 import { CLOCK, type Clock } from '@overture-os/runtime';
+
 import { AccessModule } from '../access/access.module';
 import { AccessService } from '../access/access.service';
 import { AuditLog } from '../audit/audit-log';
@@ -22,6 +24,7 @@ import { DesktopTurns } from '../desktop/desktop-turns';
 import { DesktopModule } from '../desktop/desktop.module';
 import { LibraryModule } from '../library/library.module';
 import { LibraryService } from '../library/library.service';
+
 import { AGENT_TEXT_DELTA_CHANNEL, DeltaPublisher } from './delta-publisher';
 
 /**

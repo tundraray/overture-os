@@ -7,13 +7,14 @@ import {
   modelProvider,
   providerRefusalReason,
   type CatalogModel,
+  type Language as Locale,
   type ModelProviderView,
   type ModelPurpose,
   type ModelUnavailableReason,
-  type Language as Locale,
 } from '@overture-os/contracts';
-import type { ModelsTranslator } from './translators';
+
 import type { ModelListRow } from './model-list-view';
+import type { ModelsTranslator } from './translators';
 
 /**
  * Model choice (model-providers design-web.md, KD-5): readiness of a model by the list of providers, the options

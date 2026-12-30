@@ -1,11 +1,12 @@
-import {
-  type FileKind,
-  MEGABYTE,
-  type ModelProviderKind,
-} from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { type FileDelivery, fileDeliveries } from './file-parts';
+import {
+  MEGABYTE,
+  type FileKind,
+  type ModelProviderKind,
+} from '@overture-os/contracts';
+
+import { fileDeliveries, type FileDelivery } from './file-parts';
 import { providerAdapter } from './providers/adapters';
 
 function file(kind: FileKind, mediaType: string, size: number) {

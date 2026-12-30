@@ -4,12 +4,13 @@ import type {
   RequestTool,
   StateSection,
 } from '../../session/history-entries';
+
 import {
-  type NewPlatformMessage,
   requestStateOf,
-  type RequestState,
   startText,
   withoutOldState,
+  type NewPlatformMessage,
+  type RequestState,
 } from './request-start';
 
 const AT = new Date(0);

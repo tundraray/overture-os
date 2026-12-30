@@ -1,12 +1,12 @@
 'use client';
 
-import { libraryApi, audienceApi } from '@overture-os/client';
+import { LoaderCircle, User, Users, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle, User, Users, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { audienceApi, libraryApi } from '@overture-os/client';
 import {
   ItemLevelSchema,
   LanguageSchema,
@@ -18,6 +18,7 @@ import {
   type RecordSummary,
   type RoleList,
 } from '@overture-os/contracts';
+
 import { builtinName, builtinRoleName } from '../../builtin-name';
 import { Button } from '../../button';
 import {
@@ -49,11 +50,12 @@ import {
 import { Skeleton } from '../../skeleton';
 import type { LibraryTranslator } from '../../translators';
 import {
-  USER_SEARCH_DELAY_MS,
   useDebouncedValue,
+  USER_SEARCH_DELAY_MS,
 } from '../../use-debounced-value';
 import { useResource, type Resource } from '../../use-resource';
 import { cn } from '../../utils';
+
 import { describeLibraryError } from './library-errors';
 import { useRecordAction } from './record-action';
 

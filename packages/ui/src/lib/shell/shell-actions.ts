@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext } from 'react';
+
 import type { PanelTab } from '@overture-os/client';
 
 export type ShellActions = {

@@ -1,4 +1,4 @@
-import { nextAttempt, type PastCandidate, pickPastTasks } from './round-rules';
+import { nextAttempt, pickPastTasks, type PastCandidate } from './round-rules';
 
 // Catches: an attempt started over the limit, over the window's rest or on fewer tasks than its check needs.
 describe('nextAttempt', () => {

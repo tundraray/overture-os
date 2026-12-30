@@ -2,25 +2,27 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
+import request, { type Test } from 'supertest';
+import type { App } from 'supertest/types.js';
+
 import {
   AdminUserSummarySchema,
   CurrentUserSchema,
 } from '@overture-os/contracts';
 import {
-  type DatabaseConnection,
   Db,
   IdentityRolesRepository,
   IdentitySessionsRepository,
   IdentityUsersRepository,
+  type DatabaseConnection,
 } from '@overture-os/db';
-import request, { type Test } from 'supertest';
-import type { App } from 'supertest/types.js';
+
 import { AuditLog } from '../../src/audit/audit-log';
-import { hashPassword } from '../../src/identity/sign-in/password';
 import {
-  SESSION_COOKIE,
   frontendOrigin,
+  SESSION_COOKIE,
 } from '../../src/identity/session/session-cookie';
+import { hashPassword } from '../../src/identity/sign-in/password';
 import { seedSuperAdmin as seedSuperAdminRow } from '../../src/identity/users/super-admin';
 
 /**

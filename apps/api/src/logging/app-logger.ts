@@ -1,11 +1,12 @@
 import * as Sentry from '@sentry/nestjs';
+
 import {
   consoleSink,
   createLogger,
   rememberSecret,
   sentrySink,
-  type LogLevel,
   type Logger,
+  type LogLevel,
 } from '@overture-os/common';
 
 const LOG_LEVELS: readonly LogLevel[] = ['debug', 'info', 'warn', 'error'];

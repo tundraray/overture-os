@@ -1,9 +1,10 @@
 'use client';
 
-import { cn } from './utils';
+import { ChevronRightIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { ChevronRightIcon } from 'lucide-react';
+
+import { cn } from './utils';
 
 /** Mono 12 / 18: up to 320 px in the tool-call block, whole in the decision card (tool-call.md). */
 const CODE = {

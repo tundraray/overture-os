@@ -1,19 +1,21 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+
 import {
   AgentsProviders,
-  type ModelProviderAuditState,
   ModelProviderError,
+  type ModelProviderAuditState,
   type ProviderRegistryView,
 } from '@overture-os/agents';
 import {
+  ModelProviderErrorCode,
   type CreateModelProviderBody,
   type ModelProviderCheck,
-  ModelProviderErrorCode,
   type ModelProviderView,
   type ProviderModelsLoad,
   type UpdateModelProviderBody,
 } from '@overture-os/contracts';
 import { ModelsRepository } from '@overture-os/db';
+
 import { AuditLog } from '../audit/audit-log';
 import { apiError } from '../common/api-error';
 

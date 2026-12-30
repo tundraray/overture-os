@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
 import { createLogger } from '@overture-os/common';
 import type { DesktopCommandResult } from '@overture-os/contracts';
+
 import { receiveCommands, type CommandRun } from './command-channel';
 
 const COMMAND = '00000000-0000-4000-8000-0000000000c1';

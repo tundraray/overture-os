@@ -2,6 +2,7 @@ import type { Logger } from '@overture-os/common';
 import type { FileSummary } from '@overture-os/contracts';
 
 import type { McpImage } from '../mcp/mcp-outcome';
+
 import type { ConversationFiles } from './conversation-files';
 
 /** The call whose images the closing saves: its owner, its agent, its id and tool, and the images its answer brought. */

@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { CircleX, LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { IdentityValidationReason } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import {
   describeApiError,
   isApiRequestError,
   userApi,
 } from '@overture-os/client';
+import { IdentityValidationReason } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import { FieldGroup } from '../../field';

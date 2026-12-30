@@ -12,26 +12,29 @@ import {
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   describeApiError,
   onNotFound,
   projectApiPath,
-  projectsApi,
   PROJECTS_PATH,
+  projectsApi,
 } from '@overture-os/client';
 import type { ProjectView } from '@overture-os/contracts';
+
 import { isNotFound } from '../../admin-errors';
 import { useAppPlatform, useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { LinkRowsSkeleton } from '../../link-row';
 import { PageHeader, useTitleOnTab } from '../../page-header';
 import { TabError } from '../../panel-read';
-import { useResource, type Resource } from '../../use-resource';
 import { useSidebar } from '../../sidebar';
 import { ThreadTitleField } from '../../thread-title-field';
 import { isFinePointer } from '../../use-media-query';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { useResource, type Resource } from '../../use-resource';
+
 import { ProjectActions } from './project-actions';
 import { ProjectFolder } from './project-folder';
 import { ProjectLists } from './project-lists';

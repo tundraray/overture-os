@@ -1,9 +1,12 @@
 'use client';
 
+import { useTranslations } from 'use-intl';
+
+import { quoteLines } from '@overture-os/client';
+
 import { Button } from '../../button';
 import type { AppsTranslator } from '../../translators';
-import { useTranslations } from 'use-intl';
-import { quoteLines } from '@overture-os/client';
+
 import { useAppScreen } from './app-screen-context';
 import type { CallFailure, FailureCause, PlacedFailure } from './call-outcome';
 import { failureReason } from './failure-reason';

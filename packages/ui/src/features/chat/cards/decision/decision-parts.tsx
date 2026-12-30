@@ -1,7 +1,9 @@
 'use client';
 
 import { useMessages, useTranslations } from 'use-intl';
+
 import type { Confirmation, DecisionRequest } from '@overture-os/contracts';
+
 import { ApprovalButton } from '../../../../approval-card';
 import { ErrorLine, type useDecisionSend } from '../../../../card-parts';
 import { toolCallLabels } from '../../../../tool-labels';

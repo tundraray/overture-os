@@ -1,6 +1,9 @@
 'use client';
+
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type { MyModel, MyModels } from '@overture-os/contracts';
+
 import { AgentStatus } from './agent-status';
 import {
   formatMonth,
@@ -33,7 +36,7 @@ export function quotaFailureText(
   row: MyModel | null,
   month: string,
 ): string {
-  if (row === null || row.quotaUsd === null) {
+  if (row?.quotaUsd == null) {
     return t('failedEvent', {
       reason: t('failureReason.quota_exhausted'),
     });

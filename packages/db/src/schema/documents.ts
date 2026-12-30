@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   boolean,
   check,
   foreignKey,
@@ -8,7 +7,9 @@ import {
   integer,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import { conversations } from './conversations';
 import { documentVersions } from './document-versions';

@@ -69,13 +69,16 @@
 //   suite red); `seed:access` on a clean development database - a developer tool, run by hand as `seed:mcp` is (mcp-connect AC-15.1).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   availableTools,
   createLatch,
+  typedText,
   type RecordedModelCall,
   type ScriptedToolCall,
   type TextScript,
-  typedText,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -93,9 +96,9 @@ import {
   type MyModel,
 } from '@overture-os/contracts';
 import { createDatabase, type DatabaseConnection } from '@overture-os/db';
+import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   addModel,
   allowRole,
@@ -105,12 +108,12 @@ import {
   revokeFrom,
   runModel,
   spendOf,
+  useRunModels,
   type McpTestTarget,
   type ModelPrices,
   type RunRole,
-  useRunModels,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
@@ -123,13 +126,12 @@ import {
   shareThroughPlugin,
 } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
-import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import {
   apiRequest,
   insertUser,
-  type Method,
   seedSuperAdmin,
   signInWithPassword,
+  type Method,
   type Session,
 } from './support/session';
 

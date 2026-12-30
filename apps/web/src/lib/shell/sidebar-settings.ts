@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { ProjectPreferencesSchema } from '@overture-os/contracts';
 
 /**

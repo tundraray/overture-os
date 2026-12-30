@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { createLogger, type LogRecord } from '@overture-os/common';
 import {
   type AgentVersion,
@@ -5,13 +7,12 @@ import {
   type SkillContent,
   type SkillVersion,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
 import { type RecordHeader } from '../start/record-library';
-import { skillScriptToolName } from './script-tool-name';
 
-import type { ToolCaller, ToolRunResult } from './tool';
 import { createReadSkillTool, ReadSkillArgsSchema } from './read-skill';
+import { skillScriptToolName } from './script-tool-name';
+import type { ToolCaller, ToolRunResult } from './tool';
 
 // plugins design-skills.md KD-2, KD-3, KD-6, Flow 1, Flow 2 (AC-01.2, AC-02.1, AC-03.1, AC-03.2, AC-06.2; plugins KD-3):
 // `read_skill` takes its skill only from the step's list — the task owner's `listVisible` — in every session, so a

@@ -1,21 +1,24 @@
 import { Injectable } from '@nestjs/common';
+
 import {
-  type ActivityCall,
   ActivityStatusSchema,
+  type ActivityCall,
   type ActivitySummary,
   type ActivityView,
 } from '@overture-os/contracts';
 import {
-  type ActivityListRow,
-  type ActivityRow,
   AssistantActivitiesRepository,
   RuntimeTasksRepository,
   SchedulesRepository,
+  type ActivityListRow,
+  type ActivityRow,
 } from '@overture-os/db';
+
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
+
 import { ActivityLinksService } from './activity-links.service';
-import { type LinkedWork, shownState, targetsOf } from './activity-state';
+import { shownState, targetsOf, type LinkedWork } from './activity-state';
 
 type Written<Action extends ActivityCall['action']> = Omit<
   Extract<ActivityCall, { action: Action }>,

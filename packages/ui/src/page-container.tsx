@@ -2,13 +2,14 @@
 
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { cn } from './utils';
+
 import {
   pageColumn,
   PageFade,
   useScrolled,
   type PageVariant,
 } from './page-column';
+import { cn } from './utils';
 
 const FooterSlotContext = createContext<HTMLElement | null>(null);
 

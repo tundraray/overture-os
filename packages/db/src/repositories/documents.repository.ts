@@ -1,9 +1,4 @@
 import {
-  CONVERSATION_TASK_TYPES,
-  HistoryEntryKindSchema,
-  HistoryEventSchema,
-} from '@overture-os/contracts';
-import {
   and,
   asc,
   desc,
@@ -16,6 +11,13 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, type PgSelect } from 'drizzle-orm/pg-core';
+
+import {
+  CONVERSATION_TASK_TYPES,
+  HistoryEntryKindSchema,
+  HistoryEventSchema,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   agents,
@@ -27,6 +29,7 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+
 import { containsPattern } from './contains-pattern';
 import { seesTree } from './project-visibility';
 import { seenByOwner } from './seen-by-owner';

@@ -4,15 +4,17 @@ import {
   Injectable,
   type OnModuleInit,
 } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
   done,
-  type InCommitAgentTool,
   inRootLaunchSet,
   McpAccounts,
   McpRegistry,
-  type OutsideAgentTool,
   refused,
   ToolRegistry,
+  type InCommitAgentTool,
+  type OutsideAgentTool,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
@@ -30,18 +32,19 @@ import {
   TEST_TEXT_MAX_CHARS,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
+  TrainingSkillUnavailableErrorSchema,
   type TrainerOfferCard,
   type TrainerPlanCard,
-  TrainingSkillUnavailableErrorSchema,
 } from '@overture-os/contracts';
-import { type TrainingRow, TrainingsRepository } from '@overture-os/db';
-import { z } from 'zod';
+import { TrainingsRepository, type TrainingRow } from '@overture-os/db';
+
 import { errorCodeOf } from '../common/api-error';
 import type { ChatContext, ChatReview } from '../library/library.types';
 import { recordListText } from '../library/records/record-listing';
 import { LibraryChatService } from '../library/tools/library-chat.service';
 import { chatContextOf, refusalOf } from '../library/tools/record-tools';
 import { SettingsService } from '../settings/settings.service';
+
 import { TestRunService } from './test-run.service';
 
 const [

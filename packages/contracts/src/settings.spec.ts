@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { parseSettingsValue, type SettingsKey } from './settings';
 
 // R8, KD-3: the key's schema is the only border of a stored value; a value outside it is a failure, never a default.

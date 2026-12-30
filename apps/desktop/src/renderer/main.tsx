@@ -1,3 +1,5 @@
+import { ArrowUpRight, LoaderCircle } from 'lucide-react';
+import { ThemeProvider } from 'next-themes';
 import {
   useCallback,
   useEffect,
@@ -7,23 +9,23 @@ import {
   type ReactNode,
 } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowUpRight, LoaderCircle } from 'lucide-react';
-import { ThemeProvider } from 'next-themes';
 import { toast } from 'sonner';
 import { IntlProvider, useTranslations } from 'use-intl';
+
+import { effectiveTheme } from '@overture-os/client';
 import {
   APP_NAME,
-  uiMessages,
-  formats,
   Button,
   DialogCloseLabel,
+  formats,
   LoginFrame,
   Toaster,
   TooltipProvider,
+  uiMessages,
 } from '@overture-os/ui';
 
-import { effectiveTheme } from '@overture-os/client';
 import type { DesktopSession } from '../shared/desktop';
+
 import { DesktopShell } from './desktop-shell';
 import { logger } from './logger';
 import { useComputerTimeZone } from './time-zone';
@@ -34,6 +36,7 @@ import {
   type UserChange,
   type Workspace,
 } from './workspace';
+
 import './styles.css';
 
 function SignIn() {
@@ -197,9 +200,13 @@ function App() {
   useEffect(() => {
     document.documentElement.lang = user?.language ?? 'en';
     // Until the server answers and after an expired session the window keeps the saved theme.
-    if (user !== null) chooseTheme(effectiveTheme(user));
+    if (user === null) {
+      document.title = APP_NAME;
+    }
     // The closed shell has let the title go; its last page is not for whoever signs in next.
-    else document.title = APP_NAME;
+    else {
+      chooseTheme(effectiveTheme(user));
+    }
   }, [user]);
 
   const connected = status === 'ready';

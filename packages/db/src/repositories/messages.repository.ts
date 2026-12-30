@@ -1,13 +1,4 @@
 import {
-  HistoryEventSchema,
-  OUTLINE_TEXT_MAX_CHARS,
-  RUN_CODE_TOOL,
-  SCRIPT_TOOL_PREFIX,
-  type ToolOutcome,
-  ToolOutcomeSchema,
-  type ToolSource,
-} from '@overture-os/contracts';
-import {
   and,
   asc,
   count,
@@ -27,9 +18,19 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+
+import {
+  HistoryEventSchema,
+  OUTLINE_TEXT_MAX_CHARS,
+  RUN_CODE_TOOL,
+  SCRIPT_TOOL_PREFIX,
+  ToolOutcomeSchema,
+  type ToolOutcome,
+  type ToolSource,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
-  USER_MESSAGE_KINDS,
   agents,
   agentVersions,
   conversations,
@@ -38,8 +39,10 @@ import {
   messages,
   messageText,
   runtimeTasks,
+  USER_MESSAGE_KINDS,
 } from '../schema';
 import { literal } from '../schema/helpers';
+
 import { isHiddenSnapshot } from './project-visibility';
 
 /** One group of a run's ended calls (`runEntryCounts`). */

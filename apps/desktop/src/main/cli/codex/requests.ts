@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
+
 import type { CliPermission } from '@overture-os/contracts';
+
 import type { CallBody, CliReply, CliTurnRun } from '../adapter';
 import { shown, shownPath } from '../event-text';
+
 import { plainCommand } from './calls';
 import type { Connection } from './connection';
 import {

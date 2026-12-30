@@ -1,36 +1,37 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import { useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useShownSearch } from '../../lib/shell/use-shown-search';
-import { ShellLink } from '../../shell-link';
-import { useSidebar } from '../../sidebar';
-import { isFinePointer } from '../../use-media-query';
-import { Button } from '../../button';
-import { Input } from '../../input';
+import { RotateCwIcon, SearchIcon, XIcon } from 'lucide-react';
 import {
-  useRef,
   useLayoutEffect,
-  type ReactNode,
+  useRef,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type RefObject,
 } from 'react';
-import type { ConversationMatch } from '@overture-os/contracts';
-import { RotateCwIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { Skeleton } from '../../skeleton';
-import { useNow } from '../../use-now';
+
 import {
   isSearchActive,
   matchKey,
   type SearchState,
   type SearchStore,
 } from '@overture-os/client';
+import { threadPath, type ConversationMatch } from '@overture-os/contracts';
+
+import { useLogger } from '../../app-platform';
+import { Button } from '../../button';
+import { focusShellTarget } from '../../focus';
+import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
+import { Input } from '../../input';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useShownSearch } from '../../lib/shell/use-shown-search';
 import { SEARCH_RESULT_ATTRIBUTE, SearchResult } from '../../search-result';
+import { ShellLink } from '../../shell-link';
+import { useSidebar } from '../../sidebar';
+import { Skeleton } from '../../skeleton';
+import { isFinePointer } from '../../use-media-query';
+import { useNow } from '../../use-now';
 
 const SEARCH_RESULT_SELECTOR = `[${SEARCH_RESULT_ATTRIBUTE}]`;
 

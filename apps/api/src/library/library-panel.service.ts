@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+
 import type {
   CreateRecordBody,
   RecordDetail,
@@ -6,16 +7,18 @@ import type {
   UpdateRecordBody,
 } from '@overture-os/contracts';
 import { Db } from '@overture-os/db';
+
 import { IdentityDirectory } from '../identity/identity-directory';
-import { LibraryRecords, notFound, readOnly } from './records/library-records';
-import { LibrarySave } from './records/library-save';
-import { isShipped } from './records/plugin-rules';
+
 import type {
   LibraryActor,
   PanelServerFacts,
   SaveBody,
   ServerFacts,
 } from './library.types';
+import { LibraryRecords, notFound, readOnly } from './records/library-records';
+import { LibrarySave } from './records/library-save';
+import { isShipped } from './records/plugin-rules';
 
 /**
  * The library of the admin panel (design-library.md, KD-2; plugins design-plugins.md, KD-8): its list holds the

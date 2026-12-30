@@ -9,17 +9,19 @@
 // Server-side proofs are not repeated here: schedule rules, rights and runs are apps/api schedules-search-memory-schedules (UC-1 .. UC-6).
 // The schedule page is tested only for its re-read after the term, with no live event to prompt it.
 
+import { cleanup, screen } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
 import {
   ScheduleViewSchema,
   type ScheduleBody,
   type ScheduleView,
 } from '@overture-os/contracts';
-import { cleanup, screen } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { fixtureId, threadList } from '@overture-os/contracts/testing';
+
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-import { fixtureId, threadList } from '@overture-os/contracts/testing';
 
 const API = 'http://api.test';
 const THREAD_ID = fixtureId(91);

@@ -48,6 +48,8 @@
 // - NFR-06 and DC-3, DC-4, AC-13.3 at the HTTP edge: INT-4; DC-5: INT-1 row E; DC-1: INT-1 rows A and F; DC-2: INT-3 row B
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   createLatch,
   modelError,
@@ -57,15 +59,15 @@ import {
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   LiveEventSchema,
-  type LiveDelta,
+  ThreadSummarySchema,
   type AgentNode,
   type ConversationView,
   type HistoryEntry,
-  ThreadSummarySchema,
+  type LiveDelta,
 } from '@overture-os/contracts';
-import { fixtureCallsOf, holdCall } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { waitFor } from '@overture-os/db/testing';
+import { fixtureCallsOf, holdCall } from '@overture-os/mcp-fixture';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -74,10 +76,10 @@ import {
   useRunModels,
 } from './support/access';
 import {
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';

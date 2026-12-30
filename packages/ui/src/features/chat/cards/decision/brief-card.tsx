@@ -8,7 +8,9 @@ import {
   type Ref,
 } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { DecisionRequest } from '@overture-os/contracts';
+
 import { ApprovalButton } from '../../../../approval-card';
 import {
   useCardEdit,
@@ -24,6 +26,7 @@ import {
   type BriefText,
 } from '../../../../decision-brief';
 import { Textarea } from '../../../../textarea';
+
 import { ActionCard } from './action-card';
 import { BriefRecordLabel, SelfLearningNote } from './decision-brief';
 import { REJECT, SendFailed } from './decision-parts';

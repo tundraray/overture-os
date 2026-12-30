@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
+
 import { isHeld, useShellServices } from '@overture-os/ui';
 
 /** Marks the spare history entry pushed while unsaved changes are held. */

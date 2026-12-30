@@ -18,30 +18,32 @@
 // - AC-07.1, AC-02.2, AC-05.1, AC-05.2 (one assignment per subagent, the final subagent's report is the answer): INT-2 A, INT-3 B
 // - the run view: INT-2 A; its isolation between owners: view-operations.spec.ts
 
+import { describe, expect, it } from 'vitest';
+
 import {
+  WAITING_RULE,
   type AgentHistoryEntry,
   type AgentView,
-  WAITING_RULE,
 } from '@overture-os/agents';
 import {
   conversationMessages,
   createLatch,
   createScriptedModel,
   inputLines,
-  type Latch,
   modelError,
+  type Latch,
   type Script,
   type ScriptedModel,
 } from '@overture-os/agents/testing';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
-  type FixtureFiles,
   fixtureCallsOf,
   holdCall,
+  type FixtureFiles,
 } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   childReportsOf,
   createAgentsHarness,
   deepAgentsUnder,
@@ -49,14 +51,14 @@ import {
   taskCall,
   TEST_MODEL_CHOSEN,
   TEST_MODEL_DEFAULT,
-  type TestDeepAgentRecord,
   testDeepAgent,
   testRecord,
   testSubagent,
   waitForStatus,
+  type AgentsHarness,
+  type TestDeepAgentRecord,
 } from './support/agentsHarness';
 import { LOGS_SERVER } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Name of the test root: the conversation that starts deep agents. */
 const ROOT_NAME = 'deep-agents-root';
@@ -258,7 +260,7 @@ function lastToolOutput(
   call: number,
 ): { toolName: string; output: unknown }[] {
   const messages = conversationMessages(script.calls[call - 1].messages);
-  const last = messages[messages.length - 1];
+  const last = messages.at(-1)!;
   if (last.role !== 'tool')
     throw new Error(
       `Call ${call} does not end with a tool result: ${inputLines(messages).join(' | ')}`,

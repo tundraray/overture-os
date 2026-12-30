@@ -1,18 +1,21 @@
 import { Body, Controller, HttpCode, Param, Post, Req } from '@nestjs/common';
+
 import {
   DecisionRequestSchema,
   type DecisionRequest,
   type DecisionResponse,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { AgentControlService } from './agent-control.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
 } from '../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import type { AuthedRequest } from '../identity/auth-user';
+
+import { AgentControlService } from './agent-control.service';
 
 /**
  * `POST /decisions/:decisionId` (design-chat.md, Flow 4): a decision on a request

@@ -1,34 +1,16 @@
 'use client';
 
-import {
-  Button,
-  cn,
-  StateBadge,
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  settingsHeading,
-  type Resource,
-  isNotFound,
-  rereadOnNotFound,
-  formatListTime,
-  CAPTION,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableResult,
-  type DataTableRow,
-  SavingSwitch,
-  type ModelsTranslator,
-} from '@overture-os/ui';
-import { useId, useRef, useState } from 'react';
 import { PlugIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
+
+import {
+  describeApiError,
+  formatModel,
+  isApiRequestError,
+  startTimer,
+} from '@overture-os/client';
 import {
   modelProvider,
   ModelProviderErrorCode,
@@ -37,17 +19,37 @@ import {
   type ModelProviderCheck,
   type ModelProviderView,
 } from '@overture-os/contracts';
-
 import {
-  formatModel,
-  describeApiError,
-  isApiRequestError,
-  startTimer,
-} from '@overture-os/client';
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  CAPTION,
+  cn,
+  DataTable,
+  formatListTime,
+  isNotFound,
+  rereadOnNotFound,
+  resourceTableState,
+  SavingSwitch,
+  settingsHeading,
+  StateBadge,
+  type DataTableColumn,
+  type DataTableResult,
+  type DataTableRow,
+  type ModelsTranslator,
+  type Resource,
+} from '@overture-os/ui';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { adminApi } from '@/features/admin/admin-api';
 import { providerKindText } from '@/features/admin/models/provider-kind';
 import { logger } from '@/lib/logger';
-import { ConfirmDialog } from '@/components/confirm-dialog';
+
 import { ModelProviderDialog } from './model-provider-dialog';
 import { ProviderModelsDialog } from './provider-models-dialog';
 import { useRecordDialog } from './use-record-dialog';

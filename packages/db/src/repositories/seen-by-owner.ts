@@ -1,6 +1,8 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+
 import { MEMORY_REVIEW_TASK_TYPE } from '@overture-os/contracts';
+
 import { seesRootProject } from './project-visibility';
 
 /**

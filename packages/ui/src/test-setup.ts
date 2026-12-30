@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest';
+
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
+
 import { resetTestPage } from './testing';
 import { server } from './testing/server';
 

@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   AgentsRepository,
@@ -11,7 +13,6 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessGate } from '../access-gate';
 import {
@@ -25,6 +26,7 @@ import type { RecordLibrary } from '../start/record-library';
 import { RunCodeTool } from '../tools/run-code/run-code';
 import type { AgentTool } from '../tools/tool';
 import { ToolRegistry } from '../tools/tool-registry';
+
 import { createProposeVersionTool } from './propose-version';
 import { createRetrainTool } from './retrain';
 import { createTrainerTools } from './trainer-tools';

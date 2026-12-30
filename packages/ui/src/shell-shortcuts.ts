@@ -1,5 +1,7 @@
 'use client';
+
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
+
 import {
   isApplePlatform,
   isShortcutBlocked,

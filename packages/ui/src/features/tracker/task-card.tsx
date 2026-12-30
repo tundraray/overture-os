@@ -1,16 +1,18 @@
 'use client';
 
-import { trackerTaskPath } from '@overture-os/contracts';
 import { useTranslations } from 'use-intl';
-import type { TrackerTaskView } from '@overture-os/contracts';
+
 import { trackerApi, type TaskCardData } from '@overture-os/client';
-import { TabState } from '../../tab-state';
+import { trackerTaskPath, type TrackerTaskView } from '@overture-os/contracts';
+
 import { isNotFound } from '../../admin-errors';
-import { useResource, type Resource } from '../../use-resource';
-import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-body';
 import { ShellLink } from '../../shell-link';
+import { TabState } from '../../tab-state';
 import { TRACKER_ICON } from '../../tracker-icon';
+import { useResource, type Resource } from '../../use-resource';
 import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
+
+import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-body';
 
 /**
  * The card's result word (design-extras.md, «Карточка задачи»): a delegation names its agent, a comment says it went

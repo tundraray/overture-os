@@ -1,26 +1,29 @@
 'use client';
 
-import { trackerTaskPath } from '@overture-os/contracts';
-import { useId, useRef, useState } from 'react';
 import { BotIcon, LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { trackerApi, describeApiError, startTimer } from '@overture-os/client';
-import type {
-  ChipRecord,
-  TrackerTaskSummary,
-  TrackerTaskView,
+import { useTranslations } from 'use-intl';
+
+import { describeApiError, startTimer, trackerApi } from '@overture-os/client';
+import {
+  trackerTaskPath,
+  type ChipRecord,
+  type TrackerTaskSummary,
+  type TrackerTaskView,
 } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
-import { cn } from '../../utils';
+import { CAPTION } from '../../documents/form-parts';
+import { failedText } from '../../server-text';
+import { ShellLink } from '../../shell-link';
 import { Skeleton } from '../../skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { CAPTION } from '../../documents/form-parts';
-import { ShellLink } from '../../shell-link';
+import { cn } from '../../utils';
+
 import { DelegateDialog } from './delegate-dialog';
 import { NewTaskField } from './new-task-field';
-import { failedText } from '../../server-text';
 import {
   TaskDueCell,
   TaskNarrowLine,

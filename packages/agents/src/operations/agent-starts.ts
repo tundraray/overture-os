@@ -1,7 +1,8 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import { Db } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
 import {
@@ -13,8 +14,8 @@ import {
 import { AgentsError } from '../errors';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import {
-  type AgentTaskInput,
   Sessions,
+  type AgentTaskInput,
   type SessionStart,
 } from '../session/sessions';
 import type { RecordLibrary } from '../start/record-library';

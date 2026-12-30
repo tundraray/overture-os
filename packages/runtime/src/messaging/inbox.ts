@@ -1,28 +1,30 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
   TaskStatusSchema,
   WaitReasonSchema,
+  type ChildFinishedPayload,
 } from '@overture-os/contracts';
 import {
   Db,
   RuntimeInboxRepository,
-  type RuntimeInboxRow,
   RuntimeTasksRepository,
+  type RuntimeInboxRow,
   type RuntimeTaskRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import { RuntimeError } from '../errors';
-import { isFinished, type TaskChange } from '../tasks/guarded-transition';
-import {
-  type EnqueuedMessage,
-  QUESTION_TASK_TYPE,
-  type StepMessage,
-} from '../steps/step-contract';
 import type { RuntimeConfig } from '../runtime-config';
 import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import {
+  QUESTION_TASK_TYPE,
+  type EnqueuedMessage,
+  type StepMessage,
+} from '../steps/step-contract';
+import { isFinished, type TaskChange } from '../tasks/guarded-transition';
 import { taskLogFields, writeHeld } from '../tasks/task-end';
 import { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
@@ -273,7 +275,7 @@ export class Inbox {
       from: TaskStatusSchema.options,
     });
     // Deleted while this message waited for the deletion: it must not revive the root.
-    if (!recipient || recipient.deletedAt !== null) throw notFound();
+    if (recipient?.deletedAt !== null) throw notFound();
     const messageId = randomUUID();
     const revive = message.revive ?? false;
     const seq = await this.repository.insert({

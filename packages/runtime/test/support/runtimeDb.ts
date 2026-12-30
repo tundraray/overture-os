@@ -1,6 +1,8 @@
-import { createDatabase } from '@overture-os/db';
 import type pg from 'pg';
+
+import { createDatabase } from '@overture-os/db';
 import { databaseUrl } from '@overture-os/db/testing';
+
 import { HANDLER_ROWS_TABLE } from './testHandlers';
 
 /**

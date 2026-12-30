@@ -1,22 +1,25 @@
 'use client';
+
+import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { LoaderCircleIcon } from 'lucide-react';
+
 import {
   McpConnectCardSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import { buttonVariants } from './button';
-import { cn } from './utils';
+
 import { ApprovalButton } from './approval-card';
+import { buttonVariants } from './button';
 import {
-  WaitingCard,
   ErrorLine,
   useDecisionSend,
+  WaitingCard,
   type WaitingCardProps,
 } from './card-parts';
 import { StatusGlyph } from './status-glyph';
 import { TokenField } from './token-field';
+import { cn } from './utils';
 
 type Pressed = 'connect' | 'notNow';
 /** An OAuth sign-in from the card or from "My access": a page that takes the tab, or a sign-in beside the app that can be cancelled. */

@@ -1,29 +1,32 @@
 'use client';
+
 import { GitBranchIcon } from 'lucide-react';
-import type { ReactNode, ReactElement } from 'react';
-import { useTranslations, useFormatter } from 'use-intl';
+import type { ReactElement, ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
 import type {
-  ThreadSummary,
   ThreadForksResponse,
+  ThreadSummary,
 } from '@overture-os/contracts';
+
 import { buttonVariants } from './button';
-import { Tooltip, TooltipTrigger, TooltipContent } from './tooltip';
 import {
   DropdownMenu,
-  DropdownMenuItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-import type { Resource } from './use-resource';
 import { formatListTime } from './formats';
 import {
-  OverviewWidget,
   OverviewList,
+  OverviewWidget,
+  ROW_BUTTON,
   RowLine,
   rowName,
-  ROW_BUTTON,
   type WidgetItems,
 } from './overview-widget';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import type { Resource } from './use-resource';
 
 const MENU_LINE = 'text-muted-foreground px-1.5 py-1 text-caption';
 

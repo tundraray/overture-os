@@ -2,24 +2,26 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
-import {
-  LanguageSchema,
-  ThreadsErrorCodeSchema,
-  type DocumentComment,
-} from '@overture-os/contracts';
+
 import {
   commentsApi,
   describeApiError,
   isApiRequestError,
 } from '@overture-os/client';
-import type { CommentPhrase } from '../../../documents/block-editor/comment-marks';
-import type { CommentPlace } from '../../../documents/comment-place';
-import { type Resource, useResource } from '../../../use-resource';
+import {
+  LanguageSchema,
+  ThreadsErrorCodeSchema,
+  type DocumentComment,
+} from '@overture-os/contracts';
+
 import type { AnnouncementKey } from '../../../announcer-store';
 import { useLogger } from '../../../app-platform';
+import type { CommentPhrase } from '../../../documents/block-editor/comment-marks';
+import type { CommentPlace } from '../../../documents/comment-place';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { useReloadOnReconnect } from '../../../lib/shell/use-reload-on-reconnect';
 import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useResource, type Resource } from '../../../use-resource';
 
 export type CommentsFilter = 'open' | 'resolved';
 

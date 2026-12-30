@@ -1,13 +1,26 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
+
 import {
-  type EditorMode,
-  type ModelNames,
   LIBRARY_PATH,
+  libraryClientOf,
   memoryPath,
   recordPath,
-  libraryClientOf,
+  type EditorMode,
+  type ModelNames,
 } from '@overture-os/client';
+import {
+  LanguageSchema,
+  pinnedRecordIds,
+  type DeepAgentBodyContent,
+  type RecordDetail,
+} from '@overture-os/contracts';
+
+import { builtinName } from '../../builtin-name';
 import { Button } from '../../button';
 import {
   Dialog,
@@ -17,30 +30,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../dialog';
-import { builtinName } from '../../builtin-name';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { describeLibraryError } from './library-errors';
-import { RecordLabel } from './record-label';
 import { useAdminTitles } from '../../lib/shell/use-admin-titles';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { PageHeader } from '../../page-header';
-import { DefinitionView } from './definition-view';
-import { useRecordAction } from './record-action';
-import { useCopyRecord } from './copy-record';
+
 import { AgentsField, useFieldCandidates } from './agent-fields';
 import { AgentScripts } from './agent-script';
+import { useCopyRecord } from './copy-record';
+import { DefinitionView } from './definition-view';
 import { EditorHeaderActions } from './editor-header';
+import { describeLibraryError } from './library-errors';
+import { useRecordAction } from './record-action';
+import { RecordLabel } from './record-label';
 import { useHeldRecord } from './use-held-record';
-import { useId, useState, type ReactNode } from 'react';
-import { LoaderCircle } from 'lucide-react';
-import { useLocale, useTranslations } from 'use-intl';
-import { toast } from 'sonner';
-import {
-  type DeepAgentBodyContent,
-  pinnedRecordIds,
-  type RecordDetail,
-  LanguageSchema,
-} from '@overture-os/contracts';
 
 export type DeepAgentRecord = Extract<RecordDetail, { kind: 'deep_agent' }>;
 

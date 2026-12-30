@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { snippetOf } from './search-snippet';
 
 /** `[` and `]` stand for the marks of `ts_headline`. */

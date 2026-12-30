@@ -1,19 +1,20 @@
 import {
+  NOTEPAD_TOOLS,
   type AgentVersion,
   type DeepAgentContent,
-  NOTEPAD_TOOLS,
 } from '@overture-os/contracts';
-import { type RecordHeader } from './record-library';
 
 import {
   DEEP_AGENT_RULES,
   LIST_DELEGATION_RULES,
   subagentStart,
 } from '../deep/deep-definition';
+
+import { type RecordHeader } from './record-library';
 import {
   agentLines,
-  type RunDefinition,
   runDefinition,
+  type RunDefinition,
   type RunStart,
 } from './run-definition';
 

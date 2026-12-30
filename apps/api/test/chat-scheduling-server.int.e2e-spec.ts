@@ -25,20 +25,22 @@
 //   of the prompt); a reading MCP call in a run (it builds no card, so the call rule is never asked).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   LIST_SCHEDULES_TOOL,
   MANAGE_SCHEDULE_TOOL,
   SCHEDULE_ACCESS_DROPPED_LINE,
+  ScheduleListResponseSchema,
+  ScheduleRunViewSchema,
+  ScheduleViewSchema,
   type ConversationView,
   type ScheduleBody,
-  ScheduleListResponseSchema,
   type ScheduleRule,
-  ScheduleRunViewSchema,
   type ScheduleView,
-  ScheduleViewSchema,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   auditOf,
@@ -47,7 +49,7 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { pointBuiltinsAt } from './support/library';
 import { createUser, seedSuperAdmin, type Session } from './support/session';

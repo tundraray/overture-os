@@ -1,9 +1,9 @@
 import {
-  type MentionRef,
   mentionRefOf,
+  SendRefusalSchema,
+  type MentionRef,
   type MessageContext,
   type Screen,
-  SendRefusalSchema,
 } from '@overture-os/contracts';
 import type {
   DelayedMessagesRepository,

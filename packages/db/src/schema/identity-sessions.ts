@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
+import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
 import {
   SessionSourceSchema,
   type SessionSource,
 } from '@overture-os/contracts';
-import { sql } from 'drizzle-orm';
-import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import { createdAt, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';

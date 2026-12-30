@@ -71,16 +71,18 @@
 //   replaced by the record tools of deep-agents agent-types.
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   CATALOGUE_HEADINGS,
   conversationMessages,
   createScriptedModel,
   DEFAULT_USAGE,
   listUnder,
+  typedText,
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
-  typedText,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -92,8 +94,8 @@ import {
   type HistoryEntry,
   type RecordDetail,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { waitFor } from '@overture-os/db/testing';
+
 import {
   addModel,
   allowRole,
@@ -101,10 +103,10 @@ import {
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import {
   appOfBoot,
   createTestApp,
@@ -114,9 +116,9 @@ import {
   agentBody,
   BUILTIN,
   createRecord,
+  listedNameOf,
   pointBuiltinsAt,
   recordName,
-  listedNameOf,
   setPluginEnabled,
   setRoleRights,
   shareThroughPlugin,

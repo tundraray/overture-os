@@ -1,7 +1,10 @@
-import type { UserStatus } from '@overture-os/contracts';
 import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+
+import type { UserStatus } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identityUsers } from '../schema';
+
 import { containsPattern } from './contains-pattern';
 import {
   IS_ADMIN,

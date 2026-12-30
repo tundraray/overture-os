@@ -26,16 +26,16 @@
 //   `findPast` query without the proposal column); a write over `DOCUMENT_MAX_CHARS` into the proposal (the unit table's row).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { NotepadDocuments } from '@overture-os/agents';
-import { type ScriptedToolCall, userText } from '@overture-os/agents/testing';
+import { userText, type ScriptedToolCall } from '@overture-os/agents/testing';
 import {
-  type ConversationView,
+  documentLine,
   DocumentSchema,
   DocumentVersionSchema,
   DocumentVersionsViewSchema,
-  documentLine,
   LiveEventSchema,
-  type MentionRef,
   NOTEPAD_APPEND_TOOL,
   NOTEPAD_CREATE_TOOL,
   NOTEPAD_LIST_TOOL,
@@ -43,10 +43,12 @@ import {
   SendMessageResponseSchema,
   ThreadDocumentsViewSchema,
   ThreadSummarySchema,
+  type ConversationView,
+  type MentionRef,
 } from '@overture-os/contracts';
 import { Db, DocumentsRepository } from '@overture-os/db';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -55,10 +57,10 @@ import {
   useRunModels,
 } from './support/access';
 import {
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';

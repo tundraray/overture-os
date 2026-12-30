@@ -1,8 +1,9 @@
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from './test-support';
-import type { FieldErrors } from './form-rules';
+
 import { AdminForm, AdminTextField } from './admin-form';
+import type { FieldErrors } from './form-rules';
+import { render, screen, waitFor } from './test-support';
 
 type Values = { login: string; name: string };
 

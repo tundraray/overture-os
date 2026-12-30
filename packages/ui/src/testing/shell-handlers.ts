@@ -1,3 +1,5 @@
+import { http, HttpResponse } from 'msw';
+
 import type {
   AgentNode,
   AgentTasksView,
@@ -15,7 +17,6 @@ import type {
   ThreadFilesResponse,
 } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
-import { http, HttpResponse } from 'msw';
 
 /**
  * Reads the shell makes on every mount whatever the test is about: the signed-in user (also the probe of a closed live

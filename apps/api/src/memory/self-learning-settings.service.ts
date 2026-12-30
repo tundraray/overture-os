@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
+
 import { rememberSecret } from '@overture-os/common';
 import type {
   SelfLearningSettings,
@@ -8,9 +9,10 @@ import type {
   VectorStoreSettings,
   VectorStoreView,
 } from '@overture-os/contracts';
+
 import {
-  SettingsService,
   settingsResponse,
+  SettingsService,
   type StoredSettings,
 } from '../settings/settings.service';
 

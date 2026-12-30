@@ -1,4 +1,5 @@
 import type { Language } from '@overture-os/contracts';
+
 import { TEXTS } from '../../i18n/texts';
 
 /** Every character sequence that a reader or a model may take for a new line. */
@@ -27,7 +28,7 @@ export function commentMessage(
   return TEXTS[language].commentToAgent({
     title: comment.title,
     quote: quoted(comment.quote),
-    author: comment.author?.replace(LINE_BREAK, ' ') ?? null,
+    author: comment.author?.replaceAll(LINE_BREAK, ' ') ?? null,
     text: quoted(comment.text),
   });
 }

@@ -1,4 +1,5 @@
 import type { CurrentUser } from '@overture-os/contracts';
+
 import type { TourStepName } from '../../lib/shell/tour-step';
 
 /**

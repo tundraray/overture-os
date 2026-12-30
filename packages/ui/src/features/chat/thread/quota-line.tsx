@@ -1,19 +1,21 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { CircleXIcon, TriangleAlertIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { MyModels } from '@overture-os/contracts';
 
 import type { SeedTarget } from '@overture-os/client';
+import type { MyModels } from '@overture-os/contracts';
+
+import { quotaResetDay, quotaWarningOf } from '../../../access-texts';
 import { Button } from '../../../button';
 import { formatDay, formatQuota } from '../../../formats';
-import { useFeedSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { useIsUnstarted } from './use-is-unstarted';
-import { quotaResetDay, quotaWarningOf } from '../../../access-texts';
 import { useResource } from '../../../use-resource';
+import { useFeedSelector } from '../feed/feed-context';
+
+import { useIsUnstarted } from './use-is-unstarted';
 
 /**
  * EL-05: the quota of the model chosen in the field — `chat.model` of a started conversation, the new one's choice or

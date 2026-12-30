@@ -1,21 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   CheckIcon,
   CopyIcon,
+  GitBranchIcon,
   LinkIcon,
+  LoaderCircle,
   Quote,
   StarIcon,
-  GitBranchIcon,
-  LoaderCircle,
   X,
 } from 'lucide-react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
+
+import type { TurnTime } from '@overture-os/client';
+
+import { formatDuration } from './formats';
 import { TooltipIconButton } from './tooltip-icon-button';
 import { cn } from './utils';
-import type { TurnTime } from '@overture-os/client';
-import { formatDuration } from './formats';
 
 /** The row sets the same square target for all message actions, including those added by the shell. */
 const MESSAGE_ACTIONS_CLASS =

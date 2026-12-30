@@ -1,3 +1,4 @@
+import { trainingStatus } from '@overture-os/agents';
 import type {
   AssessedAttempt,
   Attempt,
@@ -7,7 +8,6 @@ import type {
   TrainerClosedReason,
   TrainingStatus,
 } from '@overture-os/contracts';
-import { trainingStatus } from '@overture-os/agents';
 import type { AgentRecordRow, TrainingRow } from '@overture-os/db';
 
 /**
@@ -102,8 +102,7 @@ export function trainingOf(
   if (row === undefined) return null;
   const testRun = row.description !== null;
   return {
-    agentId:
-      agent !== undefined && agent.deletedAt === null ? row.agentId : null,
+    agentId: agent?.deletedAt === null ? row.agentId : null,
     trainingId: row.id,
     isRoot: row.id === agentId,
     testRun,

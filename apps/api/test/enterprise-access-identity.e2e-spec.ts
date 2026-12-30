@@ -21,6 +21,8 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigService } from '@nestjs/config';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AdminUserDetailSchema,
   AdminUserSummarySchema,
@@ -28,8 +30,9 @@ import {
   RoleDetailSchema,
   RoleListSchema,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { SYSTEM_ACTOR } from '../src/audit/audit-log';
+
 import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { apiRequest, createUser, signInWithPassword } from './support/session';

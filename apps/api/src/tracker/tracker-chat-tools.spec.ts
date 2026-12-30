@@ -1,3 +1,5 @@
+import { describe, expect, it, vi } from 'vitest';
+
 import {
   AgentsError,
   type InCommitAgentTool,
@@ -5,15 +7,16 @@ import {
 } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import {
-  type TaskToolArgs,
   TaskToolArgsSchema,
+  type TaskToolArgs,
   type TrackerTaskPatchBody,
   type TrackerTaskView,
 } from '@overture-os/contracts';
 import type { Db } from '@overture-os/db';
-import { describe, expect, it, vi } from 'vitest';
+
 import { apiError } from '../common/api-error';
 import type { UsersService } from '../identity/users/users.service';
+
 import { delegationRefusalOf, TrackerChatTools } from './tracker-chat-tools';
 import type { TrackerService } from './tracker.service';
 

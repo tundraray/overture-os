@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
-import type { RecordDetail } from '@overture-os/contracts';
+
 import { appsApi, libraryApi } from '@overture-os/client';
+import type { RecordDetail } from '@overture-os/contracts';
+
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useResource, type Resource } from '../../use-resource';
 import { useLiveRecord } from '../library/record-label';
-import { useShellServices } from '../../lib/shell/shell-services';
 
 /**
  * An app as its host opens it, with whether the viewer consented to this version; always for one's own app and for a

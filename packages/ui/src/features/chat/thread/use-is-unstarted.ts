@@ -1,6 +1,7 @@
 'use client';
 
 import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
+
 import { useIsAssistant } from '../../../lib/shell/use-assistant';
 import { useFeedSelector } from '../feed/feed-context';
 

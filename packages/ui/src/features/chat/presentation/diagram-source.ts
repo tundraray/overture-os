@@ -17,8 +17,8 @@ const LINE_IMAGE =
  * label. Mermaid fetches the picture while it draws, and one that does not load fails the whole diagram.
  */
 export function withoutExternalImages(source: string): string {
-  return source.replace(NODE_DATA, (_, data: string) => {
-    const inLines = data.replace(QUOTED, '').includes('\n');
+  return source.replaceAll(NODE_DATA, (_, data: string) => {
+    const inLines = data.replaceAll(QUOTED, '').includes('\n');
     const emptied = data.replace(
       inLines ? LINE_IMAGE : INLINE_IMAGE,
       (match: string, key: string | undefined) =>

@@ -1,6 +1,6 @@
 import {
-  type AssistantNameBody,
   CurrentUserSchema,
+  type AssistantNameBody,
   type CurrentUser,
   type Language,
   type LanguageBody,
@@ -12,6 +12,7 @@ import {
   type ThemeId,
   type TimeZoneBody,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 async function me(): Promise<CurrentUser> {

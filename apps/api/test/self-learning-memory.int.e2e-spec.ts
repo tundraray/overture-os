@@ -12,17 +12,18 @@
 //   memory index has no test.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { runModel } from './support/access';
 import { expectError } from './support/api';
 import {
   agentMemory,
-  memoryUser,
   memoryCall,
-  type MemoryWorld,
+  memoryUser,
   myMemory,
   openMemoryWorld,
   runAgent,
   sharedAgent,
+  type MemoryWorld,
 } from './support/memory';
 import { apiRequest, createUser } from './support/session';
 

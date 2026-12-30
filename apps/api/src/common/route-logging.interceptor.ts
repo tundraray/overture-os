@@ -1,15 +1,18 @@
 import {
-  type CallHandler,
-  type ExecutionContext,
   HttpException,
   Inject,
   Injectable,
   InternalServerErrorException,
-  type NestInterceptor,
   SetMetadata,
+  type CallHandler,
+  type ExecutionContext,
+  type NestInterceptor,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import { PATH_METADATA, SSE_METADATA } from '@nestjs/common/constants';
+import { Reflector } from '@nestjs/core';
+import { catchError, tap, throwError, type Observable } from 'rxjs';
+import type { z } from 'zod';
+
 import { AgentsError, type StartRefusalDetail } from '@overture-os/agents';
 import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
 import type {
@@ -17,9 +20,9 @@ import type {
   ThreadsErrorCode,
 } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
-import { catchError, type Observable, tap, throwError } from 'rxjs';
-import type { z } from 'zod';
+
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { httpError, httpErrorWith } from './api-error';
 
 const ROUTE_REQUEST = 'route_request';
@@ -153,7 +156,7 @@ function routeOf(context: ExecutionContext, method: string): string {
     Reflect.getMetadata(PATH_METADATA, context.getHandler()) as unknown,
   ]
     .flatMap((path) => (typeof path === 'string' ? [path] : []))
-    .map((path) => path.replace(/^\/+|\/+$/g, ''))
+    .map((path) => path.replaceAll(/^\/+|\/+$/g, ''))
     .filter((path) => path !== '');
   return `${method} /${paths.join('/')}`;
 }

@@ -1,7 +1,10 @@
+import { z } from 'zod';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
-  sameMentionRef,
   ChipRecordSchema,
   FileSummarySchema,
+  sameMentionRef,
   type ChipRecord,
   type CliChoice,
   type CurrentUser,
@@ -9,17 +12,16 @@ import {
   type MentionRef,
   type ModelChoice,
 } from '@overture-os/contracts';
-import { z } from 'zod';
-import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
-  withChips,
-  withPills,
   CliChipSchema,
   PillSchema,
   TEST_RUN_ACTION,
+  withChips,
+  withPills,
   type CliChip,
-  type SeedChip,
   type Pill,
+  type SeedChip,
 } from './composer-choices';
 import type {
   ComposerAttachment,

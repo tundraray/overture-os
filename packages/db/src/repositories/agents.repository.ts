@@ -1,4 +1,3 @@
-import type { Hypothesis } from '@overture-os/contracts';
 import {
   and,
   asc,
@@ -16,13 +15,17 @@ import {
   type SQLWrapper,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+
+import type { Hypothesis } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
+  agents,
   agentShares,
   agentVersions,
-  agents,
   pluginEnablements,
 } from '../schema';
+
 import { holdsViewer, type LibraryViewer } from './shares.repository';
 
 /** A row of `agents`. */

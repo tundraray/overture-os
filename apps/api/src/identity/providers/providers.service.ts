@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ProviderTypeSchema,
@@ -8,11 +9,14 @@ import {
   type ProviderView,
   type UpdateProviderBody,
 } from '@overture-os/contracts';
-import { IdentityProvidersRepository, Db } from '@overture-os/db';
+import { Db, IdentityProvidersRepository } from '@overture-os/db';
+
 import { AuditLog } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { IdentitySettings } from '../sign-in/identity-settings';
 import { redirectUriOf, SIGN_IN_SCOPES } from '../sign-in/oidc-sign-in';
+
 import {
   isComplete,
   parseProviderType,
@@ -22,7 +26,6 @@ import {
   type Provider,
   type ProviderOptionsInput,
 } from './provider-options';
-import { httpError } from '../../common/api-error';
 
 /**
  * The provider fields an audit entry keeps. The secret appears only when the admin sent a new one,

@@ -1,28 +1,30 @@
 'use client';
 
+import { useAui, useAuiState } from '@assistant-ui/react';
+import { createElement, useEffect, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
-  isOwnTextMessage,
   afterText,
   beforeText,
+  followUpload,
   holdsText,
   isNewChatTarget,
+  isOwnTextMessage,
   NEW_THREAD_TARGET,
   type ComposerFile,
   type SeedTarget,
   type SendFailure,
-  followUpload,
 } from '@overture-os/client';
-import { useTranslations } from 'use-intl';
-import { useStore } from 'zustand';
-import { useAui, useAuiState } from '@assistant-ui/react';
-import { createElement, useEffect, useRef, type ReactNode } from 'react';
+
 import { useBesideTab } from '../../../lib/shell/beside-tab';
 import { mainItemOf, selectMainItem } from '../../../lib/shell/main-thread';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { sendRefusalText } from '../../../send-refusal';
 import { isFolderError, PlaceError } from '../cli/cli-place';
 import { PlaceFailure } from '../cli/place-failure';
 import { useFeedSelector } from '../feed/feed-context';
-import { sendRefusalText } from '../../../send-refusal';
 
 /** Failures whose text went back to the field: a remounted composer does not paste it again. */
 const returnedFailures = new WeakSet<object>();

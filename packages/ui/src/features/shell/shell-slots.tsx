@@ -1,6 +1,20 @@
 'use client';
 
 import {
+  appBuildOf,
+  documentCardOf,
+  FEED_PART,
+  launchOf,
+  planCardOf,
+  PROCEDURE_TOOL,
+  procedureOf,
+  scheduleCardOf,
+  taskCardOf,
+  type DocumentPartData,
+  type NewDocumentData,
+  type PanelTab,
+} from '@overture-os/client';
+import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
@@ -32,21 +46,29 @@ import {
   TRAINER_PLAN_CONFIRMATION,
   type CliTool,
 } from '@overture-os/contracts';
+
+import type { ShellSections, ShellSlots } from '../../lib/shell/shell-slots';
+import { AppCard } from '../apps/app-card';
+import { ConnectCard } from '../chat/cards/connect-card';
+import { ActionCard } from '../chat/cards/decision/action-card';
+import { BriefCard } from '../chat/cards/decision/brief-card';
+import { RecordCard } from '../chat/cards/decision/record-card';
+import { StepsCard } from '../chat/cards/decision/steps-card';
 import {
-  type PanelTab,
-  appBuildOf,
-  documentCardOf,
-  FEED_PART,
-  launchOf,
-  planCardOf,
-  PROCEDURE_TOOL,
-  procedureOf,
-  scheduleCardOf,
-  taskCardOf,
-  type DocumentPartData,
-  type NewDocumentData,
-} from '@overture-os/client';
+  AnswerRefusedLine,
+  EventLine,
+  NewsLine,
+  QueuedLine,
+} from '../chat/cards/event-line';
+import { InstructionsCard } from '../chat/cards/instructions-card';
+import { DocumentCompact } from '../chat/cards/notepad-document';
+import { PlanCard } from '../chat/cards/plan-card';
 import { ElicitationCard, QuestionCard } from '../chat/cards/question-card';
+import { QuestionReceipt } from '../chat/cards/question-receipt';
+import { cliCallOf } from '../chat/cli/cli-call';
+import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
+import { CliOfflineLine } from '../chat/cli/cli-lines';
+import { CliRow } from '../chat/cli/cli-row';
 import {
   feedPartComponents,
   feedToolkit,
@@ -55,27 +77,6 @@ import {
 import { presentationSpec } from '../chat/presentation/presentation-spec';
 import { PresentationView } from '../chat/presentation/presentation-view';
 import { ProcedureRow } from '../chat/thread/tool-fallback.aui';
-import type { ShellSections, ShellSlots } from '../../lib/shell/shell-slots';
-import { cliCallOf } from '../chat/cli/cli-call';
-import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
-import { CliOfflineLine } from '../chat/cli/cli-lines';
-import { CliRow } from '../chat/cli/cli-row';
-import { ConnectCard } from '../chat/cards/connect-card';
-import { ActionCard } from '../chat/cards/decision/action-card';
-import { BriefCard } from '../chat/cards/decision/brief-card';
-import { RecordCard } from '../chat/cards/decision/record-card';
-import { StepsCard } from '../chat/cards/decision/steps-card';
-import {
-  AnswerRefusedLine,
-  NewsLine,
-  EventLine,
-  QueuedLine,
-} from '../chat/cards/event-line';
-import { InstructionsCard } from '../chat/cards/instructions-card';
-import { DocumentCompact } from '../chat/cards/notepad-document';
-import { PlanCard } from '../chat/cards/plan-card';
-import { QuestionReceipt } from '../chat/cards/question-receipt';
-import { AppCard } from '../apps/app-card';
 import { ScheduleCard } from '../schedules/schedule-card';
 import { TaskCard } from '../tracker/task-card';
 import { OfferCard } from '../training/offer-card';
@@ -86,6 +87,7 @@ import { TrainerFooter } from '../training/trainer-footer';
 import { TrainingBlock } from '../training/training-block';
 import { TrainingCompact, TrainingRoundLine } from '../training/training-card';
 import { TrainingLine } from '../training/training-line';
+
 import { DOCUMENT_PARTS } from './shell-document';
 
 /** A document card's tab; none for a document without a number yet and for an inherited one, which stays with the source conversation. */

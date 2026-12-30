@@ -16,12 +16,14 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import type { Response } from 'express';
+
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ForkRequestSchema,
   HistoryQuerySchema,
   ImportTitleSuffixSchema,
-  MAX_FILE_MB_MAX,
   MarkSeenRequestSchema,
+  MAX_FILE_MB_MAX,
   ModelChoiceSchema,
   RenameThreadRequestSchema,
   SendThreadMessageRequestSchema,
@@ -50,20 +52,21 @@ import {
   type ThreadSummary,
   type ToolPair,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { receiveForm } from '../receive-form';
-import { PromptsService } from '../prompts/prompts.service';
-import { ConversationsService } from './conversations.service';
-import { TitleService } from './title.service';
+
 import { httpError } from '../../common/api-error';
-import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
 } from '../../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import type { AuthedRequest } from '../../identity/auth-user';
+import { PromptsService } from '../prompts/prompts.service';
+import { receiveForm } from '../receive-form';
+
+import { ConversationsService } from './conversations.service';
+import { TitleService } from './title.service';
 
 /**
  * The conversation routes (design-chat.md, Contract Definitions): the former list, create, read, rename

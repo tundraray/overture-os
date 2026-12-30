@@ -1,13 +1,15 @@
 import { Module } from '@nestjs/common';
+
 import { AgentsModule } from '../agents/agents.module';
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
 import { ProjectsModule } from '../projects/projects.module';
+
 import { AppsController } from './apps.controller';
 import { AppsService } from './apps.service';
+import { BuildTools } from './build-tools';
 import { PluginActionsController } from './plugin-actions.controller';
 import { PluginActionsService } from './plugin-actions.service';
-import { BuildTools } from './build-tools';
 
 /**
  * The apps' module (port-module-split.md): it imports `AgentsModule` for the tools library, the app's store and the MCP bridge, and

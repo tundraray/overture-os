@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WebPushError } from 'web-push';
+
 import { settledOutcome } from './push-sender';
 
 const refused = (statusCode: number): PromiseSettledResult<never> => ({

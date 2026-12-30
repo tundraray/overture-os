@@ -1,11 +1,14 @@
 'use client';
 
-import { useCallback } from 'react';
 import { useAui } from '@assistant-ui/react';
-import { useTranslations } from 'use-intl';
+import { useCallback } from 'react';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+
 import { describeApiError } from '@overture-os/client';
+
 import { useLogger } from '../../app-platform';
+
 import { useShellServices } from './shell-services';
 
 /**

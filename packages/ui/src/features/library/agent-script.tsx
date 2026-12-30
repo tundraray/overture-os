@@ -1,19 +1,6 @@
 'use client';
 
-import { Button } from '../../button';
-import { cn } from '../../utils';
-import { Textarea } from '../../textarea';
-import {
-  AdminRadioField,
-  AdminSelectField,
-  AdminTextField,
-} from '../../admin-form';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { describeLibraryError, type LibraryErrorText } from './library-errors';
-import { schemaText } from './agent-script-change';
-import { asScript, ScriptView } from './script-view';
+import { LoaderCircle } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -22,18 +9,34 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
+import { describeApiError } from '@overture-os/client';
 import {
-  SKILL_SCRIPTS_MAX,
   ScriptSchema,
+  SKILL_SCRIPTS_MAX,
   type Script,
   type SkillScript,
 } from '@overture-os/contracts';
-import { describeApiError } from '@overture-os/client';
-import { ConfirmDialog } from '../../confirm-dialog';
+
+import {
+  AdminRadioField,
+  AdminSelectField,
+  AdminTextField,
+} from '../../admin-form';
 import { useLogger } from '../../app-platform';
+import { Button } from '../../button';
+import { ConfirmDialog } from '../../confirm-dialog';
+import { CAPTION } from '../../documents/form-parts';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
+import { FormError } from '../../form-feedback';
+import { Textarea } from '../../textarea';
+import { cn } from '../../utils';
+
+import { schemaText } from './agent-script-change';
+import { describeLibraryError, type LibraryErrorText } from './library-errors';
 import { scriptSchemaReason } from './script-schema-reason';
+import { asScript, ScriptView } from './script-view';
 
 /** The fields a form error can name; class and owner are chosen, never typed. */
 const TYPED_FIELDS = [

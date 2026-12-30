@@ -1,9 +1,12 @@
-import type { LibraryRecordCard } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import type { LibraryRecordCard } from '@overture-os/contracts';
+
 import type { IdentityDirectory } from '../../identity/identity-directory';
 import type { ChatContext, ChatRecordInput } from '../library.types';
 import type { LibraryRecords } from '../records/library-records';
 import type { LibrarySave } from '../records/library-save';
+
 import { chatScope, LibraryChatService } from './library-chat.service';
 
 const USER = 'user-a';

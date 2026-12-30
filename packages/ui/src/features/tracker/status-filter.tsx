@@ -2,6 +2,7 @@
 
 import { ListChecksIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import {
   Select,
   SelectContent,
@@ -9,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../select';
+
 import {
   TrackerStatusGlyph,
   type ShownStatus,

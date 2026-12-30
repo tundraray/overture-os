@@ -1,26 +1,29 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  MatchPlaceSchema,
+  SEARCH_PAGE_SIZE,
   type ConversationMatch,
   type ConversationSearchQuery,
   type ConversationSearchResponse,
-  MatchPlaceSchema,
-  SEARCH_PAGE_SIZE,
 } from '@overture-os/contracts';
 import {
+  ConversationSearchRepository,
   type ConversationSearchInput,
   type ConversationSearchRow,
-  ConversationSearchRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
+
+import { httpError } from '../../common/api-error';
 import {
   CursorTimeSchema,
   decodeCursor,
   pageOf,
 } from '../../common/opaque-cursor';
+
 import { parseHeadline, snippetOf } from './search-snippet';
 import { strictThenLoose } from './strict-then-loose';
-import { httpError } from '../../common/api-error';
 
 /**
  * Position of the last place of a page: its time in ms, its key, and `l` when the pages are of the loose query —

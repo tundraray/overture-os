@@ -1,26 +1,29 @@
-import { type HttpException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type HttpException } from '@nestjs/common';
+
 import {
   attachedFiles,
   ConversationOperations,
-  ViewOperations,
   ModelClient,
   ModelNotConfiguredError,
   ModelRefusedError,
   OwnerDisabledError,
+  ViewOperations,
   type UserMessageEntry,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { ThreadSummary } from '@overture-os/contracts';
+
+import { httpError } from '../../common/api-error';
+
 import { ownedOrdinaryRoot, ownedRoot } from './owned-root';
 import { toThreadSummary } from './thread-summary';
 import {
   buildTitlePrompt,
-  normalizeGeneratedTitle,
   fileNamesTitle,
+  normalizeGeneratedTitle,
   TITLE_SYSTEM_PROMPT,
   type TitleSource,
 } from './title-rules';
-import { httpError } from '../../common/api-error';
 
 /** Output budget of the title call without reasoning: a title is at most 80 characters. */
 const TITLE_MAX_OUTPUT_TOKENS = 64;

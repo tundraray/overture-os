@@ -1,44 +1,13 @@
 'use client';
 
 import {
-  failedText,
-  useIsMobile,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  cn,
-  StateBadge,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Skeleton,
-  useFoundAnnouncement,
-  foldForMatch,
-  Checkbox,
-  AdminSelectField,
-  AdminTextField,
-  CAPTION,
-  FormError,
-  type AdminFormApi,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  type Resource,
-  fieldErrorText,
-  type FieldRuleKey,
-  type ModelValues,
-  useShellServices,
-} from '@overture-os/ui';
+  ChevronRightIcon,
+  LoaderCircle,
+  RotateCwIcon,
+  SearchIcon,
+  XIcon,
+} from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
 import {
   useEffect,
   useId,
@@ -47,14 +16,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import {
-  ChevronRightIcon,
-  LoaderCircle,
-  RotateCwIcon,
-  SearchIcon,
-  XIcon,
-} from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import {
   PRICE_FIELDS,
   type ModelDefaults,
@@ -64,22 +27,60 @@ import {
   type ProviderModel,
   type ProviderModelsLoad,
 } from '@overture-os/contracts';
+import {
+  AdminSelectField,
+  AdminTextField,
+  Button,
+  CAPTION,
+  Checkbox,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  failedText,
+  fieldErrorText,
+  foldForMatch,
+  FormError,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  StateBadge,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  useFoundAnnouncement,
+  useIsMobile,
+  useShellServices,
+  type AdminFormApi,
+  type FieldRuleKey,
+  type ModelValues,
+  type Resource,
+} from '@overture-os/ui';
 
 import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
-import { describeApiError, isApiRequestError } from '@overture-os/client';
-
 import { logger } from '@/lib/logger';
+
+import { notifyAdded } from './model-dialog';
 import {
   ChatModelFields,
   ChatPrices,
+  createBodyOf,
   EmbeddingPrice,
   LongContextPrices,
-  createBodyOf,
   modelValuesOf,
   setPurpose,
 } from './model-fields';
-import { notifyAdded } from './model-dialog';
 import { addRefusalOf, needsInput, reviewErrors } from './provider-models';
 
 const LOG_EVENT = 'admin: provider models';

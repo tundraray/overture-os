@@ -1,9 +1,9 @@
+import { isApiRequestError } from '@overture-os/client';
 import {
   AccessErrorCode,
   PRICE_FIELDS,
   type PriceField,
 } from '@overture-os/contracts';
-import { isApiRequestError } from '@overture-os/client';
 import {
   modelRules,
   type FieldRuleKey,

@@ -1,9 +1,11 @@
 import { renderHook } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+
 import {
   createTestLiveSource,
   createTestShellServices,
 } from '../../test-support';
+
 import { ShellServicesContext } from './shell-services';
 import { useReloadOnThreadChange } from './use-reload-on-thread-change';
 

@@ -1,7 +1,8 @@
 'use client';
 
-import { cn } from '../../utils';
 import { Skeleton } from '../../skeleton';
+import { cn } from '../../utils';
+
 import { TaskPropertiesSkeleton } from './task-properties';
 import { SubtasksSkeleton } from './task-subtasks';
 

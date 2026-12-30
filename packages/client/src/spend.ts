@@ -1,7 +1,9 @@
-import type { SpendResponse } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { ThreadsApiClient } from './threads-api-client';
+
+import type { SpendResponse } from '@overture-os/contracts';
+
 import { describeApiError } from './api-request';
+import type { ThreadsApiClient } from './threads-api-client';
 
 /** SP-01 as the user block reads it; the block words it (design-web.md, KD-5). */
 export type SpendState =

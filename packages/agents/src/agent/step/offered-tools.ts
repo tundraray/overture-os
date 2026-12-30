@@ -2,19 +2,20 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   choosesTrainer,
   inPlanMode,
-  type ModelCallPurpose,
   PROPOSE_STEPS_TOOL,
   ScheduleAccessSchema,
+  type ModelCallPurpose,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
-import { awaitsTrainer } from '../../training/start-trainer';
 import type { NewHistoryEntry, UserMessageEntry } from '../../session/history';
-import type { Attendance, ToolCaller } from '../../tools/tool';
 import { procedureReadTool } from '../../tools/procedure-read-only';
+import type { Attendance, ToolCaller } from '../../tools/tool';
 import { isMcp, type SessionTool } from '../../tools/tool-registry';
+import { awaitsTrainer } from '../../training/start-trainer';
 import type { BaseAgent } from '../base-agent';
 import { answeredByTheUser, type ToolFacts } from '../rules/call-rule';
+
 import { schedulesOfTurn } from './schedule-grant';
 
 /** The marks of the root's last message as its own step reads them (message-mark.md); a subagent's step has none. */

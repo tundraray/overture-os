@@ -14,6 +14,8 @@
 // another's. Response bodies are parsed with the `@overture-os/contracts` schemas.
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AdminUserDetailSchema,
   DEEP_AGENT_TASK_TYPE,
@@ -23,21 +25,21 @@ import {
   type ThreadSummary,
 } from '@overture-os/contracts';
 import { QUESTION_TASK_TYPE } from '@overture-os/runtime';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+
 import { removeRunRows } from './support/access';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
-  type ConversationsSetup,
   conversationsSetup,
   startConversation,
+  type ConversationsSetup,
 } from './support/library';
 import {
   apiRequest,
   createUser,
   seedSuperAdmin,
-  type Session,
   signInWithPassword,
+  type Session,
 } from './support/session';
 
 /** Creating 120 conversations one by one plus a page walk exceeds the default 5 s. */
@@ -171,11 +173,11 @@ async function openSubagentCard(
 function listOrder(summaries: readonly ThreadSummary[]): string[] {
   return summaries
     .toSorted((a, b) =>
-      a.updatedAt !== b.updatedAt
-        ? a.updatedAt < b.updatedAt
+      a.updatedAt === b.updatedAt
+        ? a.id < b.id
           ? 1
           : -1
-        : a.id < b.id
+        : a.updatedAt < b.updatedAt
           ? 1
           : -1,
     )

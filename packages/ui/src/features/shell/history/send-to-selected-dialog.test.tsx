@@ -1,18 +1,21 @@
 import userEvent from '@testing-library/user-event';
 import { Activity } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 import {
-  type MessageRecipient,
-  threadsApiClient,
   ApiRequestError,
+  threadsApiClient,
+  type MessageRecipient,
 } from '@overture-os/client';
+
 import {
   act,
   render,
   screen,
-  waitFor,
   ShellServicesProvider,
+  waitFor,
 } from '../../../test-support';
+
 import { SendToSelectedDialog } from './send-to-selected-dialog';
 
 const recipient = (id: string): MessageRecipient => ({

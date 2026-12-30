@@ -1,9 +1,11 @@
-import { render, waitFor } from '@/test/render';
 import { afterEach, describe, expect, it } from 'vitest';
+
 import { currentUser } from '@overture-os/contracts/testing';
 
-import { ThemeSync } from './theme-sync';
 import { createWebShellServices } from '@/features/shell/create-web-shell-services';
+import { render, waitFor } from '@/test/render';
+
+import { ThemeSync } from './theme-sync';
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-theme');

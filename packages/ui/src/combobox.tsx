@@ -1,16 +1,17 @@
 'use client';
 
+import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
+import { CheckIcon, ChevronDownIcon, SearchIcon } from 'lucide-react';
+import type { ReactNode, Ref } from 'react';
+
 import {
   SHEET_BACKDROP,
   SHEET_POPUP,
   SHEET_POSITIONER,
   SheetHandle,
 } from './bottom-sheet';
-import { cn } from './utils';
-import type { ReactNode, Ref } from 'react';
-import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
-import { CheckIcon, ChevronDownIcon, SearchIcon } from 'lucide-react';
 import { SELECT_TRIGGER } from './select';
+import { cn } from './utils';
 
 export const Combobox = ComboboxPrimitive.Root;
 export const ComboboxInput = ComboboxPrimitive.Input;

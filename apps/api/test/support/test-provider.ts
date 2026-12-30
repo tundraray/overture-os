@@ -80,7 +80,7 @@ function base64url(data: Buffer | string): string {
 
 /** One part of `client_secret_basic`: form-url-encoded before base64 (RFC 6749 §2.3.1). */
 function formDecode(value: string): string {
-  return decodeURIComponent(value.replace(/\+/g, ' '));
+  return decodeURIComponent(value.replaceAll('+', ' '));
 }
 
 function createSigningKey(): SigningKey {

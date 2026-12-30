@@ -6,9 +6,11 @@
 // NFR-01 has no scenario here: an interrupt and a stop write the new status in the command's own transaction, so the status is
 // read as soon as the command returns (agent-platform-runtime.int INT-3 rows A, B); nothing is left to measure.
 
-import { consoleSink, createLogger } from '@overture-os/common';
 import { afterAll, describe, expect, it } from 'vitest';
+
+import { consoleSink, createLogger } from '@overture-os/common';
 import { newUser } from '@overture-os/db/testing';
+
 import {
   Children,
   DEFAULT_SETTINGS,

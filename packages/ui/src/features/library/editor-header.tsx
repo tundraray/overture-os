@@ -1,31 +1,34 @@
 'use client';
 
+import { useId, useState } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
+
 import {
-  type EditorMode,
   adminMemoryPath,
   canUseInChat,
+  type EditorMode,
 } from '@overture-os/client';
+import {
+  LanguageSchema,
+  type RecordAudience,
+  type RecordDetail,
+} from '@overture-os/contracts';
+
+import { builtinName } from '../../builtin-name';
 import { Button, buttonVariants } from '../../button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
 } from '../../dropdown-menu';
-import { builtinName } from '../../builtin-name';
 import { ShellLink } from '../../shell-link';
+
+import { DeleteRecordDialog } from './delete-record-dialog';
+import { AddToPluginDialog, useLedPlugins } from './plugin-dialogs';
 import { MenuTrigger } from './record-card';
 import { hasHolders } from './record-rules';
-import { useInChat } from './use-in-chat';
-import { DeleteRecordDialog } from './delete-record-dialog';
 import { AudienceButton } from './share-dialog';
-import { useId, useState } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
-import {
-  LanguageSchema,
-  type RecordAudience,
-  type RecordDetail,
-} from '@overture-os/contracts';
-import { AddToPluginDialog, useLedPlugins } from './plugin-dialogs';
+import { useInChat } from './use-in-chat';
 
 export type EditorHeaderActionsProps = {
   mode: EditorMode;

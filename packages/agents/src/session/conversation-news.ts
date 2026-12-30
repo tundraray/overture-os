@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   AgentMessageKindSchema,
@@ -11,13 +13,13 @@ import {
 import {
   Inbox,
   isFinished,
+  TaskControl,
   type StepMessage,
   type Task,
-  TaskControl,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
+
 import { resumeOf } from './resume';
 import { isQuestion } from './task-tree';
 

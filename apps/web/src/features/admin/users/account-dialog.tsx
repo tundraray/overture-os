@@ -1,20 +1,22 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
+import { toast } from 'sonner';
+
 import {
+  accountRules,
+  AdminForm,
+  AdminTextField,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  accountRules,
-  type AccountValues,
-  AdminForm,
-  AdminTextField,
   PasswordField,
+  type AccountValues,
 } from '@overture-os/ui';
-import { useRef } from 'react';
-import { useTranslations } from 'next-intl';
-import { toast } from 'sonner';
+
 import { adminApi } from '@/features/admin/admin-api';
 
 const EMPTY: AccountValues = { login: '', name: '', email: '', password: '' };

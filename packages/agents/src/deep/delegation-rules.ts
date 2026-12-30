@@ -1,7 +1,7 @@
 import {
+  GENERAL_PURPOSE_SUBAGENT,
   type ChildFinishedPayload,
   type FileSummary,
-  GENERAL_PURPOSE_SUBAGENT,
 } from '@overture-os/contracts';
 import { AWAITED_CHILDREN_MAX } from '@overture-os/runtime';
 
@@ -9,8 +9,8 @@ import { reportOf } from '../agent/step/deliver';
 import { FILE_NOT_FOUND, givenFiles } from '../files/agent-files';
 import { jsonObjectOf } from '../json-object';
 import type { CallState } from '../session/call-state';
-import { failureTextOf } from '../tools/tool-runner';
 import { descriptionLine } from '../start/chat-listing';
+import { failureTextOf } from '../tools/tool-runner';
 
 /** The longest result table of a list delegation, in characters (deep-agents/design-task.md KD-5). */
 export const TASK_TABLE_MAX_CHARS = 20_000;

@@ -1,24 +1,24 @@
+import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPE,
   CLI_AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
+  TRAINER_TASK_TYPE,
   type FileSummary,
   type ToolRefusalReason,
-  TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
-import type { Logger } from '@overture-os/common';
 import type { StepEffects } from '@overture-os/runtime';
 
 import { AgentsError } from '../../errors';
 import { FILE_NOT_FOUND } from '../../files/agent-files';
+import type { AgentTaskInput, Sessions } from '../../session/sessions';
 import { descriptionLine } from '../../start/chat-listing';
-import { cliExecutorOf, type CliPlace, newCli } from '../../start/cli-start';
+import { cliExecutorOf, newCli, type CliPlace } from '../../start/cli-start';
 import type {
   NamedStartResolution,
   StartSource,
 } from '../../start/resolve-start';
 import type { RunStart } from '../../start/run-definition';
-import type { AgentTaskInput, Sessions } from '../../session/sessions';
 import {
   inheritedSchedule,
   type ToolCaller,

@@ -4,8 +4,11 @@
 // Not tested here: the rule of the shared check (packages/contracts form.spec.ts), the server's check of `answers`
 // (apps/api).
 
-import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { describe, expect, it } from 'vitest';
+
+import { ApiRequestError } from '@overture-os/client';
 import {
   AGENTS_QUESTION_CONFIRMATION,
   DecisionRequestSchema,
@@ -13,9 +16,9 @@ import {
   INSTRUCTIONS_MAX_LENGTH,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
-import { ApiRequestError } from '@overture-os/client';
 import { confirmation } from '@overture-os/contracts/testing';
+
+import { WaitingFrameContext } from '../../../card-parts';
 import {
   fireEvent,
   render,
@@ -23,7 +26,7 @@ import {
   ShellServicesProvider,
   within,
 } from '../../../test-support';
-import { WaitingFrameContext } from '../../../card-parts';
+
 import { InstructionsCard } from './instructions-card';
 import { QuestionCard } from './question-card';
 

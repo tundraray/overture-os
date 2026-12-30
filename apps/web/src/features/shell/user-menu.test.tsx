@@ -1,25 +1,27 @@
-import {
-  SIDEBAR_DEFAULT_WIDTH,
-  TooltipProvider,
-  ShellActionsContext,
-  type ShellActions,
-  ShellServicesContext,
-  type ShellServices,
-  UserMenu,
-} from '@overture-os/ui';
-import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import type { McpConnection } from '@overture-os/contracts';
+import { currentUser } from '@overture-os/contracts/testing';
+import {
+  ShellActionsContext,
+  ShellServicesContext,
+  SIDEBAR_DEFAULT_WIDTH,
+  TooltipProvider,
+  UserMenu,
+  type ShellActions,
+  type ShellServices,
+} from '@overture-os/ui';
+
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { currentUser } from '@overture-os/contracts/testing';
-
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 import { createTestLiveSource } from '@/test/live-source';
 import { server } from '@/test/msw-server';
+import { render, screen, waitFor, within } from '@/test/render';
+
 import { WebAppPlatform } from './web-app-platform';
-import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),

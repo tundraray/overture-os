@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createStore } from 'zustand/vanilla';
+
 import { currentUser } from '@overture-os/contracts/testing';
+
+import { NEW_THREAD_TARGET } from './composer-seed';
 import type { CurrentUserState } from './current-user';
+import { projectTarget } from './new-chat-target';
 import {
   besideTabOf,
   createPanelStore,
@@ -11,8 +15,6 @@ import {
   type PanelStore,
   type PanelTab,
 } from './panel-store';
-import { NEW_THREAD_TARGET } from './composer-seed';
-import { projectTarget } from './new-chat-target';
 
 const A = 'thread-a';
 const B = 'thread-b';

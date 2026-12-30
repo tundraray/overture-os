@@ -23,18 +23,18 @@ function isBlank(content: Fragment): boolean {
 function withoutPictures(content: Fragment, picture: NodeType): Fragment {
   const kept: Node[] = [];
   let found = false;
-  content.forEach((node) => {
+  for (const node of content.content) {
     const inner = withoutPictures(node.content, picture);
     if (node.type !== picture && inner === node.content) {
       kept.push(node);
-      return;
+      continue;
     }
     found = true;
-    if (node.type === picture || (node.isTextblock && isBlank(inner))) return;
+    if (node.type === picture || (node.isTextblock && isBlank(inner))) continue;
     // A cell or an item keeps the empty line it cannot be without.
     const rest = node.type.createAndFill(node.attrs, inner, node.marks);
     if (rest !== null) kept.push(rest);
-  });
+  }
   return found ? Fragment.from(kept) : content;
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { uiMessages } from '../../../translations';
+
 import {
   commandKey,
   filterGroups,
@@ -153,7 +154,7 @@ describe('filterGroups — the commands whose name holds the typed text', () => 
     readonly name: string;
     readonly query: string;
     readonly names: typeof uiMessages.en.shell;
-    readonly expected: Array<[string, string[]]>;
+    readonly expected: [string, string[]][];
   }>([
     {
       name: 'upper case finds a lower-case name',

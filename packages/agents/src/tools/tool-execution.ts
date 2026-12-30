@@ -1,3 +1,6 @@
+import type { CallToolResult } from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import type {
   AppRef,
@@ -7,8 +10,6 @@ import type {
   ToolRefusalReason,
 } from '@overture-os/contracts';
 import { SettingsRepository, type StoredToolResult } from '@overture-os/db';
-import type { CallToolResult } from '@modelcontextprotocol/client';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_CONFIG, MASK_SECRETS } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
@@ -16,24 +17,25 @@ import { McpAccounts } from '../mcp/mcp-accounts';
 import { McpClient, type McpElicitationHandler } from '../mcp/mcp-client';
 import { McpElicitations } from '../mcp/mcp-elicitations';
 import type { McpFailureReason } from '../mcp/mcp-failure';
-import { sendToMcp } from '../mcp/mcp-send';
-import { McpSignIn, type SignInOutcome } from '../mcp/mcp-sign-in';
-import type { McpCallScope } from '../mcp/mid-step-questions';
 import {
   answerParts,
+  scriptValueOf,
+  toOutcome,
   type AuthRequiredReason,
   type McpCallEnd,
   type McpImage,
   type McpLink,
   type McpOutcome,
-  scriptValueOf,
-  toOutcome,
 } from '../mcp/mcp-outcome';
+import { sendToMcp } from '../mcp/mcp-send';
+import { McpSignIn, type SignInOutcome } from '../mcp/mcp-sign-in';
+import type { McpCallScope } from '../mcp/mid-step-questions';
 import type {
   AgentToolDefinition,
   SkillRead,
 } from '../session/history-entries';
-import type { BackgroundExecution } from './tool';
+import { recordedMcpCall } from '../training/training-tree';
+
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
 import {
   cutText,
@@ -41,9 +43,9 @@ import {
   readToolResultSettings,
   resultForModel,
 } from './results/large-result';
+import type { BackgroundExecution } from './tool';
 import { callTarget, loggedArgs } from './tool-registry';
 import type { OutsideContext } from './tool-runner';
-import { recordedMcpCall } from '../training/training-tree';
 import { UNREAD_MESSAGE_REFUSAL, UnreadMessages } from './unread-messages';
 
 /** How a tool call the runner ran ended; a refusal reached no external system. */

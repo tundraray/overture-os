@@ -1,10 +1,5 @@
 'use client';
 
-import { Button } from '../../button';
-import { Input } from '../../input';
-import { TextPopover } from '../../popover';
-import { linkPolicy } from '../../markdown-policy';
-import { AnswerLink } from '../../answer-link';
 import {
   useEffect,
   useId,
@@ -15,10 +10,17 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { typedHref } from '@overture-os/client';
+
+import { AnswerLink } from '../../answer-link';
+import { Button } from '../../button';
+import { Input } from '../../input';
+import { linkPolicy } from '../../markdown-policy';
+import { TextPopover } from '../../popover';
+
 import type { BlockEditor } from './block-editor';
 import type { LinkCard as OpenLinkCard } from './text-menus';
 import { textPlace } from './text-place';
-import { typedHref } from '@overture-os/client';
 
 /** The card under a link: its address to open, change or take away; for a text not a link yet, the address field. */
 export function LinkCard({

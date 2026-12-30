@@ -1,10 +1,12 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { describeApiError, projectsApi } from '@overture-os/client';
 import { THREAD_TITLE_MAX_LENGTH, type Project } from '@overture-os/contracts';
+
 import { AdminTextField } from '../../admin-form';
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';

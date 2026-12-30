@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
 import { BotIcon } from 'lucide-react';
+import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { ChipRecord } from '@overture-os/contracts';
+
 import { AdminSelectField } from '../../admin-form';
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { useShellServices } from '../../lib/shell/shell-services';

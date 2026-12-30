@@ -1,6 +1,7 @@
+import { z } from 'zod';
+
 import { HistoryEventSchema, TaskStatusSchema } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
-import { z } from 'zod';
 
 import type { NewHistoryEntry } from './history';
 

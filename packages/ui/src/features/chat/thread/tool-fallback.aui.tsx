@@ -1,12 +1,14 @@
 'use client';
 
-import { memo } from 'react';
 import type {
   ToolCallMessagePartComponent,
   ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import type { ChatRecordTool } from '@overture-os/contracts';
+import { memo } from 'react';
+
 import { isRecordTool } from '@overture-os/client';
+import type { ChatRecordTool } from '@overture-os/contracts';
+
 import { ToolBlock, type ToolBlockProps } from './tool-block';
 import { useRecordToolTitle } from './tool-call-reason';
 

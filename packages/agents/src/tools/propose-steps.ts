@@ -1,8 +1,8 @@
 import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   PROPOSE_STEPS_TOOL,
-  type ProposeStepsArgs,
   ProposeStepsArgsSchema,
+  type ProposeStepsArgs,
 } from '@overture-os/contracts';
 
 import { done, type OutsideAgentTool } from './tool';

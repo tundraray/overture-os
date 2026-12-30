@@ -2,9 +2,11 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
+
 import { render, screen, server } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
 import { Toaster } from '../../toaster';
+
 import { PasswordSection } from './password-section';
 
 const CURRENT = 'old-password-123';

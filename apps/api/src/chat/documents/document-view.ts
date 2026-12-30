@@ -1,15 +1,16 @@
 import {
+  DocumentVersionKindSchema,
   type Document,
   type DocumentSummary,
   type DocumentVersionSummary,
-  DocumentVersionKindSchema,
 } from '@overture-os/contracts';
 import type { DocumentsRepository } from '@overture-os/db';
 import { isFinished } from '@overture-os/runtime';
+
 import { personName } from '../../common/person-name';
 import {
-  type DocumentItem,
   liveThreadId,
+  type DocumentItem,
   type Opened,
 } from '../../space/item-access';
 

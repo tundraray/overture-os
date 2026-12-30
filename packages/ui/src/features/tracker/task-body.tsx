@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MoreHorizontalIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { trackerApi, describeApiError, startTimer } from '@overture-os/client';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import { describeApiError, startTimer, trackerApi } from '@overture-os/client';
 import type {
   ChipRecord,
   TrackerTaskPatchBody,
@@ -12,24 +13,26 @@ import type {
   TrackerTaskStatus,
   TrackerTaskView,
 } from '@overture-os/contracts';
-import { FormError } from '../../form-feedback';
+
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
-import { cn } from '../../utils';
+import { ConfirmDialog } from '../../confirm-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../dropdown-menu';
-import { ThreadTitleField } from '../../thread-title-field';
+import { FormError } from '../../form-feedback';
 import { formatDay } from '../../formats';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { useChatAgents } from '../chat/thread/composer-actions';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { useResource } from '../../use-resource';
 import { failedText } from '../../server-text';
+import { ThreadTitleField } from '../../thread-title-field';
+import { useResource } from '../../use-resource';
+import { cn } from '../../utils';
+import { useChatAgents } from '../chat/thread/composer-actions';
+
 import { DelegateDialog } from './delegate-dialog';
 import {
   currentEdit,
@@ -38,8 +41,9 @@ import {
   type PendingEdit,
   type PendingFields,
 } from './pending-edit';
-import { TaskProperties, type EditedField } from './task-properties';
+import { TaskConversations } from './task-conversations';
 import { Description } from './task-description';
+import { TaskFeed } from './task-feed';
 import {
   CONVERSATIONS_PLACE,
   DESCRIPTION_PLACE,
@@ -47,8 +51,7 @@ import {
   PROPERTIES_PLACE,
   TASK_GRID,
 } from './task-layout';
-import { TaskConversations } from './task-conversations';
-import { TaskFeed } from './task-feed';
+import { TaskProperties, type EditedField } from './task-properties';
 import { TaskSubtasks } from './task-subtasks';
 import { TrackerStatusSelect } from './tracker-status';
 

@@ -1,10 +1,11 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
   LiveEventSchema,
   type LiveChangeKind,
   type LiveEvent,
   type Notice,
 } from '@overture-os/contracts';
-import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { apiRequest, describeApiError, isApiRequestError } from './api-request';
 import type { TabRelay } from './tab-relay';

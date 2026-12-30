@@ -6,6 +6,7 @@
 // frame (contracts own it), what each listener re-reads (unchanged code), the reconnect path (live-store.test.ts).
 
 import { describe, expect, it, vi } from 'vitest';
+
 import { createLiveStore, type LiveEventSource } from './live-store';
 import { silentAnnouncer } from './testing';
 

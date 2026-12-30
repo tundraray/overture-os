@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   ActionOperations,
+  ConversationOperations,
   type ActionPlace,
   type ActionTarget,
-  ConversationOperations,
 } from '@overture-os/agents';
 import type {
   ActionCallBody,
@@ -11,11 +12,13 @@ import type {
   PluginActions,
   PluginPlace,
 } from '@overture-os/contracts';
+
 import { ownedRoot } from '../chat/threads/owned-root';
 import { httpError } from '../common/api-error';
 import { LibraryService } from '../library/library.service';
 import type { ShippedPlugin } from '../library/library.types';
 import { ProjectsService } from '../projects/projects.service';
+
 import { appFunctionResult } from './app-function-result';
 
 /** The plugin's action by its name as the operations of `agents` take it; `undefined` — it declares none. */

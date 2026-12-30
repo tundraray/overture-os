@@ -1,6 +1,5 @@
 'use client';
 
-import { SCHEDULES_PATH, threadPath } from '@overture-os/contracts';
 import {
   ConciergeBellIcon,
   MessagesSquareIcon,
@@ -20,20 +19,23 @@ import {
   trackerPath,
   type NamedAssistant,
 } from '@overture-os/client';
-import { RAIL_BUTTON, SidebarToggle, useSidebar } from '../../sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+import { SCHEDULES_PATH, threadPath } from '@overture-os/contracts';
+
 import { useAppPath, useLogger } from '../../app-platform';
 import { ConversationStateMark } from '../../conversation-state';
 import { focusShellTarget } from '../../focus';
-import { ShellLink } from '../../shell-link';
-import { useShortcutLabel } from './use-global-shortcuts';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useAdminRight } from '../../lib/shell/use-admin-right';
 import { useAssistant } from '../../lib/shell/use-assistant';
+import { ShellLink } from '../../shell-link';
+import { RAIL_BUTTON, SidebarToggle, useSidebar } from '../../sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+
 import { NotificationBell } from './notification-bell';
+import { sectionOf, SECTIONS } from './section-list';
+import { useShortcutLabel } from './use-global-shortcuts';
 import { UserMenu } from './user-menu';
 import { WhatsNewButton } from './whats-new';
-import { SECTIONS, sectionOf } from './section-list';
 
 /** `id` of SB-01, the card the rail's "Sidebar" button controls (rendered expanded and collapsed). */
 export const SIDEBAR_ID = 'shell-sidebar';

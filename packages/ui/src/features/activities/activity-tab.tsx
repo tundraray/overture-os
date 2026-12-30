@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import { assistantApi, dateGroups } from '@overture-os/client';
 import {
   ActivityStatusSchema,
   type ActivityStatus,
   type ActivitySummary,
 } from '@overture-os/contracts';
+
 import { formatListTime } from '../../formats';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
@@ -19,6 +21,7 @@ import { useResource, type Resource } from '../../use-resource';
 import { cn } from '../../utils';
 import { StatusFilter } from '../tracker/status-filter';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
+
 import { ActivityDetails } from './activity-details';
 import { ActivityStatusText } from './activity-status-text';
 

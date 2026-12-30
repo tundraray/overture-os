@@ -1,5 +1,6 @@
-import type { ConversationMatch } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { ConversationMatch } from '@overture-os/contracts';
 
 import { describeApiError } from './api-request';
 import type { FeedTargetStore } from './feed-target-store';

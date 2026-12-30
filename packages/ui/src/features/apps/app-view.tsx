@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  Renderer,
+  type OpenUIError,
+  type ParseResult,
+} from '@openuidev/react-lang';
+import { InfoIcon } from 'lucide-react';
+import {
   useEffect,
   useEffectEvent,
   useMemo,
@@ -10,30 +16,26 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { InfoIcon } from 'lucide-react';
-import {
-  Renderer,
-  type OpenUIError,
-  type ParseResult,
-} from '@openuidev/react-lang';
+
 import { useLogger } from '../../app-platform';
+import { useShellServices } from '../../lib/shell/shell-services';
+
+import { appCallClient } from './app-call-client';
 import { consentGate, openedGate } from './app-consent';
 import { AppConsentScreen } from './app-consent-screen';
+import { FixNotDrawnButton } from './app-fix';
 import { appComponentLibrary } from './app-library';
 import type { AppRecord } from './app-read';
-import { AppSendCard } from './app-send-card';
-import { FixNotDrawnButton } from './app-fix';
-import { appCallClient } from './app-call-client';
 import {
   AppScreenContext,
   type ChatMessage,
   type ToChat,
   type ToField,
 } from './app-screen-context';
+import { AppSendCard } from './app-send-card';
 import { createCallLog } from './call-log';
 import { pluginCalls, type OpenPlugin } from './plugin-calls';
 import { createSendGate } from './send-gate';
-import { useShellServices } from '../../lib/shell/shell-services';
 
 /**
  * The statements the renderer dropped while parsing or drawing, by name: a statement's name, or the component that

@@ -1,34 +1,36 @@
 'use client';
 
-import {
-  Button,
-  cn,
-  parseDecimal,
-  selfLearningSettingsRules,
-  type SelfLearningSettingsValues,
-  AdminForm,
-  AdminRadioField,
-  AdminTextField,
-  CAPTION,
-  FormError,
-  describeRefusal,
-  type AdminFormApi,
-  Label,
-  Switch,
-} from '@overture-os/ui';
-import { Fragment, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useResource } from '@/hooks/use-resource';
-import { SettingsSection } from '@/features/admin/settings-section';
+import { Fragment, useId, useState, type ReactNode } from 'react';
+
 import {
   VectorStoreKindSchema,
   type SelfLearningSettings,
   type VectorStoreBody,
   type VectorStoreView,
 } from '@overture-os/contracts';
-import { adminApi } from '@/features/admin/admin-api';
+import {
+  AdminForm,
+  AdminRadioField,
+  AdminTextField,
+  Button,
+  CAPTION,
+  cn,
+  describeRefusal,
+  FormError,
+  Label,
+  parseDecimal,
+  selfLearningSettingsRules,
+  Switch,
+  type AdminFormApi,
+  type SelfLearningSettingsValues,
+} from '@overture-os/ui';
+
 import { SecretField, typedKey } from '@/components/secret-field';
+import { adminApi } from '@/features/admin/admin-api';
+import { SettingsSection } from '@/features/admin/settings-section';
+import { useResource } from '@/hooks/use-resource';
 import { logger } from '@/lib/logger';
 
 /** The number fields of the form, in the order they stand; each also names its label and hint. */

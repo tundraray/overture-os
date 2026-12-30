@@ -1,9 +1,11 @@
 import { z } from 'zod';
+
 import {
   McpConnectionSchema,
   type McpConnection,
   type SaveMcpTokenBody,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 const McpConnectionListSchema = z.array(McpConnectionSchema);

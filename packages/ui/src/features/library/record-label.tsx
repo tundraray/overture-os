@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useLocale, useMessages, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   LanguageSchema,
   type ChipRecord,
@@ -12,15 +13,16 @@ import {
   type RunOrigin,
 } from '@overture-os/contracts';
 
-import { cn } from '../../utils';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { Chip } from '../../chip';
-import { StateBadge } from '../../state-badge';
-import { builtinName, builtinRoleName } from '../../builtin-name';
 import { AppLink } from '../../app-platform';
-import type { LibraryTranslator } from '../../translators';
+import { builtinName, builtinRoleName } from '../../builtin-name';
+import { Chip } from '../../chip';
+import { RECORD_KIND_ICON } from '../../composer-records';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { pluginName } from '../../plugin-action';
+import { StateBadge } from '../../state-badge';
+import type { LibraryTranslator } from '../../translators';
+import { cn } from '../../utils';
+
 import { sharedWithViewer } from './record-rules';
 
 /**
@@ -370,7 +372,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
       kind: props.chip.kind,
       version: live?.version ?? 0,
       unavailable: live === null,
-      mine: live != null && live.mine,
+      mine: live?.mine === true,
       canEdit: live?.canEdit === true,
       builtin: live != null && live.builtinKey !== null,
       author: live == null ? undefined : (live.author?.name ?? null),
@@ -379,14 +381,11 @@ function useLabelData(props: RecordLabelSource): LabelData {
     };
   }
   const header =
-    props.summary !== undefined
-      ? { ...props.summary, recordId: props.summary.id }
-      : { ...props.origin, recordId: props.origin.recordId };
+    props.summary === undefined
+      ? { ...props.origin, recordId: props.origin.recordId }
+      : { ...props.summary, recordId: props.summary.id };
 
-  const mine =
-    live != null
-      ? live.mine
-      : header.author !== null && header.author.id === viewerId;
+  const mine = live == null ? header.author?.id === viewerId : live.mine;
   // A run's origin has no plugin of its own: the live row names it.
   const plugin = props.summary?.plugin ?? live?.plugin ?? null;
   return {

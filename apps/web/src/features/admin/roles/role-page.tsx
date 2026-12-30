@@ -1,45 +1,47 @@
 'use client';
 
-import {
-  Tabs,
-  TabsContent,
-  StateBadge,
-  builtinRoleName,
-  isNotFound,
-  rereadOnNotFound,
-  CAPTION,
-  ActionsMenu,
-  DataTable,
-  type DataTableRow,
-  SavingSwitch,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
 import { UsersIcon } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { toast } from 'sonner';
+
+import {
+  adminPath,
+  adminRecordPath,
+  adminRecordTabPath,
+  isApiRequestError,
+  type AdminRecordTab,
+} from '@overture-os/client';
 import {
   IdentityErrorCode,
   type RoleDetail,
   type UpdateRoleBody,
 } from '@overture-os/contracts';
-
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import {
-  isApiRequestError,
-  adminPath,
-  adminRecordPath,
-  adminRecordTabPath,
-  type AdminRecordTab,
-} from '@overture-os/client';
+  ActionsMenu,
+  builtinRoleName,
+  CAPTION,
+  DataTable,
+  isNotFound,
+  PageHeader,
+  RecordPlaceholder,
+  rereadOnNotFound,
+  SavingSwitch,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  ThreadNotice,
+  useAdminTitles,
+  type DataTableRow,
+} from '@overture-os/ui';
+
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 import { GrantsSection } from '../grants/grants-section';
 import { RecordTabList } from '../record-tab-list';
+
 import { RoleNameDialog } from './role-name-dialog';
 import { RoleToolsTab, useRoleLevels } from './role-tools-tab';
 

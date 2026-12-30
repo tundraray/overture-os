@@ -1,5 +1,7 @@
-import type { SettingsKey } from '@overture-os/contracts';
 import { and, eq, sql } from 'drizzle-orm';
+
+import type { SettingsKey } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { settings } from '../schema';
 import { storableJson } from '../schema/helpers';

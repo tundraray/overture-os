@@ -9,14 +9,16 @@
 //   the fixture process with `logs` and `backoffice` registered; only the model is a double (`createScriptedModel`, which records the tools
 //   of each request with their descriptions and schemas).
 
+import { describe, expect, it } from 'vitest';
+
 import {
   catalogueOf,
   createScriptedModel,
   LOAD_TOOLS_TOOL,
 } from '@overture-os/agents/testing';
-import { createFixtureFiles, fixtureCallsOf } from '@overture-os/mcp-fixture';
 import { newUser } from '@overture-os/db/testing';
-import { describe, expect, it } from 'vitest';
+import { createFixtureFiles, fixtureCallsOf } from '@overture-os/mcp-fixture';
+
 import {
   createAgentsHarness,
   historyLines,

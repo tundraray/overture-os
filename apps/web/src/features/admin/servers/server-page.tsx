@@ -1,55 +1,57 @@
 'use client';
 
-import {
-  Button,
-  Tabs,
-  TabsContent,
-  cn,
-  StateBadge,
-  isNotFound,
-  rereadOnNotFound,
-  serverNoteRules,
-  sharedTokenRules,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-  describeRefusal,
-  FormError,
-  FormNote,
-  ActionsMenu,
-  SavingSwitch,
-  useShellServices,
-  ShellLink,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { LoaderCircle } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+
+import {
+  adminPath,
+  adminRecordPath,
+  adminRecordTabPath,
+  isApiRequestError,
+  type AdminRecordTab,
+} from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   McpErrorCode,
   type McpServerView,
 } from '@overture-os/contracts';
-
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import {
-  isApiRequestError,
-  adminPath,
-  adminRecordPath,
-  adminRecordTabPath,
-  type AdminRecordTab,
-} from '@overture-os/client';
-import { logger } from '@/lib/logger';
-import { takeAdminConnectReturn } from '@/features/account/connect-return';
+  ActionsMenu,
+  AdminForm,
+  AdminTextField,
+  Button,
+  CAPTION,
+  cn,
+  describeRefusal,
+  FormError,
+  FormNote,
+  isNotFound,
+  PageHeader,
+  RecordPlaceholder,
+  rereadOnNotFound,
+  SavingSwitch,
+  serverNoteRules,
+  sharedTokenRules,
+  ShellLink,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  ThreadNotice,
+  useAdminTitles,
+  useShellServices,
+} from '@overture-os/ui';
+
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { RecordTabList } from '../record-tab-list';
 import { SecretField } from '@/components/secret-field';
+import { takeAdminConnectReturn } from '@/features/account/connect-return';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+import { logger } from '@/lib/logger';
+import { RecordTabList } from '../record-tab-list';
+
 import { ServerAccessTab, useServerAccess } from './server-access-tab';
 import { serverModeLabel, ServerStatusBadge } from './server-list';
 import { ServerToolsTab } from './server-tools-tab';

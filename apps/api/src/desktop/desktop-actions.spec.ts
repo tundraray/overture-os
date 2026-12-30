@@ -1,8 +1,10 @@
 import type { MessageEvent } from '@nestjs/common';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
 import type { DesktopAddress } from '@overture-os/agents';
 import { createLogger } from '@overture-os/common';
 import type { DesktopCommandResult } from '@overture-os/contracts';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
 import { DesktopActions } from './desktop-actions';
 import { DesktopChannels } from './desktop-channels';
 

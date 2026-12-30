@@ -1,15 +1,17 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
-  type Attendance,
   done,
-  type OutsideAgentTool,
   ToolRegistry,
+  type Attendance,
+  type OutsideAgentTool,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { LIST_WORK_TOOL } from '@overture-os/contracts';
-import { z } from 'zod';
-import { WorkOverviewService } from './work-overview.service';
+
 import { workOverviewText } from './work-overview-text';
+import { WorkOverviewService } from './work-overview.service';
 import { groupOf, WORK_GROUPS } from './work-state';
 
 const DESCRIPTION = [

@@ -1,4 +1,5 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+
 import { McpRegistry } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
@@ -18,16 +19,18 @@ import {
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
+  Db,
   IdentityRolesRepository,
   type GrantHolderQuery,
   type NewAccessGrantRow,
-  Db,
 } from '@overture-os/db';
+
 import { mcpAnswer } from '../agents/mcp.errors';
 import { AuditLog } from '../audit/audit-log';
 import { apiError, httpError } from '../common/api-error';
 import { RolesService } from '../identity/users/roles.service';
 import { UsersService } from '../identity/users/users.service';
+
 import { toGrantRow, type GrantRow } from './rules/grant-rows';
 import {
   grantsOfLevel,

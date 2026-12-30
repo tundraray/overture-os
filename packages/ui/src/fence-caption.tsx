@@ -1,10 +1,11 @@
 'use client';
 
+import { CodeXmlIcon } from 'lucide-react';
+import { useId, useState, type ReactNode, type Ref } from 'react';
+import { useTranslations } from 'use-intl';
+
 import { Button } from './button';
 import { cn } from './utils';
-import { CodeXmlIcon } from 'lucide-react';
-import { useTranslations } from 'use-intl';
-import { type ReactNode, type Ref, useId, useState } from 'react';
 
 /**
  * The caption row under a fragment the answer draws itself — a visualization, a diagram — and its code on request

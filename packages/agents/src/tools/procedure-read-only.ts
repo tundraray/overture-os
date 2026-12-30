@@ -4,8 +4,8 @@ import {
   TASK_LIST_TOOLS,
 } from '@overture-os/contracts';
 
-import { isMcp, type SessionTool } from './tool-registry';
 import type { ToolCaller } from './tool';
+import { isMcp, type SessionTool } from './tool-registry';
 
 export const PROCEDURE_READ_ONLY_TEXT =
   'This procedure operation may only read external data.';
@@ -16,7 +16,7 @@ export function procedureReadTool(
   caller: Pick<ToolCaller, 'procedureReadOnly'>,
 ): SessionTool | null {
   if (caller.procedureReadOnly !== true) return tool;
-  if (isMcp(tool)) return tool.mcp.readOnly === true ? tool : null;
+  if (isMcp(tool)) return tool.mcp.readOnly ? tool : null;
 
   // Only the platform's own read tools and its local task list are admitted.
   if (tool.kind === 'external') return null;

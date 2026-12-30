@@ -1,10 +1,13 @@
-import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
+import { Suspense } from 'react';
+
 import './globals.css';
-import { LocaleRoot } from '@/i18n/locale-root';
-import { ThemeProvider } from '@/components/theme-provider';
+
 import { THEME_COOKIE } from '@overture-os/contracts';
-import { TooltipProvider, THEME_ATTRIBUTE, Toaster } from '@overture-os/ui';
+import { THEME_ATTRIBUTE, Toaster, TooltipProvider } from '@overture-os/ui';
+
+import { ThemeProvider } from '@/components/theme-provider';
+import { LocaleRoot } from '@/i18n/locale-root';
 
 export const metadata: Metadata = {
   title: 'Overture OS',

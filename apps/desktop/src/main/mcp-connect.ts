@@ -1,5 +1,6 @@
-import type { Logger } from '@overture-os/common';
 import { desktopMcpCallback, type McpConnectTarget } from '@overture-os/client';
+import type { Logger } from '@overture-os/common';
+
 import { browserAnswer } from './browser-answer';
 
 /** The browser completes OAuth with the workspace server. Only its outcome returns to this listener. */

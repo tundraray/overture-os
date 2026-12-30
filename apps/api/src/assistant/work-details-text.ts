@@ -1,7 +1,8 @@
 import {
-  type ActivityLink,
   SessionTaskStatusSchema,
+  type ActivityLink,
 } from '@overture-os/contracts';
+
 import type {
   ActivityProgress,
   SpendByShare,
@@ -22,10 +23,10 @@ import {
 } from './work-overview-text';
 import type { WorkBlock } from './work-progress';
 import {
-  type Spend,
   SPEND_SHARES,
-  type SpendShare,
   sumSpend,
+  type Spend,
+  type SpendShare,
 } from './work-spend';
 
 /** The lines one part of the answer has. */

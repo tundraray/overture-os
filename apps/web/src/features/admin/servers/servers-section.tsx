@@ -1,9 +1,10 @@
 'use client';
 
+import type { AdminPage } from '@overture-os/client';
+
 import { RegisterServerForm } from './register-server-form';
 import { ServerList } from './server-list';
 import { ServerPage } from './server-page';
-import type { AdminPage } from '@overture-os/client';
 
 type ServersSectionProps = {
   /** The list, the registration or one server's page, from the address. */

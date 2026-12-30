@@ -5,6 +5,7 @@ import {
   type CliView,
   type RecordSummary,
 } from '@overture-os/contracts';
+
 import type { FeedView } from './to-feed';
 
 /** The names of the CLIs: products, the same in every language. */

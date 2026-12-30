@@ -1,8 +1,9 @@
 'use client';
 
-import { cn } from './utils';
-import { useState, type ReactNode } from 'react';
 import { ChevronDownIcon, ClockIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+
+import { cn } from './utils';
 
 export const VISIBLE_TRAY_ROWS = 3;
 

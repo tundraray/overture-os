@@ -1,15 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useResource } from '@/hooks/use-resource';
-import { SettingsSection } from '@/features/admin/settings-section';
-import { adminApi } from '@/features/admin/admin-api';
+
 import {
-  parseDecimal,
-  runningAgentsSettingsRules,
   AdminForm,
   AdminTextField,
+  parseDecimal,
+  runningAgentsSettingsRules,
 } from '@overture-os/ui';
+
+import { adminApi } from '@/features/admin/admin-api';
+import { SettingsSection } from '@/features/admin/settings-section';
+import { useResource } from '@/hooks/use-resource';
 
 /** Called after `runningAgentsSettingsRules` passed, so the text reads as a whole number. */
 async function save({ perUser }: { perUser: string }): Promise<void> {

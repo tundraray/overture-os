@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import type { CliState } from '@overture-os/contracts';
+
 import type { CliOnComputer } from './app-platform';
+import { useCliUnavailable } from './cli-readiness';
 import { renderHook, waitFor } from './test-support';
 import { TestAppPlatform } from './testing/app-platform';
-import { useCliUnavailable } from './cli-readiness';
 
 const computerWith = (state: CliState): CliOnComputer => ({
   state: () => Promise.resolve(state),

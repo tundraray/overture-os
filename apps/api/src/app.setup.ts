@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+
 import { NoNulPipe } from './common/no-nul.pipe';
 
 /**

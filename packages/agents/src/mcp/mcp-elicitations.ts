@@ -2,14 +2,15 @@ import type {
   ElicitRequestFormParams,
   ElicitResult,
 } from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   formFields,
 } from '@overture-os/contracts';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { CANCEL, elicitationForm, elicitResultOf } from './elicitation-form';
-import { type McpCallScope, MidStepQuestions } from './mid-step-questions';
+import { MidStepQuestions, type McpCallScope } from './mid-step-questions';
 
 /** The MCP call a server's request comes in; the request brings its own signal. */
 type ElicitationScope = Omit<McpCallScope, 'signal'> & {

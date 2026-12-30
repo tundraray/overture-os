@@ -6,6 +6,16 @@
 // - unit `action-check.spec.ts`: when an action runs or is refused.
 
 import { randomUUID } from 'node:crypto';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
+
 import { createLatch } from '@overture-os/agents/testing';
 import {
   AppFunctionResultSchema,
@@ -17,32 +27,24 @@ import {
   removeTestPlugin,
   type TestPlugin,
 } from '@overture-os/db/testing';
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-} from 'vitest';
+
 import { auditOf, removeRunRows } from './support/access';
 import {
   answerOf,
-  type ChatApi,
   chatApi,
   expectBody,
-  type Method,
   untilAnswered,
+  type ChatApi,
+  type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
-  type ConversationsSetup,
   conversationsSetup,
   getRecord,
   setPluginEnabled,
   startConversation,
+  type ConversationsSetup,
 } from './support/library';
 import { seedSuperAdmin, type Session } from './support/session';
 

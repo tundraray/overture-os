@@ -1,10 +1,11 @@
 'use client';
 
-import { type Resource } from './use-resource';
+import type { AdminSection } from '@overture-os/client';
+
 import { DataTable, resourceTableState } from './data-table';
 import { useAdminTitles } from './lib/shell/use-admin-titles';
 import { PageHeader } from './page-header';
-import type { AdminSection } from '@overture-os/client';
+import { type Resource } from './use-resource';
 
 type RecordPlaceholderProps = {
   section: AdminSection;

@@ -3,21 +3,23 @@ import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ThreadGroup, ThreadListEntry } from '@overture-os/client';
-import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
+
 import { HistorySelectionProvider } from '../../../history-selection';
-import { Toaster } from '../../../toaster';
-import { TooltipProvider } from '../../../tooltip';
+import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
+import { SidebarProvider } from '../../../sidebar';
 import {
   render,
   screen,
+  ShellServicesProvider,
   waitFor,
   within,
-  ShellServicesProvider,
 } from '../../../test-support';
-import { SidebarProvider } from '../../../sidebar';
+import { Toaster } from '../../../toaster';
+import { TooltipProvider } from '../../../tooltip';
+import type { RowNotifications } from '../notifications/thread-notifications-menu';
+
 import { SendToSelectedDialog } from './send-to-selected-dialog';
 import { ThreadHistoryItem } from './thread-history-item';
-import type { RowNotifications } from '../notifications/thread-notifications-menu';
 import {
   ThreadHistoryListView,
   type ThreadHistoryListViewProps,

@@ -4,6 +4,7 @@ import type { TaskEndHookInput } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
 import type { BaseAgent } from '../agent/base-agent';
+
 import { closedCliCalls, openCliCalls } from './cli-entries';
 import { keepStopped, type StoppedMessagesDeps } from './stopped-messages';
 

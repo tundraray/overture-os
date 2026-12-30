@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+
 import { ChatModule } from '../chat/chat.module';
 import { LibraryModule } from '../library/library.module';
 import { SpaceModule } from '../space/space.module';
+
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
 

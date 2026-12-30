@@ -1,25 +1,10 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  cn,
-  fieldErrorText,
-  modelRules,
-  type ModelValues,
-  type ModelsTranslator,
-  AdminForm,
-  AdminRadioField,
-  AdminSelectField,
-  AdminTextField,
-  CAPTION,
-  type AdminFormApi,
-} from '@overture-os/ui';
-import { useRef } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useRef } from 'react';
 import { toast } from 'sonner';
+
+import { isApiRequestError } from '@overture-os/client';
 import {
   AccessErrorCode,
   type CatalogModel,
@@ -28,21 +13,39 @@ import {
   type ModelPurpose,
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminRadioField,
+  AdminSelectField,
+  AdminTextField,
+  CAPTION,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  fieldErrorText,
+  modelRules,
+  type AdminFormApi,
+  type ModelsTranslator,
+  type ModelValues,
+} from '@overture-os/ui';
+
 import { adminApi } from '@/features/admin/admin-api';
 import { providerKindText } from '@/features/admin/models/provider-kind';
-import { isApiRequestError } from '@overture-os/client';
+
+import { MODEL_DEFAULT_FIELD_ID } from './model-defaults-form';
 import {
+  chatFieldsOf,
   ChatModelFields,
   ChatPrices,
-  EmbeddingPrice,
-  chatFieldsOf,
   createBodyOf,
+  EmbeddingPrice,
   embeddingPriceOf,
   modelValuesOf,
   newModelValues,
   setPurpose,
 } from './model-fields';
-import { MODEL_DEFAULT_FIELD_ID } from './model-defaults-form';
 
 /** A new model: chat, and the only provider chosen at once (MP-06). */
 const newModel = (providers: readonly ModelProviderView[]): ModelValues =>

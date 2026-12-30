@@ -1,14 +1,15 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
+  pluginActionToolName,
   type MessageContext,
   type PluginAction,
-  pluginActionToolName,
 } from '@overture-os/contracts';
 import {
-  type ConversationRow,
   ConversationsRepository,
   SettingsRepository,
+  type ConversationRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
 import { History } from '../session/history';
@@ -26,12 +27,13 @@ import type {
   ToolRunResult,
 } from '../tools/tool';
 import type { ActionTool } from '../tools/tool-registry';
+
 import {
-  type ActionRefusal,
   PLUGIN_OFF_REFUSAL,
   refusedRun,
+  type ActionRefusal,
 } from './action-check';
-import { type AppFunctionRunAnswer, AppFunctions } from './app-functions';
+import { AppFunctions, type AppFunctionRunAnswer } from './app-functions';
 import { LocalActionRuns } from './local-action-runs';
 
 type ActionArgs = Record<string, unknown>;

@@ -13,6 +13,7 @@ import type {
 } from '@overture-os/db';
 
 import type { ConversationsService } from '../chat/threads/conversations.service';
+
 import { SteeringTools } from './steering-tools';
 
 const TARGET = '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40';

@@ -2,12 +2,15 @@
 
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
+
 import type { SearchState, SearchStore } from '@overture-os/client';
+import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
+
 import { ReadError } from '../../read-error';
 import { ShowMoreButton } from '../../show-more-button';
 import { Skeleton } from '../../skeleton';
 import type { PagedResource } from '../../use-resource';
+
 import { ARCHIVE_LINK_SELECTOR } from './archive-row';
 
 const SKELETON_ROWS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;

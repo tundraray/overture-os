@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+
 import { AgentsModule } from '../agents/agents.module';
 import { LibraryModule } from '../library/library.module';
 import { SettingsModule } from '../settings/settings.module';
+
 import { AdminSelfLearningSettingsController } from './admin-self-learning-settings.controller';
 import { MemoryController, MyMemoryController } from './memory.controller';
 import { MemoryService } from './memory.service';

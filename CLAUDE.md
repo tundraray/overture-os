@@ -88,6 +88,7 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 - Log as much as possible: every step of an agent, workflow and background task, with identifiers (session, agent, run, user, tool call, model), inputs, outcomes, durations and full error details.
 - Never log secrets: credentials, tokens, API keys.
 - Call the logger where the event happens. No helper (`logged`, `logOutcome`, ...) that wraps or forwards to the logger; a pure function may build fields shared by several records.
+- No loop that only logs: a batch is one record with an array field (`accepted: [...]`). A record inside a loop is for work the loop itself does.
 - One event, one record: what a route, step or tool runner already logs is not logged again, and fields a child logger already carries are not passed again.
 - An expected refusal (not found, forbidden, invalid input) is logged as refused, not as a failure or a warning.
 

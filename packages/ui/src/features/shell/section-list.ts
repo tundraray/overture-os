@@ -5,7 +5,9 @@ import {
   ShapesIcon,
   type LucideIcon,
 } from 'lucide-react';
+
 import type { ShellRoute } from '@overture-os/client';
+
 import { PROJECT_ICON } from '../../project-icon';
 import { TRACKER_ICON } from '../../tracker-icon';
 import type { ShellTranslator } from '../../translators';

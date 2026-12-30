@@ -1,4 +1,3 @@
-import { type Language, LanguageSchema } from '@overture-os/contracts';
 import {
   check,
   index,
@@ -7,6 +6,9 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import { LanguageSchema, type Language } from '@overture-os/contracts';
+
 import { app } from './app';
 import { isOneOf } from './helpers';
 import { identityUsers } from './identity-users';

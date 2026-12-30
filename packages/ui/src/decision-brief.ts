@@ -1,8 +1,10 @@
+import { z } from 'zod';
+
 import {
   AGENTS_BRIEF_CONFIRMATION,
   type Confirmation,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+
 export const BRIEF_PARTS = ['question', 'boundaries', 'result'] as const;
 export type BriefField = (typeof BRIEF_PARTS)[number];
 export type BriefText = Record<BriefField, string>;

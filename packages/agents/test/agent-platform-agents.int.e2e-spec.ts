@@ -68,9 +68,9 @@
 // - AC-25.1: custom-agents-runtime INT-1 B; AC-27.1: runtime-fixes-steps INT-3; NFR-04 in the agent's share: INT-1 row B (order in history) and the runtime INT-2
 
 import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+
 import type { AgentTurnMessage } from '@overture-os/agents';
-import type { LogRecord } from '@overture-os/common';
-import { RecordToolSchema } from '@overture-os/contracts';
 import {
   createLatch,
   createLibraryDouble,
@@ -78,20 +78,20 @@ import {
   inputLines,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
+import type { LogRecord } from '@overture-os/common';
+import { RecordToolSchema } from '@overture-os/contracts';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   argsHash,
   createFixtureFiles,
   fixtureCallsOf,
   holdCall,
 } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
-  type ChildNotice,
   childNoticesOf,
   closeAll,
   createAgentsHarness,
-  ZOMBIE_RUNTIME,
   historyLines,
   historyOf,
   ledgerRowsOf,
@@ -102,9 +102,11 @@ import {
   testRecord,
   toolCallRowsOf,
   waitForTaskStatus,
+  ZOMBIE_RUNTIME,
+  type AgentsHarness,
+  type ChildNotice,
 } from './support/agentsHarness';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -139,7 +141,7 @@ async function startedChildrenOf(
 ): Promise<(string | undefined)[]> {
   const calls = await toolCallRowsOf(harness.db, agentId);
   return calls.flatMap((call) =>
-    call.childTaskId !== null ? [call.childTaskId] : [],
+    call.childTaskId === null ? [] : [call.childTaskId],
   );
 }
 
@@ -244,9 +246,9 @@ async function startWriterUntilConfirmation(
     (view) => view.status === 'awaiting_confirmation',
     'the confirmation request of the writer',
   );
-  const [open] = (
+  const open = (
     await harness.sessions.confirmations(agentId, request.ownerId)
-  ).filter((c) => c.status === 'open');
+  ).find((c) => c.status === 'open');
   if (open === undefined)
     throw new Error('the writer has no confirmation request');
   return { agentId, decisionId: open.decisionId };
@@ -1034,9 +1036,9 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           (view) => view.status === 'awaiting_confirmation',
           'the confirmation request of case 2',
         );
-        const [request] = (
+        const request = (
           await harness.sessions.confirmations(writerId, ownerId)
-        ).filter((c) => c.status === 'open');
+        ).find((c) => c.status === 'open');
         if (request === undefined)
           throw new Error('the writer has no confirmation request');
         expect(

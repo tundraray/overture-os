@@ -3,29 +3,32 @@
 // hook is logged and does not break the step); an answered request is one ledger row, a request cut by a
 // cancel or failed after its answer began is one with an estimate from UTF-8 bytes. The port, the gate, the
 // provider registry and the ledger are doubles.
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import type { ModelPrice } from '@overture-os/contracts';
 import {
+  systemClock,
   type Clock,
   type ModelCallRecord,
-  systemClock,
 } from '@overture-os/runtime';
-import { z } from 'zod';
+
 import type {
   AccessDeniedEntry,
   AccessGate,
   AuditRecord,
   ModelVerdict,
 } from '../access-gate';
+import type { McpTool } from '../mcp/mcp-tool';
+import { createProviderRegistryDouble } from '../testing';
+import { toolDefinitionOf } from '../tools/tool-registry';
+
 import {
-  type AgentTurnCall,
-  type AgentTurnModelClient,
   createMastraTurnClient,
   ProviderStreamError,
+  type AgentTurnCall,
+  type AgentTurnModelClient,
 } from './mastra-turn';
-import { createProviderRegistryDouble } from '../testing';
-import type { McpTool } from '../mcp/mcp-tool';
-import { toolDefinitionOf } from '../tools/tool-registry';
 import { ModelClient, type TextDelta } from './model-client';
 
 /**

@@ -1,25 +1,26 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
 import {
   CircleXIcon,
   DownloadIcon,
   LoaderCircle,
   type LucideIcon,
 } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { FileSummary } from '@overture-os/contracts';
 
 import { WORKSPACE_ID } from '@overture-os/client';
-import { FileName } from '../../../conversation-file';
+import type { FileSummary } from '@overture-os/contracts';
+
 import { Button } from '../../../button';
-import { cn } from '../../../utils';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { Skeleton } from '../../../skeleton';
+import { FileName } from '../../../conversation-file';
 import { FileNameSlot } from '../../../file-name';
-import { useFileDownload } from '../open-file';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { Skeleton } from '../../../skeleton';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
+import { cn } from '../../../utils';
+import { useFileDownload } from '../open-file';
 
 /**
  * compact-card.md, States: the work is going on, the item is gone, the item is being read (a skeleton in place of the

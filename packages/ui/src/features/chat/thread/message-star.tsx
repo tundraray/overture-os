@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, type FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
-import { useTranslations } from 'use-intl';
+import { useState, type FC } from 'react';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 
-import { isOwnTextMessage, feedSeqOf } from '@overture-os/client';
+import { feedSeqOf, isOwnTextMessage } from '@overture-os/client';
+
 import { StarAction } from '../../../message-actions';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
+
 import { messageTextOf } from './to-main-chat';
 
 const customOf = (s: AssistantState): Record<string, unknown> =>

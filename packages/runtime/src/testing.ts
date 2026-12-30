@@ -1,12 +1,12 @@
-import { type ChildProcess, fork } from 'node:child_process';
+import { fork, type ChildProcess } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
 import { setTimeout as delay } from 'node:timers/promises';
+import { Module, type DynamicModule } from '@nestjs/common';
 
 import { LOGGER, type Logger } from '@overture-os/common';
 import { DbModule } from '@overture-os/db';
 import { databaseUrl } from '@overture-os/db/testing';
-import { type DynamicModule, Module } from '@nestjs/common';
 
 import type { RuntimeConfig } from './runtime-config';
 import { RuntimeModule } from './runtime.module';

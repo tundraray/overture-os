@@ -1,4 +1,6 @@
 'use client';
+
+import { BotIcon, CircleXIcon } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
@@ -6,11 +8,8 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
-import {
-  LanguageSchema,
-  type AgentNode,
-  type AgentStatus,
-} from '@overture-os/contracts';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
+
 import {
   cliExecutorOfModel,
   isActive,
@@ -18,15 +17,20 @@ import {
   type LaunchData,
   type LaunchReport,
 } from '@overture-os/client';
-import { BotIcon, CircleXIcon } from 'lucide-react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import {
+  LanguageSchema,
+  type AgentNode,
+  type AgentStatus,
+} from '@overture-os/contracts';
+
 import { type AgentStatusView } from './agent-status';
 import { shownStatus, subtreeWaits } from './agent-tree';
-import { CLI_ICON } from './composer-records';
 import { agentDescription } from './builtin-name';
+import { CLI_ICON } from './composer-records';
 import { formatDuration, formatListTime } from './formats';
 import { SubagentList, type SubagentItem } from './subagent-list';
 import type { OpenAgent } from './subagent-row';
+
 type SubagentAnnouncement =
   | {
       key: 'announce.delegationEnded';

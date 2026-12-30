@@ -1,8 +1,9 @@
-import type { Db } from '@overture-os/db';
 import type { Logger } from '@overture-os/common';
+import type { Db } from '@overture-os/db';
 import type { Task } from '@overture-os/runtime';
 
 import type { McpCall } from '../tools/call-check';
+
 import { TrainingBudget } from './training-budget';
 import { recordedMcpCall, trainingIdOf } from './training-tree';
 

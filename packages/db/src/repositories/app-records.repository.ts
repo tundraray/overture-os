@@ -1,6 +1,8 @@
-import type { AppStoreOrder } from '@overture-os/contracts';
-import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+
+import type { AppStoreOrder } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { appRecords } from '../schema';
 import { storableJson, storableText } from '../schema/helpers';

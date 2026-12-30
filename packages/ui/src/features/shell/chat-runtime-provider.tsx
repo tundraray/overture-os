@@ -1,8 +1,5 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
-import { useStore } from 'zustand';
 import {
   AssistantRuntimeProvider,
   AuiConfig,
@@ -11,25 +8,32 @@ import {
   useAuiState,
   useRemoteThreadListRuntime,
 } from '@assistant-ui/react';
-import type { LiveStore, LiveTarget } from '@overture-os/client';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   NEW_THREAD_TARGET,
   newChatTargetOf,
   parseShellRoute,
+  type LiveStore,
+  type LiveTarget,
 } from '@overture-os/client';
+
 import { useAppPath, useAppPlatform } from '../../app-platform';
-import { useThreadFeedRuntime } from '../chat/feed/use-feed-runtime';
+import { mainItemOf, selectMainItem } from '../../lib/shell/main-thread';
 import {
   useShellServices,
   type ShellServices,
 } from '../../lib/shell/shell-services';
-import { mainItemOf, selectMainItem } from '../../lib/shell/main-thread';
+import { useThreadFeedRuntime } from '../chat/feed/use-feed-runtime';
+
+import { ShellActionsProvider } from './shell-actions-provider';
 import { syncUrlWithThread } from './url-sync';
 import {
   assistantSuggestions,
   welcomeSuggestions,
 } from './welcome-suggestions';
-import { ShellActionsProvider } from './shell-actions-provider';
 
 type ChatRuntimeProviderProps = {
   services: ShellServices;

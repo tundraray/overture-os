@@ -1,4 +1,5 @@
 import type { Attendance } from '../../tools/tool';
+
 import { MODE_HEADINGS, modeSections } from './mode-sections';
 
 const USER: Attendance = { kind: 'user' };

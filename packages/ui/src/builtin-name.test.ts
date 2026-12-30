@@ -1,10 +1,12 @@
+import { describe, expect, it } from 'vitest';
+
 import {
   CHAT_BUILTIN_KEY,
   trainerRunDescription,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
-import { uiMessages } from './translations';
+
 import { agentDescription, builtinName, builtinRoleName } from './builtin-name';
+import { uiMessages } from './translations';
 
 // The seeded names are English; a Russian page shows the `ru` catalogue's names.
 const RU_NAMES = uiMessages.ru.common.builtinNames;

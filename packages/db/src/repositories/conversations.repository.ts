@@ -21,6 +21,7 @@ import {
   type AnyPgColumn,
   type PgUpdateSetSource,
 } from 'drizzle-orm/pg-core';
+
 import {
   ASSISTANT_TASK_TYPE,
   CONVERSATION_TASK_TYPES,
@@ -32,18 +33,20 @@ import {
   type ModelChoice,
   type ToolPair,
 } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   agents,
   agentVersions,
   codeCalls,
-  type ConversationCli,
   conversations,
   identityUsers,
   messages,
   runtimeTasks,
+  type ConversationCli,
 } from '../schema';
 import { storableJson } from '../schema/helpers';
+
 import { containsPattern } from './contains-pattern';
 import { seesRootProject, seesTree } from './project-visibility';
 import { runTree } from './run-tree';

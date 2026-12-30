@@ -1,11 +1,14 @@
-import { render, screen } from '@/test/render';
-import { TestIntlProvider } from '@/test/intl';
-import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+
 import type { ProviderButtonList } from '@overture-os/contracts';
+
+import { TestIntlProvider } from '@/test/intl';
 import { server } from '@/test/msw-server';
+import { render, screen } from '@/test/render';
+
 import { LoginForm, type LoginFormProps } from './login-form';
 
 const API = 'http://api.test';

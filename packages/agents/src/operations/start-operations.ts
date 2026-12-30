@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   ASSISTANT_BUILTIN_KEY,
@@ -9,26 +11,26 @@ import {
 } from '@overture-os/contracts';
 import { ConversationsRepository, MessagesRepository } from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
-import { AgentsError } from '../errors';
 import { latestComputer } from '../apps/call-address';
-import type { RecordLibrary } from '../start/record-library';
-import { cliRun, newCli } from '../start/cli-start';
-import type { StartSource } from '../start/resolve-start';
-import type { RunStart } from '../start/run-definition';
+import { AgentsError } from '../errors';
 import { History } from '../session/history';
 import {
-  type AgentTaskInput,
   agentTaskInputOf,
   descriptionOf,
-  type Session,
   Sessions,
+  type AgentTaskInput,
+  type Session,
   type SessionStart,
 } from '../session/sessions';
+import { cliRun, newCli } from '../start/cli-start';
+import type { RecordLibrary } from '../start/record-library';
+import type { StartSource } from '../start/resolve-start';
+import type { RunStart } from '../start/run-definition';
 import { childTypeOf, startLogFields } from '../tools/agents/start-child';
 import { trainingIdOf } from '../training/training-tree';
+
 import type { AgentRef, CliStartRequest, StartRequest } from './agent-sessions';
 import { AgentStarts, type StartedRun } from './agent-starts';
 import { agentNotFound, agentTask, asAgent } from './operation-support';

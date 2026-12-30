@@ -5,41 +5,43 @@
 // Not tested: the queue tray (queue-tray), the store's own send and interrupt (feed-store tests), the library's queue
 // adapter (use-feed-runtime.test.tsx).
 
-import { describe, expect, it, vi } from 'vitest';
-import type { ComponentProps } from 'react';
-import userEvent from '@testing-library/user-event';
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
-import type { ChipRecord, ConversationView } from '@overture-os/contracts';
-import type { ThreadsApiClient } from '@overture-os/client';
-import {
-  confirmation,
-  currentUser,
-  conversationView,
-} from '@overture-os/contracts/testing';
+import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createFeedStore,
   NEW_THREAD_TARGET,
+  type FeedStore,
   type Pill,
   type SendFailure,
-  createFeedStore,
-  type FeedStore,
+  type ThreadsApiClient,
 } from '@overture-os/client';
-import { TooltipProvider } from '../../../tooltip';
+import type { ChipRecord, ConversationView } from '@overture-os/contracts';
+import {
+  confirmation,
+  conversationView,
+  currentUser,
+} from '@overture-os/contracts/testing';
+
 import { createAnnouncerStore } from '../../../announcer-store';
 import {
   ShellServicesContext,
   type ShellServices,
 } from '../../../lib/shell/shell-services';
-import { FeedProvider } from '../feed/feed-context';
-import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
-import { Composer } from './composer.aui';
 import {
   act,
+  createTestShellServices,
   render,
   screen,
   waitFor,
-  createTestShellServices,
 } from '../../../test-support';
+import { TooltipProvider } from '../../../tooltip';
+import { FeedProvider } from '../feed/feed-context';
+import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
+
+import { Composer } from './composer.aui';
 
 const LOGS: ChipRecord = {
   id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',

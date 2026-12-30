@@ -7,16 +7,18 @@
 import type { Logger } from '@overture-os/common';
 import type { ModelPrice, ModelProviderState } from '@overture-os/contracts';
 import {
+  systemClock,
   type CallUsage,
   type Clock,
   type ModelCallRecord,
-  systemClock,
 } from '@overture-os/runtime';
 
 import type { AuditRecord, ModelVerdict } from '../access-gate';
 import { createProviderRegistryDouble } from '../testing';
+
 import type { AgentTurnModelClient } from './mastra-turn';
 import { ModelClient } from './model-client';
+
 /** One provider answer of the seam: a rejection in the shape of `AI_APICallError`, or an answer with its usage. */
 type SeamAttempt =
   | { readonly status: number | null; readonly body?: string }

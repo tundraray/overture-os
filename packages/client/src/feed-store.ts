@@ -1,50 +1,43 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
   AppsErrorCodeSchema,
-  CliInterruptionSchema,
-  ThreadsErrorCodeSchema,
-  TrainingErrorCode,
   choosesTrainer,
   chosenRecords,
+  CliInterruptionSchema,
+  ThreadsErrorCodeSchema,
+  toToolChoice,
+  trainerRunOf,
+  TrainingErrorCode,
+  type AgentPageView,
+  type AgentStatus,
   type CliChoice,
   type CliExecutor,
   type CliInterruption,
   type ConversationView,
-  type LiveDelta,
-  type AgentPageView,
-  type AgentStatus,
   type DecisionRequest,
-  type SendRefusal,
   type FileSummary,
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
+  type LiveDelta,
   type MessageTool,
   type ModelChoice,
   type RestartResponse,
   type Screen,
   type SendMessageResponse,
+  type SendRefusal,
   type ToolPair,
-  toToolChoice,
-  trainerRunOf,
   type TrainerRun,
 } from '@overture-os/contracts';
-import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { waitingTitleOf, type WaitingTitle } from './waiting-title';
+import { describeApiError, isApiRequestError } from './api-request';
 import { cliNameOf, cliOf } from './cli-view';
-import { STOP_EVENTS } from './feed';
-import type {
-  HistoryStatus,
-  SendFailure,
-  ShellStatusStore,
-} from './shell-status-store';
-import type { ComposerFile } from './composer-seed';
-import type { CliChip, Pill } from './composer-choices';
-import { tilesAsUploaded } from './composer-uploads';
-import { sourceKeyOf, type FeedSource } from './feed-source';
-import { summariesOf } from './composer-files';
 import { createCoalescedRunner } from './coalesced-runner';
-import { readOpenToolEntries, readToEnd } from './history';
+import type { CliChip, Pill } from './composer-choices';
+import { summariesOf } from './composer-files';
+import type { ComposerFile } from './composer-seed';
+import { tilesAsUploaded } from './composer-uploads';
 import {
   applyDraftPart,
   draftAfterRead,
@@ -52,8 +45,15 @@ import {
   type Draft,
   type ReasoningTime,
 } from './draft';
+import { STOP_EVENTS } from './feed';
+import { sourceKeyOf, type FeedSource } from './feed-source';
+import { readOpenToolEntries, readToEnd } from './history';
+import type {
+  HistoryStatus,
+  SendFailure,
+  ShellStatusStore,
+} from './shell-status-store';
 import type { ThreadsApiClient } from './threads-api-client';
-import { describeApiError, isApiRequestError } from './api-request';
 import {
   drawsPending,
   feedViewOf,
@@ -65,6 +65,7 @@ import {
   type FeedView,
   type OptimisticEntry,
 } from './to-feed';
+import { waitingTitleOf, type WaitingTitle } from './waiting-title';
 
 /** What the user wrote and chose for a message. */
 type MessageContent = {

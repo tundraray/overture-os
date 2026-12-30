@@ -1,4 +1,3 @@
-import { TaskStatusSchema } from '@overture-os/contracts';
 import {
   and,
   desc,
@@ -7,11 +6,15 @@ import {
   isNotNull,
   isNull,
   notInArray,
-  type SQL,
   sql,
+  type SQL,
 } from 'drizzle-orm';
+
+import { TaskStatusSchema } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { conversations, runtimeTasks, trainings } from '../schema';
+
 import { seesRootProject, seesTree } from './project-visibility';
 
 /** A row of `trainings`. */

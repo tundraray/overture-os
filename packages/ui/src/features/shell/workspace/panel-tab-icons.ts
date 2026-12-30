@@ -4,8 +4,8 @@ import {
   BookMarked,
   ChartColumn,
   ClockIcon,
-  FileText,
   Files,
+  FileText,
   FlaskConical,
   FolderOpen,
   ListTodo,
@@ -13,7 +13,9 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
+
 import type { PanelTabKind } from '@overture-os/client';
+
 import { AGENT_ICON } from '../../../agent-tree';
 import { RECORD_KIND_ICON } from '../../../composer-records';
 import { MENTION_KIND_ICON } from '../../../mention-pill';

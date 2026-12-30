@@ -1,14 +1,15 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
-  type MemoryVersionKind,
   MemoryVersionKindSchema,
+  type MemoryVersionKind,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
 import {
-  type CurrentMemoryRow,
   MemoriesRepository,
+  type CurrentMemoryRow,
   type MemoryOwner,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
 const { created, changed, deleted, reverted } = MemoryVersionKindSchema.enum;
 

@@ -1,4 +1,3 @@
-import type { McpServerMode } from '@overture-os/contracts';
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -10,9 +9,11 @@ import {
   type RequestOptions,
   type Tool,
 } from '@modelcontextprotocol/client';
-import { MCP_APP_MIME_TYPE } from '@overture-os/contracts';
 import { Injectable } from '@nestjs/common';
-import { type McpFailure, mcpFailureReason } from './mcp-failure';
+
+import { MCP_APP_MIME_TYPE, type McpServerMode } from '@overture-os/contracts';
+
+import { mcpFailureReason, type McpFailure } from './mcp-failure';
 
 export const CLIENT_INFO = {
   name: 'overture-os-agents',

@@ -1,34 +1,37 @@
 'use client';
 
-import { Button } from '../button';
-import { useId, useMemo, useState, type ReactNode } from 'react';
-import { useLogger } from '../app-platform';
-import { useShellServices } from '../lib/shell/shell-services';
 import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  type EditableDocument,
+} from '@overture-os/client';
 import {
   ThreadsErrorCodeSchema,
   type DocumentVersionSummary,
   type DocumentVersionsView,
 } from '@overture-os/contracts';
+
+import { useLogger } from '../app-platform';
+import { Button } from '../button';
+import { useShellServices } from '../lib/shell/shell-services';
+import { TabError } from '../panel-read';
+import { TabLoading } from '../tab-state';
+import { useResource } from '../use-resource';
+
+import { isAccessLost, isReadOnly } from './document-access';
+import { useReloadDocument, useRetryRead } from './document-parts';
+import { diffTextLines } from './line-diff';
+import { TextDiff } from './text-diff';
 import {
   CurrentVersionBadge,
   VersionLine,
   VersionList,
   VersionListSkeleton,
 } from './version-history';
-import { diffTextLines } from './line-diff';
-import { TextDiff } from './text-diff';
-import { useReloadDocument, useRetryRead } from './document-parts';
-import { isAccessLost, isReadOnly } from './document-access';
-import {
-  describeApiError,
-  isApiRequestError,
-  type EditableDocument,
-} from '@overture-os/client';
-import { TabError } from '../panel-read';
-import { TabLoading } from '../tab-state';
-import { useResource } from '../use-resource';
 
 const REVERT_EVENT = '[web-feed] document revert';
 

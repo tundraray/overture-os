@@ -1,4 +1,5 @@
 import type { SendRefusal } from '@overture-os/contracts';
+
 import { claimSends, type ClaimSource } from './delayed-message';
 
 // composer-context Invariant 2: a claim never sends a row that is gone, and the pass never sends a refused row —

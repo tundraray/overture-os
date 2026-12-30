@@ -2,12 +2,14 @@
 
 import { InfoIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
-import { LanguageSchema } from '@overture-os/contracts';
+
 import { libraryApi, recordPath } from '@overture-os/client';
-import { useResource } from '../../../../use-resource';
+import { LanguageSchema } from '@overture-os/contracts';
+
 import { builtinName } from '../../../../builtin-name';
-import { useRecordNamed } from '../launch-context';
+import { useResource } from '../../../../use-resource';
 import { RecordLabel } from '../../../library/record-label';
+import { useRecordNamed } from '../launch-context';
 
 /**
  * RN-05, deep-agents MC-22: "Brief · {name}" by the name of the brief's content (design-web.md);

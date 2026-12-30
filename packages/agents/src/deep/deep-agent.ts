@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { Inject } from '@nestjs/common';
+
 import {
   CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
   ChildFinishedPayloadSchema,
-  TASK_TOOL,
   procedureNameOf,
-  type ProcedureDefinition,
+  TASK_TOOL,
   ToolOutcomeSchema,
+  type ChildFinishedPayload,
+  type ProcedureDefinition,
 } from '@overture-os/contracts';
 import { DocumentsRepository } from '@overture-os/db';
 import {
@@ -14,12 +16,11 @@ import {
   type StepContext,
   type StepResult,
 } from '@overture-os/runtime';
-import { Inject } from '@nestjs/common';
 
+import { agentOwner, type AgentState } from '../agent/agent-state';
 import { BaseAgent } from '../agent/base-agent';
 import { withCoreAgentPolicy } from '../agent/core-policy';
-import { entriesOf, reportOf } from '../agent/step/deliver';
-import type { TurnTools } from '../agent/step/turn-tools';
+import { isBlank } from '../agent/rules/turn-rules';
 import type {
   CallClosing,
   Delegation,
@@ -27,23 +28,25 @@ import type {
   FinalAnswer,
   FinalSubagentReport,
 } from '../agent/step/delegation';
-import { isBlank } from '../agent/rules/turn-rules';
+import { entriesOf, reportOf } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
-import type { CallState } from '../session/call-state';
-import { procedureStoredResult } from '../session/call-records';
-import type { ProcedureValue } from '../session/history-entries';
+import type { TurnTools } from '../agent/step/turn-tools';
 import { MASK_SECRETS } from '../agents.tokens';
+import { procedureStoredResult } from '../session/call-records';
+import type { CallState } from '../session/call-state';
+import type { ProcedureValue } from '../session/history-entries';
 import { resultForModel } from '../tools/results/large-result';
+import type { AgentTool } from '../tools/tool';
+import type { SessionTool } from '../tools/tool-registry';
+
+import type { DeepAgentVersion } from './deep-definition';
+import type { TaskArgs } from './delegation-rules';
 import {
   nextProcedureAction,
   procedureTool,
   projectOperation,
   type ProcedureDecision,
 } from './procedures/procedure';
-import type { SessionTool } from '../tools/tool-registry';
-import type { DeepAgentVersion } from './deep-definition';
-import type { TaskArgs } from './delegation-rules';
-import type { AgentTool } from '../tools/tool';
 import {
   checkDelegations,
   closeWithResult,
@@ -51,7 +54,6 @@ import {
   delegationClosings,
   openDelegations,
 } from './task-delegation';
-import { agentOwner, type AgentState } from '../agent/agent-state';
 
 const { refused } = ToolOutcomeSchema.enum;
 
@@ -381,39 +383,35 @@ export class DeepAgent extends BaseAgent {
       this,
       calls.map(({ call, args }) => ({ call, args: args as TaskArgs })),
     );
-    const refusals = decision.refused.map(({ call, ...refusal }) => {
-      ctx.logger.info('task delegation refused', {
-        agentId: ctx.taskId,
-        rootId: ctx.rootId,
-        ownerId: ctx.ownerId,
+    ctx.logger.info('task delegations checked', {
+      agentId: ctx.taskId,
+      rootId: ctx.rootId,
+      ownerId: ctx.ownerId,
+      accepted: decision.accepted.map(
+        ({ call, subagent, form, answerFields }) => ({
+          callId: call.callId,
+          subagent,
+          form: form.kind,
+          tasks: form.kind === 'single' ? 1 : form.items.length,
+          answerFields: answerFields.length,
+        }),
+      ),
+      refused: decision.refused.map(({ call, reason, rule }) => ({
         callId: call.callId,
         args: loggedArgs(call),
-        reason: refusal.reason,
-        rule: refusal.rule,
-      });
-      return {
+        reason,
+        rule,
+      })),
+    });
+    return {
+      refused: decision.refused.map(({ call, reason, text }) => ({
         call,
         ending: {
           outcome: refused,
-          refusalReason: refusal.reason,
-          resultText: refusal.text,
+          refusalReason: reason,
+          resultText: text,
         },
-      };
-    });
-    for (const accepted of decision.accepted) {
-      ctx.logger.info('task delegation accepted', {
-        agentId: ctx.taskId,
-        rootId: ctx.rootId,
-        ownerId: ctx.ownerId,
-        callId: accepted.call.callId,
-        subagent: accepted.subagent,
-        form: accepted.form.kind,
-        tasks: accepted.form.kind === 'single' ? 1 : accepted.form.items.length,
-        answerFields: accepted.answerFields.length,
-      });
-    }
-    return {
-      refused: refusals,
+      })),
       accepted: decision.accepted.length,
       open:
         decision.accepted.length === 0

@@ -1,11 +1,12 @@
-import type { SettingsRepository } from '@overture-os/db';
-import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import type { AnswerCall, HistoryEntry } from '../../session/history-entries';
+import type { SettingsRepository } from '@overture-os/db';
+import type { TaskControl } from '@overture-os/runtime';
+
 import type { History } from '../../session/history';
+import type { AnswerCall, HistoryEntry } from '../../session/history-entries';
 import { descendantOf } from '../../session/task-tree';
-import { PageArgsShape, pageAnswer, readPage } from '../results/large-result';
+import { pageAnswer, PageArgsShape, readPage } from '../results/large-result';
 import type { OutsideAgentTool } from '../tool';
 
 /** The tool a caller with `list_agents` reads its descendants' histories with (descendant-history KD-1). */
@@ -17,11 +18,9 @@ function header(entry: HistoryEntry, details: readonly string[] = []): string {
 }
 
 function callLine(call: AnswerCall): string {
-  return (
-    `call ${call.callId}: ${call.tool}` +
-    (call.server === null ? '' : ` (server ${call.server})`) +
-    ` ${JSON.stringify(call.args ?? null)}`
-  );
+  return `call ${call.callId}: ${call.tool}${
+    call.server === null ? '' : ` (server ${call.server})`
+  } ${JSON.stringify(call.args ?? null)}`;
 }
 
 /**

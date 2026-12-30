@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
 import {
   CheckIcon,
   CopyIcon,
@@ -9,8 +8,10 @@ import {
   SquarePenIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   adminPath,
   LIBRARY_PATH,
@@ -21,11 +22,12 @@ import {
   type SeedTarget,
 } from '@overture-os/client';
 import { SCHEDULES_PATH } from '@overture-os/contracts';
-import { Button, buttonVariants } from './button';
-import { pageTitle } from './page-title';
+
 import { AppLink, useAppPlatform } from './app-platform';
+import { Button, buttonVariants } from './button';
 import { useShellActions } from './lib/shell/shell-actions';
 import { useShellServices } from './lib/shell/shell-services';
+import { pageTitle } from './page-title';
 import { useCopyToClipboard } from './use-copy-to-clipboard';
 import { useDocumentTitle } from './use-document-title';
 

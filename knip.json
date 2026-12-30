@@ -4,7 +4,7 @@
   "ignoreExportsUsedInFile": { "type": true, "interface": true },
   "workspaces": {
     ".": {
-      "entry": [".claude/hooks/*.mjs"],
+      "entry": [".claude/hooks/*.mjs", "oxlint-rules.mjs"],
       "ignoreUnresolved": ["vitest/globals"]
     },
     "apps/api": {

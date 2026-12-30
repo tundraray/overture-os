@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-import { CliExecutorSchema, ToolRefusalReasonSchema } from '../agents/agents';
 import { NotificationLevelSchema } from '../access/identity';
 import { ProviderRefusalReasonSchema } from '../access/model-providers';
+import { CliExecutorSchema, ToolRefusalReasonSchema } from '../agents/agents';
+
 import { ItemPersonSchema, ItemThreadIdSchema } from './items';
 
 /** Page size of GET /api/threads (user decision 2026-10-28). */

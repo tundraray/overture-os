@@ -1,31 +1,32 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
   CHAT_TASK_TYPE,
-  type CliExecutor,
   CliExecutorSchema,
+  NotificationLevelSchema,
+  ReasoningLevelSchema,
+  recommendedReasoningLevel,
+  StartableKindSchema,
+  type CliExecutor,
   type FileSummary,
   type Mention,
   type MessageContext,
   type MessageTool,
   type ModelChoice,
   type NotificationLevel,
-  NotificationLevelSchema,
-  type RunOrigin,
   type ReasoningLevel,
-  ReasoningLevelSchema,
-  recommendedReasoningLevel,
+  type RunOrigin,
   type ScheduleMark,
-  StartableKindSchema,
 } from '@overture-os/contracts';
 import {
+  ConversationsRepository,
   type ConversationCli,
   type ConversationRow,
-  ConversationsRepository,
   type RootConversationRow,
   type SessionPatch,
 } from '@overture-os/db';
 import { CLOCK, type Clock } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import type { AccessGate } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';

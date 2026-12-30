@@ -2,9 +2,9 @@ import {
   attemptTaskOf,
   attemptTaskSubject,
   requestedRoundSubject,
-  type SessionTaskStatus,
   TEST_RUN_TASK_SUBJECTS,
   TRAINING_TASK_SUBJECTS,
+  type SessionTaskStatus,
 } from '@overture-os/contracts';
 import type { SessionTask, SessionTasksWrite } from '@overture-os/db';
 

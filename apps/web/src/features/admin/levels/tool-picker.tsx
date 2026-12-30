@@ -1,28 +1,30 @@
 'use client';
 
-import {
-  Button,
-  cn,
-  StateBadge,
-  type StateBadgeState,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Checkbox,
-  CAPTION,
-} from '@overture-os/ui';
-import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
+
 import type {
   GrantEffect,
   LevelTool,
   ToolCoverageState,
   ToolMark,
 } from '@overture-os/contracts';
+import {
+  Button,
+  CAPTION,
+  Checkbox,
+  cn,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StateBadge,
+  type StateBadgeState,
+} from '@overture-os/ui';
 
 import { ClearableSearch } from '@/components/clearable-search';
+
 import {
   groupOf,
   matchesTool,

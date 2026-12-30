@@ -1,10 +1,11 @@
+import type { CookieOptions, Request, Response } from 'express';
+
 import {
   LOCALE_COOKIE,
   THEME_COOKIE,
   type Language,
   type ThemeId,
 } from '@overture-os/contracts';
-import type { CookieOptions, Request, Response } from 'express';
 
 /** The cookie that carries the session token (KD-2). */
 export const SESSION_COOKIE = 'aos_session';

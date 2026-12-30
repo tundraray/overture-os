@@ -2,6 +2,7 @@
 
 import { libraryApi } from '@overture-os/client';
 import type { TrainingView } from '@overture-os/contracts';
+
 import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
 import { useResource } from '../../use-resource';
 

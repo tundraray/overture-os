@@ -10,6 +10,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import { McpAccounts, McpRegistry } from '@overture-os/agents';
 import {
   CreateRecordBodySchema,
@@ -22,6 +23,7 @@ import {
   type UpdateLibrarySettingsBody,
   type UpdateRecordBody,
 } from '@overture-os/contracts';
+
 import {
   RouteOutcome,
   RouteRequest,
@@ -30,8 +32,9 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
-import { LibrarySettingsService } from './library-settings';
+
 import { LibraryPanelService } from './library-panel.service';
+import { LibrarySettingsService } from './library-settings';
 import { recordFields } from './records/library-records';
 import { panelServerFacts, serverFacts } from './server-facts';
 

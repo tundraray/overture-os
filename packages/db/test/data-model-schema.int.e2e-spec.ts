@@ -26,7 +26,9 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { applyMigrations } from '../src/index';
+
 import { ScratchDatabases, withDatabase } from './support/scratch-db';
 
 /** Creating, migrating and dropping a scratch database. */

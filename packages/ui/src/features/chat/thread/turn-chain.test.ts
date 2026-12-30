@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   chainCountsOf,
   chainDurationOf,
   goingStepOf,
   turnEndOf,
 } from '../../../activity-summary';
+
 import { stepsFirst, turnPathOf } from './turn-chain';
 
 const call = (artifact: Record<string, unknown>, toolName = 'search') => ({

@@ -1,5 +1,4 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-
 import { Injectable } from '@nestjs/common';
 
 /** How long a connection request stays valid (design-mcp-connect.md, Runtime settings). */

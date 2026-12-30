@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import type { TrackerTaskView } from '@overture-os/contracts';
+
 import {
   currentEdit,
   finishEdit,

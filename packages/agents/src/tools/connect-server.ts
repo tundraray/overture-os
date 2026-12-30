@@ -1,16 +1,18 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_CONNECT_CONFIRMATION,
   CONNECT_SERVER_TOOL,
   McpServerModeSchema,
-  type McpPersonalMode,
   ToolRefusalReasonSchema,
+  type McpPersonalMode,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
 import type { McpAccounts } from '../mcp/mcp-accounts';
 import { descriptionLine } from '../start/chat-listing';
-import { done, type OutsideAgentTool, refused } from './tool';
+
+import { done, refused, type OutsideAgentTool } from './tool';
 import type { ConnectableServer } from './tool-registry';
 
 const DESCRIPTION = [
@@ -95,12 +97,12 @@ export function createConnectServerTool(deps: {
     async execute({ args, answers }) {
       // Only a decision of the user hands the tool `answers` (`null` without questions): its absence is a run
       // that asked nobody (agent-guidance KD-1), whatever `confirmed` holds.
-      return answers !== undefined
-        ? done(connectedText(args.server))
-        : refused(
+      return answers === undefined
+        ? refused(
             unattendedText(args.server),
             ToolRefusalReasonSchema.enum.unattended,
-          );
+          )
+        : done(connectedText(args.server));
     },
   };
 }

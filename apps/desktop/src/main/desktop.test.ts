@@ -1,9 +1,10 @@
-import { beforeEach, expect, it, vi } from 'vitest';
 import type {
   OnBeforeRequestListenerDetails,
   OnBeforeSendHeadersListenerDetails,
   WebContents,
 } from 'electron';
+import { beforeEach, expect, it, vi } from 'vitest';
+
 import { createLogger } from '@overture-os/common';
 import { currentUser } from '@overture-os/contracts/testing';
 

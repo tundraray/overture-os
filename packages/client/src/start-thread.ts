@@ -1,7 +1,8 @@
 import type { ThreadSummary } from '@overture-os/contracts';
+
 import type { LiveStore } from './live-store';
-import type { ThreadsApiClient } from './threads-api-client';
 import type { ShellStatusStore } from './shell-status-store';
+import type { ThreadsApiClient } from './threads-api-client';
 
 type StartThreadDeps = {
   api: Pick<ThreadsApiClient, 'createThread'>;

@@ -1,4 +1,5 @@
 'use client';
+
 import {
   ArchiveXIcon,
   FoldVerticalIcon,
@@ -7,8 +8,9 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { StatusGlyph } from './status-glyph';
+
 import { formatListTime } from './formats';
+import { StatusGlyph } from './status-glyph';
 
 export type MarkEvent = 'continued' | 'compacted' | 'compaction_failed';
 

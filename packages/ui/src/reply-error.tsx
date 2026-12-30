@@ -1,18 +1,21 @@
 'use client';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
 import {
   LoaderCircleIcon,
   PlayIcon,
   RotateCcwIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { threadRefusal, type ThreadRefusal } from '@overture-os/client';
 import {
-  ThreadsErrorCodeSchema,
   threadPath,
+  ThreadsErrorCodeSchema,
   TrainingErrorCode,
 } from '@overture-os/contracts';
+
 import { Button } from './button';
 import { replyFailureText, type ErrorsTranslator } from './reply-failure';
 import { ShellLink } from './shell-link';

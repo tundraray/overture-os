@@ -1,4 +1,3 @@
-import { ModelCallPurposeSchema } from '@overture-os/contracts';
 import {
   check,
   index,
@@ -8,6 +7,9 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import { ModelCallPurposeSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { isOneOf } from './helpers';
 import { identityUsers } from './identity-users';

@@ -1,5 +1,7 @@
-import { SettingsKeySchema } from '@overture-os/contracts';
 import { check, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+import { SettingsKeySchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { externalJsonb, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';

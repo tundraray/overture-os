@@ -1,11 +1,11 @@
 import {
-  type ModelUnavailableReason,
-  type ModelChoice,
-  type ModelReasoningLevel,
-  type MyModel,
-  type ReasoningLevel,
   ReasoningLevelSchema,
   recommendedReasoningLevel,
+  type ModelChoice,
+  type ModelReasoningLevel,
+  type ModelUnavailableReason,
+  type MyModel,
+  type ReasoningLevel,
 } from '@overture-os/contracts';
 
 /**

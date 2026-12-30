@@ -1,22 +1,24 @@
 import { and, sql, type SQL } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+
 import {
   MatchPlaceSchema,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   TASK_TOOL,
 } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   agents,
   agentVersions,
   conversations,
-  USER_MESSAGE_KINDS,
   messages,
   messageText,
   runtimeTasks,
   SEARCHED_MESSAGE_KINDS,
   toolResults,
+  USER_MESSAGE_KINDS,
 } from '../schema';
 import {
   isOneOf,
@@ -26,6 +28,7 @@ import {
   searchVector,
   storableText,
 } from '../schema/helpers';
+
 import { seenByOwner } from './seen-by-owner';
 import { isStarredText } from './starred-text';
 

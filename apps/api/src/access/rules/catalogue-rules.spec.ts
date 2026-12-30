@@ -1,4 +1,5 @@
 import type { CatalogModel } from '@overture-os/contracts';
+
 import {
   modelAdditionRule,
   modelDefaultsRule,

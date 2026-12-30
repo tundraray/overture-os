@@ -1,51 +1,64 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
+  AgentMessageKindSchema,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   CliPermissionSchema,
   CliPlanSchema,
-  AgentMessageKindSchema,
-  type AgentTasksView,
-  type BackgroundScript,
   ConfirmationKindSchema,
-  type ConfirmationStatus,
-  type DeepAgentContent,
   DELEGATION_ANSWER_MAX_CHARS,
   DELEGATION_ITEM_MAX_CHARS,
+  FormSchema,
+  procedureNameOf,
+  scriptNameOf,
+  TaskStatusSchema,
+  ToolCallStateSchema,
+  WaitReasonSchema,
+  type AgentTasksView,
+  type BackgroundScript,
+  type ConfirmationStatus,
+  type DeepAgentContent,
   type DelegationStatus,
   type DelegationView,
-  FormSchema,
-  scriptNameOf,
-  procedureNameOf,
-  ToolCallStateSchema,
-  TaskStatusSchema,
-  WaitReasonSchema,
 } from '@overture-os/contracts';
 import {
-  MessagesRepository,
   ConversationTasksRepository,
+  MessagesRepository,
   RuntimeInboxRepository,
 } from '@overture-os/db';
-import { type Task, TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
+import { TaskControl, type Task } from '@overture-os/runtime';
 
-import {
-  type AgentView,
-  reasoningText,
-  toAgentView,
-} from '../session/agent-view';
 import { reportOf } from '../agent/step/deliver';
 import { RECORD_LIBRARY } from '../agents.tokens';
-import { foldCalls, launchedAgentIds, openCalls } from '../session/call-state';
 import { procedureView } from '../deep/procedures/procedure-view';
 import { AgentsError } from '../errors';
+import {
+  reasoningText,
+  toAgentView,
+  type AgentView,
+} from '../session/agent-view';
+import { interruptedResults } from '../session/call-records';
+import { foldCalls, launchedAgentIds, openCalls } from '../session/call-state';
+import { History, type PageEntry } from '../session/history';
+import type { HistoryEntry } from '../session/history-entries';
+import { stopEvent, stoppedTogether } from '../session/resume';
+import { backgroundScriptsOf } from '../session/script-ending';
+import { Sessions, type Session } from '../session/sessions';
+import { ShownMessages } from '../session/shown-messages';
+import {
+  agentTasksOf,
+  ConfirmationResolutionSchema,
+  hasOpenQuestion,
+  isQuestion,
+} from '../session/task-tree';
 import { DeepAgentBriefSchema } from '../start/brief';
 import type { RecordLibrary } from '../start/record-library';
-import { History, type PageEntry } from '../session/history';
-import { type Session, Sessions } from '../session/sessions';
 import type { ToolDisplay } from '../tools/tool';
 import { ToolRegistry, type ToolTarget } from '../tools/tool-registry';
+
 import type {
   AgentConfirmation,
   AgentHistoryEntry,
@@ -66,18 +79,6 @@ import {
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
-import {
-  agentTasksOf,
-  ConfirmationResolutionSchema,
-  hasOpenQuestion,
-  isQuestion,
-} from '../session/task-tree';
-import type { HistoryEntry } from '../session/history-entries';
-import { ShownMessages } from '../session/shown-messages';
-import { backgroundScriptsOf } from '../session/script-ending';
-import { stopEvent, stoppedTogether } from '../session/resume';
-
-import { interruptedResults } from '../session/call-records';
 
 const { queued, running, waiting, stopped, completed, failed } =
   TaskStatusSchema.enum;

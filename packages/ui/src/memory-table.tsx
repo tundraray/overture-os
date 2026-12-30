@@ -1,26 +1,27 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
 import { BrainIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import type { MemoryRecordView } from '@overture-os/contracts';
-import { ConfirmDialog } from './confirm-dialog';
-import { FormError } from './form-feedback';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { describeApiError, isApiRequestError } from '@overture-os/client';
+import type { MemoryRecordView } from '@overture-os/contracts';
+
 import { useLogger } from './app-platform';
-import { failedText } from './server-text';
 import { Button } from './button';
-import { cn } from './utils';
-import { StateBadge } from './state-badge';
+import { ConfirmDialog } from './confirm-dialog';
 import { DataTable, resourceTableState } from './data-table';
-import type { Resource } from './use-resource';
+import { FormError } from './form-feedback';
 import { formatDay } from './formats';
 import {
   MemoryHistoryDialog,
   type MemoryHistoryFunctions,
 } from './memory-history-dialog';
+import { failedText } from './server-text';
+import { StateBadge } from './state-badge';
+import type { Resource } from './use-resource';
+import { cn } from './utils';
 
 const DELETE_EVENT = 'memory: record delete';
 

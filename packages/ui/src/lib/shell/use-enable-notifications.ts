@@ -1,8 +1,10 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+
 import { useLogger } from '../../app-platform';
+
 import { useShellServices } from './shell-services';
 
 /**

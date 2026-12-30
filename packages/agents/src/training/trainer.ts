@@ -1,3 +1,5 @@
+import { Inject } from '@nestjs/common';
+
 import {
   AgentMessageKindSchema,
   ASK_USER_TOOL,
@@ -15,10 +17,10 @@ import {
   ConversationTasksRepository,
   DocumentsRepository,
   RuntimeModelCallsRepository,
-  type SessionTask,
   SettingsRepository,
-  type TrainingRow,
   TrainingsRepository,
+  type SessionTask,
+  type TrainingRow,
 } from '@overture-os/db';
 import {
   isFinished,
@@ -26,41 +28,40 @@ import {
   type StepMessage,
   type StepResult,
 } from '@overture-os/runtime';
-import { Inject } from '@nestjs/common';
 
 import type { AccessGate } from '../access-gate';
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import { continuationOf, withPrelude } from '../agent/step/prelude';
-import { type AgentTask, BaseAgent } from '../agent/base-agent';
+import { BaseAgent, type AgentTask } from '../agent/base-agent';
+import { FILES_AND_CODE } from '../agent/own-tools';
+import { lastWord, noticeContent } from '../agent/rules/turn-rules';
 import { chatTurns } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
+import { continuationOf, withPrelude } from '../agent/step/prelude';
 import { stepLogFields, type StepPrelude } from '../agent/step/step-common';
 import type { StepRequest } from '../agent/step/step-request';
-import type { Attendance } from '../tools/tool';
+import { ACCESS_GATE } from '../agents.tokens';
+import { AgentsProviders } from '../model/providers/provider-registry';
 import { agentTaskInputOf, type Session } from '../session/sessions';
-import { lastWord, noticeContent } from '../agent/rules/turn-rules';
+import type { StartDeps } from '../start/resolve-start';
 import { taskLine } from '../tools/task-list/task-list-rules';
-import type { AgentTool } from '../tools/tool';
-import { TrainerTools } from './trainer-tool-set';
-import { FILES_AND_CODE } from '../agent/own-tools';
+import type { AgentTool, Attendance } from '../tools/tool';
+
 import {
   isModelTask,
   TEST_RUN_FIXED_TASKS,
   TEST_RUN_MODEL_TASKS,
 } from './pool';
-import { nextTestRunMove, relayNote, runTestRunStep } from './test-run-step';
-import { ACCESS_GATE } from '../agents.tokens';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import type { StartDeps } from '../start/resolve-start';
 import {
   openAttemptOf,
   proposalClosed,
   roundSpend,
   stopRound,
-  type TrainingMove,
   trainingMove,
+  type TrainingMove,
 } from './round-move';
+import { nextTestRunMove, relayNote, runTestRunStep } from './test-run-step';
 import { runTrainerStep, trainingClosedPatch } from './trainer-step';
+import { TrainerTools } from './trainer-tool-set';
 
 /**
  * The trainer, the `trainer` task type: the root of a training, or the chat's sub-agent in a test run (self-learning
@@ -336,7 +337,7 @@ export class Trainer extends BaseAgent {
     const userMessage = !ended && (await this.userMessageInRound(ctx, row));
     const settled = ended || userMessage;
     const open = openAttemptOf(row);
-    const proposing = open !== undefined && open.versionId === null;
+    const proposing = open?.versionId === null;
     const closed = proposing && proposalClosed(pool, open);
     // An attempt opens only once the base replays have ended.
     const baseReplayed =

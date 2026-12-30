@@ -1,21 +1,22 @@
 'use client';
 
-import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import type { FC } from 'react';
+import { z } from 'zod';
+
+import { isConversationShown, type MessageMention } from '@overture-os/client';
 import {
   mentionedRootOf,
   ShownMentionRefSchema,
-  type MentionRef,
   threadPath,
   trackerTaskPath,
+  type MentionRef,
 } from '@overture-os/contracts';
-import { z } from 'zod';
-import type { MessageMention } from '@overture-os/client';
-import { isConversationShown } from '@overture-os/client';
+
+import { useBesideTab } from '../../../lib/shell/beside-tab';
+import { useAccess, useShellServices } from '../../../lib/shell/shell-services';
 import { MessagePillsView } from '../../../mention-pill';
 import { ShellLink } from '../../../shell-link';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useShellServices, useAccess } from '../../../lib/shell/shell-services';
 
 const MessageMentionsSchema = z.array(
   z.object({

@@ -1,44 +1,6 @@
 'use client';
 
-import { failedText } from '../../server-text';
-import { Button, buttonVariants } from '../../button';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '../../combobox';
-import { StateBadge } from '../../state-badge';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '../../dropdown-menu';
-import { builtinDescription, builtinName } from '../../builtin-name';
-import { AppLink } from '../../app-platform';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { FormWarning } from '../../admin-form';
-import { SavingSwitch } from '../../saving-switch';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { formatDay } from '../../formats';
-import { ShellLink } from '../../shell-link';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { describeLibraryError } from './library-errors';
-import { MenuTrigger } from './record-card';
-import { recipientNote } from './record-rules';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { RecordLabel } from './record-label';
-import { PageHeader } from '../../page-header';
-import { RecipientNoteView, RecordNote } from './definition-view';
-import { CliProgram } from './cli-program';
-import { PluginActionList } from './plugin-action-list';
-import { useRecordAction } from './record-action';
-import { DeleteRecordDialog } from './delete-record-dialog';
-import { RollbackRecordDialog } from './rollback-record-dialog';
-import { AudienceButton } from './share-dialog';
+import { LoaderCircle, X } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -47,35 +9,73 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
+  cliExecutorOfRecord,
+  describeApiError,
+  LIBRARY_PATH,
+  libraryApi,
+  recordPath,
+  schedulesApi,
+} from '@overture-os/client';
+import {
+  LanguageSchema,
   RECORD_DESCRIPTION_MAX_LENGTH,
   RECORD_NAME_MAX_LENGTH,
   type CopyResult,
   type PluginComposition,
   type RecordDetail,
   type RecordSummary,
-  LanguageSchema,
 } from '@overture-os/contracts';
-import { ConfirmDialog } from '../../confirm-dialog';
 
-import { useResource } from '../../use-resource';
-import { useLogger } from '../../app-platform';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
+import { FormWarning } from '../../admin-form';
+import { AppLink, useLogger } from '../../app-platform';
+import { builtinDescription, builtinName } from '../../builtin-name';
+import { Button, buttonVariants } from '../../button';
 import {
-  cliExecutorOfRecord,
-  describeApiError,
-  schedulesApi,
-  LIBRARY_PATH,
-  recordPath,
-  libraryApi,
-} from '@overture-os/client';
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '../../combobox';
+import { RECORD_KIND_ICON } from '../../composer-records';
+import { ConfirmDialog } from '../../confirm-dialog';
+import { CAPTION } from '../../documents/form-parts';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '../../dropdown-menu';
+import { FormError } from '../../form-feedback';
+import { formatDay } from '../../formats';
+import { Input } from '../../input';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
+import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
+import { PageHeader } from '../../page-header';
+import { SavingSwitch } from '../../saving-switch';
+import { failedText } from '../../server-text';
+import { ShellLink } from '../../shell-link';
+import { StateBadge } from '../../state-badge';
+import { useResource } from '../../use-resource';
+import { cn } from '../../utils';
+
 import { validateRecordText } from './agent-fields';
-import { AddToPluginDialog, TextInput, droppedNames } from './plugin-dialogs';
+import { CliProgram } from './cli-program';
+import { RecipientNoteView, RecordNote } from './definition-view';
+import { DeleteRecordDialog } from './delete-record-dialog';
+import { describeLibraryError } from './library-errors';
+import { PluginActionList } from './plugin-action-list';
+import { AddToPluginDialog, droppedNames, TextInput } from './plugin-dialogs';
+import { useRecordAction } from './record-action';
+import { MenuTrigger } from './record-card';
+import { RecordLabel } from './record-label';
+import { recipientNote } from './record-rules';
+import { RollbackRecordDialog } from './rollback-record-dialog';
+import { AudienceButton } from './share-dialog';
 import { useHeldRecord } from './use-held-record';
 
 /** What the switch reads of a plugin: its library row, or the plugin's page. */
@@ -274,10 +274,10 @@ export function PluginPage({
         <>
           <RecordNote>{t('pluginPage.shippedNote')}</RecordNote>
           <PluginDefinition plugin={plugin} enabled={enabled} />
-          {executor !== null ? (
-            <CliProgram executor={executor} />
-          ) : (
+          {executor === null ? (
             <PluginActionList pluginId={plugin.id} />
+          ) : (
+            <CliProgram executor={executor} />
           )}
         </>
       ) : plugin.canEdit ? (

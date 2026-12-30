@@ -1,22 +1,23 @@
 import { z } from 'zod';
 
+import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
+import { McpTokenSchema } from '../access/mcp';
 import {
   AGENTS_TOOL_CONFIRMATION,
   AgentStatusSchema,
   GrantedToolSchema,
-  type HistoryEntryKind,
-  type HistoryEvent,
   HistoryEventSchema,
   RefusalDetailSchema,
   RunInterruptionSchema,
   ToolCallStateSchema,
-  ToolOutcomeSchema,
   ToolInterruptionSchema,
+  ToolOutcomeSchema,
   ToolRefusalReasonSchema,
+  type HistoryEntryKind,
+  type HistoryEvent,
 } from '../agents/agents';
 import {
   AgentContentSchema,
-  type ChipRecord,
   ChipRecordSchema,
   DeepAgentContentSchema,
   IdSchema,
@@ -24,8 +25,17 @@ import {
   RecordKindSchema,
   StartableKindSchema,
   VersionSchema,
+  type ChipRecord,
 } from '../agents/library';
 import { SessionTaskStatusSchema, TaskStatusSchema } from '../agents/runtime';
+import {
+  TestRunSummarySchema,
+  TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
+  TrainerClosedReasonSchema,
+  TrainingRoundSchema,
+} from '../agents/training';
+
 import { AppRefSchema } from './apps';
 import {
   CliChoiceSchema,
@@ -34,28 +44,19 @@ import {
   CliPlanSchema,
   CliViewSchema,
 } from './cli';
+import { FileSummarySchema } from './files';
 import { FormAnswersSchema, FormSchema, FormViolationSchema } from './form';
+import { NoticeSchema, SendRefusalSchema } from './notices';
+import { ScreenSchema } from './screen';
 import {
   ApiErrorSchema,
   DocumentRefSchema,
   ThreadSummarySchema,
 } from './threads';
-import { FileSummarySchema } from './files';
-import { NoticeSchema, SendRefusalSchema } from './notices';
-import { ScreenSchema } from './screen';
 import {
   ConversationTrackerTaskSchema,
   TrackerTaskStatusSchema,
 } from './tracker';
-import {
-  TestRunSummarySchema,
-  TRAINER_OFFER_CONFIRMATION,
-  TRAINER_PLAN_CONFIRMATION,
-  TrainerClosedReasonSchema,
-  TrainingRoundSchema,
-} from '../agents/training';
-import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
-import { McpTokenSchema } from '../access/mcp';
 
 /**
  * The chat API of the agent platform (design-chat.md, Contract Definitions): conversations, agents,

@@ -7,8 +7,11 @@ import {
   type OnBeforeRequestListenerDetails,
   type WebContents,
 } from 'electron';
+
 import type { Logger } from '@overture-os/common';
+
 import type { DesktopActions } from '../shared/desktop';
+
 import { DesktopError } from './desktop';
 import {
   isInMcpApp,
@@ -44,8 +47,9 @@ const PAGE_POLICY = [
 
 /** The routes that only the main process calls, in any spelling a server on the way may accept. */
 function belongsToMainProcess(url: string) {
-  const path = new URL(url).pathname.replace(/%([2-7][\da-f])/gi, (_, code) =>
-    String.fromCharCode(parseInt(code, 16)),
+  const path = new URL(url).pathname.replaceAll(
+    /%([2-7][\da-f])/gi,
+    (_, code) => String.fromCharCode(Number.parseInt(code, 16)),
   );
   return /^\/+api\/+(auth\/+)?desktop(\/|$)/i.test(path);
 }
@@ -145,14 +149,7 @@ export async function openWindowAccess({
 
   session.webRequest.onBeforeRequest((details, reply) => {
     const allowed = isAllowed(window, viewers, details);
-    if (!allowed)
-      logger.info('desktop window request refused', {
-        type: details.resourceType,
-        origin: new URL(details.url).origin,
-        fromMainFrame: details.frame === window.mainFrame,
-        initiatorOrigin: details.initiatorOrigin,
-      });
-    else
+    if (allowed) {
       requests.set(details.id, {
         method: details.method,
         url: details.url,
@@ -161,6 +158,14 @@ export async function openWindowAccess({
         cancelled: new AbortController(),
         answering: false,
       });
+    } else {
+      logger.info('desktop window request refused', {
+        type: details.resourceType,
+        origin: new URL(details.url).origin,
+        fromMainFrame: details.frame === window.mainFrame,
+        initiatorOrigin: details.initiatorOrigin,
+      });
+    }
     reply({ cancel: !allowed });
   });
 

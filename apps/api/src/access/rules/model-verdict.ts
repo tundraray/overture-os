@@ -1,5 +1,6 @@
 import type { EmbeddingVerdict, ModelVerdict } from '@overture-os/agents';
 import type { CatalogModel } from '@overture-os/contracts';
+
 import type { EffectiveAccess } from './effective-access';
 
 export interface ModelVerdictInput {
@@ -26,7 +27,7 @@ export interface ModelVerdictInput {
  */
 export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
   if (!input.active) return { kind: 'refused', reason: 'owner_disabled' };
-  if (input.catalogued === undefined || input.catalogued.purpose !== 'chat')
+  if (input.catalogued?.purpose !== 'chat')
     return { kind: 'refused', reason: 'model_not_connected' };
   // A property of the model goes before the rights: the user sees why the model is off, not "no right" (model-catalogue KD-4, KD-5).
   if (!input.catalogued.enabled)

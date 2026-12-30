@@ -3,6 +3,7 @@ import type {
   TrackerTaskEventRow,
   TrackerTaskLinkListRow,
 } from '@overture-os/db';
+
 import { TEXTS } from '../i18n/texts';
 
 /** How many of the task's last comments its text carries, the delegation's note included. */

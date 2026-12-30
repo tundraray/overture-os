@@ -1,8 +1,9 @@
 import { index, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { externalText } from './helpers';
+
 import { agents } from './agents';
 import { app } from './app';
 import { conversations } from './conversations';
+import { externalText } from './helpers';
 import { trackerTasks } from './tracker-tasks';
 
 /**

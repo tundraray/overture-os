@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+
 import type {
   ItemAudience,
   ItemAudienceBody,
@@ -9,10 +10,11 @@ import type {
 } from '@overture-os/contracts';
 import {
   Db,
+  ProjectsRepository,
   type ProjectPreferencesRow,
   type ProjectRow,
-  ProjectsRepository,
 } from '@overture-os/db';
+
 import { AuditLog } from '../audit/audit-log';
 import { ConversationsService } from '../chat/threads/conversations.service';
 import { httpError } from '../common/api-error';

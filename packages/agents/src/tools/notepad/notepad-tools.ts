@@ -1,6 +1,8 @@
+import { z } from 'zod';
+
 import {
-  DocumentRefSchema,
   documentLine,
+  DocumentRefSchema,
   NOTEPAD_APPEND_TOOL,
   NOTEPAD_CREATE_TOOL,
   NOTEPAD_LIST_TOOL,
@@ -13,24 +15,24 @@ import type {
   NotepadScope,
   SettingsRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
 
 import { descriptionLine } from '../../start/chat-listing';
-import {
-  linesOf,
-  PageArgsShape,
-  pageAnswer,
-  readPage,
-} from '../results/large-result';
 import { REPORT_BLOCK_RULE } from '../presentation/report-block';
 import {
+  linesOf,
+  pageAnswer,
+  PageArgsShape,
+  readPage,
+} from '../results/large-result';
+import {
   done,
-  type InCommitAgentTool,
   refused,
+  type InCommitAgentTool,
   type ToolCaller,
   type ToolRunResult,
 } from '../tool';
-import { type DocumentEdit, editDocument } from './edit-document';
+
+import { editDocument, type DocumentEdit } from './edit-document';
 import type { NotepadDocuments } from './notepad-documents';
 
 /** The most past documents `notepad_past` lists (KD-6). */

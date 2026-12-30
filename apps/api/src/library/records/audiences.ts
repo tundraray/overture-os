@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
+
 import {
+  ItemLevelSchema,
   type ItemAudience,
   type ItemAudienceBody,
-  ItemLevelSchema,
 } from '@overture-os/contracts';
 import {
   IdentityRolesRepository,
-  type SharedSubject,
   SharesRepository,
+  type SharedSubject,
 } from '@overture-os/db';
+
 import { apiError, httpError } from '../../common/api-error';
 import { IdentityDirectory } from '../../identity/identity-directory';
+
 import { decideAudience } from './audience-rules';
 
 /** The holders of whatever is shared: a personal record, a plugin, a document, a file or a project. */

@@ -1,4 +1,5 @@
 import { index, uuid } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import { createdAt, externalText } from './helpers';
 import { identityUsers } from './identity-users';

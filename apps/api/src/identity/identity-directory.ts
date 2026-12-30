@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
+
 import { UserStatusSchema } from '@overture-os/contracts';
 import {
   IdentityRolesRepository,
   IdentityUsersRepository,
   type LibraryViewer,
 } from '@overture-os/db';
+
 import { isUuid } from '../common/is-uuid';
 import { personName } from '../common/person-name';
 

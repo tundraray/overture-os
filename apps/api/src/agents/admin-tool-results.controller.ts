@@ -1,17 +1,19 @@
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+
 import {
   UpdateToolResultSettingsBodySchema,
   type ToolResultSettings,
   type UpdateToolResultSettingsBody,
 } from '@overture-os/contracts';
+
+import { RouteOutcome } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
 import {
-  SettingsService,
   settingsResponse,
+  SettingsService,
 } from '../settings/settings.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
 
 const TOOL_RESULT_SETTINGS = 'tool_result_settings';
 

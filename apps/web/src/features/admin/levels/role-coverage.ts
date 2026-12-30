@@ -3,6 +3,7 @@ import {
   type LevelTool,
   type RoleLevel,
 } from '@overture-os/contracts';
+
 import type { LevelValue } from './use-level-draft';
 
 /** A role's level on one server with its picked tools — the value of a row of the role's servers and of the server's roles. */

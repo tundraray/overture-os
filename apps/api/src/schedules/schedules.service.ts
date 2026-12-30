@@ -1,39 +1,42 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { inRootLaunchSet, ConversationOperations } from '@overture-os/agents';
+import { z } from 'zod';
+
+import { ConversationOperations, inRootLaunchSet } from '@overture-os/agents';
 import {
   isStartable,
-  type Language,
   LanguageSchema,
-  ScheduleAccessSchema,
   SCHEDULE_NAME_MAX_LENGTH,
   SCHEDULE_RUNS_PAGE_SIZE,
+  ScheduleAccessSchema,
+  SchedulePauseReasonSchema,
+  ScheduleRuleSchema,
+  ScheduleStateSchema,
+  ScheduleTargetSchema,
+  SendRefusalSchema,
+  StartableKindSchema,
+  type Language,
   type ScheduleAgent,
   type ScheduleBody,
   type ScheduleListResponse,
   type ScheduleNextRunRequest,
   type ScheduleNextRunResponse,
-  SchedulePauseReasonSchema,
-  ScheduleRuleSchema,
   type ScheduleRunsPage,
   type ScheduleRunView,
-  ScheduleStateSchema,
-  ScheduleTargetSchema,
   type ScheduleView,
-  SendRefusalSchema,
-  StartableKindSchema,
 } from '@overture-os/contracts';
 import {
   AgentsRepository,
   Db,
   IdentityUsersRepository,
+  SchedulesRepository,
   type OwnedScheduleRow,
   type ScheduleRow,
   type ScheduleRunListRow,
-  SchedulesRepository,
 } from '@overture-os/db';
 import { CLOCK, type Clock } from '@overture-os/runtime';
-import { z } from 'zod';
+
 import { AuditLog } from '../audit/audit-log';
+import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import {
   CursorTimeSchema,
@@ -41,6 +44,7 @@ import {
   pageOf,
 } from '../common/opaque-cursor';
 import { LibraryService } from '../library/library.service';
+
 import { nextTermAfter, ruleProblem } from './schedule-rule';
 import {
   isLiveConversation,
@@ -48,7 +52,6 @@ import {
   ScheduleTriggersService,
 } from './schedule-triggers.service';
 import { invalidSchedule } from './schedules.errors';
-import { httpError } from '../common/api-error';
 
 /** Resumable: not completed and not waiting for an answer in a deleted conversation (DC-4). */
 const resumable = (schedule: ScheduleRow): boolean =>
@@ -97,7 +100,7 @@ function decodeRunCursor(cursor: string): { dueAt: Date; id: string } {
  */
 function nameOf(body: ScheduleBody): string {
   if (body.name !== undefined && body.name !== '') return body.name;
-  const chars = Array.from(body.instruction.replace(/\s+/g, ' ').trim());
+  const chars = Array.from(body.instruction.replaceAll(/\s+/g, ' ').trim());
   if (chars.length <= SCHEDULE_NAME_MAX_LENGTH) return chars.join('');
   const space = chars.lastIndexOf(' ', SCHEDULE_NAME_MAX_LENGTH);
   return chars.slice(0, space > 0 ? space : SCHEDULE_NAME_MAX_LENGTH).join('');

@@ -1,10 +1,14 @@
 import { parseArgs } from 'node:util';
+
 import {
   McpErrorCode,
   type RegisterMcpServerBody,
 } from '@overture-os/contracts';
 // A devDependency in `src` on purpose: this is a developer tool, never run in the production image.
 import { FIXTURE_SHARED_TOKEN } from '@overture-os/mcp-fixture';
+
+import { createAppLogger } from '../logging/app-logger';
+
 import {
   DEFAULT_API,
   failure,
@@ -14,7 +18,6 @@ import {
   stepFailed,
   type AdminSession,
 } from './admin-cli-client';
-import { createAppLogger } from '../logging/app-logger';
 
 const logger = createAppLogger(process.env);
 

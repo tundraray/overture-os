@@ -1,10 +1,12 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { threadSummary, threadList } from '@overture-os/contracts/testing';
+
+import { threadList, threadSummary } from '@overture-os/contracts/testing';
+
 import { createShellStatusStore } from './shell-status-store';
+import { server } from './test-setup';
 import { createThreadListAdapter } from './thread-list-adapter';
 import { threadsApiClient } from './threads-api-client';
-import { server } from './test-setup';
 
 const API = 'http://api.test';
 const FIXTURE_DATE = new Date('2026-10-28T10:00:00.000Z');

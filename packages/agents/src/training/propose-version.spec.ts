@@ -1,16 +1,18 @@
+import { vi } from 'vitest';
+
 import { createLogger } from '@overture-os/common';
 import {
+  DeepAgentContentSchema,
+  ProcedureDefinitionSchema,
   type Attempt,
   type AttemptOutcome,
   type DeepAgentContent,
-  DeepAgentContentSchema,
-  ProcedureDefinitionSchema,
 } from '@overture-os/contracts';
 import type { StepEffects } from '@overture-os/runtime';
-import { vi } from 'vitest';
 
 import type { AttachableSkill, RecordHeader } from '../start/record-library';
 import type { ToolCaller } from '../tools/tool';
+
 import { createProposeVersionTool } from './propose-version';
 
 const procedure = ProcedureDefinitionSchema.parse({

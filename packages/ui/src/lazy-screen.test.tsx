@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { render, screen } from './test-support';
+
 import { lazyScreen, ScreenLoadError } from './lazy-screen';
+import { render, screen } from './test-support';
 
 // Fails when a screen's code that did not arrive throws in render, which takes the whole shell away.
 it('a screen whose code did not load shows the error with a retry', async () => {

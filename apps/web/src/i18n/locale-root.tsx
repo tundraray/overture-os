@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
+import type { ReactNode } from 'react';
+
 import { LOCALE_COOKIE } from '@overture-os/contracts';
-import { IntlProvider } from './intl-provider';
+
 import { catalogOf } from './catalog';
+import { IntlProvider } from './intl-provider';
 import { pickLocale } from './pick-locale';
 
 /**

@@ -1,8 +1,8 @@
 import { isQuestion } from '@overture-os/agents';
 import {
   ActivityStatusSchema,
-  type ActivitySummary,
   parsePath,
+  type ActivitySummary,
   type PathTarget,
 } from '@overture-os/contracts';
 import type {
@@ -11,6 +11,7 @@ import type {
   TreeTaskRow,
   UnfinishedTaskRow,
 } from '@overture-os/db';
+
 import { assignmentScope } from './work-scope';
 import { isRootAtRest } from './work-state';
 

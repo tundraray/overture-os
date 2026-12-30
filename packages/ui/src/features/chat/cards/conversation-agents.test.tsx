@@ -1,21 +1,27 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
-import type { ThreadsApiClient } from '@overture-os/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import {
-  conversationView,
+  createFeedStore,
+  runningScripts,
+  type ThreadsApiClient,
+} from '@overture-os/client';
+import {
   backgroundScript,
+  conversationView,
 } from '@overture-os/contracts/testing';
-import { createFeedStore, runningScripts } from '@overture-os/client';
-import { Toaster } from '../../../toaster';
+
+import { createAnnouncerStore } from '../../../announcer-store';
 import {
   render,
   screen,
-  waitFor,
   ShellServicesProvider,
+  waitFor,
 } from '../../../test-support';
-import { createAnnouncerStore } from '../../../announcer-store';
+import { Toaster } from '../../../toaster';
 import { FeedProvider } from '../feed/feed-context';
+
 import { ConversationAgents } from './conversation-agents';
 
 describe('ConversationAgents: "Stop" of a background script', () => {

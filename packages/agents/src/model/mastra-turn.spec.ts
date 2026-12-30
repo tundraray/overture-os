@@ -3,18 +3,20 @@
 // argument schema of a built-in tool reaches the provider
 // request as the model must see it. Only the provider network (the global `fetch` the AI SDK calls) is
 // replaced; the Anthropic adapter, Mastra and the AI SDK are real.
+import { z } from 'zod';
+
 import {
   CreateRecordBodySchema,
   type ModelProviderKind,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
-import { toolDefinitionOf } from '../tools/tool-registry';
 import type { RequestTool } from '../session/history-entries';
+import { toolDefinitionOf } from '../tools/tool-registry';
+
 import {
+  createMastraTurnClient,
   type AgentTurnCall,
   type AgentTurnGeneration,
-  createMastraTurnClient,
   type ToolArgsPart,
 } from './mastra-turn';
 

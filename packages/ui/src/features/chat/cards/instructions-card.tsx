@@ -1,5 +1,14 @@
 'use client';
 
+import { useId, useState, type ReactNode, type RefObject } from 'react';
+import { useTranslations } from 'use-intl';
+
+import {
+  INSTRUCTIONS_MAX_LENGTH,
+  SetPersonalInstructionsArgsSchema,
+  type DecisionRequest,
+} from '@overture-os/contracts';
+
 import { useLogger } from '../../../app-platform';
 import { ApprovalButton } from '../../../approval-card';
 import {
@@ -9,13 +18,6 @@ import {
   WaitingCard,
   type WaitingCardProps,
 } from '../../../card-parts';
-import { useId, useState, type RefObject, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
-import {
-  INSTRUCTIONS_MAX_LENGTH,
-  SetPersonalInstructionsArgsSchema,
-  type DecisionRequest,
-} from '@overture-os/contracts';
 import { Counter, textOverflow } from '../../../documents/form-parts';
 import { Textarea } from '../../../textarea';
 

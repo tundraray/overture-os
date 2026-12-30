@@ -1,6 +1,9 @@
 'use client';
-import type { ConversationState } from '@overture-os/contracts';
+
 import { CircleDashedIcon, CircleXIcon, type LucideIcon } from 'lucide-react';
+
+import type { ConversationState } from '@overture-os/contracts';
+
 import { FadeSlot } from './status-glyph';
 import { WAITING_GLYPH } from './tool-outcome';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';

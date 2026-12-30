@@ -1,39 +1,42 @@
 import { Injectable } from '@nestjs/common';
+
 import {
-  type ActivityLink,
   activityPath,
-  type ActivityStatus,
   ActivityStatusSchema,
   AgentMessageKindSchema,
   ASSISTANT_TASK_TYPE,
   parsePath,
-  type PathTarget,
   schedulePath,
   ScheduleStateSchema,
   ScheduleTargetSchema,
-  type ToolSource,
   trackerTaskPath,
   TrackerTaskStatusSchema,
+  type ActivityLink,
+  type ActivityStatus,
+  type PathTarget,
+  type ToolSource,
 } from '@overture-os/contracts';
 import {
-  type ActivityEntryRow,
   AssistantActivitiesRepository,
   ConversationTasksRepository,
   MessagesRepository,
-  type RootConversationRow,
   RuntimeInboxRepository,
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
   SchedulesRepository,
-  type SessionTask,
   TrackerTasksRepository,
+  type ActivityEntryRow,
+  type RootConversationRow,
+  type SessionTask,
   type TreeTaskRow,
 } from '@overture-os/db';
+
 import { AccessService, type OverspentModel } from '../access/access.service';
+
 import { ActivityLinksService } from './activity-links.service';
 import { targetsOf } from './activity-state';
 import { itemAt, type WorkItem } from './work-items';
-import { type ReadMoment, WorkOverviewService } from './work-overview.service';
+import { WorkOverviewService, type ReadMoment } from './work-overview.service';
 import { directionPlace, progressOf, type WorkProgress } from './work-progress';
 import {
   agentsAmong,
@@ -43,7 +46,7 @@ import {
   unitedScope,
   type WorkScope,
 } from './work-scope';
-import { type Spend, type SpendShare, spendShares } from './work-spend';
+import { spendShares, type Spend, type SpendShare } from './work-spend';
 import { conversationPlace, type WorkPlace } from './work-state';
 
 /** The sources one answer names. */

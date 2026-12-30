@@ -1,15 +1,30 @@
 'use client';
 
+import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import { PlusIcon } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useId, useRef, useState } from 'react';
+
 import { audienceApi } from '@overture-os/client';
+import type {
+  BuiltinRoleKind,
+  RoleLevel,
+  RoleSummary,
+  ServerAccess,
+} from '@overture-os/contracts';
 import {
+  builtinRoleName,
   Button,
-  Input,
+  CAPTION,
+  Checkbox,
   cn,
+  DataTable,
+  Input,
+  Label,
+  LoadError,
   Popover,
   PopoverContent,
-  Checkbox,
-  builtinRoleName,
-  Label,
+  ShellLink,
   Table,
   TableBody,
   TableCell,
@@ -17,26 +32,14 @@ import {
   TableHeader,
   TableRow,
   type Resource,
-  CAPTION,
-  DataTable,
-  LoadError,
-  ShellLink,
 } from '@overture-os/ui';
-import { useId, useRef, useState } from 'react';
-import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
-import { PlusIcon } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import type {
-  BuiltinRoleKind,
-  RoleLevel,
-  RoleSummary,
-  ServerAccess,
-} from '@overture-os/contracts';
 
-import { useResource } from '@/hooks/use-resource';
 import { ClearableSearch } from '@/components/clearable-search';
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 import { ChangedDot, LevelSelect, LevelTotal } from '../levels/level-select';
+import { LEVEL_HEAD, SERVER_ROLES_TABLE } from '../levels/level-table';
+import { NoMatchesRow } from '../levels/no-matches-row';
 import {
   NO_ROLE_LEVEL,
   ROLE_LEVELS,
@@ -44,8 +47,6 @@ import {
   rolePickStart,
   samePicked,
 } from '../levels/role-coverage';
-import { LEVEL_HEAD, SERVER_ROLES_TABLE } from '../levels/level-table';
-import { NoMatchesRow } from '../levels/no-matches-row';
 import { SaveBar, saveOnShortcut } from '../levels/save-bar';
 import {
   useLevelDraft,

@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
-import { AgentsModule } from '../agents/agents.module';
+
 import { AgentsPortsModule } from '../agents/agents-ports.module';
+import { AgentsModule } from '../agents/agents.module';
 import { IdentityModule } from '../identity/identity.module';
+
 import { AccessLevelsService } from './access-levels.service';
 import { AccessModule } from './access.module';
 import { AdminAccessLevelsController } from './admin-access-levels.controller';

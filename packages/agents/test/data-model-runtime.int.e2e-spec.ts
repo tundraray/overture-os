@@ -11,10 +11,12 @@
 //   to 1 000 characters.
 // - unit, packages/runtime/src/tasks/transaction-retry.spec.ts - a savepoint never swallows an error after which the transaction cannot go on.
 
-import type { CodeRunner } from '@overture-os/code-runner';
-import { createScriptedModel } from '@overture-os/agents/testing';
-import { newUser } from '@overture-os/db/testing';
 import { describe, expect, it } from 'vitest';
+
+import { createScriptedModel } from '@overture-os/agents/testing';
+import type { CodeRunner } from '@overture-os/code-runner';
+import { newUser } from '@overture-os/db/testing';
+
 import {
   createAgentsHarness,
   historyOf,

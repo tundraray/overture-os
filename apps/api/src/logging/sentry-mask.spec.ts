@@ -1,4 +1,5 @@
 import { rememberSecret } from '@overture-os/common';
+
 import { maskSentryEvent } from './sentry-mask';
 
 // Obviously fake keys; remembered after the mask was created at import, as a key set while the server runs.

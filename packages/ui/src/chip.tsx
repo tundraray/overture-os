@@ -1,6 +1,8 @@
 'use client';
+
 import { X, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import { cn } from './utils';
 
 /**

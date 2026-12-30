@@ -1,31 +1,34 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import {
-  signalChange,
   ConversationOperations,
   ShownMessages,
+  signalChange,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   CLI_AGENT_TASK_TYPE,
+  toToolChoice,
   type DelayedMessage,
-  type SendRefusal,
   type DelayMessageRequest,
   type SendDelayedResponse,
-  toToolChoice,
+  type SendRefusal,
 } from '@overture-os/contracts';
 import {
   Db,
-  type DelayedMessageRow,
   DelayedMessagesRepository,
   RuntimeTasksRepository,
+  type DelayedMessageRow,
 } from '@overture-os/db';
 import {
   BackgroundPasses,
   CLOCK,
-  type Clock,
   inSavepoint,
   passDueRows,
+  type Clock,
 } from '@overture-os/runtime';
+
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { AgentControlService } from '../agent-control.service';
@@ -34,13 +37,13 @@ import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
 import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';
+
 import {
   claimSends,
-  type ClaimSource,
   shownDelayed,
   StoredDelayedMessageSchema,
+  type ClaimSource,
 } from './delayed-message';
-import { httpError } from '../../common/api-error';
 
 /** The owner and conversation a «send now» names: a row of another is as absent as a missing one. */
 interface ClaimOwner {

@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   RecordToolSchema,
@@ -12,7 +14,6 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessAudit, AccessGate } from '../../access-gate';
 import {
@@ -25,26 +26,27 @@ import {
 } from '../../agents.tokens';
 import type { CliAccess } from '../../cli/cli-access';
 import type { AgentsConfig } from '../../config';
+import { ConversationFiles } from '../../files/conversation-files';
 import { AgentsProviders } from '../../model/providers/provider-registry';
 import { History } from '../../session/history';
 import { Sessions } from '../../session/sessions';
 import type { RecordLibrary } from '../../start/record-library';
-import type { AgentTool, ToolCaller, ToolDeclaration } from '../tool';
 import { createTaskListTools } from '../task-list/task-list-tools';
+import type { AgentTool, ToolCaller, ToolDeclaration } from '../tool';
 import { declaredTools, type SessionTool } from '../tool-registry';
+
 import {
   createListAgentsTool,
   createMessageAgentTool,
   createStopAgentTool,
 } from './agent-control-tools';
-import { ConversationFiles } from '../../files/conversation-files';
-import { createStartAgentTool } from './start-agent';
-import { createStartDeepAgentTool } from './start-deep-agent';
-import { childTooDeep } from './start-child';
 import {
   createReadAgentHistoryTool,
   READ_AGENT_HISTORY_TOOL,
 } from './read-agent-history';
+import { createStartAgentTool } from './start-agent';
+import { childTooDeep } from './start-child';
+import { createStartDeepAgentTool } from './start-deep-agent';
 
 /** The tool whose declaration also gives `read_agent_history` (descendant-history KD-1). */
 const LIST_AGENTS_TOOL = RecordToolSchema.enum.list_agents;

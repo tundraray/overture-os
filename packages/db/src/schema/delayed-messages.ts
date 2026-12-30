@@ -1,9 +1,11 @@
-import {
-  type DelayedMessageContent,
-  SendRefusalSchema,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+import {
+  SendRefusalSchema,
+  type DelayedMessageContent,
+} from '@overture-os/contracts';
+
 import { app } from './app';
 import { conversations } from './conversations';
 import { createdAt, externalJsonb, isOneOf } from './helpers';

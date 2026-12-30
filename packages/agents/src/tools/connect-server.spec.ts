@@ -6,9 +6,9 @@ import {
 } from '@overture-os/contracts';
 
 import {
-  type ConnectDecision,
   connectMismatch,
   createConnectServerTool,
+  type ConnectDecision,
 } from './connect-server';
 import type { OutsideToolInput, ToolCaller } from './tool';
 

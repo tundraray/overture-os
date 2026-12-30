@@ -33,15 +33,18 @@
 // Mock boundary: the model is the scripted double; AuditLog, the settings service, the repositories and Postgres are real.
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+
 import {
   LibrarySettingsSchema,
   ModelDefaultsSchema,
   ToolResultSettingsSchema,
   type SettingsKey,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+
 import { SettingsService } from '../src/settings/settings.service';
+
 import {
   HAIKU_TEST_PRICES,
   removeRunRows,

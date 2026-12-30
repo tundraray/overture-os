@@ -2,6 +2,7 @@
 
 import { ArrowLeft } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import { assistantApi } from '@overture-os/client';
 import type {
   ActivityEntry,
@@ -9,6 +10,7 @@ import type {
   ActivityLinkKind,
   ActivityView,
 } from '@overture-os/contracts';
+
 import { isNotFound } from '../../admin-errors';
 import { Button } from '../../button';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
@@ -19,6 +21,7 @@ import { useResource, type Resource } from '../../use-resource';
 import { PANEL_TAB_ICON } from '../shell/workspace/panel-tab-icons';
 import { FeedEvent } from '../tracker/feed-event';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
+
 import { ActivityStatusText } from './activity-status-text';
 
 /** One activity under "Back to list", read-only: the user replies and corrects in the conversation. */

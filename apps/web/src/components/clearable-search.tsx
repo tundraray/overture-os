@@ -1,7 +1,8 @@
 'use client';
 
-import { Input } from '@overture-os/ui';
 import type { Ref } from 'react';
+
+import { Input } from '@overture-os/ui';
 
 type ClearableSearchProps = {
   value: string;

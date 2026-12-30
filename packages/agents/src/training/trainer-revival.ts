@@ -8,6 +8,7 @@ import type { Task } from '@overture-os/runtime';
 
 import type { AccessGate } from '../access-gate';
 import type { History } from '../session/history';
+
 import { selfLearningSettings } from './training-reads';
 import { runTasks } from './training-tree';
 
@@ -115,11 +116,7 @@ export async function admitTrainerRevival(
     await deps.modelCalls.sumTasks(runTasks(tree, trainingId)),
   );
   const last = await deps.history.lastMessage(chatId);
-  if (
-    last !== undefined &&
-    last.content.schedule === null &&
-    last.createdAt > finishedAt
-  ) {
+  if (last?.content.schedule === null && last.createdAt > finishedAt) {
     await openSpendWindow(deps, {
       trainingId,
       ownerId,

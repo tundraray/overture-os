@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { commentMessage } from './comment-message';
 
 // Catches: a colleague's words that leave their block and read as the owner's own instructions.

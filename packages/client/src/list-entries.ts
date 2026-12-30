@@ -5,14 +5,15 @@ import {
   type ConversationState,
   type NotificationLevel,
 } from '@overture-os/contracts';
+
+import { entryActivityAt } from './entry-activity';
+import type { ThreadListEntry, ThreadOrigin } from './history-selection';
 import {
   isRowShown,
   rowLevel,
   type AccessState,
   type SavedLevel,
 } from './shell-status-store';
-import { entryActivityAt } from './entry-activity';
-import type { ThreadListEntry, ThreadOrigin } from './history-selection';
 
 /** The fields of a library row the list reads. */
 export type ListItem = {

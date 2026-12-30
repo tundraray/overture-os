@@ -1,45 +1,9 @@
 'use client';
 
-import {
-  Button,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  StateBadge,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  builtinName,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-  type Resource,
-  isNotFound,
-  type LibraryTranslator,
-  ShellLink,
-  shownInLibrary,
-  useAdminTitles,
-  PageHeader,
-  ThreadNotice,
-  audienceText,
-  useCreatedHandoff,
-  RecordPlaceholder,
-  MemoryPage,
-} from '@overture-os/ui';
-import type { ReactNode } from 'react';
 import { ChevronDownIcon, Package, PlusIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import type { RecordSummary } from '@overture-os/contracts';
+import type { ReactNode } from 'react';
 
-import { useResource } from '@/hooks/use-resource';
-import type { Locale } from '@/i18n/pick-locale';
-import { SelfLearningSettingsForm } from './self-learning-settings-form';
-import { LibrarySettingsForm } from './library-settings-form';
-import { RunningAgentsSettingsForm } from './running-agents-settings-form';
-import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 import {
   adminLibraryTabPath,
   adminNewPath,
@@ -47,10 +11,48 @@ import {
   FORM_KINDS,
   LIBRARY_TABS,
   recordPath,
+  systemLibraryApi,
   type AdminPage,
   type LibraryTab,
-  systemLibraryApi,
 } from '@overture-os/client';
+import type { RecordSummary } from '@overture-os/contracts';
+import {
+  audienceText,
+  builtinName,
+  Button,
+  DataTable,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  isNotFound,
+  MemoryPage,
+  PageHeader,
+  RecordPlaceholder,
+  resourceTableState,
+  ShellLink,
+  shownInLibrary,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  ThreadNotice,
+  useAdminTitles,
+  useCreatedHandoff,
+  type DataTableColumn,
+  type DataTableRow,
+  type LibraryTranslator,
+  type Resource,
+} from '@overture-os/ui';
+
+import { useResource } from '@/hooks/use-resource';
+import type { Locale } from '@/i18n/pick-locale';
+
+import { LibrarySettingsForm } from './library-settings-form';
+import { RunningAgentsSettingsForm } from './running-agents-settings-form';
+import { SelfLearningSettingsForm } from './self-learning-settings-form';
+import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 
 type SectionTranslator = ReturnType<typeof useTranslations<'admin.library'>>;
 

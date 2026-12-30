@@ -1,4 +1,3 @@
-import { apiRequest } from './api-request';
 import {
   AgentMemoryViewSchema,
   CopyResultSchema,
@@ -39,6 +38,8 @@ import {
   type UpdateLibrarySettingsBody,
   type UpdateRecordBody,
 } from '@overture-os/contracts';
+
+import { apiRequest } from './api-request';
 
 /**
  * The user's library client (design-web.md): one function per route of

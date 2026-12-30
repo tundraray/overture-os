@@ -1,17 +1,22 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FolderOpen, DownloadIcon, ImageIcon } from 'lucide-react';
-import type { FC } from 'react';
-import type { FileSummary } from '@overture-os/contracts';
-import { FileTileText, fileKindIcon } from './conversation-file';
-import { TooltipIconButton } from './tooltip-icon-button';
-import { cn } from './utils';
+
+import { DownloadIcon, FolderOpen, ImageIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import type { ThreadFile, ThreadFilesResponse } from '@overture-os/contracts';
-import type { Resource } from './use-resource';
-import { TabLoading } from './tab-state';
-import { TabError } from './panel-read';
+
+import type {
+  FileSummary,
+  ThreadFile,
+  ThreadFilesResponse,
+} from '@overture-os/contracts';
+
+import { fileKindIcon, FileTileText } from './conversation-file';
 import { formatFileSize, formatListTime } from './formats';
+import { TabError } from './panel-read';
+import { TabLoading } from './tab-state';
+import { TooltipIconButton } from './tooltip-icon-button';
+import type { Resource } from './use-resource';
+import { cn } from './utils';
 
 /** The line about a file (conversation-files MC-9): «{size} · {who} · {time}», in the list and on its tab. */
 export function useFileLine(): (file: ThreadFile) => string {

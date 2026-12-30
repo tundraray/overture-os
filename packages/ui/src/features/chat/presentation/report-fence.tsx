@@ -1,13 +1,15 @@
 'use client';
 
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
-import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 import type { FC } from 'react';
 
+import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
+
+import { jsonOf } from '../../../documents/report-fence-title';
 import { PlainCodeBlock } from '../content/markdown-text';
+
 import { reportSpec } from './presentation-spec';
 import { ReportView } from './presentation-view';
-import { jsonOf } from '../../../documents/report-fence-title';
 
 /**
  * The `report` fragment of a reply, an agent report or a notepad document: its JSON checked against the same schema

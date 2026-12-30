@@ -1,4 +1,10 @@
 import type { ReactNode } from 'react';
+
+import {
+  formatModel,
+  isApiRequestError,
+  type ApiRequestError,
+} from '@overture-os/client';
 import {
   LibraryErrorCode,
   LibraryRejectReasonSchema,
@@ -8,14 +14,9 @@ import {
   type ToolRefusalReason,
 } from '@overture-os/contracts';
 
-import {
-  formatModel,
-  isApiRequestError,
-  type ApiRequestError,
-} from '@overture-os/client';
-import { failedText } from '../../server-text';
-import { modelNotStarted, providerNotStarted } from '../../send-refusal';
 import { isNotFound } from '../../admin-errors';
+import { modelNotStarted, providerNotStarted } from '../../send-refusal';
+import { failedText } from '../../server-text';
 import type { ErrorsTranslator } from '../../translators';
 
 /**
@@ -226,15 +227,15 @@ export function describeLibraryError(
     const skill = isApiRequestError(error) ? error.unavailableSkill : undefined;
     return at(
       FORM_PLACE,
-      skill !== undefined
-        ? t(`library.skillUnavailable.${skill.reason}`, { name: skill.name })
-        : isApiRequestError(error) &&
-            error.code === TrainingErrorCode.TRAINING_NO_PAST_TASKS
+      skill === undefined
+        ? isApiRequestError(error) &&
+          error.code === TrainingErrorCode.TRAINING_NO_PAST_TASKS
           ? t('library.noPastTasks')
           : isApiRequestError(error) &&
               error.code === TrainingErrorCode.TRAINING_BASE_CHANGED
             ? t('library.activeVersionChanged')
-            : failedText(t, context.where, error),
+            : failedText(t, context.where, error)
+        : t(`library.skillUnavailable.${skill.reason}`, { name: skill.name }),
     );
   }
   const fallback = at(FORM_PLACE, failedText(t, 'save', error));

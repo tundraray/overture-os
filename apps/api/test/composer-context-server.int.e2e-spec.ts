@@ -24,14 +24,13 @@
 //   conversation among the options (AC-02.2; `roots` reads roots only, as the conversation list does).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { userText } from '@overture-os/agents/testing';
 import {
-  type ConversationView,
-  type HistoryEntry,
   MentionOptionsResponseSchema,
-  type MentionRef,
   NOTEPAD_CREATE_TOOL,
   PromptHistoryResponseSchema,
-  type ScheduleBody,
   ScheduleRunViewSchema,
   ScheduleViewSchema,
   SendMessageResponseSchema,
@@ -41,10 +40,13 @@ import {
   TRACKER_REPORT_TOOL,
   TrackerDelegationResponseSchema,
   TrackerTaskViewSchema,
+  type ConversationView,
+  type HistoryEntry,
+  type MentionRef,
+  type ScheduleBody,
 } from '@overture-os/contracts';
-import { userText } from '@overture-os/agents/testing';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -53,10 +55,10 @@ import {
   useRunModels,
 } from './support/access';
 import {
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies, type ChatReply } from './support/chat-replies';

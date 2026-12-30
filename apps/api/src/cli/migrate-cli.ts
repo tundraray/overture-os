@@ -1,4 +1,5 @@
 import { applyMigrations } from '@overture-os/db';
+
 import { createAppLogger } from '../logging/app-logger';
 
 const logger = createAppLogger(process.env);

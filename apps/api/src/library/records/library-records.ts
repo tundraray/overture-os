@@ -1,6 +1,7 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
+
 import type { AttachableSkill } from '@overture-os/agents';
+import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
 import type {
   ChatCatalogModel,
   ConnectedSkill,
@@ -11,14 +12,16 @@ import type {
   RecordSummary,
 } from '@overture-os/contracts';
 import {
+  AgentsRepository,
+  SharesRepository,
   type AgentPanelQuery,
   type AgentRecordRow,
-  AgentsRepository,
   type LibraryViewer,
-  SharesRepository,
 } from '@overture-os/db';
+
 import { AccessService, isChatModel } from '../../access/access.service';
 import { AuditLog } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import {
   IdentityDirectory,
@@ -30,6 +33,7 @@ import type {
   SaveBody,
   ServerFacts,
 } from '../library.types';
+
 import type { PluginParts } from './plugin-composition';
 import { inPlugin, isPersonalOf, isSystem, leadsPlugin } from './plugin-rules';
 import { contentSkills } from './record-content';
@@ -45,7 +49,6 @@ import {
   toStoredRecords,
   type StoredRecord,
 } from './stored-records';
-import { httpError } from '../../common/api-error';
 
 type ViewScope = ViewContext['scope'];
 

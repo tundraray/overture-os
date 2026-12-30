@@ -7,6 +7,7 @@ import {
   shell,
   type WebContents,
 } from 'electron';
+
 import {
   apiErrorFields,
   mcpConnectKey,
@@ -20,24 +21,26 @@ import {
   IdentityErrorCode,
   type CurrentUser,
 } from '@overture-os/contracts';
+
 import {
   UPLOAD_ID_HEADER,
   type DesktopActions,
   type DesktopSession,
 } from '../shared/desktop';
+
 import { attentionDot } from './attention-dot';
-import { receiveCommands, type AskServer } from './command-channel';
+import { browserLogin } from './browser-login';
 import { placeOf, preparePlace } from './cli/place';
 import { createReadiness } from './cli/readiness';
 import { createTurns } from './cli/turns';
-import { connectInBrowser } from './mcp-connect';
-import { browserLogin } from './browser-login';
+import { receiveCommands, type AskServer } from './command-channel';
 import {
   changeProject,
   employeeFolder,
   readProject,
 } from './employee-projects';
 import { readInstallationId } from './installation';
+import { connectInBrowser } from './mcp-connect';
 import { placeInFolder } from './project-folder/folder-path';
 import { runCommand } from './run-command';
 import { sendUpload } from './upload';

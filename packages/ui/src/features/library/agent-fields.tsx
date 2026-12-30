@@ -1,49 +1,6 @@
 'use client';
 
-import { type EditorMode, formatModel, libraryApi } from '@overture-os/client';
-import { Button } from '../../button';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '../../combobox';
-import { StateBadge } from '../../state-badge';
-import { Skeleton } from '../../skeleton';
-import { ModelFieldList } from '../../model-list';
-import { Checkbox } from '../../checkbox';
-import { Textarea } from '../../textarea';
-import { Chip } from '../../chip';
-import { CAPTION } from '../../documents/form-parts';
-import { FormWarning } from '../../admin-form';
-import { isWholeIn } from '../../form-rules';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from '../../field';
-import { Label } from '../../label';
-import { Switch } from '../../switch';
-import {
-  modelListRow,
-  modelOptions,
-  type ModelOption,
-} from '../../model-options';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { type AgentDefinition, type SkillDefinition } from './record-rules';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { RecordLabel } from './record-label';
-import {
-  CollapsibleContent,
-  CollapsibleRoot,
-  CollapsibleTrigger,
-} from '../../collapsible-root';
-import { formatRecordModel } from '../../formats';
+import { ChevronRightIcon, X } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -52,12 +9,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ChevronRightIcon, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import { formatModel, libraryApi, type EditorMode } from '@overture-os/client';
 import {
   ALL_SERVERS,
   CreateRecordBodySchema,
+  LanguageSchema,
   RECORD_DESCRIPTION_MAX_LENGTH,
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
@@ -70,16 +29,60 @@ import {
   SKILL_TOTAL_TEXT_MAX_LENGTH,
   SkillContentSchema,
   type AgentBodyContent,
-  type SkillContent,
-  type SkillPart,
+  type Language,
   type ModelUnavailableReason,
   type RecordSummary,
-  type Language,
-  LanguageSchema,
+  type SkillContent,
+  type SkillPart,
 } from '@overture-os/contracts';
-import { useResource } from '../../use-resource';
+
+import { FormWarning } from '../../admin-form';
+import { Button } from '../../button';
+import { Checkbox } from '../../checkbox';
+import { Chip } from '../../chip';
+import {
+  CollapsibleContent,
+  CollapsibleRoot,
+  CollapsibleTrigger,
+} from '../../collapsible-root';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '../../combobox';
+import { RECORD_KIND_ICON } from '../../composer-records';
+import { CAPTION } from '../../documents/form-parts';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '../../field';
+import { isWholeIn } from '../../form-rules';
+import { formatRecordModel } from '../../formats';
+import { Input } from '../../input';
+import { Label } from '../../label';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
+import { ModelFieldList } from '../../model-list';
+import {
+  modelListRow,
+  modelOptions,
+  type ModelOption,
+} from '../../model-options';
+import { Skeleton } from '../../skeleton';
+import { StateBadge } from '../../state-badge';
+import { Switch } from '../../switch';
+import { Textarea } from '../../textarea';
+import { useResource } from '../../use-resource';
+import { cn } from '../../utils';
+
 import { SkillScripts } from './agent-script';
+import { RecordLabel } from './record-label';
+import { type AgentDefinition, type SkillDefinition } from './record-rules';
 
 /**
  * A failed check before sending (MC-8). `oneLineName` is not in MC-8: the contract's name rule refuses control
@@ -993,14 +996,14 @@ function ModelBanner({
   if (row !== undefined && reason === null) return null;
   const replacement = replacementModel(choices, locale);
   const text =
-    reason !== null
-      ? tErrors(`providerNotStarting.${reason}`, {
-          model: formatModel(model, { models: choices.models }),
-          kind: 'agent',
+    reason === null
+      ? t(replacement === null ? 'noModels' : 'modelGone', {
+          model: formatModel(model),
         })
       : // The banner shows only for a record with its own model: a record without one never lost it.
-        t(replacement === null ? 'noModels' : 'modelGone', {
-          model: formatModel(model),
+        tErrors(`providerNotStarting.${reason}`, {
+          model: formatModel(model, { models: choices.models }),
+          kind: 'agent',
         });
   return (
     // The banner is announced but takes no focus (record-editor.md, Accessibility).
@@ -1356,17 +1359,17 @@ export function AgentsField({
                     summary={summary}
                     onRemove={() => remove(agentId)}
                   />
-                ) : offeredRow !== undefined ? (
+                ) : offeredRow === undefined ? (
+                  <GoneChip
+                    kind={kind}
+                    loading={rows === null}
+                    onRemove={() => remove(agentId)}
+                  />
+                ) : (
                   <Chip
                     icon={RECORD_KIND_ICON[offeredRow.kind]}
                     name={offeredRow.name}
                     detail={offeredRow.plugin?.name}
-                    onRemove={() => remove(agentId)}
-                  />
-                ) : (
-                  <GoneChip
-                    kind={kind}
-                    loading={rows === null}
                     onRemove={() => remove(agentId)}
                   />
                 )}

@@ -1,4 +1,3 @@
-import { SessionTaskStatusSchema } from '@overture-os/contracts';
 import {
   check,
   integer,
@@ -7,9 +6,12 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import { SessionTaskStatusSchema } from '@overture-os/contracts';
+
 import { app } from './app';
-import { createdAt, externalText, isOneOf } from './helpers';
 import { conversations } from './conversations';
+import { createdAt, externalText, isOneOf } from './helpers';
 
 /**
  * The task list of a session (deep-agents/design-task-list.md, KD-1, Data Model): one row per task, keyed by

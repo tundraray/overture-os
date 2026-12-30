@@ -1,3 +1,5 @@
+import type { Request } from 'express';
+
 import type {
   CurrentUser,
   Language,
@@ -5,7 +7,6 @@ import type {
   SessionSource,
   ThemeId,
 } from '@overture-os/contracts';
-import type { Request } from 'express';
 
 /** The user of a request with a live session, put into `req.user` by `SessionGuard` (KD-3). */
 export interface AuthUser {

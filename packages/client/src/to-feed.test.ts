@@ -1,24 +1,25 @@
-import type { FileSummary, Form, HistoryEntry } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { FileSummary, Form, HistoryEntry } from '@overture-os/contracts';
 import {
-  agentPageView,
-  fixtureTime,
-  historyEntry,
-  conversationView,
-  threadSummary,
-  confirmation,
-  fixtureId,
   agentContent,
   agentNode,
+  agentPageView,
   backgroundScript,
+  confirmation,
+  conversationView,
+  fixtureId,
+  fixtureTime,
+  historyEntry,
   pendingMessage,
   recordConfirmation,
+  threadSummary,
 } from '@overture-os/contracts/testing';
 
-import { feedMessages } from './testing';
-import { draftAfterRead, type Draft } from './draft';
+import { launchNodesOf } from './agent-launch';
 import { arrivingTextOf } from './document-feed';
+import { draftAfterRead, type Draft } from './draft';
+import { feedMessages } from './testing';
 import {
   canFork,
   documentCardOf,
@@ -29,20 +30,19 @@ import {
   taskCardOf,
   trayEntries,
   waitingDecisions,
-  type FeedMessage,
-  type FeedMessageMeta,
-  type FeedPart,
-  type ToolCallArtifact,
-  type OptimisticEntry,
-  type ToolCallOf,
   type AnswerRefusedPartData,
   type DocumentPartData,
   type EventPartData,
+  type FeedMessage,
+  type FeedMessageMeta,
+  type FeedPart,
+  type OptimisticEntry,
+  type TestRunCardPartData,
+  type ToolCallArtifact,
+  type ToolCallOf,
   type TrainingCardPartData,
   type TrainingRoundPartData,
-  type TestRunCardPartData,
 } from './to-feed';
-import { launchNodesOf } from './agent-launch';
 
 /** What the message carries, whichever kind it is. */
 const customOf = (
@@ -144,7 +144,7 @@ function turnAnswer(
 function sourced(
   seq: number,
   callId: string,
-  sources: ReadonlyArray<[number: number, title: string]>,
+  sources: readonly [number: number, title: string][],
   file: FileSummary | null = null,
 ): HistoryEntry {
   return historyEntry({
@@ -179,9 +179,11 @@ const succeeded = (
 /** A model answer at `seq` with text and finished calls `calls` (callId, tool, the agents a launch started). */
 function answer(
   seq: number,
-  calls: ReadonlyArray<
-    [callId: string, tool: string, agentIds?: readonly string[]]
-  > = [],
+  calls: readonly [
+    callId: string,
+    tool: string,
+    agentIds?: readonly string[],
+  ][] = [],
 ): HistoryEntry {
   return historyEntry({
     kind: 'model_answer',
@@ -361,7 +363,7 @@ const answerDraft = (text: string): Draft => ({
 
 /** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
 const callDraft = (
-  ...calls: ReadonlyArray<[callId: string, tool: string, args: string]>
+  ...calls: readonly [callId: string, tool: string, args: string][]
 ): Draft => ({
   text: '',
   reasoning: '',
@@ -869,9 +871,8 @@ describe('the feed build', () => {
 
       expect(summary(messages)).toEqual(feed);
       if (turn !== undefined) {
-        const custom = messages.findLast(
-          (m) => m.id?.startsWith('turn-') === true,
-        )?.metadata?.custom as FeedMessageMeta | undefined;
+        const custom = messages.findLast((m) => m.id?.startsWith('turn-'))
+          ?.metadata?.custom as FeedMessageMeta | undefined;
         expect(
           custom?.kind === 'answer'
             ? { seqs: custom.seqs, answerSeq: custom.answerSeq }
@@ -1519,7 +1520,7 @@ describe('the feed build', () => {
       }),
     );
     const turns = feedMessages(view).flatMap((feedMessage) => {
-      if (feedMessage.id?.startsWith('turn-') !== true) return [];
+      if (!feedMessage.id?.startsWith('turn-')) return [];
       const plan = partsOf(feedMessage).flatMap((part) =>
         part.type === 'tool-call' &&
         (part.artifact as ToolCallArtifact).firstTaskListCall === true

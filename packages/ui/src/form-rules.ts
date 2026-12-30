@@ -1,17 +1,14 @@
 import {
-  ASSESSED_TASKS_MIN,
-  QUALITY_SCORE_MAX,
-  QUALITY_SCORE_MIN,
-  TRAINING_ATTEMPTS_MAX,
-  TRAINING_ATTEMPTS_MIN,
-  TRAINING_PAST_TASKS_MAX,
   ABSOLUTE_MINUTES_MAX,
   ABSOLUTE_MINUTES_MIN,
+  ASSESSED_TASKS_MIN,
   EMBEDDING_DIMENSIONS_MAX,
   EMBEDDING_DIMENSIONS_MIN,
   IDLE_MINUTES_MAX,
   IDLE_MINUTES_MIN,
   isHttpsOrLocalhost,
+  MAX_FILE_MB_MAX,
+  MCP_SERVER_NOTE_MAX_LENGTH,
   McpServerNameSchema,
   MEMORY_INDEX_TOKENS_MAX,
   MEMORY_INDEX_TOKENS_MIN,
@@ -19,10 +16,11 @@ import {
   MODEL_PROVIDER_API_KEY_MIN_LENGTH,
   MODEL_PROVIDER_NAME_MAX_LENGTH,
   ModelIdSchema,
-  MAX_FILE_MB_MAX,
-  MCP_SERVER_NOTE_MAX_LENGTH,
   ModelProviderNameSchema,
+  PRICE_FIELDS,
   PROVIDER_NAME_MAX_LENGTH,
+  QUALITY_SCORE_MAX,
+  QUALITY_SCORE_MIN,
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
   TOOL_RESULT_PREVIEW_CHARS_MAX,
@@ -31,19 +29,22 @@ import {
   TOOL_RESULT_READ_MAX_TOKENS_MIN,
   TOOL_RESULT_STORE_FROM_CHARS_MAX,
   TOOL_RESULT_STORE_FROM_CHARS_MIN,
+  TRAINING_ATTEMPTS_MAX,
+  TRAINING_ATTEMPTS_MIN,
   TRAINING_CAP_USD_MAX,
   TRAINING_CAP_USD_MIN,
+  TRAINING_PAST_TASKS_MAX,
   UpdateToolResultSettingsBodySchema,
   type McpServerMode,
   type ModelPurpose,
   type ModelReasoningLevel,
-  PRICE_FIELDS,
   type PriceField,
   type UpdateToolResultSettingsBody,
   type VectorStoreKind,
 } from '@overture-os/contracts';
-import type { enErrors } from './translations';
+
 import type { Formatter } from './formats';
+import type { enErrors } from './translations';
 import type { ErrorsTranslator } from './translators';
 
 /**
@@ -111,7 +112,7 @@ type Decimal = { value: number; decimals: number };
  * (`\s` also matches the no-break spaces of a pasted formatted number).
  */
 function readDecimal(text: string): Decimal | null {
-  const compact = text.replace(/\s/g, '');
+  const compact = text.replaceAll(/\s/g, '');
   const match = /^(-?\d+)(?:[.,](\d+))?$/.exec(compact);
   if (match === null) return null;
   const [, whole, fraction = ''] = match;
@@ -145,7 +146,7 @@ const isBlank = (text: string): boolean => text.trim() === '';
 export function parseGroupedInteger(text: string): number | null {
   const match = /^\d+$|^\d{1,3}([\s,.])\d{3}(?:\1\d{3})*$/.exec(text.trim());
   if (match === null) return null;
-  const value = Number(match[0].replace(/\D/g, ''));
+  const value = Number(match[0].replaceAll(/\D/g, ''));
   return value > 0 ? value : null;
 }
 
@@ -573,8 +574,7 @@ export function sharedTokenRules({
 }: {
   sharedToken: string;
 }): FieldErrors<'sharedToken'> {
-  return sharedToken.length >= 1 &&
-    sharedToken.length <= SHARED_TOKEN_MAX_LENGTH
+  return sharedToken.length > 0 && sharedToken.length <= SHARED_TOKEN_MAX_LENGTH
     ? {}
     : { sharedToken: 'sharedToken' };
 }

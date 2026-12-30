@@ -34,54 +34,56 @@
 // Not automated: AC-15.1 (`seed:mcp` on a clean development database) - the manual L1 run of the script, it is a developer tool, not a
 //   product path; AC-15.2 is a property of this whole suite (it runs on the fixture and needs no internet), not a case.
 
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
 import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
   availableTools,
   conversationMessages,
   createScriptedModel,
+  registerServer,
+  removeServer,
+  typedText,
   type RecordedModelCall,
   type ReplyFromInput,
   type Script,
   type ScriptedAnswer,
   type ScriptedToolCall,
-  registerServer,
-  removeServer,
-  typedText,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_CONNECT_CONFIRMATION,
   CONNECT_SERVER_TOOL,
 } from '@overture-os/contracts';
-import { mcpAccounts, conversations } from '@overture-os/db';
+import { conversations, mcpAccounts } from '@overture-os/db';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
-  FIXTURE_SHARED_TOKEN,
   createFixtureFiles,
+  FIXTURE_SHARED_TOKEN,
   fixtureCallsOf,
   holdCall,
   readFixtureLog,
 } from '@overture-os/mcp-fixture';
-import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   codeCallRowsOf,
   createAgentsHarness,
   historyOf,
   setRootRecord,
-  type TestRecord,
   testRecord,
-  toolOutputOf,
   toolCallRowsOf,
+  toolOutputOf,
   waitForTaskStatus,
+  type AgentsHarness,
+  type TestRecord,
 } from './support/agentsHarness';
 import {
   BACKOFFICE_SERVER,
-  LOGS_SERVER,
-  TRACKER_SERVER,
   connectAccount,
+  LOGS_SERVER,
   runName,
+  TRACKER_SERVER,
 } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the story settles far sooner. */
 const TEST_TIMEOUT_MS = 180_000;

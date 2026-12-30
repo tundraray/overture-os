@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import { signalChange } from '@overture-os/agents';
 import {
+  SPACE_PAGE_SIZE,
+  SpaceDocumentSchema,
+  SpaceItemSchema,
   type ItemAudience,
   type ItemAudienceBody,
   type ProjectView,
-  SPACE_PAGE_SIZE,
   type SharedItemKind,
-  SpaceDocumentSchema,
-  SpaceItemSchema,
   type SpacePage,
   type SpaceQuery,
 } from '@overture-os/contracts';
@@ -16,12 +18,12 @@ import {
   DocumentsRepository,
   FilesRepository,
   RuntimeTasksRepository,
+  SpaceRepository,
   type SharedSubject,
   type SpacePosition,
-  SpaceRepository,
   type SpaceRow,
 } from '@overture-os/db';
-import { z } from 'zod';
+
 import { AuditLog } from '../audit/audit-log';
 import { httpError } from '../common/api-error';
 import {
@@ -32,6 +34,7 @@ import {
 import { personName } from '../common/person-name';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { assertViewOnly, Audiences } from '../library/records/audiences';
+
 import { ItemAccess, itemNotFound, liveThreadId } from './item-access';
 
 const SpaceCursorSchema = z.strictObject({

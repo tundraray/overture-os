@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { HistoryEvent } from '../agents/agents';
+
 import { endsTurn, type TurnEndInput } from './chat';
 
 const event = (name: HistoryEvent): TurnEndInput => ({

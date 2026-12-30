@@ -2,6 +2,7 @@ import { DeepAgentContentSchema } from '@overture-os/contracts';
 import type { AgentVersionRow } from '@overture-os/db';
 
 import type { RecordHeader } from '../start/record-library';
+
 import { versionSkills } from './version-skills';
 
 const SKILL = { text: 'Follow it', parts: [], scripts: [] };

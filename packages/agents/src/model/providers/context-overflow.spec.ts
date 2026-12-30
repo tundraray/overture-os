@@ -3,13 +3,15 @@
 // Catches: a recognised status alone (any 400 starting a compaction); the rule reading fields in the wrong place (`error` vs the body root); a provider's text change that goes unseen; the overflow
 //   rule placed after the tools rule, which takes the body first.
 // @category: edge-case  @dependency: none  @complexity: low
-import type { ModelProviderKind } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { ModelProviderKind } from '@overture-os/contracts';
+
 import {
-  type ProviderRejectionReason,
   classifyRejection,
+  type ProviderRejectionReason,
 } from '../provider-rejection';
+
 import { providerAdapter } from './adapters';
 
 interface Row {

@@ -1,7 +1,7 @@
 import {
-  type CompactionFailureReason,
   CompactionFailureReasonSchema,
   HistoryEventSchema,
+  type CompactionFailureReason,
 } from '@overture-os/contracts';
 
 import type { ModelAnswer } from '../../model/model-client';
@@ -9,10 +9,11 @@ import { previewCharsOf, resultText } from '../../model/provider-messages';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
 import {
+  withoutInnerCalls,
   type HistoryEntry,
   type RequestStart,
-  withoutInnerCalls,
 } from '../../session/history-entries';
+
 import { startText } from './request-start';
 
 /** The compaction threshold, in tenths of the model's context window (context-window KD-3): 90%. */

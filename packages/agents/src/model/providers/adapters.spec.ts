@@ -1,21 +1,22 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import type {
   ModelProviderCheck,
   ModelProviderKind,
 } from '@overture-os/contracts';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  providerAdapter,
   type EmbeddingInputType,
   type ProviderOptions,
-  providerAdapter,
 } from './adapters';
+import { PROVIDER_KINDS } from './provider-kinds';
 import {
   checkProvider,
   loadProviderModels,
   type ProviderConnection,
   type ProviderModelView,
 } from './provider-registry';
-import { PROVIDER_KINDS } from './provider-kinds';
 
 // design-core.md KD-3, FR-15 / AC-15.1, DC-12: one row per kind — the
 // default address the requests go to, the embedding options per `inputType` (Gemini also asks for the catalogue's

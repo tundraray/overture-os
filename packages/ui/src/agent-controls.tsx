@@ -1,16 +1,23 @@
 'use client';
+
+import {
+  CircleStopIcon,
+  MoreHorizontalIcon,
+  RotateCcwIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useId, type ReactNode, type RefObject } from 'react';
-import { AgentStatus, agentStatusView } from './agent-status';
+import { useTranslations } from 'use-intl';
+
+import type { ApiRequestError } from '@overture-os/client';
 import {
   AppsErrorCodeSchema,
   type AgentPageView,
+  type AgentStatus as AgentStatusValue,
+  type ConversationTraining,
 } from '@overture-os/contracts';
-import type { ApiRequestError } from '@overture-os/client';
-import { useTranslations } from 'use-intl';
-import type {
-  AgentStatus as AgentStatusValue,
-  ConversationTraining,
-} from '@overture-os/contracts';
+
+import { AgentStatus, agentStatusView } from './agent-status';
 import { Button } from './button';
 import {
   DropdownMenu,
@@ -18,12 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-import {
-  CircleStopIcon,
-  MoreHorizontalIcon,
-  RotateCcwIcon,
-  type LucideIcon,
-} from 'lucide-react';
+
 /**
  * MC-11 and KD-6: the one control of the header, by status (UXRD Screen 3, control by status); its
  * label is `agents.header.{name}` and its failure `agents.header.{name}Failed`.

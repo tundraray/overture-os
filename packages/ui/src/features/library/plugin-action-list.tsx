@@ -2,13 +2,15 @@
 
 import { useId } from 'react';
 import { useMessages, useTranslations } from 'use-intl';
+
 import type { PluginActions } from '@overture-os/contracts';
+
 import { Button } from '../../button';
 import { CAPTION } from '../../documents/form-parts';
+import { usePluginActions } from '../../lib/shell/use-plugin-actions';
 import { pluginActionTitle } from '../../plugin-action';
 import { Skeleton } from '../../skeleton';
 import { cn } from '../../utils';
-import { usePluginActions } from '../../lib/shell/use-plugin-actions';
 
 /**
  * The actions of a shipped plugin on its page: the title, and «makes changes» at an action that does.
@@ -23,23 +25,25 @@ export function PluginActionList({ pluginId }: { pluginId: string }) {
       <h2 id={headingId} className="text-ui font-medium">
         {t('pluginPage.actions')}
       </h2>
-      {plugin !== undefined ? (
+      {plugin === undefined ? (
+        status === 'loading' ? (
+          <Skeleton className="h-24 w-full" />
+        ) : (
+          <div role="alert" className="flex items-center gap-3">
+            <p className="text-foreground text-ui">
+              {t('pluginPage.actionsFailed')}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={reload}>
+              {t('retry')}
+            </Button>
+          </div>
+        )
+      ) : (
         <ul className="flex flex-col gap-2">
           {plugin.actions.map((action) => (
             <ActionRow key={action.name} plugin={plugin} action={action} />
           ))}
         </ul>
-      ) : status === 'loading' ? (
-        <Skeleton className="h-24 w-full" />
-      ) : (
-        <div role="alert" className="flex items-center gap-3">
-          <p className="text-foreground text-ui">
-            {t('pluginPage.actionsFailed')}
-          </p>
-          <Button type="button" variant="outline" size="sm" onClick={reload}>
-            {t('retry')}
-          </Button>
-        </div>
       )}
     </section>
   );

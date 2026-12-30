@@ -1,30 +1,32 @@
 'use client';
 
-import {
-  Button,
-  StateBadge,
-  formatQuota,
-  describeRefusal,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-} from '@overture-os/ui';
-import { useState, type ReactNode } from 'react';
 import { KeyRoundIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
+
+import { isApiRequestError } from '@overture-os/client';
 import {
   AccessErrorCode,
   type Grant,
   type GrantEffect,
 } from '@overture-os/contracts';
+import {
+  Button,
+  DataTable,
+  describeRefusal,
+  formatQuota,
+  resourceTableState,
+  StateBadge,
+  type DataTableColumn,
+  type DataTableRow,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { isApiRequestError } from '@overture-os/client';
+import { useResource } from '@/hooks/use-resource';
+import { logger } from '@/lib/logger';
+
 import { GrantDialog, type GrantHolderRef } from './grant-dialog';
 import { QuotaDialog } from './quota-dialog';
-import { logger } from '@/lib/logger';
 
 const holderQuery = (
   holder: GrantHolderRef,

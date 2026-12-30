@@ -1,16 +1,18 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import {
   done,
-  type InCommitAgentTool,
   ToolRegistry,
+  type InCommitAgentTool,
 } from '@overture-os/agents';
 import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   INSTRUCTIONS_MAX_LENGTH,
   SET_PERSONAL_INSTRUCTIONS_TOOL,
-  type SetPersonalInstructionsArgs,
   SetPersonalInstructionsArgsSchema,
+  type SetPersonalInstructionsArgs,
 } from '@overture-os/contracts';
+
 import { UsersService } from '../../identity/users/users.service';
 
 /** What the model reads of the tool (agent-guidance AC-04.7). */

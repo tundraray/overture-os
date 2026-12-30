@@ -1,25 +1,27 @@
+import { Test } from '@nestjs/testing';
+
 import { createLogger, type LogRecord } from '@overture-os/common';
-import type { ModelPrice } from '@overture-os/contracts';
 import { memorySink } from '@overture-os/common/testing';
-import { DATABASE, type Database, Db } from '@overture-os/db';
+import type { ModelPrice } from '@overture-os/contracts';
+import { DATABASE, Db, type Database } from '@overture-os/db';
 import { databaseUrl } from '@overture-os/db/testing';
 import {
   CLOCK,
-  type Clock,
   HandlerRegistry,
   Inbox,
   parseRuntimeConfig,
-  type RuntimeConfig,
   RuntimeWorkers,
   systemClock,
-  type TaskHandler,
   TaskControl,
   TaskEndHooks,
   TaskInterruptHooks,
   TokenLedger,
+  type Clock,
+  type RuntimeConfig,
+  type TaskHandler,
 } from '@overture-os/runtime';
 import { runtimeModules } from '@overture-os/runtime/testing';
-import { Test } from '@nestjs/testing';
+
 import { boundToDb, ensureHandlerRowsTable } from './testHandlers';
 
 /**

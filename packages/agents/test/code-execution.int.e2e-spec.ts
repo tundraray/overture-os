@@ -48,6 +48,8 @@
 // - AC-10.1: INT-4 rows A, B; AC-07.6, DC-18: INT-4 row C
 
 import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+
 import type {
   AgentConfirmation,
   AgentHistoryEntry,
@@ -60,17 +62,16 @@ import {
   type ScriptedModel,
 } from '@overture-os/agents/testing';
 import type { CodeRunner, RunOutcome } from '@overture-os/code-runner';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
-  type FixtureFiles,
   fixtureCallsOf,
   holdCall,
   readFixtureLog,
+  type FixtureFiles,
 } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
-  type AgentsHarnessOptions,
   codeCallRowsOf,
   createAgentsHarness,
   historyLines,
@@ -80,6 +81,8 @@ import {
   toolCallRowsOf,
   toolOutputOf,
   waitForTaskStatus,
+  type AgentsHarness,
+  type AgentsHarnessOptions,
 } from './support/agentsHarness';
 import {
   ONE_RECORD,
@@ -93,7 +96,6 @@ import {
   LOGS_SERVER,
   TRACKER_SERVER,
 } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;

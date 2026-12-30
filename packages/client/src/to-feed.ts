@@ -1,15 +1,24 @@
 import {
+  getPartialJsonObjectMeta,
+  parsePartialJsonObject,
+  type ReadonlyJSONObject,
+} from 'assistant-stream/utils';
+
+import {
   ChatRecordToolSchema,
   CliToolSchema,
   CREATE_APP_TOOL,
   EDIT_APP_TOOL,
+  endsTurn,
+  FileSummarySchema,
   MANAGE_SCHEDULE_TOOL,
+  parseTaskDoneLine,
+  parseTaskLine,
   ProcedureCallViewSchema,
   SCHEDULE_ACCESS_DROPPED_LINE,
   ScheduleToolActionSchema,
-  TaskToolActionSchema,
   TASK_LIST_TOOLS,
-  endsTurn,
+  TaskToolActionSchema,
   type AgentNode,
   type AgentPageView,
   type AgentStatus,
@@ -23,10 +32,10 @@ import {
   type Confirmation,
   type ConversationNews,
   type ConversationView,
-  FileSummarySchema,
   type FileSummary,
   type HistoryEntry,
   type LibraryRecordCard,
+  type MessageTool,
   type PendingMessage,
   type ProcedureCallView,
   type ScheduleMark,
@@ -34,56 +43,48 @@ import {
   type TaskToolAction,
   type TestRunSummary,
   type ToolCallState,
-  type TrainingRound,
-  type TRAINER_TOOLS,
-  type MessageTool,
   type ToolOutcome,
   type ToolRefusalReason,
-  parseTaskDoneLine,
-  parseTaskLine,
+  type TRAINER_TOOLS,
+  type TrainingRound,
 } from '@overture-os/contracts';
-import {
-  getPartialJsonObjectMeta,
-  parsePartialJsonObject,
-  type ReadonlyJSONObject,
-} from 'assistant-stream/utils';
 
-import { openDecisions, recordCardOf } from './waiting-title';
-import { cliOf } from './cli-view';
-import { createdDocumentCard, reportDocumentOf } from './document-feed';
-import {
-  FEED_PART,
-  canForkThread,
-  isActive,
-  isComposerMessage,
-  mentionsAndTiles,
-  messageOf,
-  seqPartId,
-  turnTimes,
-  type TurnTime,
-  type MessageMention,
-} from './feed';
-import { windowMarks } from './history';
-import {
-  fileNamesOf,
-  stringField,
-  toolProgress,
-  toolResultsOf,
-  draftToolProgress,
-  decisionsByCallOf,
-  type ToolResult,
-  savesFile,
-  type PermissionDecision,
-} from './tool-progress';
+import type { LaunchData, LaunchReport } from './agent-launch';
 import {
   isChatFailureReason,
   isCliReplyFailure,
   type ChatFailureReason,
   type CliReplyFailure,
 } from './chat-failure-reason';
-import type { Draft, DraftCall, ReasoningTime } from './draft';
+import { cliOf } from './cli-view';
 import type { Pill } from './composer-choices';
-import type { LaunchReport, LaunchData } from './agent-launch';
+import { createdDocumentCard, reportDocumentOf } from './document-feed';
+import type { Draft, DraftCall, ReasoningTime } from './draft';
+import {
+  canForkThread,
+  FEED_PART,
+  isActive,
+  isComposerMessage,
+  mentionsAndTiles,
+  messageOf,
+  seqPartId,
+  turnTimes,
+  type MessageMention,
+  type TurnTime,
+} from './feed';
+import { windowMarks } from './history';
+import {
+  decisionsByCallOf,
+  draftToolProgress,
+  fileNamesOf,
+  savesFile,
+  stringField,
+  toolProgress,
+  toolResultsOf,
+  type PermissionDecision,
+  type ToolResult,
+} from './tool-progress';
+import { openDecisions, recordCardOf } from './waiting-title';
 
 /**
  * The feed rule (design-web.md, KD-3, KD-4): pure functions from what the
@@ -1018,7 +1019,7 @@ function testRunCardsOf(
 ): Map<string, TestRunCard[]> {
   const cards = new Map<string, TestRunCard[]>();
   const { training } = view;
-  if (training === null || training.run === null) return cards;
+  if (training?.run == null) return cards;
   const rounds = training.run.rounds.map((round, index) => ({
     ...round,
     number: index + 1,
@@ -1042,14 +1043,13 @@ function testRunCardsOf(
       last: asked.length === 0,
       rounds: rounds.filter((round) => !round.requested),
     });
-  asked.forEach((round, index) =>
+  for (const [index, round] of asked.entries())
     place(round.startCallId, {
       key: `test-run-${round.number}`,
       first: false,
       last: index === asked.length - 1,
       rounds: [round],
-    }),
-  );
+    });
   return cards;
 }
 
@@ -1080,13 +1080,16 @@ function trainingCardsOf(
     view.hasOlder ? [] : [{ callId: null, result: null }];
   for (const entry of entries) {
     if (entry.kind === 'model_answer')
-      for (const call of entry.content.toolCalls)
-        if (
-          call.tool === RETRAIN_TOOL &&
-          call.server === null &&
-          results.get(call.callId)?.outcome === 'success'
-        )
-          cards.push({ callId: call.callId, result: null });
+      cards.push(
+        ...entry.content.toolCalls
+          .filter(
+            (call) =>
+              call.tool === RETRAIN_TOOL &&
+              call.server === null &&
+              results.get(call.callId)?.outcome === 'success',
+          )
+          .map((call) => ({ callId: call.callId, result: null })),
+      );
     const last = cards.at(-1);
     if (
       entry.kind === 'notice' &&
@@ -1123,11 +1126,7 @@ function savedRecordOf(
   decision: Confirmation | undefined,
   result: ToolResult | undefined,
 ): ChipRecord | null {
-  if (
-    decision === undefined ||
-    decision.resolution?.approve !== true ||
-    result?.outcome !== 'success'
-  )
+  if (decision?.resolution?.approve !== true || result?.outcome !== 'success')
     return null;
   const card = recordCardOf(decision);
   return card?.next == null
@@ -1395,7 +1394,7 @@ function appBuildOfGroup(
     if (outcome === 'success' && app !== undefined)
       saved = { version: app.version, edited: call.toolName === EDIT_APP_TOOL };
   }
-  const last = outcomes[outcomes.length - 1];
+  const last = outcomes.at(-1)!;
   const answered =
     last.outcome != null &&
     last.outcome !== 'interrupted' &&
@@ -1417,7 +1416,7 @@ function appBuildOfGroup(
     saved,
     preview:
       stage === 'building' || stage === 'fixing'
-        ? previewOf(calls[calls.length - 1])
+        ? previewOf(calls.at(-1)!)
         : null,
   };
 }
@@ -1520,11 +1519,11 @@ function turnMessage(
       ...(turn.end === null ? [] : [turn.end]),
     ],
     status:
-      turn.failure !== null
-        ? { type: 'incomplete', reason: 'error', error: turn.failure }
-        : running
+      turn.failure === null
+        ? running
           ? { type: 'running' }
-          : { type: 'complete', reason: 'unknown' },
+          : { type: 'complete', reason: 'unknown' }
+        : { type: 'incomplete', reason: 'error', error: turn.failure },
     metadata: {
       custom: {
         kind: 'answer',
@@ -2022,14 +2021,10 @@ export function settledFeed(
   const inheritedThrough =
     view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0;
   for (const entry of entries) {
-    if (entry.kind === 'model_answer') {
-      for (const call of entry.content.toolCalls) {
-        for (const agentId of launchedIdsOf(
-          call,
-          entry.seq <= inheritedThrough,
-        ))
-          launched.set(agentId, call.callId);
-      }
+    if (entry.kind !== 'model_answer') continue;
+    for (const call of entry.content.toolCalls) {
+      for (const agentId of launchedIdsOf(call, entry.seq <= inheritedThrough))
+        launched.set(agentId, call.callId);
     }
   }
   const trainingCards = trainingCardsOf(view, entries, results);
@@ -2097,7 +2092,9 @@ export function liveTail(
     // The request of a CLI's sub-agent stands inside its call, and the turn itself goes on.
     const running =
       statusOf(view) === 'working' ||
-      (cliOf(view) !== null && awaitsDecision(view) && !turn.awaiting.length);
+      (cliOf(view) !== null &&
+        awaitsDecision(view) &&
+        turn.awaiting.length === 0);
     if (drawsMessage(turn)) messages.push(turnMessage(turn, { view, running }));
   }
   for (const entry of optimistic) {

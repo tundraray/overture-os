@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { server } from './test-setup';
-import { TEXT_PREVIEW_BYTES } from './file-preview';
-import { threadsApiClient } from './threads-api-client';
+
 import { ApiRequestError } from './api-request';
+import { TEXT_PREVIEW_BYTES } from './file-preview';
+import { server } from './test-setup';
+import { threadsApiClient } from './threads-api-client';
 
 const API = 'http://api.test';
 

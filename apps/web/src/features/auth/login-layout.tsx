@@ -1,8 +1,9 @@
 'use client';
 
-import { Suspense, type ReactNode } from 'react';
-import { LoginFrame, pageTitle, useDocumentTitle } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
+import { Suspense, type ReactNode } from 'react';
+
+import { LoginFrame, pageTitle, useDocumentTitle } from '@overture-os/ui';
 
 export function LoginLayout({
   heading,

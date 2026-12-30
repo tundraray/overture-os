@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   RuntimeFailureReasonSchema,
@@ -8,24 +10,25 @@ import {
   RuntimeTasksRepository,
   type RuntimeTaskRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import type { Clock } from '../clock';
 import { CrashPoints } from '../crash-points';
 import { Inbox, toStepMessage } from '../messaging/inbox';
-import { WorkerLoop } from './worker-loop';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { HandlerRegistry } from '../steps/handler.registry';
 import { RunningTaskRegistry } from '../tasks/running-task.registry';
 import {
-  type EndedTask,
   taskEndLog,
   taskLogFields,
   writeHeld,
+  type EndedTask,
 } from '../tasks/task-end';
 import { TaskEnder } from '../tasks/task-ender';
 import { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
+
+import { WorkerLoop } from './worker-loop';
 
 const { queued, running, failed } = TaskStatusSchema.enum;
 

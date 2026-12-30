@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react';
 import { act } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
+import { createStore } from 'zustand/vanilla';
+
 import {
   createTestLiveSource as createLiveSource,
   type TestLiveSource,
 } from '@overture-os/client/testing';
-import { createStore } from 'zustand/vanilla';
+
 import {
   createShellServices,
   type CreateShellServicesOptions,

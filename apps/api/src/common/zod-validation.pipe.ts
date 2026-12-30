@@ -1,5 +1,6 @@
 import type { ArgumentMetadata, PipeTransform } from '@nestjs/common';
-import type { ZodType, z } from 'zod';
+import type { z, ZodType } from 'zod';
+
 import { apiError } from './api-error';
 
 /**

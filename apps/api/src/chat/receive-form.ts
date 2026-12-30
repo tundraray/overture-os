@@ -1,10 +1,13 @@
-import type { Logger } from '@overture-os/common';
-import { fileLimitBytes } from '@overture-os/agents';
 import type { Response } from 'express';
 import multer, { MulterError } from 'multer';
-import type { AuthedRequest } from '../identity/auth-user';
-import { fileTooLarge } from './chat.errors';
+
+import { fileLimitBytes } from '@overture-os/agents';
+import type { Logger } from '@overture-os/common';
+
 import { httpError } from '../common/api-error';
+import type { AuthedRequest } from '../identity/auth-user';
+
+import { fileTooLarge } from './chat.errors';
 
 /** The part of the form that carries the file. */
 const FILE_PART = 'file';

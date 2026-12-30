@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { chatMessagesOf } from './app-controls';
 
 // The chat must get the button's text and the data the program passed with it, and nothing from the other steps;

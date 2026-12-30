@@ -1,21 +1,24 @@
-import type { ComponentProps, ReactElement } from 'react';
-import userEvent from '@testing-library/user-event';
 import type { ThreadMessageLike } from '@assistant-ui/react';
+import userEvent from '@testing-library/user-event';
+import type { ComponentProps, ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  fixtureTime,
-  historyEntry,
-  conversationView,
-  confirmation,
-} from '@overture-os/contracts/testing';
+
 import { feedViewOf } from '@overture-os/client';
 import { feedMessages } from '@overture-os/client/testing';
-import { render, within, ShellServicesProvider } from '../../../test-support';
+import {
+  confirmation,
+  conversationView,
+  fixtureTime,
+  historyEntry,
+} from '@overture-os/contracts/testing';
+
 import {
   WaitingFrameContext,
   type WaitingCardProps,
 } from '../../../card-parts';
+import { render, ShellServicesProvider, within } from '../../../test-support';
 import { ToolFallback } from '../thread/tool-fallback.aui';
+
 import { ActionCard } from './decision/action-card';
 
 // The block reads only the message time and the message's parts from the assistant-ui store.

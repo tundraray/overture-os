@@ -1,7 +1,9 @@
+import { expect, it, vi } from 'vitest';
+
 import type { CliAttachment, DesktopAddress } from '@overture-os/agents';
 import { createLogger } from '@overture-os/common';
 import type { ConversationsRepository } from '@overture-os/db';
-import { expect, it, vi } from 'vitest';
+
 import { DesktopChannels } from './desktop-channels';
 import { DesktopTurns } from './desktop-turns';
 

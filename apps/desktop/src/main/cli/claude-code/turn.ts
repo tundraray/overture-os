@@ -6,6 +6,7 @@ import type {
   Options,
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
+
 import { ACTIONS_SERVER } from '../action-server';
 import {
   CliError,
@@ -14,6 +15,7 @@ import {
   type CliSession,
   type CliTurnRun,
 } from '../adapter';
+
 import { contentOf } from './message';
 import { openProgram } from './program';
 import { answerRequests } from './requests';
@@ -152,7 +154,8 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
       if (message.state === 'started') read(message.command_uuid);
     } else {
       translator.take(message);
-      if (message.type === 'result') message.user_message_uuids?.forEach(read);
+      if (message.type === 'result')
+        for (const id of message.user_message_uuids ?? []) read(id);
       if (message.type === 'system' && message.subtype === 'init')
         remember({
           ...known,
@@ -202,7 +205,7 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
   }
 
   void follow().catch(over.reject);
-  first.forEach(give);
+  for (const message of first) give(message);
   await Promise.race([
     query.initializationResult(),
     // A program that has ended already tells its reason better than the lost answer does.

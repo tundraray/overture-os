@@ -1,20 +1,13 @@
 'use client';
 
 import {
-  sourceOfKey,
-  viewSourceKeyOf,
-  feedFileOf,
-  feedSeqOf,
-} from '@overture-os/client';
-import { useTranslations } from 'use-intl';
-import {
   ActionBarPrimitive,
   AuiIf,
-  type AssistantState,
   MessagePrimitive,
   useAui,
   useAuiState,
   useMessageTiming,
+  type AssistantState,
 } from '@assistant-ui/react';
 import {
   createElement,
@@ -24,53 +17,62 @@ import {
   useRef,
   type FC,
 } from 'react';
+import { useTranslations } from 'use-intl';
 import { useShallow } from 'zustand/react/shallow';
 
-import { ChatMessageRow, AnswerRoot } from '../../../chat';
-import { AnswerSourcesContext } from '../../../source-link';
 import {
-  VisualizationPlaceContext,
-  type OpenVisualization,
-  visualizationLanguages,
-} from '../inline-vis/inline-visualization';
-import { cn } from '../../../utils';
+  feedFileOf,
+  feedSeqOf,
+  sourceOfKey,
+  viewSourceKeyOf,
+} from '@overture-os/client';
+
+import { AnswerRoot, ChatMessageRow } from '../../../chat';
+import { CopyTextButton } from '../../../copy-text-button';
+import { useShellServices } from '../../../lib/shell/shell-services';
+import { useAssistant } from '../../../lib/shell/use-assistant';
 import {
-  MessageActions,
-  AnswerFooter,
-  TurnTimeCaption,
-  QuoteAction,
   actionVisibility,
+  AnswerFooter,
+  MessageActions,
+  QuoteAction,
+  TurnTimeCaption,
 } from '../../../message-actions';
 import { SEARCH_MARK_CLASS } from '../../../search-result';
 import { SourceCaption } from '../../../source-caption';
+import { AnswerSourcesContext } from '../../../source-link';
+import { outcomeOf } from '../../../tool-outcome';
+import { cn } from '../../../utils';
 import { MarkdownText } from '../content/markdown-text';
 import { sourcesBefore } from '../content/source-link';
-import { CallFile } from './call-file';
-import { useMessageMarkProps, useSeqMarkProps } from '../feed/search-target';
-import { ToolFallback } from './tool-fallback.aui';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useAssistant } from '../../../lib/shell/use-assistant';
 import { useFeedSelector, useOpenTab } from '../feed/feed-context';
+import { useMessageMarkProps, useSeqMarkProps } from '../feed/search-target';
 import {
-  ChainSteps,
-  LaunchGroup,
-  TurnChain,
-  isLaunchGroup,
-  useTurnGroupBy,
-} from './turn-chain';
-import { outcomeOf } from '../../../tool-outcome';
+  visualizationLanguages,
+  VisualizationPlaceContext,
+  type OpenVisualization,
+} from '../inline-vis/inline-visualization';
+
+import { CallFile } from './call-file';
+import { ComposerPlacementContext } from './composer-placement';
+import { Reasoning, ReasoningBody, ReasoningRoot } from './reasoning.aui';
+import { ReplyErrorBlock } from './reply-error';
+import { answerSeqProps } from './selection-actions';
+import { useSourceCaption } from './source-caption';
+import { feedKindOf, ThreadComponentsContext } from './thread-context';
 import {
   useWarnUnknownToolValue,
   type WarnUnknownToolValue,
 } from './tool-call-outcome';
-import { ReplyErrorBlock } from './reply-error';
-import { Reasoning, ReasoningBody, ReasoningRoot } from './reasoning.aui';
-import { CopyTextButton } from '../../../copy-text-button';
-import { answerSeqProps } from './selection-actions';
-import { ComposerPlacementContext } from './composer-placement';
-import { ThreadComponentsContext, feedKindOf } from './thread-context';
+import { ToolFallback } from './tool-fallback.aui';
+import {
+  ChainSteps,
+  isLaunchGroup,
+  LaunchGroup,
+  TurnChain,
+  useTurnGroupBy,
+} from './turn-chain';
 import { thinkingOf, useHeldThought, useThought } from './use-thought';
-import { useSourceCaption } from './source-caption';
 
 /**
  * A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row (TH-01);

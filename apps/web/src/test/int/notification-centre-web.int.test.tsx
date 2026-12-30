@@ -11,18 +11,20 @@
 
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
 import type {
   AttentionCounts,
   ThreadListResponse,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
 import {
-  fixtureTime,
-  threadSummary,
   fixtureId,
+  fixtureTime,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

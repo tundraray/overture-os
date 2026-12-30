@@ -482,7 +482,7 @@ function formIssues(form: z.infer<typeof FormShapeSchema>): {
       path: ['steps'],
       message: `at most ${FORM_FIELDS_MAX} fields in the whole form`,
     });
-  form.steps.forEach((step, stepIndex) => {
+  for (const [stepIndex, step] of form.steps.entries()) {
     if (step.kind === 'choice') {
       const labels = step.options.map((option) => option.label);
       if (new Set(labels).size !== labels.length)
@@ -495,10 +495,10 @@ function formIssues(form: z.infer<typeof FormShapeSchema>): {
           path: ['steps', stepIndex, 'minSelected'],
           message: 'minSelected is above maxSelected',
         });
-      return;
+      continue;
     }
-    step.sections.forEach((section, sectionIndex) =>
-      section.fields.forEach((field, fieldIndex) => {
+    for (const [sectionIndex, section] of step.sections.entries()) {
+      for (const [fieldIndex, field] of section.fields.entries()) {
         const path = [
           'steps',
           stepIndex,
@@ -510,9 +510,9 @@ function formIssues(form: z.infer<typeof FormShapeSchema>): {
         issues.push(
           ...fieldIssues(field).map((message) => ({ path, message })),
         );
-      }),
-    );
-  });
+      }
+    }
+  }
   return issues;
 }
 

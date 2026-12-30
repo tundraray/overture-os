@@ -1,13 +1,15 @@
 'use client';
 
-import { buttonVariants, PageHeader, useAdminTitles } from '@overture-os/ui';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+
+import { adminNewPath, type AdminPage } from '@overture-os/client';
+import { buttonVariants, PageHeader, useAdminTitles } from '@overture-os/ui';
+
 import { NewProviderForm } from './new-provider-form';
 import { ProviderPage } from './provider-page';
 import { ProvidersTable } from './providers-table';
 import { SignInSettingsForm } from './sign-in-settings-form';
-import { adminNewPath, type AdminPage } from '@overture-os/client';
 
 type SignInSectionProps = {
   /** The list, the new-provider form or one provider's page, from the address. */

@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   Db,
@@ -5,9 +7,9 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl, withTxRetry } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
+
 import { runTasks } from './training-tree';
 
 /**

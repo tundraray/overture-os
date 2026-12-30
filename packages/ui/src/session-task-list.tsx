@@ -2,22 +2,23 @@
 
 import { ArrowUpRight, ListTodo } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import type {
   AgentTasksView,
   DelegationStatus,
   DelegationView,
 } from '@overture-os/contracts';
 
-import { Button } from './button';
-import { cn } from './utils';
-import { Skeleton } from './skeleton';
 import { DelegationStatusGlyph } from './agent-status';
-import { PlanCompact } from './plan';
-import { useResource, type Resource } from './use-resource';
+import { Button } from './button';
 import { usePlanTodos } from './lib/shell/chat-tasks';
 import { useShellServices } from './lib/shell/shell-services';
 import { useReloadOnThreadChange } from './lib/shell/use-reload-on-thread-change';
+import { PlanCompact } from './plan';
+import { Skeleton } from './skeleton';
 import type { OpenAgent } from './subagent-row';
+import { useResource, type Resource } from './use-resource';
+import { cn } from './utils';
 
 /** Skeleton rows of the loading state and their widths. */
 const SKELETON_ROWS = ['w-11/12', 'w-3/4', 'w-5/6', 'w-2/3', 'w-4/5', 'w-1/2'];

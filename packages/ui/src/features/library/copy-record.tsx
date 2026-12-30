@@ -1,24 +1,26 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
 import { LoaderCircle } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
+
+import {
+  describeApiError,
+  formatModel,
+  libraryApi,
+  recordPath,
+} from '@overture-os/client';
 import {
   ALL_SERVERS,
   isStartable,
+  LanguageSchema,
   type CopyResult,
   type MissingRight,
   type RecordDetail,
   type RecordSummary,
-  LanguageSchema,
 } from '@overture-os/contracts';
-import {
-  formatModel,
-  describeApiError,
-  recordPath,
-  libraryApi,
-} from '@overture-os/client';
+
 import { useAppPlatform, useLogger } from '../../app-platform';
 import { builtinName } from '../../builtin-name';
 import { Button } from '../../button';
@@ -34,6 +36,7 @@ import { FormError } from '../../form-feedback';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { failedText } from '../../server-text';
 import type { LibraryTranslator } from '../../translators';
+
 import { useRecordAction } from './record-action';
 import { useLeaveThenGo } from './use-in-chat';
 

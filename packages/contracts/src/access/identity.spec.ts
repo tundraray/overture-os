@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { levelAllows, nextPath } from './identity';
 
 // AC-01.2, KD-5 of attention-push design-server.md (moved from the web hook's table): the tab and push decide alike.

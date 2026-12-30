@@ -25,17 +25,23 @@
 //   `provider_unknown`, `not_chat` / `not_embedding`, grant `embedding_model` - are one unit table of the access service and `modelVerdict`; the
 //   validation rows - name pattern, key 8..512, `apiKey: null` - are contract-schema rows).
 
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import type { Response } from 'supertest';
+import type { App } from 'supertest/types.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   createLatch,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  AGENTS_BRIEF_CONFIRMATION,
   AdminUserSummarySchema,
+  AGENTS_BRIEF_CONFIRMATION,
   ApiErrorSchema,
   CatalogModelSchema,
   LibraryChoicesSchema,
@@ -51,11 +57,8 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 import { createDatabase, type DatabaseConnection } from '@overture-os/db';
-import type { INestApplication } from '@nestjs/common';
-import type { Response } from 'supertest';
-import type { App } from 'supertest/types.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import { databaseUrl, waitFor } from '@overture-os/db/testing';
+
 import {
   addModel,
   allowRole,
@@ -77,7 +80,6 @@ import {
   recordName,
 } from './support/library';
 import { runName } from './support/mcp-servers';
-import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import {
   apiRequest,
   createUser,

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
+
 import { useShellServices } from './shell-services';
 
 /** `unknown` until `GET /api/auth/me` answers; `denied` also after a 403 `ADMIN_REQUIRED` (KD-2). */

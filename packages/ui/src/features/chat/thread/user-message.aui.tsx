@@ -1,6 +1,14 @@
 'use client';
 
+import {
+  ActionBarPrimitive,
+  MessagePrimitive,
+  useAuiState,
+} from '@assistant-ui/react';
+import { useContext, type FC, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { feedThreadIdOf, recordPath } from '@overture-os/client';
 import {
   choosesTrainer,
   chosenRecords,
@@ -8,43 +16,38 @@ import {
   type FileSummary,
   type ScheduleMark,
 } from '@overture-os/contracts';
-import {
-  ActionBarPrimitive,
-  MessagePrimitive,
-  useAuiState,
-} from '@assistant-ui/react';
-import { useContext, type FC, type ReactNode } from 'react';
-import { recordPath, feedThreadIdOf } from '@overture-os/client';
+
 import {
   ChatMessageRow,
-  UserMessageRoot,
   UserMessageContent,
+  UserMessageRoot,
 } from '../../../chat';
-import { UserText } from '../../../user-text';
-import { MessageActions } from '../../../message-actions';
 import { Chip } from '../../../chip';
+import { TEST_RUN_ICON } from '../../../composer-records';
+import { MessageActions } from '../../../message-actions';
 import {
   SEARCH_MARK_USER_BUBBLE_CLASS,
   UPPER_THIRD_CLASS,
 } from '../../../search-result';
-import { SourceCaption, ScheduleCaption } from '../../../source-caption';
 import { ShellLink } from '../../../shell-link';
-import { useMessageMarkProps } from '../feed/search-target';
+import { ScheduleCaption, SourceCaption } from '../../../source-caption';
+import { UserText } from '../../../user-text';
 import { RecordLabel } from '../../library/record-label';
-import { useFeedSelector } from '../feed/feed-context';
 import { useMessageFiles } from '../conversation-file';
 import { MessageFiles } from '../feed-image';
-import { TEST_RUN_ICON } from '../../../composer-records';
+import { useFeedSelector } from '../feed/feed-context';
+import { useMessageMarkProps } from '../feed/search-target';
+
 import { MessagePills, useMessageMentions } from './mention-pill';
 import { useMessageTools } from './message-tools';
-import { ThreadComponentsContext, feedKindOf } from './thread-context';
 import {
+  hasVisibleText,
   MessageCopy,
   MessageQuote,
-  hasVisibleText,
   useActionBarVisibility,
 } from './message.aui';
 import { AssistantSource, useSourceCaption } from './source-caption';
+import { feedKindOf, ThreadComponentsContext } from './thread-context';
 
 function isScheduleMark(value: unknown): value is ScheduleMark {
   return ScheduleMarkSchema.safeParse(value).success;

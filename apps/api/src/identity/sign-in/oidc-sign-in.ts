@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import * as client from 'openid-client';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   isHttpsOrLocalhost,
@@ -6,12 +8,13 @@ import {
   type SignInError,
 } from '@overture-os/contracts';
 import { IdentityProvidersRepository } from '@overture-os/db';
-import * as client from 'openid-client';
+
 import { isUuid } from '../../common/is-uuid';
-import { IdentitySettings } from './identity-settings';
-import { issueLoginRequest } from './login-request';
 import { GOOGLE_ISSUER_URL } from '../identity.tokens';
 import { isComplete, toProvider } from '../providers/provider-options';
+
+import { IdentitySettings } from './identity-settings';
+import { issueLoginRequest } from './login-request';
 
 /** Scopes the sign-in asks the provider for (ProviderView.providerData). */
 export const SIGN_IN_SCOPES = 'openid email profile';

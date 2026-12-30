@@ -1,10 +1,12 @@
+import { and, desc, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
+
 import {
   ActivityStatusSchema,
-  type ActivityStatus,
   TrackerAuthorSchema,
   TrackerEventKindSchema,
+  type ActivityStatus,
 } from '@overture-os/contracts';
-import { and, desc, eq, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { trackerTaskEvents, trackerTasks } from '../schema';
 

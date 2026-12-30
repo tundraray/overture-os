@@ -1,8 +1,10 @@
-import { createLogger } from '@overture-os/common';
 import { describe, expect, it } from 'vitest';
+
+import { createLogger } from '@overture-os/common';
 
 import type { McpCallResponse } from '../mcp/mcp-client';
 import type { SignInOutcome } from '../mcp/mcp-sign-in';
+
 import type { McpCall } from './call-check';
 import type { Attendance, ToolCaller } from './tool';
 import { McpCalls } from './tool-execution';

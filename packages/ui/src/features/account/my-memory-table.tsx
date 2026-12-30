@@ -1,11 +1,13 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import { memoryApi } from '@overture-os/client';
+
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useResource } from '../../use-resource';
-import { MemoryTable } from '../../memory-table';
 import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
+import { MemoryTable } from '../../memory-table';
+import { useResource } from '../../use-resource';
 
 /**
  * The table of «My memory» (self-learning ME-02): the signed-in user's records with delete, history and revert, the

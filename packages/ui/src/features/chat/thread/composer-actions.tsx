@@ -1,10 +1,9 @@
 'use client';
 
+import { useAui, useAuiState } from '@assistant-ui/react';
+import { ClockIcon, PlugIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { ClockIcon, PlugIcon } from 'lucide-react';
-import { useAui, useAuiState } from '@assistant-ui/react';
-import { ACCOUNT_PATH } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 
 import {
@@ -12,9 +11,11 @@ import {
   TEST_RUN_ACTION,
   type SeedTarget,
 } from '@overture-os/client';
-import type { TourStepName } from '../../../lib/shell/tour-step';
-import { ComposerAddMenu, ComposerActionRow } from '../../../composer-add-menu';
-import { MyPromptsAction, insertPrompt, MyPromptsDialog } from '../my-prompts';
+import { ACCOUNT_PATH } from '@overture-os/contracts';
+
+import { useLogger } from '../../../app-platform';
+import { useCliUnavailable } from '../../../cli-readiness';
+import { ComposerActionRow, ComposerAddMenu } from '../../../composer-add-menu';
 import {
   RecordChoices,
   useComposerRecords,
@@ -22,15 +23,16 @@ import {
   type ChatRecordRow,
 } from '../../../composer-records';
 import { focusShellTarget, shellTargetElement } from '../../../focus';
+import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import type { TourStepName } from '../../../lib/shell/tour-step';
 import { useIsAssistant } from '../../../lib/shell/use-assistant';
 import { ShellLink } from '../../../shell-link';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useFeedSelector } from '../feed/feed-context';
-import { useCliUnavailable } from '../../../cli-readiness';
-import { useAttachFiles } from './composer-file-row';
+import { insertPrompt, MyPromptsAction, MyPromptsDialog } from '../my-prompts';
 import { SendLaterDialog } from '../send-later-dialog';
-import { useLogger } from '../../../app-platform';
+
+import { useAttachFiles } from './composer-file-row';
 
 /**
  * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and

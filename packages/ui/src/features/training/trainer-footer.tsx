@@ -1,17 +1,19 @@
 'use client';
 
+import { SquareIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { SquareIcon } from 'lucide-react';
+
+import { trainingStatusKey } from '../../agent-status';
+import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import { focusShellTarget } from '../../focus';
-import { trainingStatusKey } from '../../agent-status';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { useFeed } from '../chat/feed/feed-context';
 import type { TrainerFooterProps } from '../../lib/shell/shell-slots';
+import { useFeed } from '../chat/feed/feed-context';
 import { ModelPicker } from '../chat/thread/model-picker';
+
 import { useTrainingView } from './use-training-view';
-import { useLogger } from '../../app-platform';
 
 /**
  * The footer of a training's own conversation (trainer-continue KD-1, TN-01), by `training.closedReason` alone: the

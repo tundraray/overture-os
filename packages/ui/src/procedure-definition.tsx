@@ -1,7 +1,9 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import type { ProcedureDefinition } from '@overture-os/contracts';
+
 import { StateBadge } from './state-badge';
 
 type Binding = ProcedureDefinition['completion']['outputs'][number];

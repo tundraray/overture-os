@@ -1,10 +1,4 @@
 import {
-  LIMITED_AGENT_TASK_TYPES,
-  type TaskStatus,
-  TaskStatusSchema,
-  type WaitReason,
-} from '@overture-os/contracts';
-import {
   and,
   asc,
   count,
@@ -16,6 +10,14 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, type PgUpdateSetSource } from 'drizzle-orm/pg-core';
+
+import {
+  LIMITED_AGENT_TASK_TYPES,
+  TaskStatusSchema,
+  type TaskStatus,
+  type WaitReason,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { conversations, runtimeTasks } from '../schema';
 

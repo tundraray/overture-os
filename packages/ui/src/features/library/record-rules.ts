@@ -1,14 +1,15 @@
 import {
-  type AgentBodyContent,
   nameWinner,
   pinnedRecordIds,
-  type RecordDetail,
+  type AgentBodyContent,
   type RecordAudience,
+  type RecordDetail,
   type RecordKind,
   type RecordSummary,
   type RunOrigin,
   type SkillContent,
 } from '@overture-os/contracts';
+
 import {
   changedFields,
   type ChangedField,

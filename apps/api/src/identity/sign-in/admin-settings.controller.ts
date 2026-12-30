@@ -1,16 +1,19 @@
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+
 import {
   UpdateSignInSettingsBodySchema,
   type SignInSettings,
   type UpdateSignInSettingsBody,
 } from '@overture-os/contracts';
+
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import {
+  settingsResponse,
+  SettingsService,
+} from '../../settings/settings.service';
 import { AdminOnly } from '../admin-only.decorator';
 import type { AuthedRequest } from '../auth-user';
-import {
-  SettingsService,
-  settingsResponse,
-} from '../../settings/settings.service';
+
 import { SIGN_IN_SETTINGS } from './identity-settings';
 
 /** Sign-in settings for an administrator (FR-26; design-identity.md, `SignInSettings`). */

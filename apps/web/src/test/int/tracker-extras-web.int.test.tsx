@@ -19,20 +19,22 @@
 // - not automated: dragging a card (jsdom has no layout or pointer capture) and the board's full-height columns (layout) — both
 //   checked in the browser; the view kept per user (DC-2, one `localStorage` key per user id, read by the screen once).
 
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
 import {
   TrackerTaskSummarySchema,
   TrackerTaskViewSchema,
   type TrackerTaskSummary,
   type TrackerTaskView,
 } from '@overture-os/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { fixtureId, threadList } from '@overture-os/contracts/testing';
+
 import { deferred } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-import { fixtureId, threadList } from '@overture-os/contracts/testing';
 
 const API = 'http://api.test';
 const TASK_ID = 'tk-1';

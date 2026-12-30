@@ -2,8 +2,10 @@
 
 import { UnplugIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import { COMPACTING_ICON, MarkLine } from '../../../history-mark';
 import { useFeedSelector } from '../feed/feed-context';
+
 import { useCli } from './use-cli';
 
 /** A turn of the CLI runs, and its computer is not connected. */

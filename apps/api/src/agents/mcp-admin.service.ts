@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   McpAccounts,
   McpRegistry,
@@ -14,9 +15,11 @@ import type {
   UpdateMcpServerBody,
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
+
 import { AuditLog } from '../audit/audit-log';
 import { frontendOrigin } from '../identity/session/session-cookie';
 import { IdentitySettings } from '../identity/sign-in/identity-settings';
+
 import { mcpAnswer } from './mcp.errors';
 
 /** The audit object of a registry server (design-mcp-connect.md). */

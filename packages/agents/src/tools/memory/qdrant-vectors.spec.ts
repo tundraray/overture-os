@@ -1,7 +1,7 @@
 import {
-  type QdrantCollection,
   QdrantError,
   QdrantVectors,
+  type QdrantCollection,
 } from './qdrant-vectors';
 
 // Catches: a refusal of Qdrant laid out under the wrong reason, a request that waits for a silent Qdrant without a

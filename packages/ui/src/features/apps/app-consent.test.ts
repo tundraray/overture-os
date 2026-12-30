@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { consentGate, openedGate, type ConsentEvent } from './app-consent';
 
 // A colleague's app must not run without the viewer's consent to the open version, and one's own app never asks.

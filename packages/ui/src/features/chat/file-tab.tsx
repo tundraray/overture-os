@@ -1,16 +1,20 @@
 'use client';
-import { useTranslations } from 'use-intl';
+
 import { DownloadIcon } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
 import type { PanelTab } from '@overture-os/client';
 import type { ThreadFile } from '@overture-os/contracts';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFileDownload } from './open-file';
-import { FileName } from '../../conversation-file';
+
 import { Button } from '../../button';
+import { FileName } from '../../conversation-file';
 import { useFileLine } from '../../conversation-files';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { TabClosed, TabLoading } from '../../tab-state';
 import { useResource } from '../../use-resource';
+
 import { FileView } from './file-view';
+import { useFileDownload } from './open-file';
 
 type FileTabParams = Extract<PanelTab, { kind: 'file' }>;
 

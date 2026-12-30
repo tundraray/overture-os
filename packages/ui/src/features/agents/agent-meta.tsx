@@ -1,18 +1,19 @@
 'use client';
 
 import { useLocale } from 'use-intl';
+
+import { recordPath } from '@overture-os/client';
 import {
   LanguageSchema,
   type AgentPageView,
   type RunOrigin,
 } from '@overture-os/contracts';
 
-import { recordPath } from '@overture-os/client';
 import { AgentMetaLine } from '../../agent-meta-line';
 import { builtinName } from '../../builtin-name';
 import { ChangedAfterRun, runRecord } from '../chat/cards/launch-context';
-import { RecordLabel, useLiveRecord } from '../library/record-label';
 import { useFeedSelector, useOpenAgent } from '../chat/feed/feed-context';
+import { RecordLabel, useLiveRecord } from '../library/record-label';
 
 /**
  * AV-02, MC-8: the first line of an agent's feed — model, start time and where the agent came

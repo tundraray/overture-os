@@ -10,13 +10,14 @@ import {
 
 import { foldCalls, requestedName } from '../session/call-state';
 import {
+  withoutInnerCalls,
   type AgentToolDefinition,
   type HistoryContent,
   type HistoryEntry,
   type RequestTool,
-  withoutInnerCalls,
 } from '../session/history-entries';
 import { cutText, STORED_RESULT_MARK } from '../tools/results/large-result';
+
 import type {
   AgentToolCall,
   AgentToolResult,
@@ -71,7 +72,7 @@ const PLATFORM_TAG_START = /<(?=\s*(?:\/\s*)?platform-message)/gi;
 
 /** Escapes the platform message tag in any other text, so nobody but the platform opens or closes the wrapper. */
 export function escapePlatformTag(text: string): string {
-  return text.replace(PLATFORM_TAG_START, '&lt;');
+  return text.replaceAll(PLATFORM_TAG_START, '&lt;');
 }
 
 /** The author of what the package itself produced: a built-in tool's result, a compaction summary. */
@@ -549,6 +550,65 @@ export function buildProviderMessages(
     messages.push(message);
   };
 
+  /** Puts one entry of a segment into the messages. */
+  const addEntry = (
+    entry: HistoryEntry,
+    startSeq: number,
+    calls: ReadonlyMap<number, AgentToolCall[]>,
+  ): void => {
+    switch (entry.kind) {
+      case 'model_answer': {
+        closeAnswer();
+        const toolCalls = calls.get(entry.seq) ?? [];
+        const { reasoning, parts } = entry.content;
+        messages.push({
+          role: 'assistant',
+          content: entry.content.text,
+          toolCalls,
+          ...(reasoning === undefined
+            ? {}
+            : {
+                reasoning,
+                ...(entry.seq > startSeq ? {} : { beforeStart: true as const }),
+              }),
+          ...(parts === undefined ? {} : { parts }),
+        });
+        openCalls = new Map(
+          toolCalls.map(({ toolCallId, toolName }) => [toolCallId, toolName]),
+        );
+        break;
+      }
+      case 'tool_confirmation':
+        if (entry.content.parked === true)
+          parkedCalls.add(entry.content.callId);
+        break;
+      case 'tool_result':
+        if (!openCalls.has(entry.content.callId)) {
+          say(lateResultOf(entry.content, previewChars(entry)));
+          break;
+        }
+        results.push(
+          toolResultOf(entry.content, previewChars(entry), (name) =>
+            // The request holds as loaded whatever was opened after its start, but what the start gives without
+            // loading; of the older openings only those the start took: a tool loaded again later revives none.
+            entry.seq > startSeq
+              ? startTools.get(name) !== false
+              : startTools.get(name) === true,
+          ),
+        );
+        openCalls.delete(entry.content.callId);
+        if (openCalls.size === 0) closeAnswer();
+        break;
+      case 'action_call':
+      case 'tool_decision':
+      case 'procedure_operation':
+      case 'tool_sent':
+        break;
+      default:
+        say(messageOf(entry, input.reportPathOf));
+    }
+  };
+
   for (const { entries, startSeq } of visibleSegments(input)) {
     // The calls the model did not make are journal data, not separate model messages.
     const segment = withoutInnerCalls(entries);
@@ -556,59 +616,7 @@ export function buildProviderMessages(
     for (const entry of segment) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
         continue;
-      switch (entry.kind) {
-        case 'model_answer': {
-          closeAnswer();
-          const toolCalls = calls.get(entry.seq) ?? [];
-          const { reasoning, parts } = entry.content;
-          messages.push({
-            role: 'assistant',
-            content: entry.content.text,
-            toolCalls,
-            ...(reasoning === undefined
-              ? {}
-              : {
-                  reasoning,
-                  ...(entry.seq > startSeq
-                    ? {}
-                    : { beforeStart: true as const }),
-                }),
-            ...(parts === undefined ? {} : { parts }),
-          });
-          openCalls = new Map(
-            toolCalls.map(({ toolCallId, toolName }) => [toolCallId, toolName]),
-          );
-          break;
-        }
-        case 'tool_confirmation':
-          if (entry.content.parked === true)
-            parkedCalls.add(entry.content.callId);
-          break;
-        case 'tool_result':
-          if (!openCalls.has(entry.content.callId)) {
-            say(lateResultOf(entry.content, previewChars(entry)));
-            break;
-          }
-          results.push(
-            toolResultOf(entry.content, previewChars(entry), (name) =>
-              // The request holds as loaded whatever was opened after its start, but what the start gives without
-              // loading; of the older openings only those the start took: a tool loaded again later revives none.
-              entry.seq > startSeq
-                ? startTools.get(name) !== false
-                : startTools.get(name) === true,
-            ),
-          );
-          openCalls.delete(entry.content.callId);
-          if (openCalls.size === 0) closeAnswer();
-          break;
-        case 'action_call':
-        case 'tool_decision':
-        case 'procedure_operation':
-        case 'tool_sent':
-          break;
-        default:
-          say(messageOf(entry, input.reportPathOf));
-      }
+      addEntry(entry, startSeq, calls);
     }
   }
   closeAnswer();

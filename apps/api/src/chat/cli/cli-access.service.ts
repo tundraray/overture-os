@@ -1,20 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import type {
   CliAccess,
   CliRefusal,
   CliStartRefusal,
 } from '@overture-os/agents';
 import {
+  CliExecutorSchema,
   type CliClosedReason,
   type CliExecutor,
-  CliExecutorSchema,
   type CliView,
 } from '@overture-os/contracts';
 import {
+  ConversationsRepository,
   type ConversationCli,
   type ConversationRow,
-  ConversationsRepository,
 } from '@overture-os/db';
+
 import { httpError } from '../../common/api-error';
 import { DesktopChannels } from '../../desktop/desktop-channels';
 import { LibraryService } from '../../library/library.service';
@@ -97,7 +99,7 @@ export class CliAccessService implements CliAccess {
     installationId: string | null,
   ): Promise<CliRefusal | null> {
     const row = await this.conversations.find(conversationId);
-    if (row === undefined || row.cli === null) return null;
+    if (row?.cli == null) return null;
     const conversation = { ...row, cli: row.cli };
     const closed = await this.closed(conversation, installationId);
     if (closed !== null) return closed;
@@ -117,7 +119,7 @@ export class CliAccessService implements CliAccess {
   /** Refuses to repeat the assignment of a CLI whose plugin is off or whose computer is not connected. */
   async checkRestart(conversationId: string): Promise<void> {
     const row = await this.conversations.find(conversationId);
-    if (row === undefined || row.cli === null) return;
+    if (row?.cli == null) return;
     await this.check(conversationId, row.cli.installationId);
   }
 

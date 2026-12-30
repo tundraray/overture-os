@@ -8,8 +8,10 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import { ConfirmDialog } from './confirm-dialog';
+
 import type { ListPlaceActions, ThreadGroup } from '@overture-os/client';
+
+import { ConfirmDialog } from './confirm-dialog';
 import { linkOfRow, THREAD_LINK_SELECTOR } from './history-focus';
 import { SECTION_ACTIONS_ATTRIBUTE } from './section-header';
 

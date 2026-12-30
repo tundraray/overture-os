@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, type MouseEvent } from 'react';
 import { ArchiveIcon, XIcon } from 'lucide-react';
+import { useRef, type MouseEvent } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
@@ -10,30 +10,32 @@ import {
   parseShellRoute,
   PROJECTS_PATH,
 } from '@overture-os/client';
-import { USER_MENU_ATTRIBUTE } from '../../user-menu';
-import { useSidebar, Sidebar } from '../../sidebar';
+
+import { useAppPath, useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import { ChatSidebar, SidebarNavigation } from '../../chat-sidebar';
-import { HistorySelectionProvider } from '../../history-selection';
-import { SidebarContent } from '../../sidebar-menu';
-import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
-import { useMediaQuery } from '../../use-media-query';
-import { useAppPath, useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
-import { PROJECT_ICON } from '../../project-icon';
-import { ShellLink } from '../../shell-link';
+import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
+import { HistorySelectionProvider } from '../../history-selection';
+import { offerShown } from '../../lib/shell/notifications';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { useShellServices } from '../../lib/shell/shell-services';
 import type { TourStepName } from '../../lib/shell/tour-step';
 import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { useShortcutLabel } from './use-global-shortcuts';
-import { ConversationSearch } from '../search/conversation-search';
-import { offerShown } from '../../lib/shell/notifications';
 import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
+import { PROJECT_ICON } from '../../project-icon';
+import { ShellLink } from '../../shell-link';
+import { Sidebar, useSidebar } from '../../sidebar';
+import { SidebarContent } from '../../sidebar-menu';
+import { useMediaQuery } from '../../use-media-query';
+import { USER_MENU_ATTRIBUTE } from '../../user-menu';
+import { ConversationSearch } from '../search/conversation-search';
+
 import { ImportThreadAction } from './history/import-thread';
 import { SendToSelectedDialog } from './history/send-to-selected-dialog';
 import { ThreadHistoryList } from './history/thread-history-list';
 import { NavRail, SIDEBAR_ID } from './nav-rail';
+import { useShortcutLabel } from './use-global-shortcuts';
 
 /**
  * Marks the header button that opens the mobile drawer; focus returns to it when the drawer is dismissed

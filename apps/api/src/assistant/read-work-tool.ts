@@ -1,16 +1,18 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
   done,
-  type OutsideAgentTool,
   refused,
   ToolRegistry,
+  type OutsideAgentTool,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { LIST_WORK_TOOL, READ_WORK_TOOL } from '@overture-os/contracts';
-import { z } from 'zod';
+
 import { scheduleIdOf } from './list-work-tool';
-import { WorkDetailsService } from './work-details.service';
 import { workReadingText } from './work-details-text';
+import { WorkDetailsService } from './work-details.service';
 
 const DESCRIPTION = [
   "One item of the user's work, read now: its state, the question it answers, what is found out, what is being checked, what is blocked and why, which agents have a message they have not read yet, its sources, where the answer comes and what it cost.",

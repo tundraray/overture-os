@@ -1,13 +1,6 @@
 'use client';
 
 import {
-  mcpConnectReturnOf,
-  mcpConnectUrl,
-  type McpConnectReturn,
-  type McpConnectTarget,
-} from '@overture-os/client';
-import type { McpSignIn, ShellServices } from '@overture-os/ui';
-import {
   createContext,
   useContext,
   useEffect,
@@ -16,16 +9,25 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+
 import {
-  desktopReturnAddress,
-  takeDesktopConnect,
-} from '@/features/account/desktop-connect';
+  mcpConnectReturnOf,
+  mcpConnectUrl,
+  type McpConnectReturn,
+  type McpConnectTarget,
+} from '@overture-os/client';
+import type { McpSignIn, ShellServices } from '@overture-os/ui';
+
 import {
   dropConnectReturn,
   takeConnectReturn,
 } from '@/features/account/connect-return';
+import {
+  desktopReturnAddress,
+  takeDesktopConnect,
+} from '@/features/account/desktop-connect';
 import { logger } from '@/lib/logger';
 
 /**

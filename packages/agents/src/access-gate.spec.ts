@@ -2,33 +2,34 @@
 // call and fails with the verdict's reason, with no pause; the refusal is audited once, a disabled owner never.
 // The model, the MCP server and the database are doubles: the database answers every query with no rows, as for
 // an agent with an empty history.
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
-import {
-  CodeCallsRepository,
-  IdentityUsersRepository,
-  MemoriesRepository,
-  McpAccountsRepository,
-  McpServersRepository,
-  MessagesRepository,
-  ConversationsRepository,
-  ConversationTasksRepository,
-  SchedulesRepository,
-  SettingsRepository,
-  ToolResultsRepository,
-  type Database,
-  Db,
-} from '@overture-os/db';
-import {
-  type StepContext,
-  type StepResult,
-  systemClock,
-} from '@overture-os/runtime';
 import type {
   AgentVersion,
   ModelPrice,
   ReasoningLevel,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+import {
+  CodeCallsRepository,
+  ConversationsRepository,
+  ConversationTasksRepository,
+  Db,
+  IdentityUsersRepository,
+  McpAccountsRepository,
+  McpServersRepository,
+  MemoriesRepository,
+  MessagesRepository,
+  SchedulesRepository,
+  SettingsRepository,
+  ToolResultsRepository,
+  type Database,
+} from '@overture-os/db';
+import {
+  systemClock,
+  type StepContext,
+  type StepResult,
+} from '@overture-os/runtime';
 
 import type {
   AccessDeniedEntry,
@@ -36,29 +37,29 @@ import type {
   AuditRecord,
   ModelVerdict,
 } from './access-gate';
-import { historyFacts } from './agent/rules/compaction-rules';
-import { PromptBlocks } from './agent/prompt-blocks';
 import { ChatAgent } from './agent/chat-agent';
+import { PromptBlocks } from './agent/prompt-blocks';
+import { historyFacts } from './agent/rules/compaction-rules';
 import { readStepRequest } from './agent/step/step-request';
 import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
-import { BackgroundRuns } from './tools/run-code/background-runs';
 import { History } from './session/history';
-import type { RunStart } from './start/run-definition';
 import {
+  Sessions,
   type AgentTaskInput,
   type Session,
-  Sessions,
 } from './session/sessions';
+import type { RunStart } from './start/run-definition';
 import {
   createAccessGateDouble,
   createLibraryDouble,
   createProviderRegistryDouble,
   createScriptedModel,
 } from './testing';
+import { BackgroundRuns } from './tools/run-code/background-runs';
 import type { AgentTool } from './tools/tool';
-import { ToolRegistry } from './tools/tool-registry';
 import { McpCalls } from './tools/tool-execution';
+import { ToolRegistry } from './tools/tool-registry';
 import { ToolRunner } from './tools/tool-runner';
 
 const OWNER = 'user-1';

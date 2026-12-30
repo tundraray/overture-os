@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import { MAX_FILE_MB_MAX } from '@overture-os/contracts';
 import {
@@ -10,7 +12,6 @@ import {
   ToolResultsRepository,
 } from '@overture-os/db';
 import { TaskControl, withTxRetry } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
 import { exceedsFileLimit } from '../files/file-rules';
@@ -22,9 +23,10 @@ import {
   ExportFileSchema,
   filesExceedExportLimit,
 } from '../session/export-file';
-import { type UserMessageEntry, History } from '../session/history';
+import { History, type UserMessageEntry } from '../session/history';
+import { toRootSession, type RootSession } from '../session/sessions';
 import { ShownMessages } from '../session/shown-messages';
-import { type RootSession, toRootSession } from '../session/sessions';
+
 import { asAgent } from './operation-support';
 
 /**

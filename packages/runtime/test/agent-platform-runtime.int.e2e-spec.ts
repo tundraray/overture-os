@@ -2,20 +2,22 @@
 // owner and task types, so it reads only its own tree.
 
 import { randomUUID } from 'node:crypto';
+import { and, asc, eq } from 'drizzle-orm';
+import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import { runtimeModelCalls, runtimeTasks } from '@overture-os/db';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
-  type GuardResult,
-  type NewMessage,
   QUESTION_TASK_TYPE,
   RuntimeError,
+  type GuardResult,
+  type NewMessage,
   type StepContext,
   type StepResult,
   type TaskHandler,
 } from '@overture-os/runtime';
-import { and, asc, eq } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
-import { newUser, waitFor } from '@overture-os/db/testing';
+
 import {
   closeRuntimeDb,
   handlerRowsOf,
@@ -25,22 +27,22 @@ import {
 } from './support/runtimeDb';
 import {
   createRuntimeHarness,
-  type RuntimeHarness,
   settableClock,
   TEST_MODEL_ONE,
   TEST_MODEL_ONE_PRICE,
   TEST_MODEL_TWO,
   TEST_MODEL_TWO_PRICE,
+  type RuntimeHarness,
 } from './support/runtimeHarness';
 import {
   createGate,
   createGateBook,
   DEAF_SIGNAL,
-  type Gate,
-  type StepView,
   scriptedHandler,
   uniqueType,
   writeHandlerRow,
+  type Gate,
+  type StepView,
 } from './support/testHandlers';
 
 /** Bound of one in-process test; the rows settle far sooner. */

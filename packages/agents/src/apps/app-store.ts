@@ -1,3 +1,6 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import type {
   AppStoreOperation,
@@ -8,11 +11,10 @@ import type {
   StoreUpdateArgs,
 } from '@overture-os/contracts';
 import { AppRecordsRepository } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import type { AccessAudit } from '../access-gate';
 import { ACCESS_AUDIT, AGENTS_LOGGER } from '../agents.tokens';
+
 import { storeListQuery, storeRecordOf } from './app-store-rules';
 
 /** Whose call on which app: the app is the caller's — a route's address or a function's run — never an argument. */

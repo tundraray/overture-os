@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, renderHook } from '../../test-support';
+
 import {
   ShellActionsContext,
   type ShellActions,
 } from '../../lib/shell/shell-actions';
 import { SidebarProvider } from '../../sidebar';
+import { fireEvent, renderHook } from '../../test-support';
+
 import { useGlobalShortcuts } from './use-global-shortcuts';
 
 const newChat = vi.fn();

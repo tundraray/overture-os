@@ -8,18 +8,20 @@
 // wiring of `threadsApiClient` (typecheck against the contracts schema).
 
 import { describe, expect, it, vi } from 'vitest';
+
 import type { AgentWaitReason, FileSummary } from '@overture-os/contracts';
 import {
   conversationView,
   fixtureId,
   historyEntry,
 } from '@overture-os/contracts/testing';
-import { silentAnnouncer } from './testing';
-import type { ComposerFile } from './composer-seed';
-import { createFeedStore } from './feed-store';
-import type { FeedSource } from './feed-source';
-import type { ThreadsApiClient } from './threads-api-client';
+
 import { ApiRequestError } from './api-request';
+import type { ComposerFile } from './composer-seed';
+import type { FeedSource } from './feed-source';
+import { createFeedStore } from './feed-store';
+import { silentAnnouncer } from './testing';
+import type { ThreadsApiClient } from './threads-api-client';
 
 /** One send of a row: from the composer or quiet, accepted or not. */
 type Step = {

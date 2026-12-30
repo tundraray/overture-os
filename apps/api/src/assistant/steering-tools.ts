@@ -1,15 +1,17 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
   ControlOperations,
   ConversationOperations,
   done,
-  type InCommitAgentTool,
   isQuestion,
-  type OutsideAgentTool,
   refused,
+  ToolRegistry,
+  type InCommitAgentTool,
+  type OutsideAgentTool,
   type RootSession,
   type ToolCaller,
-  ToolRegistry,
   type ToolRefusal,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
@@ -28,9 +30,10 @@ import {
   ConversationsRepository,
   RuntimeTasksRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
+
 import { refusalOf } from '../chat/send-refusal';
 import { ConversationsService } from '../chat/threads/conversations.service';
+
 import { counted, linkTo } from './work-overview-text';
 import { conversationPlace, isRootAtRest } from './work-state';
 

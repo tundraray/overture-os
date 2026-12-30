@@ -2,6 +2,7 @@
 
 import type { RefObject } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { OfferedAddress } from '../../../address-confirm';
 import { useAppPlatform } from '../../../app-platform';
 import { ConfirmDialog } from '../../../confirm-dialog';

@@ -52,6 +52,12 @@
 //   DC-5 INT-1 | DC-6 unit | DC-7 INT-3 | DC-11 INT-3. The workflow form (AC-22.x, DC-4) and the record drafts (AC-26.1, DC-8–DC-10, DC-12)
 //   were removed by deep-agents (design-agent-types.md, KD-1, KD-3).
 
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { toast } from 'sonner';
+import { describe, expect, it, vi } from 'vitest';
+
 import type {
   ConversationView,
   CurrentUser,
@@ -60,30 +66,26 @@ import type {
   RecordSummary,
   RunOrigin,
 } from '@overture-os/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  agentContent,
+  agentNode,
+  agentPageView,
+  confirmation,
+  conversationView,
+  currentUser,
+  fixtureId,
+  fixtureTime,
+  historyEntry,
+  recordSummary,
+  threadList,
+  threadSummary,
+} from '@overture-os/contracts/testing';
+
 import {
   logRecords,
   trackRequests,
   type RecordedRequest,
 } from '@/test/admin-support';
-import {
-  currentUser,
-  agentPageView,
-  fixtureTime,
-  historyEntry,
-  conversationView,
-  threadSummary,
-  confirmation,
-  fixtureId,
-  agentContent,
-  agentNode,
-  threadList,
-  recordSummary,
-} from '@overture-os/contracts/testing';
 import { copyResult, recordDetail } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';

@@ -1,13 +1,14 @@
 import type { CallToolResult } from '@modelcontextprotocol/client';
+
 import type { McpFailureReason } from './mcp-failure';
 import {
   answerParts,
-  type McpCallEnd,
-  type McpLink,
-  type McpOutcomeResult,
   answerText,
   scriptValueOf,
   toOutcome,
+  type McpCallEnd,
+  type McpLink,
+  type McpOutcomeResult,
 } from './mcp-outcome';
 
 // AC-13.1 (outcomes of a call): an MCP response becomes exactly one outcome with the server's whole text;

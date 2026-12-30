@@ -1,8 +1,10 @@
 'use client';
 
 import { createContext, useContext, useMemo } from 'react';
-import { useShellServices } from './shell-services';
+
 import type { FocusTarget } from '../../focus';
+
+import { useShellServices } from './shell-services';
 
 /**
  * What works differently inside a chat of the panel — the beside conversation's tab or a sub-agent's (feed-widgets

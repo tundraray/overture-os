@@ -7,6 +7,8 @@
 // the generation report), id stability `seq-N` (existing to-feed rule), "a match the feed already holds reads nothing" (the
 // rule of search-target.tsx, shown by the second match of conversation-search-thread.int.test.tsx).
 
+import { describe, expect, it, vi } from 'vitest';
+
 import {
   START_AGENT_TOOL,
   type AnswerToolCall,
@@ -14,15 +16,15 @@ import {
   type HistoryEntry,
   type HistoryQuery,
 } from '@overture-os/contracts';
-import { describe, expect, it, vi } from 'vitest';
 import {
-  historyEntry,
   conversationView,
+  historyEntry,
   threadSummary,
 } from '@overture-os/contracts/testing';
+
+import { createFeedStore, type FeedStore } from './feed-store';
 import { silentAnnouncer } from './testing';
 import type { ThreadsApiClient } from './threads-api-client';
-import { createFeedStore, type FeedStore } from './feed-store';
 
 const THREAD = 't1';
 

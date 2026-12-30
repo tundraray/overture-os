@@ -1,10 +1,5 @@
 'use client';
 
-import { useMarkdownWriting, PlainCodeBlock } from '../content/markdown-text';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
-import { StatusGlyph } from '../../../status-glyph';
-import { FenceCaption } from '../../../fence-caption';
 import type {
   CodeHeaderProps,
   SyntaxHighlighterProps,
@@ -14,7 +9,6 @@ import {
   LoaderCircleIcon,
   PanelRightOpenIcon,
 } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import {
   createContext,
   useContext,
@@ -25,25 +19,21 @@ import {
   type FC,
   type RefObject,
 } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
+
 import {
   offeredAddressOf,
   type OfferedAddress,
 } from '../../../address-confirm';
 import { useAppPlatform } from '../../../app-platform';
+import { Button } from '../../../button';
+import { FenceCaption } from '../../../fence-caption';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { AddressConfirmDialog } from '../content/address-confirm';
-import { MermaidFence } from '../presentation/mermaid-fence';
-import { ReportFence } from '../presentation/report-fence';
+import { StatusGlyph } from '../../../status-glyph';
 import { subscribeThemeChange } from '../../../theme-change';
-
-import {
-  fenceTitle,
-  INLINE_VIS_LANGUAGE,
-  MERMAID_LANGUAGE,
-} from '../../../visualization-fence';
-import { useFenceInText } from '../content/use-fence-in-text';
+import { cn } from '../../../utils';
 import {
   buildFrameDocument,
   ERROR_TEXT_LIMIT,
@@ -53,6 +43,16 @@ import {
   type FrameMessage,
   type TokensMessage,
 } from '../../../visualization-document';
+import {
+  fenceTitle,
+  INLINE_VIS_LANGUAGE,
+  MERMAID_LANGUAGE,
+} from '../../../visualization-fence';
+import { AddressConfirmDialog } from '../content/address-confirm';
+import { PlainCodeBlock, useMarkdownWriting } from '../content/markdown-text';
+import { useFenceInText } from '../content/use-fence-in-text';
+import { MermaidFence } from '../presentation/mermaid-fence';
+import { ReportFence } from '../presentation/report-fence';
 
 /** The frame's height limits in px (inline-visualization.md); 70 % of the window is the CSS limit. */
 const MIN_HEIGHT = 80;

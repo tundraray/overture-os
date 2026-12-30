@@ -1,30 +1,36 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AssistantRuntimeProvider,
   ThreadPrimitive,
   useAuiState,
 } from '@assistant-ui/react';
-import type { ThreadsApiClient } from '@overture-os/client';
-import { historyEntry, conversationView } from '@overture-os/contracts/testing';
-import { createFeedStore, type FeedStore } from '@overture-os/client';
-import { TooltipProvider } from '../../../tooltip';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  createFeedStore,
+  type FeedStore,
+  type ThreadsApiClient,
+} from '@overture-os/client';
+import { conversationView, historyEntry } from '@overture-os/contracts/testing';
+
 import { createAnnouncerStore } from '../../../announcer-store';
-import { FeedProvider } from '../feed/feed-context';
-import { useFeedRuntime } from '../feed/use-feed-runtime';
 import {
   ShellServicesContext,
   type ShellServices,
 } from '../../../lib/shell/shell-services';
-import { AssistantMessage } from './message.aui';
-import { ThoughtAnnouncer } from './thought-announcer';
-import { useHeldThought, useThoughtAnnouncements } from './use-thought';
 import {
   act,
+  createTestShellServices,
   render,
   renderHook,
   waitFor,
-  createTestShellServices,
 } from '../../../test-support';
+import { TooltipProvider } from '../../../tooltip';
+import { FeedProvider } from '../feed/feed-context';
+import { useFeedRuntime } from '../feed/use-feed-runtime';
+
+import { AssistantMessage } from './message.aui';
+import { ThoughtAnnouncer } from './thought-announcer';
+import { useHeldThought, useThoughtAnnouncements } from './use-thought';
 
 type Props = { thought: string | null };
 

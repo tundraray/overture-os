@@ -8,6 +8,7 @@ import {
   resolve,
   sep,
 } from 'node:path';
+
 import { ActionError } from './action-error';
 
 /** A file of the folder: `full` — with every link resolved, `path` — from the folder, its parts divided by `/`. */

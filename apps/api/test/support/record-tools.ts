@@ -18,6 +18,7 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
+
 import type { ChatApi } from './api';
 
 /**

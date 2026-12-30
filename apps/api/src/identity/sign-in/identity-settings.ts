@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import { PublicUrlSchema } from '@overture-os/contracts';
+
+import { httpError } from '../../common/api-error';
 import { SettingsService } from '../../settings/settings.service';
 import { frontendOrigin } from '../session/session-cookie';
-import { httpError } from '../../common/api-error';
 
 export const SIGN_IN_SETTINGS = 'sign_in_settings';
 

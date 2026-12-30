@@ -13,6 +13,12 @@
 //   «you» author label is a prop of the same dialog and is not a second test.
 // NFR-05 (360 px) is checked in a browser when the screen is built, not here.
 
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+
+import { memoryPath } from '@overture-os/client';
 import {
   AgentMemoryViewSchema,
   LibraryErrorCode,
@@ -23,20 +29,16 @@ import {
   type MemoryVersionView,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
-import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
 import {
-  fixtureTime,
-  fixtureId,
-  threadList,
   deepAgentContent,
+  fixtureId,
+  fixtureTime,
+  threadList,
 } from '@overture-os/contracts/testing';
+
 import { recordDetail } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-import { memoryPath } from '@overture-os/client';
 
 const API = 'http://api.test';
 const AGENT_ID = fixtureId(91);

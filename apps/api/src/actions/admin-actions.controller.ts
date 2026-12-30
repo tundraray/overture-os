@@ -1,9 +1,11 @@
 import { Controller, Get, Query } from '@nestjs/common';
+
 import {
-  type AdminActionListQuery,
   AdminActionListQuerySchema,
+  type AdminActionListQuery,
   type AdminActionPage,
 } from '@overture-os/contracts';
+
 import {
   RouteOutcome,
   RouteRequest,
@@ -11,6 +13,7 @@ import {
 } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
+
 import { ActionsService } from './actions.service';
 
 /** The journal of external actions for an administrator. */

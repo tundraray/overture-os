@@ -1,11 +1,14 @@
 import { Controller, Get, Param, Req } from '@nestjs/common';
+
 import type { ThreadFilesResponse } from '@overture-os/contracts';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { ThreadFilesService } from './thread-files.service';
+
 import {
-  RouteOutcome,
   PackageErrors,
+  RouteOutcome,
 } from '../../common/route-logging.interceptor';
+import type { AuthedRequest } from '../../identity/auth-user';
+
+import { ThreadFilesService } from './thread-files.service';
 
 /**
  * The files of a conversation's tree (conversation-files Flow 3): the list. A malformed, missing or foreign `threadId` answers 404 `THREAD_NOT_FOUND`.

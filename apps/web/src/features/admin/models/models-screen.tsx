@@ -1,12 +1,14 @@
 'use client';
 
-import { useResource } from '@/hooks/use-resource';
+import { PageHeader, useAdminTitles } from '@overture-os/ui';
+
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+
 import { CatalogSection } from './catalog-section';
 import { FileSettingsForm } from './file-settings-form';
 import { ModelDefaultsForm } from './model-defaults-form';
 import { ModelProvidersTable } from './model-providers-table';
-import { PageHeader, useAdminTitles } from '@overture-os/ui';
 
 /**
  * model-providers design-web.md, KD-1: "Models" — blocks one under another. The first three depend on each other

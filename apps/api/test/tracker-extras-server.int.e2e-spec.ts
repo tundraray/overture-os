@@ -19,18 +19,20 @@
 // - not automated: a restart in the middle of a delete (AC-04.8: one `DELETE` in one transaction); NFR-01 (timing).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
-  type ConversationView,
   LiveEventSchema,
-  type MentionRef,
   SendMessageResponseSchema,
   TRACKER_REPORT_TOOL,
   TrackerDelegationResponseSchema,
   TrackerTaskListResponseSchema,
   TrackerTaskViewSchema,
+  type ConversationView,
+  type MentionRef,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -38,7 +40,7 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { pointBuiltinsAt } from './support/library';

@@ -21,22 +21,25 @@
 //   (AC-03.5: the send of the term is the user's ordinary send).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { createLatch } from '@overture-os/agents/testing';
 import {
-  type ConversationView,
-  type DelayedMessage,
   DelayedMessageSchema,
-  type HistoryEntry,
   LiveEventSchema,
   PromptHistoryResponseSchema,
   SendDelayedResponseSchema,
   ThreadSummarySchema,
   TrackerTaskViewSchema,
+  type ConversationView,
+  type DelayedMessage,
+  type HistoryEntry,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { type Clock, systemClock } from '@overture-os/runtime';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { systemClock, type Clock } from '@overture-os/runtime';
+
 import { DelayedMessagesService } from '../src/chat/delayed/delayed-messages.service';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -44,7 +47,7 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import {
   appOfBoot,

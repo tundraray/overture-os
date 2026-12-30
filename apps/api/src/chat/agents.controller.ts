@@ -8,11 +8,13 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+
 import {
   HistoryQuerySchema,
   McpAppRequestSchema,
   SendMessageRequestSchema,
   type AgentPageView,
+  type AgentTasksView,
   type AwaitingCount,
   type DeepAgentRunView,
   type HistoryQuery,
@@ -21,20 +23,21 @@ import {
   type McpAppRequest,
   type McpAppResponse,
   type RestartResponse,
-  type AgentTasksView,
   type SendMessageRequest,
   type SendMessageResponse,
   type StopResponse,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { AgentControlService } from './agent-control.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
-  PackageErrors,
   validFields,
 } from '../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import type { AuthedRequest } from '../identity/auth-user';
+
+import { AgentControlService } from './agent-control.service';
 
 /**
  * The agent routes (design-chat.md, Contract Definitions). A malformed, missing or foreign `agentId`, and

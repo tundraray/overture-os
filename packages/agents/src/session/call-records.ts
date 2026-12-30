@@ -1,33 +1,36 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
-  CodeCallsRepository,
-  type CallKey,
-  type StoredToolResult,
-  ToolResultsRepository,
-} from '@overture-os/db';
-import {
+  isCodeRunCall,
+  ToolOutcomeSchema,
+  TRY_SCRIPT_TOOL,
   type AppRef,
   type FileSummary,
-  isCodeRunCall,
   type RefusalDetail,
   type RunInterruption,
   type TaskStatus,
-  TRY_SCRIPT_TOOL,
   type ToolInterruption,
   type ToolOutcome,
-  ToolOutcomeSchema,
   type ToolRefusalReason,
   type ToolSource,
 } from '@overture-os/contracts';
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  CodeCallsRepository,
+  ToolResultsRepository,
+  type CallKey,
+  type StoredToolResult,
+} from '@overture-os/db';
 
-import { type AccessAudit, pluginActionCallEntry } from '../access-gate';
+import { pluginActionCallEntry, type AccessAudit } from '../access-gate';
 import { ACCESS_AUDIT, MASK_SECRETS } from '../agents.tokens';
 import { pluginActionPair } from '../tools/plugin-action';
 import { maskValue } from '../tools/results/large-result';
 import { BackgroundRuns } from '../tools/run-code/background-runs';
-import { ScriptChanges } from '../tools/run-code/script-changes';
 import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
-import { type CallState, isDelegated, openCalls } from './call-state';
+import { ScriptChanges } from '../tools/run-code/script-changes';
+
+import { isDelegated, openCalls, type CallState } from './call-state';
+import { History, type NewHistoryEntry } from './history';
 import type {
   AgentToolDefinition,
   AnswerCall,
@@ -36,7 +39,6 @@ import type {
   SkillRead,
   ToolGrant,
 } from './history-entries';
-import { History, type NewHistoryEntry } from './history';
 
 /** How a call ends; the times default to the moment of the write. */
 export interface CallEnding {

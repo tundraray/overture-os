@@ -1,22 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { ClockIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { schedulePath, type ScheduleToolAction } from '@overture-os/contracts';
+
 import {
-  schedulesApi,
   lastScheduleCallOf,
+  schedulesApi,
   type ScheduleCardData,
 } from '@overture-os/client';
-import { TabState, TabReloadError } from '../../tab-state';
+import { schedulePath, type ScheduleToolAction } from '@overture-os/contracts';
+
 import { isNotFound } from '../../admin-errors';
-import { useResource } from '../../use-resource';
-import { ScheduleForm } from './schedule-dialog';
-import { ruleLine, zoneLine } from './schedule-parts';
 import { ShellLink } from '../../shell-link';
+import { TabReloadError, TabState } from '../../tab-state';
+import { useResource } from '../../use-resource';
 import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
+
+import { ScheduleForm } from './schedule-dialog';
+import { ruleLine, zoneLine } from './schedule-parts';
 
 /** The result word that starts the line (MC-1); a create and a change have none. */
 const RESULT_WORD: Partial<Record<ScheduleToolAction, 'paused' | 'resumed'>> = {

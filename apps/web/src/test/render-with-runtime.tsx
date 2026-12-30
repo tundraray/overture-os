@@ -1,14 +1,17 @@
-import { SIDEBAR_DEFAULT_WIDTH, Toaster } from '@overture-os/ui';
 import { act, render, type RenderResult } from '@testing-library/react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import { vi, type Mock } from 'vitest';
-import type { Locale } from '@/i18n/pick-locale';
-import { TestIntlProvider } from './intl';
+
 import type { TestLiveSource } from '@overture-os/client/testing';
-import { createTestLiveSource } from './live-source';
+import { SIDEBAR_DEFAULT_WIDTH, Toaster } from '@overture-os/ui';
 import { setTestMedia, type TestMedia } from '@overture-os/ui/testing';
+
 import { WebChatShell } from '@/features/shell/web-chat-shell';
+import type { Locale } from '@/i18n/pick-locale';
+
+import { TestIntlProvider } from './intl';
+import { createTestLiveSource } from './live-source';
 
 type RouterMethod =
   'back' | 'forward' | 'refresh' | 'push' | 'replace' | 'prefetch';

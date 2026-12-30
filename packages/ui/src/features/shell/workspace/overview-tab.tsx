@@ -1,26 +1,32 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { SessionTaskView, ThreadSummary } from '@overture-os/contracts';
-import type { PanelTab, PanelTabKind } from '@overture-os/client';
-import { type FeedState, waitingDecisions } from '@overture-os/client';
+
+import {
+  waitingDecisions,
+  type FeedState,
+  type PanelTab,
+  type PanelTabKind,
+} from '@overture-os/client';
+import {
+  threadPath,
+  type SessionTaskView,
+  type ThreadSummary,
+} from '@overture-os/contracts';
+
+import { orderAgents, withNested } from '../../../agent-tree';
 import { ForksOverview } from '../../../conversation-forks';
+import { ConversationMeterLine } from '../../../conversation-meter';
 import {
   AgentsWidget,
-  WaitingWidget,
+  DelayedWidget,
   DocumentsWidget,
   FilesWidget,
-  DelayedWidget,
+  WaitingWidget,
 } from '../../../conversation-overview';
-import {
-  SchedulesWidget,
-  useThreadSchedules,
-} from '../../schedules/schedules-widget';
-import { TaskWidget } from '../../tracker/task-widget';
-import { ConversationMeterLine } from '../../../conversation-meter';
-import { PANEL_BESIDE_QUERY } from '../../../workspace-panel';
+import { usePlanTodos } from '../../../lib/shell/chat-tasks';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   grantedToolItems,
   itemsOfResource,
@@ -31,19 +37,23 @@ import {
   type WidgetItems,
 } from '../../../overview-widget';
 import { PlanCompact } from '../../../plan';
-import { orderAgents, withNested } from '../../../agent-tree';
 import { ShellLink } from '../../../shell-link';
+import { PANEL_BESIDE_QUERY } from '../../../workspace-panel';
 import { FileOpenTarget } from '../../chat/conversation-file';
-import { useThreadFiles } from '../../chat/files-tab';
 import {
   useFeedRetry,
   useFeedSelector,
-  useOpenTab,
   useOpenAgent,
+  useOpenTab,
 } from '../../chat/feed/feed-context';
-import { usePlanTodos } from '../../../lib/shell/chat-tasks';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useThreadFiles } from '../../chat/files-tab';
+import {
+  SchedulesWidget,
+  useThreadSchedules,
+} from '../../schedules/schedules-widget';
+import { TaskWidget } from '../../tracker/task-widget';
 import { useThreadForks } from '../chat-header';
+
 import { GrantedToolsWidget } from './granted-tools-widget';
 import { PANEL_TAB_ICON } from './panel-tab-icons';
 import type { PanelData } from './panel-tabs';

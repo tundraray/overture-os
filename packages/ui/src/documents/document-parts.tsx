@@ -1,10 +1,13 @@
 'use client';
+
 import type { ComponentType, ReactNode } from 'react';
+
 import { isNotFound } from '../admin-errors';
 import { useShellServices } from '../lib/shell/shell-services';
 import { useReloadOnReconnect } from '../lib/shell/use-reload-on-reconnect';
 import { useReloadOnThreadChange } from '../lib/shell/use-reload-on-thread-change';
 import type { Resource } from '../use-resource';
+
 import type { BlockEditor } from './block-editor/block-editor';
 
 export type CommentTextProps = {

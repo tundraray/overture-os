@@ -1,78 +1,80 @@
 import 'reflect-metadata';
-import { type CodeRunner, createCodeRunner } from '@overture-os/code-runner';
-import { LOGGER, type Logger, maskSecrets } from '@overture-os/common';
+
 import {
+  Module,
   type DynamicModule,
   type FactoryProvider,
-  Module,
   type ModuleMetadata,
 } from '@nestjs/common';
 
+import { createCodeRunner, type CodeRunner } from '@overture-os/code-runner';
+import { LOGGER, maskSecrets, type Logger } from '@overture-os/common';
+
 import { AgentFactory } from './agent/agent-factory';
 import { OwnTools } from './agent/own-tools';
+import { PromptBlocks } from './agent/prompt-blocks';
 import { AgentsRegistration } from './agents-registration';
 import {
   AGENT_TURN_CLIENT,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
-  CODE_RUNNER,
   APP_CODE_RUNNER,
+  CODE_RUNNER,
   EMBEDDING_CLIENT,
   MASK_SECRETS,
 } from './agents.tokens';
+import { AppFunctions } from './apps/app-functions';
+import { AppStore } from './apps/app-store';
+import { LocalActionRuns } from './apps/local-action-runs';
+import { PluginActionTools } from './apps/plugin-action-tools';
 import type { AgentsConfig } from './config';
-import { createEmbeddingClient } from './model/embeddings/embedding-client';
-import { AgentsEmbeddings } from './model/embeddings/embeddings';
+import { ConversationFiles } from './files/conversation-files';
 import { ConnectRequests } from './mcp/connect-requests';
 import { McpAccounts } from './mcp/mcp-accounts';
 import { McpApps } from './mcp/mcp-apps';
-import { AppStore } from './apps/app-store';
-import { AppFunctions } from './apps/app-functions';
-import { LocalActionRuns } from './apps/local-action-runs';
-import { PluginActionTools } from './apps/plugin-action-tools';
 import { McpClient } from './mcp/mcp-client';
 import { McpElicitations } from './mcp/mcp-elicitations';
-import { McpSignIn } from './mcp/mcp-sign-in';
 import { McpRegistry } from './mcp/mcp-registry';
+import { McpSignIn } from './mcp/mcp-sign-in';
 import { MidStepQuestions } from './mcp/mid-step-questions';
 import { ServerSchedules } from './mcp/server-schedules';
+import { createEmbeddingClient } from './model/embeddings/embedding-client';
+import { AgentsEmbeddings } from './model/embeddings/embeddings';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
-import { AgentStarts } from './operations/agent-starts';
+import { AgentsProviders } from './model/providers/provider-registry';
 import { ActionOperations } from './operations/action-operations';
+import { AgentStarts } from './operations/agent-starts';
 import { ControlOperations } from './operations/control-operations';
 import { ConversationCopies } from './operations/conversation-copies';
 import { ConversationOperations } from './operations/conversation-operations';
-import { StartOperations } from './operations/start-operations';
 import { ReviewOperations } from './operations/review-operations';
-import { TrainingOperations } from './training/training-operations';
+import { StartOperations } from './operations/start-operations';
 import { ViewOperations } from './operations/view-operations';
-import { AgentsProviders } from './model/providers/provider-registry';
-import { PromptBlocks } from './agent/prompt-blocks';
+import { ReviewTools } from './review/review-tools';
 import { CallRecords } from './session/call-records';
 import { ConversationNews } from './session/conversation-news';
 import { History } from './session/history';
-import { ConversationFiles } from './files/conversation-files';
+import { Sessions } from './session/sessions';
+import { ShownMessages } from './session/shown-messages';
+import { RuntimeTools } from './tools/agents/runtime-tools';
+import { CodeCalls } from './tools/code-call';
 import { MemoryRecords } from './tools/memory/memory-records';
 import { MemorySearch } from './tools/memory/memory-search';
 import { QdrantVectors } from './tools/memory/qdrant-vectors';
 import { NotepadDocuments } from './tools/notepad/notepad-documents';
-import { Sessions } from './session/sessions';
-import { ShownMessages } from './session/shown-messages';
-import { RuntimeTools } from './tools/agents/runtime-tools';
 import { BackgroundRuns } from './tools/run-code/background-runs';
 import { CodeRunTask } from './tools/run-code/code-run-task';
 import { RunCodeTool } from './tools/run-code/run-code';
-import { ToolRegistry } from './tools/tool-registry';
 import { ScriptChanges } from './tools/run-code/script-changes';
-import { CodeCalls } from './tools/code-call';
 import { McpCalls } from './tools/tool-execution';
+import { ToolRegistry } from './tools/tool-registry';
 import { ToolRunner } from './tools/tool-runner';
 import { UnreadMessages } from './tools/unread-messages';
-import { ReviewTools } from './review/review-tools';
 import { StartTrainer } from './training/start-trainer';
 import { TrainerTools } from './training/trainer-tool-set';
 import { TrainingBudget } from './training/training-budget';
+import { TrainingOperations } from './training/training-operations';
 
 /**
  * Where the composition root gets the agents settings from (parsed by `parseAgentsConfig`), the modules that

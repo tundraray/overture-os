@@ -1,6 +1,5 @@
 'use client';
 
-import { useId, useState } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import {
   CalendarIcon,
@@ -11,18 +10,22 @@ import {
   MinusIcon,
   SquareExclamationPointIcon,
 } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   TrackerTaskPrioritySchema,
   type TrackerSubtaskCounts,
   type TrackerTaskPriority,
 } from '@overture-os/contracts';
+
 import { Button, buttonVariants } from '../../button';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import { Popover, PopoverContent } from '../../popover';
-import { localDate, formatDay } from '../../formats';
 import { CAPTION } from '../../documents/form-parts';
+import { formatDay, localDate } from '../../formats';
+import { Input } from '../../input';
+import { Popover, PopoverContent } from '../../popover';
+import { cn } from '../../utils';
+
 import { TrackerHint, TrackerValueMenu } from './tracker-status';
 
 /** The priorities from "None" to "Urgent": the order of the menu (tracker-fields.md, Content Rules). */

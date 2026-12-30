@@ -20,10 +20,10 @@ const DEFAULT_MEDIA: TestMedia = {
 
 let media: TestMedia = DEFAULT_MEDIA;
 
-const FEATURE_RULES: ReadonlyArray<{
+const FEATURE_RULES: readonly {
   pattern: RegExp;
   matches: (value: string) => boolean;
-}> = [
+}[] = [
   {
     pattern: /^\(\s*min-width:\s*(\d+(?:\.\d+)?)px\s*\)$/,
     matches: (px) => media.width >= Number(px),
@@ -143,7 +143,7 @@ class NoopIntersectionObserver implements IntersectionObserver {
   readonly root: Element | Document | null = null;
   readonly rootMargin = '0px';
   readonly scrollMargin = '0px';
-  readonly thresholds: ReadonlyArray<number> = [0];
+  readonly thresholds: readonly number[] = [0];
   observe(): void {}
   unobserve(): void {}
   disconnect(): void {}

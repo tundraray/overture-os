@@ -1,8 +1,6 @@
 'use client';
 
-import { Button } from './button';
-import { StateBadge } from './state-badge';
-import { ConversationStateLabel } from './conversation-state';
+import { XIcon } from 'lucide-react';
 import {
   useLayoutEffect,
   useRef,
@@ -10,9 +8,13 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { XIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import type { MessageRecipient } from '@overture-os/client';
+
+import { Button } from './button';
+import { ConversationStateLabel } from './conversation-state';
+import { StateBadge } from './state-badge';
 
 /** A recipient with its send key: the server drops a repeat of a message it has already taken under this key. */
 export type Recipient = MessageRecipient & { sendKey: string };

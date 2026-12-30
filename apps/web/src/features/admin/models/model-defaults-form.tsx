@@ -1,34 +1,35 @@
 'use client';
 
-import {
-  cn,
-  ModelFieldList,
-  type ModelListRow,
-  settingsHeading,
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  type Resource,
-  catalogueReadiness,
-  modelListRow,
-  modelOptions,
-  type ModelOption,
-  AdminForm,
-  CAPTION,
-  FormWarning,
-  DataTable,
-  type DataTableState,
-  type ModelsTranslator,
-} from '@overture-os/ui';
-import { useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useId } from 'react';
+
 import type {
   CatalogModel,
   ModelDefaults,
   ModelProviderView,
   ModelPurpose,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  CAPTION,
+  catalogueReadiness,
+  cn,
+  DataTable,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FormWarning,
+  ModelFieldList,
+  modelListRow,
+  modelOptions,
+  settingsHeading,
+  type DataTableState,
+  type ModelListRow,
+  type ModelOption,
+  type ModelsTranslator,
+  type Resource,
+} from '@overture-os/ui';
 
 import { adminApi } from '@/features/admin/admin-api';
 

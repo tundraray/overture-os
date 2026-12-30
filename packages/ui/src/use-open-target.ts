@@ -1,4 +1,5 @@
 'use client';
+
 import { useState } from 'react';
 
 /** A new matching search target opens its disclosure once, leaving the user free to close it. */

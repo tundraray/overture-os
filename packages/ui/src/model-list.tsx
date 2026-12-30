@@ -1,7 +1,8 @@
 'use client';
 
-import { cn } from './utils';
-import { Button } from './button';
+import { Menu as MenuPrimitive } from '@base-ui/react/menu';
+import { Select as SelectPrimitive } from '@base-ui/react/select';
+import { CheckIcon, LoaderCircleIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -11,22 +12,20 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Menu as MenuPrimitive } from '@base-ui/react/menu';
-import { Select as SelectPrimitive } from '@base-ui/react/select';
-import { CheckIcon, LoaderCircleIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import { modelProvider } from '@overture-os/contracts';
 
-import { StateBadge } from './state-badge';
+import { Button } from './button';
 import {
   Combobox,
   ComboboxGroup,
   ComboboxGroupLabel,
   ComboboxList,
-  ComboboxSeparator,
   ComboboxSearchInput,
   ComboboxSearchItem,
   ComboboxSearchPopup,
+  ComboboxSeparator,
   ComboboxTrigger,
   ROW_MARK,
   SEARCH_EMPTY,
@@ -37,6 +36,11 @@ import {
   DropdownMenuRadioGroup,
 } from './dropdown-menu';
 import {
+  modelListView,
+  type ModelListPinned,
+  type ModelListRow,
+} from './model-list-view';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -44,12 +48,9 @@ import {
   SelectValue,
 } from './select';
 import { Skeleton } from './skeleton';
-import { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
-import {
-  modelListView,
-  type ModelListPinned,
-  type ModelListRow,
-} from './model-list-view';
+import { StateBadge } from './state-badge';
+import { useDebouncedValue, USER_SEARCH_DELAY_MS } from './use-debounced-value';
+import { cn } from './utils';
 
 const GROUP_LABEL =
   'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';

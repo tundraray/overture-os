@@ -4,13 +4,15 @@ import {
   THREAD_TITLE_MAX_LENGTH,
 } from '@overture-os/contracts';
 import { holdsNul } from '@overture-os/db';
+
 import { FileNameSchema } from '../files/file-rules';
+
 import {
-  type ExportEntry,
   ExportFileSchema,
-  type ExportFile,
   hasRepeats,
   withoutCallComputers,
+  type ExportEntry,
+  type ExportFile,
 } from './export-file';
 import { filesWithoutOpenDocument } from './history-entries';
 
@@ -165,7 +167,7 @@ export function withNewFileIds<T>(
 ): T {
   if (ids.size === 0) return value;
   return JSON.parse(
-    JSON.stringify(value).replace(UUID, (id) => ids.get(id) ?? id),
+    JSON.stringify(value).replaceAll(UUID, (id) => ids.get(id) ?? id),
   ) as T;
 }
 

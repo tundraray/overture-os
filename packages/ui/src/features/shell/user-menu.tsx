@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
 import {
   KeyboardIcon,
   MonitorIcon,
@@ -9,19 +8,22 @@ import {
   SunIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { useTheme } from 'next-themes';
+import { useEffect } from 'react';
 import { toast } from 'sonner';
+import { useFormatter, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { ACCOUNT_PATH } from '@overture-os/contracts';
+
 import {
-  describeApiError,
   ACCOUNT_THEME_PATH,
+  describeApiError,
   THEME_SECTION_ID,
+  type SpendState,
 } from '@overture-os/client';
-import type { SpendState } from '@overture-os/client';
-import { RailUserMenu } from '../../user-menu';
+import { ACCOUNT_PATH } from '@overture-os/contracts';
+
 import { useAppPlatform, useLogger } from '../../app-platform';
+import { SCREEN_EDIT } from '../../documents/leave-guard';
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -29,16 +31,17 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from '../../dropdown-menu';
-import { Skeleton } from '../../skeleton';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
-import type { ShellTranslator } from '../../translators';
 import { anchorFocusTarget, focusShellTarget } from '../../focus';
 import { formatMonth, type Formatter } from '../../formats';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { ShellLink } from '../../shell-link';
-import { useCurrentTheme } from './use-current-theme';
+import { Skeleton } from '../../skeleton';
+import type { ShellTranslator } from '../../translators';
+import { RailUserMenu } from '../../user-menu';
+
 import { SECTIONS } from './section-list';
+import { useCurrentTheme } from './use-current-theme';
 import { useSpend } from './use-spend';
 
 /** The mode next-themes keeps (TM-01); the colour theme is chosen on "My access" (theming UXRD, TP-02). */
@@ -46,11 +49,11 @@ const MODES = [
   { value: 'light', label: 'userMenu.modeLight', icon: SunIcon },
   { value: 'dark', label: 'userMenu.modeDark', icon: MoonIcon },
   { value: 'system', label: 'userMenu.modeSystem', icon: MonitorIcon },
-] as const satisfies ReadonlyArray<{
+] as const satisfies readonly {
   value: string;
   label: Parameters<ShellTranslator>[0];
   icon: LucideIcon;
-}>;
+}[];
 
 type ModeValue = (typeof MODES)[number]['value'];
 

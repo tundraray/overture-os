@@ -1,12 +1,12 @@
 import {
   AgentFailureReasonSchema,
+  chosenRecords,
+  HistoryEventSchema,
+  isStartableKind,
   type AttentionEvent,
   type ChipRecord,
   type CliFailure,
   type CliInterruption,
-  chosenRecords,
-  HistoryEventSchema,
-  isStartableKind,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
@@ -16,26 +16,27 @@ import type {
 } from '@overture-os/runtime';
 
 import type { AccessAudit } from '../../access-gate';
-import { signalConversation } from '../../session/conversation-signal';
-import type { HistoryEntry, RequestTool } from '../../session/history-entries';
+import type { AgentTurnMessage } from '../../model/mastra-turn';
 import {
   modelDeniedEntry,
-  type ModelError,
   modelErrorMessage,
-  type ModelNotStarted,
-  type ModelRefusal,
   modelRefusalMessage,
   refusalFields,
+  type ModelError,
+  type ModelNotStarted,
+  type ModelRefusal,
 } from '../../model/model-client';
-import type { AgentTurnMessage } from '../../model/mastra-turn';
 import { buildProviderMessages } from '../../model/provider-messages';
+import { signalConversation } from '../../session/conversation-signal';
+import type { NewHistoryEntry } from '../../session/history';
+import type { HistoryEntry, RequestTool } from '../../session/history-entries';
+import type { Session } from '../../session/sessions';
+import { agentOwner, type SessionHistory } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 import { withoutRefusedMessages } from '../rules/refused-turn';
+
 import { mentionText, openMaterialText } from './message-materials';
 import { sentLine } from './turn-context';
-import type { NewHistoryEntry } from '../../session/history';
-import type { Session } from '../../session/sessions';
-import type { BaseAgent } from '../base-agent';
-import { agentOwner, type SessionHistory } from '../agent-state';
 
 /** Failure reasons of the package (design-agents.md, AgentView `failureReason`). */
 export const FAILURE_REASONS = AgentFailureReasonSchema.enum;

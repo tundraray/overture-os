@@ -1,6 +1,6 @@
 import type { Attempt } from '@overture-os/contracts';
 
-import { type TrainingMove, trainingMove } from './round-move';
+import { trainingMove, type TrainingMove } from './round-move';
 
 const VERSION = '00000000-0000-4000-8000-000000000001';
 

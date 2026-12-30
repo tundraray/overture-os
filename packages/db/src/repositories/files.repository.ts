@@ -1,4 +1,3 @@
-import { HistoryEntryKindSchema } from '@overture-os/contracts';
 import {
   and,
   desc,
@@ -7,9 +6,12 @@ import {
   inArray,
   not,
   or,
-  type SQL,
   sql,
+  type SQL,
 } from 'drizzle-orm';
+
+import { HistoryEntryKindSchema } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   conversations,
@@ -18,6 +20,7 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+
 import { isHiddenSnapshot, seesTree } from './project-visibility';
 
 /** A row of `files`, its bytes included. */

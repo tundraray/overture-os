@@ -1,37 +1,6 @@
 'use client';
 
 import {
-  type EditorMode,
-  adminLibraryTabPath,
-  adminRecordPath,
-  LIBRARY_PATH,
-  recordPath,
-  canUseInChat,
-  libraryClientOf,
-} from '@overture-os/client';
-import { cn } from '../../utils';
-import { builtinName } from '../../builtin-name';
-import { isSaveShortcut } from '../../keyboard-shortcuts';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
-import { useAppPlatform } from '../../app-platform';
-import { FormError, FormNote } from '../../form-feedback';
-import { focusShellTarget } from '../../focus';
-import { PageFooter } from '../../page-container';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { describeLibraryError, type LibraryErrorText } from './library-errors';
-import {
-  changedFieldLabel,
-  type EditorDefinition,
-  type EditorRecord,
-} from './record-rules';
-import { RecordLabel } from './record-label';
-import { useInChat } from './use-in-chat';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
-import { RecordConflictError, useRecordAction } from './record-action';
-import { useCopyRecord } from './copy-record';
-import {
   useEffect,
   useId,
   useRef,
@@ -40,29 +9,63 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
+
+import {
+  adminLibraryTabPath,
+  adminRecordPath,
+  canUseInChat,
+  LIBRARY_PATH,
+  libraryClientOf,
+  recordPath,
+  type EditorMode,
+} from '@overture-os/client';
 import {
   ALL_SERVERS,
   LanguageSchema,
   type RecordDetail,
 } from '@overture-os/contracts';
+
+import { useAppPlatform } from '../../app-platform';
+import { builtinName } from '../../builtin-name';
+import { SCREEN_EDIT } from '../../documents/leave-guard';
+import { focusShellTarget } from '../../focus';
+import { FormError, FormNote } from '../../form-feedback';
+import { isSaveShortcut } from '../../keyboard-shortcuts';
+import { leaveTo } from '../../lib/shell/leave-to';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useAdminTitles } from '../../lib/shell/use-admin-titles';
+import { useFollowUp } from '../../lib/shell/use-follow-up';
+import { PageFooter } from '../../page-container';
+import { PageHeader } from '../../page-header';
+import { ThreadNotice } from '../../thread-notice';
+import { cn } from '../../utils';
+
 import {
   AgentFields,
   SkillFields,
+  useFieldCandidates,
   validateAgent,
   validateSkill,
   type AgentField,
   type AgentFieldErrors,
   type EditorChoices,
-  useFieldCandidates,
 } from './agent-fields';
+import { useCopyRecord } from './copy-record';
 import { EditorHeaderActions } from './editor-header';
+import { describeLibraryError, type LibraryErrorText } from './library-errors';
+import { RecordConflictError, useRecordAction } from './record-action';
+import { RecordLabel } from './record-label';
+import {
+  changedFieldLabel,
+  type EditorDefinition,
+  type EditorRecord,
+} from './record-rules';
 import { ConflictBlock, SavePanel } from './save-panel';
 import { useHeldRecord } from './use-held-record';
+import { useInChat } from './use-in-chat';
 import { useRecordForm } from './use-record-form';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
 
 /** The editor's two starts: an own agent or skill as saved, or the blank definition of a new one (KD-5). */
 export type RecordEditorSource =
@@ -79,7 +82,7 @@ export type RecordEditorProps = {
 
 /** Server errors at a field of the form; the rest show above the panel. */
 function fieldErrorOf(error: LibraryErrorText | null): AgentFieldErrors {
-  if (error === null || error.place.at !== 'field') return {};
+  if (error?.place.at !== 'field') return {};
   return { [error.place.field]: error.text };
 }
 
@@ -525,12 +528,8 @@ export function RecordEditor({
             isNew={saved === null}
             scriptOpen={scriptOpen}
             nextStep={
-              plugin !== null
-                ? {
-                    label: tLibrary('editor.toPlugin', { plugin: plugin.name }),
-                    run: () => leave(recordPath(plugin.id)),
-                  }
-                : usable
+              plugin === null
+                ? usable
                   ? {
                       label: tLibrary('row.useInChat'),
                       run: () =>
@@ -543,6 +542,10 @@ export function RecordEditor({
                         }),
                     }
                   : null
+                : {
+                    label: tLibrary('editor.toPlugin', { plugin: plugin.name }),
+                    run: () => leave(recordPath(plugin.id)),
+                  }
             }
             onDiscard={discard}
             // deep-agents DA-14: a new system record leaves back to the tab "System".

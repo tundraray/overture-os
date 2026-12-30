@@ -1,15 +1,16 @@
 'use client';
 
-import { useIsMobile } from './sidebar';
-import { cn } from './utils';
+import { Select as SelectPrimitive } from '@base-ui/react/select';
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
+
 import {
   SHEET_BACKDROP,
   SHEET_POPUP,
   SHEET_POSITIONER,
   SheetHandle,
 } from './bottom-sheet';
-import { Select as SelectPrimitive } from '@base-ui/react/select';
-import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from 'lucide-react';
+import { useIsMobile } from './sidebar';
+import { cn } from './utils';
 
 const Select = SelectPrimitive.Root;
 

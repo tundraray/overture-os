@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type UIEvent } from 'react';
+
 import { cn } from './utils';
 
 const COLUMN_WIDTH = {

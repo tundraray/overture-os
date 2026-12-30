@@ -1,8 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  IdentitySessionsRepository,
-  type SessionOrigin,
-} from '@overture-os/db';
+
 import {
   LanguageSchema,
   NotificationLevelSchema,
@@ -12,9 +9,15 @@ import {
   type SessionSource,
   type UserStatus,
 } from '@overture-os/contracts';
+import {
+  IdentitySessionsRepository,
+  type SessionOrigin,
+} from '@overture-os/db';
+
 import { SettingsService } from '../../settings/settings.service';
 import type { AuthUser } from '../auth-user';
 import { hashToken, newToken } from '../opaque-token';
+
 import { isSessionExpired, needsTouch } from './session-lifetime';
 
 /** A session just opened: the token goes to the cookie, only its hash is stored. */

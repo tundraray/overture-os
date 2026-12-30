@@ -4,6 +4,7 @@ import {
   type ActivityList,
   type ActivityView,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 const ACTIVITIES_ROUTE = '/api/assistant/activities';

@@ -1,14 +1,17 @@
+import { describe, expect, it } from 'vitest';
+
 import type { McpToolSettings } from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
-import { describe, expect, it } from 'vitest';
+
 import type { ToolAccess } from '../access-gate';
+
 import {
-  type ListedMcpTool,
-  type McpTool,
   mcpAppCallVerdict,
   newToolsAfterRefresh,
   storedMcpTools,
   toMcpTool,
+  type ListedMcpTool,
+  type McpTool,
 } from './mcp-tool';
 
 // Catches: the server's mark winning over the admin's correction, a tool without a mark not read as changing, a

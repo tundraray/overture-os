@@ -1,4 +1,5 @@
 import type { AgentNode, HistoryEntry } from '@overture-os/contracts';
+
 export type LaunchReport = Pick<
   Extract<HistoryEntry, { kind: 'child_report' }>['content'],
   'agentId' | 'text' | 'toolCalls' | 'durationMs'

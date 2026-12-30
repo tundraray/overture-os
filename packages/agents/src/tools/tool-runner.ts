@@ -1,16 +1,18 @@
-import { errorText, type Logger, maskSecrets } from '@overture-os/common';
+import { Inject, Injectable } from '@nestjs/common';
+
+import { errorText, maskSecrets, type Logger } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
   type FormAnswers,
 } from '@overture-os/contracts';
 import type { CallKey } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { OwnerDisabledError } from '../access-gate';
 import { CallRecords } from '../session/call-records';
 import type { ToolGrant } from '../session/history-entries';
-import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
+
+import { isInCommit, type InCommitCall, type ResolvedCall } from './call-check';
 import type {
   BackgroundExecution,
   InCommitToolInput,
@@ -18,10 +20,10 @@ import type {
   ToolReview,
 } from './tool';
 import {
-  type AbortedExecution,
   callLog,
   loggedCall,
   McpCalls,
+  type AbortedExecution,
   type NotSent,
   type ToolExecution,
 } from './tool-execution';

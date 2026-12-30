@@ -1,21 +1,24 @@
+import { HttpException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+
 import {
   ConversationFiles,
-  type ResolvedRecord,
   StartOperations,
+  type ResolvedRecord,
 } from '@overture-os/agents';
 import { LOGGER } from '@overture-os/common';
+import type { ToolChoice } from '@overture-os/contracts';
 import {
   ConversationsRepository,
   IdentityUsersRepository,
 } from '@overture-os/db';
-import type { ToolChoice } from '@overture-os/contracts';
-import { Test } from '@nestjs/testing';
-import { HttpException } from '@nestjs/common';
-import { LibraryService } from '../../library/library.service';
+
 import { IdentityDirectory } from '../../identity/identity-directory';
+import { LibraryService } from '../../library/library.service';
 import { TrainingService } from '../../training/training.service';
 import { MentionsService } from '../mentions/mentions.service';
 import { ScreensService } from '../screens/screens.service';
+
 import { ConversationsService } from './conversations.service';
 
 const OWNER = 'owner-1';

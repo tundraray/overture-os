@@ -1,11 +1,12 @@
 import type { RunCodeConfirmationContent } from '@overture-os/contracts';
+
 import { isMcp, type SessionTool } from '../tool-registry';
 
 /** One entry of the "Can call" list. */
 export type CanCallEntry = RunCodeConfirmationContent['canCall'][number];
 
 function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

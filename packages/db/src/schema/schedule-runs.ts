@@ -1,4 +1,3 @@
-import { SendRefusalSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -9,6 +8,9 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import { SendRefusalSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { conversations } from './conversations';
 import { createdAt, isOneOf } from './helpers';

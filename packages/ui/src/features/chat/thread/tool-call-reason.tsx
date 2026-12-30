@@ -1,15 +1,18 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
+import { canUseInChat, recordPath } from '@overture-os/client';
 import {
   IdSchema,
   LIST_RECORDS_TOOL,
   type ChatRecordTool,
   type ChipRecord,
 } from '@overture-os/contracts';
-import { recordPath, canUseInChat } from '@overture-os/client';
+
 import { Button } from '../../../button';
-import { cn } from '../../../utils';
+import { useIsAssistant } from '../../../lib/shell/use-assistant';
+import { ShellLink } from '../../../shell-link';
 import { textField } from '../../../tool-outcome';
 import {
   ReasonParagraph,
@@ -17,15 +20,15 @@ import {
   refusalReasonOf,
   refusedModel,
 } from '../../../tool-reason';
-import { useCardThread, useRecordNamed } from '../cards/launch-context';
-import { useLiveRecord } from '../../library/record-label';
-import { useInChat } from '../../library/use-in-chat';
-import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import { ShellLink } from '../../../shell-link';
+import { cn } from '../../../utils';
 import {
   describeRefusal,
   type RefusalText,
 } from '../../library/library-errors';
+import { useLiveRecord } from '../../library/record-label';
+import { useInChat } from '../../library/use-in-chat';
+import { useCardThread, useRecordNamed } from '../cards/launch-context';
+
 import { libraryCallOf } from './tool-call-outcome';
 
 const LINK_CLASS = 'text-foreground underline underline-offset-2';
@@ -65,7 +68,7 @@ export function LibraryRefusalLine({
       content={
         <>
           {refusal.text}
-          {action !== null ? (
+          {action === null ? null : (
             <>
               {' '}
               <ShellLink
@@ -75,7 +78,7 @@ export function LibraryRefusalLine({
                 {action.label}
               </ShellLink>
             </>
-          ) : null}
+          )}
         </>
       }
     />

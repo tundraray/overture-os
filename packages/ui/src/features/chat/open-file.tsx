@@ -1,12 +1,15 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import type { FileKind, FileSummary } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import { describeApiError } from '@overture-os/client';
+import type { FileKind, FileSummary } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
-import { useOpenTab } from './feed/feed-context';
 import { useShellServices } from '../../lib/shell/shell-services';
+
+import { useOpenTab } from './feed/feed-context';
 
 /** Where a press on a file takes it (file-preview KD-5): a panel tab, a new browser tab or the download. */
 export type FileRoute = 'panel' | 'newTab' | 'download';

@@ -1,21 +1,23 @@
 'use client';
 
-import { useId } from 'react';
 import { useTranslations } from 'next-intl';
+import { useId } from 'react';
+
+import { adminRecordPath } from '@overture-os/client';
 import type { ProviderSummary, ProviderType } from '@overture-os/contracts';
 import {
-  StateBadge,
-  rereadOnNotFound,
-  FormWarning,
   DataTable,
+  FormWarning,
+  rereadOnNotFound,
   resourceTableState,
+  SavingSwitch,
+  StateBadge,
   type DataTableColumn,
   type DataTableRow,
-  SavingSwitch,
 } from '@overture-os/ui';
-import { useResource } from '@/hooks/use-resource';
+
 import { adminApi } from '@/features/admin/admin-api';
-import { adminRecordPath } from '@overture-os/client';
+import { useResource } from '@/hooks/use-resource';
 
 /** UXRD MC-27 (`admin.signIn`): the texts the table, the new form and the provider page share. */
 type SignInTranslator = ReturnType<typeof useTranslations<'admin.signIn'>>;

@@ -1,22 +1,24 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
+  DocumentVersionKindSchema,
   type AcceptProposalBody,
   type DocumentVersionKind,
-  DocumentVersionKindSchema,
   type RejectProposalBody,
   type RevertDocumentBody,
   type SaveDocumentBody,
 } from '@overture-os/contracts';
 import {
   DocumentsRepository,
-  type NotepadDocumentRow,
   SharesRepository,
+  type NotepadDocumentRow,
   type StoredDocumentRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../../agents.tokens';
-import { type DocumentEdit, editDocument } from './edit-document';
+
+import { editDocument, type DocumentEdit } from './edit-document';
 
 const { created, changed, accepted, reverted } = DocumentVersionKindSchema.enum;
 

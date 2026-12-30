@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
@@ -6,6 +7,7 @@ import {
   type SettingsValue,
 } from '@overture-os/contracts';
 import { Db, SettingsRepository, type SettingsRow } from '@overture-os/db';
+
 import { AuditLog } from '../audit/audit-log';
 
 /** The value of a key, parsed by its schema, with the time of the last administrator's change. */

@@ -1,14 +1,6 @@
 'use client';
 
 import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import {
   ChevronRightIcon,
   CircleXIcon,
   LoaderCircleIcon,
@@ -16,20 +8,28 @@ import {
   RotateCwIcon,
   type LucideIcon,
 } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslations } from 'use-intl';
 
+import { AppLink, useLogger, type AppLogger } from './app-platform';
 import { Button } from './button';
-import { cn } from './utils';
-import { StateBadge } from './state-badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-import { Skeleton } from './skeleton';
+import { focusShellTarget } from './focus';
 import { prefersReducedMotion } from './motion';
-import { AppLink, useLogger, type AppLogger } from './app-platform';
+import { Skeleton } from './skeleton';
+import { StateBadge } from './state-badge';
 import {
   Table,
   TableBody,
@@ -40,7 +40,7 @@ import {
   TableRow,
 } from './table';
 import type { PagedResource, ResourceStatus } from './use-resource';
-import { focusShellTarget } from './focus';
+import { cn } from './utils';
 
 /** Matches `--duration-fast`, the collapse of a row that left. */
 const LEAVE_MS = 150;
@@ -94,7 +94,7 @@ export type DataTableRow = {
   /** Expandable row: the first cell is the button that shows this text under the row. */
   text?: ReactNode;
   /** Parts of the record shown under it, always expanded. */
-  nested?: ReadonlyArray<{ key: string; cells: readonly ReactNode[] }>;
+  nested?: readonly { key: string; cells: readonly ReactNode[] }[];
   /** The last action on the row failed: the text is shown under the row. */
   error?: ReactNode;
   /**
@@ -258,9 +258,7 @@ function nextShown(shown: Shown, rows: readonly DataTableRow[]): Shown {
 }
 
 /** The rows in display order, with the rows that are collapsing still in their places. */
-function displayRows(
-  shown: Shown,
-): Array<{ row: DataTableRow; leaving: boolean }> {
+function displayRows(shown: Shown): { row: DataTableRow; leaving: boolean }[] {
   const display = shown.rows.map((row) => ({ row, leaving: false }));
   for (const { row, afterKey } of shown.leaving) {
     const index =

@@ -1,28 +1,36 @@
 'use client';
 
+import { Drawer } from '@base-ui/react/drawer';
 import {
-  useState,
-  useRef,
-  useEffect,
-  useSyncExternalStore,
   useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Drawer } from '@base-ui/react/drawer';
-import { useTranslations } from 'use-intl';
 import {
   usePanelRef,
   type Layout,
   type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels';
+import { useTranslations } from 'use-intl';
+
 import {
   WORKSPACE_ID,
-  type PanelStore,
   type PanelFocus,
+  type PanelStore,
 } from '@overture-os/client';
 import { SIDEBAR_MIN_WIDTH } from '@overture-os/contracts';
+
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from './resizable';
+import { FEED_MIN_WIDTH } from './shell';
 import {
   SHELF_BACKDROP,
   SHELF_POPUP,
@@ -30,14 +38,8 @@ import {
   SidebarInset,
   useSidebar,
 } from './sidebar';
-import { FEED_MIN_WIDTH } from './shell';
-import { cn } from './utils';
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from './resizable';
 import { useMediaQuery } from './use-media-query';
+import { cn } from './utils';
 
 /** From this width the panel stands beside the feed; below it, it is a shelf over the feed. */
 export const PANEL_BESIDE_QUERY = '(min-width: 1024px)';

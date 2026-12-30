@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowDownIcon, ArrowUpIcon, SearchIcon, XIcon } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -8,16 +9,17 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { ArrowDownIcon, ArrowUpIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { Button } from './button';
-import { MarkedTextView } from './marked-text';
-import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+
 import {
   matchKey,
   type SearchState,
   type SearchStore,
 } from '@overture-os/client';
+
+import { Button } from './button';
+import { MarkedTextView } from './marked-text';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 const FIELD_TARGET = 'conversation-find';
 

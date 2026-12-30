@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   CreateCatalogModelBodySchema,
-  UpdateCatalogModelBodySchema,
   modelProvider,
   recommendedReasoningLevel,
   sentReasoningLevel,
+  UpdateCatalogModelBodySchema,
   type ModelReasoningLevel,
   type ReasoningLevel,
 } from './access';

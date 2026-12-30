@@ -1,3 +1,6 @@
+import { sql } from 'drizzle-orm';
+import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
 import {
   LanguageSchema,
   ScheduleAccessSchema,
@@ -5,8 +8,7 @@ import {
   ScheduleStateSchema,
   ScheduleTargetSchema,
 } from '@overture-os/contracts';
-import { sql } from 'drizzle-orm';
-import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
 import { agents } from './agents';
 import { app } from './app';
 import { conversations } from './conversations';

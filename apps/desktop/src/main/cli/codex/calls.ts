@@ -1,7 +1,10 @@
-import type { CliCallOutcome } from '@overture-os/contracts';
 import { z } from 'zod';
+
+import type { CliCallOutcome } from '@overture-os/contracts';
+
 import type { CallBody, CallResult } from '../adapter';
 import { shown, shownPath, textPart } from '../event-text';
+
 import type { Item, ItemOf } from './protocol';
 
 /** A shell with one script, quoted as Codex joins its arguments: '...' as it is, "..." with escapes, or both in turn. */
@@ -10,10 +13,10 @@ const SHELL_COMMAND =
 
 /** The script a command gives to the shell; a command joined in another way stays whole. */
 export const plainCommand = (command: string): string =>
-  SHELL_COMMAND.exec(command)?.[1].replace(
+  SHELL_COMMAND.exec(command)?.[1].replaceAll(
     /'([^']*)'|"((?:[^"\\]|\\.)*)"/g,
     (_part, plain?: string, escaped?: string) =>
-      plain ?? escaped?.replace(/\\(.)/gs, '$1') ?? '',
+      plain ?? escaped?.replaceAll(/\\(.)/gs, '$1') ?? '',
   ) ?? command;
 
 /** A command that only reads one file, or only searches, is shown as that. */

@@ -9,16 +9,18 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+
+import { ShellServicesContext } from '../../../lib/shell/shell-services';
 import {
   act,
+  createTestShellServices,
   render,
   screen,
   waitFor,
   within,
-  createTestShellServices,
 } from '../../../test-support';
 import { MarkdownText } from '../content/markdown-text';
-import { ShellServicesContext } from '../../../lib/shell/shell-services';
+
 import { visualizationLanguages } from './inline-visualization';
 
 const ADDRESS = 'https://evil.example/collect?thread=secret-notes';

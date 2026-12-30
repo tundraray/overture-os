@@ -1,4 +1,5 @@
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
+
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 
 export const INLINE_VIS_LANGUAGE = 'inline-vis';
@@ -24,9 +25,11 @@ export function isClosedFence(source: string): boolean {
   const lines = source.replace(/\s+$/, '').split(/\r?\n/);
   if (lines.length < 2) return false;
   const opening = OPENING_FENCE.exec(lines[0] ?? '')?.[1];
-  const closing = CLOSING_FENCE.exec(lines[lines.length - 1] ?? '')?.[1];
+  const closing = CLOSING_FENCE.exec(lines.at(-1) ?? '')?.[1];
   if (opening === undefined || closing === undefined) return false;
-  return closing[0] === opening[0] && closing.length >= opening.length;
+  return (
+    closing.startsWith(opening.charAt(0)) && closing.length >= opening.length
+  );
 }
 
 /** The block title from the fence line after the language (KD-1); hast keeps it in `data.meta`. */

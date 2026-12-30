@@ -7,40 +7,43 @@
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  createFeedStore,
+  feedViewOf,
+  scheduleCardOf,
+  type ScheduleCardData,
+  type ThreadsApiClient,
+} from '@overture-os/client';
 import {
   ScheduleViewSchema,
   type ScheduleBody,
   type ScheduleView,
 } from '@overture-os/contracts';
 import {
-  type ThreadsApiClient,
-  createFeedStore,
-  feedViewOf,
-  scheduleCardOf,
-  type ScheduleCardData,
-} from '@overture-os/client';
-import {
+  conversationView,
   currentUser,
   historyEntry,
-  conversationView,
 } from '@overture-os/contracts/testing';
+
+import { createAnnouncerStore } from '../../announcer-store';
+import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
   act,
+  createTestShellServices,
   render,
   renderHook,
   screen,
+  server,
+  ShellServicesProvider,
   waitFor,
   within,
-  server,
-  createTestShellServices,
-  ShellServicesProvider,
 } from '../../test-support';
 import { TooltipProvider } from '../../tooltip';
-import { createAnnouncerStore } from '../../announcer-store';
 import type { Resource } from '../../use-resource';
 import { FeedProvider } from '../chat/feed/feed-context';
-import { ShellServicesContext } from '../../lib/shell/shell-services';
 import { PanelTabs, type PanelData } from '../shell/workspace/panel-tabs';
+
 import { ScheduleCard, ScheduleTab } from './schedule-card';
 import { ScheduleDialog, type ScheduleDialogMode } from './schedule-dialog';
 import { useReloadAfterTerm } from './schedule-parts';
@@ -157,8 +160,8 @@ describe('ScheduleCard (CS-01, CS-02)', () => {
   it('the result line of dropped full access shows the notice; a schedule that answers 404 reads «Schedule deleted» and «Open» still opens', async () => {
     let exists = true;
     server.use(
-      http.get(`${API}/api/schedules/s-1`, () => {
-        return exists
+      http.get(`${API}/api/schedules/s-1`, () =>
+        exists
           ? HttpResponse.json(schedule({}))
           : HttpResponse.json(
               {
@@ -167,8 +170,8 @@ describe('ScheduleCard (CS-01, CS-02)', () => {
                 errorCode: 'SCHEDULE_NOT_FOUND',
               },
               { status: 404 },
-            );
-      }),
+            ),
+      ),
     );
     const dropped = cardOfResult(
       'Schedule s-1: Payments summary\nAccess: full -> read',

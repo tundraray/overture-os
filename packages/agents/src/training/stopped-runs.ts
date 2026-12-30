@@ -1,8 +1,8 @@
 import {
+  TaskStatusSchema,
   type AttemptPair,
   type BaseReplay,
   type TaskStatus,
-  TaskStatusSchema,
   type TestRunTest,
 } from '@overture-os/contracts';
 
@@ -61,8 +61,7 @@ export function withStoppedTestsReset(
 ): TestRunTest[] {
   return tests.map((test) => {
     const slot = test.rounds[round - 1];
-    if (slot === undefined || slot.runId === null || slot.verdict !== null)
-      return test;
+    if (slot?.runId == null || slot.verdict !== null) return test;
     if (slot.judgeRunId !== null)
       return statuses.get(slot.judgeRunId) === stopped
         ? {

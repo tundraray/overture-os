@@ -1,34 +1,35 @@
 'use client';
 
-import {
-  Button,
-  buttonVariants,
-  cn,
-  StateBadge,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Switch,
-  CAPTION,
-  describeRefusal,
-  FormWarning,
-  useShellServices,
-} from '@overture-os/ui';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+
 import type {
   McpServerView,
   McpToolView,
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
+import {
+  Button,
+  buttonVariants,
+  CAPTION,
+  cn,
+  describeRefusal,
+  FormWarning,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StateBadge,
+  Switch,
+  useShellServices,
+} from '@overture-os/ui';
 
-import { adminApi } from '@/features/admin/admin-api';
-import { logger } from '@/lib/logger';
 import { ClearableSearch } from '@/components/clearable-search';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { adminApi } from '@/features/admin/admin-api';
+import { logger } from '@/lib/logger';
 import {
   FIRST_OPEN_GROUPS,
   groupOf,

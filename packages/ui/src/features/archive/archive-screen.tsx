@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArchiveIcon, SearchIcon, XIcon } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
+
 import {
   describeApiError,
   isApiRequestError,
@@ -14,6 +14,8 @@ import {
   matchKey,
   type SearchStore,
 } from '@overture-os/client';
+import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import { focusShellTarget } from '../../focus';
@@ -30,11 +32,12 @@ import {
   type Page,
   type PagedResource,
 } from '../../use-resource';
+
 import { ArchiveList, FoundRows } from './archive-list';
 import {
-  ArchiveRow,
   ARCHIVE_LINK_SELECTOR,
   ARCHIVE_ROW_ATTRIBUTE,
+  ArchiveRow,
 } from './archive-row';
 
 /** A conversation asked to be deleted from the archive. */

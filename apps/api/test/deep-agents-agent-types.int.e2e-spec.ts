@@ -22,24 +22,26 @@
 //   `admin_only` to a user who is not an administrator): INT-1 row A; DC-3 (the administrator's chat deletes a built-in record: `builtin` before the card): INT-1 row A.
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import type { ScriptedReply } from '@overture-os/agents/testing';
 import {
-  RecordDetailSchema,
   pinnedRecordIds,
+  RecordDetailSchema,
   type ConversationView,
   type RecordDetail,
   type UpdateRecordBody,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { waitFor } from '@overture-os/db/testing';
+
 import {
   allowRole,
   grantTo,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';

@@ -22,6 +22,9 @@
 // Mock boundary: the model is the scripted double of the harness and records the model id of every call. Repositories, the engine, the step handler,
 //   resolveStart and Postgres are real; the library is the harness's double over real catalogue rows.
 
+import { asc, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
 import {
   createLibraryDouble,
   createScriptedModel,
@@ -29,10 +32,8 @@ import {
 } from '@overture-os/agents/testing';
 import { conversations, type Database } from '@overture-os/db';
 import { newUser, waitFor } from '@overture-os/db/testing';
-import { asc, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   createAgentsHarness,
   START_TEST_DEEP_AGENT,
   taskCall,
@@ -43,6 +44,7 @@ import {
   testSubagent,
   toolCallRowsOf,
   waitForTaskStatus,
+  type AgentsHarness,
 } from './support/agentsHarness';
 
 /** Bound of one in-process test; the rows settle far sooner. */

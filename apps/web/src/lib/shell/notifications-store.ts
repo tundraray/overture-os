@@ -1,13 +1,15 @@
+import { createStore } from 'zustand/vanilla';
+
+import { describeApiError } from '@overture-os/client';
 import type { Language, PushOutcome } from '@overture-os/contracts';
 import type {
   NotificationPermissionState,
   NotificationsState,
   NotificationsStore,
 } from '@overture-os/ui';
-import { createStore } from 'zustand/vanilla';
-import { describeApiError } from '@overture-os/client';
-import type { logger as appLogger } from '@/lib/logger';
+
 import type { PushApi } from '@/features/shell/notifications/push-api';
+import type { logger as appLogger } from '@/lib/logger';
 
 /** design-web.md, Contract Definitions: name, value, path and a year's life of the offer cookie. */
 const OFFER_COOKIE = 'aos_notify_offer';

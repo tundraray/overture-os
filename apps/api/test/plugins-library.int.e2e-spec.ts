@@ -10,12 +10,14 @@
 //   `vitest.config.e2e.ts`; never the development database (CLAUDE.md, Tests).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   RecordDetailSchema,
   type RecordDetail,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { allowRole, removeRunRows } from './support/access';
 import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';

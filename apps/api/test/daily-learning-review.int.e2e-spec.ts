@@ -14,19 +14,21 @@
 // Not here: the due rule (unit), the review's tool set and the spend outside the quota (the part's paid check), the admin page (web).
 
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   conversationMessages,
-  type ScriptedReply,
   userText,
+  type ScriptedReply,
 } from '@overture-os/agents/testing';
 import {
   NightlyReviewStartedSchema,
   type RecordDetail,
 } from '@overture-os/contracts';
 import { createDatabase, type DatabaseConnection } from '@overture-os/db';
-import type { Response } from 'supertest';
 import { databaseUrl, waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -61,7 +63,7 @@ import {
 const TEST_TIMEOUT_MS = 240_000;
 const MODEL = runModel('haiku-daily-learning');
 /** Names of the trigger that breaks a claim before its commit. */
-const BREAK_CLAIM = runName('break_claim').replace(/-/g, '_');
+const BREAK_CLAIM = runName('break_claim').replaceAll('-', '_');
 
 /** Anna's review in the isolation case: what it reads and writes. */
 const USER_FACT = 'The user wants weekly figures only';

@@ -1,25 +1,27 @@
 // Child processes running the runtime from source over a real Postgres: a process that really dies
 // between two writes. The test's own runtime creates the trees with workers off.
 
-import type { Task } from '@overture-os/runtime';
 import { afterAll, describe, expect, it } from 'vitest';
+
 import { newUser } from '@overture-os/db/testing';
+import type { Task } from '@overture-os/runtime';
+
 import { Children } from './support/runtimeChild';
 import {
-  type ChildTypes,
   EXTERNAL_NOTE,
   handlersFor,
   INTENT_NOTE,
   STEP_DONE,
   STEP_UNKNOWN,
+  type ChildTypes,
 } from './support/runtimeChildHandlers';
 import {
   closeRuntimeDb,
-  type HandlerRow,
   handlerRowsOf,
   inboxOf,
   recoveriesOf,
   statusesOf,
+  type HandlerRow,
 } from './support/runtimeDb';
 import {
   createRuntimeHarness,

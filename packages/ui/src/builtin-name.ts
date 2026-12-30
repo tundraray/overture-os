@@ -1,18 +1,20 @@
+import { createTranslator } from 'use-intl';
+
+import { cliExecutorOfRecord } from '@overture-os/client';
 import {
   BUILTIN_ROLE_KEY,
   EVERYONE_ROLE_KEY,
   PluginKeySchema,
   seededBuiltinKey,
   trainerRunOf,
+  type Language as Locale,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { cliExecutorOfRecord } from '@overture-os/client';
-import { createTranslator } from 'use-intl';
+
 import { startOf } from './start-of';
-import type { uiMessages } from './translations';
+import { enCommon, ruCommon, type uiMessages } from './translations';
+
 type Messages = typeof uiMessages.en;
-import type { Language as Locale } from '@overture-os/contracts';
-import { enCommon, ruCommon } from './translations';
 
 const BUILTIN_NAMES: Record<Locale, Messages['common']['builtinNames']> = {
   en: enCommon.builtinNames,

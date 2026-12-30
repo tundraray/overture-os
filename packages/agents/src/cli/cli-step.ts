@@ -24,6 +24,7 @@ import { STEP_RESERVE_MS } from '../apps/local-action-runs';
 import { foldCalls } from '../session/call-state';
 import { attachedFiles, type HistoryEntry } from '../session/history-entries';
 import { cutText, readToolResultSettings } from '../tools/results/large-result';
+
 import { ActionCalls } from './action-calls';
 import { AttachedTurn, type RunningCli, type TurnRole } from './attached-turn';
 import type { CliAgent } from './cli-agent';

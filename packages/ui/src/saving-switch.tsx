@@ -2,11 +2,12 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { cn } from './utils';
-import { useLogger } from './app-platform';
-import { Switch } from './switch';
-import { CAPTION } from './documents/form-parts';
+
 import { describeRefusal } from './admin-form';
+import { useLogger } from './app-platform';
+import { CAPTION } from './documents/form-parts';
+import { Switch } from './switch';
+import { cn } from './utils';
 
 export type SavingSwitchProps = {
   /** The switch's accessible name, e.g. "On: {name}" in a table row. */

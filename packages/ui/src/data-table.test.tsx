@@ -1,8 +1,9 @@
 import { UsersIcon } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { DataTable, type DataTableRow } from './data-table';
 import { render, screen, waitFor } from './test-support';
 import { setTestMedia } from './testing';
-import { DataTable, type DataTableRow } from './data-table';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 

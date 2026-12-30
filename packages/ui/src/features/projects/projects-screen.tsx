@@ -3,18 +3,21 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { Project } from '@overture-os/contracts';
+
 import { projectPath } from '@overture-os/client';
+import type { Project } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
 import { EmptyTable } from '../../data-table';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { LinkRow, LinkRowsSkeleton } from '../../link-row';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
 import { TabError } from '../../panel-read';
 import { PROJECT_ICON } from '../../project-icon';
-import { useShellServices } from '../../lib/shell/shell-services';
+
 import { NewProjectDialog } from './new-project-dialog';
 
 /** The page "Projects": every project the user sees, by name; a row opens the project. */

@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
+
 import type { CliCall, CliCallOutcome } from '@overture-os/contracts';
+
 import { outputTail } from '../../project-folder/program-output';
 import { ACTIONS_SERVER } from '../action-server';
 import type { CallBody, CallResult, CliTurnRun } from '../adapter';
 import { shown, textPart } from '../event-text';
+
 import {
   isRunning,
   runningCall,

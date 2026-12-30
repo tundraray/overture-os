@@ -2,12 +2,14 @@
 
 import { useEffect, useRef } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import { AgentStatus } from '../../agent-status';
 import { ApprovalButton } from '../../approval-card';
 import { ErrorLine, useDecisionSend } from '../../card-parts';
 import { formatListTime } from '../../formats';
-import { RecordSource } from '../library/record-label';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { RecordSource } from '../library/record-label';
+
 import type { AppRecord } from './app-read';
 import type { PendingSend } from './send-gate';
 

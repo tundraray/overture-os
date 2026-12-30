@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
+import { check, index, text, uuid } from 'drizzle-orm/pg-core';
+
 import {
   TrackerAuthorSchema,
   TrackerEventKindSchema,
 } from '@overture-os/contracts';
-import { sql } from 'drizzle-orm';
-import { check, index, text, uuid } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import { conversations } from './conversations';
 import { createdAt, externalText, isOneOf, literal } from './helpers';

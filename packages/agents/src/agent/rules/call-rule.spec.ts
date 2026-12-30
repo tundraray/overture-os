@@ -9,10 +9,10 @@ import {
 } from '@overture-os/contracts';
 
 import {
-  type CallRuleFacts,
   callRule,
-  type CallRuling,
   planRefusal,
+  type CallRuleFacts,
+  type CallRuling,
 } from './call-rule';
 
 // chat-scheduling design-server.md KD-3, «How the call rule works» (FR-03). Catches: a `read` run that sends a

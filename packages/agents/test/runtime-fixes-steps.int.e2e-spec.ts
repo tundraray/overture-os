@@ -41,6 +41,9 @@
 // - AC-02.4: INT-3 row C (wiring; the recognition rule is unit)
 // - AC-02.5: unit
 
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
 import type { AgentHistoryEntry, AgentTurnMessage } from '@overture-os/agents';
 import {
   createLatch,
@@ -49,17 +52,15 @@ import {
   DEFAULT_USAGE,
   inputLines,
   modelError,
-  type ScriptedReply,
   scriptedSummary,
   SUMMARY_HEADING,
+  type ScriptedReply,
 } from '@overture-os/agents/testing';
 import { parseSettingsValue } from '@overture-os/contracts';
 import { conversations, settings as settingsTable } from '@overture-os/db';
 import { newUser, waitFor } from '@overture-os/db/testing';
-import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   closeAll,
   createAgentsHarness,
   historyLines,
@@ -71,6 +72,7 @@ import {
   toolCallRowsOf,
   waitForTaskStatus,
   ZOMBIE_RUNTIME,
+  type AgentsHarness,
 } from './support/agentsHarness';
 import { SEARCH_LOGS, WINDOW } from './support/logs-reader';
 import { LOGS_SERVER } from './support/mcp-servers';
@@ -739,9 +741,8 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
             ),
           ),
         );
-        previews.forEach((preview, index) =>
-          expect(preview).not.toContain(escaped(texts[index] ?? '')),
-        );
+        for (const [index, preview] of previews.entries())
+          expect(preview).not.toContain(escaped(texts[index] ?? ''));
         expect(
           resultTexts(await historyOf(harness, recoverId, ownerId)),
         ).toEqual(texts);

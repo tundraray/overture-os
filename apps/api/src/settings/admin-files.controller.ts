@@ -1,14 +1,17 @@
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+
 import {
-  type FileSettings,
   UpdateFileSettingsBodySchema,
+  type FileSettings,
   type UpdateFileSettingsBody,
 } from '@overture-os/contracts';
+
+import { RouteOutcome } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
-import { SettingsService, settingsResponse } from './settings.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
+
+import { settingsResponse, SettingsService } from './settings.service';
 
 const FILE_SETTINGS = 'file_settings';
 

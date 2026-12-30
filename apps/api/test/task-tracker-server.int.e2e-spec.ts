@@ -22,19 +22,21 @@
 //   (the chat list's facts and their unit table `chat-status.spec.ts`).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   LiveEventSchema,
   ThreadSummarySchema,
   TRACKER_REPORT_TOOL,
-  type ConversationView,
-  type TrackerFeedItem,
   TrackerDelegationResponseSchema,
   TrackerTaskListResponseSchema,
-  type TrackerTaskView,
   TrackerTaskViewSchema,
+  type ConversationView,
+  type TrackerFeedItem,
+  type TrackerTaskView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -43,10 +45,10 @@ import {
   useRunModels,
 } from './support/access';
 import {
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';

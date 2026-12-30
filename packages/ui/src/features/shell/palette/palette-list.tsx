@@ -1,25 +1,30 @@
 'use client';
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+
 import { Combobox } from '@base-ui/react/combobox';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import {
   ArrowLeftIcon,
-  SearchIcon,
-  FolderPlusIcon,
-  FolderMinusIcon,
   CheckIcon,
+  FolderMinusIcon,
+  FolderPlusIcon,
+  SearchIcon,
 } from 'lucide-react';
-import type { ConversationMatch } from '@overture-os/contracts';
-import type { SearchState } from '@overture-os/client';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { DialogPopup, DIALOG_OVERLAY } from '../../../dialog';
-import { cn } from '../../../utils';
-import { useMatchText } from '../../../search-result';
-import { plainLine } from '../../../plain-line';
-import { useNow } from '../../../use-now';
-import { matchShortcut } from '../../../keyboard-shortcuts';
+
+import type { SearchState } from '@overture-os/client';
+import type { ConversationMatch } from '@overture-os/contracts';
+
+import { DIALOG_OVERLAY, DialogPopup } from '../../../dialog';
+import { foldForMatch } from '../../../fold-for-match';
 import { KeyPlate } from '../../../key-plate';
+import { matchShortcut } from '../../../keyboard-shortcuts';
+import { plainLine } from '../../../plain-line';
+import { useMatchText } from '../../../search-result';
 import { ShortcutKeys, useSpokenShortcut } from '../../../shortcut-help';
+import { useNow } from '../../../use-now';
+import { cn } from '../../../utils';
+
 import {
   commandIcon,
   commandKey,
@@ -27,7 +32,7 @@ import {
   type PaletteCommand,
   type PaletteGroup,
 } from './palette-commands';
-import { foldForMatch } from '../../../fold-for-match';
+
 const POPUP =
   'fixed top-24 left-1/2 z-50 flex max-h-[60dvh] w-[560px] max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg duration-(--duration-normal) ease-out data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none max-md:top-4';
 

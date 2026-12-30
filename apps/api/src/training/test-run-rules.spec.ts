@@ -1,4 +1,5 @@
 import type { TestVerdict } from '@overture-os/contracts';
+
 import { fixSkipped } from './test-run-rules';
 
 const test = (...verdicts: TestVerdict[]) => ({

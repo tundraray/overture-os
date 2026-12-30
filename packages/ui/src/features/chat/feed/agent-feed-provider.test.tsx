@@ -1,16 +1,19 @@
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
+
 import { agentPageView } from '@overture-os/contracts/testing';
+
+import { ShellServicesContext } from '../../../lib/shell/shell-services';
 import {
   createTestLiveSource,
-  server,
+  createTestShellServices,
   render,
   screen,
-  createTestShellServices,
+  server,
 } from '../../../test-support';
-import { ShellServicesContext } from '../../../lib/shell/shell-services';
-import { useFeedSelector } from './feed-context';
+
 import { AgentFeedProvider } from './agent-feed-provider';
+import { useFeedSelector } from './feed-context';
 
 // Catches: an agent's tab whose answer shows only after each step, because the main stream watches the conversation; the
 // second stream left on an agent whose tab is gone.

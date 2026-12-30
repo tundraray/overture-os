@@ -1,5 +1,7 @@
 import { z } from 'zod';
+
 import { trackerTickets } from '../tracker';
+
 import { defineTool, type FixtureTool } from './fixture-tool';
 
 /** The address of the tracker's widget (MCP Apps, chat-forms FR-05). */

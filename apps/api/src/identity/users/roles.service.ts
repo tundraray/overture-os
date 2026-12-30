@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import type {
   AdminUserDetail,
@@ -10,18 +11,20 @@ import type {
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
+  Db,
+  IdentityRolesRepository,
   type AccessGrantRow,
   type IdentityRoleRow,
-  IdentityRolesRepository,
   type NewAccessGrantRow,
   type RoleSummaryRow,
-  Db,
 } from '@overture-os/db';
+
 import { AuditLog } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { takenField } from '../identity-fields';
+
 import { roleRefs, UsersService } from './users.service';
-import { httpError } from '../../common/api-error';
 
 /** The role fields an audit entry keeps in `before`/`after`. */
 const roleState = (

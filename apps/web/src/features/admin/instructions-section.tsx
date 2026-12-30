@@ -1,24 +1,7 @@
 'use client';
 
-import {
-  Button,
-  cn,
-  Skeleton,
-  Textarea,
-  isSaveShortcut,
-  useSavedShown,
-  SCREEN_EDIT,
-  Counter,
-  textOverflow,
-  InstructionOverflowError,
-  CAPTION,
-  describeRefusal,
-  FormError,
-  FormWarning,
-  PageHeader,
-  useAdminTitles,
-  useShellServices,
-} from '@overture-os/ui';
+import { LoaderCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import {
   useEffect,
   useId,
@@ -27,9 +10,27 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useTranslations } from 'next-intl';
-import { LoaderCircle } from 'lucide-react';
+
 import { INSTRUCTIONS_MAX_LENGTH } from '@overture-os/contracts';
+import {
+  Button,
+  CAPTION,
+  cn,
+  Counter,
+  describeRefusal,
+  FormError,
+  FormWarning,
+  InstructionOverflowError,
+  isSaveShortcut,
+  PageHeader,
+  SCREEN_EDIT,
+  Skeleton,
+  Textarea,
+  textOverflow,
+  useAdminTitles,
+  useSavedShown,
+  useShellServices,
+} from '@overture-os/ui';
 
 import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';

@@ -1,6 +1,7 @@
+import { Inject } from '@nestjs/common';
+
 import {
   ASSISTANT_BUILTIN_KEY,
-  type BuiltinKey,
   FOLLOW_CONVERSATION_TOOL,
   LIST_WORK_TOOL,
   MANAGE_ACTIVITY_TOOL,
@@ -10,15 +11,16 @@ import {
   STOP_CONVERSATION_TOOL,
   subAgentPath,
   threadPath,
+  type BuiltinKey,
 } from '@overture-os/contracts';
 import { AssistantActivitiesRepository } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
-import { Inject } from '@nestjs/common';
 
+import { descriptionOf } from '../session/sessions';
 import type { CatalogueLines } from '../start/chat-listing';
 import type { RecordHeader } from '../start/record-library';
 import type { RunDefinition, RunStart } from '../start/run-definition';
-import { descriptionOf } from '../session/sessions';
+
 import { ChatAgent } from './chat-agent';
 import type { InstructionBlocks } from './prompt-blocks';
 import { writtenTurn } from './step/schedule-grant';

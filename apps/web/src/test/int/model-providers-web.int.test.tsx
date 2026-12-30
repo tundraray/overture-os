@@ -50,13 +50,19 @@
 //   AC-13.3 unit (option building) + manual (MP-01 PUT) | AC-06.1 unit + manual |
 //   AC-16.1, AC-15.1, AC-05.4, AC-06.2 not automated (design UC-5, UC-6, L1)
 
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { toast } from 'sonner';
+import { describe, expect, it, vi } from 'vitest';
+
 import {
   AccessErrorCode,
   CreateCatalogModelsBodySchema,
   CreateModelProviderBodySchema,
   LibraryErrorCode,
-  ProviderModelSchema,
   ModelProviderErrorCode,
+  ProviderModelSchema,
   UpdateModelProviderBodySchema,
   type CatalogModel,
   type HistoryEntry,
@@ -67,28 +73,24 @@ import {
   type MyModel,
   type ProviderModel,
 } from '@overture-os/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  agentContent,
+  catalogModel,
+  conversationView,
+  currentUser,
+  fixtureId,
+  historyEntry,
+  modelProviderView,
+  PLAIN_MY_MODEL,
+  threadList,
+  threadSummary,
+} from '@overture-os/contracts/testing';
+
 import {
   expectNowhere,
   trackRequests,
   type TrackedRequests,
 } from '@/test/admin-support';
-import {
-  currentUser,
-  historyEntry,
-  conversationView,
-  threadSummary,
-  catalogModel,
-  fixtureId,
-  modelProviderView,
-  PLAIN_MY_MODEL,
-  agentContent,
-  threadList,
-} from '@overture-os/contracts/testing';
 import { modelDefaults, recordDetail, roleDetail } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';

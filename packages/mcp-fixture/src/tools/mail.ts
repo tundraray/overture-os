@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { defineTool, type FixtureTool } from './fixture-tool';
 
 const EmailSchema = z.email().meta({ title: 'Email' });

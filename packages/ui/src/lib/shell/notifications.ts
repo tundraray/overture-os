@@ -1,9 +1,10 @@
+import type { StoreApi } from 'zustand/vanilla';
+
 import type {
   Language,
   NotificationLevel,
   PushOutcome,
 } from '@overture-os/contracts';
-import type { StoreApi } from 'zustand/vanilla';
 
 /**
  * What the browser allows (live-feed UXRD LF-04): not asked yet, granted, denied, unavailable on a page

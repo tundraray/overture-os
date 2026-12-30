@@ -4,18 +4,23 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { useStore } from 'zustand';
+
+import { TRACKER_LABEL_PARAM, trackerApi } from '@overture-os/client';
 import {
   TrackerLabelSchema,
   TrackerTaskSortSchema,
   type TrackerTaskSort,
 } from '@overture-os/contracts';
-import { useResource } from '../../use-resource';
+
 import { useAppPlatform, type AppLogger } from '../../app-platform';
-import { BoardSkeleton, TaskBoard } from './task-board';
-import { EmptyList, ListSkeleton, TaskList, type Filter } from './task-list';
-import { TRACKER_LABEL_PARAM, trackerApi } from '@overture-os/client';
 import { Button } from '../../button';
-import { cn } from '../../utils';
+import { LoadError } from '../../data-table';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
+import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
+import { PageContainer } from '../../page-container';
+import { PageHeader } from '../../page-header';
+import { Segments } from '../../segments';
 import {
   Select,
   SelectContent,
@@ -23,17 +28,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../select';
-import { Segments } from '../../segments';
-import { LoadError } from '../../data-table';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { PageContainer } from '../../page-container';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { PageHeader } from '../../page-header';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { StatusFilter } from './status-filter';
-import { TRACKER_STATUSES } from './tracker-status';
+import { useResource } from '../../use-resource';
+import { cn } from '../../utils';
+
 import { NewTaskField } from './new-task-field';
+import { StatusFilter } from './status-filter';
+import { BoardSkeleton, TaskBoard } from './task-board';
+import { EmptyList, ListSkeleton, TaskList, type Filter } from './task-list';
 import { TrackerLabelFilter } from './tracker-labels';
+import { TRACKER_STATUSES } from './tracker-status';
 
 /** TX-01: the view of «Задачи», the one choice that outlives a reload (KD-2). */
 const ViewSchema = z.enum(['list', 'board']);

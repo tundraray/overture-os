@@ -1,8 +1,9 @@
 import type { AgentStatus } from '@overture-os/contracts';
+
 import {
-  type AgentStatusInput,
   agentStatus,
   reasoningText,
+  type AgentStatusInput,
 } from './agent-view';
 
 // State Transitions (MC-3 labels) and KD-3: "Interrupted" is visible right after the command, from the

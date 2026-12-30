@@ -1,4 +1,6 @@
-import { type HttpException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type HttpException } from '@nestjs/common';
+import { z } from 'zod';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ADMIN_USER_PAGE_SIZE,
@@ -17,27 +19,27 @@ import {
   type UserStatus,
 } from '@overture-os/contracts';
 import {
+  Db,
   IdentityRolesRepository,
   IdentitySessionsRepository,
-  type IdentityUserRow,
   IdentityUsersRepository,
-  type MemberRoleRow,
   PushSubscriptionsRepository,
+  type IdentityUserRow,
+  type MemberRoleRow,
   type UserListPosition,
-  Db,
 } from '@overture-os/db';
-import { z } from 'zod';
+
 import { AuditLog, PASSWORD_SET } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { decodeCursor, pageOf } from '../../common/opaque-cursor';
 import { normalizeIdentifier, takenField } from '../identity-fields';
+import { ENDED_BY_BLOCK } from '../session/session.store';
 import {
   checkNewPassword,
   hashPassword,
   verifyPassword,
 } from '../sign-in/password';
-import { ENDED_BY_BLOCK } from '../session/session.store';
-import { httpError } from '../../common/api-error';
 
 /** The `{ id, name }` of each role, as the admin views and the audit carry it. */
 export function roleRefs(

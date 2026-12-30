@@ -1,19 +1,7 @@
 'use client';
 
-import {
-  cn,
-  Button,
-  buttonVariants,
-  Input,
-  noSubscription,
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-  PasswordField,
-} from '@overture-os/ui';
+import { CircleX, Info, LoaderCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import {
   useEffect,
   useRef,
@@ -21,14 +9,28 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
-import { CircleX, Info, LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import {
   IdentityErrorCode,
   nextPath,
   type ProviderButtonList,
 } from '@overture-os/contracts';
-import { describeApiError, isApiRequestError } from '@overture-os/client';
+import {
+  Button,
+  buttonVariants,
+  cn,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+  Input,
+  noSubscription,
+  PasswordField,
+} from '@overture-os/ui';
+
 import { authApi } from '@/features/auth/auth-api';
 import {
   loginReasonOf,

@@ -1,12 +1,15 @@
 'use client';
 
 import type { FC } from 'react';
+
 import type { SeedTarget } from '@overture-os/client';
+
 import { ChatMeter } from '../../../conversation-meter';
 import { Skeleton } from '../../../skeleton';
 import { useFeedSelector } from '../feed/feed-context';
-import { useIsUnstarted } from './use-is-unstarted';
 import { pickerPlace } from '../model-choice';
+
+import { useIsUnstarted } from './use-is-unstarted';
 
 /**
  * EL-04 (conversation-meter.md): the ring of the history's fill up to compaction and the conversation's cost, before

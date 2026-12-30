@@ -1,14 +1,13 @@
 'use client';
 
-import { Button } from './button';
-import { Skeleton } from './skeleton';
-import type { ReactNode } from 'react';
 import { FileX } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { Resource } from './use-resource';
-
+import { Button } from './button';
 import { TabError, useSkeletonDelay } from './panel-read';
+import { Skeleton } from './skeleton';
+import type { Resource } from './use-resource';
 
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 

@@ -1,4 +1,4 @@
-import { pad, localDate } from './formats';
+import { localDate, pad } from './formats';
 
 /**
  * The terms of the dialog «Send later» (composer-context LT-01, DC-13), in the browser's time zone: the ready ones and a

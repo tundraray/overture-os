@@ -1,9 +1,15 @@
 'use client';
 
+import { Share } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { Share } from 'lucide-react';
 import { useStore } from 'zustand';
+
+import {
+  NOTIFICATIONS_SECTION_ID,
+  userApi,
+  type CurrentUserStore,
+} from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   LanguageSchema,
@@ -11,11 +17,7 @@ import {
   type NotificationLevel,
   type PushOutcome,
 } from '@overture-os/contracts';
-import {
-  NOTIFICATIONS_SECTION_ID,
-  userApi,
-  type CurrentUserStore,
-} from '@overture-os/client';
+
 import { useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
 import { settingsHeading } from '../../focus';
@@ -24,6 +26,7 @@ import { useShellServices } from '../../lib/shell/shell-services';
 import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
 import { RadioGroupItem } from '../../radio-group';
 import { cn } from '../../utils';
+
 import { ChoiceGroup, focusChecked } from './choice-group';
 import { useDeviceLine, useDeviceLineText } from './device-line';
 

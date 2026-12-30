@@ -1,8 +1,8 @@
 import {
   pluginServer,
+  ToolRefusalReasonSchema,
   type ToolPair,
   type ToolRefusalReason,
-  ToolRefusalReasonSchema,
 } from '@overture-os/contracts';
 
 import { planRefusal, READ_ONLY_REFUSAL } from '../agent/rules/call-rule';
@@ -11,8 +11,8 @@ import { parseArgs } from '../tools/call-check';
 import { pluginActionPair } from '../tools/plugin-action';
 import { refused, type ToolRunResult } from '../tools/tool';
 import {
-  type ActionTool,
   isAction,
+  type ActionTool,
   type SessionTool,
 } from '../tools/tool-registry';
 

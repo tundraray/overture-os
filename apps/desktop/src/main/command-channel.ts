@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+
 import { requestBody } from '@overture-os/client';
 import type { LogFields, Logger } from '@overture-os/common';
 import {
@@ -7,6 +8,7 @@ import {
   type DesktopCommandResult,
   type DesktopEvent,
 } from '@overture-os/contracts';
+
 import { commandEvents } from './command-events';
 
 const COMMANDS = '/api/desktop/commands';

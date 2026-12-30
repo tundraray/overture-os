@@ -1,10 +1,11 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import { MEMORY_REVIEW_TASK_TYPE } from '@overture-os/contracts';
 import { ConversationsRepository, type FinishedWindow } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { type AccessGate, OwnerDisabledError } from '../access-gate';
+import { OwnerDisabledError, type AccessGate } from '../access-gate';
 import {
   ACCESS_GATE,
   AGENTS_LOGGER,
@@ -20,6 +21,7 @@ import { cutText } from '../tools/results/large-result';
 import { ToolRegistry } from '../tools/tool-registry';
 import { answerOf, firstPhrase, pastRun } from '../training/past-run';
 import { pastTaskIds } from '../training/training-reads';
+
 import { AgentStarts } from './agent-starts';
 
 /** At most this many runs, the newest, go into one review (daily-learning KD-6). */

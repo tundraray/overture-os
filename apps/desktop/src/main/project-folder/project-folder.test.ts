@@ -12,9 +12,12 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
 import { createLogger } from '@overture-os/common';
 import type { ProjectFolderAction } from '@overture-os/contracts';
+
 import type { AskServer } from '../command-channel';
+
 import { runFolderAction } from './actions';
 import { readOutput } from './program-output';
 

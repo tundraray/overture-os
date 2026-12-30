@@ -1,3 +1,4 @@
+import { apiRequest } from '@overture-os/client';
 import {
   DesktopAuthorizationSchema,
   ProviderButtonListSchema,
@@ -7,7 +8,6 @@ import {
   type ProviderButtonList,
   type SignOutBody,
 } from '@overture-os/contracts';
-import { apiRequest } from '@overture-os/client';
 
 function authorizeDesktop(
   body: DesktopAuthorizeBody,

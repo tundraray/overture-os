@@ -1,9 +1,6 @@
 'use client';
 
-import { Button } from '../../button';
-import { cn } from '../../utils';
-import { useSavedShown } from '../../documents/use-saved-shown';
-import { CAPTION } from '../../documents/form-parts';
+import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -12,8 +9,13 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
+import { Button } from '../../button';
+import { CAPTION } from '../../documents/form-parts';
+import { useSavedShown } from '../../documents/use-saved-shown';
+import { cn } from '../../utils';
+
 import type { RecordFormStatus } from './use-record-form';
 
 /** A control that stays in the Tab order while unavailable (`aria-disabled`, record-editor.md, States). */

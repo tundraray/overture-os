@@ -1,7 +1,9 @@
 import { AgentsError } from '@overture-os/agents';
 import type { SendRefusal } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
+
 import { httpError } from '../common/api-error';
+
 import { refusalOf } from './send-refusal';
 
 // The user acts on the reason, so an agent out of reach, a refused model and a closed conversation must not be mixed up.

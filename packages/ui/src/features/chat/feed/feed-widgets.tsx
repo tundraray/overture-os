@@ -1,57 +1,60 @@
 'use client';
 
-import type { ComponentType, FC } from 'react';
-import { getMcpAppFromToolPart } from '@assistant-ui/react';
-import type {
-  DataMessagePartComponent,
-  GenerativeUISpec,
-  ToolCallMessagePartComponent,
-  ToolCallMessagePartProps,
-  Toolkit,
+import {
+  getMcpAppFromToolPart,
+  type DataMessagePartComponent,
+  type GenerativeUISpec,
+  type ToolCallMessagePartComponent,
+  type ToolCallMessagePartProps,
+  type Toolkit,
 } from '@assistant-ui/react';
+import type { ComponentType, FC } from 'react';
+
+import {
+  FEED_PART,
+  feedThreadIdOf,
+  sourceOfKey,
+  viewSourceKeyOf,
+  type AppBuildData,
+  type DocumentPartData,
+  type FeedPartData,
+  type FeedPartName,
+  type FeedSource,
+  type FeedView,
+  type LaunchData,
+  type NewDocumentData,
+  type PanelTab,
+  type PlanCardData,
+  type PROCEDURE_TOOL,
+  type ScheduleCardData,
+  type TaskCardData,
+  type ToolCallOf,
+} from '@overture-os/client';
 import type {
   ASK_USER_TOOL,
+  CliCall,
+  CliTool,
+  ConfirmationKind,
   CREATE_APP_TOOL,
   EDIT_APP_TOOL,
+  Form,
   MANAGE_SCHEDULE_TOOL,
   MANAGE_TASK_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
+  ProcedureCallView,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   START_TRAINER_TOOL,
   TASK_LIST_TOOLS,
   TASK_TOOL,
-  CliCall,
-  CliTool,
-  ConfirmationKind,
-  Form,
-  ProcedureCallView,
 } from '@overture-os/contracts';
-import {
-  type PanelTab,
-  type AppBuildData,
-  type DocumentPartData,
-  type LaunchData,
-  type NewDocumentData,
-  type PlanCardData,
-  type PROCEDURE_TOOL,
-  type ScheduleCardData,
-  type TaskCardData,
-  sourceOfKey,
-  type FeedSource,
-  viewSourceKeyOf,
-  FEED_PART,
-  feedThreadIdOf,
-  type FeedPartData,
-  type FeedPartName,
-  type FeedView,
-  type ToolCallOf,
-} from '@overture-os/client';
+
 import type { WaitingCardProps } from '../../../card-parts';
+import { outcomeOf } from '../../../tool-outcome';
 import type { OpenCard } from '../cards/compact-card';
 import { ToolFallback } from '../thread/tool-fallback.aui';
-import { outcomeOf } from '../../../tool-outcome';
+
 import { useFeedSelector, useOpenTab } from './feed-context';
 
 /** The four tools that start agents: their calls are items of the step's subagent block (chat-aui-model KD-3). */

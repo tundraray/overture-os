@@ -1,12 +1,15 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+
 import { BackgroundPasses } from '@overture-os/runtime';
+
 import { AgentsModule } from '../agents/agents.module';
 import { ChatModule } from '../chat/chat.module';
 import { SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
-import { ScheduleTriggersService } from './schedule-triggers.service';
+
 import { ScheduleTools } from './schedule-tools';
+import { ScheduleTriggersService } from './schedule-triggers.service';
 import { SchedulesController } from './schedules.controller';
 import { SchedulesService } from './schedules.service';
 

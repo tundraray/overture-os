@@ -2,7 +2,9 @@
 
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { TRACKER_DESCRIPTION_MAX_LENGTH } from '@overture-os/contracts';
+
 import { Button } from '../../button';
 import { Textarea } from '../../textarea';
 
@@ -69,7 +71,24 @@ export function Description({
           </Button>
         )}
       </div>
-      {draft !== null ? (
+      {draft === null ? (
+        empty ? (
+          <div>
+            <Button
+              ref={buttonRef}
+              variant="ghost"
+              size="sm"
+              onClick={() => setDraft('')}
+            >
+              {t('addDescription')}
+            </Button>
+          </div>
+        ) : (
+          <p className="max-w-160 text-ui whitespace-pre-wrap wrap-break-word text-foreground">
+            {description}
+          </p>
+        )
+      ) : (
         <div className="flex max-w-160 flex-col gap-2">
           <Textarea
             aria-labelledby={headingId}
@@ -95,21 +114,6 @@ export function Description({
             </Button>
           </div>
         </div>
-      ) : empty ? (
-        <div>
-          <Button
-            ref={buttonRef}
-            variant="ghost"
-            size="sm"
-            onClick={() => setDraft('')}
-          >
-            {t('addDescription')}
-          </Button>
-        </div>
-      ) : (
-        <p className="max-w-160 text-ui whitespace-pre-wrap wrap-break-word text-foreground">
-          {description}
-        </p>
       )}
     </section>
   );

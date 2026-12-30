@@ -1,14 +1,16 @@
-import { DocumentVersionKindSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   check,
   index,
   integer,
   primaryKey,
   text,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
+import { DocumentVersionKindSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { conversations } from './conversations';
 import { documents } from './documents';

@@ -1,7 +1,7 @@
 import {
   ASSESSED_TASKS_MIN,
-  type AttemptOutcome,
   costSaving,
+  type AttemptOutcome,
   type Recommendation,
   type RoundEnd,
   type TrainingRound,
@@ -321,7 +321,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
     (outcome: AttemptOutcome) =>
     (recommendation: Recommendation): Rival => {
       const rival = byRecommendation(recommendation);
-      return rival === undefined || rival.outcome === null
+      return rival?.outcome == null
         ? baseRival(outcome)
         : {
             against: { attempt: rival.number },
@@ -343,9 +343,9 @@ export function roundSummary(view: TrainingView): RoundSummary {
               cause:
                 view.status === 'failed'
                   ? 'failed'
-                  : view.cappedAt !== null
-                    ? 'capped'
-                    : 'stopped',
+                  : view.cappedAt === null
+                    ? 'stopped'
+                    : 'capped',
               reason: view.status === 'failed' ? view.failureReason : null,
             },
           };

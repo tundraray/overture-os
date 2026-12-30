@@ -1,24 +1,27 @@
 import {
-  type CanActivate,
-  type ExecutionContext,
   Inject,
   Injectable,
+  type CanActivate,
+  type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import { UserStatusSchema } from '@overture-os/contracts';
-import type { Request } from 'express';
+
 import { AuditLog } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { IS_ADMIN_ONLY } from '../admin-only.decorator';
 import type { AuthedRequest, AuthUser } from '../auth-user';
 import { IS_PUBLIC } from '../public.decorator';
+
 import { frontendOrigin, readSessionToken } from './session-cookie';
 import {
   ENDED_BY_BLOCK,
-  type FoundSession,
   SessionStore,
+  type FoundSession,
 } from './session.store';
-import { httpError } from '../../common/api-error';
 
 /**
  * Methods that change state: they must come from the web's origin (DC-3), with or without the cookie —

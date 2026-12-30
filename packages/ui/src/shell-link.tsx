@@ -1,10 +1,12 @@
 'use client';
 
 import { useContext } from 'react';
+
 import { parseShellRoute, pathOf } from '@overture-os/client';
-import { useBesideTab } from './lib/shell/beside-tab';
+
 import { AppLink, type AppLinkProps } from './app-platform';
 import { isHeld } from './documents/leave-guard';
+import { useBesideTab } from './lib/shell/beside-tab';
 import { ShellActionsContext } from './lib/shell/shell-actions';
 import { ShellServicesContext } from './lib/shell/shell-services';
 

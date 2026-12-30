@@ -1,38 +1,42 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+
 import { useAui, useAuiState } from '@assistant-ui/react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
-  isSearchActive,
-  type PanelTab,
   isChatRoute,
+  isSearchActive,
   parseShellRoute,
   type FeedStore,
+  type PanelTab,
 } from '@overture-os/client';
 
-import { useSidebar } from '../../../sidebar';
-import { PaletteDialog, PaletteList, type PaletteStep } from './palette-list';
 import { useAppPath } from '../../../app-platform';
-import { FeedProvider, useFeedSelector } from '../../chat/feed/feed-context';
 import type { ChatTasks } from '../../../lib/shell/chat-tasks';
+import { useMainViewState } from '../../../lib/shell/main-view-state';
 import { useShellActions } from '../../../lib/shell/shell-actions';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { useThreadDocuments } from '../../chat/cards/notepad-document';
-import { useMainViewState } from '../../../lib/shell/main-view-state';
-import { useShownSearch } from '../../../lib/shell/use-shown-search';
+import { useAdminRight } from '../../../lib/shell/use-admin-right';
 import { useAdminTitles } from '../../../lib/shell/use-admin-titles';
 import { useIsAssistant } from '../../../lib/shell/use-assistant';
+import { useShownSearch } from '../../../lib/shell/use-shown-search';
+import { useSidebar } from '../../../sidebar';
+import { useThreadDocuments } from '../../chat/cards/notepad-document';
+import { FeedProvider, useFeedSelector } from '../../chat/feed/feed-context';
+import { useShellDialog } from '../shell-actions-provider';
 import { menuViews } from '../workspace/panel-tabs';
 import { selectRun } from '../workspace/schema-panel';
-import { useShellDialog } from '../shell-actions-provider';
-import { useAdminRight } from '../../../lib/shell/use-admin-right';
+
+import { usePaletteChoice } from './palette-choice';
 import {
   filterGroups,
   paletteGroups,
   type PaletteCommand,
 } from './palette-commands';
-import { usePaletteChoice } from './palette-choice';
+import { PaletteDialog, PaletteList, type PaletteStep } from './palette-list';
+
 type PaletteProps = {
   /** The conversation on screen's store: whether it is archived and its run, for its commands and views. */
   feed: FeedStore | null;

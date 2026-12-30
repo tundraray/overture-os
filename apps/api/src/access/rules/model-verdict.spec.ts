@@ -1,5 +1,6 @@
 import type { ModelVerdict } from '@overture-os/agents';
 import type { CatalogModel } from '@overture-os/contracts';
+
 import { effectiveAccess } from './effective-access';
 import type { GrantRow } from './grant-rows';
 import { embeddingVerdict, modelVerdict } from './model-verdict';

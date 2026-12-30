@@ -10,18 +10,21 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+
 import { AgentsProviders } from '@overture-os/agents';
 import {
   CreateCatalogModelsBodySchema,
-  UpdateCatalogModelBodySchema,
   modelProvider,
+  UpdateCatalogModelBodySchema,
   type CatalogModel,
   type CreateCatalogModelsBody,
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
+
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { AccessAdminService } from './access-admin.service';
 import { AccessService } from './access.service';
 

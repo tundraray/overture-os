@@ -1,11 +1,13 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
-import { CircleCheckIcon } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
+import { CircleCheckIcon } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
 import type { ThemeId } from '@overture-os/contracts';
+
 import { isThemeId, THEME_IDS } from './theme-change';
 import { cn } from './utils';
 

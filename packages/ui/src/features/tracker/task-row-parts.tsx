@@ -1,12 +1,15 @@
 'use client';
 
-import { Fragment } from 'react';
 import { ClockAlertIcon } from 'lucide-react';
+import { Fragment } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type { TrackerTaskSummary } from '@overture-os/contracts';
-import { cn } from '../../utils';
-import { localDate, formatDay } from '../../formats';
+
 import { ConversationStateLabel } from '../../conversation-state';
+import { formatDay, localDate } from '../../formats';
+import { cn } from '../../utils';
+
 import { isOverdue } from './overdue';
 import { TrackerDueIcon, TrackerPriorityIcon } from './tracker-fields';
 

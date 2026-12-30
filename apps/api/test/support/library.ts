@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { App } from 'supertest/types.js';
+import { z } from 'zod';
+
 import {
   CHAT_BUILTIN_KEY,
   CopyResultSchema,
@@ -17,8 +20,7 @@ import {
   type UpdateRecordBody,
 } from '@overture-os/contracts';
 import type { DatabaseConnection } from '@overture-os/db';
-import type { App } from 'supertest/types.js';
-import { z } from 'zod';
+
 import {
   allowRole,
   catalogueModelIds,
@@ -26,7 +28,7 @@ import {
   runModel,
   useRunModels,
 } from './access';
-import { type ChatApi, chatApi, expectBody } from './api';
+import { chatApi, expectBody, type ChatApi } from './api';
 import { apiRequest, createUser, type Session } from './session';
 
 /**

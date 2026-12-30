@@ -1,6 +1,8 @@
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+
 import { render, screen, waitFor } from '../../test-support';
+
 import { TrackerStatusSelect } from './tracker-status';
 
 describe('TrackerValueMenu', () => {

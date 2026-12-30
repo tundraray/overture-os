@@ -1,6 +1,13 @@
 'use client';
 
 import {
+  extractToolResult,
+  useDataSources,
+  useTriggerAction,
+  type BindSource,
+} from '@openuidev/react-lang';
+import { CheckIcon, CircleXIcon, LoaderCircleIcon } from 'lucide-react';
+import {
   useEffect,
   useEffectEvent,
   useId,
@@ -8,23 +15,18 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { CheckIcon, CircleXIcon, LoaderCircleIcon } from 'lucide-react';
-import {
-  extractToolResult,
-  useDataSources,
-  useTriggerAction,
-  type BindSource,
-} from '@openuidev/react-lang';
 import { useTranslations } from 'use-intl';
+
 import { uploadedTile } from '@overture-os/client';
 import {
   PROJECT_FOLDER_ACTIONS,
   type AppComponentProps,
   type ChangedFile,
 } from '@overture-os/contracts';
+
 import { useAppPlatform, type ProjectsOnComputer } from '../../app-platform';
 import { Button } from '../../button';
-import { FileName, fileKindIcon } from '../../conversation-file';
+import { fileKindIcon, FileName } from '../../conversation-file';
 import { FolderName, FolderRow } from '../../folder-row';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { mayChangeFiles } from '../../project-folder-call';
@@ -34,6 +36,7 @@ import { StatusGlyph } from '../../status-glyph';
 import { useResource, type Resource } from '../../use-resource';
 import { cn } from '../../utils';
 import { useFeedSelector } from '../chat/feed/feed-context';
+
 import { sourceId, StateLine, useBlockState } from './app-block';
 import { useAppScreen } from './app-screen-context';
 import { isFailure, type CallFailure } from './call-outcome';

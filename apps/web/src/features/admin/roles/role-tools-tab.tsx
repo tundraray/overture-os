@@ -1,35 +1,38 @@
 'use client';
 
-import {
-  type Resource,
-  FormNote,
-  FormWarning,
-  DataTable,
-  LoadError,
-  type DataTableColumn,
-  type DataTableRow,
-} from '@overture-os/ui';
-import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useEffect, useRef, useState } from 'react';
+
+import { adminRecordPath } from '@overture-os/client';
 import {
   toolCoverage,
   type RoleLevel,
   type RoleLevels,
   type RoleServerLevel,
 } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
+import {
+  DataTable,
+  FormNote,
+  FormWarning,
+  LoadError,
+  type DataTableColumn,
+  type DataTableRow,
+  type Resource,
+} from '@overture-os/ui';
+
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 import { LevelTotal, ServerName } from '../levels/level-select';
+import { ROLE_LEVEL_TABLE } from '../levels/level-table';
+import { NoServers } from '../levels/no-servers';
 import {
   coverageTool,
   NO_ROLE_LEVEL,
   ROLE_LEVELS,
-  rolePickStart,
   roleGives,
+  rolePickStart,
   samePicked,
 } from '../levels/role-coverage';
-import { ROLE_LEVEL_TABLE } from '../levels/level-table';
-import { NoServers } from '../levels/no-servers';
 import { ServerLevelTable } from '../levels/server-level-table';
 import { ToolPicker } from '../levels/tool-picker';
 import {
@@ -37,7 +40,6 @@ import {
   type DraftRow,
   type LevelDraft,
 } from '../levels/use-level-draft';
-import { adminRecordPath } from '@overture-os/client';
 
 /** The query parameter that opens a role's "Tools" on one server's row (access-levels C3 web, addresses). */
 const SERVER_PARAM = 'server';

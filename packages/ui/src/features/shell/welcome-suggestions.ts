@@ -1,4 +1,5 @@
 import type { SuggestionConfig } from '@assistant-ui/react';
+
 import type { ChatTranslator } from '../../translators';
 
 const NEW_CHAT_STARTERS = [

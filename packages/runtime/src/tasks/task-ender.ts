@@ -1,16 +1,18 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import type { Logger } from '@overture-os/common';
 import {
   CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
   TaskEndStatusSchema,
   TaskStatusSchema,
+  type ChildFinishedPayload,
 } from '@overture-os/contracts';
-import type { Logger } from '@overture-os/common';
 import {
   Db,
   RuntimeTasksRepository,
   type RuntimeTaskRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import { Inbox, type InsertedMessage } from '../messaging/inbox';
 import { RUNTIME_LOGGER } from '../runtime.tokens';
 import {
@@ -18,17 +20,18 @@ import {
   type StepMessage,
   type StepSignalReason,
 } from '../steps/step-contract';
-import { type TaskFailure, UNFINISHED_STATUSES } from './guarded-transition';
+
+import { UNFINISHED_STATUSES, type TaskFailure } from './guarded-transition';
 import { RunningTaskRegistry } from './running-task.registry';
 import {
+  writeHeld,
   type EndedTask,
   type StoppedTree,
   type TaskEnd,
   type TaskEndCause,
   type TaskEndRecord,
-  writeHeld,
 } from './task-end';
-import { type TaskEndHookInput, TaskEndHooks } from './task-end-hooks';
+import { TaskEndHooks, type TaskEndHookInput } from './task-end-hooks';
 import { Tasks } from './tasks';
 import { inSavepoint } from './transaction-retry';
 

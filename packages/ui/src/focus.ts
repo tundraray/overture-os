@@ -1,10 +1,11 @@
-import type { AppLogger } from './app-platform';
 import {
-  threadIdOf,
   SETTINGS_ANCHORS,
   THEME_SECTION_ID,
+  threadIdOf,
   type SettingsAnchor,
 } from '@overture-os/client';
+
+import type { AppLogger } from './app-platform';
 import { isFinePointer } from './use-media-query';
 
 /**

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { quotePieces } from './user-text';
 
 // composer-context AC-05.2, KD-4, UXRD SQ-04: the bubble shows runs of «> » lines as a quote and every other line as

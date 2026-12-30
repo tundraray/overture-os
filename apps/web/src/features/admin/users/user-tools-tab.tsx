@@ -1,17 +1,8 @@
 'use client';
 
-import {
-  cn,
-  StateBadge,
-  builtinRoleName,
-  type Resource,
-  CAPTION,
-  FormNote,
-  DataTable,
-  LoadError,
-} from '@overture-os/ui';
-import { Fragment } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Fragment } from 'react';
+
 import {
   toolCoverage,
   type AccessSource,
@@ -21,12 +12,22 @@ import {
   type UserLevels,
   type UserServerLevel,
 } from '@overture-os/contracts';
+import {
+  builtinRoleName,
+  CAPTION,
+  cn,
+  DataTable,
+  FormNote,
+  LoadError,
+  StateBadge,
+  type Resource,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { coverageTool, rolePickStart } from '../levels/role-coverage';
+import { useResource } from '@/hooks/use-resource';
 import { USER_LEVEL_TABLE } from '../levels/level-table';
 import { NoServers } from '../levels/no-servers';
+import { coverageTool, rolePickStart } from '../levels/role-coverage';
 import { ServerLevelTable } from '../levels/server-level-table';
 import {
   PersonalToolPicker,

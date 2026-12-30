@@ -1,15 +1,18 @@
 'use client';
 
-import { trackerTaskPath } from '@overture-os/contracts';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type {
-  TrackerTaskPriority,
-  TrackerTaskView,
+
+import {
+  trackerTaskPath,
+  type TrackerTaskPriority,
+  type TrackerTaskView,
 } from '@overture-os/contracts';
-import { Skeleton } from '../../skeleton';
+
 import { localDate } from '../../formats';
 import { ShellLink } from '../../shell-link';
+import { Skeleton } from '../../skeleton';
+
 import { isOverdue } from './overdue';
 import { TrackerDueSelect, TrackerPrioritySelect } from './tracker-fields';
 import { TrackerLabelsEditor } from './tracker-labels';

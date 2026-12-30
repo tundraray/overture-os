@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
 import { ClockIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   schedulePath,
-  type ScheduleView,
   threadPath,
+  type ScheduleView,
 } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
 import {
@@ -17,12 +19,13 @@ import {
   type DataTableResult,
   type DataTableRow,
 } from '../../data-table';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import type { Formatter } from '../../formats';
 import { useAnnounceRefusals } from '../../lib/shell/use-announce-refusals';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
 import type { SchedulesTranslator } from '../../translators';
+
 import { ScheduleDialog } from './schedule-dialog';
 import {
   nextRunLine,

@@ -29,6 +29,9 @@
 //   - Process kill and step recovery at the commit boundary: runtime E2E-1 and agents INT-3 row E. Row A here reuses that technique once only to
 //       show the snapshot is in Postgres, not in memory.
 
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
 import {
   createLatch,
   createLibraryDouble,
@@ -41,18 +44,16 @@ import {
 import type { LogRecord } from '@overture-os/common';
 import type { DeepAgentContent } from '@overture-os/contracts';
 import type { Database } from '@overture-os/db';
-import { sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { newUser, waitFor } from '@overture-os/db/testing';
+
 import {
-  type AgentsHarness,
   childReportsOf,
   closeAll,
   createAgentsHarness,
-  ZOMBIE_RUNTIME,
   historyLines,
   historyOf,
-  START_TEST_DEEP_AGENT,
   setRootRecord,
+  START_TEST_DEEP_AGENT,
   taskCall,
   TEST_AUTHOR_ID,
   TEST_MODEL_CHOSEN,
@@ -63,8 +64,9 @@ import {
   toolCallRowsOf,
   waitForStatus,
   waitForTaskStatus,
+  ZOMBIE_RUNTIME,
+  type AgentsHarness,
 } from './support/agentsHarness';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -94,7 +96,7 @@ async function startedChildrenOf(
 ): Promise<string[]> {
   const calls = await toolCallRowsOf(harness.db, agentId);
   return calls.flatMap((call) =>
-    call.childTaskId !== null ? [call.childTaskId] : [],
+    call.childTaskId === null ? [] : [call.childTaskId],
   );
 }
 

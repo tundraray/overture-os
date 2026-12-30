@@ -1,4 +1,5 @@
 import type { PluginContent } from '@overture-os/contracts';
+
 import { decideRelease, rollbackTarget } from './plugin-rules';
 
 // plugins design-plugins.md KD-4: the release's records are built by the server from the plugin's own records in their active versions; a

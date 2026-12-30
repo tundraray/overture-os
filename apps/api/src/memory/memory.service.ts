@@ -1,20 +1,22 @@
 import { Injectable } from '@nestjs/common';
+
+import { MemoryRecords } from '@overture-os/agents';
 import {
+  MemoryVersionKindSchema,
   type AgentMemoryView,
   type MemoryHistoryView,
   type MemoryRecordView,
-  MemoryVersionKindSchema,
   type MyMemoryView,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
-import { MemoryRecords } from '@overture-os/agents';
 import {
   Db,
-  type ListedMemoryRow,
   MemoriesRepository,
+  type ListedMemoryRow,
   type MemoryHistoryRow,
   type MemoryOwner,
 } from '@overture-os/db';
+
 import { apiError, httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { LibraryService } from '../library/library.service';

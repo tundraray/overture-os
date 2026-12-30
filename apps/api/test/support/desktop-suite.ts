@@ -1,29 +1,31 @@
 import { randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll } from 'vitest';
+
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
 import {
-  type Confirmation,
-  PluginKeySchema,
   pluginActionToolName,
+  PluginKeySchema,
+  type Confirmation,
   type ProjectFolderAction,
   type ProjectFolderArgs,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import {
-  type CancelTimer,
-  type Clock,
   RuntimeWorkers,
   systemClock,
+  type CancelTimer,
+  type Clock,
 } from '@overture-os/runtime';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+
 import { removeRunRows } from './access';
 import type { ChatApi } from './api';
 import { chatReplies } from './chat-replies';
 import { appOfBoot, createTestApp, type TestApp } from './createTestApp';
-import { type FakeDesktop, openDesktop, signInDesktop } from './desktop';
+import { openDesktop, signInDesktop, type FakeDesktop } from './desktop';
 import {
-  type ConversationsSetup,
   conversationsSetup,
   setPluginEnabled,
+  type ConversationsSetup,
 } from './library';
 import { createProject } from './projects';
 import { seedSuperAdmin } from './session';

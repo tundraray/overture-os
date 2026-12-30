@@ -1,8 +1,8 @@
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 
+import type { CallEnding } from '../../session/call-records';
 import type { CallState } from '../../session/call-state';
 import type { HistoryEntry } from '../../session/history-entries';
-import type { CallEnding } from '../../session/call-records';
 import type { ToolCaller } from '../../tools/tool';
 
 /**

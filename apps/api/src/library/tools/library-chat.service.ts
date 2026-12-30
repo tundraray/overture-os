@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+
 import {
   DeepAgentContentSchema,
   isStartable,
-  pinnedRecordIds,
   LibraryRecordCardSchema,
+  pinnedRecordIds,
   type LibraryRecordCard,
   type RecordBody,
 } from '@overture-os/contracts';
+
 import { IdentityDirectory } from '../../identity/identity-directory';
-import { LibraryRecords } from '../records/library-records';
-import { LibrarySave } from '../records/library-save';
 import type {
   ChatChange,
   ChatContext,
@@ -26,6 +26,8 @@ import type {
   SaveRequest,
   SaveResult,
 } from '../library.types';
+import { LibraryRecords } from '../records/library-records';
+import { LibrarySave } from '../records/library-save';
 import { isPersonalOf, isSystem } from '../records/plugin-rules';
 import { chatRecordOf, type ChatRecord } from '../records/record-listing';
 import { hasHolders } from '../records/record-view';

@@ -2,8 +2,10 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { McpConnection } from '@overture-os/contracts';
+
 import { mcpConnectUrl } from '@overture-os/client';
+import type { McpConnection } from '@overture-os/contracts';
+
 import type { AppPlatform } from '../../app-platform';
 import {
   render,
@@ -15,6 +17,7 @@ import {
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
 import { Toaster } from '../../toaster';
+
 import { ConnectionsSection } from './connections-section';
 
 /** A page that a sign-in leaves and returns to with its outcome in the address. */

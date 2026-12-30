@@ -1,5 +1,6 @@
 import type { GateTool } from '@overture-os/agents';
 import { toolCoverage, type ToolCoverage } from '@overture-os/contracts';
+
 import type { GrantRow, GrantRowTarget } from './grant-rows';
 import {
   NO_LEVEL,

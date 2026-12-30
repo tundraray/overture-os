@@ -13,10 +13,12 @@
 // called.
 
 import { randomUUID } from 'node:crypto';
-import { RECORD_DESCRIPTION_MAX_LENGTH } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+
+import { RECORD_DESCRIPTION_MAX_LENGTH } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,

@@ -2,6 +2,7 @@ import { ProcedureDefinitionSchema } from '@overture-os/contracts';
 
 import type { CallState } from '../../session/call-state';
 import type { HistoryContent } from '../../session/history-entries';
+
 import { procedureView } from './procedure-view';
 
 const definition = ProcedureDefinitionSchema.parse({

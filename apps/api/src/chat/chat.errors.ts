@@ -1,9 +1,11 @@
 import type { HttpException } from '@nestjs/common';
+
 import type {
   ExportTooLargeError,
   FileTooLargeError,
   ImportFileTooLargeError,
 } from '@overture-os/contracts';
+
 import { httpErrorWith } from '../common/api-error';
 
 /** 413 FILE_TOO_LARGE (conversation-files KD-3): the file is larger than the limit `limitMb`, named in the body. */

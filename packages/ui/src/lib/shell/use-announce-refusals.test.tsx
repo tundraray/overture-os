@@ -1,7 +1,10 @@
-import type { SendRefusal } from '@overture-os/contracts';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { renderHook, createTestShellServices } from '../../test-support';
+
+import type { SendRefusal } from '@overture-os/contracts';
+
+import { createTestShellServices, renderHook } from '../../test-support';
+
 import { ShellServicesContext } from './shell-services';
 import { useAnnounceRefusals } from './use-announce-refusals';
 

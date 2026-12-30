@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+
 import {
   isApplePlatform,
   isSaveShortcut,
@@ -195,7 +196,7 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
     // The key is told by its position, not by the character it types.
     { keys: { code: 'KeyL', key: 'k', ctrlKey: true }, expected: null },
     { keys: { code: 'ArrowDown', key: 'ArrowDown' }, expected: null },
-  ] satisfies ReadonlyArray<{ keys: Keys; expected: string | null }>)(
+  ] satisfies readonly { keys: Keys; expected: string | null }[])(
     '$keys → $expected',
     ({ keys, expected }) => {
       expect(matchShortcut(new KeyboardEvent('keydown', keys))).toBe(expected);
@@ -207,7 +208,7 @@ describe('isSaveShortcut — Ctrl/⌘+S by physical key', () => {
   it.each([
     { keys: { code: 'KeyS', key: 'ы', metaKey: true }, expected: true },
     { keys: { code: 'KeyS', key: 's' }, expected: false },
-  ] satisfies ReadonlyArray<{ keys: Keys; expected: boolean }>)(
+  ] satisfies readonly { keys: Keys; expected: boolean }[])(
     '$keys → $expected',
     ({ keys, expected }) => {
       expect(isSaveShortcut(new KeyboardEvent('keydown', keys))).toBe(expected);

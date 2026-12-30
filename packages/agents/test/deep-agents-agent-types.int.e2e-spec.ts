@@ -12,6 +12,8 @@
 // - unit, packages/agents/src/agent/rules/turn-rules.spec.ts - AC-14.4: the open-tasks branch of `endOfTurn` and its order.
 // - existing, apps/api/test/agent-platform-chat.int.e2e-spec.ts INT-4 - UC-2: isolation of the list from another user.
 
+import { describe, expect, it } from 'vitest';
+
 import {
   COMPACTION_REQUEST,
   createLatch,
@@ -21,31 +23,31 @@ import {
   platformMessages,
   scriptedSummary,
 } from '@overture-os/agents/testing';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
   fixtureCallsOf,
   holdCall,
 } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   childNoticesOf,
   closeAll,
   createAgentsHarness,
-  ZOMBIE_RUNTIME,
   historyLines,
   historyOf,
   sessionTaskRowsOf,
   START_TEST_DEEP_AGENT,
+  TEST_MODEL_DEFAULT,
   testDeepAgent,
   testRecord,
   testSubagent,
-  TEST_MODEL_DEFAULT,
   toolCallRowsOf,
   waitForTaskStatus,
+  ZOMBIE_RUNTIME,
+  type AgentsHarness,
 } from './support/agentsHarness';
 import { LOGS_SERVER } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   FormSchema,
@@ -7,7 +9,6 @@ import {
   type Task,
   type TaskControl,
 } from '@overture-os/runtime';
-import { z } from 'zod';
 
 import { AgentsError } from '../errors';
 import { isQuestion, isScript } from '../session/task-tree';

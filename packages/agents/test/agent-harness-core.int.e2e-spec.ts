@@ -57,6 +57,9 @@
 // - AC-07.1: INT-1 row C (+ INT-3 for the `cutOff` field); AC-07.2: INT-1 row C
 // - NFR-01 (no values in the new records): INT-1 row C
 
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
 import {
   COMPACTION_REQUEST,
   createLibraryDouble,
@@ -64,9 +67,9 @@ import {
   inputLines,
 } from '@overture-os/agents/testing';
 import { conversations } from '@overture-os/db';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import { createFixtureFiles, fixtureCallsOf } from '@overture-os/mcp-fixture';
-import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+
 import {
   childNoticesOf,
   createAgentsHarness,
@@ -80,7 +83,6 @@ import {
   waitForTaskStatus,
 } from './support/agentsHarness';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -225,7 +227,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
         );
 
         // Then (C): the first model step's journal names what the model saw and chose
-        const [firstStep] = harness.logs.filter(
+        const firstStep = harness.logs.find(
           (record) =>
             record.message === 'agent step finished' &&
             record.fields.agentId === agentId &&
@@ -337,9 +339,9 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           (view) => view.status === 'awaiting_confirmation',
           'the confirmation request of the writer',
         );
-        const [request] = (
+        const request = (
           await harness.sessions.confirmations(agentId, ownerId)
-        ).filter((c) => c.status === 'open');
+        ).find((c) => c.status === 'open');
         if (request === undefined)
           throw new Error('the writer has no confirmation request');
         expect(

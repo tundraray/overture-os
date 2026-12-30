@@ -1,6 +1,7 @@
 import { createLogger } from '@overture-os/common';
 
 import type { McpTool } from '../mcp/mcp-tool';
+
 import { loadToolsTool } from './load-tools';
 import type { ToolCaller } from './tool';
 import type { McpSessionTool } from './tool-registry';

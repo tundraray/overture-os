@@ -1,15 +1,17 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+
 import {
+  AdminForm,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  passwordResetRules,
-  AdminForm,
   PasswordField,
+  passwordResetRules,
 } from '@overture-os/ui';
-import { useTranslations } from 'next-intl';
+
 import { adminApi } from '@/features/admin/admin-api';
 
 type ResetPasswordDialogProps = {

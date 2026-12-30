@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import {
   conversationMatch,
   searchResponse,
 } from '@overture-os/contracts/testing';
+
 import { createFeedTargetStore } from './feed-target-store';
 import { createSearchStore } from './search';
 

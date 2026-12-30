@@ -20,14 +20,16 @@
 
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import type { PushOutcome } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { server, threadListHandler } from '@/test/msw-server';
-import { renderWithRuntime } from '@/test/render-with-runtime';
+
+import type { PushOutcome } from '@overture-os/contracts';
 // After the harness: it mocks next/navigation, which the hook's module graph loads.
 import { threadList } from '@overture-os/contracts/testing';
 import { useDocumentTitle } from '@overture-os/ui';
+
+import { server, threadListHandler } from '@/test/msw-server';
+import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const SERVER_KEY = Buffer.from('server-public-key').toString('base64url');
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/this-browser';

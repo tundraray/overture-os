@@ -1,4 +1,3 @@
-import type { McpServerMode } from '@overture-os/contracts';
 import {
   OAuthError,
   ProtocolError,
@@ -8,6 +7,8 @@ import {
   UnauthorizedError,
 } from '@modelcontextprotocol/client';
 import { z } from 'zod';
+
+import type { McpServerMode } from '@overture-os/contracts';
 
 /** Why an MCP call got no answer from its server; the reason of a `transport_failure` in the history. */
 export type McpFailureReason =

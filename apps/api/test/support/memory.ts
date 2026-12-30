@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   platformMessages,
   type ScriptedReply,
@@ -10,13 +12,13 @@ import {
   type CreateRecordBody,
   type MyMemoryView,
 } from '@overture-os/contracts';
-import { randomUUID } from 'node:crypto';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
   removeRunRows,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './access';
 import { chatApi, expectBody, type ChatApi } from './api';
 import { createTestApp, type TestApp } from './createTestApp';

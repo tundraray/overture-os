@@ -1,9 +1,7 @@
 'use client';
 
-import { Button } from '../../button';
-import { TooltipIconButton } from '../../tooltip-icon-button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { usePointerDrag } from '../../use-pointer-drag';
+import type { EditorView } from '@milkdown/kit/prose/view';
+import { GripVertical, Plus } from 'lucide-react';
 import {
   useLayoutEffect,
   useRef,
@@ -11,17 +9,20 @@ import {
   type PropsWithChildren,
   type RefObject,
 } from 'react';
-import { GripVertical, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { EditorView } from '@milkdown/kit/prose/view';
+
+import { Button } from '../../button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+import { TooltipIconButton } from '../../tooltip-icon-button';
+import { usePointerDrag } from '../../use-pointer-drag';
+import { useEdgeScroll } from '../use-edge-scroll';
 
 import type { BlockEditor } from './block-editor';
 import { BlockFieldRoom } from './block-field-room';
 import { BlockMenu } from './block-menu';
 import { blockRect, blockUnder, firstLineCentre, gapAt } from './block-place';
 import { scrollerOf } from './text-place';
-import { useEdgeScroll } from '../use-edge-scroll';
 
 /** Marks a block's handle: the source of a drag. */
 const HANDLE_ATTRIBUTE = 'data-block-handle';

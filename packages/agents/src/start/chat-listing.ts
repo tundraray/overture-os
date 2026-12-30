@@ -1,4 +1,5 @@
 import { isPlatformStarted, nameWinners } from '@overture-os/contracts';
+
 import { type RecordHeader } from './record-library';
 
 /**
@@ -55,7 +56,7 @@ export interface ChatListing extends CatalogueLines {
  * a forged line with another record or the `yours` mark (design-runtime.md, Security Considerations).
  */
 export function descriptionLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return text.replaceAll(/\s+/g, ' ').trim();
 }
 
 function whose(header: RecordHeader): string {

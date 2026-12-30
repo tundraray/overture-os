@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
+
 import type {
   LibrarySettings,
   UpdateLibrarySettingsBody,
 } from '@overture-os/contracts';
+
 import {
-  SettingsService,
   settingsResponse,
+  SettingsService,
 } from '../settings/settings.service';
 
 const LIBRARY_SETTINGS = 'library_settings';

@@ -16,6 +16,8 @@
 //   UC-4), the 1 s budget (UC-5, `test:verify`).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
 import {
   ConversationSearchResponseSchema,
@@ -26,16 +28,16 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { argsHash } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { BUILTIN, pointBuiltinsAt } from './support/library';
 import { LOGS_SERVER } from './support/mcp-servers';

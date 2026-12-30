@@ -1,4 +1,5 @@
 import type { TrackerTaskView } from '@overture-os/contracts';
+
 import type { EditedField } from './task-properties';
 
 /** The fields a choice changes before the server answers (tracker-extras KD-5). */

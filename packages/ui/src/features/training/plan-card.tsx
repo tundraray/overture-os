@@ -1,14 +1,15 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
-import { useStore } from 'zustand';
 import { useFormatter, useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   TrainerPlanCardSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
 import { ApprovalButton } from '../../approval-card';
 import {
   ErrorLine,
@@ -17,6 +18,7 @@ import {
   WaitingCard,
   type WaitingCardProps,
 } from '../../card-parts';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { Textarea } from '../../textarea';
 
 type Pressed = 'confirm' | 'change';

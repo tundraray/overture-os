@@ -1,32 +1,34 @@
 'use client';
 
-import {
-  buttonVariants,
-  cn,
-  StateBadge,
-  type StateBadgeState,
-  type ServersTranslator,
-  CAPTION,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-  PageHeader,
-  useAdminTitles,
-} from '@overture-os/ui';
-import Link from 'next/link';
 import { ServerIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+
+import { adminNewPath, adminRecordPath } from '@overture-os/client';
 import type {
   McpServerMode,
   McpServerStatus,
   McpServerSummary,
 } from '@overture-os/contracts';
+import {
+  buttonVariants,
+  CAPTION,
+  cn,
+  DataTable,
+  PageHeader,
+  resourceTableState,
+  StateBadge,
+  useAdminTitles,
+  type DataTableColumn,
+  type DataTableRow,
+  type ServersTranslator,
+  type StateBadgeState,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+
 import { ToolResultSettingsForm } from './tool-result-settings-form';
-import { adminNewPath, adminRecordPath } from '@overture-os/client';
 
 /** MC-29: the credentials mode as the panel names it. */
 export const serverModeLabel = (

@@ -1,27 +1,29 @@
+import { z } from 'zod';
+
 import { createLogger } from '@overture-os/common';
 import {
-  type AgentVersion,
-  type DeepAgentContent,
   NOTEPAD_TOOLS,
   TASK_LIST_TOOLS,
+  type AgentVersion,
+  type DeepAgentContent,
 } from '@overture-os/contracts';
-import { type RecordHeader } from '../start/record-library';
 import {
+  Db,
   McpAccountsRepository,
   McpServersRepository,
   type Database,
-  Db,
 } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
-import { z } from 'zod';
 
 import { DeepAgent } from '../deep/deep-agent';
-import { type DeepAgentVersion, subagentStart } from '../deep/deep-definition';
+import { subagentStart, type DeepAgentVersion } from '../deep/deep-definition';
 import type { Session } from '../session/sessions';
+import { type RecordHeader } from '../start/record-library';
 import type { RunStart } from '../start/run-definition';
 import { createConnectServerTool } from '../tools/connect-server';
 import type { AgentTool } from '../tools/tool';
 import { ToolRegistry } from '../tools/tool-registry';
+
 import { Agent } from './agent';
 import type { AgentTask, BaseAgent } from './base-agent';
 import { ChatAgent } from './chat-agent';

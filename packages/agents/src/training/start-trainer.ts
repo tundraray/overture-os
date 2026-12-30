@@ -1,10 +1,13 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   choosesTrainer,
-  type FileSummary,
   START_TRAINER_TOOL,
   TEST_RUN_DESCRIPTION_MAX,
   TRAINER_BUILTIN_KEY,
+  type FileSummary,
 } from '@overture-os/contracts';
 import {
   ConversationTasksRepository,
@@ -12,8 +15,6 @@ import {
   SettingsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
 import {
@@ -41,7 +42,8 @@ import {
   startChild,
   startLogFields,
 } from '../tools/agents/start-child';
-import { type AgentTool, type InCommitAgentTool, refused } from '../tools/tool';
+import { refused, type AgentTool, type InCommitAgentTool } from '../tools/tool';
+
 import { TEST_RUN_POOL_TASKS } from './pool';
 import { testRunRunningText } from './trainer-revival';
 import { selfLearningSettings } from './training-reads';

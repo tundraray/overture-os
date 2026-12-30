@@ -1,6 +1,8 @@
 'use client';
+
 import { RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import { Button } from './button';
 
 /** A page's list that could not be read, or its next page: `text` and "Try again" in the middle of the area. */

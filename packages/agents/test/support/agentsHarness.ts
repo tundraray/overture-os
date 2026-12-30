@@ -1,91 +1,94 @@
+import { Test } from '@nestjs/testing';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { beforeEach } from 'vitest';
+import { z } from 'zod';
+
 import {
   AGENT_TURN_CLIENT,
-  type AgentConfirmation,
-  type AgentHistoryEntry,
   AgentsProviders,
-  type AgentTurnMessage,
-  type AgentView,
-  type AuditRecord,
   CODE_RUNNER,
   ControlOperations,
   EMBEDDING_CLIENT,
-  type EmbeddingVerdict,
-  type InCommitAgentTool,
   McpAccounts,
   McpRegistry,
   parseAgentsConfig,
   StartOperations,
-  type StartResolution,
-  type TextDelta,
   ToolRegistry,
   ViewOperations,
+  type AgentConfirmation,
+  type AgentHistoryEntry,
+  type AgentTurnMessage,
+  type AgentView,
+  type AuditRecord,
+  type EmbeddingVerdict,
+  type InCommitAgentTool,
+  type StartResolution,
+  type TextDelta,
 } from '@overture-os/agents';
-import type { CodeRunner } from '@overture-os/code-runner';
-import { createLogger, type LogRecord } from '@overture-os/common';
-import { memorySink } from '@overture-os/common/testing';
 import {
-  type AgentContent,
-  BuiltinKeySchema,
-  CHAT_BUILTIN_KEY,
-  type DeepAgentContent,
-  type ModelPrice,
-  TaskStatusSchema,
-} from '@overture-os/contracts';
-import {
-  codeCalls,
-  modelProviders,
-  conversationTasks,
-  ConversationsRepository,
-  DATABASE,
-  type Database,
-  runtimeInbox,
-  runtimeModelCalls,
-  runtimeTasks,
-} from '@overture-os/db';
-import { databaseUrl, newUser, waitFor } from '@overture-os/db/testing';
-import {
-  createFixtureFiles,
-  type FixtureFiles,
-  type FixtureProcess,
-  type FixtureSource,
-  startFixtureProcess,
-} from '@overture-os/mcp-fixture';
-import {
-  type AccessGateDoubleOptions,
   createAccessGateDouble,
   createLibraryDouble,
   createScriptedEmbeddings,
+  registerFixtureServers,
+  removeServer,
+  type AccessGateDoubleOptions,
   type LibraryDouble,
   type LibraryDoubleRecord,
   type ScriptedEmbeddings,
   type ScriptedModel,
   type ScriptedToolCall,
-  registerFixtureServers,
-  removeServer,
 } from '@overture-os/agents/testing';
-
-export { toolCallRowsOf } from '@overture-os/agents/testing';
+import type { CodeRunner } from '@overture-os/code-runner';
+import { createLogger, type LogRecord } from '@overture-os/common';
+import { memorySink } from '@overture-os/common/testing';
+import {
+  BuiltinKeySchema,
+  CHAT_BUILTIN_KEY,
+  TaskStatusSchema,
+  type AgentContent,
+  type DeepAgentContent,
+  type ModelPrice,
+} from '@overture-os/contracts';
+import {
+  codeCalls,
+  ConversationsRepository,
+  conversationTasks,
+  DATABASE,
+  modelProviders,
+  runtimeInbox,
+  runtimeModelCalls,
+  runtimeTasks,
+  type Database,
+} from '@overture-os/db';
+import { databaseUrl, newUser, waitFor } from '@overture-os/db/testing';
+import {
+  createFixtureFiles,
+  startFixtureProcess,
+  type FixtureFiles,
+  type FixtureProcess,
+  type FixtureSource,
+} from '@overture-os/mcp-fixture';
 import {
   parseRuntimeConfig,
-  type RuntimeConfig,
   RuntimeWorkers,
-  type Task,
   TaskControl,
   TokenLedger,
+  type RuntimeConfig,
+  type Task,
 } from '@overture-os/runtime';
 import { runtimeModules } from '@overture-os/runtime/testing';
-import { Test } from '@nestjs/testing';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { beforeEach } from 'vitest';
-import { z } from 'zod';
+
 import { Sessions } from '../../src/session/sessions';
 import { resolveStart, type StartDeps } from '../../src/start/resolve-start';
 import {
   startChild,
   type StartChildDeps,
 } from '../../src/tools/agents/start-child';
-import { agentsModule } from './runtimeContext';
+
 import { runName } from './mcp-servers';
+import { agentsModule } from './runtimeContext';
+
+export { toolCallRowsOf } from '@overture-os/agents/testing';
 
 /**
  * Test assembly of the agents part (design-agents.md, Test Strategy): the package's own `RuntimeModule` and

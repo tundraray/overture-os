@@ -3,11 +3,11 @@ import {
   AppContentSchema,
   DeepAgentContentSchema,
   PluginContentSchema,
-  type PluginKey,
   PluginKeySchema,
   RecordKindSchema,
-  type RecordBody,
   SkillContentSchema,
+  type PluginKey,
+  type RecordBody,
 } from '@overture-os/contracts';
 import type { AgentRecordRow, AgentShareRow } from '@overture-os/db';
 

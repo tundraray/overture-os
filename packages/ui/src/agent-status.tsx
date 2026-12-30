@@ -1,18 +1,5 @@
 'use client';
 
-import { cn } from './utils';
-import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
-import { FadeSlot } from './status-glyph';
-import { StatusGlyph } from './status-glyph';
-import { WORKING_GLYPH, WAITING_GLYPH } from './tool-outcome';
-import type {
-  AgentStatus as AgentStatusValue,
-  AgentWaitReason,
-  DelegationStatus,
-  SessionTaskStatus,
-  TrainingStatus,
-} from '@overture-os/contracts';
-import { useFormatter, useTranslations } from 'use-intl';
 import {
   CircleCheckIcon,
   CircleIcon,
@@ -22,8 +9,21 @@ import {
   HourglassIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import type {
+  AgentStatus as AgentStatusValue,
+  AgentWaitReason,
+  DelegationStatus,
+  SessionTaskStatus,
+  TrainingStatus,
+} from '@overture-os/contracts';
 
 import { formatListTime } from './formats';
+import { FadeSlot, StatusGlyph } from './status-glyph';
+import { WAITING_GLYPH, WORKING_GLYPH } from './tool-outcome';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import { cn } from './utils';
 
 /** Hover time before the icon variant shows its label (agent-status.md, States). */
 const ICON_HINT_DELAY_MS = 500;

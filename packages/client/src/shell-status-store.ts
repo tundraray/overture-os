@@ -1,5 +1,7 @@
-import type { NotificationLevel, RecordKind } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { NotificationLevel, RecordKind } from '@overture-os/contracts';
+
 import type { ComposerFile, SeedTarget } from './composer-seed';
 
 export type HistoryStatus =
@@ -143,7 +145,7 @@ export const rowLevel = (
   listed: NotificationLevel | null,
   saved: SavedLevel | undefined,
 ): NotificationLevel | null =>
-  saved !== undefined && saved.listed === listed ? saved.level : listed;
+  saved?.listed === listed ? saved.level : listed;
 
 export type ShellStatusStore = StoreApi<ShellStatusState>;
 
@@ -182,7 +184,7 @@ export function createShellStatusStore(): ShellStatusStore {
       ),
     setTitleWaiting: (remoteId, waiting) =>
       set((state) => {
-        if ((state.titleWaiting[remoteId] === true) === waiting) return state;
+        if (Boolean(state.titleWaiting[remoteId]) === waiting) return state;
         return {
           titleWaiting: waiting
             ? { ...state.titleWaiting, [remoteId]: true }

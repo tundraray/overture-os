@@ -1,11 +1,5 @@
-import {
-  BuiltinKeySchema,
-  PluginKeySchema,
-  RecordKindSchema,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   boolean,
   check,
   foreignKey,
@@ -14,9 +8,17 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
+import {
+  BuiltinKeySchema,
+  PluginKeySchema,
+  RecordKindSchema,
+} from '@overture-os/contracts';
+
 import { agentVersions } from './agent-versions';
+import { app } from './app';
 import { createdAt, externalText, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 

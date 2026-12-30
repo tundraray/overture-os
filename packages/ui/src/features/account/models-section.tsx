@@ -1,14 +1,16 @@
 'use client';
 
-import { Fragment, useId } from 'react';
 import { RotateCwIcon, TriangleAlert } from 'lucide-react';
+import { Fragment, useId } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import { models } from '@overture-os/client';
 import {
   modelProvider,
   type MyModel,
   type MyModels,
 } from '@overture-os/contracts';
-import { models } from '@overture-os/client';
+
 import { Button } from '../../button';
 import { settingsHeading } from '../../focus';
 import { formatMonth, formatQuota, utcMonthOf } from '../../formats';

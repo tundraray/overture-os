@@ -1,24 +1,26 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
-  type ChipRecord,
   nameWinner,
   READ_SKILL_TOOL,
   RecordNameSchema,
+  type ChipRecord,
   type SkillContent,
   type SkillVersion,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
 import { unescapeData } from '../model/provider-messages';
-import { descriptionLine } from '../start/chat-listing';
-import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import type { History } from '../session/history';
 import type { AgentToolDefinition } from '../session/history-entries';
+import { descriptionLine } from '../start/chat-listing';
+import { type RecordHeader, type RecordLibrary } from '../start/record-library';
+
 import { procedureReadTool } from './procedure-read-only';
 import type { RunCodeTool } from './run-code/run-code';
 import { skillScriptToolName } from './script-tool-name';
 import { skillScriptTools } from './skill-script-tools';
-import { type OutsideAgentTool, refused, type ToolCaller } from './tool';
+import { refused, type OutsideAgentTool, type ToolCaller } from './tool';
 import { toolDefinitionOf } from './tool-registry';
 
 /** Arguments of `read_skill`. */

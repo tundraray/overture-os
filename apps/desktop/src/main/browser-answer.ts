@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { shell } from 'electron';
+
 import type { Logger } from '@overture-os/common';
 
 /** Opens a page in the browser and waits on a one-time local address for its only valid answer. */

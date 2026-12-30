@@ -1,7 +1,10 @@
 'use client';
 
-import { cn } from '../../../utils';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
+import {
+  useScrollLock,
+  type ReasoningMessagePartComponent,
+} from '@assistant-ui/react';
+import { BrainIcon } from 'lucide-react';
 import {
   createContext,
   memo,
@@ -10,19 +13,17 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useIsomorphicLayoutEffect } from '../../../use-isomorphic-layout-effect';
-import { useSecondsSince } from '../../../use-seconds-since';
-import {
-  useScrollLock,
-  type ReasoningMessagePartComponent,
-} from '@assistant-ui/react';
-import { BrainIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '../../../collapsible-root';
+import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
+import { useIsomorphicLayoutEffect } from '../../../use-isomorphic-layout-effect';
+import { useSecondsSince } from '../../../use-seconds-since';
+import { cn } from '../../../utils';
 import { MarkdownText } from '../content/markdown-text';
 
 /** The row disclosure (foundations, Motion: 200 ms). */

@@ -2,16 +2,19 @@
 
 import { useId } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type {
   Assessment,
   AttemptOutcome,
   TrainingView,
 } from '@overture-os/contracts';
-import { Button } from '../../button';
-import { StateBadge, type StateBadgeState } from '../../state-badge';
-import { DisclosureButton } from '../../script-toggle';
+
 import { TrainingStatusLabel } from '../../agent-status';
+import { Button } from '../../button';
 import { formatDuration } from '../../formats';
+import { DisclosureButton } from '../../script-toggle';
+import { StateBadge, type StateBadgeState } from '../../state-badge';
+
 import { PairScores, type AnswerOutcome } from './answer-scores';
 import type {
   AttemptLabel,

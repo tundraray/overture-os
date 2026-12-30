@@ -1,5 +1,6 @@
-import type { McpServerRow } from '@overture-os/db';
 import { z } from 'zod';
+
+import type { McpServerRow } from '@overture-os/db';
 
 import { createSearchMemoryTool } from './memory/memory-search';
 import type { AgentTool, ToolDeclaration } from './tool';

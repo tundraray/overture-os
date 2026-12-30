@@ -1,21 +1,6 @@
 'use client';
 
 import {
-  useSidebar,
-  cn,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  Skeleton,
-  ShellLink,
-  useAdminTitles,
-  type AdminSidebarNavProps,
-} from '@overture-os/ui';
-import { usePathname } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import {
   ArrowLeftIcon,
   BoxIcon,
   FileTextIcon,
@@ -28,6 +13,8 @@ import {
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
 
 import {
   ADMIN_SECTION_IDS,
@@ -35,6 +22,19 @@ import {
   parseShellRoute,
   type AdminSection,
 } from '@overture-os/client';
+import {
+  cn,
+  ShellLink,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  Skeleton,
+  useAdminTitles,
+  useSidebar,
+  type AdminSidebarNavProps,
+} from '@overture-os/ui';
 
 /** A section's title is `admin.section.{section}` of the catalogue (UXRD MC-18), read by `useAdminTitles`. */
 type AdminSectionEntry = {

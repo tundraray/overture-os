@@ -1,5 +1,6 @@
-import { paintTheme, readTheme } from '@overture-os/ui';
 import { THEME_COOKIE, type ThemeId } from '@overture-os/contracts';
+import { paintTheme, readTheme } from '@overture-os/ui';
+
 import { logger } from '@/lib/logger';
 
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;

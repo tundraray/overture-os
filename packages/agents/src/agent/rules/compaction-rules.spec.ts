@@ -5,16 +5,17 @@ import type {
   RequestStart,
   RequestTool,
 } from '../../session/history-entries';
+
 import {
   compactionFailureOutcome,
   compactionThreshold,
   historyFacts,
   requestEstimate,
+  stepWork,
   summaryFailure,
   summaryRequestOf,
-  type SummaryRequest,
   type StepWork,
-  stepWork,
+  type SummaryRequest,
 } from './compaction-rules';
 
 const createdAt = new Date('2026-12-05T10:00:00Z');

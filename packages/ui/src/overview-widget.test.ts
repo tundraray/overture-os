@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { grantedToolItems, widgetHidden } from './overview-widget';
 
 const TOOL = { server: 'tracker', tool: 'create_ticket', title: null };
@@ -24,11 +25,11 @@ describe('the widget of the tools allowed to a conversation', () => {
       retry: () => {},
     });
     const shown =
-      widget.status !== 'ready'
-        ? widget.status
-        : widgetHidden(widget)
+      widget.status === 'ready'
+        ? widgetHidden(widget)
           ? 'hidden'
-          : 'rows';
+          : 'rows'
+        : widget.status;
     expect(shown).toBe(expected);
   });
 });

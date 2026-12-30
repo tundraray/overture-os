@@ -1,48 +1,50 @@
 'use client';
 
-import {
-  Button,
-  Tabs,
-  TabsContent,
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  builtinRoleName,
-  isNotFound,
-  CAPTION,
-  describeRefusal,
-  DataTable,
-  type DataTableRow,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useState, type ReactNode } from 'react';
 import { LoaderCircleIcon, ShieldIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+
+import {
+  adminRecordPath,
+  adminRecordTabPath,
+  audienceApi,
+  isApiRequestError,
+  type AdminRecordTab,
+} from '@overture-os/client';
 import {
   IdentityErrorCode,
   type AdminUserDetail,
 } from '@overture-os/contracts';
-
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import {
-  isApiRequestError,
-  adminRecordPath,
-  adminRecordTabPath,
-  type AdminRecordTab,
-  audienceApi,
-} from '@overture-os/client';
+  builtinRoleName,
+  Button,
+  CAPTION,
+  cn,
+  DataTable,
+  describeRefusal,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  isNotFound,
+  PageHeader,
+  RecordPlaceholder,
+  Tabs,
+  TabsContent,
+  ThreadNotice,
+  useAdminTitles,
+  type DataTableRow,
+} from '@overture-os/ui';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
 import { logger } from '@/lib/logger';
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GrantsSection } from '../grants/grants-section';
 import { RecordTabList } from '../record-tab-list';
+
 import { ResetPasswordDialog } from './reset-password-dialog';
 import { isLocalAccount, UserStatusBadge } from './user-list';
 import { UserToolsTab, useUserLevels } from './user-tools-tab';

@@ -8,6 +8,8 @@
 // is not called), then a set of queries - frequent and rare words, the first page and the following ones - timed on the route.
 
 import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+
 import {
   AGENT_TASK_TYPE,
   CHAT_TASK_TYPE,
@@ -19,7 +21,7 @@ import {
   RuntimeTasksRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
-import { describe, expect, it } from 'vitest';
+
 import { removeRunRows } from '../support/access';
 import { chatApi, expectBody } from '../support/api';
 import { createTestApp } from '../support/createTestApp';
@@ -193,15 +195,17 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
           durationsMs.push(performance.now() - startedAt);
           return page;
         };
-        for (let round = 1; round <= ROUNDS; round += 1) {
-          for (const frequent of ['report', 'provider-adapter', 'logs']) {
-            let cursor: string | undefined;
-            for (let page = 1; page <= PAGES; page += 1) {
-              const found = await timed(frequent, cursor);
-              expect(found.matches).toHaveLength(20);
-              cursor = found.nextCursor ?? undefined;
-            }
+        const readPages = async (q: string) => {
+          let cursor: string | undefined;
+          for (let page = 1; page <= PAGES; page += 1) {
+            const found = await timed(q, cursor);
+            expect(found.matches).toHaveLength(20);
+            cursor = found.nextCursor ?? undefined;
           }
+        };
+        for (let round = 1; round <= ROUNDS; round += 1) {
+          for (const frequent of ['report', 'provider-adapter', 'logs'])
+            await readPages(frequent);
           const rare = await timed(`rare${round * 97}x`);
           expect(rare.matches).toHaveLength(1);
         }

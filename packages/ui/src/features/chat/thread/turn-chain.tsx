@@ -1,30 +1,32 @@
 'use client';
 
-import { useMemo, type FC, type ReactNode } from 'react';
 import {
   MessagePrimitive,
   useAuiState,
   useMessageTiming,
   type PartState,
 } from '@assistant-ui/react';
+import { useMemo, type FC, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { endsTurn } from '@overture-os/contracts';
+
 import { FEED_PART, feedSeqOf, launchOf } from '@overture-os/client';
-import { field } from '../../../tool-outcome';
+import { endsTurn } from '@overture-os/contracts';
+
 import {
+  ActivitySummary,
   awaits,
   eventOf,
   STEP_LINES,
   turnEndOf,
-  ActivitySummary,
 } from '../../../activity-summary';
-import { RunActivitySteps } from '../../../run-activity';
-import { SubagentBlock } from '../cards/subagent-block';
-import type { LaunchCall } from '../../../subagent-block';
-import { standsAlone } from '../feed/feed-widgets';
-import { useFeedSelector } from '../feed/feed-context';
-import { useOpenOnMark } from '../feed/search-target';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { RunActivitySteps } from '../../../run-activity';
+import type { LaunchCall } from '../../../subagent-block';
+import { field } from '../../../tool-outcome';
+import { SubagentBlock } from '../cards/subagent-block';
+import { useFeedSelector } from '../feed/feed-context';
+import { standsAlone } from '../feed/feed-widgets';
+import { useOpenOnMark } from '../feed/search-target';
 
 type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 /** A part as the rules below read it: its type and the fields the feed build put on it. */

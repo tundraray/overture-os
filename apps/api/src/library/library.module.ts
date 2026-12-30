@@ -1,14 +1,16 @@
 import { Module } from '@nestjs/common';
+
 import { AccessModule } from '../access/access.module';
 import { IdentityModule } from '../identity/identity.module';
 import { SettingsModule } from '../settings/settings.module';
-import { LibraryChatService } from './tools/library-chat.service';
+
 import { LibraryPanelService } from './library-panel.service';
+import { LibrarySettingsService } from './library-settings';
+import { LibraryService } from './library.service';
 import { Audiences } from './records/audiences';
 import { LibraryRecords } from './records/library-records';
 import { LibrarySave } from './records/library-save';
-import { LibrarySettingsService } from './library-settings';
-import { LibraryService } from './library.service';
+import { LibraryChatService } from './tools/library-chat.service';
 
 /**
  * The library's port module (port-module-split.md, design-library.md KD-6): the services — the

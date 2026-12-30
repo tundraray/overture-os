@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
 import { AgentFailureReasonSchema } from '../agents/agents';
+import { ApiErrorSchema } from '../conversations/threads';
+
 import {
   MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
   ModelProviderNameSchema,
   ProviderRefusalReasonSchema,
 } from './model-providers';
-import { ApiErrorSchema } from '../conversations/threads';
 
 /**
  * Model catalogue, model defaults, grants and "My access" (design-access.md and design-core.md of

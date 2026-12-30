@@ -1,8 +1,7 @@
 import {
-  type SessionTaskStatus,
   SessionTaskStatusSchema,
+  type SessionTaskStatus,
 } from '@overture-os/contracts';
-
 import type { SessionTask } from '@overture-os/db';
 
 const { pending } = SessionTaskStatusSchema.enum;

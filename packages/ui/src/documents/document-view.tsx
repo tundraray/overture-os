@@ -1,8 +1,6 @@
 'use client';
 
-import { useCopyToClipboard } from '../use-copy-to-clipboard';
-import { Button } from '../button';
-import { PanelReadError } from '../panel-read';
+import { ArrowLeft, LoaderCircle, PencilOff } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
@@ -11,20 +9,23 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ArrowLeft, LoaderCircle, PencilOff } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import type { EditableDocument, ShownDocument } from '@overture-os/client';
 import type { Document } from '@overture-os/contracts';
-import {
-  useReloadDocument,
-  DocumentCommentedText,
-  type DocumentTextComments,
-  DocumentText,
-} from './document-parts';
+
+import { isNotFound } from '../admin-errors';
+import { useLogger, type AppLogger } from '../app-platform';
+import { Button } from '../button';
 import { useShellServices } from '../lib/shell/shell-services';
 import { useFollowUp } from '../lib/shell/use-follow-up';
+import { PanelReadError } from '../panel-read';
 import { TabReloadError } from '../tab-state';
+import { useCopyToClipboard } from '../use-copy-to-clipboard';
+import { useResource, type Resource } from '../use-resource';
+
 import type { BlockEditor } from './block-editor/block-editor';
 import { BlockEditorView } from './block-editor/block-editor-view';
 import { BlockFieldRoom } from './block-editor/block-field-room';
@@ -32,16 +33,18 @@ import { BLOCK_KIND_NAMES } from './block-editor/block-kinds';
 import { TouchToolbar } from './block-editor/touch-toolbar';
 import { isEditable, isReadOnly, takesComments } from './document-access';
 import { DocumentEditor, type LostAccess } from './document-editor';
+import {
+  DocumentCommentedText,
+  DocumentText,
+  useReloadDocument,
+  type DocumentTextComments,
+} from './document-parts';
 import { ProposalBlock, ProposalView } from './document-proposal';
 import {
   DocumentHistory,
   type HistoryView,
   type VersionMode,
 } from './document-versions';
-import type { EditableDocument, ShownDocument } from '@overture-os/client';
-import { useResource, type Resource } from '../use-resource';
-import { isNotFound } from '../admin-errors';
-import { useLogger, type AppLogger } from '../app-platform';
 import type { EditDraft } from './edit-drafts';
 import { isHeld } from './leave-guard';
 
@@ -137,13 +140,13 @@ export function useDocumentView({
   if (current !== undefined && current !== edited && isEditable(current))
     setEdited(current);
   const unsaved = useStore(leaveGuard, (state) => isHeld(state, draftKey));
-  const lost: LostAccess | null = !unsaved
-    ? null
-    : isNotFound(read.error)
+  const lost: LostAccess | null = unsaved
+    ? isNotFound(read.error)
       ? 'gone'
       : current !== undefined && !isEditable(current)
         ? 'forbidden'
-        : null;
+        : null
+    : null;
   const data = lost !== null && edited !== null ? edited : current;
   const view: View = lost === null ? chosenView : { name: 'document' };
   const threadId = data?.access === 'owner' ? data.threadId : null;
@@ -400,11 +403,11 @@ export function useDocumentView({
     if (current === undefined) return undefined;
     return {
       title: current.title,
-      version: !isEditable(current)
-        ? null
-        : view.name === 'version'
+      version: isEditable(current)
+        ? view.name === 'version'
           ? view.version
-          : current.version,
+          : current.version
+        : null,
     };
   })();
 

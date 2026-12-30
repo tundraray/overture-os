@@ -1,4 +1,5 @@
-import type { ConversationTasksRepository, SessionTask } from '@overture-os/db';
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   SessionTaskStatusSchema,
@@ -7,24 +8,25 @@ import {
   TASK_LIST_TOOL,
   TASK_UPDATE_TOOL,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+import type { ConversationTasksRepository, SessionTask } from '@overture-os/db';
 
 import { descriptionLine } from '../../start/chat-listing';
 import {
-  taskLine,
+  done,
+  refused,
+  type InCommitAgentTool,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
+
+import {
   decideTaskChange,
   TASK_DELETED,
+  taskLine,
   type TaskChangeCall,
   type TaskCreateArgs,
   type TaskUpdateArgs,
 } from './task-list-rules';
-import {
-  done,
-  type InCommitAgentTool,
-  refused,
-  type ToolCaller,
-  type ToolRunResult,
-} from '../tool';
 
 /** Field limits of the tools contract. */
 const SUBJECT_MAX_LENGTH = 200;

@@ -1,22 +1,6 @@
 'use client';
 
-import { STAR_ICON_CLASS } from '../../message-actions';
-import { Button } from '../../button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../dialog';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import { Skeleton } from '../../skeleton';
-import {
-  USER_SEARCH_DELAY_MS,
-  useDebouncedValue,
-} from '../../use-debounced-value';
-import { useLoadOnView } from '../../use-load-on-view';
-import { MarkedTextView } from '../../marked-text';
-import { Segments } from '../../segments';
-import { ComposerActionRow } from '../../composer-add-menu';
-import { useLogger } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { describeApiError } from '@overture-os/client';
+import { SearchIcon, StarIcon } from 'lucide-react';
 import {
   useId,
   useRef,
@@ -24,13 +8,30 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import type { PromptHistoryRow } from '@overture-os/contracts';
-import { SearchIcon, StarIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { usePagedResource, type PagedResource } from '../../use-resource';
+import { describeApiError } from '@overture-os/client';
+import type { PromptHistoryRow } from '@overture-os/contracts';
+
+import { useLogger } from '../../app-platform';
+import { Button } from '../../button';
+import { ComposerActionRow } from '../../composer-add-menu';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../dialog';
 import { formatListTime } from '../../formats';
+import { Input } from '../../input';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useConversationName } from '../../lib/shell/use-assistant';
+import { MarkedTextView } from '../../marked-text';
+import { STAR_ICON_CLASS } from '../../message-actions';
+import { Segments } from '../../segments';
+import { Skeleton } from '../../skeleton';
+import {
+  useDebouncedValue,
+  USER_SEARCH_DELAY_MS,
+} from '../../use-debounced-value';
+import { useLoadOnView } from '../../use-load-on-view';
+import { usePagedResource, type PagedResource } from '../../use-resource';
+import { cn } from '../../utils';
 
 /**
  * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the user's sent texts, starred first, searched by the
@@ -168,7 +169,7 @@ function PromptsBody({
   const onListKey = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const all = rows();
-    const at = all.findIndex((row) => row === event.target);
+    const at = all.indexOf(event.target as HTMLElement);
     if (at === -1) return;
     event.preventDefault();
     const next = at + (event.key === 'ArrowDown' ? 1 : -1);
@@ -358,7 +359,7 @@ function PromptRow({
   });
   const time = formatListTime(format, row.sentAt);
   // The list shows the text on its lines' room: line breaks as spaces, one character each, so the marks stay in place.
-  const flat = row.text.replace(/[\r\n]/g, ' ');
+  const flat = row.text.replaceAll(/[\r\n]/g, ' ');
 
   const toggle = async (): Promise<void> => {
     const next = !starred;

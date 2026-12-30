@@ -1,12 +1,13 @@
 import type { Logger } from '@overture-os/common';
 import { TaskStatusSchema } from '@overture-os/contracts';
 import type { Db, RuntimeInboxRow, RuntimeTaskRow } from '@overture-os/db';
+
 import type { CrashPoints } from '../crash-points';
-import type { Inbox } from '../messaging/inbox';
+import { toStepMessage, type Inbox } from '../messaging/inbox';
 import type { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
+
 import type { GuardResult, StepContext, StepMessage } from './step-contract';
-import { toStepMessage } from '../messaging/inbox';
 
 const { running } = TaskStatusSchema.enum;
 

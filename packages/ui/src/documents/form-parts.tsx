@@ -1,14 +1,17 @@
 'use client';
+
+import { TriangleAlert } from 'lucide-react';
 import {
   useEffect,
   useRef,
   useState,
-  type ReactNode,
   type ComponentProps,
+  type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import { TriangleAlert } from 'lucide-react';
+
 import { cn } from '../utils';
+
 export { FormError } from '../form-feedback';
 export const CAPTION = 'text-caption';
 /**

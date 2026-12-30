@@ -1,5 +1,7 @@
 'use client';
 
+import { useAui, useAuiState } from '@assistant-ui/react';
+import { RotateCwIcon } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
@@ -9,66 +11,66 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { useAui, useAuiState } from '@assistant-ui/react';
-import type { NotificationLevel } from '@overture-os/contracts';
-import { useStore } from 'zustand';
-import { RotateCwIcon } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
 
 import {
-  createCoalescedRunner,
-  REREAD_INTERVAL_MS,
-  groupThreads,
-  shownState,
-  eachOf,
-  type ListPlaceActions,
-  markItemsOf,
-  type Mark,
   besideTabOf,
-  selectedTabOf,
+  createCoalescedRunner,
   describeApiError,
+  eachOf,
+  groupThreads,
   isApiRequestError,
+  listEntriesOf,
+  markItemsOf,
+  REREAD_INTERVAL_MS,
+  SELECTED_TARGET,
+  selectedTabOf,
+  shownState,
+  type ListPlaceActions,
+  type Mark,
   type ThreadGroup,
   type ThreadListEntry,
-  listEntriesOf,
-  SELECTED_TARGET,
 } from '@overture-os/client';
+import type { NotificationLevel } from '@overture-os/contracts';
+
+import { useAppPath, useLogger } from '../../../app-platform';
 import { Button } from '../../../button';
 import { ChatHistoryEmpty, ChatHistoryError } from '../../../chat-sidebar';
-import { HistoryGroups } from '../../../history-groups';
-import type { RowPlace } from '../../../move-to-section-menu';
-import {
-  type RowSelection,
-  HistorySelection,
-} from '../../../history-selection';
-import { Skeleton } from '../../../skeleton';
-import { useLoadOnView } from '../../../use-load-on-view';
-import { useNow } from '../../../use-now';
-import {
-  actionsButtonOf,
-  focusTargetAmong,
-  focusTargetAfterRemoval,
-  rowsOf,
-  THREAD_ROW_ATTRIBUTE,
-  THREAD_LINK_SELECTOR,
-} from '../../../history-focus';
-import type { SelectionActions } from '../../../selection-bar';
-import { useAppPath, useLogger } from '../../../app-platform';
 import { focusAfterNewChat } from '../../../focus';
 import {
-  useShellServices,
+  actionsButtonOf,
+  focusTargetAfterRemoval,
+  focusTargetAmong,
+  rowsOf,
+  THREAD_LINK_SELECTOR,
+  THREAD_ROW_ATTRIBUTE,
+} from '../../../history-focus';
+import { HistoryGroups } from '../../../history-groups';
+import {
+  HistorySelection,
+  type RowSelection,
+} from '../../../history-selection';
+import { DeleteThreadDialog } from '../../../lib/shell/delete-thread-dialog';
+import {
   useAccess,
+  useShellServices,
   useShellStatus,
 } from '../../../lib/shell/shell-services';
-import { useOpenBranch } from '../../chat/thread/use-open-branch';
-import { DeleteThreadDialog } from '../../../lib/shell/delete-thread-dialog';
-import { ThreadHistoryItem } from './thread-history-item';
 import { useEnableNotifications } from '../../../lib/shell/use-enable-notifications';
 import {
   useRestoreFromArchive,
   useUnarchiveThread,
 } from '../../../lib/shell/use-restore-from-archive';
+import type { RowPlace } from '../../../move-to-section-menu';
+import type { SelectionActions } from '../../../selection-bar';
+import { Skeleton } from '../../../skeleton';
+import { useLoadOnView } from '../../../use-load-on-view';
+import { useNow } from '../../../use-now';
+import { useOpenBranch } from '../../chat/thread/use-open-branch';
+
+import { ThreadHistoryItem } from './thread-history-item';
 import { useArchivedNotice, useArchiveThread } from './use-archive-thread';
 import { useFocusAfterRemoval } from './use-focus-after-removal';
 
@@ -740,9 +742,7 @@ export function ThreadHistoryList() {
       }),
     restore: async (entries) => {
       const restored = await eachOf(entries, async (entry) =>
-        entry.remoteId === undefined
-          ? false
-          : await unarchiveThread(entry.remoteId),
+        entry.remoteId === undefined ? false : unarchiveThread(entry.remoteId),
       );
       // Only the server knows where the conversations return (KD-2); a failed read shows the list's own error.
       if (restored.length > 0) await aui.threads.reload();
@@ -791,7 +791,7 @@ export function ThreadHistoryList() {
           isActive={entry.id === mainThreadId}
           titlePending={
             entry.remoteId !== undefined &&
-            titleWaiting[entry.remoteId] === true
+            Boolean(titleWaiting[entry.remoteId])
           }
           // A failed PATCH: the list adapter shows the toast, the runtime rolls the title back and logs the rejection.
           onRename={(title) => aui.threads.item({ id: entry.id }).rename(title)}

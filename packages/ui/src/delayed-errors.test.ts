@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { DelayedMessage } from '@overture-os/contracts';
+
 import { ApiRequestError } from '@overture-os/client';
-import { testTranslator } from './test-support';
+import type { DelayedMessage } from '@overture-os/contracts';
+
 import {
-  delayRefusedText,
   delayedActionErrorText,
   delayedReasonText,
+  delayRefusedText,
 } from './delayed-errors';
+import { testTranslator } from './test-support';
 
 const t = testTranslator('chat');
 

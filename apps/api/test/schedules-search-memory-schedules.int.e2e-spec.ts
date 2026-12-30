@@ -18,6 +18,8 @@
 //   - NFR-03 (pass period under a minute) is a constant, not tested; NFR-05 (360 px) is checked in a browser during the screens.
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   createLatch,
   LOAD_TOOLS_TOOL,
@@ -27,27 +29,28 @@ import {
 } from '@overture-os/agents/testing';
 import {
   ASK_USER_TOOL,
-  type ConversationView,
   CREATE_RECORD_TOOL,
   LIST_SCHEDULES_TOOL,
   LIST_TASKS_TOOL,
   MANAGE_SCHEDULE_TOOL,
   MANAGE_TASK_TOOL,
   RUN_CODE_TOOL,
-  type ScheduleBody,
   ScheduleListResponseSchema,
-  type ScheduleRule,
-  ScheduleRunViewSchema,
-  type ScheduleRunsPage,
   ScheduleRunsPageSchema,
+  ScheduleRunViewSchema,
   ScheduleViewSchema,
   SET_PERSONAL_INSTRUCTIONS_TOOL,
+  type ConversationView,
+  type ScheduleBody,
+  type ScheduleRule,
+  type ScheduleRunsPage,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { fixtureCallsOf } from '@overture-os/mcp-fixture';
-import { type Clock, systemClock } from '@overture-os/runtime';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { systemClock, type Clock } from '@overture-os/runtime';
+
 import { ScheduleTriggersService } from '../src/schedules/schedule-triggers.service';
+
 import {
   allowRole,
   auditOf,
@@ -55,10 +58,10 @@ import {
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import {
   appOfBoot,
   createTestApp,

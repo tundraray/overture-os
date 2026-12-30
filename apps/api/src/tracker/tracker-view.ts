@@ -1,11 +1,11 @@
 import {
+  TrackerAuthorSchema,
+  TrackerTaskPrioritySchema,
+  TrackerTaskStatusSchema,
   type ConversationState,
   type TrackerFeedItem,
   type TrackerTaskConversation,
   type TrackerTaskSummary,
-  TrackerAuthorSchema,
-  TrackerTaskPrioritySchema,
-  TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
 import type {
   TrackerTaskEventRow,

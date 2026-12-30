@@ -1,7 +1,9 @@
 import fc from 'fast-check';
+
 import type { TextDelta } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import { systemClock } from '@overture-os/runtime';
+
 import { DeltaPublisher } from './delta-publisher';
 
 const OWNER_ID = '6f1c1a52-3a43-4a8e-9d0f-2f8f3c1b7a01';

@@ -1,10 +1,12 @@
 'use client';
 
 import { useMessages, useTranslations } from 'use-intl';
+
 import {
   AGENTS_TOOL_CONFIRMATION,
   type DecisionRequest,
 } from '@overture-os/contracts';
+
 import {
   ApprovalActions,
   ApprovalCardSummary,
@@ -23,6 +25,7 @@ import { runCodeView } from '../../../../run-code';
 import { valueRows } from '../../../../value-row-format';
 import { ValueRows } from '../../../../value-rows';
 import { OriginLabel } from '../origin-label';
+
 import { APPROVE, REJECT, SendFailed, useCallLabels } from './decision-parts';
 
 const ALLOW_IN_CONVERSATION: DecisionRequest = {

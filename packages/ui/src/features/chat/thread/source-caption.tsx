@@ -1,11 +1,13 @@
 'use client';
 
-import { useLocale, useTranslations } from 'use-intl';
-import { LanguageSchema, threadPath } from '@overture-os/contracts';
 import { useAuiState } from '@assistant-ui/react';
-import { sourceCaption } from '../../../source-caption';
-import { ShellLink } from '../../../shell-link';
+import { useLocale, useTranslations } from 'use-intl';
+
+import { LanguageSchema, threadPath } from '@overture-os/contracts';
+
 import { useAssistant } from '../../../lib/shell/use-assistant';
+import { ShellLink } from '../../../shell-link';
+import { sourceCaption } from '../../../source-caption';
 import { useFeedSelector } from '../feed/feed-context';
 
 export const useSourceCaption = (): string | null => {

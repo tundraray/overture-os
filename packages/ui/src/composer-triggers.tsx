@@ -1,4 +1,7 @@
 'use client';
+
+import type { TriggerItem, TriggerMatcher } from '@assistant-ui/react';
+import { ClockIcon } from 'lucide-react';
 import {
   Fragment,
   useId,
@@ -9,18 +12,19 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { ClockIcon } from 'lucide-react';
-import type { TriggerMatcher, TriggerItem } from '@assistant-ui/react';
-import type { MentionOptionsResponse } from '@overture-os/contracts';
+
 import type { ChatApi, Pill } from '@overture-os/client';
-import type { ComposerCommand, ChatRecordRow } from './composer-records';
+import type { MentionOptionsResponse } from '@overture-os/contracts';
+
+import type { ChatRecordRow, ComposerCommand } from './composer-records';
+import { formatListTime } from './formats';
 import { useCompactCommand } from './history-mark';
-import { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
-import { useResource } from './use-resource';
+import { useConversationName } from './lib/shell/use-assistant';
 import { MENTION_KIND_ICON, mentionKey } from './mention-pill';
 import { StateBadge } from './state-badge';
-import { formatListTime } from './formats';
-import { useConversationName } from './lib/shell/use-assistant';
+import { useDebouncedValue, USER_SEARCH_DELAY_MS } from './use-debounced-value';
+import { useResource } from './use-resource';
+
 /** GET /api/mentions takes at most this many characters of the text after `@`. */
 const MENTION_QUERY_MAX = 200;
 

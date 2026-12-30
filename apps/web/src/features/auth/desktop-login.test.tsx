@@ -1,9 +1,12 @@
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
+
 import { currentUser, fixtureId } from '@overture-os/contracts/testing';
+
 import { server } from '@/test/msw-server';
 import { render, screen } from '@/test/render';
+
 import { DesktopLogin } from './desktop-login';
 
 it('asks for confirmation again when the browser switches accounts and stays on the page if refused', async () => {

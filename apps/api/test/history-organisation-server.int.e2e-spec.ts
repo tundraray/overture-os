@@ -25,9 +25,13 @@
 //   schedules and tracker links are no entries of the file, so the import has nothing to carry); AC-03.5 (a 25 MB conversation).
 
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { inputLines, modelError } from '@overture-os/agents/testing';
 import {
   ArchiveResponseSchema,
-  type ConversationView,
   ConversationSearchResponseSchema,
   FileSummarySchema,
   NOTEPAD_CREATE_TOOL,
@@ -36,12 +40,10 @@ import {
   START_AGENT_TOOL,
   ThreadOutlineResponseSchema,
   ThreadSummarySchema,
+  type ConversationView,
 } from '@overture-os/contracts';
-import { inputLines, modelError } from '@overture-os/agents/testing';
 import { waitFor } from '@overture-os/db/testing';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -50,10 +52,10 @@ import {
   useRunModels,
 } from './support/access';
 import {
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';

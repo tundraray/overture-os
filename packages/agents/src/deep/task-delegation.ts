@@ -1,23 +1,25 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
-  type ChildFinishedPayload,
   RecordNameSchema,
-  ToolOutcomeSchema,
-  type SettingsValue,
   TASK_TOOL,
   ToolFileIdsSchema,
+  ToolOutcomeSchema,
+  type ChildFinishedPayload,
   type FileSummary,
+  type SettingsValue,
 } from '@overture-os/contracts';
 import type { StoredToolResult } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
-import { z } from 'zod';
 
-import { descriptionLine } from '../start/chat-listing';
-import type { CallState } from '../session/call-state';
-import type { HistoryEntry } from '../session/history-entries';
 import type { CallEnding } from '../session/call-records';
+import type { CallState } from '../session/call-state';
 import type { History } from '../session/history';
+import type { HistoryEntry } from '../session/history-entries';
 import { AnswerFieldSchema } from '../session/sessions';
+import { briefOfTask, type DeepAgentBrief } from '../start/brief';
+import { descriptionLine } from '../start/chat-listing';
 import { childTooDeep, startChild } from '../tools/agents/start-child';
 import { resultForModel } from '../tools/results/large-result';
 import type {
@@ -25,19 +27,19 @@ import type {
   ToolCaller,
   ToolDeclaration,
 } from '../tools/tool';
-import { briefOfTask, type DeepAgentBrief } from '../start/brief';
+
 import type { DeepAgent } from './deep-agent';
 import { delegationTeam, subagentStart } from './deep-definition';
 import {
-  type AcceptedDelegation,
-  type DelegationCall,
-  type DelegationDecision,
   decideDelegations,
   itemText,
   resultTable,
-  type SubagentEnd,
   subagentEnd,
   TASK_TABLE_MAX_CHARS,
+  type AcceptedDelegation,
+  type DelegationCall,
+  type DelegationDecision,
+  type SubagentEnd,
   type TaskArgs,
 } from './delegation-rules';
 
@@ -135,11 +137,11 @@ function loggedTaskArgs({
   return {
     subagentType: descriptionLine(subagentType).slice(0, 80),
     form:
-      description !== undefined
-        ? 'single'
-        : items !== undefined
-          ? 'list'
-          : null,
+      description === undefined
+        ? items === undefined
+          ? null
+          : 'list'
+        : 'single',
     items: items?.length ?? null,
     answerFields: answerFields?.length ?? null,
     files: files ?? null,
@@ -384,17 +386,17 @@ export async function delegationClosings(
     const taskIds = call.delegation?.taskIds ?? [];
     const ends = taskIds.map((taskId) => subagentEnd(finished.get(taskId)));
     const args = TaskArgsSchema.parse(call.args);
-    for (const [index, taskId] of taskIds.entries()) {
-      logger.info('task delegation closed', {
-        agentId,
-        ownerId,
-        callId: call.callId,
+    logger.info('task delegation closed', {
+      agentId,
+      ownerId,
+      callId: call.callId,
+      subagent: args.subagentType,
+      tasks: taskIds.map((taskId, index) => ({
         taskId,
-        subagent: args.subagentType,
         status: ends[index]?.status ?? null,
         reason: finished.get(taskId)?.failure?.reason ?? null,
-      });
-    }
+      })),
+    });
     const [childTaskId] = taskIds;
     const [end] = ends;
     const single =

@@ -1,11 +1,13 @@
 'use client';
 
-import { Button } from '../button';
-import { cn } from '../utils';
-import { Checkbox } from '../checkbox';
+import { ArrowLeft, ChevronsUpDown, Info, LoaderCircle } from 'lucide-react';
 import { useId, useState, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
-import { ArrowLeft, ChevronsUpDown, Info, LoaderCircle } from 'lucide-react';
+
+import { Button } from '../button';
+import { Checkbox } from '../checkbox';
+import { cn } from '../utils';
+
 import { CAPTION, FormChoice, FormError } from './form-parts';
 import type { DiffLine, LineDiff } from './line-diff';
 
@@ -341,11 +343,11 @@ export function TextDiff({
       </div>
       {diff === undefined || unchanged ? (
         <p className="text-muted-foreground text-body">
-          {diff !== undefined
-            ? t('noChanges')
-            : decision !== undefined
-              ? t('tooManyToChoose')
-              : t('tooLarge')}
+          {diff === undefined
+            ? decision === undefined
+              ? t('tooLarge')
+              : t('tooManyToChoose')
+            : t('noChanges')}
         </p>
       ) : (
         <DiffLines diff={diff} selection={selection} />
@@ -380,7 +382,7 @@ function DecisionRow({
   const { deciding, choosing, failed } = decision;
   const busy = deciding !== null || choosing;
   const partial = kept !== null && kept.count < kept.total;
-  const noneKept = kept !== null && kept.count === 0;
+  const noneKept = kept?.count === 0;
   const press = (action: () => void) => () => {
     if (!busy) action();
   };

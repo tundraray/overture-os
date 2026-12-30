@@ -25,6 +25,31 @@ import {
 } from '@assistant-ui/tap/react-shim';
 
 import {
+  describeApiError,
+  isActionChip,
+  isApiRequestError,
+  isBusy,
+  isCliChip,
+  isRecordChip,
+  isThreadTaken,
+  liveTail,
+  NEW_THREAD_TARGET,
+  quotedText,
+  returnMessage,
+  screenOf,
+  settledFeed,
+  TEST_RUN_ACTION,
+  type CliChip,
+  type ComposerFile,
+  type ComposerSeed,
+  type FeedState,
+  type FeedStore,
+  type FeedView,
+  type Pill,
+  type SeedTarget,
+  type SendFailure,
+} from '@overture-os/client';
+import {
   choosesTrainer,
   chosenRecords,
   inPlanMode,
@@ -36,39 +61,13 @@ import {
 
 import type { AppLogger, CliOnComputer } from '../../../app-platform';
 import { focusShellTarget } from '../../../focus';
-
-import {
-  quotedText,
-  describeApiError,
-  isApiRequestError,
-  isActionChip,
-  isCliChip,
-  isRecordChip,
-  returnMessage,
-  screenOf,
-  NEW_THREAD_TARGET,
-  TEST_RUN_ACTION,
-  type CliChip,
-  type ComposerFile,
-  type ComposerSeed,
-  type Pill,
-  type SeedTarget,
-  type SendFailure,
-  type FeedState,
-  type FeedStore,
-  isBusy,
-  isThreadTaken,
-  liveTail,
-  settledFeed,
-  type FeedView,
-} from '@overture-os/client';
-
-import { stepsFirst, turnPathOf } from '../thread/turn-chain';
-import { cliSendOf, isFolderError, PlaceError } from '../cli/cli-place';
-import { standsAlone, type FeedWidgets } from './feed-widgets';
 import type { ShellServices } from '../../../lib/shell/shell-services';
-import { isQuoteInfo } from '../quote';
 import { noSubscription } from '../../../no-subscription';
+import { cliSendOf, isFolderError, PlaceError } from '../cli/cli-place';
+import { isQuoteInfo } from '../quote';
+import { stepsFirst, turnPathOf } from '../thread/turn-chain';
+
+import { standsAlone, type FeedWidgets } from './feed-widgets';
 
 /** A part of a message's content as the feed gives it. */
 type TurnContentPart = Exclude<ThreadMessageLike['content'], string>[number];

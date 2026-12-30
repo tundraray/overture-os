@@ -1,16 +1,19 @@
 import type { INestApplication } from '@nestjs/common';
+import type { App } from 'supertest/types.js';
+import { z } from 'zod';
+
 import {
   AdminUserDetailSchema,
   ApiErrorSchema,
   CatalogModelSchema,
   GrantSchema,
   ModelDefaultsSchema,
+  modelProvider,
   ModelProviderErrorCode,
   ModelProviderViewSchema,
   RoleLevelsSchema,
   RoleSummarySchema,
   UserLevelsSchema,
-  modelProvider,
   type CatalogModel,
   type CreateGrantBody,
   type Grant,
@@ -22,8 +25,7 @@ import {
   type UserLevel,
 } from '@overture-os/contracts';
 import type { DatabaseConnection } from '@overture-os/db';
-import type { App } from 'supertest/types.js';
-import { z } from 'zod';
+
 import { expectBody } from './api';
 import { runName } from './mcp-servers';
 import { apiRequest, type Session } from './session';
@@ -345,7 +347,7 @@ async function saveLevels(
   app: TestApp,
   admin: Session,
   holder: GrantHolder,
-  levels: ReadonlyArray<HeldLevel & { readonly server: string }>,
+  levels: readonly (HeldLevel & { readonly server: string })[],
 ): Promise<void> {
   if ('roleId' in holder) {
     const servers = levels.map(({ server, level, marks }) => {

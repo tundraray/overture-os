@@ -1,14 +1,17 @@
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+
 import {
-  type RunningAgentsSettings,
   UpdateRunningAgentsSettingsBodySchema,
+  type RunningAgentsSettings,
   type UpdateRunningAgentsSettingsBody,
 } from '@overture-os/contracts';
+
+import { RouteOutcome } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
-import { SettingsService, settingsResponse } from './settings.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
+
+import { settingsResponse, SettingsService } from './settings.service';
 
 const RUNNING_AGENTS_SETTINGS = 'running_agents_settings';
 

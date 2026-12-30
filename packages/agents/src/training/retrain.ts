@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   ASSESSED_TASKS_MIN,
@@ -12,22 +14,22 @@ import type {
   SettingsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
 
 import type { AccessGate } from '../access-gate';
 import type { History } from '../session/history';
 import {
   done,
-  type InCommitAgentTool,
   refused,
+  type InCommitAgentTool,
   type ToolRunResult,
 } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
+
 import { POOL_TASKS } from './pool';
 import {
-  type RoundTasks,
   roundTasks,
   selfLearningSettings,
+  type RoundTasks,
 } from './training-reads';
 
 /** The trainer's tool that starts a new round of a training (trainer-continue design-server.md, KD-4). */

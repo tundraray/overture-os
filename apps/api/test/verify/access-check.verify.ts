@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
+
 import { AccessService } from '../../src/access/access.service';
 import {
   allowRole,
@@ -83,9 +84,12 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
         users.push(owner.id);
 
         // Given: ten roles of sixteen rights each — the three servers and the thirteen tools — and the model with a quota
-        const servers = Object.keys(TOOLS_OF_SOURCE) as Array<
-          keyof typeof TOOLS_OF_SOURCE
-        >;
+        const servers = Object.keys(
+          TOOLS_OF_SOURCE,
+        ) as (keyof typeof TOOLS_OF_SOURCE)[];
+        const tools = servers.flatMap((source) =>
+          TOOLS_OF_SOURCE[source].map((tool) => ({ source, tool })),
+        );
         for (let index = 0; index < ROLES; index += 1) {
           const role = await allowRole(harness.app, admin, {
             name: `n1-${index}`,
@@ -93,17 +97,16 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
             servers: servers.map(runName),
           });
           roles.push(role.id);
-          for (const source of servers)
-            for (const tool of TOOLS_OF_SOURCE[source])
-              await grantTo(
-                harness.app,
-                admin,
-                { roleId: role.id },
-                {
-                  effect: 'allow',
-                  target: { kind: 'tool', server: runName(source), tool },
-                },
-              );
+          for (const { source, tool } of tools)
+            await grantTo(
+              harness.app,
+              admin,
+              { roleId: role.id },
+              {
+                effect: 'allow',
+                target: { kind: 'tool', server: runName(source), tool },
+              },
+            );
           await role.add(owner);
         }
         const [firstRole] = roles;

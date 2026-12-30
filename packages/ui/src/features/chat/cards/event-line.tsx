@@ -1,13 +1,6 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import { useEffect, useState } from 'react';
-import {
-  CliInterruptionSchema,
-  type AgentStatus as AgentStatusValue,
-  type HistoryEvent,
-} from '@overture-os/contracts';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useAuiState } from '@assistant-ui/react';
 import {
   BanIcon,
   BellIcon,
@@ -16,36 +9,45 @@ import {
   GitBranchIcon,
   PlayIcon,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
 import {
-  type ProviderFailureReason,
-  isProviderFailureReason,
   formatModel,
+  isProviderFailureReason,
   STOP_EVENTS,
-  type ModelNames,
-  type EventPartData,
   type AnswerRefusedPartData,
+  type EventPartData,
+  type ModelNames,
   type NewsPartData,
+  type ProviderFailureReason,
 } from '@overture-os/client';
-import { useAuiState } from '@assistant-ui/react';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
-import { MarkLine, HistoryMark, type MarkEvent } from '../../../history-mark';
-import { AgentStatus } from '../../../agent-status';
-import { QuotaFailureLine, quotaRowOf } from '../../../quota-failure';
+import {
+  CliInterruptionSchema,
+  threadPath,
+  type AgentStatus as AgentStatusValue,
+  type HistoryEvent,
+} from '@overture-os/contracts';
+
 import {
   failureReasonText,
   providerFailureHint,
   providerFailureText,
 } from '../../../agent-format';
+import { AgentStatus } from '../../../agent-status';
+import { useLogger } from '../../../app-platform';
+import { Button } from '../../../button';
 import { formatListTime } from '../../../formats';
-import { ShellLink } from '../../../shell-link';
+import { HistoryMark, MarkLine, type MarkEvent } from '../../../history-mark';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useConversationName } from '../../../lib/shell/use-assistant';
+import { QuotaFailureLine, quotaRowOf } from '../../../quota-failure';
+import { ShellLink } from '../../../shell-link';
+import { useResource } from '../../../use-resource';
+import { cn } from '../../../utils';
 import { useCli } from '../cli/use-cli';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
-import { useResource } from '../../../use-resource';
 import { useTakesMessages } from '../thread/thread-context';
-import { useLogger } from '../../../app-platform';
 
 /** Events that mark a moment rather than a status. */
 type StatusEvent = Exclude<HistoryEvent, MarkEvent | 'forked'>;
@@ -210,7 +212,7 @@ function ForkDivider({ at }: { at: string }) {
       state.view?.kind === 'thread' ? state.view.thread.forkedFrom : null,
     null,
   );
-  const imported = forkedFrom !== null && forkedFrom.threadId === null;
+  const imported = forkedFrom?.threadId === null;
   const sourceId = forkedFrom?.threadId ?? null;
   const sourceTitle = forkedFrom?.title ?? null;
   const Icon = imported ? FileUpIcon : GitBranchIcon;

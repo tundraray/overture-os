@@ -1,12 +1,5 @@
-import {
-  type CliChoice,
-  NotificationLevelSchema,
-  ReasoningLevelSchema,
-  type ToolPair,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -14,9 +7,18 @@ import {
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
+import {
+  NotificationLevelSchema,
+  ReasoningLevelSchema,
+  type CliChoice,
+  type ToolPair,
+} from '@overture-os/contracts';
+
 import { agentVersions } from './agent-versions';
+import { app } from './app';
 import { conversationSections } from './conversation-sections';
 import {
   createdAt,

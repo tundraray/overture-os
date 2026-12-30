@@ -1,33 +1,35 @@
-import type { MessagesRepository } from '@overture-os/db';
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
-  type ChipRecord,
-  type FileSummary,
   RecordNameSchema,
   START_AGENT_TOOL,
   ToolFileIdsSchema,
+  type ChipRecord,
+  type FileSummary,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+import type { MessagesRepository } from '@overture-os/db';
 
 import type { AccessAudit, AccessGate } from '../../access-gate';
 import {
+  CLI_REFUSAL_TEXT,
   type CliAccess,
   type CliStartRefusal,
-  CLI_REFUSAL_TEXT,
 } from '../../cli/cli-access';
 import type { ConversationFiles } from '../../files/conversation-files';
-import type { RecordLibrary } from '../../start/record-library';
 import type { History } from '../../session/history';
 import type { Sessions } from '../../session/sessions';
+import type { RecordLibrary } from '../../start/record-library';
 import {
   auditStartRefusal,
-  type NamedStartRequest,
-  type NamedStartResolution,
   resolveNamedStart,
   resolveStart,
+  type NamedStartRequest,
+  type NamedStartResolution,
   type StartDeps,
 } from '../../start/resolve-start';
 import { FORK_AGENT, type InCommitAgentTool, type ToolCaller } from '../tool';
+
 import {
   refuseMissingFile,
   refuseStart,

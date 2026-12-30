@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import type { ModelVerdict } from '@overture-os/agents';
 import type {
   ModelPrice,
@@ -5,7 +7,7 @@ import type {
   ProviderReadiness,
   ReasoningLevel,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
+
 import { modelChoiceRefusal } from './model-choice';
 
 const PRICE: ModelPrice = {

@@ -1,10 +1,3 @@
-import type {
-  Attempt,
-  BaseReplay,
-  RoundEnd,
-  TestRunPlan,
-  TestRunTest,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -14,11 +7,20 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { externalJsonb, externalText } from './helpers';
-import { agents } from './agents';
+
+import type {
+  Attempt,
+  BaseReplay,
+  RoundEnd,
+  TestRunPlan,
+  TestRunTest,
+} from '@overture-os/contracts';
+
 import { agentVersions } from './agent-versions';
+import { agents } from './agents';
 import { app } from './app';
 import { conversations } from './conversations';
+import { externalJsonb, externalText } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**

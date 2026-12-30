@@ -9,6 +9,7 @@ import { isFinished, type Task } from '@overture-os/runtime';
 
 import { scriptEndingOf } from '../session/script-ending';
 import { descendantsOf, scriptTasksOf } from '../session/task-tree';
+
 import { runTasks } from './training-tree';
 
 /**

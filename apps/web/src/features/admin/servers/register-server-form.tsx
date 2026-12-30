@@ -1,37 +1,39 @@
 'use client';
 
-import {
-  cn,
-  useDebouncedValue,
-  serverRules,
-  TokenField,
-  AdminForm,
-  AdminRadioField,
-  CAPTION,
-  AdminTextField,
-  type AdminRadioOption,
-  type ServersTranslator,
-  useShellServices,
-  PageHeader,
-  useAdminTitles,
-} from '@overture-os/ui';
-import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { useId, useState, type ReactNode } from 'react';
+
+import { adminPath, adminRecordPath } from '@overture-os/client';
 import {
   MCP_SERVER_NAME_MAX_LENGTH,
   McpServerNameSchema,
   type McpServerMode,
   type RegisterMcpServerBody,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminRadioField,
+  AdminTextField,
+  CAPTION,
+  cn,
+  PageHeader,
+  serverRules,
+  TokenField,
+  useAdminTitles,
+  useDebouncedValue,
+  useShellServices,
+  type AdminRadioOption,
+  type ServersTranslator,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { logger } from '@/lib/logger';
 import { CopyValue } from '@/components/copy-value';
 import { SecretField } from '@/components/secret-field';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+import { logger } from '@/lib/logger';
+
 import { serverModeLabel } from './server-list';
-import { adminPath, adminRecordPath } from '@overture-os/client';
 
 /** MC-29: the credentials modes, each with what it means under its radio. */
 const modes = (

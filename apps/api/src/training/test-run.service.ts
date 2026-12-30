@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
+
 import {
   FIX_TASK,
   pinnedVersionIds,
   reportOf,
   roundName,
-  testRunPoolWrite,
   runTasks,
+  testRunPoolWrite,
   trainingStatus,
 } from '@overture-os/agents';
 import {
@@ -16,24 +17,26 @@ import {
 } from '@overture-os/contracts';
 import {
   AgentsRepository,
-  type AgentVersionRow,
   ConversationsRepository,
   ConversationTasksRepository,
   MessagesRepository,
   RuntimeModelCallsRepository,
-  type RuntimeTaskRow,
   RuntimeTasksRepository,
-  type TrainingRow,
   TrainingsRepository,
+  type AgentVersionRow,
+  type RuntimeTaskRow,
+  type TrainingRow,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
+
+import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import type { AuthUser } from '../identity/auth-user';
 import { LibraryService } from '../library/library.service';
+
 import { contentOf, sum, versionTexts, viewNumbers } from './run-numbers';
 import { fixSkipped, requestedRound, runPhase } from './test-run-rules';
-import { type TrainingActor, TrainingService } from './training.service';
-import { httpError } from '../common/api-error';
+import { TrainingService, type TrainingActor } from './training.service';
 
 /** A test run its starter reads. */
 interface FoundTestRun {
@@ -137,7 +140,7 @@ export class TestRunService {
     if (trainer === undefined) throw httpError('TRAINING_NOT_FOUND');
     const status = trainingStatus(taskStatus);
     const finished = status !== 'running';
-    const live = agent !== undefined && agent.deletedAt === null;
+    const live = agent?.deletedAt === null;
     const phase = runPhase({
       row,
       status: taskStatus,
@@ -398,10 +401,8 @@ export class TestRunService {
     const row =
       task === undefined ? undefined : await this.trainings.find(testRunId);
     if (
-      row === undefined ||
-      row.description === null ||
-      task === undefined ||
-      task.deletedAt !== null ||
+      row?.description == null ||
+      task?.deletedAt !== null ||
       task.ownerId !== actor.id
     )
       throw httpError('TRAINING_NOT_FOUND');

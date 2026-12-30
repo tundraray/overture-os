@@ -1,19 +1,20 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+import { useEffect, useRef } from 'react';
+
 import {
-  cn,
   Button,
-  StateBadge,
+  CAPTION,
+  cn,
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-  CAPTION,
   NO_PASSWORD_MANAGER,
   RevealInput,
+  StateBadge,
 } from '@overture-os/ui';
-import { useEffect, useRef } from 'react';
-import { useTranslations } from 'next-intl';
 
 export type SecretFieldProps = {
   id: string;

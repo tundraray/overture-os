@@ -1,4 +1,5 @@
 import { modelProvider } from '@overture-os/contracts';
+
 import { foldForMatch } from './fold-for-match';
 
 /** A model row of the model list. The provider comes from the id. */

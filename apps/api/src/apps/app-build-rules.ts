@@ -1,11 +1,13 @@
 import { mergeStatements } from '@openuidev/lang-core';
+
 import {
-  type AppBodyContent,
   AppBodyContentSchema,
+  type AppBodyContent,
   type AppFunction,
   type RecordBody,
   type ToolRefusalReason,
 } from '@overture-os/contracts';
+
 import type { Refused } from '../library/library.types';
 import { isPersonalOf } from '../library/records/plugin-rules';
 
@@ -45,7 +47,7 @@ export function appEditTarget<Candidate extends AppRecordCandidate>(
       readonly record: Candidate;
       readonly content: AppBodyContent;
     } {
-  if (record === undefined || record.body.kind !== 'app')
+  if (record?.body.kind !== 'app')
     return {
       kind: 'refused',
       refusal: { reason: 'record_unavailable', text: APP_UNAVAILABLE_TEXT },

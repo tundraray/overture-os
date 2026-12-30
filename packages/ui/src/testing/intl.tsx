@@ -1,4 +1,3 @@
-import type { Language } from '@overture-os/contracts';
 import type { ReactNode } from 'react';
 import {
   createFormatter,
@@ -8,6 +7,9 @@ import {
   type NamespaceKeys,
   type NestedKeyOf,
 } from 'use-intl';
+
+import type { Language } from '@overture-os/contracts';
+
 import { formats } from '../formats';
 
 /** Component tests render in English, the product's default interface language; Russian is checked where a test asks for it. */

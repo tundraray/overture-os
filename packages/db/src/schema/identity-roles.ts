@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
+import { boolean, check, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+
 import {
   BuiltinRoleKindSchema,
   type BuiltinRoleKind,
 } from '@overture-os/contracts';
-import { sql } from 'drizzle-orm';
-import { boolean, check, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import { createdAt, externalText, isOneOf } from './helpers';
 

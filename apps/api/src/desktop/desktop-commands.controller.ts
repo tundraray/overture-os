@@ -8,14 +8,17 @@ import {
   Sse,
   type MessageEvent,
 } from '@nestjs/common';
+import { defer, finalize, type Observable } from 'rxjs';
+
 import type { DesktopAddress } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   DesktopCommandResultSchema,
   type DesktopCommandResult,
 } from '@overture-os/contracts';
-import { defer, finalize, type Observable } from 'rxjs';
+
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+
 import { DesktopChannels } from './desktop-channels';
 import { DesktopSession } from './desktop-session.decorator';
 

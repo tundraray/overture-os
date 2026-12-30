@@ -1,11 +1,14 @@
 import { Controller, Get, Req } from '@nestjs/common';
+
 import type { SpendResponse } from '@overture-os/contracts';
-import type { AuthedRequest } from '../identity/auth-user';
-import { AgentControlService } from './agent-control.service';
+
 import {
-  RouteOutcome,
   PackageErrors,
+  RouteOutcome,
 } from '../common/route-logging.interceptor';
+import type { AuthedRequest } from '../identity/auth-user';
+
+import { AgentControlService } from './agent-control.service';
 
 /** `GET /spend` (design-chat.md): the owner's cost in the current UTC month. */
 @Controller('spend')

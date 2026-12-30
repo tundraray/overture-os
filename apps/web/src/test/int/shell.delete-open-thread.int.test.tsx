@@ -19,7 +19,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
-import { threadSummary, threadList } from '@overture-os/contracts/testing';
+
+import { threadList, threadSummary } from '@overture-os/contracts/testing';
+
 import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

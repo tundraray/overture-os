@@ -5,20 +5,22 @@
 // Not tested here: the server's check of the decision (DC-3, packages/agents), the OAuth sign-in (a navigation).
 
 import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import {
   AGENTS_CONNECT_CONFIRMATION,
   DecisionRequestSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import { describe, expect, it, vi } from 'vitest';
-import type { ThreadsApiClient } from '@overture-os/client';
 import { agentPageView, confirmation } from '@overture-os/contracts/testing';
-import { createFeedStore } from '@overture-os/client';
-import { render, screen, ShellServicesProvider } from '../../../test-support';
-import { ConnectCardView } from '../../../connect-card';
-import { WaitingFrameContext } from '../../../card-parts';
+
 import { createAnnouncerStore } from '../../../announcer-store';
+import { WaitingFrameContext } from '../../../card-parts';
+import { ConnectCardView } from '../../../connect-card';
+import { render, screen, ShellServicesProvider } from '../../../test-support';
 import { FeedProvider } from '../feed/feed-context';
+
 import { ConnectCard } from './connect-card';
 
 const TOKEN = 'glpat-known-value';

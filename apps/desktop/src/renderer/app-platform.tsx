@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import { pathOf, uploadFile } from '@overture-os/client';
 import {
   AnswerLinkContext,
@@ -13,7 +14,9 @@ import {
   type AppPlatform,
   type ShellServices,
 } from '@overture-os/ui';
+
 import { UPLOAD_ID_HEADER } from '../shared/desktop';
+
 import { logger } from './logger';
 import {
   McpConnectionsContext,

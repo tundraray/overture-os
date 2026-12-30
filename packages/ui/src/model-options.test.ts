@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { ModelPurpose } from '@overture-os/contracts';
+
 import { type ModelPlace } from '@overture-os/client';
+import type { ModelPurpose } from '@overture-os/contracts';
 import {
   catalogModel,
   modelProviderView,
 } from '@overture-os/contracts/testing';
+
 import {
   catalogueReadiness,
   modelOptions,

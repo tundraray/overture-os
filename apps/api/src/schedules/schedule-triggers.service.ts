@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   ConversationOperations,
   signalConversation,
@@ -14,24 +15,26 @@ import {
 import {
   Db,
   RuntimeTasksRepository,
+  SchedulesRepository,
   type ScheduleRow,
   type ScheduleRunRow,
-  SchedulesRepository,
 } from '@overture-os/db';
 import {
   CLOCK,
-  type Clock,
   inSavepoint,
   passDueRows,
+  type Clock,
 } from '@overture-os/runtime';
-import { isUuid } from '../common/is-uuid';
+
 import { SCHEDULE_PASS_BATCH } from '../chat/due-pass';
 import { refusalOf } from '../chat/send-refusal';
 import { ConversationsService } from '../chat/threads/conversations.service';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { noticesRefusal } from './refusal-notice';
-import { nextTermAfter, type RuleInput, termsThrough } from './schedule-rule';
 import { httpError } from '../common/api-error';
+import { isUuid } from '../common/is-uuid';
+import { IdentityDirectory } from '../identity/identity-directory';
+
+import { noticesRefusal } from './refusal-notice';
+import { nextTermAfter, termsThrough, type RuleInput } from './schedule-rule';
 
 export const ruleInput = (row: ScheduleRow): RuleInput => ({
   rule: ScheduleRuleSchema.parse(row.rule),

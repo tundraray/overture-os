@@ -1,16 +1,18 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import {
   done,
-  type InCommitAgentTool,
   refused,
   ToolRegistry,
+  type InCommitAgentTool,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   TRACKER_REPORT_TOOL,
-  type TrackerReportArgs,
   TrackerReportArgsSchema,
+  type TrackerReportArgs,
 } from '@overture-os/contracts';
+
 import { TrackerService } from './tracker.service';
 
 /** What the model reads of the tool (told apart from the tools of an MCP server `tracker`). */

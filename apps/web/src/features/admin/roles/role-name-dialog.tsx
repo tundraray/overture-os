@@ -1,24 +1,26 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useRef } from 'react';
+import { toast } from 'sonner';
+
+import { adminRecordPath, audienceApi } from '@overture-os/client';
+import { ROLE_NAME_MAX_LENGTH } from '@overture-os/contracts';
 import {
+  AdminForm,
+  AdminSelectField,
+  AdminTextField,
+  builtinRoleName,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  builtinRoleName,
   roleNameRules,
-  AdminForm,
-  AdminSelectField,
-  AdminTextField,
 } from '@overture-os/ui';
-import { useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
-import { toast } from 'sonner';
-import { ROLE_NAME_MAX_LENGTH } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
+
 import { adminApi } from '@/features/admin/admin-api';
-import { adminRecordPath, audienceApi } from '@overture-os/client';
+import { useResource } from '@/hooks/use-resource';
 
 /** The "Copy from role" choice that copies nothing. */
 const NO_COPY = 'none';

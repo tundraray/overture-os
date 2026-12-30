@@ -1,16 +1,17 @@
 import {
+  nameWinners,
   type AgentVersion,
   type DeepAgentContent,
-  nameWinners,
   type RecordPin,
 } from '@overture-os/contracts';
-import { type RecordHeader } from './record-library';
 
-import { listingLine } from './chat-listing';
 import {
   deepAgentDefinition,
   subagentDefinition,
 } from '../deep/deep-definition';
+
+import { listingLine } from './chat-listing';
+import { type RecordHeader } from './record-library';
 
 /**
  * What a run is started on (data-model design-agents.md, KD-6): the

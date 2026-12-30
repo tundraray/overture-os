@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useLocale } from 'use-intl';
 import { useStore } from 'zustand';
+
 import { useShellServices } from '@overture-os/ui';
 
 /**

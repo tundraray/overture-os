@@ -1,9 +1,12 @@
 import { createFormatter, createTranslator, type Messages } from 'use-intl';
 import { describe, expect, it } from 'vitest';
+
+import type { Language as Locale } from '@overture-os/contracts';
+
 import {
-  formatFileSize,
   formatDay,
   formatDuration,
+  formatFileSize,
   formatListTime,
   formatMonth,
   formatQuota,
@@ -13,7 +16,6 @@ import {
 import { testFormatter } from './testing';
 import { uiMessages } from './translations';
 import type { FormatsTranslator } from './translators';
-import type { Language as Locale } from '@overture-os/contracts';
 
 // Moments in the test zone (Europe/Berlin, UTC+1 in November).
 const NOW = new Date('2026-11-21T15:00:00Z');

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   modelProvider,
@@ -13,11 +14,12 @@ import {
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
+  Db,
   ModelsRepository,
   type AccessGrantWithModelName,
   type GrantHolderQuery,
-  Db,
 } from '@overture-os/db';
+
 import { AuditLog } from '../audit/audit-log';
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
@@ -25,9 +27,10 @@ import { IdentityDirectory } from '../identity/identity-directory';
 import { RolesService } from '../identity/users/roles.service';
 import { UsersService } from '../identity/users/users.service';
 import {
-  SettingsService,
   settingsResponse,
+  SettingsService,
 } from '../settings/settings.service';
+
 import { foreignFieldsError, modelError } from './access.errors';
 import { AccessService, MODEL_DEFAULTS } from './access.service';
 import {
@@ -161,11 +164,13 @@ export class AccessAdminService {
       }
       return models;
     });
-    for (const model of created)
-      this.logger.info(
-        'access changed',
-        changeFields(actorId, 'model', model.id, 'create'),
-      );
+    this.logger.info('access changed', {
+      actorId,
+      objectType: 'model',
+      objectIds: created.map((model) => model.id),
+      action: 'create',
+      outcome: 'ok',
+    });
     return created;
   }
 

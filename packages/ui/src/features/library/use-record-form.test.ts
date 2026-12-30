@@ -1,10 +1,24 @@
+import { describe, expect, it } from 'vitest';
+
 import {
   RecordDetailSchema,
   type RecordAudience,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
+import {
+  agentContent,
+  fixtureId,
+  recordSummary,
+} from '@overture-os/contracts/testing';
+
 import { testTranslator } from '../../test-support';
+
+import { type LibraryErrorText } from './library-errors';
+import {
+  changedFieldLabel,
+  type AgentDefinition,
+  type AgentRecord,
+} from './record-rules';
 import {
   initialRecordForm,
   recordFormReducer,
@@ -13,17 +27,6 @@ import {
   type RecordFormInit,
   type RecordFormStatus,
 } from './use-record-form';
-import {
-  fixtureId,
-  agentContent,
-  recordSummary,
-} from '@overture-os/contracts/testing';
-import { type LibraryErrorText } from './library-errors';
-import {
-  changedFieldLabel,
-  type AgentDefinition,
-  type AgentRecord,
-} from './record-rules';
 
 const t = testTranslator('library');
 const RECORD_ID = fixtureId(11);

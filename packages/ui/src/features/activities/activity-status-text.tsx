@@ -1,5 +1,7 @@
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type { ActivitySummary } from '@overture-os/contracts';
+
 import { formatListTime } from '../../formats';
 
 /** The status in words, with the next run of a scheduled activity; one that waits for the user stands out by weight. */

@@ -1,13 +1,14 @@
 'use client';
 
-import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
 import { useRender } from '@base-ui/react/use-render';
-import { PageFade, pageColumn, useScrolled } from './page-column';
-import { cn } from './utils';
-import { Button } from './button';
-import { TooltipIconButton } from './tooltip-icon-button';
 import { CornerDownLeftIcon, SquareIcon } from 'lucide-react';
+import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { Button } from './button';
+import { pageColumn, PageFade, useScrolled } from './page-column';
+import { TooltipIconButton } from './tooltip-icon-button';
+import { cn } from './utils';
 
 type ChatFrameProps = ComponentProps<'div'> & {
   viewport: ReactElement;

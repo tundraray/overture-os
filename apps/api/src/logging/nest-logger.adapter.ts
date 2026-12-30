@@ -1,10 +1,12 @@
 import { Inject, Injectable, type LoggerService } from '@nestjs/common';
+
 import {
   LOGGER,
   withoutQueryParams,
   type LogFields,
   type Logger,
 } from '@overture-os/common';
+
 /**
  * Nest's `LoggerService` over the application logger (logging.md): framework records and every
  * `new Logger(context)` go through the same redaction and sinks. Nest passes the context as the last

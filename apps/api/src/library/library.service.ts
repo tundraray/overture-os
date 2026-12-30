@@ -1,20 +1,28 @@
 import { Inject, Injectable } from '@nestjs/common';
+
+import {
+  type AttachableSkill,
+  type CliAgentNames,
+  type RecordHeader,
+  type ResolvedAgent,
+  type ResolvedRecord,
+} from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  CliExecutorSchema,
+  isStartable,
+  PluginContentSchema,
+  PluginKeySchema,
   type AgentVersion,
   type AppContent,
   type BuiltinKey,
-  CliExecutorSchema,
   type CopyRecordBody,
   type CopyResult,
   type CreateLibraryBody,
-  isStartable,
   type ItemAudienceBody,
   type LibraryChoices,
   type PluginContent,
   type PluginEnabled,
-  PluginContentSchema,
-  PluginKeySchema,
   type RecordAudienceBody,
   type RecordBody,
   type RecordDetail,
@@ -23,19 +31,25 @@ import {
   type SkillVersion,
   type UpdateLibraryBody,
 } from '@overture-os/contracts';
-import {
-  type AttachableSkill,
-  type CliAgentNames,
-  type RecordHeader,
-  type ResolvedAgent,
-  type ResolvedRecord,
-} from '@overture-os/agents';
 import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
+
 import { AccessService } from '../access/access.service';
+import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { parseOrValidationFailed } from '../common/zod-validation.pipe';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { SettingsService } from '../settings/settings.service';
+
+import { kindChangedError } from './library.errors';
+import type {
+  LibraryActor,
+  LibraryRecord,
+  MemoryTarget,
+  PanelServerFacts,
+  ServerFacts,
+  ShippedPlugin,
+  TrainingTarget,
+} from './library.types';
 import { Audiences } from './records/audiences';
 import { planCopy, replaceModel } from './records/copy-rules';
 import {
@@ -47,16 +61,6 @@ import {
   recordFields,
 } from './records/library-records';
 import { LibrarySave } from './records/library-save';
-import { kindChangedError } from './library.errors';
-import type {
-  MemoryTarget,
-  LibraryActor,
-  LibraryRecord,
-  PanelServerFacts,
-  ServerFacts,
-  TrainingTarget,
-  ShippedPlugin,
-} from './library.types';
 import {
   decideRelease,
   inPlugin,
@@ -72,7 +76,6 @@ import {
   resolvedRecord,
 } from './records/record-view';
 import { recordBody } from './records/stored-records';
-import { httpError } from '../common/api-error';
 
 /** A plugin as the library reads it (plugins KD-1). */
 type PluginRecord = LibraryRecord & {
@@ -767,8 +770,7 @@ export class LibraryService {
     ]);
     const openedByPanel = panel !== undefined && rights.opens(panel);
     const record = openedByPanel ? panel : visible;
-    if (record === undefined || record.body.kind !== 'deep_agent')
-      throw notFound();
+    if (record?.body.kind !== 'deep_agent') throw notFound();
     return {
       record,
       selfLearning: record.body.content.selfLearning,

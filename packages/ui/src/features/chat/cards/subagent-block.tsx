@@ -1,11 +1,15 @@
 'use client';
+
 import { type ReactNode } from 'react';
-import { LanguageSchema, type AgentNode } from '@overture-os/contracts';
 import { useLocale } from 'use-intl';
-import { LaunchBlock, type LaunchCall } from '../../../subagent-block';
+
+import { LanguageSchema, type AgentNode } from '@overture-os/contracts';
+
 import { agentDescription } from '../../../builtin-name';
+import { LaunchBlock, type LaunchCall } from '../../../subagent-block';
 import { DocumentMarkdown } from '../content/document-markdown';
 import { useFeed, useFeedSelector, useOpenAgent } from '../feed/feed-context';
+
 const NO_CHILDREN: readonly AgentNode[] = [];
 const renderMarkdown = (text: string) => <DocumentMarkdown text={text} />;
 export function SubagentBlock({

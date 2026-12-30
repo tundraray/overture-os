@@ -1,17 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type Logger, rememberSecret } from '@overture-os/common';
+
 import {
   assistantNameOf,
   ConversationOperations,
   type RootSession,
 } from '@overture-os/agents';
+import { LOGGER, rememberSecret, type Logger } from '@overture-os/common';
 import {
   ASSISTANT_TASK_TYPE,
-  type Language,
   levelAllows,
   levelAllowsNotice,
   NotificationLevelSchema,
   type AttentionEvent,
+  type Language,
   type Notice,
   type PushKey,
   type PushOutcome,
@@ -20,14 +21,16 @@ import {
   type WebPushKeys,
 } from '@overture-os/contracts';
 import {
-  type IdentityUserRow,
   IdentityUsersRepository,
   PushSubscriptionsRepository,
+  type IdentityUserRow,
   type PushSubscriptionRow,
 } from '@overture-os/db';
+
 import type { ApiTexts } from '../i18n/en';
 import { ASSISTANT_NAMES, TEXTS } from '../i18n/texts';
 import { SettingsService } from '../settings/settings.service';
+
 import { PushSender } from './push-sender';
 
 const WEB_PUSH_KEYS = 'web_push_keys';

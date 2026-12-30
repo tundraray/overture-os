@@ -1,16 +1,18 @@
 'use client';
 
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import type { KeyboardEvent, ReactNode } from 'react';
+
 import { SheetHandle } from '../bottom-sheet';
 import {
+  Dialog,
   DIALOG_OVERLAY,
   DIALOG_POPUP,
   DIALOG_TITLE,
-  Dialog,
   DialogPopup,
 } from '../dialog';
 import { cn } from '../utils';
-import type { KeyboardEvent, ReactNode } from 'react';
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+
 import { COUNTER_ROOM, StepCounter, type StepPlace } from './form-steps';
 
 /**

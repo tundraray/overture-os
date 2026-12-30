@@ -1,20 +1,21 @@
+import { Module, type DynamicModule, type Provider } from '@nestjs/common';
+
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
+  AgentsModule,
+  CLI_ACCESS,
+  LOCAL_ACTIONS,
+  ON_TEXT_DELTA,
+  RECORD_LIBRARY,
   type AccessAudit,
   type AccessGate,
   type AgentsConfig,
-  AgentsModule,
-  CLI_ACCESS,
   type CliAccess,
-  LOCAL_ACTIONS,
   type LocalActions,
-  ON_TEXT_DELTA,
   type OnTextDelta,
-  RECORD_LIBRARY,
   type RecordLibrary,
 } from '@overture-os/agents';
-import { type DynamicModule, Module, type Provider } from '@nestjs/common';
 
 /** The doubles of the ports `apps/api` implements for the agents. */
 export interface AgentsPorts {

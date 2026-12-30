@@ -1,6 +1,7 @@
 import type { SettingsValue } from '@overture-os/contracts';
 
 import type { ToolRunResult } from '../tool';
+
 import { resultForModel } from './large-result';
 
 function isEmptyContainer(value: unknown): boolean {

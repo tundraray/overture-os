@@ -1,6 +1,7 @@
+import { Injectable } from '@nestjs/common';
+
 import { isSecretFieldName } from '@overture-os/common';
 import { AuditEventsRepository } from '@overture-os/db';
-import { Injectable } from '@nestjs/common';
 
 /** A JSON object of `before`/`after`; secret and password fields in it are masked before the write. */
 type AuditState = Record<string, unknown> | null;

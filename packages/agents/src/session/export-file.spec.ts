@@ -1,5 +1,7 @@
-import type { HistoryEntryKind } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import type { HistoryEntryKind } from '@overture-os/contracts';
+
 import { exportedEntries, filesExceedExportLimit } from './export-file';
 import type { HistoryEntry } from './history-entries';
 

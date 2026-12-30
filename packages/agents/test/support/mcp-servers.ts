@@ -1,10 +1,11 @@
+import { inject } from 'vitest';
+
 import type {
   McpAccounts,
   McpConnectResult,
   McpRegistry,
 } from '@overture-os/agents';
 import { mcpRedirectUrl } from '@overture-os/agents/testing';
-import { inject } from 'vitest';
 
 /**
  * MCP servers of the tests in the registry (design-mcp-connect.md, KD-7). The tests run on the developer's

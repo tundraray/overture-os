@@ -1,5 +1,7 @@
 'use client';
 
+import { useAui } from '@assistant-ui/react';
+import { CloudOff } from 'lucide-react';
 import {
   Suspense,
   useEffect,
@@ -8,68 +10,69 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { useAui } from '@assistant-ui/react';
-import { CloudOff } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
-  setAdminRequiredHandler,
-  setUnauthorizedHandler,
-  type LiveStore,
+  besideTabOf,
+  createCoalescedRunner,
   isChatRoute,
   isPageRoute,
   MESSAGE_PARAM,
   messageSeqOf,
   parseShellRoute,
   projectIdOfTarget,
-  besideTabOf,
-  createCoalescedRunner,
+  setAdminRequiredHandler,
+  setUnauthorizedHandler,
   watchNotFound,
-  type ShellStatusState,
   type FeedStore,
+  type LiveStore,
+  type ShellStatusState,
 } from '@overture-os/client';
-import { WorkspaceLayout } from '../../workspace-panel';
-import { ConversationFind } from '../../conversation-find';
-import { useAttentionNotifications } from '../../use-attention-notifications';
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
-import { focusShellTarget, type FocusTarget } from '../../focus';
+
 import { Announcer } from '../../announcer';
-import { FeedProvider, useFeedSelector } from '../chat/feed/feed-context';
+import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
+import { ConversationFind } from '../../conversation-find';
+import { focusShellTarget, type FocusTarget } from '../../focus';
 import { ChatTasksContext, type ChatTasks } from '../../lib/shell/chat-tasks';
-import {
-  useShellServices,
-  useShellStatus,
-  type ShellServices,
-} from '../../lib/shell/shell-services';
-import { ProjectSidebarWatch } from '../projects/project-sidebar';
-import { useThreadDocuments } from '../chat/cards/notepad-document';
 import {
   useChatPlace,
   useConversationFeed,
   useMainViewState,
   usePlaceView,
 } from '../../lib/shell/main-view-state';
-import { useGlobalShortcuts } from './use-global-shortcuts';
-import { PanelLinkTarget } from './panel-link-target';
+import {
+  useShellServices,
+  useShellStatus,
+  type ShellServices,
+} from '../../lib/shell/shell-services';
+import { usePluginActions } from '../../lib/shell/use-plugin-actions';
+import { PageHeaderSlotProvider } from '../../page-header';
+import { useAttentionNotifications } from '../../use-attention-notifications';
+import { WorkspaceLayout } from '../../workspace-panel';
+import { useThreadDocuments } from '../chat/cards/notepad-document';
+import { FeedProvider, useFeedSelector } from '../chat/feed/feed-context';
+import { ProjectSidebarWatch } from '../projects/project-sidebar';
+import { useConversationProject } from '../projects/use-conversation-project';
+
 import { AppSidebar } from './app-sidebar';
+import { AttentionIcon } from './attention-icon';
 import { CancelledEdits } from './cancelled-edits';
 import { ChatHeader } from './chat-header';
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
 import { MainView } from './main-view';
-import { useConversationProject } from '../projects/use-conversation-project';
-import { usePluginActions } from '../../lib/shell/use-plugin-actions';
-import { PanelTabs } from './workspace/panel-tabs';
+import { NotificationCentreWatch } from './notification-bell';
+import { useOpenPath } from './notifications/use-open-path';
 import { CommandPalette } from './palette/command-palette';
 import { ShortcutsDialog } from './palette/shortcut-keys';
-import { Tour } from './tour';
-import { selectFocus, selectRun, useChatTasks } from './workspace/schema-panel';
+import { PanelLinkTarget } from './panel-link-target';
 import { TimeZoneSync } from './time-zone-sync';
-import { useOpenPath } from './notifications/use-open-path';
-import { AttentionIcon } from './attention-icon';
-import { NotificationCentreWatch } from './notification-bell';
-import { PageHeaderSlotProvider } from '../../page-header';
+import { Tour } from './tour';
+import { useGlobalShortcuts } from './use-global-shortcuts';
+import { PanelTabs } from './workspace/panel-tabs';
+import { selectFocus, selectRun, useChatTasks } from './workspace/schema-panel';
 
 type ChatShellProps = {
   services: ShellServices;

@@ -1,21 +1,22 @@
 'use client';
 
+import { ChevronDownIcon } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+
+import type { McpServerStatus, UserLevel } from '@overture-os/contracts';
 import {
   Button,
+  CAPTION,
   cn,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  RadioGroup,
-  RadioGroupItem,
-  Label,
-  CAPTION,
 } from '@overture-os/ui';
-import { ChevronDownIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import type { McpServerStatus, UserLevel } from '@overture-os/contracts';
 
 import { ServerStatusBadge } from '../servers/server-list';
 

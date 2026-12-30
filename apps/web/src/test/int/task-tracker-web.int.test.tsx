@@ -6,18 +6,20 @@
 // Server-side proofs are not repeated here: which conversation names a task (a fork and a deleted task read `null`) and the
 //   rights on a task are apps/api task-tracker.
 
+import { screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
 import {
   TrackerTaskViewSchema,
   type TrackerTaskView,
 } from '@overture-os/contracts';
-import { screen, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
 import {
-  threadSummary,
   fixtureId,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

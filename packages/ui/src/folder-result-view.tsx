@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import type { FolderResult } from './project-folder-call';
 import { NO_RUN_VALUE } from './run-code';
 import { ValueRows } from './value-rows';

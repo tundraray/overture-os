@@ -8,12 +8,13 @@ import {
 import { canCallOf } from '../tools/run-code/can-call';
 import type { RunCodeTool } from '../tools/run-code/run-code';
 import {
-  type OutsideAgentTool,
   refused,
+  type OutsideAgentTool,
   type ToolCaller,
   type ToolRefusal,
 } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
+
 import type { TrainerToolsDeps } from './trainer-tools';
 import { trainingBase } from './training-reads';
 

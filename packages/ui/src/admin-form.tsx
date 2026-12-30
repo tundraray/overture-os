@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -8,27 +9,20 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { LoaderCircle, TriangleAlert } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 
 import { describeApiError, isApiRequestError } from '@overture-os/client';
+
+import {
+  describeAdminError,
+  type AdminErrorContext,
+  type AdminErrorText,
+} from './admin-errors';
 import { useLogger, type AppLogger } from './app-platform';
-import { CAPTION } from './documents/form-parts';
-import { cn } from './utils';
-import { FormError } from './form-feedback';
 import { Button } from './button';
 import { DialogClose, DialogFooter } from './dialog';
-import { Input } from './input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './select';
-import { Textarea } from './textarea';
-import { RadioGroup, RadioGroupItem } from './radio-group';
+import { CAPTION } from './documents/form-parts';
 import {
   Field,
   FieldDescription,
@@ -38,15 +32,22 @@ import {
   FieldLegend,
   FieldSet,
 } from './field';
-import { Label } from './label';
-import {
-  describeAdminError,
-  type AdminErrorContext,
-  type AdminErrorText,
-} from './admin-errors';
-import { fieldErrorText, type FieldRuleKey } from './form-rules';
 import { focusShellTarget } from './focus';
+import { FormError } from './form-feedback';
+import { fieldErrorText, type FieldRuleKey } from './form-rules';
+import { Input } from './input';
+import { Label } from './label';
+import { RadioGroup, RadioGroupItem } from './radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './select';
+import { Textarea } from './textarea';
 import type { ErrorsTranslator } from './translators';
+import { cn } from './utils';
 
 /**
  * The one handling of a refused change for the panel's forms, confirmations and switches: logged once,
@@ -128,8 +129,8 @@ export function AdminTextField({
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [
-    hint !== undefined ? hintId : null,
-    error !== undefined ? errorId : null,
+    hint === undefined ? null : hintId,
+    error === undefined ? null : errorId,
   ]
     .filter((part) => part !== null)
     .join(' ');
@@ -317,9 +318,9 @@ export function AdminSelectField({
   const warningId = `${id}-warning`;
   const errorId = `${id}-error`;
   const describedBy = [
-    hint !== undefined ? hintId : null,
-    warning !== undefined ? warningId : null,
-    error !== undefined ? errorId : null,
+    hint === undefined ? null : hintId,
+    warning === undefined ? null : warningId,
+    error === undefined ? null : errorId,
   ]
     .filter((part) => part !== null)
     .join(' ');
@@ -571,7 +572,7 @@ export function AdminForm<Values extends Record<string, unknown>>({
       >
         {t('cancel')}
       </DialogClose>
-    ) : onCancel !== undefined ? (
+    ) : onCancel === undefined ? null : (
       <Button
         type="button"
         variant="outline"
@@ -580,7 +581,7 @@ export function AdminForm<Values extends Record<string, unknown>>({
       >
         {t('cancel')}
       </Button>
-    ) : null;
+    );
 
   return (
     <form

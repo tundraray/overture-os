@@ -4,17 +4,19 @@ import { useContext, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import { AnswerLinkContext } from '../../answer-link';
-import { BlockField } from './block-field';
-import type { BlockEditor, Drawn } from './block-editor';
-import { TextMenusView } from './text-menus-view';
-import { BLOCK_KIND_NAMES, readVerbatim } from './block-kinds';
 import {
   CODE_BLOCK_CLASS,
   CODE_BLOCK_WRAPPER_CLASS,
 } from '../../markdown-classes';
-import { DocumentText, DocumentCodeHeader } from '../document-parts';
+import { DocumentCodeHeader, DocumentText } from '../document-parts';
 import { reportFenceTitle } from '../report-fence-title';
+
+import type { BlockEditor, Drawn } from './block-editor';
+import { BlockField } from './block-field';
+import { BLOCK_KIND_NAMES, readVerbatim } from './block-kinds';
+import { TextMenusView } from './text-menus-view';
 
 /** Text the eye does not see: a formula next to it is drawn in its line and not as a formula of its own. */
 const IN_LINE = '&#8203;';

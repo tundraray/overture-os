@@ -2,10 +2,11 @@ import type { PluginAction } from '@overture-os/contracts';
 
 import type { RecordHeader } from '../start/record-library';
 import type { OutsideToolInput } from '../tools/tool';
+
 import {
-  type ActionCheckFacts,
   checkAction,
   namedAction,
+  type ActionCheckFacts,
 } from './action-check';
 import { PluginActionTools } from './plugin-action-tools';
 

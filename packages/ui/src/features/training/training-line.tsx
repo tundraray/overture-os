@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import type { TrainingLineProps } from '../../lib/shell/shell-slots';
 
 /**

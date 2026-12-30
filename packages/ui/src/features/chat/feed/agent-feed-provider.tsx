@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { isFocusInPanel, createFeedStore } from '@overture-os/client';
-import { useLogger } from '../../../app-platform';
+
+import { createFeedStore, isFocusInPanel } from '@overture-os/client';
+
 import { announcerWhile } from '../../../announcer-store';
+import { useLogger } from '../../../app-platform';
 import { useShellServices } from '../../../lib/shell/shell-services';
+
 import { FeedProvider } from './feed-context';
 
 /**

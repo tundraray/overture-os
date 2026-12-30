@@ -1,6 +1,6 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
+import { useAui } from '@assistant-ui/react';
 import {
   createContext,
   useContext,
@@ -10,26 +10,26 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useAui } from '@assistant-ui/react';
+
 import {
-  groupThreads,
-  describeApiError,
-  isChatRoute,
-  parseShellRoute,
-  startThread,
   adjacentThread,
+  describeApiError,
+  groupThreads,
+  isChatRoute,
   isConversationShown,
   isProjectShown,
   listEntriesOf,
+  parseShellRoute,
+  startThread,
 } from '@overture-os/client';
-import { isMobileViewport } from '../../sidebar';
-import { ModelSearchAnnouncer } from '../../model-list';
+import { threadPath } from '@overture-os/contracts';
+
+import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
 import { openConversationFind } from '../../conversation-find';
 import { leaveThenGo } from '../../documents/leave-guard';
-import { selectedPillElement } from '../../workspace-panel';
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
 import { focusAfterNewChat, focusShellTarget } from '../../focus';
-import { isFinePointer } from '../../use-media-query';
+import { leaveTo } from '../../lib/shell/leave-to';
+import { mainItemOf } from '../../lib/shell/main-thread';
 import {
   ShellActionsContext,
   type ShellActions,
@@ -38,8 +38,11 @@ import {
   ShellServicesContext,
   type ShellServices,
 } from '../../lib/shell/shell-services';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { mainItemOf } from '../../lib/shell/main-thread';
+import { ModelSearchAnnouncer } from '../../model-list';
+import { isMobileViewport } from '../../sidebar';
+import { isFinePointer } from '../../use-media-query';
+import { selectedPillElement } from '../../workspace-panel';
+
 import { ThreadImportInput } from './history/import-thread';
 
 /** The shell's window open over the screen: the command palette, "Keyboard shortcuts" or the tour (KD-6). */

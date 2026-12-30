@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   type AgentConfirmation,
   type AgentHistoryEntry,
@@ -8,19 +10,19 @@ import {
   type ViewOperations,
 } from '@overture-os/agents';
 import {
-  AGENTS_BRIEF_CONFIRMATION,
   AgentMessageKindSchema,
+  AGENTS_BRIEF_CONFIRMATION,
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
   CREATE_RECORD_TOOL,
   DELETE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
   FileSummarySchema,
-  MentionSchema,
-  MessageContextSchema,
   HISTORY_PAGE_SIZE,
   IdSchema,
   LIBRARY_RECORD_CONFIRMATION,
+  MentionSchema,
+  MessageContextSchema,
   READ_RECORD_TOOL,
   ReasoningLevelSchema,
   type AgentNode,
@@ -40,7 +42,7 @@ import {
 } from '@overture-os/contracts';
 import type { ConversationRow, TrainingRow } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
-import { z } from 'zod';
+
 import { TEST_RUN_SUMMARY_TOOLS } from '../../training/test-run-summary';
 import type { TrainingService } from '../../training/training.service';
 

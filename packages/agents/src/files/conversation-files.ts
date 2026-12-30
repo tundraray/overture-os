@@ -1,19 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   CONVERSATION_TASK_TYPES,
-  type FileKind,
   FileKindSchema,
-  type FileSummary,
   parseSettingsValue,
+  type FileKind,
+  type FileSummary,
   type ThreadFile,
 } from '@overture-os/contracts';
 import {
   FilesRepository,
-  type NewFileRow,
   SettingsRepository,
+  type NewFileRow,
 } from '@overture-os/db';
+
 import { History, type NewHistoryEntry } from '../session/history';
 import { Sessions } from '../session/sessions';
+
 import { agentFiles, givenFiles } from './agent-files';
 import {
   exceedsFileLimit,

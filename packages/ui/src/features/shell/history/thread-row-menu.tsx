@@ -1,7 +1,5 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import {
   Columns2Icon,
   GitBranchIcon,
@@ -14,8 +12,12 @@ import {
   SquareCheckIcon,
   SquareMinusIcon,
 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslations } from 'use-intl';
+
 import type { Mark, MarkItems, ThreadListEntry } from '@overture-os/client';
+
 import { ArchiveThreadItem, ChatHistoryActions } from '../../../chat-sidebar';
 import {
   DropdownMenu,

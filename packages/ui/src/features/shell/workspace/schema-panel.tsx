@@ -1,8 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { Workflow } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import {
+  isApiRequestError,
+  libraryApi,
+  recordCardOf,
+  recordPath,
+  selectThreadId,
+  type FeedState,
+  type FeedStore,
+} from '@overture-os/client';
 import type {
   Confirmation,
   ConversationTraining,
@@ -10,28 +20,19 @@ import type {
   RecordKind,
 } from '@overture-os/contracts';
 
-import {
-  isApiRequestError,
-  recordPath,
-  recordCardOf,
-  type FeedState,
-  type FeedStore,
-  selectThreadId,
-  libraryApi,
-} from '@overture-os/client';
-import { PanelReadError } from '../../../panel-read';
-import { Skeleton } from '../../../skeleton';
 import { formatListTime } from '../../../formats';
-import { useAgentTasks } from '../../../session-task-list';
-import { RecordLabel } from '../../library/record-label';
 import type { ChatTasks } from '../../../lib/shell/chat-tasks';
+import { PanelReadError } from '../../../panel-read';
+import { useAgentTasks } from '../../../session-task-list';
+import { ShellLink } from '../../../shell-link';
+import { Skeleton } from '../../../skeleton';
+import { useResource } from '../../../use-resource';
 import {
   useFeedSelector,
   useFeedStoreSelector,
 } from '../../chat/feed/feed-context';
-import { ShellLink } from '../../../shell-link';
 import { DefinitionView } from '../../library/definition-view';
-import { useResource } from '../../../use-resource';
+import { RecordLabel } from '../../library/record-label';
 
 /** Skeleton rows of the loading state (UXRD DA-12: the header and six rows). */
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
@@ -189,9 +190,7 @@ function knownFromCards(
 ): KnownRecord | null {
   const card = decisions
     .map(recordCardOf)
-    .findLast(
-      (candidate) => candidate !== null && candidate.recordId === recordId,
-    );
+    .findLast((candidate) => candidate?.recordId === recordId);
   const shown = card?.next ?? card?.previous;
   return card == null || shown == null
     ? null

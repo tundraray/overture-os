@@ -1,3 +1,7 @@
+import { Inject, Injectable, type Type } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+
+import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPE,
   ASSISTANT_TASK_TYPE,
@@ -7,16 +11,14 @@ import {
   MEMORY_REVIEW_TASK_TYPE,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
-import type { Logger } from '@overture-os/common';
 import type { StepContext, StepResult } from '@overture-os/runtime';
-import { Inject, Injectable, type Type } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
 import { CliAgent } from '../cli/cli-agent';
 import { DeepAgent } from '../deep/deep-agent';
 import { MemoryReview } from '../review/memory-review';
 import { Trainer } from '../training/trainer';
+
 import { Agent } from './agent';
 import { AssistantAgent } from './assistant-agent';
 import type { BaseAgent } from './base-agent';

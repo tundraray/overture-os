@@ -1,17 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+
+import type { ShellRoute } from '@overture-os/client';
 import {
-  pageTitle,
   DataTable,
   PageContainer,
+  pageTitle,
   ThreadNotice,
   useAdminRight,
-  useDocumentTitle,
   useAdminTitles,
+  useDocumentTitle,
 } from '@overture-os/ui';
+
 import { AdminScreen } from './admin-screen';
-import type { ShellRoute } from '@overture-os/client';
 
 type AdminGateProps = { route: Extract<ShellRoute, { kind: 'admin' }> };
 

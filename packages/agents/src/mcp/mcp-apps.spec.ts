@@ -1,9 +1,12 @@
+import { describe, expect, it } from 'vitest';
+
 import type { Logger } from '@overture-os/common';
 import type { McpServerRow, McpServersRepository } from '@overture-os/db';
-import { describe, expect, it } from 'vitest';
+
 import type { AuditRecord, ToolAccess } from '../access-gate';
+
 import type { McpAccounts } from './mcp-accounts';
-import { type McpAppScope, McpApps } from './mcp-apps';
+import { McpApps, type McpAppScope } from './mcp-apps';
 import type { McpClient } from './mcp-client';
 
 // Catches: an app reaching a tool the viewer has no right to, a

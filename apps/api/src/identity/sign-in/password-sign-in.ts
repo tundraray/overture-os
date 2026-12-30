@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { type IdentityUserRow, IdentityUsersRepository } from '@overture-os/db';
+
+import { IdentityUsersRepository, type IdentityUserRow } from '@overture-os/db';
+
 import { normalizeIdentifier } from '../identity-fields';
+
 import { verifyPassword } from './password';
 
 /** The real reason of a refused password; the client always gets the same answer (KD-5). */

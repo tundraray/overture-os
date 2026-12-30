@@ -1,19 +1,21 @@
-import type { Logger } from '@overture-os/common';
-import type { ToolRefusalReason } from '@overture-os/contracts';
 import {
   Ajv,
   AjvJsonSchemaValidator,
 } from '@modelcontextprotocol/client/validators/ajv';
 import { z } from 'zod';
 
+import type { Logger } from '@overture-os/common';
+import type { ToolRefusalReason } from '@overture-os/contracts';
+
 import type { AccessAudit } from '../access-gate';
 import { isJsonObject } from '../json-object';
 import type { McpTool } from '../mcp/mcp-tool';
-import { cutText } from './results/large-result';
+
 import {
   PROCEDURE_READ_ONLY_TEXT,
   procedureReadTool,
 } from './procedure-read-only';
+import { cutText } from './results/large-result';
 import type { InCommitAgentTool, ToolCaller } from './tool';
 import { isMcp, type McpSessionTool, type SessionTool } from './tool-registry';
 
@@ -288,7 +290,7 @@ function invalidArguments(
  * are not JSON: the model is told so, not that an object was expected, or it repeats the same broken call.
  */
 export function parseArgs(
-  schema: z.ZodType<unknown>,
+  schema: z.ZodType,
   args: unknown,
 ): { readonly kind: 'parsed'; readonly args: unknown } | InvalidArguments {
   if (args === null) return invalidArguments(NOT_JSON_TEXT);

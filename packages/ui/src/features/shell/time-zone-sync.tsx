@@ -3,12 +3,14 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTimeZone } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   describeApiError,
+  userApi,
   type CurrentUserStore,
   type LiveStore,
-  userApi,
 } from '@overture-os/client';
+
 import { useLogger } from '../../app-platform';
 
 /**

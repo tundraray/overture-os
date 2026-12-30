@@ -1,5 +1,7 @@
 import { z } from 'zod';
+
 import type { SessionTool } from '../tool-registry';
+
 import { canCallOf } from './can-call';
 
 // UC-6 (AC-05.7, DC-17): the "Can call" list holds the session's MCP tools named in the script

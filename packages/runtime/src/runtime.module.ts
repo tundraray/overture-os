@@ -1,12 +1,15 @@
 import 'reflect-metadata';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
-  type DynamicModule,
-  type FactoryProvider,
   Global,
   Module,
+  type DynamicModule,
+  type FactoryProvider,
   type ModuleMetadata,
 } from '@nestjs/common';
+
+import { LOGGER, type Logger } from '@overture-os/common';
+
 import { systemClock } from './clock';
 import { CrashPoints } from './crash-points';
 import { TokenLedger } from './ledger/token-ledger';

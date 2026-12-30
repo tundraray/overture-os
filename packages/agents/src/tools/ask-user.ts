@@ -2,15 +2,15 @@ import type { Logger } from '@overture-os/common';
 import {
   AGENTS_QUESTION_CONFIRMATION,
   ASK_USER_TOOL,
+  formFields,
+  FormSchema,
+  isFormValueEmpty,
+  stepFields,
   type ChoiceStep,
   type Form,
   type FormAnswers,
   type FormField,
-  formFields,
-  FormSchema,
   type FormValue,
-  isFormValueEmpty,
-  stepFields,
 } from '@overture-os/contracts';
 
 import { done, type OutsideAgentTool } from './tool';

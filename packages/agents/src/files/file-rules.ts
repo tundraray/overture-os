@@ -1,5 +1,6 @@
-import { type FileKind, MEGABYTE } from '@overture-os/contracts';
 import { z } from 'zod';
+
+import { MEGABYTE, type FileKind } from '@overture-os/contracts';
 
 /** The limit of `file_settings.maxFileMb` in bytes: the upload route cuts the body at it. */
 export const fileLimitBytes = (maxFileMb: number): number =>

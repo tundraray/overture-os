@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { attachFiles } from './composer-uploads';
+
 import { createComposerSeed, NEW_THREAD_TARGET } from './composer-seed';
+import { attachFiles } from './composer-uploads';
 
 /** The upload is the network: it stays pending, so each tile stands as it was attached. */
 const uploadFile = () => new Promise<never>(() => {});

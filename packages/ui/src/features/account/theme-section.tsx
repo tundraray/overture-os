@@ -3,13 +3,15 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   describeApiError,
-  THEME_SECTION_ID,
   effectiveTheme,
+  THEME_SECTION_ID,
   userApi,
   type CurrentUserStore,
 } from '@overture-os/client';
+
 import { useAppPlatform } from '../../app-platform';
 import { useShellServices } from '../../lib/shell/shell-services';
 import {

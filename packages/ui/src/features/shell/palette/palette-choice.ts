@@ -1,30 +1,32 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
 import {
-  type PanelTab,
   ARCHIVE_PATH,
   PROJECTS_PATH,
+  type PanelTab,
 } from '@overture-os/client';
-import { useSidebar } from '../../../sidebar';
-import type { PaletteStep, PaletteChoice } from './palette-list';
+import { threadPath } from '@overture-os/contracts';
+
 import { useAppPath, useLogger } from '../../../app-platform';
 import { anchorFocusTarget, focusShellTarget } from '../../../focus';
-import { useFeed } from '../../chat/feed/feed-context';
 import { useShellActions } from '../../../lib/shell/shell-actions';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useCopyThreadLink } from '../../../lib/shell/use-copy-thread-link';
 import { useExportThread } from '../../../lib/shell/use-export-thread';
+import { useRestoreFromArchive } from '../../../lib/shell/use-restore-from-archive';
+import { useSidebar } from '../../../sidebar';
+import { useFeed } from '../../chat/feed/feed-context';
 import {
   useArchivedNotice,
   useArchiveThread,
 } from '../history/use-archive-thread';
-import { useRestoreFromArchive } from '../../../lib/shell/use-restore-from-archive';
+
 import {
   goTargetPath,
   type GeneralCommand,
   type ThreadCommand,
 } from './palette-commands';
+import type { PaletteChoice, PaletteStep } from './palette-list';
 import { SETTINGS_INDEX, settingsHref } from './settings-index';
 
 type PaletteChoiceInput = {

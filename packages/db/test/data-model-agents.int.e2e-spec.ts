@@ -21,19 +21,22 @@ import {
   createParser,
   defineComponent,
 } from '@openuidev/lang-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AgentContentSchema,
   APP_COMPONENTS,
   APP_ROOT_COMPONENT,
-  type AppComponent,
   AppContentSchema,
   CliExecutorSchema,
   CreateRecordBodySchema,
   PLUGIN_APP_COMPONENTS,
   PROJECT_FOLDER_ACTIONS,
+  type AppComponent,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { applyMigrations } from '../src/index';
+
 import { ScratchDatabases, withDatabase } from './support/scratch-db';
 
 /** Creating, migrating and dropping a scratch database. */

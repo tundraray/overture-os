@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+
 import { AgentsModule } from '../agents/agents.module';
 import { ChatModule } from '../chat/chat.module';
 import { IdentityModule } from '../identity/identity.module';
+
 import { TrackerChatTools } from './tracker-chat-tools';
 import { TrackerReportTool } from './tracker-report-tool';
 import { TrackerController } from './tracker.controller';

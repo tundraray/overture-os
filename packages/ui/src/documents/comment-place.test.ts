@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { findPlace, placeAt } from './comment-place';
 
 const TEXT = 'The queue grew.\nThe team slept.\nThe queue grew.\nThe end.';

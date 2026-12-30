@@ -4,11 +4,12 @@ import type {
 } from '@overture-os/db';
 
 import type { BackgroundRuns } from '../tools/run-code/background-runs';
+
 import {
-  type CallEnding,
   CallRecords,
   interruptedResults,
   lostEnding,
+  type CallEnding,
 } from './call-records';
 import type { CallState } from './call-state';
 import type { History, NewHistoryEntry } from './history';

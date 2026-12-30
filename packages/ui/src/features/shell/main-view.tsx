@@ -1,20 +1,27 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useAuiState } from '@assistant-ui/react';
+import { useEffect } from 'react';
+
 import {
   isChatRoute,
   NEW_THREAD_TARGET,
   parseShellRoute,
 } from '@overture-os/client';
+
 import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
 import { lazyScreen, PageLoadError, WidePageLoading } from '../../lazy-screen';
-import { FeedProvider } from '../chat/feed/feed-context';
+import {
+  useChatPlace,
+  useConversationFeed,
+  useMainViewState,
+} from '../../lib/shell/main-view-state';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { Thread } from '../chat/thread/thread.aui';
-import type { ThreadComponents } from '../chat/thread/thread-context';
+import { DeletedNotice, ThreadNotice } from '../../thread-notice';
+import { ArchivedStrip } from '../archive/archived-strip';
+import { FeedProvider } from '../chat/feed/feed-context';
 import {
   EditableUserMessage,
   EditMessageButton,
@@ -22,24 +29,20 @@ import {
 } from '../chat/thread/message-edit';
 import { MessageLinkButton } from '../chat/thread/message-link-button';
 import { MessageStar } from '../chat/thread/message-star';
-import {
-  useChatPlace,
-  useConversationFeed,
-  useMainViewState,
-} from '../../lib/shell/main-view-state';
 import { ShellWelcome } from '../chat/thread/shell-welcome';
+import type { ThreadComponents } from '../chat/thread/thread-context';
+import { Thread } from '../chat/thread/thread.aui';
 import {
   ProjectOverview,
   ProjectPageProvider,
   useProjectPage,
 } from '../projects/project-page';
-import { ArchivedStrip } from '../archive/archived-strip';
+
 import { AskAsideButton, AskAsideSelectionAction } from './workspace/ask-aside';
 import {
   BranchFromAnswerButton,
   BranchFromMessageButton,
 } from './workspace/branch-from-here';
-import { DeletedNotice, ThreadNotice } from '../../thread-notice';
 
 const ArchiveScreen = lazyScreen(
   () => import('../archive/archive-screen').then((m) => m.ArchiveScreen),

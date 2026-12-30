@@ -1,7 +1,7 @@
 import {
   AgentMessageKindSchema,
-  type CompactionFailureReason,
   HistoryEventSchema,
+  type CompactionFailureReason,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type { StepContext, StepResult } from '@overture-os/runtime';
@@ -9,20 +9,8 @@ import type { StepContext, StepResult } from '@overture-os/runtime';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
-import type { BaseAgent } from '../base-agent';
-import { callPurposeOf } from './offered-tools';
-import type { StepRequest } from './step-request';
-import {
-  auditRefusal,
-  FAILURE_REASONS,
-  failedCallResult,
-  failResult,
-  stepLogFields,
-  previewEntries,
-  providerMessagesOf,
-  type StepPrelude,
-} from './step-common';
 import { agentOwner, type SessionHistory } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 import {
   compactionFailureOutcome,
   summaryFailure,
@@ -30,6 +18,19 @@ import {
 } from '../rules/compaction-rules';
 import { startText } from '../rules/request-start';
 import { tailBoundary } from '../rules/tail-boundary';
+
+import { callPurposeOf } from './offered-tools';
+import {
+  auditRefusal,
+  failedCallResult,
+  failResult,
+  FAILURE_REASONS,
+  previewEntries,
+  providerMessagesOf,
+  stepLogFields,
+  type StepPrelude,
+} from './step-common';
+import type { StepRequest } from './step-request';
 
 const { compact } = AgentMessageKindSchema.enum;
 

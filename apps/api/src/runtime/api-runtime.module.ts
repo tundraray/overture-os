@@ -1,11 +1,13 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
 import {
   assertNoPendingMigrations,
   DATABASE_CONNECTION,
   type DatabaseConnection,
 } from '@overture-os/db';
 import { RuntimeModule } from '@overture-os/runtime';
+
 import { readRuntimeSettings } from './runtime-settings';
 
 /**

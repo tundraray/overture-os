@@ -25,15 +25,18 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLogger, type LogRecord, type Logger } from '@overture-os/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createLogger, type Logger, type LogRecord } from '@overture-os/common';
+
 import {
+  createCodeRunner,
   type CodeRunner,
   type RequestAnswer,
   type RunLimits,
   type RunOutcome,
-  createCodeRunner,
 } from '../src/index';
+
 import type { BrokenMode } from './support/broken-entry';
 import type {
   AttemptName,

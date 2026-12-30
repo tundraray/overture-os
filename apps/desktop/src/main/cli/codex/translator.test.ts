@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import type { CliOutput } from '../adapter';
+
 import { KNOWN_NOTIFICATIONS, NotificationSchema } from './protocol';
 import { openTranslator, type ProgramEnd } from './translator';
 

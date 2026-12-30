@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   parseTaskDoneLine,
   parseTaskLine,
-  type TaskDone,
   taskDoneLine,
-  TrackerLabelsSchema,
   taskLine,
+  TrackerLabelsSchema,
+  type TaskDone,
 } from './tracker';
 
 // AC-02.2, DC-3 (tracker-extras): case and edge spaces never make a second label, the first occurrence keeps its

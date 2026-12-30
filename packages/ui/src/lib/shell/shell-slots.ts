@@ -1,11 +1,13 @@
-import type { ComponentType, ReactNode, Ref } from 'react';
 import type { Toolkit } from '@assistant-ui/react';
+import type { ComponentType, ReactNode, Ref } from 'react';
+
 import type { SeedTarget } from '@overture-os/client';
 import type { ConversationTraining } from '@overture-os/contracts';
+
 import type { DocumentParts } from '../../documents/document-parts';
 import type {
-  FeedWidgets,
   feedPartComponents,
+  FeedWidgets,
 } from '../../features/chat/feed/feed-widgets';
 
 export type TrainerFooterProps = {

@@ -1,8 +1,8 @@
 import {
-  type CalledAction,
   PLUGIN_ACTION_TOOL_PREFIX,
-  type PluginAction,
   pluginServer,
+  type CalledAction,
+  type PluginAction,
   type ToolPair,
 } from '@overture-os/contracts';
 

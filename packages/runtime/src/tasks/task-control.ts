@@ -1,44 +1,47 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
-  type TaskStatus,
   TaskStatusSchema,
-  type WaitReason,
   WaitReasonSchema,
+  type TaskStatus,
+  type WaitReason,
 } from '@overture-os/contracts';
 import {
   Db,
   RuntimeTasksRepository,
-  type RuntimeTaskRow,
   SettingsRepository,
+  type RuntimeTaskRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import { RuntimeError } from '../errors';
-import {
-  isFinished,
-  type TaskFailure,
-  UNFINISHED_STATUSES,
-} from './guarded-transition';
-import { HandlerRegistry } from '../steps/handler.registry';
-import {
-  type EnqueueMessage,
-  type Question,
-  QUESTION_TASK_TYPE,
-} from '../steps/step-contract';
 import {
   Inbox,
   payloadTooLarge,
   reservedKindProblem,
 } from '../messaging/inbox';
-import { readRunningLimit, waitsForSlot } from './running-limit';
 import type { RuntimeConfig } from '../runtime-config';
 import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import { HandlerRegistry } from '../steps/handler.registry';
+import {
+  QUESTION_TASK_TYPE,
+  type EnqueueMessage,
+  type Question,
+} from '../steps/step-contract';
+
+import {
+  isFinished,
+  UNFINISHED_STATUSES,
+  type TaskFailure,
+} from './guarded-transition';
+import { readRunningLimit, waitsForSlot } from './running-limit';
 import {
   taskEndLog,
-  type StoppedTree,
-  type TaskEndRecord,
   taskLogFields,
   writeHeld,
+  type StoppedTree,
+  type TaskEndRecord,
 } from './task-end';
 import { TaskEnder } from './task-ender';
 import { TaskInterruptHooks } from './task-interrupt-hooks';
@@ -548,7 +551,7 @@ export class TaskControl {
   ): Promise<StoppedTree> {
     const { taskRows } = this;
     const root = await taskRows.findOwned(rootId, ownerId);
-    if (!root || root.parentId !== null) {
+    if (root?.parentId !== null) {
       throw new RuntimeError('TASK_NOT_FOUND', `Task ${rootId} not found`);
     }
     const stoppedTree = await this.ender.stopTree(root);

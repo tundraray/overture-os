@@ -1,5 +1,6 @@
 import { text } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
+
 import {
   AuditEventsRepository,
   createDatabase,
@@ -8,9 +9,10 @@ import {
   IdentitySessionsRepository,
   IdentityUsersRepository,
 } from '@overture-os/db';
+
 import { AuditLog } from '../audit/audit-log';
-import { createAppLogger } from '../logging/app-logger';
 import { seedSuperAdmin } from '../identity/users/super-admin';
+import { createAppLogger } from '../logging/app-logger';
 
 const logger = createAppLogger(process.env);
 

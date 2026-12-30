@@ -1,27 +1,27 @@
-import { documentNumber } from '../../common/document-number';
 import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
-  type AgentHistoryEntry,
+  assistantNameOf,
   ConversationFiles,
-  ViewOperations,
   ConversationOperations,
   toRootSession,
-  assistantNameOf,
+  ViewOperations,
+  type AgentHistoryEntry,
 } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ASSISTANT_TASK_TYPE,
-  type FileSummary,
+  distinctMentionRefs,
   HISTORY_PAGE_SIZE,
   MEGABYTE,
   MENTION_OPTIONS_MAX,
+  mentionedRootOf,
+  TrackerTaskStatusSchema,
+  type FileSummary,
   type Mention,
   type MentionOptionsQuery,
   type MentionOptionsResponse,
   type MentionRef,
-  distinctMentionRefs,
-  mentionedRootOf,
-  TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -30,8 +30,10 @@ import {
   TrackerTasksRepository,
 } from '@overture-os/db';
 
+import { documentNumber } from '../../common/document-number';
 import { ASSISTANT_NAMES } from '../../i18n/texts';
 import { lastTaskComments, taskText } from '../task-text';
+
 import { conversationSnapshot } from './mention-rules';
 import { storedSnapshot } from './stored-snapshot';
 

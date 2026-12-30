@@ -9,6 +9,7 @@ import {
   type ProjectPreferences,
   type ProjectView,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 export const projectApiPath = (id: string): string =>

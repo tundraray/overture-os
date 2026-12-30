@@ -17,6 +17,15 @@
 //   existing mcp-connect specs carry them; the web card - its component test.
 
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import {
+  CATALOGUE_HEADINGS,
+  listUnder,
+  type RecordedModelCall,
+} from '@overture-os/agents/testing';
 import {
   AGENTS_CONNECT_CONFIRMATION,
   ApiErrorSchema,
@@ -26,19 +35,12 @@ import {
   type ConversationView,
   type McpConnection,
 } from '@overture-os/contracts';
-import {
-  CATALOGUE_HEADINGS,
-  listUnder,
-  type RecordedModelCall,
-} from '@overture-os/agents/testing';
-import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import { createDatabase, type DatabaseConnection } from '@overture-os/db';
+import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import { grantTo, removeRunRows, revokeFrom } from './support/access';
-import { type ChatApi, expectBody } from './support/api';
+import { expectBody, type ChatApi } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { conversationsSetup, type ConversationsSetup } from './support/library';

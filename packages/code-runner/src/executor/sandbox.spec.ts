@@ -1,9 +1,10 @@
 import { Buffer } from 'node:buffer';
 import {
-  type QuickJSWASMModule,
   newQuickJSWASMModuleFromVariant,
+  type QuickJSWASMModule,
 } from 'quickjs-emscripten-core';
-import { type RunScriptInput, type ScriptEnd, runScript } from './sandbox';
+
+import { runScript, type RunScriptInput, type ScriptEnd } from './sandbox';
 
 type RunLimits = RunScriptInput['limits'];
 

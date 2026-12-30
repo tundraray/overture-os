@@ -1,6 +1,6 @@
 import {
-  type HistoryEntryKind,
   HistoryEventSchema,
+  type HistoryEntryKind,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 

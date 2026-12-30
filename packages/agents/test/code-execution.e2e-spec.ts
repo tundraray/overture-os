@@ -16,40 +16,42 @@
 //
 // AC -> proving test: AC-10.2 (read): row A; AC-10.2 (write): row B
 
+import { describe, expect, it } from 'vitest';
+
 import { createScriptedModel } from '@overture-os/agents/testing';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
-  type FileLatch,
-  type FixtureFaultRule,
-  type FixtureFiles,
   fixtureCallsOf,
   holdCall,
   readFixtureLog,
+  type FileLatch,
+  type FixtureFaultRule,
+  type FixtureFiles,
 } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   codeCallRowsOf,
   createAgentsHarness,
   historyLines,
   historyOf,
   testRecord,
   toolCallRowsOf,
+  type AgentsHarness,
 } from './support/agentsHarness';
 import {
-  type ChildScenario,
   childScenario,
-  type CodeRunChild,
   CodeRunChildren,
   codeRunRecord,
   FIRST_NOTE,
   readRun,
-  type ScenarioRun,
   TRACE,
   writeRun,
+  type ChildScenario,
+  type CodeRunChild,
+  type ScenarioRun,
 } from './support/codeRunChild';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** The run's servers of the scenario; the test's harness registers them at its fixture process. */
 const SERVERS = { logs: LOGS_SERVER, backoffice: BACKOFFICE_SERVER };

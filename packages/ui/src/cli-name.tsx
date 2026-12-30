@@ -1,5 +1,6 @@
-import type { CliExecutor } from '@overture-os/contracts';
 import { cliNameOf } from '@overture-os/client';
+import type { CliExecutor } from '@overture-os/contracts';
+
 import { CLI_ICON } from './composer-records';
 import { cn } from './utils';
 

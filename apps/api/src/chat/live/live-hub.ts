@@ -5,31 +5,34 @@ import {
   type MessageEvent,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
+import { Observable, type Subscriber } from 'rxjs';
+import { z } from 'zod';
+
+import { CONVERSATION_CHANGE_CHANNEL } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  type ConversationChangeSignal,
   ConversationChangeSignalSchema,
   LiveDeltaSchema,
-  type LiveEvent,
   RuntimeTreeSignalSchema,
+  type ConversationChangeSignal,
+  type LiveEvent,
 } from '@overture-os/contracts';
+import {
+  ConversationsRepository,
+  DATABASE_CONNECTION,
+  listenChannel,
+  type DatabaseConnection,
+} from '@overture-os/db';
 import {
   CLOCK,
   RUNTIME_TREE_CHANNEL,
   type CancelTimer,
   type Clock,
 } from '@overture-os/runtime';
-import { Observable, type Subscriber } from 'rxjs';
-import { z } from 'zod';
-import { CONVERSATION_CHANGE_CHANNEL } from '@overture-os/agents';
-import {
-  ConversationsRepository,
-  DATABASE_CONNECTION,
-  type DatabaseConnection,
-  listenChannel,
-} from '@overture-os/db';
+
 import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents/delta-publisher';
 import { PushService } from '../../push/push.service';
+
 import {
   deltaTargets,
   noteTargets,

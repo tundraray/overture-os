@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   IdentityValidationReason,
   isHttpsOrLocalhost,
@@ -8,7 +10,7 @@ import {
   type ProviderType,
 } from '@overture-os/contracts';
 import type { IdentityProviderRow } from '@overture-os/db';
-import { z } from 'zod';
+
 import { httpError } from '../../common/api-error';
 
 /**

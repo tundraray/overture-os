@@ -1,10 +1,12 @@
 import type { ASTNode } from '@openuidev/lang-core';
+
 import { mcpToolNameParts } from '@overture-os/agents';
 import {
   APP_ROOT_COMPONENT,
   AppStoreOperationSchema,
   type AppProgramProblem,
 } from '@overture-os/contracts';
+
 import { appProgramParser } from './app-library';
 
 /**
@@ -64,7 +66,7 @@ export function appProgramProblems({
 
 /** The name a Query or Mutation calls, when it is written as a string. */
 export function literalName(ast: ASTNode | null): string | null {
-  return ast !== null && ast.k === 'Str' ? ast.v : null;
+  return ast?.k === 'Str' ? ast.v : null;
 }
 
 function callable(name: string, functionNames: ReadonlySet<string>): boolean {

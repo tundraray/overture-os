@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  ArrowUpRightIcon,
+  BotIcon,
+  LoaderCircle,
+  WorkflowIcon,
+} from 'lucide-react';
+import {
   useId,
   useRef,
   useState,
@@ -8,42 +14,39 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import {
-  ArrowUpRightIcon,
-  BotIcon,
-  LoaderCircle,
-  WorkflowIcon,
-} from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import {
-  trackerApi,
   describeApiError,
   isApiRequestError,
   startTimer,
+  trackerApi,
 } from '@overture-os/client';
 import {
+  threadPath,
   TRACKER_COMMENT_MAX_LENGTH,
   TrackerErrorCodeSchema,
   type ChipRecord,
   type TrackerFeedItem,
   type TrackerTaskConversation,
   type TrackerTaskView,
-  threadPath,
 } from '@overture-os/contracts';
+
+import { isNotFound } from '../../admin-errors';
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
-import { cn } from '../../utils';
-import { Textarea } from '../../textarea';
-import { CAPTION } from '../../documents/form-parts';
-import { Switch } from '../../switch';
-import { formatListTime } from '../../formats';
-import { isNotFound } from '../../admin-errors';
 import { RECORD_KIND_ICON } from '../../composer-records';
-import { ShellLink } from '../../shell-link';
-import { FeedEvent } from './feed-event';
-import { failedText } from '../../server-text';
-import { TrackerStatusGlyph } from './tracker-status';
+import { CAPTION } from '../../documents/form-parts';
+import { formatListTime } from '../../formats';
 import { useConversationName } from '../../lib/shell/use-assistant';
+import { failedText } from '../../server-text';
+import { ShellLink } from '../../shell-link';
+import { Switch } from '../../switch';
+import { Textarea } from '../../textarea';
+import { cn } from '../../utils';
+
+import { FeedEvent } from './feed-event';
+import { TrackerStatusGlyph } from './tracker-status';
 
 const LINK = 'rounded-sm underline underline-offset-2';
 

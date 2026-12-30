@@ -10,13 +10,14 @@ import {
 import { useTranslations } from 'use-intl';
 
 import { Button } from '../../../button';
-import { TextPopover } from '../../../popover';
 import type { BlockEditor } from '../../../documents/block-editor/block-editor';
 import {
   COMMENT_MARK_ATTRIBUTE,
   CommentActionContext,
 } from '../../../documents/block-editor/comment-action';
 import { textPlace } from '../../../documents/block-editor/text-place';
+import { TextPopover } from '../../../popover';
+
 import type { Comments } from './use-comments';
 
 /**

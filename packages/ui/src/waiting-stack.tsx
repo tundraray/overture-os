@@ -1,32 +1,35 @@
 'use client';
+
+import { ChevronDownIcon } from 'lucide-react';
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
-  useId,
   useState,
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useTranslations, useFormatter, useLocale } from 'use-intl';
-import { ChevronDownIcon } from 'lucide-react';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
+
+import type { FeedView } from '@overture-os/client';
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   LanguageSchema,
   type Confirmation,
 } from '@overture-os/contracts';
+
 import { agentDescription } from './builtin-name';
-import { useIsAssistant } from './lib/shell/use-assistant';
 import { WaitingFrameContext } from './card-parts';
-import { useHeightFollow } from './use-height-follow';
-import { prefersReducedMotion } from './motion';
-import type { FeedView } from '@overture-os/client';
-import { askedByChat, waitingSource } from './waiting-title';
-import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 import { formatListTime } from './formats';
-import { WAITING_GLYPH } from './tool-outcome';
+import { useIsAssistant } from './lib/shell/use-assistant';
+import { prefersReducedMotion } from './motion';
 import { StatusGlyph } from './status-glyph';
+import { WAITING_GLYPH } from './tool-outcome';
+import { useHeightFollow } from './use-height-follow';
+import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 import { cn } from './utils';
+import { askedByChat, waitingSource } from './waiting-title';
 
 /** The message field under the stack: a card may hold a focus target of its own, such as its folder button. */
 const COMPOSER_FIELD = '[data-shell-focus$="composer"]';
@@ -180,7 +183,7 @@ export function useWaitingStack(
       !reveal &&
       active !== document.body &&
       !(root?.contains(active) ?? false) &&
-      (active === null || active.closest('[data-waiting-sheet]') === null)
+      active?.closest('[data-waiting-sheet]') == null
     )
       return;
     const target =

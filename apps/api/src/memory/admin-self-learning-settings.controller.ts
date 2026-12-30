@@ -7,17 +7,20 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
-  type NightlyReviewStarted,
   UpdateSelfLearningSettingsBodySchema,
+  type NightlyReviewStarted,
   type SelfLearningSettings,
   type UpdateSelfLearningSettingsBody,
 } from '@overture-os/contracts';
+
+import { RouteOutcome } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { NightlyReviewService } from './nightly-review.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
 import { SelfLearningSettingsService } from './self-learning-settings.service';
 
 /**

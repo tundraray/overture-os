@@ -1,12 +1,13 @@
 'use client';
 
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import { DownloadIcon, ImageIcon, XIcon } from 'lucide-react';
+import { useRef, useState, type CSSProperties } from 'react';
+import { useTranslations } from 'use-intl';
+
 import { FileName } from './conversation-file';
 import { Dialog, DialogPopup } from './dialog';
 import { TooltipIconButton } from './tooltip-icon-button';
-import { useRef, useState, type CSSProperties } from 'react';
-import { DownloadIcon, ImageIcon, XIcon } from 'lucide-react';
-import { useTranslations } from 'use-intl';
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 
 /** The picture may grow up to twice its own size, never more, so it does not blur (conversation-file, part 13). */
 const MAX_UPSCALE = 2;

@@ -5,13 +5,13 @@ import {
   ScheduleAccessSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
-  type ToolPair,
   ToolRefusalReasonSchema,
+  type ToolPair,
   type ToolSource,
 } from '@overture-os/contracts';
 import {
-  type Question,
   RuntimeError,
+  type Question,
   type StepContext,
   type StepEffects,
   type StepResult,
@@ -19,23 +19,24 @@ import {
 
 import { OwnerDisabledError } from '../../access-gate';
 import {
-  type ActionRefusal,
   checkAction,
-  type NamedAction,
   namedAction,
+  type ActionRefusal,
+  type NamedAction,
 } from '../../apps/action-check';
 import { saveCallImages, type SavedImages } from '../../files/call-images';
 import {
-  type CallState,
-  isDelegated,
-  requestedName,
-} from '../../session/call-state';
-import type { HistoryEntry, ToolGrant } from '../../session/history-entries';
-import {
-  type CallEnding,
   lostEnding,
   procedureStoredResult,
+  type CallEnding,
 } from '../../session/call-records';
+import {
+  isDelegated,
+  requestedName,
+  type CallState,
+} from '../../session/call-state';
+import type { HistoryEntry, ToolGrant } from '../../session/history-entries';
+import { isQuestion } from '../../session/task-tree';
 import {
   checkCall,
   isInCommit,
@@ -46,41 +47,41 @@ import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import { startScriptTask } from '../../tools/run-code/code-run-task';
 import type { BackgroundExecution, ToolCaller } from '../../tools/tool';
 import type { NotSent, ToolExecution } from '../../tools/tool-execution';
-import type {
-  ConfirmationRequest,
-  ConfirmContext,
-  ConfirmedSend,
-} from '../../tools/tool-runner';
 import {
   callTarget,
   callTargetOf,
   isMcp,
   loggedArgsOf,
 } from '../../tools/tool-registry';
-import { isQuestion } from '../../session/task-tree';
+import type {
+  ConfirmationRequest,
+  ConfirmContext,
+  ConfirmedSend,
+} from '../../tools/tool-runner';
 import { agentOwner, type AgentState } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 import {
   answeredByTheUser,
   ATTENDED_ONLY_REFUSAL,
   callRule,
-  type CallRuling,
   planRefusal,
+  type CallRuling,
 } from '../rules/call-rule';
 import { awaitsLoading } from '../rules/request-tools';
 import { sourcesOfTurn } from '../rules/turn-rules';
-import type { BaseAgent } from '../base-agent';
+
 import type { CallClosing, DelegatedCall } from './delegation';
 import { entriesOf } from './deliver';
-import { askTellingParent } from './wait-notice';
 import { attendanceOf, messageMarksOf, toolFactsOf } from './offered-tools';
 import {
-  type CardDecision,
   decisionOf,
   isDecided,
+  type CardDecision,
   type ParkedCall,
 } from './parked-calls';
 import { refusedResult, stepLogFields } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
+import { askTellingParent } from './wait-notice';
 
 /** The step kind in the step log. */
 const STEP_KIND = 'tools';

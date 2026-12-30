@@ -1,7 +1,10 @@
 'use client';
+
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { Input } from './input';
+
 export function TimeInput({
   id,
   value,

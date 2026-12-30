@@ -4,7 +4,9 @@ import {
   type RecordBody,
   type StartableBody,
 } from '@overture-os/contracts';
+
 import type { LibraryRecord } from '../library.types';
+
 import { recordHeader, shownBody } from './record-view';
 
 /**
@@ -80,7 +82,7 @@ function ownershipOf(
 
 /** A description may hold line breaks; in a list it stays on its record's line. */
 function oneLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return text.replaceAll(/\s+/g, ' ').trim();
 }
 
 function sharingLabel(shared: boolean): string {

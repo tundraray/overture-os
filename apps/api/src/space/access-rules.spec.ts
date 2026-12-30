@@ -1,5 +1,7 @@
-import type { ItemAccessLevel, ItemLevel } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import type { ItemAccessLevel, ItemLevel } from '@overture-os/contracts';
+
 import { allows, decideAccess } from './access-rules';
 
 // Who may do what with a shared item. Catches: a stranger let in, a lower level winning over a higher one, an action

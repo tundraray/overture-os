@@ -6,16 +6,16 @@ import {
 } from '@overture-os/contracts';
 
 import type { StateSection } from '../../session/history-entries';
-import type { CatalogueLines } from '../../start/chat-listing';
-import { descriptionLine } from '../../start/chat-listing';
+import { descriptionLine, type CatalogueLines } from '../../start/chat-listing';
 import { serverLine } from '../../tools/connect-server';
 import { catalogueLine, LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import {
-  type ConnectableServer,
   isMcp,
+  type ConnectableServer,
   type McpSessionTool,
   type SessionTool,
 } from '../../tools/tool-registry';
+
 import { listSection } from './state-message';
 import type { StepTools } from './turn-tools';
 

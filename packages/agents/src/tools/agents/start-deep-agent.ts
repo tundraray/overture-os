@@ -1,26 +1,28 @@
+import type { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_BRIEF_CONFIRMATION,
-  type ChipRecord,
-  type FileSummary,
   RecordNameSchema,
   START_DEEP_AGENT_TOOL,
+  type ChipRecord,
+  type FileSummary,
 } from '@overture-os/contracts';
-import type { z } from 'zod';
 
 import type { AccessAudit } from '../../access-gate';
-import {
-  auditStartRefusal,
-  type NamedStartResolution,
-  resolveNamedStart,
-  type StartDeps,
-} from '../../start/resolve-start';
+import type { ConversationFiles } from '../../files/conversation-files';
+import { unescapeData } from '../../model/provider-messages';
 import type { History } from '../../session/history';
 import type { Sessions } from '../../session/sessions';
-import { unescapeData } from '../../model/provider-messages';
-import type { ConversationFiles } from '../../files/conversation-files';
 import { briefJson, DeepAgentBriefSchema } from '../../start/brief';
+import {
+  auditStartRefusal,
+  resolveNamedStart,
+  type NamedStartResolution,
+  type StartDeps,
+} from '../../start/resolve-start';
 import type { InCommitAgentTool } from '../tool';
+
 import { CHILD_FILES_ARG, CHOSEN_RULE, WAITING_RULE } from './start-agent';
 import {
   refuseMissingFile,

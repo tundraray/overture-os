@@ -2,16 +2,18 @@
 
 import { useCallback, type FC } from 'react';
 import { useStore } from 'zustand';
+
 import {
   attachFiles,
   type ComposerFile,
   type SeedTarget,
 } from '@overture-os/client';
-import { AttachmentRow, AttachmentLines } from '../../../attachment-row';
+
 import { useAppPlatform, useLogger } from '../../../app-platform';
+import { AttachmentLines, AttachmentRow } from '../../../attachment-row';
 import { focusShellTarget } from '../../../focus';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
+import { useShellServices } from '../../../lib/shell/shell-services';
 
 /** «Attach» for the files of one choice, paste or drop; the composer then announces them once (MC-3). */
 export type AttachAction = (files: readonly File[]) => void;

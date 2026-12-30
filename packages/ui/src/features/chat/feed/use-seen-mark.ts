@@ -5,11 +5,12 @@ import { useEffect, useState } from 'react';
 import {
   createSeenMarker,
   describeApiError,
-  type ThreadsApiClient,
   type FeedState,
   type FeedStore,
+  type ThreadsApiClient,
   type UnreadRange,
 } from '@overture-os/client';
+
 import { useLogger } from '../../../app-platform';
 
 type Opened = { feed: FeedStore; range: UnreadRange };

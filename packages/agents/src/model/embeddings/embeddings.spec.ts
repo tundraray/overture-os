@@ -14,6 +14,7 @@ import {
   createScriptedEmbeddings,
   type ScriptedEmbeddings,
 } from '../../testing';
+
 import { AgentsEmbeddings } from './embeddings';
 
 const SMALL: EmbeddingVerdict = {

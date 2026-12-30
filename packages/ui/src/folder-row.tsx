@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
+
 import { Button } from './button';
 import type { FocusTarget } from './focus';
-import { cn } from './utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import { cn } from './utils';
 
 /** A folder on this computer and the button that chooses it in the system's window. */
 export function FolderRow({

@@ -3,8 +3,8 @@
 import { useMessages, useTranslations, type TranslationValues } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { toolCallLabels } from './tool-labels';
 import type { AnnouncementValues, AnnouncerStore } from './announcer-store';
+import { toolCallLabels } from './tool-labels';
 
 type ValueText = (
   value: AnnouncementValues[string],

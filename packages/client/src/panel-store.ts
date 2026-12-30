@@ -1,10 +1,12 @@
-import type { Screen } from '@overture-os/contracts';
 import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { sourceKeyOf, type FeedSource } from './feed-source';
+
+import type { Screen } from '@overture-os/contracts';
+
 import { NEW_THREAD_TARGET, type SeedTarget } from './composer-seed';
-import { isNewChatTarget } from './new-chat-target';
 import type { CurrentUserStore } from './current-user';
+import { sourceKeyOf, type FeedSource } from './feed-source';
+import { isNewChatTarget } from './new-chat-target';
 
 /** The panel's element id (WS-01): the target of HD-04 `aria-controls`. */
 export const WORKSPACE_ID = 'workspace-panel';

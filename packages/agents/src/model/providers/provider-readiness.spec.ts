@@ -1,9 +1,10 @@
-import type { ProviderReadiness } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { ProviderReadiness } from '@overture-os/contracts';
+
 import {
-  type ProviderReadinessInput,
   providerReadiness,
+  type ProviderReadinessInput,
 } from './provider-readiness';
 
 // design-core.md, Terms: the order `missing` → `disabled` → `key_missing` → `ready`,

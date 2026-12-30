@@ -1,16 +1,18 @@
 // design-steps.md KD-2, AC-01.6 (rule), AC-01.7 (the release half); chat-elements KD-4 (the time of the first part).
 // `ModelClient` over the scripted seam with the ledger and gate doubles, as model-client.spec.ts.
-import type { Logger } from '@overture-os/common';
-import { type Clock, systemClock } from '@overture-os/runtime';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { Logger } from '@overture-os/common';
+import { systemClock, type Clock } from '@overture-os/runtime';
+
+import type { ModelVerdict } from '../access-gate';
 import {
   createLatch,
   createProviderRegistryDouble,
-  type Latch,
   userText,
+  type Latch,
 } from '../testing';
-import type { ModelVerdict } from '../access-gate';
+
 import type { AgentTurnModelClient } from './mastra-turn';
 import { ModelClient, type ModelCallResult } from './model-client';
 

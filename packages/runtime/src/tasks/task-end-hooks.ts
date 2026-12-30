@@ -1,7 +1,10 @@
-import type { TaskEndStatusSchema } from '@overture-os/contracts';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
+
+import type { TaskEndStatusSchema } from '@overture-os/contracts';
+
 import type { StepMessage } from '../steps/step-contract';
+
 import type { TaskFailure } from './guarded-transition';
 
 /** How a task ended: `completed`, `failed` or `stopped`. */

@@ -1,14 +1,19 @@
 'use client';
-import { useTranslations } from 'use-intl';
+
 import { toast } from 'sonner';
-import { McpConnectCardSchema } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import { feedThreadIdOf } from '@overture-os/client';
-import { ConnectCardView } from '../../../connect-card';
+import { McpConnectCardSchema } from '@overture-os/contracts';
+
 import { useAppPlatform, useLogger } from '../../../app-platform';
 import type { WaitingCardProps } from '../../../card-parts';
-import { useFeedSelector } from '../feed/feed-context';
+import { ConnectCardView } from '../../../connect-card';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useFeedSelector } from '../feed/feed-context';
+
 import { OriginLabel } from './origin-label';
+
 export function ConnectCard(props: WaitingCardProps) {
   const logger = useLogger();
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);

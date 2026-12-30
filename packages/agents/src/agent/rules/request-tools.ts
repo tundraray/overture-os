@@ -8,8 +8,8 @@ import type {
 } from '../../session/history-entries';
 import {
   isDeferred,
-  type SessionTool,
   toolDefinitionOf,
+  type SessionTool,
 } from '../../tools/tool-registry';
 
 /** The tools of a request's start and the last own entry it was built after. */

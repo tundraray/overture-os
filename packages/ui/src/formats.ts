@@ -1,6 +1,8 @@
+import type { createFormatter, Formats } from 'use-intl';
+
 import { formatModel, type ModelNames } from '@overture-os/client';
 import { MEGABYTE } from '@overture-os/contracts';
-import type { createFormatter, Formats } from 'use-intl';
+
 import type { FormatsTranslator } from './translators';
 
 /**

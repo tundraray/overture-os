@@ -1,5 +1,14 @@
 import { z } from 'zod';
+
 import { ModelIdSchema } from '../access/access';
+import { BuiltinRoleKindSchema, LanguageSchema } from '../access/identity';
+import { McpServerNameSchema } from '../access/mcp';
+import {
+  AppBodyContentSchema,
+  AppContentSchema,
+  type AppContent,
+} from '../conversations/apps';
+
 import {
   CliExecutorSchema,
   ExecutorSchema,
@@ -8,13 +17,6 @@ import {
   ScriptNameSchema,
   ScriptToolArgsSchema,
 } from './agents';
-import { BuiltinRoleKindSchema, LanguageSchema } from '../access/identity';
-import { McpServerNameSchema } from '../access/mcp';
-import {
-  AppBodyContentSchema,
-  AppContentSchema,
-  type AppContent,
-} from '../conversations/apps';
 import {
   firstRepeat,
   nameSchema,
@@ -482,7 +484,7 @@ function checkProcedures(
   const repeated = firstRepeat(content.procedures.map(({ name }) => name));
   if (repeated !== -1) issue([repeated, 'name'], 'procedure names repeat');
 
-  content.procedures.forEach((procedure, index) => {
+  for (const [index, procedure] of content.procedures.entries()) {
     const unique = (
       names: readonly string[],
       path: (string | number)[],
@@ -513,7 +515,7 @@ function checkProcedures(
         path,
         'name',
       );
-      bindings.forEach(({ from }, bindingIndex) => {
+      for (const [bindingIndex, { from }] of bindings.entries()) {
         const fields =
           from.kind === 'input'
             ? procedure.inputs
@@ -524,35 +526,44 @@ function checkProcedures(
             'no such input or earlier operation field',
           );
         }
-      });
+      }
     };
-    procedure.operations.forEach((operation, operationIndex) => {
+    const checkScriptOperation = (
+      operation: Extract<
+        (typeof procedure.operations)[number],
+        { kind: 'script' }
+      >,
+      path: (string | number)[],
+    ): void => {
+      const script = content.scripts.find(
+        ({ name }) => name === operation.script,
+      );
+      if (script?.class !== 'read' || script.owner !== null) {
+        issue(
+          [index, ...path, 'script'],
+          'the procedure needs a read script owned by the deep agent',
+        );
+      } else if (script.outputFields === null) {
+        issue(
+          [index, ...path, 'script'],
+          'the procedure needs a script with result fields',
+        );
+      }
+      const bound = operation.inputs.map(({ name }) => name).sort();
+      const expected = (script?.inputFields ?? [])
+        .map(({ name }) => name)
+        .sort();
+      if (bound.join('\n') !== expected.join('\n')) {
+        issue(
+          [index, ...path, 'inputs'],
+          'the inputs must bind exactly the input fields of the script',
+        );
+      }
+    };
+    for (const [operationIndex, operation] of procedure.operations.entries()) {
       const path = ['operations', operationIndex];
       if (operation.kind === 'script') {
-        const script = content.scripts.find(
-          ({ name }) => name === operation.script,
-        );
-        if (script?.class !== 'read' || script.owner !== null) {
-          issue(
-            [index, ...path, 'script'],
-            'the procedure needs a read script owned by the deep agent',
-          );
-        } else if (script.outputFields === null) {
-          issue(
-            [index, ...path, 'script'],
-            'the procedure needs a script with result fields',
-          );
-        }
-        const bound = operation.inputs.map(({ name }) => name).sort();
-        const expected = (script?.inputFields ?? [])
-          .map(({ name }) => name)
-          .sort();
-        if (bound.join('\n') !== expected.join('\n')) {
-          issue(
-            [index, ...path, 'inputs'],
-            'the inputs must bind exactly the input fields of the script',
-          );
-        }
+        checkScriptOperation(operation, path);
       } else if (
         !content.subagents.some(({ name }) => name === operation.subagent)
       ) {
@@ -569,9 +580,12 @@ function checkProcedures(
         operation.id,
         procedureOperationFields(operation, content.scripts),
       );
-    });
+    }
     checkBindings(procedure.completion.outputs, ['completion', 'outputs']);
-    procedure.completion.evidence.forEach((evidence, evidenceIndex) => {
+    for (const [
+      evidenceIndex,
+      evidence,
+    ] of procedure.completion.evidence.entries()) {
       const path = [index, 'completion', 'evidence', evidenceIndex];
       const operation = procedure.operations.find(
         ({ id }) => id === evidence.operationId,
@@ -585,8 +599,8 @@ function checkProcedures(
       ) {
         issue([...path, 'callIdField'], 'no such field of a task operation');
       }
-    });
-  });
+    }
+  }
 }
 
 const deepAgentFields = {
@@ -652,7 +666,7 @@ function checkDeepAgent(
     });
   }
   const scriptNames = new Set<string>();
-  content.scripts.forEach((script, index) => {
+  for (const [index, script] of content.scripts.entries()) {
     const name = script.name.toLowerCase();
     if (scriptNames.has(name)) {
       ctx.addIssue({
@@ -669,7 +683,7 @@ function checkDeepAgent(
         message: 'no such subagent',
       });
     }
-  });
+  }
   checkProcedures(content, ctx);
 }
 

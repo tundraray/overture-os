@@ -1,4 +1,3 @@
-import { cn } from './utils';
 import {
   Ban,
   Circle,
@@ -11,6 +10,8 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
+
+import { cn } from './utils';
 
 /**
  * States of the state variant (design-system state-badge): `ok` good, `action` action needed,

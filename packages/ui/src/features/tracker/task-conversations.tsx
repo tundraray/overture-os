@@ -1,18 +1,20 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import { useId } from 'react';
 import { ArrowUpRightIcon, BotIcon } from 'lucide-react';
+import { useId } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import type {
-  ChipRecord,
-  TrackerTaskConversation,
+
+import {
+  threadPath,
+  type ChipRecord,
+  type TrackerTaskConversation,
 } from '@overture-os/contracts';
+
+import { RECORD_KIND_ICON } from '../../composer-records';
 import { ConversationStateLabel } from '../../conversation-state';
 import { formatListTime } from '../../formats';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { LinkRow } from '../../link-row';
 import { useConversationName } from '../../lib/shell/use-assistant';
+import { LinkRow } from '../../link-row';
 
 /**
  * TT-08, tracker-conversations.md: the task's conversations, the latest delegation first, deleted ones as rows

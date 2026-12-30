@@ -1,9 +1,9 @@
+import { errorText } from '@overture-os/common';
 import {
   TaskStatusSchema,
   type TaskStatus,
   type WaitReason,
 } from '@overture-os/contracts';
-import { errorText } from '@overture-os/common';
 import type { RuntimeTaskRowGuard, RuntimeTaskWrite } from '@overture-os/db';
 
 /** Why a failed task failed: a runtime reason (`handler_error`, …) or the upper layer's own. */

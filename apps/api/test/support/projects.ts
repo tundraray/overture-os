@@ -1,15 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
+import type { App } from 'supertest/types.js';
+
 import { NotepadDocuments } from '@overture-os/agents';
 import {
+  ItemAudienceSchema,
+  ProjectSchema,
   type ItemAudience,
   type ItemAudienceBody,
-  ItemAudienceSchema,
   type Project,
-  ProjectSchema,
 } from '@overture-os/contracts';
 import { Db } from '@overture-os/db';
-import type { App } from 'supertest/types.js';
-import { type ChatApi, expectBody } from './api';
+
+import { expectBody, type ChatApi } from './api';
 
 /** Projects and the documents of their conversations, as the tests make them. */
 

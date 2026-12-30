@@ -1,6 +1,21 @@
 'use client';
 
 import {
+  getMcpAppFromToolPart,
+  McpAppRenderer,
+  McpAppsRemoteHost,
+  type McpAppBridgeHandlers,
+  type McpAppResourceOutput,
+  type ToolCallMessagePartProps,
+} from '@assistant-ui/react';
+import { resource, useResource } from '@assistant-ui/tap';
+import {
+  AppWindowIcon,
+  CircleXIcon,
+  LockIcon,
+  Maximize2Icon,
+} from 'lucide-react';
+import {
   useContext,
   useEffect,
   useRef,
@@ -10,46 +25,33 @@ import {
 } from 'react';
 import { useMessages, useTranslations } from 'use-intl';
 import { z } from 'zod';
-import {
-  AppWindowIcon,
-  CircleXIcon,
-  LockIcon,
-  Maximize2Icon,
-} from 'lucide-react';
-import {
-  getMcpAppFromToolPart,
-  McpAppRenderer,
-  McpAppsRemoteHost,
-  type McpAppBridgeHandlers,
-  type McpAppResourceOutput,
-  type ToolCallMessagePartProps,
-} from '@assistant-ui/react';
-import { resource, useResource } from '@assistant-ui/tap';
 
 import {
-  sourceOfKey,
   describeApiError,
-  isApiRequestError,
-  viewSourceKeyOf,
   feedAgentIdOf,
+  isApiRequestError,
+  sourceOfKey,
+  viewSourceKeyOf,
 } from '@overture-os/client';
-import { Button } from '../../../button';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { Skeleton } from '../../../skeleton';
-import { toolCallNaming } from '../../../tool-outcome';
-import { AddressConfirmDialog } from '../content/address-confirm';
+
 import {
   offeredAddressOf,
   type OfferedAddress,
 } from '../../../address-confirm';
-import { useFeedSelector, useOpenTab } from '../feed/feed-context';
-import { ToolFallback } from '../thread/tool-fallback.aui';
+import { useLogger } from '../../../app-platform';
+import { Button } from '../../../button';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { Skeleton } from '../../../skeleton';
+import { toolCallNaming } from '../../../tool-outcome';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
+import { AddressConfirmDialog } from '../content/address-confirm';
+import { useFeedSelector, useOpenTab } from '../feed/feed-context';
 import {
   ComposerPlacementContext,
   useThreadComposerPlacement,
 } from '../thread/composer-placement';
-import { useLogger } from '../../../app-platform';
+import { ToolFallback } from '../thread/tool-fallback.aui';
+
 import {
   fetchThroughApi,
   jsonBodyOf,

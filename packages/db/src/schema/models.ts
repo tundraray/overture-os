@@ -1,11 +1,3 @@
-import {
-  EMBEDDING_DIMENSIONS_MAX,
-  EMBEDDING_DIMENSIONS_MIN,
-  ModelPurposeSchema,
-  ModelReasoningLevelSchema,
-  type ModelReasoningLevel,
-  NEW_CHAT_MODEL_FIELDS,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -15,6 +7,16 @@ import {
   text,
   timestamp,
 } from 'drizzle-orm/pg-core';
+
+import {
+  EMBEDDING_DIMENSIONS_MAX,
+  EMBEDDING_DIMENSIONS_MIN,
+  ModelPurposeSchema,
+  ModelReasoningLevelSchema,
+  NEW_CHAT_MODEL_FIELDS,
+  type ModelReasoningLevel,
+} from '@overture-os/contracts';
+
 import { app } from './app';
 import { createdAt, externalText, isOneOf, isWithin, literal } from './helpers';
 import { modelProviders } from './model-providers';

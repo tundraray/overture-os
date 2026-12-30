@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
 import { ApiRequestError } from '@overture-os/client';
+
 import { isNotFound } from './admin-errors';
 import { TabState } from './tab-state';
-import type { Resource } from './use-resource';
 import { render, screen } from './test-support';
+import type { Resource } from './use-resource';
 
 const readFailed = (kind: 'not_found' | 'http', status: number) =>
   new ApiRequestError({

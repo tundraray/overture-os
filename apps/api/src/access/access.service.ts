@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   chainModel,
   type AccessGate,
@@ -9,6 +10,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   modelProvider,
+  providerRefusalReason,
   type CatalogModel,
   type ChatCatalogModel,
   type ModelChoice,
@@ -16,7 +18,6 @@ import {
   type MyModel,
   type MyModels,
   type ProviderReadiness,
-  providerRefusalReason,
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
@@ -24,17 +25,19 @@ import {
   ModelsRepository,
 } from '@overture-os/db';
 import { CLOCK, monthOf, TokenLedger, type Clock } from '@overture-os/runtime';
+
 import { isUuid } from '../common/is-uuid';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { SettingsService } from '../settings/settings.service';
+
 import {
   allowedCatalogue,
   effectiveAccess,
   type EffectiveAccess,
 } from './rules/effective-access';
 import { toGrantRow, type GrantRow } from './rules/grant-rows';
-import { toCatalogModel, toCatalogModelOrUndefined } from './rules/model-rows';
 import { modelChoiceRefusal } from './rules/model-choice';
+import { toCatalogModel, toCatalogModelOrUndefined } from './rules/model-rows';
 import {
   embeddingVerdict,
   modelVerdict,

@@ -1,16 +1,19 @@
 'use client';
 
-import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
-import { useTranslations } from 'use-intl';
+import type { FC } from 'react';
 import { toast } from 'sonner';
-import { messagePath, feedSeqOf } from '@overture-os/client';
-import { MessageLinkAction } from '../../../message-actions';
-import { useFeedSelector } from '../feed/feed-context';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { toolFreeSeqOf } from './message.aui';
+import { useTranslations } from 'use-intl';
+
+import { feedSeqOf, messagePath } from '@overture-os/client';
+
 import { useLogger } from '../../../app-platform';
 import { copyLink } from '../../../lib/shell/copy-link';
+import { useShellServices } from '../../../lib/shell/shell-services';
+import { MessageLinkAction } from '../../../message-actions';
+import { useFeedSelector } from '../feed/feed-context';
+
+import { toolFreeSeqOf } from './message.aui';
 
 /**
  * The entry a message's link names: the user's message by its own `seq`, a turn by its final answer without tool calls

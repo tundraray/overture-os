@@ -1,25 +1,28 @@
 'use client';
-import { type ReactNode } from 'react';
-import { useTranslations, useMessages } from 'use-intl';
+
 import { CircleXIcon } from 'lucide-react';
+import { type ReactNode } from 'react';
+import { useMessages, useTranslations } from 'use-intl';
 import { z } from 'zod';
+
+import { FEED_PART, STOP_EVENTS } from '@overture-os/client';
 import {
   CliToolSchema,
   HistoryEventSchema,
   type HistoryEvent,
 } from '@overture-os/contracts';
-import { FEED_PART, STOP_EVENTS } from '@overture-os/client';
+
+import { formatDuration } from './formats';
+import { RunActivity } from './run-activity';
+import { StatusGlyph } from './status-glyph';
 import {
-  outcomeOf,
   FAILED_OUTCOMES,
   OUTCOME_LOOK,
+  outcomeOf,
   toolCallNaming,
   type CallOutcome,
 } from './tool-outcome';
-import { StatusGlyph } from './status-glyph';
 import { cn } from './utils';
-import { formatDuration } from './formats';
-import { RunActivity } from './run-activity';
 
 type TurnPart = { readonly type: string };
 const ApprovalStateSchema = z.object({

@@ -1,3 +1,5 @@
+import type { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import type {
   AppRef,
@@ -11,17 +13,17 @@ import type {
   ToolOutcome,
   ToolRefusalReason,
 } from '@overture-os/contracts';
-import { type RecordHeader } from '../start/record-library';
 import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
-import type { z } from 'zod';
 
 import type {
   AgentToolDefinition,
   SkillRead,
 } from '../session/history-entries';
-import type { RunStart } from '../start/run-definition';
 import type { ScriptTaskInput } from '../session/task-tree';
+import { type RecordHeader } from '../start/record-library';
+import type { RunStart } from '../start/run-definition';
+
 import type { ConnectableServer, SessionTool } from './tool-registry';
 
 /**

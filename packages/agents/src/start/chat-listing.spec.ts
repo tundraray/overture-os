@@ -1,10 +1,9 @@
-import { type RecordHeader } from './record-library';
-
 import {
   CHAT_LISTING_BUDGET,
-  type ChatListing,
   chatListing,
+  type ChatListing,
 } from './chat-listing';
+import { type RecordHeader } from './record-library';
 
 // UC-7, AC-15.3, AC-15.5 / AC-15.7 (the budget half), Failure Mode «missing-sort-key ordering»: the
 // chat offers own records first with "yours", another's only with "offered in the main chat" and its

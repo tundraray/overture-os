@@ -1,8 +1,5 @@
 'use client';
 
-import { cn } from './utils';
-import { HoverCard } from './popover';
-import { AnswerLink, AnswerLinkContext } from './answer-link';
 import {
   createContext,
   useContext,
@@ -13,10 +10,14 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import { type ToolSource } from '@overture-os/contracts';
 
 import { webPageHref } from '@overture-os/client';
+import { type ToolSource } from '@overture-os/contracts';
+
+import { AnswerLink, AnswerLinkContext } from './answer-link';
+import { HoverCard } from './popover';
 import { isFinePointer } from './use-media-query';
+import { cn } from './utils';
 
 /**
  * The turn's sources an answer's `[n]` marks lead to (chat-elements KD-1). Only the answer's text provides it, so

@@ -1,22 +1,26 @@
 'use client';
-import { useRef, useLayoutEffect, type ReactNode } from 'react';
+
 import { TextMessagePartProvider } from '@assistant-ui/react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+
 import {
   readEntry,
   sourceKeyOf,
   type FeedSource,
   type ThreadsApiClient,
 } from '@overture-os/client';
+import type { HistoryEntry } from '@overture-os/contracts';
+
 import { isNotFound } from '../../../admin-errors';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { TabState } from '../../../tab-state';
 import { useResource, type Resource } from '../../../use-resource';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import {
-  VisualizationPlaceContext,
-  visualizationLanguages,
-} from './inline-visualization';
 import { MarkdownText, preprocessMath } from '../content/markdown-text';
-import type { HistoryEntry } from '@overture-os/contracts';
+
+import {
+  visualizationLanguages,
+  VisualizationPlaceContext,
+} from './inline-visualization';
 
 /** The visualization block at these offsets of an answer, its fence included; null when none stands there. */
 function visualizationText(

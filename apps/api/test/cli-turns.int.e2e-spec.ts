@@ -8,20 +8,22 @@
 // - unit specs of `apps/desktop/src/main/cli`: how a program's own stream becomes these events.
 
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { describe, expect, it } from 'vitest';
+
 import {
   ActionUnavailableErrorSchema,
   ASK_USER_TOOL,
+  CliTurnEventsResponseSchema,
   type CliEvent,
   type CliRequest,
   type CliTurn,
-  CliTurnEventsResponseSchema,
   type HistoryEntry,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import type { Response } from 'supertest';
-import { describe, expect, it } from 'vitest';
-import { type ChatApi, expectBody, untilAnswered } from './support/api';
-import { type FakeDesktop, signInDesktop } from './support/desktop';
+
+import { expectBody, untilAnswered, type ChatApi } from './support/api';
+import { signInDesktop, type FakeDesktop } from './support/desktop';
 import {
   ANSWER,
   callOf,

@@ -1,20 +1,23 @@
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
+
 import type { TestRunView } from '@overture-os/contracts';
 import {
-  fixtureTime,
-  fixtureId,
   deepAgentContent,
+  fixtureId,
+  fixtureTime,
 } from '@overture-os/contracts/testing';
+
+import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
   createTestLiveSource,
-  server,
+  createTestShellServices,
   render,
   screen,
-  createTestShellServices,
+  server,
 } from '../../test-support';
+
 import { RunTab } from './run-tab';
-import { ShellServicesContext } from '../../lib/shell/shell-services';
 
 // The conversation's feed lives in the chat runtime, which the tab alone has none of.
 vi.mock('../../lib/shell/main-view-state', async (importOriginal) => ({

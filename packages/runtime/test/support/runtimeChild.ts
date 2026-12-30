@@ -1,7 +1,9 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { TestChild, within } from '@overture-os/runtime/testing';
-import { type ChildTypes, CHILD_TYPES_ENV } from './runtimeChildHandlers';
+
+import { CHILD_TYPES_ENV, type ChildTypes } from './runtimeChildHandlers';
 
 /**
  * Child-process harness of E2E-1 and of the on-demand measurements. A child is plain Node running

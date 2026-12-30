@@ -1,6 +1,8 @@
-import type { BuiltinRoleKind } from '@overture-os/contracts';
-import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+
+import type { BuiltinRoleKind } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identityRoleMembers, identityRoles, identityUsers } from '../schema';
 

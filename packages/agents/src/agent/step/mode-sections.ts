@@ -3,12 +3,13 @@ import {
   CONNECT_SERVER_TOOL,
   PROPOSE_STEPS_TOOL,
   RUN_CODE_TOOL,
-  type ScheduleAccess,
   START_TRAINER_TOOL,
+  type ScheduleAccess,
 } from '@overture-os/contracts';
 
 import type { StateSection } from '../../session/history-entries';
 import type { Attendance } from '../../tools/tool';
+
 import type { MessageMarks } from './offered-tools';
 
 /** The first line of each mode: it names the mode, so the line that ends it says which one is over. */

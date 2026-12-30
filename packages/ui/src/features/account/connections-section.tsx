@@ -1,18 +1,18 @@
 'use client';
 
+import { LoaderCircle, RotateCwIcon } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { LoaderCircle, RotateCwIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useFormatter, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { McpConnection } from '@overture-os/contracts';
+
 import {
   describeApiError,
   MCP_SERVER_PARAM,
@@ -20,6 +20,8 @@ import {
   withoutMcpReturn,
   type McpConnectReturn,
 } from '@overture-os/client';
+import type { McpConnection } from '@overture-os/contracts';
+
 import { useAppPlatform, useLogger } from '../../app-platform';
 import { Button, buttonVariants } from '../../button';
 import { settingsHeading } from '../../focus';
@@ -136,7 +138,8 @@ export function ConnectionsSection() {
     const outcome = returned.current;
     returned.current = null;
     if (outcome !== null) applyAddressReturn(outcome);
-    mcpConnections.takeSignInOutcomes().forEach(applyReturn);
+    for (const signIn of mcpConnections.takeSignInOutcomes())
+      applyReturn(signIn);
   }, [read.status, signIns, mcpConnections]);
 
   const load: Load =

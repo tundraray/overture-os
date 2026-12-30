@@ -1,20 +1,23 @@
 'use client';
 
 import type { ToolCallMessagePartProps } from '@assistant-ui/react';
-import type { HistoryEntry, HistoryQuery } from '@overture-os/contracts';
+
 import {
-  sourceKeyOf,
-  type FeedSource,
-  type ThreadsApiClient,
   feedAgentIdOf,
   feedViewOf,
   mcpAppCallOf,
+  sourceKeyOf,
+  type FeedSource,
+  type ThreadsApiClient,
 } from '@overture-os/client';
+import type { HistoryEntry, HistoryQuery } from '@overture-os/contracts';
+
+import { isNotFound } from '../../../admin-errors';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { TabState } from '../../../tab-state';
 import { useResource } from '../../../use-resource';
-import { isNotFound } from '../../../admin-errors';
+
 import { McpAppTabBody } from './mcp-app-frame';
-import { useShellServices } from '../../../lib/shell/shell-services';
 
 /** Where a widget stands: its feed's source and its call's `callId` (feed-widget.md, «Вкладка панели»). */
 type McpAppKey = { source: FeedSource; callId: string };

@@ -1,10 +1,14 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { ChevronDownIcon, PlusIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type { CliReplyFailure } from '@overture-os/client';
+
 import { Button } from '../../../button';
+import { CLI_COMMANDS } from '../../../cli-commands';
+import { GuideLink } from '../../../cli-guide-link';
 import {
   CollapsibleContent,
   CollapsibleRoot,
@@ -13,8 +17,7 @@ import {
 import { formatComingTime } from '../../../formats';
 import { useShellActions } from '../../../lib/shell/shell-actions';
 import { ReplyErrorFrame } from '../../../reply-error';
-import { CLI_COMMANDS } from '../../../cli-commands';
-import { GuideLink } from '../../../cli-guide-link';
+
 import { useCli } from './use-cli';
 
 /** The failures the conversation cannot go on after: only a new one helps. */

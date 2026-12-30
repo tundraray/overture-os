@@ -2,10 +2,13 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { Script, SkillScript } from '@overture-os/contracts';
+
 import { CAPTION } from '../../documents/form-parts';
 import { CodeLines, DisclosureButton } from '../../script-toggle';
 import { cn } from '../../utils';
+
 import { ScriptHead, scriptParts } from './agent-script-change';
 
 /** The on-a-card variant: the script with its code collapsed and, for whoever edits the agent, its actions. */

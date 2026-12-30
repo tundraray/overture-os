@@ -1,13 +1,13 @@
 'use client';
 
+import { ArrowDownIcon, InfoIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { LanguageSchema } from '@overture-os/contracts';
-import { ArrowDownIcon, InfoIcon } from 'lucide-react';
+
 import type { Tray, TrayEntry } from '@overture-os/client';
-import { cn } from '../../../utils';
+import { LanguageSchema } from '@overture-os/contracts';
+
 import { agentDescription } from '../../../builtin-name';
-import { AssistantSource } from '../thread/source-caption';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   entryText,
@@ -15,6 +15,8 @@ import {
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
 } from '../../../message-tray';
+import { cn } from '../../../utils';
+import { AssistantSource } from '../thread/source-caption';
 
 const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;

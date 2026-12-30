@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
   historyGroupKey,
   type ListPlaceActions,
@@ -15,22 +16,23 @@ import {
   type ThreadListEntry,
 } from '@overture-os/client';
 import type { ThreadPlaceRequest } from '@overture-os/contracts';
-import { cn } from './utils';
+
 import { ChatHistoryGroup } from './chat-sidebar';
 import {
   actionsButtonOf,
   linkOfRow,
   THREAD_LINK_SELECTOR,
 } from './history-focus';
-import { ThreadTitleField } from './thread-title-field';
-import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
-import { useSectionDeletion, type SectionGroup } from './use-section-deletion';
+import type { RowPlace } from './move-to-section-menu';
 import {
   SECTION_DROP_TARGET_ATTRIBUTE,
   SectionHeader,
   type SectionHeaderProps,
 } from './section-header';
-import type { RowPlace } from './move-to-section-menu';
+import { ThreadTitleField } from './thread-title-field';
+import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
+import { useSectionDeletion, type SectionGroup } from './use-section-deletion';
+import { cn } from './utils';
 
 type PlacementControls = {
   dragged: boolean;

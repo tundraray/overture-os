@@ -1,6 +1,12 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+
+import type { AdminPage, AdminSection } from '@overture-os/client';
+import { focusShellTarget, hashFocusTarget } from '@overture-os/ui';
+
+import { logger } from '@/lib/logger';
+
 import { ActionsSection } from './actions/actions-section';
 import { AppearanceSection } from './appearance-section';
 import { InstructionsSection } from './instructions-section';
@@ -10,9 +16,6 @@ import { RolesSection } from './roles/roles-section';
 import { ServersSection } from './servers/servers-section';
 import { SignInSection } from './sign-in/sign-in-section';
 import { UsersSection } from './users/users-section';
-import { focusShellTarget, hashFocusTarget } from '@overture-os/ui';
-import type { AdminPage, AdminSection } from '@overture-os/client';
-import { logger } from '@/lib/logger';
 
 type AdminScreenProps = { section: AdminSection; page: AdminPage };
 

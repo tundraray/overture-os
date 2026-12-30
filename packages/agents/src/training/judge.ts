@@ -3,10 +3,10 @@ import type { StepContext } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
 import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
-import { resolveStart, type StartResolution } from '../start/resolve-start';
-import type { Trainer } from './trainer';
-
 import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
+import { resolveStart, type StartResolution } from '../start/resolve-start';
+
+import type { Trainer } from './trainer';
 
 /** The most characters of each text the judge's task carries (design-training.md, KD-4). */
 const JUDGE_DOCUMENT_MAX_CHARS = 40_000;

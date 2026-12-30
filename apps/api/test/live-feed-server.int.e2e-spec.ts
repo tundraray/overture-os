@@ -23,10 +23,12 @@
 // - not automated: NFR-02 timing (an on-demand verify script); a fork starting without its own level (no copy code exists to regress).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { createLatch, modelError } from '@overture-os/agents/testing';
 import {
-  AGENTS_QUESTION_CONFIRMATION,
   AgentPageViewSchema,
+  AGENTS_QUESTION_CONFIRMATION,
   ASK_USER_TOOL,
   ConversationViewSchema,
   CurrentUserSchema,
@@ -36,7 +38,7 @@ import {
   type ConversationView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -44,7 +46,7 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
@@ -55,10 +57,10 @@ import {
 } from './support/library';
 import {
   createUser,
-  type NewUser,
   seedSuperAdmin,
-  type Session,
   signInWithPassword,
+  type NewUser,
+  type Session,
 } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
 

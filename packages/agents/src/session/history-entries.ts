@@ -1,20 +1,21 @@
+import { z } from 'zod';
+
 import {
-  CliFailureDetailShape,
   AgentStatusSchema,
   CalledActionSchema,
+  CliFailureDetailShape,
   ConversationNewsSchema,
-  HistoryEventSchema,
   DocumentRefSchema,
-  type FileSummary,
-  type Mention,
-  type MessageContext,
+  HistoryEventSchema,
   MessageContextSchema,
   sentMessageFields,
-  TrainingRoundSchema,
   toolResultFields,
+  TrainingRoundSchema,
+  type FileSummary,
   type HistoryEntryKind,
+  type Mention,
+  type MessageContext,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
 /** How a child agent ended, as its parent learns it from `child_finished`. */
 const ChildEndSchema = AgentStatusSchema.extract([

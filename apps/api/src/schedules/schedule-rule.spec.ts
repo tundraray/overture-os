@@ -1,4 +1,5 @@
 import type { ScheduleRule } from '@overture-os/contracts';
+
 import { nextTermAfter, ruleProblem, termsThrough } from './schedule-rule';
 
 // The due-time rule (design-schedules.md, KD-7, DC-2): the four kinds, the week, a time zone whose clocks move,

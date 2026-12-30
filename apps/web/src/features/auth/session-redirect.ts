@@ -1,4 +1,5 @@
 import { IdentityErrorCode } from '@overture-os/contracts';
+
 import { loginPath } from '@/features/auth/login-reason';
 
 type PageLocation = Pick<Location, 'pathname' | 'search' | 'assign'>;

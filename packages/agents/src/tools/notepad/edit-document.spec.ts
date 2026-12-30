@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type DocumentEdit, editDocument } from './edit-document';
+import { editDocument, type DocumentEdit } from './edit-document';
 
 const DOCUMENT = `Intro.
 

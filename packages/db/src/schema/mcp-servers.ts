@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
+import { boolean, check, text, timestamp } from 'drizzle-orm/pg-core';
+
 import {
   McpServerModeSchema,
   type McpToolSettings,
 } from '@overture-os/contracts';
-import { sql } from 'drizzle-orm';
-import { boolean, check, text, timestamp } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import {
   createdAt,

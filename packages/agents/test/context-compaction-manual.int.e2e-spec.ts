@@ -14,6 +14,9 @@
 //   (`ChatAgent`), whose kind delegates nothing (`BaseAgent.delegates`); only a deep agent sends `task` calls, and a deep
 //   agent is never a conversation's root. No real run reaches that state, so a test would only assert on hand-written rows.
 
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
 import {
   createLatch,
   createLibraryDouble,
@@ -23,10 +26,8 @@ import {
 } from '@overture-os/agents/testing';
 import { runtimeInbox } from '@overture-os/db';
 import { newUser, waitFor } from '@overture-os/db/testing';
-import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   closeAll,
   createAgentsHarness,
   historyLines,
@@ -35,6 +36,7 @@ import {
   testRecord,
   waitForTaskStatus,
   ZOMBIE_RUNTIME,
+  type AgentsHarness,
 } from './support/agentsHarness';
 
 /** Bound of one in-process test; the rows settle far sooner. */

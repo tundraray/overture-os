@@ -1,7 +1,23 @@
 import {
+  exchangeAuthorization,
+  isSpecType,
+  IssuerMismatchError,
+  OAuthError,
+  OAuthErrorCode,
+  refreshAuthorization,
+  startAuthorization,
+  UnauthorizedError,
+  type AuthorizationServerMetadata,
+  type OAuthClientInformationMixed,
+  type OAuthTokens,
+} from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
+import {
+  rememberSecret,
   type LogFields,
   type Logger,
-  rememberSecret,
 } from '@overture-os/common';
 import {
   AGENTS_CONNECT_CONFIRMATION,
@@ -23,32 +39,17 @@ import {
   type McpTokens,
 } from '@overture-os/db';
 import {
-  IssuerMismatchError,
-  OAuthError,
-  OAuthErrorCode,
-  UnauthorizedError,
-  exchangeAuthorization,
-  isSpecType,
-  refreshAuthorization,
-  startAuthorization,
-  type AuthorizationServerMetadata,
-  type OAuthClientInformationMixed,
-  type OAuthTokens,
-} from '@modelcontextprotocol/client';
-import {
   passDueRows,
   QUESTION_TASK_TYPE,
   TaskControl,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import {
+  SECRET_MARK,
+  SYSTEM_ACTOR,
   type AccessAudit,
   type AccessGate,
   type McpTokenChangedEntry,
-  SYSTEM_ACTOR,
-  SECRET_MARK,
   type ToolAccess,
 } from '../access-gate';
 import {
@@ -59,25 +60,26 @@ import {
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
 import { signalConversation } from '../session/conversation-signal';
+
 import {
-  type ConnectedAccount,
+  ConnectRequests,
+  type ConnectRequest,
+  type ConnectTarget,
+} from './connect-requests';
+import { connectionNotice, type ConnectionEvent } from './connection-notice';
+import {
   isConnected,
   knownEnd,
   plannedWarning,
   warnedBy,
+  type ConnectedAccount,
 } from './connection-term';
-import { type ConnectionEvent, connectionNotice } from './connection-notice';
-import {
-  type ConnectRequest,
-  ConnectRequests,
-  type ConnectTarget,
-} from './connect-requests';
-import { type McpAuth, deadlineFetch } from './mcp-client';
+import { deadlineFetch, type McpAuth } from './mcp-client';
 import { notFound } from './mcp-errors';
 import {
-  type McpFailure,
   failureName,
   transportFailureReason,
+  type McpFailure,
 } from './mcp-failure';
 import {
   allowedServerTools,

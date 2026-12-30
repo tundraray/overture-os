@@ -1,32 +1,32 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
 
 import type { Logger } from '@overture-os/common';
 import {
+  modelProvider,
+  sentReasoningLevel,
   type AgentFailureReason,
   type DeltaKind,
   type FileSummary,
   type ModelCallPurpose,
-  modelProvider,
   type ProviderRefusalReason,
   type ReasoningLevel,
-  sentReasoningLevel,
 } from '@overture-os/contracts';
 import {
-  type CallUsage,
   CLOCK,
-  type Clock,
   TokenLedger,
+  type CallUsage,
+  type Clock,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  ModelNotConfiguredError,
+  ModelRefusedError,
+  OwnerDisabledError,
   type AccessAudit,
   type AccessDeniedEntry,
   type AccessGate,
-  ModelNotConfiguredError,
-  ModelRefusedError,
   type ModelVerdict,
-  OwnerDisabledError,
 } from '../access-gate';
 import {
   ACCESS_AUDIT,
@@ -37,28 +37,24 @@ import {
 } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
 import type { RequestTool } from '../session/history-entries';
+
 import {
   base64Size,
-  type FileDelivery,
   fileDeliveries,
-  type FileModel,
   fileLine,
+  type FileDelivery,
+  type FileModel,
 } from './file-parts';
-import { providerAdapter } from './providers/adapters';
 import {
-  AgentsProviders,
-  type ProviderConnection,
-} from './providers/provider-registry';
-import {
+  isAnswerLimitError,
+  ProviderStreamError,
+  STREAM_CLOSED,
   type AgentToolCall,
   type AgentTurnCall,
   type AgentTurnGeneration,
   type AgentTurnMessage,
   type AgentTurnModelClient,
   type ReasoningPart,
-  isAnswerLimitError,
-  ProviderStreamError,
-  STREAM_CLOSED,
   type SentTurnMessage,
   type StreamTurnOptions,
   type UserContentPart,
@@ -69,6 +65,11 @@ import {
   type ProviderError,
   type ProviderRejectionReason,
 } from './provider-rejection';
+import { providerAdapter } from './providers/adapters';
+import {
+  AgentsProviders,
+  type ProviderConnection,
+} from './providers/provider-registry';
 import { tokensOfBytes, utf8Bytes } from './token-estimate';
 
 /**

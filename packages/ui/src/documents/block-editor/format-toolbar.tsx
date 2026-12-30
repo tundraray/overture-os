@@ -1,16 +1,5 @@
 'use client';
 
-import { cn } from '../../utils';
-import { TooltipIconButton } from '../../tooltip-icon-button';
-import { TextPopover } from '../../popover';
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
 import { Toolbar } from '@base-ui/react/toolbar';
 import {
   Bold,
@@ -21,15 +10,27 @@ import {
   Strikethrough,
   type LucideIcon,
 } from 'lucide-react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import { TextPopover } from '../../popover';
+import { TooltipIconButton } from '../../tooltip-icon-button';
+import { cn } from '../../utils';
 
 import type { BlockEditor } from './block-editor';
 import { useCommentAction } from './comment-action';
 import type { Format, SelectedText } from './text-menus';
 import { textPlace } from './text-place';
 
-const FORMATS: ReadonlyArray<{ format: Format; Icon: LucideIcon }> = [
+const FORMATS: readonly { format: Format; Icon: LucideIcon }[] = [
   { format: 'strong', Icon: Bold },
   { format: 'emphasis', Icon: Italic },
   { format: 'strikethrough', Icon: Strikethrough },

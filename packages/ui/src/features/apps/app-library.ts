@@ -1,13 +1,15 @@
 import { markReactive, tagSchemaId } from '@openuidev/lang-core';
 import { createLibrary, defineComponent } from '@openuidev/react-lang';
+
 import {
   APP_BOUND_VALUES,
   APP_COMPONENTS,
   APP_ROOT_COMPONENT,
-  PLUGIN_APP_COMPONENTS,
   AppActionSchema,
+  PLUGIN_APP_COMPONENTS,
   type AppComponent,
 } from '@overture-os/contracts';
+
 import { appRenderer } from './app-components';
 
 // The set's action and bound-value props are plain zod; these tags give them lang-core's meaning, as on the server.

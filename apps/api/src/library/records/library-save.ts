@@ -1,18 +1,14 @@
-import { type HttpException, Injectable } from '@nestjs/common';
+import { Injectable, type HttpException } from '@nestjs/common';
+
 import {
   NEW_RECORD_OFFER_IN_CHAT,
   type RecordBody,
   type RecordDetail,
 } from '@overture-os/contracts';
 import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
+
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
-import {
-  LibraryRecords,
-  notFound,
-  placeOf,
-  present,
-  readOnly,
-} from './library-records';
 import { kindChangedError } from '../library.errors';
 import type {
   LibraryActor,
@@ -25,11 +21,18 @@ import type {
   SaveScope,
   ServerFacts,
 } from '../library.types';
+
+import {
+  LibraryRecords,
+  notFound,
+  placeOf,
+  present,
+  readOnly,
+} from './library-records';
 import { inPlugin, isPersonalOf, isShipped, leadsPlugin } from './plugin-rules';
 import { bodySkills, pinnedContent } from './record-content';
 import type { ViewContext } from './record-view';
 import { decideSave, type SaveChoices, type SaveInput } from './save-rules';
-import { httpError } from '../../common/api-error';
 
 type ViewScope = ViewContext['scope'];
 
@@ -216,18 +219,18 @@ export class LibrarySave {
     // A system record chooses from the whole catalogue unless the request names the models.
     const models = allowedModels ?? chatModels.map((model) => model.id);
     const choices: SaveChoices =
-      scope !== 'system'
+      scope === 'system'
         ? {
-            scope: 'user',
-            usableServers: request.servers,
-            allowedModels: models,
+            scope,
+            registryServers: request.servers,
+            catalogueModels: models,
             visibleAgentIds: agentIds,
             attachableSkills: skills,
           }
         : {
-            scope,
-            registryServers: request.servers,
-            catalogueModels: models,
+            scope: 'user',
+            usableServers: request.servers,
+            allowedModels: models,
             visibleAgentIds: agentIds,
             attachableSkills: skills,
           };

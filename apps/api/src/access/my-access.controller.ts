@@ -1,11 +1,14 @@
 import { Controller, Get, Inject, Req } from '@nestjs/common';
+
 import {
   AgentsProviders,
   RECORD_LIBRARY,
   type RecordLibrary,
 } from '@overture-os/agents';
 import { CHAT_BUILTIN_KEY, type MyModels } from '@overture-os/contracts';
+
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { AccessService } from './access.service';
 
 /**

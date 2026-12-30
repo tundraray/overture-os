@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   MEMORY_TOOLS,
@@ -6,30 +8,30 @@ import {
 } from '@overture-os/contracts';
 import type {
   CurrentMemoryRow,
-  MemoryOwner,
   MemoriesRepository,
+  MemoryOwner,
   SettingsRepository,
   VisibleMemories,
 } from '@overture-os/db';
-import { z } from 'zod';
 
-import { descriptionLine } from '../../start/chat-listing';
-import type { MemoryChange, MemoryRecords } from './memory-records';
-import type { RunStart } from '../../start/run-definition';
-import {
-  done,
-  type InCommitAgentTool,
-  type MemoryTarget,
-  refused,
-  type ToolCaller,
-  type ToolRunResult,
-} from '../tool';
 import { envelope, MODEL_AUTHOR } from '../../model/provider-messages';
+import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
+import { descriptionLine } from '../../start/chat-listing';
+import type { RunStart } from '../../start/run-definition';
 import {
   recordedMemoryCall,
   trainingMemory,
 } from '../../training/training-tree';
-import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
+import {
+  done,
+  refused,
+  type InCommitAgentTool,
+  type MemoryTarget,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
+
+import type { MemoryChange, MemoryRecords } from './memory-records';
 
 const [REMEMBER_TOOL, READ_MEMORY_TOOL, FORGET_TOOL] = MEMORY_TOOLS;
 

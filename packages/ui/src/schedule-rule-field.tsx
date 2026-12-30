@@ -1,8 +1,9 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
-
 import { useFormatter, useTranslations } from 'use-intl';
+
+import { isApiRequestError, schedulesApi } from '@overture-os/client';
 import {
   SCHEDULE_EVERY_HOURS_MAX,
   ScheduleNextRunRequestSchema,
@@ -10,22 +11,21 @@ import {
   type ScheduleRule,
 } from '@overture-os/contracts';
 
-import { useResource } from './use-resource';
-import { isApiRequestError, schedulesApi } from '@overture-os/client';
-import { Input } from './input';
-import { defaultOnce, parseTime, utcOffset } from './send-later-terms';
-import { OnceFields, TimeInput } from './once-fields';
-import { cn } from './utils';
 import {
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
 } from './combobox';
-import { useDebouncedValue } from './use-debounced-value';
-import { Segments } from './segments';
 import { CAPTION } from './documents/form-parts';
 import { formats, type Formatter } from './formats';
+import { Input } from './input';
+import { OnceFields, TimeInput } from './once-fields';
+import { Segments } from './segments';
+import { defaultOnce, parseTime, utcOffset } from './send-later-terms';
+import { useDebouncedValue } from './use-debounced-value';
+import { useResource } from './use-resource';
+import { cn } from './utils';
 
 /**
  * "When" and "Time zone" of the schedule dialog (schedule-rule.md): the kind of rule, its parameters, the

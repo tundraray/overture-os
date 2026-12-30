@@ -7,12 +7,11 @@
 // reader alone; the progress bar stays only on a list delegation's item, which shows its count in the model's place;
 // a completed agent's report handoff is an item of the list in the same frame; the summary card (`showSummary`) is
 // removed; `pct` of the registry's `range` lives here, its only caller.
-
-import { cn } from './utils';
 import type { ComponentProps } from 'react';
-import { SubagentRow, type ListedAgent } from './subagent-row';
+
 import { AgentHandoff, type AgentHandoffProps } from './agent-handoff';
-import type { OpenAgent } from './subagent-row';
+import { SubagentRow, type ListedAgent, type OpenAgent } from './subagent-row';
+import { cn } from './utils';
 
 /**
  * One item of the list (agent-run-card.md, Variants): an agent, an agent not created yet, a list delegation, or a

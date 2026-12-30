@@ -1,5 +1,7 @@
 import { z } from 'zod';
+
 import type { LogRecord } from '../dataset';
+
 import { defineTool } from './fixture-tool';
 import {
   LogQueryShape,

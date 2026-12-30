@@ -1,16 +1,18 @@
 'use client';
 
 import { useCallback } from 'react';
-import {
-  LibraryErrorCode,
-  type RecordDetail,
-  type RecordKind,
-} from '@overture-os/contracts';
+
 import {
   ApiRequestError,
   describeApiError,
   isApiRequestError,
 } from '@overture-os/client';
+import {
+  LibraryErrorCode,
+  type RecordDetail,
+  type RecordKind,
+} from '@overture-os/contracts';
+
 import { useLogger, type AppLogger } from '../../app-platform';
 
 /**

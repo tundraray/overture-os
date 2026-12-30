@@ -1,10 +1,12 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import type {
   CurrentUser,
   Language,
   NotificationLevel,
   ThemeId,
 } from '@overture-os/contracts';
-import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import { describeApiError } from './api-request';
 
 /** `user` is `null` while the user is not read yet. */

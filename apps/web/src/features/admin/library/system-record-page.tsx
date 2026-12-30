@@ -1,22 +1,24 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+
+import { adminNewPath, libraryApi, type FormKind } from '@overture-os/client';
 import type { CatalogModel, ModelProviderView } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { adminNewPath, type FormKind, libraryApi } from '@overture-os/client';
 import {
-  catalogueReadiness,
-  type EditorRecord,
-  type ShownRecord,
-  RecordEditor,
-  useCreatedHandoff,
-  type RecordEditorSource,
   BLANK_SKILL,
   blankAgent,
-  RecordPlaceholder,
+  catalogueReadiness,
   DeepAgentCard,
+  RecordEditor,
+  RecordPlaceholder,
+  useCreatedHandoff,
+  type EditorRecord,
+  type RecordEditorSource,
+  type ShownRecord,
 } from '@overture-os/ui';
+
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 
 /**
  * `/admin/library/<id>` of a system record: AL-02, the record editor in mode `system` for an agent or

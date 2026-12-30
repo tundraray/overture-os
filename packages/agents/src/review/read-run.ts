@@ -1,19 +1,20 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import { READ_RUN_TOOL } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
-import { z } from 'zod';
 
 import { agentTaskInputOf } from '../session/sessions';
 import {
-  type OutsideAgentTool,
   refused,
+  type OutsideAgentTool,
   type ToolRunResult,
 } from '../tools/tool';
 import {
-  type PastRunDeps,
   pastRunTree,
   readPastRun,
   storedAnswer,
+  type PastRunDeps,
 } from '../training/past-run';
 
 const RunArgsSchema = z.object({

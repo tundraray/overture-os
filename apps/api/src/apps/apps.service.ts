@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+
 import { AppFunctions, McpApps, mcpToolNameParts } from '@overture-os/agents';
 import type {
   AppConsentState,
@@ -7,6 +8,7 @@ import type {
   McpAppToolResult,
 } from '@overture-os/contracts';
 import { AppConsentsRepository } from '@overture-os/db';
+
 import { mcpAppToolResult } from '../agents/mcp.errors';
 import { AuditLog } from '../audit/audit-log';
 import { httpError } from '../common/api-error';
@@ -14,6 +16,7 @@ import { IdentityDirectory } from '../identity/identity-directory';
 import { LibraryService } from '../library/library.service';
 import { LibraryRecords, notFound } from '../library/records/library-records';
 import { isShipped } from '../library/records/plugin-rules';
+
 import { appFunctionResult } from './app-function-result';
 import { PluginActionsService } from './plugin-actions.service';
 

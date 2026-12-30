@@ -2,7 +2,9 @@
 
 import { ClockIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type { ScheduleView } from '@overture-os/contracts';
+
 import {
   itemsOfResource,
   OverviewList,
@@ -12,8 +14,9 @@ import {
   rowName,
   type WidgetItems,
 } from '../../overview-widget';
-import { useOpenTab } from '../chat/feed/feed-context';
 import { usePanelControls } from '../chat/cards/compact-card';
+import { useOpenTab } from '../chat/feed/feed-context';
+
 import { nextRunLine, useScheduleList } from './schedule-parts';
 
 /** A schedule of this conversation that still runs or waits to resume. */

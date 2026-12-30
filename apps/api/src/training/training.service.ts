@@ -1,23 +1,24 @@
-import { LOGGER, type Logger } from '@overture-os/common';
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+
 import {
   openSpendWindow,
   pairSolved,
   pinnedVersionIds,
   readRunProfile,
   roundStandings,
-  trainingIdOf,
   taskQuestion,
+  trainingIdOf,
   TrainingOperations,
   trainingStatus,
 } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  RunNumbersSchema,
+  TaskStatusSchema,
   type ConversationTraining,
   type HistoryEntry,
-  RunNumbersSchema,
   type StartTrainingBody,
   type TaskStatus,
-  TaskStatusSchema,
   type TestRunSummary,
   type TrainerClosedReason,
   type TrainingActivated,
@@ -26,30 +27,34 @@ import {
   type TrainingView,
 } from '@overture-os/contracts';
 import {
-  type AgentTrainingRow,
-  type AgentVersionRow,
   AgentsRepository,
   ConversationTasksRepository,
   Db,
   MessagesRepository,
   RuntimeModelCallsRepository,
-  type RuntimeTaskRow,
   RuntimeTasksRepository,
-  type TrainingRow,
   TrainingsRepository,
+  type AgentTrainingRow,
+  type AgentVersionRow,
+  type RuntimeTaskRow,
+  type TrainingRow,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
+
 import { AuditLog } from '../audit/audit-log';
+import { errorCodeOf, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
+import { TEXTS } from '../i18n/texts';
 import type { AuthUser } from '../identity/auth-user';
 import {
-  type UserRights,
   IdentityDirectory,
+  type UserRights,
 } from '../identity/identity-directory';
-import { AUDIT_OBJECT_TYPE } from '../library/records/library-records';
 import { LibraryService } from '../library/library.service';
 import type { LibraryActor, TrainingTarget } from '../library/library.types';
+import { AUDIT_OBJECT_TYPE } from '../library/records/library-records';
 import { SettingsService } from '../settings/settings.service';
+
 import { contentOf, versionTexts } from './run-numbers';
 import { testRunSummary } from './test-run-summary';
 import {
@@ -60,8 +65,6 @@ import {
   trainingOf,
 } from './training-rules';
 import { testRunRunning } from './training.errors';
-import { TEXTS } from '../i18n/texts';
-import { errorCodeOf, httpError, httpErrorWith } from '../common/api-error';
 
 /** Who acts on a training: the user of a request, or a trainer's starter read by his id. */
 /** Who trains or activates: the library's actor with the training rights read for the request or the step. */

@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+
 import {
   agentShares,
   conversations,
@@ -7,6 +8,7 @@ import {
   identityRoles,
   projects,
 } from '../schema';
+
 import { isHeldBy } from './identity-roles.repository';
 
 const project = alias(projects, 'seen_project');

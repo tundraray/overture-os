@@ -3,12 +3,12 @@ import {
   MODEL_DESCRIPTION_MAX_LENGTH,
   MODEL_NAME_MAX_LENGTH,
   ModelIdSchema,
-  type ModelReasoningLevel,
   ModelReasoningLevelSchema,
   NEW_CHAT_MODEL_FIELDS,
   priceRecord,
-  type ProviderModel,
   TokenCountSchema,
+  type ModelReasoningLevel,
+  type ProviderModel,
 } from '@overture-os/contracts';
 
 /**

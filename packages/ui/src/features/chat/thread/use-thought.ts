@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+
 import type { FeedAnnouncer } from '@overture-os/client';
+
 import { thoughtOf } from './thought-of';
 
 /** The least time a thought stands before the next one takes its place, ms. */

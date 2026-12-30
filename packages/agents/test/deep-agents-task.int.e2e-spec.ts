@@ -14,7 +14,9 @@
 // - unit, packages/agents/src/agent/rules/turn-rules.spec.ts - UC-6: the answer fields.
 // - integration, packages/runtime/test/deep-agents-task.*.e2e-spec.ts - waiting for awaited children: restarts, stop, one wake.
 
-import { toolResults } from '@overture-os/db';
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
 import {
   conversationMessages,
   createLatch,
@@ -24,23 +26,23 @@ import {
   type ReplyFromInput,
   type ScriptedModel,
 } from '@overture-os/agents/testing';
-import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { toolResults } from '@overture-os/db';
+import { newUser, waitFor } from '@overture-os/db/testing';
+
 import {
-  type AgentsHarness,
   createAgentsHarness,
   historyLines,
   historyOf,
   START_TEST_DEEP_AGENT,
   taskCall,
+  TEST_MODEL_DEFAULT,
   testDeepAgent,
   testRecord,
   testSubagent,
-  TEST_MODEL_DEFAULT,
   toolCallRowsOf,
   waitForTaskStatus,
+  type AgentsHarness,
 } from './support/agentsHarness';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;

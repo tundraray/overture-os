@@ -1,8 +1,10 @@
 import type { Logger } from '@overture-os/common';
+
 import type {
   SettingsService,
   StoredSettings,
 } from '../../settings/settings.service';
+
 import { IdentitySettings } from './identity-settings';
 
 const readSettings = vi.fn<SettingsService['read']>();

@@ -1,20 +1,22 @@
+import { z } from 'zod';
+
 import {
-  AGENTS_QUESTION_CONFIRMATION,
   AgentMessageKindSchema,
+  AGENTS_QUESTION_CONFIRMATION,
   CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
   ChildFinishedPayloadSchema,
-  MessageToolSchema,
+  ConversationNewsSchema,
   DocumentRefSchema,
-  RuntimeFailureReasonSchema,
   FileSummarySchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   MentionSchema,
   MessageContextSchema,
+  MessageToolSchema,
+  RuntimeFailureReasonSchema,
   ScheduleMarkSchema,
-  type ConversationNews,
-  ConversationNewsSchema,
   threadPath,
+  type ChildFinishedPayload,
+  type ConversationNews,
 } from '@overture-os/contracts';
 import type {
   StepContext,
@@ -22,21 +24,21 @@ import type {
   Task,
   TaskEndHookInput,
 } from '@overture-os/runtime';
-import { z } from 'zod';
 
-import { failureTextOf } from '../../tools/tool-runner';
-import { type ResumeMark, ResumeMarkSchema } from '../../session/resume';
+import { envelope } from '../../model/provider-messages';
 import type { NewHistoryEntry } from '../../session/history';
+import { ResumeMarkSchema, type ResumeMark } from '../../session/resume';
 import { scriptEndingOf } from '../../session/script-ending';
 import {
   isQuestion,
   isScript,
   ScriptTaskInputSchema,
 } from '../../session/task-tree';
-import { envelope } from '../../model/provider-messages';
+import { failureTextOf } from '../../tools/tool-runner';
 import { takesChildReports } from '../../training/training-tree';
-import type { BaseAgent } from '../base-agent';
 import { agentOwner } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
+
 import { failedEvent } from './step-common';
 
 /** Payloads of the queue messages the package sends (plan Notes 3). */
@@ -321,13 +323,14 @@ export async function entriesOf(
       const notice = message.payload;
       if (closedChildren.has(notice.taskId)) continue;
       const child = children.get(notice.taskId);
-      if (child === undefined) {
-        const task = await agent.tasks.get(notice.taskId, agentOwner(ctx));
-        if (isQuestion(task)) continue;
-        if (isScript(task)) {
-          entries.push(await scriptNotice(agent, ctx.taskId, task, notice));
-          continue;
-        }
+      const task =
+        child === undefined
+          ? await agent.tasks.get(notice.taskId, agentOwner(ctx))
+          : null;
+      if (task !== null && isQuestion(task)) continue;
+      if (task !== null && isScript(task)) {
+        entries.push(await scriptNotice(agent, ctx.taskId, task, notice));
+        continue;
       }
       if (!reports) continue;
       // An agent child has its session from its creation (KD-8); a question and a script, which have none, were

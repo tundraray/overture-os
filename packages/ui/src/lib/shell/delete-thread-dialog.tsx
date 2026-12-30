@@ -1,4 +1,5 @@
 'use client';
+
 import {
   useEffect,
   useEffectEvent,
@@ -7,9 +8,9 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { describeApiError } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
-import { useShellServices } from './shell-services';
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +21,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../alert-dialog';
+import { useLogger } from '../../app-platform';
+
+import { useShellServices } from './shell-services';
 
 type DeleteThreadDialogProps = {
   open: boolean;

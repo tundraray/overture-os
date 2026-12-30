@@ -1,3 +1,4 @@
+import type { FailReason } from '@overture-os/code-runner';
 import type {
   ChatCatalogModel,
   McpAppRefusalReason,
@@ -7,7 +8,6 @@ import type {
   ToolPair,
   ToolRefusalReason,
 } from '@overture-os/contracts';
-import type { FailReason } from '@overture-os/code-runner';
 
 import type { CallOrigin } from './session/call-state';
 

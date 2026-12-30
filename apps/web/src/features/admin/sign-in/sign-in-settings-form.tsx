@@ -1,21 +1,23 @@
 'use client';
 
+import { useFormatter, useTranslations } from 'next-intl';
+
+import type { SignInSettings } from '@overture-os/contracts';
 import {
+  AdminForm,
+  AdminTextField,
+  CAPTION,
   cn,
   hoursToMinutes,
   minutesToHours,
   signInSettingsRules,
-  type SignInSettingsValues,
   type Formatter,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
+  type SignInSettingsValues,
 } from '@overture-os/ui';
-import { useFormatter, useTranslations } from 'next-intl';
-import type { SignInSettings } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
-import { SettingsSection } from '@/features/admin/settings-section';
+
 import { adminApi } from '@/features/admin/admin-api';
+import { SettingsSection } from '@/features/admin/settings-section';
+import { useResource } from '@/hooks/use-resource';
 
 /**
  * The form shows hours; until an address is saved, the address the administrator opened the web at,

@@ -1,8 +1,16 @@
 'use client';
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { toast } from 'sonner';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import {
+  isApiRequestError,
+  recordPath,
+  selectAgent,
+  type FeedStore,
+} from '@overture-os/client';
 import {
   LanguageSchema,
   ThreadsErrorCodeSchema,
@@ -10,32 +18,25 @@ import {
   type RecordSummary,
   type RunOrigin,
 } from '@overture-os/contracts';
-import { toast } from 'sonner';
 
 import {
-  isApiRequestError,
-  recordPath,
-  type FeedStore,
-  selectAgent,
-} from '@overture-os/client';
-import {
-  AgentHeader,
   AgentControlButton,
-  restartRefusalKey,
   agentControlOf,
-  STOP,
+  AgentHeader,
   RESTART,
+  restartRefusalKey,
+  STOP,
 } from '../../agent-controls';
-import { agentDescription } from '../../builtin-name';
 import { useAppPlatform } from '../../app-platform';
-import type { AgentsTranslator } from '../../translators';
-import { runRecord } from '../chat/cards/launch-context';
-import { useLiveRecord } from '../library/record-label';
-import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
-import { startRefusal } from '../../send-refusal';
-import { useCli } from '../chat/cli/use-cli';
+import { agentDescription } from '../../builtin-name';
 import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { startRefusal } from '../../send-refusal';
+import type { AgentsTranslator } from '../../translators';
+import { runRecord } from '../chat/cards/launch-context';
+import { useCli } from '../chat/cli/use-cli';
+import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
+import { useLiveRecord } from '../library/record-label';
 
 /**
  * Runs the header's command: success needs nothing more (the store re-reads); a failure — 409

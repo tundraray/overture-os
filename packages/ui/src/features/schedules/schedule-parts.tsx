@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { schedulesApi } from '@overture-os/client';
 import type {
   ScheduleListResponse,
   ScheduleRule,
@@ -9,14 +11,14 @@ import type {
   ScheduleView,
   SendRefusal,
 } from '@overture-os/contracts';
-import { schedulesApi } from '@overture-os/client';
-import { StateBadge, type StateBadgeState } from '../../state-badge';
-import { type Resource, useResource } from '../../use-resource';
-import type { SchedulesTranslator } from '../../translators';
+
 import { formats, type Formatter } from '../../formats';
+import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { DAYS, formatRunTime } from '../../schedule-rule-field';
 import { utcOffset } from '../../send-later-terms';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
+import { StateBadge, type StateBadgeState } from '../../state-badge';
+import type { SchedulesTranslator } from '../../translators';
+import { useResource, type Resource } from '../../use-resource';
 
 /** The pieces the schedules list and a schedule's page show alike. */
 

@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { CliExecutor, CliState } from '@overture-os/contracts';
+
 import { useAppPlatform } from './app-platform';
 import type { CliUnavailable } from './composer-records';
 

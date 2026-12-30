@@ -1,7 +1,7 @@
 import {
+  QualityDimensionSchema,
   type Assessment,
   type QualityDimension,
-  QualityDimensionSchema,
   type TestVerdict,
 } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';

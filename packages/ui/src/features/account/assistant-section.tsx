@@ -3,12 +3,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { ASSISTANT_NAME_MAX_LENGTH } from '@overture-os/contracts';
+
 import {
   describeApiError,
   userApi,
   type CurrentUserStore,
 } from '@overture-os/client';
+import { ASSISTANT_NAME_MAX_LENGTH } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import { Input } from '../../input';

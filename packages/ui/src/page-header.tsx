@@ -1,21 +1,22 @@
 'use client';
 
+import { ChevronRightIcon } from 'lucide-react';
 import {
-  Fragment,
   createContext,
+  Fragment,
   useContext,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRightIcon } from 'lucide-react';
-import { cn } from './utils';
+
 import { useAppPlatform } from './app-platform';
 import { pageTitle } from './page-title';
 import { ShellLink } from './shell-link';
 import { Skeleton } from './skeleton';
 import { useDocumentTitle } from './use-document-title';
+import { cn } from './utils';
 
 const PAGE_HEADER_SLOT_ID = 'page-header-slot';
 

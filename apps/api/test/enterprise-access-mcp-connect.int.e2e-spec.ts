@@ -31,6 +31,10 @@
 //   of this suite (no internet, no real accounts).
 
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   AGENTS_CONNECT_CONFIRMATION,
   ApiErrorSchema,
@@ -46,11 +50,11 @@ import {
   type SignInSettings,
 } from '@overture-os/contracts';
 import { createDatabase, type DatabaseConnection } from '@overture-os/db';
+import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import { FIXTURE_SHARED_TOKEN } from '@overture-os/mcp-fixture';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import { frontendOrigin } from '../src/identity/session/session-cookie';
+
 import {
   grantTo,
   HAIKU_TEST_PRICES,
@@ -78,7 +82,6 @@ import {
   type Method,
   type Session,
 } from './support/session';
-import { databaseUrl, waitFor } from '@overture-os/db/testing';
 
 /** Bound of the case; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 180_000;

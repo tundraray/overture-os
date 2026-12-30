@@ -1,5 +1,7 @@
-import { modelProvider } from '@overture-os/contracts';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
+
+import { modelProvider } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { models } from '../schema';
 

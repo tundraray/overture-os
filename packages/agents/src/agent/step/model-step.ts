@@ -11,33 +11,34 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
 import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
 import type { RequestTool } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
+import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
 import { callTargetOf, isLocalAction } from '../../tools/tool-registry';
+import { agentOwner, type SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
-import { callPurposeOf } from './offered-tools';
-import { stepEntries, type StepRequest } from './step-request';
-import { addressOf } from './turn-tools';
-import {
-  FAILURE_REASONS,
-  failedCallResult,
-  failResult,
-  stepLogFields,
-  previewEntries,
-  providerMessagesOf,
-  type StepPrelude,
-} from './step-common';
 import { startText } from '../rules/request-start';
 import {
-  type EndOfTurn,
-  type EndOfTurnInput,
   goesOnFromCut,
   noticeContent,
+  type EndOfTurn,
+  type EndOfTurnInput,
 } from '../rules/turn-rules';
-import { agentOwner, type SessionHistory } from '../agent-state';
+
+import { callPurposeOf } from './offered-tools';
+import {
+  failedCallResult,
+  failResult,
+  FAILURE_REASONS,
+  previewEntries,
+  providerMessagesOf,
+  stepLogFields,
+  type StepPrelude,
+} from './step-common';
+import { stepEntries, type StepRequest } from './step-request';
+import { addressOf } from './turn-tools';
 
 /** The step kind in the step log. */
 const STEP_KIND = 'model';

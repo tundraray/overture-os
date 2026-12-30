@@ -1,9 +1,10 @@
 'use client';
 
 import { useContext, useEffect, useSyncExternalStore } from 'react';
-import { awaitingPrefix } from './page-title';
-import { noSubscription } from './no-subscription';
+
 import { ShellServicesContext } from './lib/shell/shell-services';
+import { noSubscription } from './no-subscription';
+import { awaitingPrefix } from './page-title';
 
 /** The awaiting-decisions prefix MC-8 as this hook writes it: `(2) `, `(99+) `. */
 const AWAITING_PREFIX = /^\(\d+\+?\) /;

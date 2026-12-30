@@ -1,30 +1,33 @@
 'use client';
 
 import {
+  AssistantRuntimeProvider,
+  type AssistantRuntime,
+} from '@assistant-ui/react';
+import {
   createContext,
   useContext,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  AssistantRuntimeProvider,
-  type AssistantRuntime,
-} from '@assistant-ui/react';
 import { useStore } from 'zustand';
-import type { PanelTab, PanelTabKind } from '@overture-os/client';
+
 import {
+  feedThreadIdOf,
   isChatRoute,
   parseShellRoute,
   type FeedState,
   type FeedStore,
-  feedThreadIdOf,
+  type PanelTab,
+  type PanelTabKind,
 } from '@overture-os/client';
+
 import { useAppPath } from '../../../app-platform';
-import { noSubscription } from '../../../no-subscription';
-import type { OpenAgent } from '../../../subagent-row';
 import { useBesideTab } from '../../../lib/shell/beside-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { noSubscription } from '../../../no-subscription';
+import type { OpenAgent } from '../../../subagent-row';
 
 const FeedContext = createContext<FeedStore | null>(null);
 

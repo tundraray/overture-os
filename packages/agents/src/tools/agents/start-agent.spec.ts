@@ -10,6 +10,7 @@ import {
   createProviderRegistryDouble,
 } from '../../testing';
 import type { Attendance, ToolCaller } from '../tool';
+
 import { createStartAgentTool } from './start-agent';
 
 const OWNER = '00000000-0000-4000-8000-0000000000b2';

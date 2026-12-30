@@ -1,7 +1,8 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { PluginAction, SettingsValue } from '@overture-os/contracts';
 import { ConversationsRepository, SettingsRepository } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { LOCAL_ACTIONS, MASK_SECRETS } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
@@ -12,6 +13,7 @@ import {
 } from '../tools/results/large-result';
 import { storedValueResult } from '../tools/results/value-result';
 import type { ToolRunResult } from '../tools/tool';
+
 import type { AppFunctionRunAnswer } from './app-functions';
 import type {
   LocalActionAnswer,

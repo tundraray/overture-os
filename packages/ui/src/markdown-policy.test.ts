@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { linkPolicy, type LinkPolicy } from './markdown-policy';
 
 describe('linkPolicy', () => {

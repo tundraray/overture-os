@@ -1,11 +1,12 @@
 import type { AgentTurnMessage } from '@overture-os/agents';
 import {
+  userText,
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedModel,
   type ScriptedModelError,
-  userText,
 } from '@overture-os/agents/testing';
+
 import { BUILTIN } from './library';
 
 /** The answers of the main chat to the messages that carry one marker, and the calls they answered. */

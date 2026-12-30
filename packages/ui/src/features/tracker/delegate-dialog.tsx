@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -8,23 +9,26 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { LoaderCircle } from 'lucide-react';
-import { useLocale, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
+
 import {
-  trackerApi,
   describeApiError,
   isApiRequestError,
   startTimer,
+  trackerApi,
 } from '@overture-os/client';
 import {
   LanguageSchema,
   LibraryErrorCode,
+  threadPath,
   TRACKER_COMMENT_MAX_LENGTH,
   type ChipRecord,
   type TrackerTaskView,
-  threadPath,
 } from '@overture-os/contracts';
+
+import { AdminTextField, FormWarning } from '../../admin-form';
+import { useAppPlatform, useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import {
   Dialog,
@@ -34,16 +38,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../dialog';
-import { cn } from '../../utils';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { AdminTextField, FormWarning } from '../../admin-form';
 import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
 import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { failedText } from '../../server-text';
-import { AgentField } from '../library/agent-field';
 import { useConversationName } from '../../lib/shell/use-assistant';
+import { failedText } from '../../server-text';
+import { cn } from '../../utils';
+import { AgentField } from '../library/agent-field';
 
 export type DelegateDialogProps = {
   task: TrackerTaskView;

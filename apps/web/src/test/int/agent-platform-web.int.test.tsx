@@ -17,10 +17,16 @@
 //   pushes `ready`, `tree` and `delta` frames through it) + next/navigation. LiveStore, FeedStore, to-feed, useFeedRuntime, the shell,
 //   assistant-ui and every component — real. Do NOT mock features/shell/*, @overture-os/client, @assistant-ui/* or the stores.
 //   Contracts: docs/features/agent-platform/design-chat.md (ConversationView, AgentPageView, AgentNode, Confirmation, history `afterSeq`).
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, onTestFinished } from 'vitest';
+
+import type { TestLiveSource } from '@overture-os/client/testing';
 import {
+  AGENTS_BRIEF_CONFIRMATION,
   DecisionRequestSchema,
   SendMessageRequestSchema,
-  AGENTS_BRIEF_CONFIRMATION,
   type AgentPageView,
   type Confirmation,
   type ConversationView,
@@ -33,29 +39,25 @@ import {
   type StopResponse,
   type ThreadSummary,
 } from '@overture-os/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it, onTestFinished } from 'vitest';
 import {
+  agentNode,
   agentPageView,
+  confirmation,
+  conversationView,
+  fixtureId,
   fixtureTime,
   historyEntry,
-  conversationView,
-  threadSummary,
-  confirmation,
-  fixtureId,
-  agentNode,
   pendingMessage,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import {
-  deferred,
   DEEP_AGENT_NAME,
   deepAgentOrigin,
+  deferred,
   type Deferred,
 } from '@/test/fixtures';
-import type { TestLiveSource } from '@overture-os/client/testing';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { saveAgentTab } from '@/test/panel';

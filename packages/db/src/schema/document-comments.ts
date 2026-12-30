@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   check,
   index,
   integer,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import { documents } from './documents';
 import { createdAt, externalText } from './helpers';

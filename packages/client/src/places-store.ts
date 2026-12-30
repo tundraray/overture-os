@@ -1,10 +1,13 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import type {
   Section,
   ThreadListItem,
   ThreadListSection,
   ThreadPlaceRequest,
 } from '@overture-os/contracts';
-import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import { describeApiError, isApiRequestError } from './api-request';
 import { listPlaces, type ListPlaces } from './history-groups';
 import {
   movedOrder,
@@ -12,9 +15,8 @@ import {
   placeFailure,
   type PlaceFailure,
 } from './history-places';
-import type { ThreadsApiClient } from './threads-api-client';
-import { describeApiError, isApiRequestError } from './api-request';
 import type { ShellStatusStore } from './shell-status-store';
+import type { ThreadsApiClient } from './threads-api-client';
 
 /** The list operations' notices: a renamed, deleted or archived conversation's, and the failures of its place and the sections. */
 type PlaceNotice =
@@ -283,8 +285,8 @@ export function createPlacesStore({
               remoteId: threadId,
               ...describeApiError(error),
             });
-            if (!silent) notify('deleteFailed');
           }
+          if (!cleanup && !silent) notify('deleteFailed');
           throw error;
         }
       }

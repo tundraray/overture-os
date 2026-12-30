@@ -1,14 +1,13 @@
 import {
   AgentMessageKindSchema,
-  type Assessment,
   SessionTaskStatusSchema,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
+  trainerRunDescription,
+  type Assessment,
   type TestRunTest,
   type TestVerdict,
-  trainerRunDescription,
 } from '@overture-os/contracts';
-import { roundFailed, roundJudged, roundName } from './test-run-phase';
 import type {
   AgentVersionRow,
   SessionTask,
@@ -23,7 +22,6 @@ import {
 } from '@overture-os/runtime';
 
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import type { Trainer } from './trainer';
 import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
 import { withPrelude } from '../agent/step/prelude';
 import type { StepPrelude } from '../agent/step/step-common';
@@ -34,6 +32,7 @@ import {
   type StartResolution,
 } from '../start/resolve-start';
 import { startChild } from '../tools/agents/start-child';
+
 import {
   assessOne,
   judgeEndOf,
@@ -43,15 +42,17 @@ import {
 } from './assessment';
 import { judgeStart, testBrief } from './judge';
 import { runsOf } from './past-run';
-import { selfLearningSettings } from './training-reads';
-import { readRunProfile } from './run-profile';
-import { type RunStatuses, withStoppedTestsReset } from './stopped-runs';
 import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
+import { readRunProfile } from './run-profile';
+import { withStoppedTestsReset, type RunStatuses } from './stopped-runs';
+import { roundFailed, roundJudged, roundName } from './test-run-phase';
+import type { Trainer } from './trainer';
 import {
   lastAnswerText,
   reportDocument,
   trainingClosedPatch,
 } from './trainer-step';
+import { selfLearningSettings } from './training-reads';
 
 const FIRST_ROUND_TASK = 2;
 const SUMMARY_TASK = 4;
@@ -166,7 +167,7 @@ function withVerdicts(
         assessment: NO_RESULT,
       });
     const decided = judged.find((each) => each.index === index);
-    if (slot !== undefined && slot.verdict === null && decided !== undefined)
+    if (slot?.verdict === null && decided !== undefined)
       return withRound(test, round, {
         ...slot,
         verdict: decided.verdict,
@@ -360,7 +361,7 @@ export async function runTestRunStep(
     ? await roundStart(
         trainer,
         ctx,
-        round === 1 ? row.baseVersionId! : proposed[round - 2]!.id,
+        round === 1 ? row.baseVersionId! : proposed[round - 2].id,
         agent.name,
       )
     : undefined;
@@ -469,26 +470,25 @@ export async function runTestRunStep(
           judgeRunId,
           model: judgeResolution.run.model,
         });
-        const test = tests[index]!;
+        const test = tests[index];
         tests[index] = withRound(test, round, {
-          ...test.rounds[round - 1]!,
+          ...test.rounds[round - 1],
           judgeRunId,
         });
       }
     if (judgeResolution?.kind === 'refused')
       await auditStartRefusal(trainer.audit, judgeResolution);
     await trainer.trainingRows.update(row.id, { tests });
-    for (const decided of judged)
-      ctx.logger.info('test judged', {
+    if (judged.length > 0)
+      ctx.logger.info('tests judged', {
         trainingId: row.id,
-        test: decided.index + 1,
         round,
-        assessment: decided.assessment.kind,
-        quality:
-          decided.assessment.kind === 'assessed'
-            ? decided.assessment.quality
-            : null,
-        verdict: decided.verdict,
+        tests: judged.map(({ index, assessment, verdict }) => ({
+          test: index + 1,
+          assessment: assessment.kind,
+          quality: assessment.kind === 'assessed' ? assessment.quality : null,
+          verdict,
+        })),
       });
     if (!done) {
       await trainer.sessionTaskRows.write(
@@ -630,8 +630,7 @@ async function judgeNext(
   let settings: ReturnType<typeof selfLearningSettings> | undefined;
   for (const [index, test] of row.tests.entries()) {
     const slot = test.rounds[round - 1];
-    if (slot === undefined || slot.runId === null || slot.verdict !== null)
-      continue;
+    if (slot?.runId == null || slot.verdict !== null) continue;
     if (slot.judgeRunId !== null) {
       const judge = await trainer.tasks.get(slot.judgeRunId, owner);
       if (!isFinished(judge.status)) continue;

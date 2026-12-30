@@ -1,8 +1,11 @@
 import { useRef, useState, type RefObject } from 'react';
+
 import type { TrackerTaskStatus } from '@overture-os/contracts';
-import { dropStatus } from './board-columns';
+
 import { useEdgeScroll } from '../../documents/use-edge-scroll';
 import { usePointerDrag, type PointerDragMove } from '../../use-pointer-drag';
+
+import { dropStatus } from './board-columns';
 
 /** Holds the task id on a card: the source of a drag. */
 export const BOARD_CARD_ATTRIBUTE = 'data-board-card';

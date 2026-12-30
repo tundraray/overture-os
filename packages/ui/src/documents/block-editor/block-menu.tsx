@@ -1,6 +1,5 @@
 'use client';
 
-import { useId, useRef, type RefObject } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -8,8 +7,10 @@ import {
   MessageSquarePlus,
   Trash2,
 } from 'lucide-react';
+import { useId, useRef, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,8 +22,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '../../dropdown-menu';
+
 import type { BlockEditor } from './block-editor';
-import { useCommentAction } from './comment-action';
 import {
   BLOCK_KIND_NAMES,
   isVerbatimKind,
@@ -32,6 +33,7 @@ import {
   type TextKind,
 } from './block-kinds';
 import type { BlockMenuState, Blocks } from './blocks';
+import { useCommentAction } from './comment-action';
 
 /** The menu of the block with the field, at its handle; closed, it gives focus back to the text. */
 export function BlockMenu({

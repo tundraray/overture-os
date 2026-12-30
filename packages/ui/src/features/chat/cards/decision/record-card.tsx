@@ -1,14 +1,17 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
-import type { DecisionRequest } from '@overture-os/contracts';
+
 import { recordCardOf } from '@overture-os/client';
+import type { DecisionRequest } from '@overture-os/contracts';
+
 import {
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
 } from '../../../../card-parts';
 import { StateBadge } from '../../../../state-badge';
+
 import { ActionCard } from './action-card';
 import { ApproveReject, SendFailed, useCallLabels } from './decision-parts';
 import { RecordDecisionBody } from './record-decision-body';

@@ -1,6 +1,8 @@
 'use client';
+
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { Button } from './button';
 
 /** The skeleton waits this long, so a quick read does not flash. */

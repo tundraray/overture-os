@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+
 import { checkNewPassword, hashPassword, verifyPassword } from './password';
 
 /** The `reason` of the 400 a password check threw, or `accepted` when it did not throw. */

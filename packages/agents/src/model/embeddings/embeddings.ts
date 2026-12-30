@@ -1,33 +1,35 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
+  priceRecord,
   type EmbeddingFailureReason,
   type ModelPrice,
-  priceRecord,
 } from '@overture-os/contracts';
 import {
-  type CallUsage,
   CLOCK,
-  type Clock,
   TokenLedger,
+  type CallUsage,
+  type Clock,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessGate } from '../../access-gate';
 import { ACCESS_GATE, EMBEDDING_CLIENT } from '../../agents.tokens';
 import { classifyRejection, type ProviderError } from '../provider-rejection';
-import { tokensOfBytes, utf8Bytes } from '../token-estimate';
 import {
-  type EmbeddingInputType,
   providerAdapter,
+  type EmbeddingInputType,
 } from '../providers/adapters';
 import {
   AgentsProviders,
   type ProviderConnection,
 } from '../providers/provider-registry';
+import { tokensOfBytes, utf8Bytes } from '../token-estimate';
+
 import {
+  EmbeddingTimeoutError,
   type EmbeddingBatch,
   type EmbeddingClient,
-  EmbeddingTimeoutError,
 } from './embedding-client';
 
 /**

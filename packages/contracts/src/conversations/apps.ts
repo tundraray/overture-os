@@ -1,13 +1,15 @@
 import { z } from 'zod';
+
 import { ScriptCodeSchema, ScriptNameSchema } from '../agents/agents';
 import {
   firstRepeat,
   nameSchema,
   typedFieldsSchema,
 } from '../agents/typed-fields';
+
 import { fieldSettings, FormTextFormatSchema } from './form';
-import { blockProps } from './presentation';
 import { McpAppRefusalReasonSchema } from './mcp-apps';
+import { blockProps } from './presentation';
 import { PROJECT_FOLDER_ACTIONS } from './project-folder';
 import { ApiErrorSchema, ThreadIdSchema } from './threads';
 
@@ -556,7 +558,7 @@ export const AppContentSchema = z.object({
   program: AppProgramSchema.nullable(),
   functions: z.array(AppFunctionSchema).superRefine((functions, ctx) => {
     const seen = new Set<string>();
-    functions.forEach((fn, index) => {
+    for (const [index, fn] of functions.entries()) {
       if (seen.has(fn.name))
         ctx.addIssue({
           code: 'custom',
@@ -564,7 +566,7 @@ export const AppContentSchema = z.object({
           message: 'function names repeat',
         });
       seen.add(fn.name);
-    });
+    }
   }),
   actions: z
     .array(PluginActionSchema)

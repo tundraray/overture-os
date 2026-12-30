@@ -1,17 +1,18 @@
-import {
-  CALL_RECORD_KINDS,
-  type ChipRecord,
-  chosenRecords,
-  type HistoryEntryKind,
-  HistoryEntryKindSchema,
-} from '@overture-os/contracts';
-import { type MessageRow, MessagesRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  CALL_RECORD_KINDS,
+  chosenRecords,
+  HistoryEntryKindSchema,
+  type ChipRecord,
+  type HistoryEntryKind,
+} from '@overture-os/contracts';
+import { MessagesRepository, type MessageRow } from '@overture-os/db';
+
+import {
   callIdOf,
-  type HistoryContent,
   HistoryContentSchemas,
+  type HistoryContent,
   type HistoryEntry,
 } from './history-entries';
 

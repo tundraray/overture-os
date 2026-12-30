@@ -9,16 +9,19 @@
 // - web tests: the head script, `ThemeSync`, the section "Theme", the news dot and window, the tour, a save that fails.
 
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AppearanceSettingsSchema,
-  type CurrentUser,
   CurrentUserSchema,
   LOCALE_COOKIE,
   THEME_COOKIE,
+  type CurrentUser,
 } from '@overture-os/contracts';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { SESSION_COOKIE } from '../src/identity/session/session-cookie';
+
 import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {

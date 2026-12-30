@@ -1,4 +1,3 @@
-import { ScheduleStateSchema } from '@overture-os/contracts';
 import {
   and,
   asc,
@@ -12,6 +11,9 @@ import {
   sql,
 } from 'drizzle-orm';
 import { union } from 'drizzle-orm/pg-core';
+
+import { ScheduleStateSchema } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   conversations,
@@ -19,6 +21,7 @@ import {
   scheduleRuns,
   schedules,
 } from '../schema';
+
 import { seesRootProject } from './project-visibility';
 
 export type ScheduleRow = typeof schedules.$inferSelect;

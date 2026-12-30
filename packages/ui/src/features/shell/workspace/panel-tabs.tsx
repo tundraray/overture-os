@@ -13,54 +13,56 @@ import {
   useMessages,
   useTranslations,
 } from 'use-intl';
-import { LanguageSchema } from '@overture-os/contracts';
-import type {
-  AgentNode,
-  ConversationTraining,
-  PluginActions,
-  ThreadDocumentsView,
-} from '@overture-os/contracts';
 
 import {
+  launchNodesOf,
   tabKey,
   type PanelTab,
   type PanelTabKind,
-  launchNodesOf,
 } from '@overture-os/client';
-import { fileKindIcon } from '../../../conversation-file';
+import {
+  LanguageSchema,
+  type AgentNode,
+  type ConversationTraining,
+  type PluginActions,
+  type ThreadDocumentsView,
+} from '@overture-os/contracts';
+
+import { useLogger } from '../../../app-platform';
 import { agentDescription } from '../../../builtin-name';
-import { pluginName } from '../../../plugin-action';
-import { WorkspaceTabs } from '../../../workspace-tabs';
-import { selectedPillElement } from '../../../workspace-panel';
+import { fileKindIcon } from '../../../conversation-file';
 import { isHeld } from '../../../documents/leave-guard';
-import { useKeyboardInset } from '../../../use-keyboard-inset';
-import type { Resource } from '../../../use-resource';
-import { formatListTime } from '../../../formats';
 import { focusShellTarget } from '../../../focus';
-import { SessionTaskList } from '../../../session-task-list';
-import { useFeedSelector } from '../../chat/feed/feed-context';
-import { FilesTab } from '../../chat/files-tab';
-import { VisualizationTab } from '../../chat/inline-vis/visualization-tab';
+import { formatListTime } from '../../../formats';
+import type { ChatTasks } from '../../../lib/shell/chat-tasks';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import type { ChatTasks } from '../../../lib/shell/chat-tasks';
-import { DocumentTab, DocumentsTab } from '../../chat/cards/notepad-document';
-import { FileTab } from '../../chat/file-tab';
-import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
+import { pluginName } from '../../../plugin-action';
+import { SessionTaskList } from '../../../session-task-list';
+import { useKeyboardInset } from '../../../use-keyboard-inset';
+import type { Resource } from '../../../use-resource';
+import { selectedPillElement } from '../../../workspace-panel';
+import { WorkspaceTabs } from '../../../workspace-tabs';
+import { MyMemoryTable } from '../../account/my-memory-table';
 import { ActivityTab } from '../../activities/activity-tab';
+import { AgentTab } from '../../agents/agent-tab';
 import { AppTab } from '../../apps/app-tab';
 import type { OpenPlugin } from '../../apps/plugin-calls';
+import { DocumentsTab, DocumentTab } from '../../chat/cards/notepad-document';
+import { useFeedSelector } from '../../chat/feed/feed-context';
+import { FileTab } from '../../chat/file-tab';
+import { FilesTab } from '../../chat/files-tab';
+import { VisualizationTab } from '../../chat/inline-vis/visualization-tab';
+import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
 import { ScheduleTab } from '../../schedules/schedule-card';
 import { TaskTab } from '../../tracker/task-card';
 import { RunTab } from '../../training/run-tab';
-import { AgentTab } from '../../agents/agent-tab';
-import { MyMemoryTable } from '../../account/my-memory-table';
+
 import { BesideName, BesideTabBody } from './beside-tab';
 import { OutlineTab } from './outline-tab';
 import { OverviewTab } from './overview-tab';
 import { PANEL_TAB_ICON } from './panel-tab-icons';
 import { FocusSchema } from './schema-panel';
-import { useLogger } from '../../../app-platform';
 
 /** What the tabs of the conversation on screen read besides their params. */
 export type PanelData = {
@@ -437,11 +439,13 @@ export function PanelTabs({
       editDrafts.dropCancelled(key);
       requestAnimationFrame(() => selectedPillElement()?.focus());
     };
-    if (!isHeld(leaveGuard.getState(), key)) close();
-    else
+    if (isHeld(leaveGuard.getState(), key)) {
       void leaveGuard.confirmLeave(key).then((leave) => {
         if (leave) close();
       });
+    } else {
+      close();
+    }
   };
 
   return (

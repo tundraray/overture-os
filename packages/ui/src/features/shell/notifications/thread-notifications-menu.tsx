@@ -2,13 +2,15 @@
 
 import { BellIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
+import { NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   NotificationLevelSchema,
   type NotificationLevel,
 } from '@overture-os/contracts';
+
 import {
-  MENU_ROW,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -16,11 +18,11 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
+  MENU_ROW,
 } from '../../../dropdown-menu';
-import { useMediaQuery } from '../../../use-media-query';
-import { NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
 import type { NotificationPermissionState } from '../../../lib/shell/notifications';
 import { ShellLink } from '../../../shell-link';
+import { useMediaQuery } from '../../../use-media-query';
 
 /** What a row's submenu needs from the shell: the user's default, the browser's state and the two actions. */
 export type RowNotifications = {

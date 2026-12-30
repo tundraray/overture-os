@@ -1,3 +1,13 @@
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import {
+  createFeedStore,
+  type ComposerSeed,
+  type ThreadsApiClient,
+} from '@overture-os/client';
+import { silentAnnouncer } from '@overture-os/client/testing';
 import {
   ActionCallBodySchema,
   type ActionCallBody,
@@ -5,16 +15,9 @@ import {
   type PluginActions,
 } from '@overture-os/contracts';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
-import {
-  createFeedStore,
-  type ComposerSeed,
-  type ThreadsApiClient,
-} from '@overture-os/client';
-import { silentAnnouncer } from '@overture-os/client/testing';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+
 import type { ProjectFileChoice, ProjectsOnComputer } from '../../app-platform';
+import { useShellServices } from '../../lib/shell/shell-services';
 import {
   act,
   render,
@@ -24,9 +27,9 @@ import {
   waitFor,
   within,
 } from '../../test-support';
-import { useShellServices } from '../../lib/shell/shell-services';
 import { silentLogger, TestAppPlatform } from '../../testing/app-platform';
 import { FeedProvider } from '../chat/feed/feed-context';
+
 import type { AppRecord } from './app-read';
 import { AppView } from './app-view';
 import type { OpenPlugin } from './plugin-calls';

@@ -1,7 +1,8 @@
+import { Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import type { CallKey } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
-import { Injectable } from '@nestjs/common';
 
 import type { ToolRunResult } from '../tool';
 import type { AbortedExecution } from '../tool-execution';

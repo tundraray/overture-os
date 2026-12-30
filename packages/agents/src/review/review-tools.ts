@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   ConversationsRepository,
@@ -5,11 +7,11 @@ import {
   SettingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER, MASK_SECRETS } from '../agents.tokens';
 import { History } from '../session/history';
 import type { AgentTool } from '../tools/tool';
+
 import { createReadRunTool } from './read-run';
 
 /**

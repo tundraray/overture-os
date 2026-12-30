@@ -1,6 +1,7 @@
+import { z } from 'zod';
+
 import { parseSettingsValue, type SettingsValue } from '@overture-os/contracts';
 import type { SettingsRepository, StoredToolResult } from '@overture-os/db';
-import { z } from 'zod';
 
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import { done, type ToolRunResult } from '../tool';
@@ -251,10 +252,10 @@ export function searchOf(
 ): StoredSearch {
   const needle = pattern.toLowerCase();
   const matches: string[] = [];
-  linesOf(text).forEach((line, index) => {
+  for (const [index, line] of linesOf(text).entries()) {
     if (line.toLowerCase().includes(needle))
       matches.push(`${index + 1}: ${line.replace(/\n$/, '')}`);
-  });
+  }
   if (matches.length === 0) return { kind: 'none' };
   const shown: string[] = [];
   let bytes = 0;

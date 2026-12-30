@@ -1,8 +1,10 @@
 'use client';
 
 import { Info } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import type { ComponentProps, ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { type ModelNames } from '@overture-os/client';
 import {
   type ConnectedSkill,
   type MissingRight,
@@ -10,15 +12,15 @@ import {
   type SkillContent,
 } from '@overture-os/contracts';
 
-import { type ModelNames } from '@overture-os/client';
 import {
   AgentDefinitionView,
   DefinitionLongText,
-  DefinitionRow,
   definitionMarks,
-  type DefinitionRecordLabel,
+  DefinitionRow,
   type DefinitionMarks,
+  type DefinitionRecordLabel,
 } from '../../agent-definition-view';
+
 import { useDefinitionRecordLabel } from './definition-record-label';
 import type { RecipientNote } from './record-rules';
 import { SkillScriptsView } from './script-view';

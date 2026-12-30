@@ -1,16 +1,19 @@
-import { type HttpException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type HttpException } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { ItemAccessLevel, SharedItemKind } from '@overture-os/contracts';
 import {
   DocumentsRepository,
   FilesRepository,
-  type SharedSubject,
   SharesRepository,
+  type SharedSubject,
 } from '@overture-os/db';
+
 import { httpError } from '../common/api-error';
 import { documentNumber } from '../common/document-number';
 import { isUuid } from '../common/is-uuid';
 import { IdentityDirectory } from '../identity/identity-directory';
+
 import { allows, decideAccess } from './access-rules';
 
 export type DocumentItem = NonNullable<

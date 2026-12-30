@@ -1,4 +1,5 @@
 import type { Node, Schema } from '@milkdown/kit/prose/model';
+
 import type { TextKind } from './block-kinds';
 import { imageMarkdown } from './node-looks';
 
@@ -44,7 +45,7 @@ function itemsOf(schema: Schema, blocks: readonly Node[]): Node[][] {
   const items: Node[][] = [];
   for (const block of blocks) {
     if (block.type === schema.nodes.paragraph) items.push([block]);
-    else if (items.length > 0) items[items.length - 1].push(block);
+    else if (items.length > 0) items.at(-1)!.push(block);
     else items.push([schema.nodes.paragraph.create(), block]);
   }
   return items;

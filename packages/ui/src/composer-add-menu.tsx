@@ -1,15 +1,17 @@
 'use client';
-import { useRef, useState, type ReactNode } from 'react';
+
 import { PaperclipIcon, PlusIcon, type LucideIcon } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-import { TooltipIconButton } from './tooltip-icon-button';
 import { StateBadge } from './state-badge';
+import { TooltipIconButton } from './tooltip-icon-button';
 
 /** A `ghost` icon button of the toolbar («+», plan mode): `--muted-foreground`, `--foreground` under hover. */
 export const COMPOSER_ICON_BUTTON =

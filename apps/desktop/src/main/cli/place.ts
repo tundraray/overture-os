@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { z } from 'zod';
+
 import { apiErrorFields } from '@overture-os/client';
 import type { Logger } from '@overture-os/common';
 import type {
@@ -9,12 +10,14 @@ import type {
   PlaceFolder,
   PreparedPlace,
 } from '@overture-os/contracts';
+
 import type { AskServer } from '../command-channel';
 import { employeeFolder, readProject } from '../employee-projects';
 import { isFile } from '../find-program';
 import { changeJsonFile, readJsonFile, writeJsonFile } from '../json-file';
 import { failureText } from '../project-folder/action-error';
 import { folderOpens } from '../project-folder/folder-path';
+
 import type { CliSession } from './adapter';
 
 /** The folder of a conversation with a CLI and the files given to it. */
@@ -62,7 +65,7 @@ export const filesFolder = (userId: string, placeId: string): string =>
 
 /** A name every system takes: no parts of a path, no device of Windows, no dots at the end. */
 function safeName(name: string): string {
-  const plain = name.replace(/[<>:"/\\|?*\p{Cc}]/gu, '_');
+  const plain = name.replaceAll(/[<>:"/\\|?*\p{Cc}]/gu, '_');
   const extension = extname(plain).slice(0, 20);
   const short = basename(plain, extension).slice(0, NAME_LENGTH) + extension;
   const whole = short.replace(/[. ]+$/, '');

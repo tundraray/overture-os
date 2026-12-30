@@ -1,28 +1,30 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
+import type { ToolCallMessagePartProps } from '@assistant-ui/react';
 import {
   CircleCheckIcon,
   CircleDashedIcon,
   CircleMinusIcon,
   type LucideIcon,
 } from 'lucide-react';
-import type { ToolCallMessagePartProps } from '@assistant-ui/react';
+import { useTranslations } from 'use-intl';
+
 import type { Form, FormAnswers } from '@overture-os/contracts';
-import { cn } from '../../../utils';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
-import { useAnswerRows } from '../../../question-form/answer-text';
-import { StatusGlyph } from '../../../status-glyph';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { useFeedSelector } from '../feed/feed-context';
-import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
-import { ToolFallback } from '../thread/tool-fallback.aui';
-import { useCallTime } from '../thread/tool-call-outcome';
+
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '../../../collapsible-root';
+import { useAnswerRows } from '../../../question-form/answer-text';
+import { SEARCH_MARK_CLASS } from '../../../search-result';
+import { StatusGlyph } from '../../../status-glyph';
+import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
+import { cn } from '../../../utils';
+import { useFeedSelector } from '../feed/feed-context';
+import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
+import { useCallTime } from '../thread/tool-call-outcome';
+import { ToolFallback } from '../thread/tool-fallback.aui';
 
 /**
  * The row of an `ask_user` call once its question closed (question-card.md, «Квитанция в ленте»; chat-forms C3 web,

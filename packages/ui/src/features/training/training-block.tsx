@@ -1,14 +1,19 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
-import { libraryApi, describeApiError } from '@overture-os/client';
+
+import { describeApiError, libraryApi } from '@overture-os/client';
 import {
   LanguageSchema,
-  TRAINING_GOAL_MAX,
   threadPath,
+  TRAINING_GOAL_MAX,
 } from '@overture-os/contracts';
+
+import { AdminTextField } from '../../admin-form';
+import { TrainingStatusLabel } from '../../agent-status';
+import { useAppPlatform, useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import {
   Dialog,
@@ -18,20 +23,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../dialog';
-import { cn } from '../../utils';
-import { TrainingStatusLabel } from '../../agent-status';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { AdminTextField } from '../../admin-form';
 import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
 import { formatListTime } from '../../formats';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { ShellLink } from '../../shell-link';
-import { describeLibraryError } from '../library/library-errors';
 import type { TrainingBlockProps } from '../../lib/shell/shell-slots';
 import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
+import { ShellLink } from '../../shell-link';
 import { useResource } from '../../use-resource';
+import { cn } from '../../utils';
+import { describeLibraryError } from '../library/library-errors';
 
 /** Three lines of the goal at first, growing with its text up to eight. */
 const GOAL_HEIGHT = 'min-h-[calc(3lh+1rem)] max-h-[calc(8lh+1rem)]';

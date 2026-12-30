@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+
 import { requestBody } from '@overture-os/client';
 import type { Logger } from '@overture-os/common';
 import {
@@ -8,7 +9,9 @@ import {
   type CliRequest,
   type CliTurnEvents,
 } from '@overture-os/contracts';
+
 import type { AskServer } from '../command-channel';
+
 import type { CliEnd, CliOutput, CliReply, CliTurnRun } from './adapter';
 
 const POLL_MS = 5000;

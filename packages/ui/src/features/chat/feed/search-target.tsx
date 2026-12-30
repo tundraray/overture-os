@@ -12,19 +12,21 @@ import {
 import { useStore } from 'zustand';
 
 import {
-  sourceKeyOf,
-  type FeedSource,
-  viewSourceKeyOf,
   feedSeqOf,
   messageSeqsOf,
-  type FeedView,
+  sourceKeyOf,
+  viewSourceKeyOf,
+  type FeedSource,
   type FeedTarget,
+  type FeedView,
 } from '@overture-os/client';
+
 import { useLogger } from '../../../app-platform';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { useFeed, useFeedSelector } from './feed-context';
 import { isMobileViewport } from '../../../sidebar';
 import { useOpenTarget } from '../../../use-open-target';
+
+import { useFeed, useFeedSelector } from './feed-context';
 
 type PlaceTarget = Extract<FeedTarget, { kind: 'place' }>;
 
@@ -92,7 +94,7 @@ const sourceOf = (view: FeedView): FeedSource =>
 
 /** The element a target points at: the call block of a tool result, else the message of its `seq`. */
 const markOf = ({ seq, callId }: PlaceTarget): SearchMark =>
-  callId !== null ? { seq: null, callId } : { seq, callId: null };
+  callId === null ? { seq, callId: null } : { seq: null, callId };
 
 function selectorOf(mark: SearchMark): string | null {
   if (mark.callId !== null)

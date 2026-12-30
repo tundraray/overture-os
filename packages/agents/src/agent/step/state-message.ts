@@ -6,14 +6,14 @@ import { fileLine } from '../../files/agent-files';
 import { envelope, MODEL_AUTHOR } from '../../model/provider-messages';
 import type { NewHistoryEntry } from '../../session/history';
 import type { StateSection } from '../../session/history-entries';
-import {
-  type AgentSnapshot,
-  startedWork,
-} from '../../tools/agents/agent-control-tools';
 import type { RunningScript } from '../../session/task-tree';
+import {
+  startedWork,
+  type AgentSnapshot,
+} from '../../tools/agents/agent-control-tools';
 import { taskLine } from '../../tools/task-list/task-list-rules';
-import type { BaseAgent } from '../base-agent';
 import { agentOwner } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 
 /** The assistant's activities its model is told of, each with its address. */
 export interface ToldActivities {

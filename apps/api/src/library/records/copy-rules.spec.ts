@@ -1,5 +1,7 @@
 import type { AgentContent, RecordBody } from '@overture-os/contracts';
+
 import { TEXTS } from '../../i18n/texts';
+
 import { planCopy, type CopyInput } from './copy-rules';
 
 const ANYA_MODEL = 'anthropic/sonnet';

@@ -5,6 +5,7 @@ import type { SessionHistory } from '../agent/agent-state';
 import type { StepRequest } from '../agent/step/step-request';
 import type { HistoryEntry } from '../session/history-entries';
 import type { Session } from '../session/sessions';
+
 import { POOL_TASKS } from './pool';
 import { Trainer } from './trainer';
 

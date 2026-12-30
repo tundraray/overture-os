@@ -1,5 +1,7 @@
-import type { FileKind } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import type { FileKind } from '@overture-os/contracts';
+
 import {
   downloadMediaType,
   exceedsFileLimit,

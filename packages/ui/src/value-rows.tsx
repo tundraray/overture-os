@@ -1,10 +1,11 @@
 'use client';
 
-import { cn } from './utils';
+import { ChevronRightIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { ChevronRightIcon } from 'lucide-react';
+
 import { ScriptToggle } from './script-toggle';
+import { cn } from './utils';
 import { EMPTY, type ValueRow } from './value-row-format';
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';

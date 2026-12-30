@@ -1,7 +1,10 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import type { Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
-  type ScheduleAccess,
   ScheduleAccessSchema,
+  type ScheduleAccess,
   type SettingsValue,
 } from '@overture-os/contracts';
 import {
@@ -11,17 +14,16 @@ import {
   SchedulesRepository,
   SettingsRepository,
 } from '@overture-os/db';
-import type { Logger } from '@overture-os/common';
 import { CLOCK, type Clock, type StepContext } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_CONFIG } from '../agents.tokens';
-import { type AgentsConfig, assistantNameOf } from '../config';
+import { assistantNameOf, type AgentsConfig } from '../config';
 import { escapeData } from '../model/provider-messages';
 import { memoryBlock } from '../tools/memory/memory-tools';
 import { readToolResultSettings } from '../tools/results/large-result';
+
 import { agentOwner } from './agent-state';
-import { type TurnContext, turnContextOf } from './step/turn-context';
+import { turnContextOf, type TurnContext } from './step/turn-context';
 
 /** The line before the administrator's text (agent-guidance design-server.md, KD-3): no envelope, it is instructions. */
 const ORGANISATION_HEADING =

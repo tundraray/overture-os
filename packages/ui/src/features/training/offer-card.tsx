@@ -1,13 +1,14 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import { recordPath } from '@overture-os/client';
 import {
   TrainerOfferCardSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
-import { RecordLabel } from '../library/record-label';
 import { ApprovalButton } from '../../approval-card';
 import {
   ErrorLine,
@@ -15,6 +16,7 @@ import {
   WaitingCard,
   type WaitingCardProps,
 } from '../../card-parts';
+import { RecordLabel } from '../library/record-label';
 
 type Pressed = 'take' | 'create';
 

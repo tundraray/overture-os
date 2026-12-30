@@ -1,17 +1,19 @@
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { ThreadsApiClient } from '@overture-os/client';
+
+import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import { agentPageView, fixtureId } from '@overture-os/contracts/testing';
-import { createFeedStore } from '@overture-os/client';
+
+import { createAnnouncerStore } from '../../announcer-store';
 import {
   render,
   screen,
-  waitFor,
   ShellServicesProvider,
+  waitFor,
 } from '../../test-support';
-import { AgentTabHeader } from './agent-header';
-import { createAnnouncerStore } from '../../announcer-store';
 import { FeedProvider } from '../chat/feed/feed-context';
+
+import { AgentTabHeader } from './agent-header';
 
 const AGENT_ID = fixtureId(1);
 

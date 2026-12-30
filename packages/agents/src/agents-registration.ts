@@ -1,3 +1,11 @@
+import {
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+  type OnModuleInit,
+} from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPES,
@@ -19,13 +27,6 @@ import {
   TaskEndHooks,
   TaskInterruptHooks,
 } from '@overture-os/runtime';
-import {
-  Inject,
-  Injectable,
-  type OnApplicationBootstrap,
-  type OnApplicationShutdown,
-  type OnModuleInit,
-} from '@nestjs/common';
 
 import { AgentFactory } from './agent/agent-factory';
 import { agentOwner } from './agent/agent-state';
@@ -33,17 +34,17 @@ import { writeDelivered } from './agent/step/deliver';
 import { writePartialAnswer } from './agent/step/partial-answer';
 import { closeSentCalls } from './agent/step/sent-calls';
 import { AGENTS_CONFIG, AGENTS_LOGGER } from './agents.tokens';
-import type { AgentsConfig } from './config';
 import { endCliTurn } from './cli/cli-end';
+import type { AgentsConfig } from './config';
 import { ModelClient } from './model/model-client';
+import { logReviewSummary } from './review/review-summary';
 import { CallRecords } from './session/call-records';
 import { ConversationNews } from './session/conversation-news';
 import { History } from './session/history';
 import { AgentTaskInputSchema, Sessions } from './session/sessions';
 import { ScriptTaskInputSchema } from './session/task-tree';
-import { logReviewSummary } from './review/review-summary';
-import { ScriptChanges } from './tools/run-code/script-changes';
 import { CodeRunTask } from './tools/run-code/code-run-task';
+import { ScriptChanges } from './tools/run-code/script-changes';
 import { ToolRegistry } from './tools/tool-registry';
 
 /**

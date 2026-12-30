@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   createShellStatusStore,
+  NEW_THREAD_TARGET,
   projectPath,
   projectTarget,
-  NEW_THREAD_TARGET,
 } from '@overture-os/client';
+
 import type { AppPlatform } from '../../app-platform';
+
 import { syncUrlWithThread } from './url-sync';
 
 function setup(pathname: string) {

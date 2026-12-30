@@ -33,6 +33,9 @@
 //   are real - this level exists because visibility of the owner of the tree is the isolation rule and only the real library has it.
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   CATALOGUE_HEADINGS,
   conversationMessages,
@@ -40,30 +43,29 @@ import {
   createScriptedModel,
   DEFAULT_USAGE,
   listUnder,
+  typedText,
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
-  typedText,
 } from '@overture-os/agents/testing';
 import {
+  StartRefusedErrorSchema,
   type AgentNode,
   type ConversationView,
   type HistoryEntry,
-  StartRefusedErrorSchema,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   allowRole,
   grantTo,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody } from './support/api';
+import { chatApi, expectBody, type ChatApi } from './support/api';
 import {
   appOfBoot,
   createTestApp,

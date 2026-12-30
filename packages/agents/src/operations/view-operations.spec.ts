@@ -11,6 +11,7 @@ import {
 
 import { AgentsError } from '../errors';
 import type { Session } from '../session/sessions';
+
 import { ViewOperations } from './view-operations';
 
 const OWNER = 'owner';

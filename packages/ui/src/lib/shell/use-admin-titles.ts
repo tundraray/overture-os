@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import { adminPath, type AdminSection } from '@overture-os/client';
 
 export type AdminTitles = {

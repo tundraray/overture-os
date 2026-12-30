@@ -1,4 +1,5 @@
 import type { LiveEvent } from '@overture-os/contracts';
+
 import type { Draft } from './draft';
 import type { LiveEventSource, OpenEventSource } from './live-store';
 import {

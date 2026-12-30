@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   AgentMessageKindSchema,
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
-  type FileSummary,
   HistoryEventSchema,
   toToolChoice,
+  type FileSummary,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -15,7 +17,6 @@ import {
   ToolResultsRepository,
 } from '@overture-os/db';
 import { Inbox, TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
@@ -36,7 +37,7 @@ import { descriptionOf, Sessions } from '../session/sessions';
 import type { RecordLibrary } from '../start/record-library';
 import type { RunStart } from '../start/run-definition';
 import { NotepadDocuments } from '../tools/notepad/notepad-documents';
-import { AgentStarts } from './agent-starts';
+
 import type {
   ForkBoundary,
   ForkRequest,
@@ -44,6 +45,7 @@ import type {
   ImportRequest,
   ImportResult,
 } from './agent-sessions';
+import { AgentStarts } from './agent-starts';
 import {
   FIRST_COPIED_SEQ,
   FORKED_REASON,
@@ -185,7 +187,7 @@ export class ConversationCopies {
     // The edit takes the files of the message it replaces; without text it needs some.
     // The snapshot files of its mentions and open document are not among them: the edit brings its own.
     const keptFiles = inherited?.files ?? [];
-    if (edit !== undefined && edit.text === '' && keptFiles.length === 0)
+    if (edit?.text === '' && keptFiles.length === 0)
       return { kind: 'empty_edit' };
     const editedFiles = [...keptFiles, ...(edit?.snapshotFiles ?? [])];
     if (reason !== null) return { kind: 'refused', reason };

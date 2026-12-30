@@ -1,6 +1,5 @@
 'use client';
 
-import { trackerTaskPath } from '@overture-os/contracts';
 import {
   useId,
   useLayoutEffect,
@@ -12,32 +11,30 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import type {
-  TrackerTaskStatus,
-  TrackerTaskSummary,
-} from '@overture-os/contracts';
+import { useFormatter, useTranslations } from 'use-intl';
+
 import { describeApiError, startTimer, trackerApi } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
-import { boardColumns, type PendingMove } from './board-columns';
 import {
-  BOARD_CARD_ATTRIBUTE,
-  BOARD_COLUMN_ATTRIBUTE,
-  useBoardDrag,
-  type BoardDrag,
-} from './use-board-drag';
-import { cn } from '../../utils';
-import { Skeleton } from '../../skeleton';
-import { localDate, formatDay } from '../../formats';
-import { ConversationStateLabel } from '../../conversation-state';
+  trackerTaskPath,
+  type TrackerTaskStatus,
+  type TrackerTaskSummary,
+} from '@overture-os/contracts';
+
 import { isNotFound } from '../../admin-errors';
-import { ShellLink } from '../../shell-link';
+import { useLogger } from '../../app-platform';
+import { ConversationStateLabel } from '../../conversation-state';
+import { formatDay, localDate } from '../../formats';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { failedText } from '../../server-text';
+import { ShellLink } from '../../shell-link';
+import { Skeleton } from '../../skeleton';
+import { cn } from '../../utils';
+
+import { boardColumns, type PendingMove } from './board-columns';
 import { isOverdue } from './overdue';
 import { TaskParentPrefix } from './task-row-parts';
 import { TaskSummaryName } from './task-summary-name';
-import { failedText } from '../../server-text';
 import {
   TrackerDueIcon,
   TrackerPriorityIcon,
@@ -45,6 +42,12 @@ import {
 } from './tracker-fields';
 import { TrackerLabelsText } from './tracker-labels';
 import { TrackerStatusGlyph, TrackerStatusSelect } from './tracker-status';
+import {
+  BOARD_CARD_ATTRIBUTE,
+  BOARD_COLUMN_ATTRIBUTE,
+  useBoardDrag,
+  type BoardDrag,
+} from './use-board-drag';
 
 /**
  * The columns' row (tracker-board.md, UXRD Responsive Behavior): columns share the width and are never narrower
@@ -89,7 +92,7 @@ export function TaskBoard({
   const { announcer } = useShellServices();
   const logger = useLogger();
   const [pending, setPending] = useState<Pending | null>(null);
-  const current = pending !== null && pending.over === tasks ? pending : null;
+  const current = pending?.over === tasks ? pending : null;
   const boardRef = useRef<HTMLElement>(null);
   const focused = useRef<FocusedCard | null>(null);
 

@@ -1,4 +1,5 @@
 import { AuditEventsRepository, type Db } from '@overture-os/db';
+
 import { AuditLog, type AuditEntry } from './audit-log';
 
 /** A `Db` double: `insert(table).values(row)` captures the row. */

@@ -1,11 +1,12 @@
 import type { HistoryEntry } from '../../session/history-entries';
+
 import {
-  type EndOfTurn,
-  type EndOfTurnInput,
-  goesOnFromCut,
   endOfTurn,
+  goesOnFromCut,
   noticeContent,
   sourcesOfTurn,
+  type EndOfTurn,
+  type EndOfTurnInput,
 } from './turn-rules';
 
 // KD-2, end of turn, DC-3, DC-4 (final subagent, design-runtime.md KD-5), Invariant 4, Notes 6: an

@@ -16,6 +16,9 @@
 // - R-2 isolation (another session's and another owner's callId read as a missing one): INT-2
 
 import { Buffer } from 'node:buffer';
+import { eq } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+
 import type { AgentHistoryEntry, AgentTurnMessage } from '@overture-os/agents';
 import {
   createScriptedModel,
@@ -24,29 +27,29 @@ import {
 import { rememberSecret } from '@overture-os/common';
 import { parseSettingsValue } from '@overture-os/contracts';
 import {
-  toolResults,
   createDatabase,
   settings as settingsTable,
+  toolResults,
 } from '@overture-os/db';
+import { databaseUrl, newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
   FIXTURE_SHARED_TOKEN,
   startFixtureProcess,
 } from '@overture-os/mcp-fixture';
-import { eq } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
+
 import { McpClient } from '../src/mcp/mcp-client';
 import { RESULT_NOT_FOUND } from '../src/tools/results/large-result';
+
 import {
-  type AgentsHarness,
   createAgentsHarness,
   historyLines,
   historyOf,
   testRecord,
   toolOutputOf,
   waitForTaskStatus,
+  type AgentsHarness,
 } from './support/agentsHarness';
-import { databaseUrl, newUser, waitFor } from '@overture-os/db/testing';
 import {
   ONE_RECORD,
   runCode,

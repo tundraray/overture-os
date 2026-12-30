@@ -1,28 +1,29 @@
 import {
   AgentMessageKindSchema,
-  type AgentVersion,
   HistoryEventSchema,
+  type AgentVersion,
   type ModelChoice,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
   StepContext,
-  StepResult,
   StepMessage,
+  StepResult,
 } from '@overture-os/runtime';
 
-import { type CallState, isDelegated } from '../../session/call-state';
-import { stopEvent, type ResumeMark } from '../../session/resume';
+import { isDelegated, type CallState } from '../../session/call-state';
 import type { NewHistoryEntry } from '../../session/history';
+import { stopEvent, type ResumeMark } from '../../session/resume';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
+
+import { resumeMarkOf, startsTurn } from './deliver';
 import { isDecided, type ParkedCall } from './parked-calls';
 import {
   interruptedEvent,
   stepLogFields,
   type StepPrelude,
 } from './step-common';
-import { resumeMarkOf, startsTurn } from './deliver';
 
 const { user_message: userMessage } = AgentMessageKindSchema.enum;
 

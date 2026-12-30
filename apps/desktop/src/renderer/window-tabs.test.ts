@@ -1,11 +1,13 @@
-import { threadPath } from '@overture-os/contracts';
 import { expect, it } from 'vitest';
+
 import {
   createShellStatusStore,
   NEW_THREAD_TARGET,
   projectPath,
   projectTarget,
 } from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
+
 import {
   activeAddress,
   createWindowTabs,

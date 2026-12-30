@@ -1,28 +1,30 @@
-import userEvent from '@testing-library/user-event';
 import {
   AssistantRuntimeProvider,
   useLocalRuntime,
   type ChatModelAdapter,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  act,
-  render,
-  screen,
-  waitFor,
-  within,
-  createTestShellServices,
-} from '../../../test-support';
-import { Toaster } from '../../../toaster';
-import { TooltipProvider } from '../../../tooltip';
+
 import { Announcer } from '../../../announcer';
 import {
   ShellServicesContext,
   type ShellServices,
 } from '../../../lib/shell/shell-services';
-import { Thread } from './thread.aui';
+import {
+  act,
+  createTestShellServices,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '../../../test-support';
+import { Toaster } from '../../../toaster';
+import { TooltipProvider } from '../../../tooltip';
+
 import type { ThreadComponents } from './thread-context';
+import { Thread } from './thread.aui';
 
 const COPY = 'Copy';
 

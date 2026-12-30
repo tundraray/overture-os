@@ -15,28 +15,30 @@
 // Server-side proofs are NOT repeated here: the save's version check and the refusal's path and rule are the API tests of the part
 //   (apps/api/test/deep-agents-agent-types.int.e2e-spec.ts). Every server answer below is scripted; the test proves what the browser shows.
 
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
 import {
   type ConversationView,
   type LibraryChoices,
   type Subagent,
 } from '@overture-os/contracts';
-import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
 import {
+  agentNode,
   agentPageView,
+  confirmation,
+  conversationView,
+  deepAgentContent,
+  fixtureId,
   fixtureTime,
   historyEntry,
-  conversationView,
-  threadSummary,
-  confirmation,
-  fixtureId,
-  agentNode,
   recordConfirmation,
   threadList,
-  deepAgentContent,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import {
   deepAgentOrigin,
   deepAgentRunView,

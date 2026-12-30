@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { calculatePKCECodeChallenge } from 'openid-client';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   desktopRedirectUri,
@@ -14,22 +16,23 @@ import {
   type ThemeId,
 } from '@overture-os/contracts';
 import {
-  IdentityProvidersRepository,
-  type IdentityUserRow,
-  IdentityUsersRepository,
   Db,
+  IdentityProvidersRepository,
+  IdentityUsersRepository,
+  type IdentityUserRow,
 } from '@overture-os/db';
-import { calculatePKCECodeChallenge } from 'openid-client';
+
 import { AuditLog, SYSTEM_ACTOR } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { SettingsService } from '../../settings/settings.service';
 import type { AuthUser } from '../auth-user';
 import { normalizeIdentifier } from '../identity-fields';
 import { hashToken, newToken } from '../opaque-token';
+import { SessionStore, type OpenedSession } from '../session/session.store';
+
 import { issueLoginRequest } from './login-request';
 import { OidcSignIn, type ReturnFromProvider } from './oidc-sign-in';
 import { PasswordSignIn } from './password-sign-in';
-import { SessionStore, type OpenedSession } from '../session/session.store';
-import { httpError } from '../../common/api-error';
 
 /** One sign-in attempt: how the user signs in and what the audit and the log say about it besides the outcome. */
 type Attempt = {

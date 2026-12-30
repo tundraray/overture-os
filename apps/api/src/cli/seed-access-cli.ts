@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+
 import { rememberSecret } from '@overture-os/common';
 import {
   AccessErrorCode,
@@ -11,6 +12,9 @@ import {
   type ModelProviderKind,
   type UpdateModelDefaultsBody,
 } from '@overture-os/contracts';
+
+import { createAppLogger } from '../logging/app-logger';
+
 import {
   DEFAULT_API,
   readLines,
@@ -18,7 +22,6 @@ import {
   stepFailed,
   type AdminSession,
 } from './admin-cli-client';
-import { createAppLogger } from '../logging/app-logger';
 
 const logger = createAppLogger(process.env);
 

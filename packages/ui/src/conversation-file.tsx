@@ -1,14 +1,5 @@
 'use client';
-import {
-  Fragment,
-  useEffect,
-  useId,
-  useState,
-  type FC,
-  type ReactNode,
-  type Ref,
-} from 'react';
-import { useTranslations } from 'use-intl';
+
 import {
   AlertCircleIcon,
   FileCodeIcon,
@@ -19,16 +10,28 @@ import {
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
-import type { FileSummary } from '@overture-os/contracts';
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useState,
+  type FC,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { useTranslations } from 'use-intl';
+
 import type { ComposerAttachment } from '@overture-os/client';
+import type { FileSummary } from '@overture-os/contracts';
+
 import { formatFileSize } from './formats';
-import { TooltipIconButton } from './tooltip-icon-button';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from './tooltip';
+import { TooltipIconButton } from './tooltip-icon-button';
 import { cn } from './utils';
 
 /** The five kinds of a conversation file (conversation-file.md, Anatomy 2), told by the name's extension. */

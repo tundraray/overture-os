@@ -1,7 +1,7 @@
 import {
+  threadPath,
   type FileSummary,
   type Mention,
-  threadPath,
 } from '@overture-os/contracts';
 
 import {

@@ -1,5 +1,7 @@
-import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
+
 import {
   importedEntries,
   importedTitle,

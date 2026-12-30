@@ -1,5 +1,8 @@
-import type { ChipRecord, FileSummary } from '@overture-os/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ChipRecord, FileSummary } from '@overture-os/contracts';
+
+import type { Pill } from './composer-choices';
 import type { ComposerFileState } from './composer-files';
 import {
   createComposerSeed,
@@ -7,7 +10,6 @@ import {
   type ComposerFile,
   type ComposerSeed,
 } from './composer-seed';
-import type { Pill } from './composer-choices';
 
 const quiet = { warn: () => {} };
 
@@ -64,9 +66,11 @@ const pillTitles = (seed: ComposerSeed, target: string): string[] =>
 type Chips = Record<string, string[]>;
 
 /** Each row drives a fresh store; `expected` is the chip names of every target that has any afterwards. */
-const cases: Array<
-  [title: string, run: (seed: ComposerSeed) => void, expected: Chips]
-> = [
+const cases: [
+  title: string,
+  run: (seed: ComposerSeed) => void,
+  expected: Chips,
+][] = [
   [
     'records of one conversation join in order, each once, and leave another alone',
     (seed) => {

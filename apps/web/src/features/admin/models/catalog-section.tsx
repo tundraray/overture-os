@@ -1,38 +1,40 @@
 'use client';
 
-import {
-  Button,
-  cn,
-  StateBadge,
-  settingsHeading,
-  type Resource,
-  modelUnavailableReason,
-  type Formatter,
-  CAPTION,
-  SavingSwitch,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-  type ModelsTranslator,
-} from '@overture-os/ui';
-import { useId } from 'react';
 import { BoxIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useId } from 'react';
 import { toast } from 'sonner';
+
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import {
   AccessErrorCode,
+  PRICE_FIELDS,
   type CatalogModel,
   type ModelDefaults,
   type ModelProviderView,
-  PRICE_FIELDS,
   type PriceRates,
 } from '@overture-os/contracts';
+import {
+  Button,
+  CAPTION,
+  cn,
+  DataTable,
+  modelUnavailableReason,
+  resourceTableState,
+  SavingSwitch,
+  settingsHeading,
+  StateBadge,
+  type DataTableColumn,
+  type DataTableRow,
+  type Formatter,
+  type ModelsTranslator,
+  type Resource,
+} from '@overture-os/ui';
 
-import { adminApi } from '@/features/admin/admin-api';
-import { describeApiError, isApiRequestError } from '@overture-os/client';
-import { logger } from '@/lib/logger';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { adminApi } from '@/features/admin/admin-api';
+import { logger } from '@/lib/logger';
+
 import { ModelDialog } from './model-dialog';
 import { useRecordDialog } from './use-record-dialog';
 

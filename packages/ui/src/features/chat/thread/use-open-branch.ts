@@ -1,16 +1,21 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import type { ForkRequest, ThreadSummary } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import { describeApiError } from '@overture-os/client';
-import { useThreadTransferErrors } from '../../../thread-transfer-errors';
-import { isMaterialClosed } from '../../../send-refusal';
+import {
+  threadPath,
+  type ForkRequest,
+  type ThreadSummary,
+} from '@overture-os/contracts';
+
 import { useAppPlatform, useLogger } from '../../../app-platform';
 import { focusShellTarget } from '../../../focus';
 import { useBesideTab } from '../../../lib/shell/beside-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { isMaterialClosed } from '../../../send-refusal';
+import { useThreadTransferErrors } from '../../../thread-transfer-errors';
 
 /**
  * Forks a conversation (improvements KD-2): the branch, or null after a refusal, which is logged and shown as the

@@ -1,4 +1,5 @@
 import type { HistoryEntry, RequestStart } from '../session/history-entries';
+
 import { loadState } from './agent-state';
 import type { BaseAgent } from './base-agent';
 

@@ -1,3 +1,4 @@
+import { roundJudged, trainingStatus } from '@overture-os/agents';
 import {
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
@@ -5,13 +6,13 @@ import {
   type TaskStatus,
   type TestRunSummary,
 } from '@overture-os/contracts';
-import { roundJudged, trainingStatus } from '@overture-os/agents';
 import type { TrainingRow } from '@overture-os/db';
+
 import {
-  type PoolTask,
   requestedRound,
   runPhase,
   successfulCalls,
+  type PoolTask,
 } from './test-run-rules';
 
 const CREATE_AGENT_TOOL = TEST_RUN_TOOLS[3];
@@ -44,8 +45,7 @@ export function testRunSummary(run: {
     status: trainingStatus(status),
     capped: row.cappedAt !== null,
     step:
-      pool.filter((task) => task.status === 'in_progress').at(-1)?.subject ??
-      null,
+      pool.findLast((task) => task.status === 'in_progress')?.subject ?? null,
     agent:
       row.agentId === null || run.agent === undefined
         ? null

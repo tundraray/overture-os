@@ -1,23 +1,26 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import type { RecordKind, RecordSummary } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import {
-  type EditorMode,
-  libraryClientOf,
   adminLibraryTabPath,
   LIBRARY_PATH,
+  libraryClientOf,
   spacePath,
+  type EditorMode,
 } from '@overture-os/client';
-import { shellTargetElement } from '../../focus';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
-import { failedText } from '../../server-text';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
+import type { RecordKind, RecordSummary } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
+import { ConfirmDialog } from '../../confirm-dialog';
+import { SCREEN_EDIT } from '../../documents/leave-guard';
+import { shellTargetElement } from '../../focus';
+import { FormError } from '../../form-feedback';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useFollowUp } from '../../lib/shell/use-follow-up';
+import { failedText } from '../../server-text';
+
 import { useRecordAction } from './record-action';
 
 /** What the dialog reads of a record: a library row and a record page both fit. */

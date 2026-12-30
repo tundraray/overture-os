@@ -1,22 +1,24 @@
 import {
   ALL_SERVERS,
-  type AppProgramProblem,
   contentParts,
-  type ContentPart,
   FORK_AGENT,
+  type AppProgramProblem,
+  type ContentPart,
   type LibraryRejectReason,
   type RecordBody,
   type RecordNameTakenReason,
   type RecordPin,
 } from '@overture-os/contracts';
+
 import type { SaveBody } from '../library.types';
+
+import { appProgramProblems } from './app-program';
 import {
   bodySkills,
   contentSkills,
   fieldPath,
   isNameTaken,
 } from './record-content';
-import { appProgramProblems } from './app-program';
 
 /** Agent records the content may start; only an agent holds them. */
 function contentAgents(body: RecordBody | SaveBody): readonly string[] {

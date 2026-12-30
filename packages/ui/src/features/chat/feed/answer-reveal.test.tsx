@@ -1,20 +1,26 @@
-import { expect, it, vi } from 'vitest';
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
-import type { ThreadsApiClient } from '@overture-os/client';
-import { historyEntry, conversationView } from '@overture-os/contracts/testing';
-import { createFeedStore, type FeedStore } from '@overture-os/client';
-import { TooltipProvider } from '../../../tooltip';
+import { expect, it, vi } from 'vitest';
+
+import {
+  createFeedStore,
+  type FeedStore,
+  type ThreadsApiClient,
+} from '@overture-os/client';
+import { conversationView, historyEntry } from '@overture-os/contracts/testing';
+
 import { createAnnouncerStore } from '../../../announcer-store';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { FeedProvider } from './feed-context';
-import { useFeedRuntime } from './use-feed-runtime';
-import { Thread } from '../thread/thread.aui';
 import {
   act,
   render,
-  waitFor,
   ShellServicesProvider,
+  waitFor,
 } from '../../../test-support';
+import { TooltipProvider } from '../../../tooltip';
+import { Thread } from '../thread/thread.aui';
+
+import { FeedProvider } from './feed-context';
+import { useFeedRuntime } from './use-feed-runtime';
 
 /** These feeds only show messages: nothing is sent. */
 const noSend = () => Promise.resolve();

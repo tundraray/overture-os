@@ -1,13 +1,15 @@
 'use client';
 
-import type { MouseEvent, ReactNode, Ref } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
 import {
   LoaderCircle,
   MoreHorizontalIcon,
   type LucideIcon,
 } from 'lucide-react';
+import type { MouseEvent, ReactNode, Ref } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
+
 import { LanguageSchema, type RecordSummary } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
 import { builtinDescription } from '../../builtin-name';
 import { Button } from '../../button';
@@ -15,6 +17,7 @@ import { RECORD_KIND_ICON } from '../../composer-records';
 import { DropdownMenuTrigger } from '../../dropdown-menu';
 import { Skeleton } from '../../skeleton';
 import { cn } from '../../utils';
+
 import { RecordLabel } from './record-label';
 
 const CARD_CLASS =

@@ -1,7 +1,8 @@
-import type { RootSession, ConversationOperations } from '@overture-os/agents';
+import type { ConversationOperations, RootSession } from '@overture-os/agents';
 import { ASSISTANT_TASK_TYPE } from '@overture-os/contracts';
-import { isUuid } from '../../common/is-uuid';
+
 import { httpError } from '../../common/api-error';
+import { isUuid } from '../../common/is-uuid';
 
 /** The owner's conversation; a malformed, missing or foreign id is `THREAD_NOT_FOUND`. */
 export async function ownedRoot(

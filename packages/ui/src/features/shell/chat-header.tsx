@@ -1,7 +1,5 @@
 'use client';
 
-import { threadPath, trackerTaskPath } from '@overture-os/contracts';
-import type { ReactElement, ReactNode } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import {
   MenuIcon,
@@ -10,55 +8,62 @@ import {
   SquarePenIcon,
   WorkflowIcon,
 } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { ThreadForksResponse } from '@overture-os/contracts';
 import {
-  WORKSPACE_ID,
   cliOf,
   isChatRoute,
   isPageRoute,
   parseShellRoute,
   projectPath,
   recordPath,
+  WORKSPACE_ID,
   type ShellRoute,
 } from '@overture-os/client';
-import { useSidebar, ShellHeader } from '../../sidebar';
-import { Button, buttonVariants } from '../../button';
-import { ConversationFindButton } from '../../conversation-find';
-import { CliName } from '../../cli-name';
-import { cn } from '../../utils';
-import { ForksMenu, ForksMenuItems } from '../../conversation-forks';
-import { Skeleton } from '../../skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { TooltipIconButton } from '../../tooltip-icon-button';
-import { ShimmerLabel } from '../../documents/form-parts';
-import { useAppPath } from '../../app-platform';
-import { WINDOW_TABS_ATTRIBUTE } from '../../focus';
-import { useResource, type Resource } from '../../use-resource';
-import { useFeedStoreSelector } from '../chat/feed/feed-context';
 import {
-  useShellServices,
-  useShellStatus,
-} from '../../lib/shell/shell-services';
-import { ShellLink } from '../../shell-link';
-import { useShellActions } from '../../lib/shell/shell-actions';
+  threadPath,
+  trackerTaskPath,
+  type ThreadForksResponse,
+} from '@overture-os/contracts';
+
+import { useAppPath } from '../../app-platform';
+import { Button, buttonVariants } from '../../button';
+import { CliName } from '../../cli-name';
+import { ConversationFindButton } from '../../conversation-find';
+import { ForksMenu, ForksMenuItems } from '../../conversation-forks';
+import { ShimmerLabel } from '../../documents/form-parts';
+import { WINDOW_TABS_ATTRIBUTE } from '../../focus';
 import { selectMainItem } from '../../lib/shell/main-thread';
 import {
   useConversationFeed,
   useMainViewState,
   type PlaceView,
 } from '../../lib/shell/main-view-state';
+import { useShellActions } from '../../lib/shell/shell-actions';
+import {
+  useShellServices,
+  useShellStatus,
+} from '../../lib/shell/shell-services';
 import type { TourStepName } from '../../lib/shell/tour-step';
-import { useShortcutLabel } from './use-global-shortcuts';
-import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
-import { TRACKER_ICON } from '../../tracker-icon';
-import { PROJECT_ICON } from '../../project-icon';
-import { useConversationProject } from '../projects/use-conversation-project';
 import { useConversationName } from '../../lib/shell/use-assistant';
 import { useProjectName } from '../../lib/shell/use-project-name';
 import { PageHeaderSlot } from '../../page-header';
+import { PROJECT_ICON } from '../../project-icon';
+import { ShellLink } from '../../shell-link';
+import { ShellHeader, useSidebar } from '../../sidebar';
+import { Skeleton } from '../../skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+import { TooltipIconButton } from '../../tooltip-icon-button';
+import { TRACKER_ICON } from '../../tracker-icon';
+import { useResource, type Resource } from '../../use-resource';
+import { cn } from '../../utils';
+import { useFeedStoreSelector } from '../chat/feed/feed-context';
+import { useConversationProject } from '../projects/use-conversation-project';
+
+import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
 import { NotificationBell } from './notification-bell';
+import { useShortcutLabel } from './use-global-shortcuts';
 import { NewsDot, useHasNews } from './whats-new';
 import { RunButton } from './workspace/workspace-panel';
 
@@ -566,7 +571,7 @@ function useHeaderTitle(): HeaderTitle {
   const mainItem = useAuiState(selectMainItem);
   const remoteId = mainItem?.remoteId;
   const titleWaiting = useShellStatus(
-    (s) => remoteId !== undefined && s.titleWaiting[remoteId] === true,
+    (s) => remoteId !== undefined && Boolean(s.titleWaiting[remoteId]),
   );
 
   if (routeThreadId === undefined) return { kind: 'hidden' };

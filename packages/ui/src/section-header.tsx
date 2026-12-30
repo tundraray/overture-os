@@ -1,18 +1,5 @@
 'use client';
 
-import { cn } from './utils';
-import { SidebarGroupLabel, SidebarMenuAction } from './sidebar-menu';
-import {
-  MENU_ROW,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from './dropdown-menu';
-import { ThreadTitleField } from './thread-title-field';
-import { useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -20,7 +7,21 @@ import {
   PencilIcon,
   Trash2Icon,
 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslations } from 'use-intl';
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  MENU_ROW,
+} from './dropdown-menu';
+import { SidebarGroupLabel, SidebarMenuAction } from './sidebar-menu';
+import { ThreadTitleField } from './thread-title-field';
+import { cn } from './utils';
 
 /** Holds the section id on its «⋯»: the list finds the button by it. */
 export const SECTION_ACTIONS_ATTRIBUTE = 'data-section-actions';

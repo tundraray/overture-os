@@ -67,12 +67,14 @@ export function createLeaveGuard(): LeaveGuard {
     const open = pending;
     if (open === null) return;
     pending = null;
-    if (!leave) store.setState({ question: null });
-    else
+    if (leave) {
       store.setState({
         held: open.key === null ? [] : without(open.key),
         question: null,
       });
+    } else {
+      store.setState({ question: null });
+    }
     open.resolve(leave);
   }
 

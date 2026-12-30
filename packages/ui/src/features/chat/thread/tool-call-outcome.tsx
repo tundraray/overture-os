@@ -1,18 +1,20 @@
 'use client';
 
-import { useCallback } from 'react';
-import { useStore } from 'zustand';
-import { useFormatter } from 'use-intl';
 import { useAuiState } from '@assistant-ui/react';
+import { useCallback } from 'react';
+import { useFormatter } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   type McpConnection,
   type RecordKind,
 } from '@overture-os/contracts';
+
 import { useLogger } from '../../../app-platform';
-import { callTime } from '../../../tool-outcome';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { callTime } from '../../../tool-outcome';
 
 /** Values outside the built contract, each warned about once per page. */
 const warnedValues = new Set<string>();

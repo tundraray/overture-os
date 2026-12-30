@@ -1,11 +1,11 @@
 import {
+  decideDelegations,
+  resultTable,
+  subagentEnd,
   type DelegationCall,
   type DelegationDecision,
   type DelegationInput,
-  decideDelegations,
-  resultTable,
   type SubagentEnd,
-  subagentEnd,
 } from './delegation-rules';
 
 const TEAM = [

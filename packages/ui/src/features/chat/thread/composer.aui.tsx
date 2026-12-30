@@ -1,7 +1,15 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react';
+import {
+  useCallback,
+  useId,
+  type FC,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
   hasOwnOpenCard,
   quotedText,
@@ -10,37 +18,32 @@ import {
   type SeedTarget,
   type SendFailure,
 } from '@overture-os/client';
-import {
-  useCallback,
-  useId,
-  type FC,
-  type FormEvent,
-  type ReactNode,
-} from 'react';
+
+import { useLogger } from '../../../app-platform';
 import { FILE_LINE_CLASS } from '../../../attachment-row';
 import {
-  ComposerToolbar,
-  ComposerInterruptButton,
-  COMPOSER_INPUT,
   ChatComposer,
+  COMPOSER_INPUT,
+  ComposerInterruptButton,
+  ComposerToolbar,
 } from '../../../chat';
-import { ComposerQuote } from '../../../message-actions';
+import type { AgentMention } from '../../../composer-triggers';
 import { focusShellTarget } from '../../../focus';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
+import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
+import { ComposerQuote } from '../../../message-actions';
 import { CliInterrupt } from '../cli/cli-interrupt';
 import { useCli } from '../cli/use-cli';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import type { AttachAction } from './composer-file-row';
-import type { AgentMention } from '../../../composer-triggers';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
+
 import {
-  NO_FILES,
   lastOwnText,
+  NO_FILES,
   useAppendedText,
   useSavedField,
   useSeedText,
   useSendFailure,
 } from './composer-field';
-import { useLogger } from '../../../app-platform';
+import type { AttachAction } from './composer-file-row';
 
 export const NO_PILLS: readonly Pill[] = [];
 

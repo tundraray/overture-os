@@ -10,8 +10,10 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
 import { createLogger } from '@overture-os/common';
 import type { FileSummary } from '@overture-os/contracts';
+
 import { findCli } from './find-cli';
 import { filesFolder, keepFolder, preparePlace, readPlace } from './place';
 

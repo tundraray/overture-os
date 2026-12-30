@@ -1,9 +1,11 @@
 'use client';
 
-import { Input } from './input';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
+
+import { Input } from './input';
 
 export type ThreadTitleFieldProps = {
   /** The field's accessible name: what is being renamed. */

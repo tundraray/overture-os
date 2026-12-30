@@ -2,16 +2,19 @@
 
 import { ListTodo } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import type { PlanCardData } from '@overture-os/client';
-import { Skeleton } from '../../../skeleton';
-import { PlanCompact } from '../../../plan';
-import { CompactCard, type OpenCard } from './compact-card';
-import { useFeedSelector } from '../feed/feed-context';
+
 import {
   useChatTasksContext,
   usePlanTodos,
   useTaskSubject,
 } from '../../../lib/shell/chat-tasks';
+import { PlanCompact } from '../../../plan';
+import { Skeleton } from '../../../skeleton';
+import { useFeedSelector } from '../feed/feed-context';
+
+import { CompactCard, type OpenCard } from './compact-card';
 
 /** compact-card.md, part 5: five tasks show, the rest fold under «N more». */
 const PLAN_CARD_VISIBLE_TASKS = 5;

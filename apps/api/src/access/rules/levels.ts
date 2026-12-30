@@ -4,6 +4,7 @@ import type {
   ToolMark,
   UserLevel,
 } from '@overture-os/contracts';
+
 import type { GrantRow, McpGrantRowTarget } from './grant-rows';
 
 /** A holder's level on one server with its marks (access-levels KD-1); a role's marks all allow. */

@@ -1,13 +1,15 @@
+import { Inject } from '@nestjs/common';
+
 import {
   AgentMessageKindSchema,
-  type AgentVersion,
   ASK_USER_TOOL,
-  type AttentionEvent,
-  type BuiltinKey,
-  type ModelChoice,
   READ_SKILL_TOOL,
   TASK_LIST_TOOLS,
   ToolCallStateSchema,
+  type AgentVersion,
+  type AttentionEvent,
+  type BuiltinKey,
+  type ModelChoice,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -16,12 +18,11 @@ import {
 } from '@overture-os/db';
 import {
   Inbox,
+  TaskControl,
   type StepContext,
   type StepMessage,
   type StepResult,
-  TaskControl,
 } from '@overture-os/runtime';
-import { Inject } from '@nestjs/common';
 
 import type { AccessAudit, AccessGate, ModelVerdict } from '../access-gate';
 import {
@@ -35,34 +36,35 @@ import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
 import {
   ModelClient,
+  outputLimitOf,
   type ModelCallRequest,
   type ModelCallResult,
-  outputLimitOf,
 } from '../model/model-client';
 import { CallRecords } from '../session/call-records';
+import { isDelegated, type CallState } from '../session/call-state';
 import { ConversationNews } from '../session/conversation-news';
 import { History } from '../session/history';
 import type { ProcedureValue } from '../session/history-entries';
-import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import {
-  type CatalogueLines,
+  agentTaskInputOf,
+  Sessions,
+  type AgentTaskInput,
+  type Session,
+} from '../session/sessions';
+import {
   CHAT_LISTING_BUDGET,
   chatListing,
+  type CatalogueLines,
 } from '../start/chat-listing';
-import { type CallState, isDelegated } from '../session/call-state';
+import { type RecordHeader, type RecordLibrary } from '../start/record-library';
 import {
-  type RunDefinition,
   runDefinition,
+  type RunDefinition,
   type RunStart,
 } from '../start/run-definition';
-import {
-  type AgentTaskInput,
-  agentTaskInputOf,
-  type Session,
-  Sessions,
-} from '../session/sessions';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
 import { memoryTarget } from '../tools/memory/memory-tools';
+import { ScriptChanges } from '../tools/run-code/script-changes';
 import type {
   AgentTool,
   Attendance,
@@ -70,47 +72,40 @@ import type {
   ToolCaller,
   ToolDeclaration,
 } from '../tools/tool';
-import { type SessionTool, ToolRegistry } from '../tools/tool-registry';
-import { ScriptChanges } from '../tools/run-code/script-changes';
+import { ToolRegistry, type SessionTool } from '../tools/tool-registry';
 import { ToolRunner } from '../tools/tool-runner';
 import { TrainingBudget } from '../training/training-budget';
 import { trainingIdOf } from '../training/training-tree';
+
 import {
-  type AgentState,
-  loadState,
-  type SessionHistory,
   agentOwner,
+  loadState,
+  type AgentState,
+  type SessionHistory,
 } from './agent-state';
+import { FILES_AND_CODE, OwnTools } from './own-tools';
+import { PromptBlocks, type InstructionBlocks } from './prompt-blocks';
+import {
+  compactionThreshold,
+  historyFacts,
+  requestEstimate,
+  stepWork,
+  type HistoryFacts,
+  type StepWork,
+} from './rules/compaction-rules';
+import { withoutOldState } from './rules/request-start';
+import { endOfTurn, owesAnswer } from './rules/turn-rules';
 import {
   overflowAfterCompaction,
   runCompactionStep,
 } from './step/compaction-step';
-import {
-  compactionThreshold,
-  type HistoryFacts,
-  historyFacts,
-  requestEstimate,
-  type StepWork,
-  stepWork,
-} from './rules/compaction-rules';
-import {
-  continuationOf,
-  closesOpen,
-  interruptWait,
-  parkedWait,
-  preludeOf,
-  type StepPlan,
-  turnChoiceOf,
-  turnVersionOf,
-  withPrelude,
-} from './step/prelude';
-import { hasOtherMessages } from './step/deliver';
 import type {
   CallClosing,
   Delegation,
   DelegationInput,
   FinalAnswer,
 } from './step/delegation';
+import { hasOtherMessages } from './step/deliver';
 import {
   childrenInFlight,
   runModelStep,
@@ -119,9 +114,20 @@ import {
 } from './step/model-step';
 import {
   isDecided,
-  type ParkedCall,
   readParkedCalls,
+  type ParkedCall,
 } from './step/parked-calls';
+import {
+  closesOpen,
+  continuationOf,
+  interruptWait,
+  parkedWait,
+  preludeOf,
+  turnChoiceOf,
+  turnVersionOf,
+  withPrelude,
+  type StepPlan,
+} from './step/prelude';
 import type { ToldActivities } from './step/state-message';
 import { signalAttention, type StepPrelude } from './step/step-common';
 import {
@@ -131,10 +137,6 @@ import {
 } from './step/step-request';
 import { runToolStep } from './step/tool-step';
 import { assembleTurnTools, type TurnTools } from './step/turn-tools';
-import { withoutOldState } from './rules/request-start';
-import { endOfTurn, owesAnswer } from './rules/turn-rules';
-import { FILES_AND_CODE, OwnTools } from './own-tools';
-import { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 
 const { interrupt, compact } = AgentMessageKindSchema.enum;
 const { done } = ToolCallStateSchema.enum;

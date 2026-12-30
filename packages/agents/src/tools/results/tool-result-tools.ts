@@ -1,26 +1,27 @@
-import type {
-  ToolResultsRepository,
-  SettingsRepository,
-} from '@overture-os/db';
-import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import { descendantOf } from '../../session/task-tree';
+import type {
+  SettingsRepository,
+  ToolResultsRepository,
+} from '@overture-os/db';
+import type { TaskControl } from '@overture-os/runtime';
 
-import {
-  PageArgsShape,
-  pageAnswer,
-  readPage,
-  RESULT_NOT_FOUND,
-  searchOf,
-  readToolResultSettings,
-} from './large-result';
+import { descendantOf } from '../../session/task-tree';
 import {
   done,
   type OutsideAgentTool,
   type ToolCaller,
   type ToolRunResult,
 } from '../tool';
+
+import {
+  pageAnswer,
+  PageArgsShape,
+  readPage,
+  readToolResultSettings,
+  RESULT_NOT_FOUND,
+  searchOf,
+} from './large-result';
 
 /** `agentId` of both tools (descendant-history KD-2): whose history holds the call; absent — the caller's own. */
 const AgentIdArgSchema = z
@@ -101,9 +102,9 @@ export function createToolResultTools(
   ): Promise<string | undefined> {
     if (agentId === undefined) return caller.agentId;
     const tree = await tasks.listTree(caller.rootId, caller.ownerId);
-    return descendantOf(tree, caller.agentId, agentId) !== undefined
-      ? agentId
-      : undefined;
+    return descendantOf(tree, caller.agentId, agentId) === undefined
+      ? undefined
+      : agentId;
   }
 
   /** The stored text of a call of the caller or of its descendant `agentId`. */

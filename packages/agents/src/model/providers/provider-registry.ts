@@ -1,35 +1,37 @@
-import { type Logger, maskSecrets, rememberSecret } from '@overture-os/common';
+import { Inject, Injectable } from '@nestjs/common';
+
+import { maskSecrets, rememberSecret, type Logger } from '@overture-os/common';
 import {
-  type CreateModelProviderBody,
   MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
+  modelProvider,
+  ModelProviderErrorCode,
+  ModelProviderKindSchema,
+  providerRefusalReason,
+  type CreateModelProviderBody,
   type ModelProviderCheck,
   type ModelProviderKind,
-  ModelProviderKindSchema,
   type ModelProviderView,
-  modelProvider,
   type ProviderReadiness,
   type ProviderRefusalReason,
-  providerRefusalReason,
   type UpdateModelProviderBody,
-  ModelProviderErrorCode,
 } from '@overture-os/contracts';
 import {
-  ModelProvidersRepository,
   Db,
+  ModelProvidersRepository,
   type ModelProviderRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { SECRET_MARK } from '../../access-gate';
 import { AGENTS_LOGGER } from '../../agents.tokens';
-import { PROVIDER_KINDS } from './provider-kinds';
-import { providerReadiness, providerState } from './provider-readiness';
+
 import { providerAdapter } from './adapters';
 import {
-  type ListedModel,
   newestFirst,
+  type ListedModel,
   type ProviderModelView,
 } from './model-list';
+import { PROVIDER_KINDS } from './provider-kinds';
+import { providerReadiness, providerState } from './provider-readiness';
 
 export type { ProviderModelView } from './model-list';
 

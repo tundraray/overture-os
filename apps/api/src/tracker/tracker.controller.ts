@@ -10,30 +10,33 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+
 import {
   TrackerCommentBodySchema,
   TrackerDelegationBodySchema,
-  type TrackerDelegationBody,
-  type TrackerDelegationResponse,
   TrackerTaskCreateBodySchema,
   TrackerTaskListQuerySchema,
   TrackerTaskPatchBodySchema,
   type TrackerCommentBody,
+  type TrackerDelegationBody,
+  type TrackerDelegationResponse,
   type TrackerTaskCreateBody,
   type TrackerTaskListQuery,
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
   type TrackerTaskView,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { TrackerService } from './tracker.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
 } from '../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import type { AuthedRequest } from '../identity/auth-user';
+
+import { TrackerService } from './tracker.service';
 
 /**
  * What a route logs of a task: ids, the status and counts, never a title, a description, a comment or a label (NFR-03,

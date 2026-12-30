@@ -66,10 +66,10 @@ const COMBINATIONS: Readonly<Record<Shortcut, Combination>> = {
 };
 
 /** The rows of the "Keyboard shortcuts" window by group (HO-13), in the order of HO-12. */
-export const SHORTCUT_GROUPS: ReadonlyArray<{
+export const SHORTCUT_GROUPS: readonly {
   group: 'everywhere' | 'conversation';
   shortcuts: readonly Shortcut[];
-}> = [
+}[] = [
   {
     group: 'everywhere',
     shortcuts: ['palette', 'shortcuts', 'new-chat', 'toggle-sidebar'],

@@ -1,6 +1,8 @@
+import { describe, expect, it } from 'vitest';
+
 import type { AgentNode } from '@overture-os/contracts';
 import { agentNode, fixtureTime } from '@overture-os/contracts/testing';
-import { describe, expect, it } from 'vitest';
+
 import { orderAgents } from './agent-tree';
 
 describe('orderAgents', () => {

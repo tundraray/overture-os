@@ -1,8 +1,10 @@
 'use client';
 
-import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import type { FC } from 'react';
+
 import { canFork, feedSeqOf, selectThreadId } from '@overture-os/client';
+
 import { BranchAction } from '../../../message-actions';
 import { useFeedSelector } from '../../chat/feed/feed-context';
 import { toolFreeSeqOf } from '../../chat/thread/message.aui';

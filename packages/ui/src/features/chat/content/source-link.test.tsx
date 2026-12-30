@@ -1,8 +1,11 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import type { ToolSource } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '../../../test-support';
+
+import type { ToolSource } from '@overture-os/contracts';
+
 import { AnswerSourcesContext } from '../../../source-link';
+import { render, screen } from '../../../test-support';
+
 import { MarkdownText } from './markdown-text';
 import { sourcesBefore } from './source-link';
 

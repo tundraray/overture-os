@@ -1,10 +1,11 @@
 import {
   procedureNameOf,
-  type ToolCallState,
   ToolCallStateSchema,
+  type ToolCallState,
 } from '@overture-os/contracts';
 
 import { mcpToolName } from '../mcp/mcp-tool';
+
 import type {
   AnswerCall,
   HistoryContent,
@@ -138,16 +139,14 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
   for (const entry of entries) {
     switch (entry.kind) {
       case 'model_answer':
-        entry.content.toolCalls.forEach((call, position) =>
-          open(call, { kind: 'model' }, entry.seq, position),
-        );
+        for (const [position, call] of entry.content.toolCalls.entries())
+          open(call, { kind: 'model' }, entry.seq, position);
         break;
       case 'procedure_operation': {
         const { call, procedureCallId, operationId } = entry.content;
         const parent = calls.get(procedureCallId);
         if (
-          parent === undefined ||
-          parent.call.origin.kind !== 'model' ||
+          parent?.call.origin.kind !== 'model' ||
           procedureNameOf(parent.call.tool, parent.call.server) === null ||
           parent.call.result !== null ||
           calls.has(call.callId)

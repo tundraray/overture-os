@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+
 import { AgentsError, signalChange } from '@overture-os/agents';
 import {
+  TrackerAuthorSchema,
+  TrackerTaskStatusSchema,
   type ConversationState,
   type TrackerCommentBody,
   type TrackerDelegationBody,
@@ -12,8 +15,6 @@ import {
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
   type TrackerTaskStatus,
-  TrackerAuthorSchema,
-  TrackerTaskStatusSchema,
   type TrackerTaskView,
 } from '@overture-os/contracts';
 import {
@@ -21,16 +22,18 @@ import {
   ConversationsRepository,
   Db,
   RuntimeTasksRepository,
+  TrackerTasksRepository,
   type TrackerTaskLinkListRow,
   type TrackerTaskRow,
-  TrackerTasksRepository,
 } from '@overture-os/db';
 import { QUESTION_TASK_TYPE } from '@overture-os/runtime';
+
+import { lastTaskComments } from '../chat/task-text';
 import { conversationState } from '../chat/threads/chat-status';
 import { ConversationsService } from '../chat/threads/conversations.service';
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
-import { lastTaskComments } from '../chat/task-text';
+
 import { startMessage } from './start-message';
 import { feedOf, isLive, toConversation, toSummary } from './tracker-view';
 

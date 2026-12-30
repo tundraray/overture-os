@@ -2,16 +2,18 @@
 
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { conversationName } from '@overture-os/client';
 import {
   levelAllows,
   levelAllowsNotice,
+  threadPath,
   type CurrentUser,
   type LiveEvent,
   type Notice,
   type ThreadSummary,
-  threadPath,
 } from '@overture-os/contracts';
+
 import { useAppPlatform } from './app-platform';
 import { namedAssistant } from './lib/shell/use-assistant';
 

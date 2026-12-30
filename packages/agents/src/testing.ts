@@ -2,31 +2,31 @@ import { randomUUID } from 'node:crypto';
 
 import {
   AgentContentSchema,
-  type AgentVersion,
   DeepAgentContentSchema,
-  ModelProviderKindSchema,
   McpErrorCode,
-  type McpServerMode,
-  type ModelProviderState,
+  modelProvider,
+  ModelProviderKindSchema,
   RecordKindSchema,
-  type StartableBody,
+  type AgentVersion,
+  type ChatCatalogModel,
+  type McpServerMode,
+  type ModelPrice,
+  type ModelProviderState,
+  type ProviderReadiness,
+  type ReasoningLevel,
   type RefusalDetail,
+  type StartableBody,
   type ToolCallState,
   type ToolOutcome,
   type ToolRefusalReason,
-  type ReasoningLevel,
-  type ChatCatalogModel,
-  type ModelPrice,
-  modelProvider,
-  type ProviderReadiness,
 } from '@overture-os/contracts';
 import {
   agents,
   AgentsRepository,
   agentVersions,
+  Db,
   MessagesRepository,
   type Database,
-  Db,
 } from '@overture-os/db';
 import {
   FIXTURE_SHARED_TOKEN,
@@ -35,6 +35,7 @@ import {
 } from '@overture-os/mcp-fixture';
 import type { CallUsage } from '@overture-os/runtime';
 
+import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import {
   CATALOGUE_HEADINGS,
   serverToolsHeading,
@@ -43,30 +44,9 @@ import {
 import { COMPACTION_REQUEST } from './agent/step/compaction-step';
 import { MODE_HEADINGS } from './agent/step/mode-sections';
 import { LEADING_SENT_LINE } from './agent/step/turn-context';
-import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
-import type { EmbeddingClient } from './model/embeddings/embedding-client';
-import {
-  OPENED_RESULT_HEADING,
-  SUMMARY_HEADING,
-} from './model/provider-messages';
-import { foldCalls } from './session/call-state';
-import type { VectorStore } from './tools/memory/vector-store';
-import { LOAD_TOOLS_TOOL } from './tools/load-tools';
-import type { McpRegistry } from './mcp/mcp-registry';
 import { McpError } from './mcp/mcp-errors';
-import type { McpServerWrite } from './mcp/mcp-registry';
-import { History } from './session/history';
-import type { EmbeddingInputType } from './model/providers/adapters';
-import {
-  type AgentsProviders,
-  readyConnectionOf,
-} from './model/providers/provider-registry';
-import { cliExecutorOf } from './start/cli-start';
-import {
-  type RecordLibrary,
-  type RecordHeader,
-  type ResolvedAgent,
-} from './start/record-library';
+import type { McpRegistry, McpServerWrite } from './mcp/mcp-registry';
+import type { EmbeddingClient } from './model/embeddings/embedding-client';
 import type {
   AgentToolCall,
   AgentTurnCall,
@@ -75,6 +55,25 @@ import type {
   AgentTurnModelClient,
   StreamTurnOptions,
 } from './model/mastra-turn';
+import {
+  OPENED_RESULT_HEADING,
+  SUMMARY_HEADING,
+} from './model/provider-messages';
+import type { EmbeddingInputType } from './model/providers/adapters';
+import {
+  readyConnectionOf,
+  type AgentsProviders,
+} from './model/providers/provider-registry';
+import { foldCalls } from './session/call-state';
+import { History } from './session/history';
+import { cliExecutorOf } from './start/cli-start';
+import {
+  type RecordHeader,
+  type RecordLibrary,
+  type ResolvedAgent,
+} from './start/record-library';
+import { LOAD_TOOLS_TOOL } from './tools/load-tools';
+import type { VectorStore } from './tools/memory/vector-store';
 
 /**
  * The scripted model of the integration tests (ADR-0004: a test double of the package's contract,
@@ -763,10 +762,10 @@ function toldLists(
 ): Map<string, string[]> {
   const lines = toldState(call).split('\n');
   const lists = new Map<string, string[]>();
-  lines.forEach((line, index) => {
+  for (const [index, line] of lines.entries()) {
     const gone = GONE_LINE.exec(line)?.[1];
     if (gone !== undefined) lists.delete(gone);
-    if (lines[index + 1]?.startsWith('<data ') !== true) return;
+    if (!lines[index + 1]?.startsWith('<data ')) continue;
     const end = lines.indexOf('</data>', index);
     lists.set(
       line,
@@ -775,7 +774,7 @@ function toldLists(
         .filter((item) => item.startsWith('- '))
         .map((item) => item.slice(2)),
     );
-  });
+  }
   return lists;
 }
 

@@ -3,19 +3,21 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ThreadListEntry } from '@overture-os/client';
-import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
-import { TooltipProvider } from '../../../tooltip';
+
 import type { RowPlace } from '../../../move-to-section-menu';
+import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
+import { SidebarProvider } from '../../../sidebar';
 import {
   render,
   screen,
+  ShellServicesProvider,
   waitFor,
   within,
-  ShellServicesProvider,
 } from '../../../test-support';
-import { SidebarProvider } from '../../../sidebar';
-import { ThreadHistoryItem } from './thread-history-item';
+import { TooltipProvider } from '../../../tooltip';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
+
+import { ThreadHistoryItem } from './thread-history-item';
 
 type User = ReturnType<typeof userEvent.setup>;
 

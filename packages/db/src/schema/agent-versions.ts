@@ -1,13 +1,15 @@
-import type { Hypothesis } from '@overture-os/contracts';
 import {
-  type AnyPgColumn,
   index,
   integer,
   unique,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
+import type { Hypothesis } from '@overture-os/contracts';
+
 import { agents } from './agents';
+import { app } from './app';
 import { createdAt, externalJsonb } from './helpers';
 import { identityUsers } from './identity-users';
 import { trainings } from './trainings';

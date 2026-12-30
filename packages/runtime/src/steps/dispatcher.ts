@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   RuntimeFailureReasonSchema,
@@ -5,33 +7,34 @@ import {
 } from '@overture-os/contracts';
 import {
   DATABASE_CONNECTION,
-  type DatabaseConnection,
   Db,
   // oxlint-disable-next-line no-restricted-imports -- the db package's one LISTEN, not a table (KD-6 bans tables).
   listenChannel,
-  type RuntimeInboxRow,
   RuntimeTasksRepository,
-  type RuntimeTaskRow,
   SettingsRepository,
+  type DatabaseConnection,
+  type RuntimeInboxRow,
+  type RuntimeTaskRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import type { CancelTimer, Clock } from '../clock';
 import { CrashPoints } from '../crash-points';
-import { HandlerRegistry } from './handler.registry';
-import type { StepResult } from './step-contract';
 import { Inbox } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
-import {
-  type RunningStepHandle,
-  RunningTaskRegistry,
-} from '../tasks/running-task.registry';
-import { StepCommitter } from './step-commit';
-import { TaskStepContext } from './step-context';
 import { readRunningLimit } from '../tasks/running-limit';
+import {
+  RunningTaskRegistry,
+  type RunningStepHandle,
+} from '../tasks/running-task.registry';
 import { RUNTIME_TREE_CHANNEL, Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
 import { backoffDelay } from '../workers/worker-loop';
+
+import { HandlerRegistry } from './handler.registry';
+import { StepCommitter } from './step-commit';
+import { TaskStepContext } from './step-context';
+import type { StepResult } from './step-contract';
 
 const { queued, running } = TaskStatusSchema.enum;
 const FAILURE = RuntimeFailureReasonSchema.enum;

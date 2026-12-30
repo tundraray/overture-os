@@ -2,14 +2,8 @@
 // script API (`callTool`, `searchTools`, `readResult`, `console.*`). Runs inside the executor process, so it
 // imports only `node:` built-ins, QuickJS types and the protocol (any other import ends in ERR_ACCESS_DENIED).
 import { Buffer } from 'node:buffer';
-import type {
-  QuickJSContext,
-  QuickJSDeferredPromise,
-  QuickJSHandle,
-  QuickJSRuntime,
-  QuickJSWASMModule,
-} from 'quickjs-emscripten-core';
 import {
+  createOutputLimit,
   type CallMessage,
   type DoneMessage,
   type ErrorMessage,
@@ -18,8 +12,14 @@ import {
   type RunLimits,
   type ScriptError,
   type SearchMessage,
-  createOutputLimit,
 } from '#executor/protocol';
+import type {
+  QuickJSContext,
+  QuickJSDeferredPromise,
+  QuickJSHandle,
+  QuickJSRuntime,
+  QuickJSWASMModule,
+} from 'quickjs-emscripten-core';
 
 /** QuickJS stack limit; well below the WASM stack, so deep recursion ends in a "stack overflow" exception. */
 const MAX_STACK_BYTES = 256 * 1024;
@@ -172,9 +172,11 @@ function createRun({
       .consume((handle) =>
         context.callFunction(jsonParse, context.undefined, handle),
       );
-    if (parsed.error !== undefined)
+    if (parsed.error === undefined) {
+      parsed.value.consume((handle) => deferred.resolve(handle));
+    } else {
       parsed.error.consume((error) => deferred.reject(error));
-    else parsed.value.consume((handle) => deferred.resolve(handle));
+    }
   };
 
   /** A rejected `callTool` / `searchTools` / `readResult` gets an Error that carries the outcome, reason and text. */

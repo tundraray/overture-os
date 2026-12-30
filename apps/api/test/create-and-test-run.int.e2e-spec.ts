@@ -15,23 +15,26 @@
 //   and its refusals (create-and-test-fork).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   conversationMessages,
   createLatch,
+  MODE_HEADINGS,
   modelError,
+  sectionInForce,
+  userText,
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedReply,
-  MODE_HEADINGS,
-  sectionInForce,
   type ScriptedToolCall,
-  userText,
 } from '@overture-os/agents/testing';
 import {
   AgentTasksViewSchema,
   BUILTIN_NAMES,
   CHAT_BUILTIN_KEY,
   JUDGE_BUILTIN_KEY,
+  pinnedRecordIds,
   QualityDimensionSchema,
   SelfLearningSettingsSchema,
   START_TRAINER_TOOL,
@@ -42,23 +45,22 @@ import {
   TrainingActivatedSchema,
   TrainingStateSchema,
   type ConversationView,
-  pinnedRecordIds,
   type DeepAgentContent,
   type HistoryEntry,
   type TestRunView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   grantTo,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   spendOf,
   useRunModels,
+  type RunRole,
 } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
 import {
@@ -70,10 +72,10 @@ import {
   createRecord,
   deepAgentBody,
   getRecord,
+  listedNameOf,
   listLibrary,
   pointBuiltinsAt,
   putRecord,
-  listedNameOf,
   recordName,
   setRoleRights,
   shareThroughPlugin,

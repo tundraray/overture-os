@@ -1,7 +1,7 @@
 import {
+  ItemLevelSchema,
   type ItemAccessLevel,
   type ItemLevel,
-  ItemLevelSchema,
 } from '@overture-os/contracts';
 
 /** Lowest first. */

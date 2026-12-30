@@ -1,24 +1,25 @@
-import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import { latestComputer } from '../../apps/call-address';
 import type { NewHistoryEntry } from '../../session/history';
+import { type RecordHeader } from '../../start/record-library';
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
 import { loadToolsTool } from '../../tools/load-tools';
 import { skillScriptTools } from '../../tools/skill-script-tools';
 import type { AgentTool } from '../../tools/tool';
 import {
-  type ConnectableServer,
-  type ActionTool,
   isDeferred,
-  type SessionTool,
   sessionToolOf,
+  type ActionTool,
+  type ConnectableServer,
+  type SessionTool,
 } from '../../tools/tool-registry';
 import { agentOwner, type SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { ownToolsOf } from '../own-tools';
+
 import { candidateTools } from './offered-tools';
-import { type StepSkills, stepSkills } from './skill-block';
+import { stepSkills, type StepSkills } from './skill-block';
 
 /**
  * The tools of an agent's step (tool-declaration.md, the turn's list): assembled at the step's start, never stored.

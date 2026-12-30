@@ -1,11 +1,13 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
-import type { FileSummary } from '@overture-os/contracts';
 
 import { feedThreadIdOf } from '@overture-os/client';
+import type { FileSummary } from '@overture-os/contracts';
+
 import { fileExtension, fileKindIcon } from '../../conversation-file';
 import { formatFileSize } from '../../formats';
+
 import { CompactCard } from './cards/compact-card';
 import { useFeedSelector } from './feed/feed-context';
 import { useThreadFiles } from './files-tab';

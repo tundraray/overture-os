@@ -1,19 +1,19 @@
 import { randomUUID } from 'node:crypto';
-
-import {
-  type PluginAction,
-  type PluginKey,
-  pluginServer,
-} from '@overture-os/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  pluginServer,
+  type PluginAction,
+  type PluginKey,
+} from '@overture-os/contracts';
+
+import {
+  pluginActionCallEntry,
   type AccessAudit,
   type PluginActionCallEntry,
-  pluginActionCallEntry,
 } from '../access-gate';
 import { ACCESS_AUDIT, MASK_SECRETS } from '../agents.tokens';
-import { type ActionRefusal, checkAction } from '../apps/action-check';
+import { checkAction, type ActionRefusal } from '../apps/action-check';
 import type { AppFunctionRunAnswer } from '../apps/app-functions';
 import { PluginActionTools, type TabCall } from '../apps/plugin-action-tools';
 import { maskValue } from '../tools/results/large-result';

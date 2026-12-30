@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
-  type DesktopAddress,
   FailedProgramSchema,
+  type DesktopAddress,
   type LocalActionAnswer,
   type LocalActionRun,
   type LocalActions,
 } from '@overture-os/agents';
 import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
 import {
-  type DesktopCommand,
   PROJECT_FOLDER_ACTIONS,
+  type DesktopCommand,
 } from '@overture-os/contracts';
+
 import { DesktopChannels, type CommandEnd } from './desktop-channels';
 
 /** How long after the time of an action its answer may still come. */

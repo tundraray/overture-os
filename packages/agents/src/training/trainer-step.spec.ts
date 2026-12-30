@@ -1,8 +1,9 @@
-import type { TrainingRow } from '@overture-os/db';
 import { createLogger } from '@overture-os/common';
+import type { TrainingRow } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
 import type { HistoryEntry } from '../session/history-entries';
+
 import { POOL_TASKS } from './pool';
 import type { Trainer } from './trainer';
 import { lastAnswerText, runTrainerStep } from './trainer-step';

@@ -1,15 +1,17 @@
 'use client';
 
+import { SelectionToolbarPrimitive, type QuoteInfo } from '@assistant-ui/react';
+import { Quote } from 'lucide-react';
 import {
   useContext,
   useSyncExternalStore,
   type FC,
   type ReactNode,
 } from 'react';
-import { SelectionToolbarPrimitive, type QuoteInfo } from '@assistant-ui/react';
-import { Quote } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import { Button } from '../../../button';
+
 import { ComposerPlacementContext } from './composer-placement';
 
 /**

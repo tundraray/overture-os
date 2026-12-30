@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  type FormAnswers,
   FormSchema,
-  type FormViolation,
   formViolations,
+  type FormAnswers,
+  type FormViolation,
 } from './form';
 
 // chat-forms AC-01.4, KD-2: the one check of a form's answers, shared by the web and `POST /api/decisions/:decisionId`.

@@ -1,22 +1,24 @@
 'use client';
 
-import { useCallback, useId, useState, type ReactNode } from 'react';
 import { HistoryIcon, LoaderCircle } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import {
-  SCHEDULES_PATH,
-  SchedulesErrorCodeSchema,
-  type ScheduleRunView,
-  type ScheduleView,
-  threadPath,
-} from '@overture-os/contracts';
+import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   describeApiError,
   isApiRequestError,
   schedulesApi,
   startTimer,
 } from '@overture-os/client';
+import {
+  SCHEDULES_PATH,
+  SchedulesErrorCodeSchema,
+  threadPath,
+  type ScheduleRunView,
+  type ScheduleView,
+} from '@overture-os/contracts';
+
 import { isNotFound } from '../../admin-errors';
 import { FormWarning } from '../../admin-form';
 import { useAppPlatform } from '../../app-platform';
@@ -30,12 +32,13 @@ import {
   type DataTableColumn,
   type DataTableRow,
 } from '../../data-table';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { FormError } from '../../form-feedback';
 import type { Formatter } from '../../formats';
 import { leaveTo } from '../../lib/shell/leave-to';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { useConversationName } from '../../lib/shell/use-assistant';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
+import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
@@ -51,6 +54,7 @@ import {
   useResource,
   type PagedResource,
 } from '../../use-resource';
+
 import { ScheduleDialog } from './schedule-dialog';
 import {
   ruleLine,
@@ -59,7 +63,6 @@ import {
   useReloadAfterTerm,
   zoneLine,
 } from './schedule-parts';
-import { useConversationName } from '../../lib/shell/use-assistant';
 
 /** Rows of the settings skeleton (SH-05, Loading). */
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5] as const;
@@ -358,15 +361,15 @@ function Settings({
   const format = useFormatter();
   const conversation = schedule.conversation;
   const conversationLink = (chunks: ReactNode) =>
-    !conversation?.id ? (
-      chunks
-    ) : (
+    conversation?.id ? (
       <ShellLink
         href={threadPath(conversation.id)}
         className="rounded-sm text-foreground underline underline-offset-2"
       >
         {chunks}
       </ShellLink>
+    ) : (
+      chunks
     );
   const target =
     schedule.target === 'new_conversation'

@@ -1,4 +1,5 @@
 import { captureException, logger as sentryLogger } from '@sentry/nextjs';
+
 import { consoleSink, createLogger, sentrySink } from '@overture-os/common';
 
 /**

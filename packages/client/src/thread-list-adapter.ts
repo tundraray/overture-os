@@ -1,19 +1,21 @@
 import type { AssistantStream } from 'assistant-stream';
+
 import type {
   CliExecutor,
   ThreadListResponse,
   ThreadSummary,
 } from '@overture-os/contracts';
-import { threadOrigin } from './history-groups';
-import type { ThreadsApiClient } from './threads-api-client';
-import type { LiveStore } from './live-store';
+
 import { describeApiError } from './api-request';
-import { startThread } from './start-thread';
 import { NEW_THREAD_TARGET, type SeedTarget } from './composer-seed';
+import { threadOrigin } from './history-groups';
+import type { LiveStore } from './live-store';
 import { projectIdOfTarget } from './new-chat-target';
-import type { ShellStatusStore } from './shell-status-store';
-import { createTitlePollStream, type TitlePollInput } from './title-poller';
 import type { PlacesStore } from './places-store';
+import type { ShellStatusStore } from './shell-status-store';
+import { startThread } from './start-thread';
+import type { ThreadsApiClient } from './threads-api-client';
+import { createTitlePollStream, type TitlePollInput } from './title-poller';
 
 /** A conversation of the list, in the shape assistant-ui's list keeps its rows. */
 type RemoteThreadMetadata = {

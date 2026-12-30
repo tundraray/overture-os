@@ -1,11 +1,12 @@
-import { type CallState, foldCalls } from '../session/call-state';
+import type { ForkPrefix } from '../model/provider-messages';
+import { foldCalls, type CallState } from '../session/call-state';
 import {
+  RequestStartSchema,
   type HistoryEntry,
   type RequestStart,
-  RequestStartSchema,
 } from '../session/history-entries';
-import type { ForkPrefix } from '../model/provider-messages';
 import type { Session } from '../session/sessions';
+
 import type { BaseAgent } from './base-agent';
 import { withoutOldState } from './rules/request-start';
 

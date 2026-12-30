@@ -1,7 +1,10 @@
 'use client';
+
 import { useEffect, useRef, useState, type FC } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type { ComposerAttachment, FileRefusal } from '@overture-os/client';
+
 import { ComposerFileTile } from './conversation-file';
 
 /** The 24 px fade at a cut edge of the row (conversation-file.md, «In the composer»). */

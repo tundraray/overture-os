@@ -1,4 +1,6 @@
 'use client';
+
+import { InfoIcon, Maximize2 } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -7,16 +9,18 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import { InfoIcon, Maximize2 } from 'lucide-react';
-import type { FileSummary } from '@overture-os/contracts';
+
 import { fileContentUrl, TEXT_PREVIEW_BYTES } from '@overture-os/client';
+import type { FileSummary } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
-import { DocumentMarkdown } from './content/document-markdown';
-import { useFileDownload } from './open-file';
+import { Button } from '../../button';
 import { EnlargedImage } from '../../enlarged-image';
 import { formatFileSize } from '../../formats';
-import { Button } from '../../button';
 import { TabLoading } from '../../tab-state';
+
+import { DocumentMarkdown } from './content/document-markdown';
+import { useFileDownload } from './open-file';
 
 type ImageSize = { width: number; height: number };
 

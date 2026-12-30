@@ -1,13 +1,12 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import {
   AuiIf,
-  type AssistantState,
   SuggestionPrimitive,
   ThreadPrimitive,
   useAui,
   useAuiState,
+  type AssistantState,
 } from '@assistant-ui/react';
 import { ArrowDownIcon } from 'lucide-react';
 import {
@@ -19,56 +18,60 @@ import {
   type FC,
   type RefObject,
 } from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
   messageSeqsOf,
   newDividerSeq,
   windowStartOf,
-  type UnreadRange,
   type SeedTarget,
+  type UnreadRange,
 } from '@overture-os/client';
+
 import { Button } from '../../../button';
 import { ChatFeed, ChatFrame } from '../../../chat';
-import { cn } from '../../../utils';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { Skeleton } from '../../../skeleton';
+import { useBesideTab } from '../../../lib/shell/beside-tab';
+import { useThreadTaken } from '../../../lib/shell/main-view-state';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { UPPER_THIRD_CLASS } from '../../../search-result';
+import { Skeleton } from '../../../skeleton';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
+import { cn } from '../../../utils';
+import { NewDivider } from '../cards/event-line';
+import { CliClosed, useCliClosed } from '../cli/cli-closed';
+import { CliCompacting } from '../cli/cli-lines';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
 import {
   alignInUpperThird,
   SearchMarkProvider,
   useFeedSearchMark,
   type SearchMark,
 } from '../feed/search-target';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useThreadTaken } from '../../../lib/shell/main-view-state';
-import { useAttachFiles } from './composer-file-row';
-import { FileDropZone } from './file-drop-zone';
-import { NewDivider } from '../cards/event-line';
 import { useSeenMark } from '../feed/use-seen-mark';
-import { ShellWelcome } from './shell-welcome';
-import { QuoteInComposer, SelectionActions } from './selection-actions';
-import {
-  type ThreadComponents,
-  EMPTY_COMPONENTS,
-  ThreadComponentsContext,
-  feedKindOf,
-  isTrainerConversation,
-  useTakesMessages,
-  useThreadTraining,
-} from './thread-context';
-import { FeedPartMessage, AssistantMessage } from './message.aui';
-import { UserMessage } from './user-message.aui';
-import { Composer } from './composer.aui';
+
+import { useAttachFiles } from './composer-file-row';
 import {
   ComposerPlacementContext,
   useThreadComposerPlacement,
 } from './composer-placement';
-import { SeededComposer, TrainerComposer } from './seeded-composer.aui';
+import { Composer } from './composer.aui';
 import { FeedTray } from './feed-tray.aui';
-import { CliClosed, useCliClosed } from '../cli/cli-closed';
-import { CliCompacting } from '../cli/cli-lines';
+import { FileDropZone } from './file-drop-zone';
+import { AssistantMessage, FeedPartMessage } from './message.aui';
+import { SeededComposer, TrainerComposer } from './seeded-composer.aui';
+import { QuoteInComposer, SelectionActions } from './selection-actions';
+import { ShellWelcome } from './shell-welcome';
 import { ThoughtAnnouncer } from './thought-announcer';
+import {
+  EMPTY_COMPONENTS,
+  feedKindOf,
+  isTrainerConversation,
+  ThreadComponentsContext,
+  useTakesMessages,
+  useThreadTraining,
+  type ThreadComponents,
+} from './thread-context';
+import { UserMessage } from './user-message.aui';
 
 type ThreadProps = {
   components?: ThreadComponents | undefined;
@@ -228,7 +231,36 @@ const ThreadRoot: FC<{
                     {!(isEmpty && EmptyPage) && <ThreadScrollToBottom />}
                     {DeletedNotice ? (
                       <DeletedNotice />
-                    ) : trainer !== null ? (
+                    ) : trainer === null ? (
+                      training === null ? (
+                        <>
+                          {ArchivedNotice && <ArchivedNotice />}
+                          <FeedTray />
+                          {cliClosed === null ? (
+                            seedTarget === undefined ? (
+                              <Composer
+                                sendBlocked={sendBlocked}
+                                placeholder={placeholder}
+                                chip={null}
+                              />
+                            ) : (
+                              <SeededComposer
+                                sendBlocked={sendBlocked}
+                                placeholder={placeholder}
+                                target={seedTarget}
+                              />
+                            )
+                          ) : (
+                            <CliClosed reason={cliClosed} />
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <FeedTray />
+                          <TrainingLine testRun={training.testRun} />
+                        </>
+                      )
+                    ) : (
                       <TrainerFooter
                         training={trainer}
                         target={seedTarget}
@@ -251,31 +283,6 @@ const ThreadRoot: FC<{
                           </>
                         }
                       />
-                    ) : training !== null ? (
-                      <>
-                        <FeedTray />
-                        <TrainingLine testRun={training.testRun} />
-                      </>
-                    ) : (
-                      <>
-                        {ArchivedNotice && <ArchivedNotice />}
-                        <FeedTray />
-                        {cliClosed !== null ? (
-                          <CliClosed reason={cliClosed} />
-                        ) : seedTarget === undefined ? (
-                          <Composer
-                            sendBlocked={sendBlocked}
-                            placeholder={placeholder}
-                            chip={null}
-                          />
-                        ) : (
-                          <SeededComposer
-                            sendBlocked={sendBlocked}
-                            placeholder={placeholder}
-                            target={seedTarget}
-                          />
-                        )}
-                      </>
                     )}
                     {!historyPending && !EmptyPage && (
                       <AuiIf
@@ -577,20 +584,18 @@ const ThreadSuggestions: FC<{ target: SeedTarget | undefined }> = ({
   );
 };
 
-const ThreadSuggestionItem: FC<{ disabled: boolean }> = ({ disabled }) => {
-  return (
-    <SuggestionPrimitive.Trigger
-      send
-      disabled={disabled}
-      render={
-        <button
-          type="button"
-          className="bg-background hover:bg-state-hover fade-in slide-in-from-bottom-2 animate-in fill-mode-both control-transition flex min-h-12 w-full flex-col justify-center rounded-lg border px-3 py-2.5 text-start animation-duration-300 disabled:pointer-events-none disabled:opacity-50"
-        />
-      }
-    >
-      <SuggestionPrimitive.Title className="text-foreground text-ui font-medium" />{' '}
-      <SuggestionPrimitive.Description className="text-muted-foreground text-caption empty:hidden" />
-    </SuggestionPrimitive.Trigger>
-  );
-};
+const ThreadSuggestionItem: FC<{ disabled: boolean }> = ({ disabled }) => (
+  <SuggestionPrimitive.Trigger
+    send
+    disabled={disabled}
+    render={
+      <button
+        type="button"
+        className="bg-background hover:bg-state-hover fade-in slide-in-from-bottom-2 animate-in fill-mode-both control-transition flex min-h-12 w-full flex-col justify-center rounded-lg border px-3 py-2.5 text-start animation-duration-300 disabled:pointer-events-none disabled:opacity-50"
+      />
+    }
+  >
+    <SuggestionPrimitive.Title className="text-foreground text-ui font-medium" />{' '}
+    <SuggestionPrimitive.Description className="text-muted-foreground text-caption empty:hidden" />
+  </SuggestionPrimitive.Trigger>
+);

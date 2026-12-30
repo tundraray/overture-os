@@ -1,51 +1,34 @@
 'use client';
 
-import { useFormatter, useTranslations } from 'use-intl';
-import { useStore } from 'zustand';
 import { useAuiState } from '@assistant-ui/react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   cliNameOf,
   isActionChip,
   isCliChip,
-  isRecordChip,
   isNewChatTarget,
+  isRecordChip,
   type Pill,
   type SeedChip,
   type SeedTarget,
 } from '@overture-os/client';
-import {
-  ComposerFileLines,
-  ComposerFileRow,
-  useAttachFiles,
-} from './composer-file-row';
-import { useAgentMention } from './agent-mention';
-import { ModelPicker } from './model-picker';
-import { PlanToggle, usePlanMode } from './plan-toggle';
-import { ComposerActions } from './composer-actions';
-import { CLI_ICON, TEST_RUN_ICON } from '../../../composer-records';
+
+import { useLogger } from '../../../app-platform';
 import { Chip } from '../../../chip';
-import { FieldPill, mentionKey } from '../../../mention-pill';
+import { CLI_ICON, TEST_RUN_ICON } from '../../../composer-records';
 import { focusShellTarget } from '../../../focus';
-import { RecordLabel } from '../../library/record-label';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   useBesideTab,
   useComposerFocusTarget,
 } from '../../../lib/shell/beside-tab';
 import { selectMainItem } from '../../../lib/shell/main-thread';
 import { useThreadTaken } from '../../../lib/shell/main-view-state';
-import { ConversationMeter } from './conversation-meter';
-import {
-  isSent,
-  MaterialPill,
-  useMaterialNote,
-  useOpenMaterial,
-} from './open-material';
-import { QuotaLine } from './quota-line';
-import { NO_FILES } from './composer-field';
-import { Composer, NO_PILLS } from './composer.aui';
-import { useLogger } from '../../../app-platform';
+import { useShellServices } from '../../../lib/shell/shell-services';
+import { FieldPill, mentionKey } from '../../../mention-pill';
+import { RecordLabel } from '../../library/record-label';
 import {
   CliBlocked,
   CliFolder,
@@ -54,6 +37,26 @@ import {
   useCliBlocked,
 } from '../cli/cli-composer';
 import { useCli } from '../cli/use-cli';
+
+import { useAgentMention } from './agent-mention';
+import { ComposerActions } from './composer-actions';
+import { NO_FILES } from './composer-field';
+import {
+  ComposerFileLines,
+  ComposerFileRow,
+  useAttachFiles,
+} from './composer-file-row';
+import { Composer, NO_PILLS } from './composer.aui';
+import { ConversationMeter } from './conversation-meter';
+import { ModelPicker } from './model-picker';
+import {
+  isSent,
+  MaterialPill,
+  useMaterialNote,
+  useOpenMaterial,
+} from './open-material';
+import { PlanToggle, usePlanMode } from './plan-toggle';
+import { QuotaLine } from './quota-line';
 
 const NO_CHIPS: readonly SeedChip[] = [];
 
@@ -180,13 +183,13 @@ export const SeededComposer: FC<{
   const lastPill = pills.at(-1);
   const lastChip = chips.at(-1);
   const removeLast =
-    lastPill !== undefined
-      ? () => removePill(lastPill)
-      : isSent(material)
+    lastPill === undefined
+      ? isSent(material)
         ? dismissMaterial
         : lastChip === undefined
           ? undefined
-          : () => removeChip(lastChip);
+          : () => removeChip(lastChip)
+      : () => removePill(lastPill);
 
   return (
     <Composer
@@ -196,13 +199,8 @@ export const SeededComposer: FC<{
         (!beside && (!ownsField || threadTaken))
       }
       placeholder={
-        action !== null
-          ? t(
-              isNewChatTarget(target)
-                ? 'composer.testRun.placeholderNew'
-                : 'composer.testRun.placeholderThread',
-            )
-          : plan
+        action === null
+          ? plan
             ? t('composer.plan.placeholder')
             : onlyRecord === undefined
               ? cliChip === undefined
@@ -212,6 +210,11 @@ export const SeededComposer: FC<{
                   kind: onlyRecord.kind,
                   name: onlyRecord.name,
                 })
+          : t(
+              isNewChatTarget(target)
+                ? 'composer.testRun.placeholderNew'
+                : 'composer.testRun.placeholderThread',
+            )
       }
       newThreadFailure={newThreadFailure}
       textTarget={target}

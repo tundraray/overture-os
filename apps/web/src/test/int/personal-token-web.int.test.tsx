@@ -10,19 +10,21 @@
 
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, describe, expect, it } from 'vitest';
+
 import {
   AGENTS_CONNECT_CONFIRMATION,
   type McpConnection,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
 import {
-  historyEntry,
-  conversationView,
-  threadSummary,
   confirmation,
+  conversationView,
+  historyEntry,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

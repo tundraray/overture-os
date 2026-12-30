@@ -1,9 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
+
 import type {
   AgentHistoryEntry,
   ConversationFiles,
+  ConversationOperations,
   RootSession,
   ViewOperations,
-  ConversationOperations,
 } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import type { MentionRef } from '@overture-os/contracts';
@@ -14,7 +16,6 @@ import type {
   TrackerTaskRow,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import { describe, expect, it, vi } from 'vitest';
 
 import { MentionsService } from './mentions.service';
 

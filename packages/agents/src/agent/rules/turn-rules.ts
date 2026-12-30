@@ -1,16 +1,16 @@
 import {
   endsTurn,
-  type HistoryEntryKind,
   HistoryEventSchema,
+  type HistoryEntryKind,
 } from '@overture-os/contracts';
+import type { DocumentRow } from '@overture-os/db';
 
-import type { FinalSubagentReport } from '../step/delegation';
 import type { NewHistoryEntry } from '../../session/history';
 import type {
   HistoryContent,
   HistoryEntry,
 } from '../../session/history-entries';
-import type { DocumentRow } from '@overture-os/db';
+import type { FinalSubagentReport } from '../step/delegation';
 
 /** The entry is the chat's request to go on from the cut-off answer right before it. */
 export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>

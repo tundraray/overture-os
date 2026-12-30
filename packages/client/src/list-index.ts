@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { createCoalescedRunner } from './coalesced-runner';
+
 import { describeApiError } from './api-request';
+import { createCoalescedRunner } from './coalesced-runner';
 
 type ListIndexState<T> = {
   /** `idle` before the first read; `error` — the last read failed, `records` keeps the list before it. */

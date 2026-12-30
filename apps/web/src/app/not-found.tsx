@@ -1,9 +1,9 @@
 'use client';
 
-import { buttonVariants, useDocumentTitle } from '@overture-os/ui';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { pageTitle } from '@overture-os/ui';
+import Link from 'next/link';
+
+import { buttonVariants, pageTitle, useDocumentTitle } from '@overture-os/ui';
 
 /**
  * uxrd NF-01: laid out as the error page and, like it, reads nothing from the API. The link opens the start

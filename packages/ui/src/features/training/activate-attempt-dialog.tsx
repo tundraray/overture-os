@@ -1,14 +1,17 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type { TrainingView } from '@overture-os/contracts';
+
+import { FormWarning } from '../../admin-form';
 import { ConfirmDialog } from '../../confirm-dialog';
 import { FormError } from '../../form-feedback';
+import { describeLibraryError } from '../library/library-errors';
+
 import type { RoundSummary } from './round-summary';
 import { failureText } from './round-text';
 import { useQuality } from './training-parts';
-import { FormWarning } from '../../admin-form';
-import { describeLibraryError } from '../library/library-errors';
 
 /**
  * The activation dialog of an attempt: its version against the active one, then a warning when it failed the check

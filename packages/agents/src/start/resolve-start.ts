@@ -1,31 +1,32 @@
 import {
-  type AgentVersion,
-  type BuiltinKey,
   isPlatformStarted,
-  type ChipRecord,
   isStartable,
   nameWinner,
+  type AgentVersion,
+  type BuiltinKey,
+  type ChipRecord,
   type StartableKind,
   type StartRefusedError,
 } from '@overture-os/contracts';
 
 import {
+  OwnerDisabledError,
   type AccessAudit,
   type AccessDeniedEntry,
   type AccessGate,
   type ModelRefusalReason,
-  OwnerDisabledError,
 } from '../access-gate';
 import { modelDeniedEntry } from '../model/model-client';
 import { unescapeData } from '../model/provider-messages';
 import type { AgentsProviders } from '../model/providers/provider-registry';
+
+import { cliExecutorOf, cliRun } from './cli-start';
 import {
-  type RecordLibrary,
   type RecordHeader,
+  type RecordLibrary,
   type ResolvedAgent,
   type ResolvedRecord,
 } from './record-library';
-import { cliExecutorOf, cliRun } from './cli-start';
 import type { RunStart } from './run-definition';
 
 /**

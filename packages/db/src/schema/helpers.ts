@@ -1,5 +1,5 @@
-import { type SQL, sql } from 'drizzle-orm';
-import { type AnyPgColumn, customType, timestamp } from 'drizzle-orm/pg-core';
+import { sql, type SQL } from 'drizzle-orm';
+import { customType, timestamp, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 export const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -50,7 +50,7 @@ export const externalText = customType<{ data: string; driverData: string }>({
  * `sql` parameter cast to `jsonb` goes through it: no column type cleans that one.
  */
 export const storableJson = (value: unknown): string =>
-  JSON.stringify(value).replace(
+  JSON.stringify(value).replaceAll(
     /\\(?:u0000|(ud[89a-f][0-9a-f]{2})|.)/g,
     (escape, loneSurrogate?: string) => {
       if (loneSurrogate !== undefined) return '\uFFFD';

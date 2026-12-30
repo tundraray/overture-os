@@ -1,22 +1,9 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  cn,
-  isNotFound,
-  modelProviderRules,
-  AdminForm,
-  AdminRadioField,
-  AdminTextField,
-  CAPTION,
-  type AdminFormApi,
-} from '@overture-os/ui';
-import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
 import { toast } from 'sonner';
+
 import {
   ModelProviderKindSchema,
   type CreateModelProviderBody,
@@ -24,12 +11,27 @@ import {
   type ModelProviderView,
   type UpdateModelProviderBody,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminRadioField,
+  AdminTextField,
+  CAPTION,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  isNotFound,
+  modelProviderRules,
+  type AdminFormApi,
+} from '@overture-os/ui';
+
+import { SecretField, typedKey } from '@/components/secret-field';
 import { adminApi } from '@/features/admin/admin-api';
 import {
   DEFAULT_PROVIDER_NAME,
   providerKindText,
 } from '@/features/admin/models/provider-kind';
-import { SecretField, typedKey } from '@/components/secret-field';
 
 type ProviderValues = {
   kind: ModelProviderKind;

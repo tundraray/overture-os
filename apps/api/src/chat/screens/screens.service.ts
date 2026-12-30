@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { ConversationFiles } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  type FileSummary,
   FileSummarySchema,
   MEGABYTE,
+  type FileSummary,
   type MessageContext,
   type Screen,
 } from '@overture-os/contracts';

@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import type { TestRunView, TestVerdict } from '@overture-os/contracts';
+
 import { recordPath } from '@overture-os/client';
+import type { TestRunView, TestVerdict } from '@overture-os/contracts';
+
 import { Button } from '../../button';
 import type { StateBadgeState } from '../../state-badge';
-import { RecordLabel } from '../library/record-label';
 import { DefinitionView } from '../library/definition-view';
+import { RecordLabel } from '../library/record-label';
+
 import { OneAnswerScores } from './answer-scores';
 import {
   HEADING,

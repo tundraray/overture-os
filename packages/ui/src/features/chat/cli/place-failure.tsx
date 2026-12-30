@@ -2,9 +2,11 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { cliNameOf } from '@overture-os/client';
-import { NewChatButton } from './cli-reply-error';
+
 import type { PlaceError } from './cli-place';
+import { NewChatButton } from './cli-reply-error';
 
 /** Why the computer did not let a message go, and in a started conversation the way on: its folder cannot change. */
 export function PlaceFailure({

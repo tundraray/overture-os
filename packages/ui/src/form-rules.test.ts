@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { testFormatter } from './testing';
-import { testTranslator } from './test-support';
+
 import {
   accountRules,
   fieldErrorText,
+  fileSettingsRules,
   hoursToMinutes,
   minutesToHours,
   modelProviderRules,
@@ -13,7 +13,6 @@ import {
   quotaRules,
   quotaUsdOf,
   roleNameRules,
-  fileSettingsRules,
   runningAgentsSettingsRules,
   selfLearningSettingsRules,
   serverRules,
@@ -23,6 +22,8 @@ import {
   type ModelValues,
   type SelfLearningSettingsValues,
 } from './form-rules';
+import { testTranslator } from './test-support';
+import { testFormatter } from './testing';
 
 const t = testTranslator('errors');
 const format = testFormatter();

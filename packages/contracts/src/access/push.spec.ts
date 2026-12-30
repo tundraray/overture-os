@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { PushSubscriptionBodySchema } from './push';
 
 // attention-push design-server.md, Security «Input Validation»: the server sends to the address the browser gave,

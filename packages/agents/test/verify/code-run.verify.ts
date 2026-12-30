@@ -7,12 +7,15 @@
 // UC-N1 runs the whole path of the assembled feature: the agents harness (real Postgres, runtime, agents and executor process), the MCP
 // fixture process over HTTP with the run's `logs` server in the registry, the scripted model asking for one `run_code`. UC-N2 measures the executor alone through `createCodeRunner`.
 
+import { describe, expect, it } from 'vitest';
+
 import { parseAgentsConfig } from '@overture-os/agents';
 import { createScriptedModel } from '@overture-os/agents/testing';
 import { createCodeRunner } from '@overture-os/code-runner';
 import { consoleSink, createLogger } from '@overture-os/common';
+import { newUser } from '@overture-os/db/testing';
 import { createFixtureFiles, fixtureCallsOf } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
   createAgentsHarness,
   historyOf,
@@ -21,7 +24,6 @@ import {
   waitForTaskStatus,
 } from '../support/agentsHarness';
 import { LOGS_SERVER } from '../support/mcp-servers';
-import { newUser } from '@overture-os/db/testing';
 
 /** NFR-01: a run over 5 MB of data ends within 30 s. */
 const LARGE_RUN_TARGET_MS = 30_000;

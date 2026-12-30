@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import {
   ArchiveIcon,
   BellIcon,
@@ -6,8 +5,10 @@ import {
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   ARCHIVE_PATH,
   isConversationShown,
@@ -29,6 +30,7 @@ import {
   useShellServices,
   useThreadTitles,
 } from '@overture-os/ui';
+
 import { NEW_CHAT_PATH, type WindowTab, type WindowTabs } from './window-tabs';
 
 const PAGE_ICONS: Partial<Record<string, LucideIcon>> = {

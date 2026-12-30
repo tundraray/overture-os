@@ -9,18 +9,20 @@
 
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   THREAD_PAGE_SIZE,
   ThreadListResponseSchema,
 } from '@overture-os/contracts';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from '../support/createTestApp';
+
 import { removeRunRows } from '../support/access';
+import { createTestApp, type TestApp } from '../support/createTestApp';
 import {
-  type ConversationsSetup,
   conversationsSetup,
   startConversation,
+  type ConversationsSetup,
 } from '../support/library';
 import { seedSuperAdmin } from '../support/session';
 

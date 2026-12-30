@@ -13,6 +13,6 @@ export function plainLine(text: string): string {
     (line, [pattern, replacement]) => line.replace(pattern, replacement),
     text,
   )
-    .replace(/\s+/g, ' ')
+    .replaceAll(/\s+/g, ' ')
     .trim();
 }

@@ -1,6 +1,8 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { BlockEditor } from './block-editor/block-editor';
+
 import type { AppLogger } from '../app-platform';
+
+import type { BlockEditor } from './block-editor/block-editor';
 import { isHeld, type LeaveGuard } from './leave-guard';
 
 /** A document open for editing: the live editor and the saved version its text comes from. */
@@ -119,10 +121,11 @@ export function createEditDrafts({
       }));
       draft.editor.state.subscribe(({ changed }, before) => {
         if (changed === before.changed) return;
-        if (!changed) leaveGuard.release(key);
-        else {
+        if (changed) {
           hold(key, draft);
           dropCancelled(key);
+        } else {
+          leaveGuard.release(key);
         }
       });
     },

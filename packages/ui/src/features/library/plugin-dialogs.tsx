@@ -1,35 +1,6 @@
 'use client';
 
-import { Button } from '../../button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../dialog';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '../../combobox';
-import { Textarea } from '../../textarea';
-import { builtinName } from '../../builtin-name';
-import { useAppPlatform } from '../../app-platform';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { describeLibraryError } from './library-errors';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { shownInLibrary } from './record-rules';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { useRecordAction } from './record-action';
+import { LoaderCircle } from 'lucide-react';
 import {
   useId,
   useMemo,
@@ -38,21 +9,52 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-
-import { useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import { libraryApi, recordPath } from '@overture-os/client';
 import {
+  LanguageSchema,
   RECORD_DESCRIPTION_MAX_LENGTH,
   RECORD_NAME_MAX_LENGTH,
   type CopyResult,
-  type RecordSummary,
   type Language,
-  LanguageSchema,
+  type RecordSummary,
 } from '@overture-os/contracts';
+
+import { useAppPlatform } from '../../app-platform';
+import { builtinName } from '../../builtin-name';
+import { Button } from '../../button';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '../../combobox';
+import { RECORD_KIND_ICON } from '../../composer-records';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../dialog';
+import { CAPTION } from '../../documents/form-parts';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
+import { FormError } from '../../form-feedback';
+import { Input } from '../../input';
+import { leaveTo } from '../../lib/shell/leave-to';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useFollowUp } from '../../lib/shell/use-follow-up';
+import { Textarea } from '../../textarea';
+import { cn } from '../../utils';
+
 import { validateRecordText } from './agent-fields';
-import { recordPath, libraryApi } from '@overture-os/client';
+import { describeLibraryError } from './library-errors';
+import { useRecordAction } from './record-action';
+import { shownInLibrary } from './record-rules';
 
 /**
  * The plugin's dialogs (plugins UXRD NP-01, AP-01; design-web.md KD-10): "New plugin" and "Add to plugin",

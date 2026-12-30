@@ -3,6 +3,8 @@ import { inspect } from 'node:util';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import type { App } from 'supertest/types.js';
+
 import {
   AGENT_TURN_CLIENT,
   AgentsEmbeddings,
@@ -14,25 +16,26 @@ import {
 import {
   createScriptedEmbeddings,
   createScriptedModel,
+  registerFixtureServers,
   type ScriptedEmbeddings,
   type ScriptedModel,
-  registerFixtureServers,
 } from '@overture-os/agents/testing';
 import { DATABASE_CONNECTION, type DatabaseConnection } from '@overture-os/db';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 import {
   createFixtureFiles,
+  startFixtureProcess,
   type FixtureFaultRule,
   type FixtureFiles,
   type FixtureProcess,
   type FixtureSource,
-  startFixtureProcess,
 } from '@overture-os/mcp-fixture';
-import type { App } from 'supertest/types.js';
+import { CLOCK, type Clock } from '@overture-os/runtime';
+
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { GOOGLE_ISSUER_URL } from '../../src/identity/identity.tokens';
 import { PushSender } from '../../src/push/push-sender';
+
 import { runName } from './mcp-servers';
 
 export interface TestAppOptions {

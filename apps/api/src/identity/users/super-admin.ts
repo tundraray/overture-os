@@ -5,14 +5,15 @@ import type {
   IdentitySessionsRepository,
   IdentityUsersRepository,
 } from '@overture-os/db';
+
 import {
   PASSWORD_SET,
   SYSTEM_ACTOR,
   type AuditLog,
 } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { normalizeIdentifier, takenField } from '../identity-fields';
 import { checkNewPassword, hashPassword } from '../sign-in/password';
-import { httpError } from '../../common/api-error';
 
 /** The repositories the command writes through; built with `new` outside Nest. */
 export interface SuperAdminRepositories {

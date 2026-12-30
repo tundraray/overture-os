@@ -1,6 +1,8 @@
+import { describe, expect, it } from 'vitest';
+
 import type { HistoryEntry } from '@overture-os/contracts';
 import { historyEntry } from '@overture-os/contracts/testing';
-import { describe, expect, it } from 'vitest';
+
 import {
   applyDraftPart,
   draftAfterRead,
@@ -21,7 +23,7 @@ const answerDraft = (text: string): Draft => ({
 
 /** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
 const callDraft = (
-  ...calls: ReadonlyArray<[callId: string, tool: string, args: string]>
+  ...calls: readonly [callId: string, tool: string, args: string][]
 ): Draft => ({
   text: '',
   reasoning: '',

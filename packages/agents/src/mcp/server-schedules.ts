@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
   ALL_SERVERS,
   ASSISTANT_BUILTIN_KEY,
@@ -6,8 +8,7 @@ import {
   contentParts,
   ScheduleStateSchema,
 } from '@overture-os/contracts';
-import { type OwnedScheduleRow, SchedulesRepository } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+import { SchedulesRepository, type OwnedScheduleRow } from '@overture-os/db';
 
 import { RECORD_LIBRARY } from '../agents.tokens';
 import { inRootLaunchSet } from '../start/chat-listing';

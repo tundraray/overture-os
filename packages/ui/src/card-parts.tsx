@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from './utils';
+import { CircleXIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -10,8 +10,11 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+
 import type { Confirmation, DecisionRequest } from '@overture-os/contracts';
-import { CircleXIcon } from 'lucide-react';
+
+import { cn } from './utils';
+
 /** Part 9: the line after a failed send of the decision. */
 export function ErrorLine({ children }: { children: ReactNode }) {
   return (

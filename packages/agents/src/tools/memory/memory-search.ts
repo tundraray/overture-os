@@ -1,4 +1,7 @@
-import { type Logger, rememberSecret } from '@overture-os/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
+import { rememberSecret, type Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
   SEARCH_MEMORY_TOOL,
@@ -7,11 +10,9 @@ import {
 import {
   MemoriesRepository,
   MemoryVectorsRepository,
-  type SearchableMemoryRow,
   SettingsRepository,
+  type SearchableMemoryRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import { MASK_SECRETS } from '../../agents.tokens';
 import {
@@ -20,6 +21,7 @@ import {
   type EmbedRequest,
 } from '../../model/embeddings/embeddings';
 import { done, type MemoryTarget, type OutsideAgentTool } from '../tool';
+
 import { indexLine, NO_MEMORY, visibleMemories } from './memory-tools';
 import { QdrantError, QdrantVectors } from './qdrant-vectors';
 import type { VectorOperation, VectorStore } from './vector-store';

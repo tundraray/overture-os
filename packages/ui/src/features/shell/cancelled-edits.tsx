@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect } from 'react';
-import { parseShellRoute } from '@overture-os/client';
-import { useTranslations } from 'use-intl';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { EditDrafts } from '../../documents/edit-drafts';
+
+import { parseShellRoute } from '@overture-os/client';
+
 import { useAppPath } from '../../app-platform';
+import type { EditDrafts } from '../../documents/edit-drafts';
 import { useShellServices } from '../../lib/shell/shell-services';
 
 /**

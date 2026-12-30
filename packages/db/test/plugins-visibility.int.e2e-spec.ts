@@ -10,8 +10,9 @@
 // The admin right takes no part: `LibraryViewer` carries none (data-model DC-3), so no row of an administrator is needed.
 // Do NOT run it against the development database (packages/db/CLAUDE.md).
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AgentsRepository,
   applyMigrations,
@@ -22,6 +23,7 @@ import {
   type LibraryViewer,
   type VisibleAgentRow,
 } from '../src/index';
+
 import { ScratchDatabases } from './support/scratch-db';
 
 /** Creating, migrating and dropping a scratch database. */

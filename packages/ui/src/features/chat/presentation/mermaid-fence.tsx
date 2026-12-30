@@ -1,13 +1,14 @@
 'use client';
 
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
-import { useTranslations } from 'use-intl';
 import type { FC } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { FenceCaption } from '../../../fence-caption';
-import { PlainCodeBlock } from '../content/markdown-text';
 import { fenceTitle } from '../../../visualization-fence';
+import { PlainCodeBlock } from '../content/markdown-text';
 import { useFenceInText } from '../content/use-fence-in-text';
+
 import { DiagramDrawing, useDiagramDrawing } from './presentation-diagram';
 
 /** A closed, non-empty `mermaid` fragment drawn: the picture across the column, the caption row with "Show code". */

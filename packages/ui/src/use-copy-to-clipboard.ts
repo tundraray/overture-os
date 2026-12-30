@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+
 import { useLogger } from './app-platform';
 import { useCopyFeedback } from './message-actions';
 

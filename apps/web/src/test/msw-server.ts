@@ -1,10 +1,14 @@
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
 import type {
   NightlyReviewStarted,
   ThreadListResponse,
   TrainingState,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
+import { modelProviderView } from '@overture-os/contracts/testing';
+import { shellHandlers } from '@overture-os/ui/testing';
+
 import {
   appearanceSettings,
   fileSettings,
@@ -13,8 +17,6 @@ import {
   selfLearningSettings,
   toolResultSettings,
 } from './fixtures';
-import { modelProviderView } from '@overture-os/contracts/testing';
-import { shellHandlers } from '@overture-os/ui/testing';
 
 /**
  * The shell's reads and those of the admin screens and the training block, made whatever the test is about: the model

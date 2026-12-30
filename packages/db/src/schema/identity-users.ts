@@ -1,10 +1,4 @@
 import {
-  LanguageSchema,
-  NotificationLevelSchema,
-  ThemeIdSchema,
-  UserStatusSchema,
-} from '@overture-os/contracts';
-import {
   boolean,
   check,
   text,
@@ -12,6 +6,14 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import {
+  LanguageSchema,
+  NotificationLevelSchema,
+  ThemeIdSchema,
+  UserStatusSchema,
+} from '@overture-os/contracts';
+
 import { app } from './app';
 import { createdAt, externalText, isOneOf } from './helpers';
 

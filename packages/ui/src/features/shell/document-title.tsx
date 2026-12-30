@@ -2,13 +2,15 @@
 
 import { useAuiState } from '@assistant-ui/react';
 import { useTranslations } from 'use-intl';
+
 import { isPageRoute, parseShellRoute } from '@overture-os/client';
-import { APP_NAME, pageTitle } from '../../page-title';
+
 import { useAppPath } from '../../app-platform';
 import { selectMainItem } from '../../lib/shell/main-thread';
 import { useMainViewState } from '../../lib/shell/main-view-state';
-import { useDocumentTitle } from '../../use-document-title';
 import { useConversationName } from '../../lib/shell/use-assistant';
+import { APP_NAME, pageTitle } from '../../page-title';
+import { useDocumentTitle } from '../../use-document-title';
 
 /**
  * UX-04: the browser tab title, which the Next route announcer reads. `/` → "New chat — Overture OS";

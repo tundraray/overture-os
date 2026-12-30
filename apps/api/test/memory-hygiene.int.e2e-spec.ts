@@ -34,6 +34,8 @@
 //   AC-19.1 -> MH-2, the stale-number refusal only (the concurrent insert path has no test, see above)
 //   NFR-05 (360 px) -> not automated: checked in a browser when the screen is built (design, NFR-05)
 
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { createLatch, type ScriptedReply } from '@overture-os/agents/testing';
 import {
   MEMORY_TOOLS,
@@ -41,19 +43,19 @@ import {
   type MemoryHistoryView,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { runModel } from './support/access';
 import { expectBody, expectError } from './support/api';
 import {
-  type AgentRef,
   agentMemory,
-  memoryUser,
   memoryCall,
-  type MemoryWorld,
+  memoryUser,
   myMemory,
   openMemoryWorld,
   runAgent,
   sharedAgent,
+  type AgentRef,
+  type MemoryWorld,
 } from './support/memory';
 import type { ToolResult } from './support/record-tools';
 import { apiRequest, createUser, type Session } from './support/session';

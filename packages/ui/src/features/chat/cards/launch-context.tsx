@@ -1,28 +1,28 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
+import type { SeedTarget } from '@overture-os/client';
 import type {
   AgentView,
   RecordKind,
   RecordSummary,
   RunOrigin,
 } from '@overture-os/contracts';
-import { useStore } from 'zustand';
-import type { SeedTarget } from '@overture-os/client';
+
 import { useChatPlace } from '../../../lib/shell/main-view-state';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { StateBadge } from '../../../state-badge';
-import { useFeedSelector } from '../feed/feed-context';
 import { changedAfterRun, recordNamed } from '../../library/record-rules';
+import { useFeedSelector } from '../feed/feed-context';
 
 /**
  * The library record a run goes by (RN-01–RN-03): its origin when the run is the record itself — an
  * agent or a deep agent. A subagent's run and a conversation's root have none of their own.
  */
 export function runRecord(agent: Pick<AgentView, 'origin'>): RunOrigin | null {
-  return agent.origin !== null && agent.origin.subagent === null
-    ? agent.origin
-    : null;
+  return agent.origin?.subagent === null ? agent.origin : null;
 }
 
 /**

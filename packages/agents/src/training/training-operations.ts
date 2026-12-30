@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   ASSESSED_TASKS_MIN,
@@ -10,16 +12,16 @@ import {
   RuntimeModelCallsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
 import { ACCESS_AUDIT, ACCESS_GATE, AGENTS_LOGGER } from '../agents.tokens';
-import type { StartRefusal } from '../start/resolve-start';
+import { AgentStarts } from '../operations/agent-starts';
 import { History } from '../session/history';
+import type { StartRefusal } from '../start/resolve-start';
 import { ToolRegistry } from '../tools/tool-registry';
+
 import { POOL_TASKS } from './pool';
 import { roundTasks } from './training-reads';
-import { AgentStarts } from '../operations/agent-starts';
 
 /**
  * What the start of a training takes: who starts it, the agent, its active version, the title and the first message of

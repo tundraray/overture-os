@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
-import { logger } from '@/lib/logger';
+
 import type { CurrentUserStore } from '@overture-os/client';
+
+import { logger } from '@/lib/logger';
 
 /**
  * DC-3: the page was drawn from a stale `aos_locale` (the choice changed on another device). `GET

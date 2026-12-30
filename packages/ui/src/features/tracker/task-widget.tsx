@@ -1,7 +1,9 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import type { FeedView } from '@overture-os/client';
+
 import {
   OverviewList,
   OverviewWidget,
@@ -11,8 +13,9 @@ import {
   type WidgetItems,
 } from '../../overview-widget';
 import { TRACKER_ICON } from '../../tracker-icon';
-import { useOpenTab } from '../chat/feed/feed-context';
 import { usePanelControls } from '../chat/cards/compact-card';
+import { useOpenTab } from '../chat/feed/feed-context';
+
 import { useTrackerTask } from './task-card';
 import { TrackerStatusIcon } from './tracker-status';
 

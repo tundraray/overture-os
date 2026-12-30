@@ -1,37 +1,40 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { libraryApi, describeApiError, recordPath } from '@overture-os/client';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import { describeApiError, libraryApi, recordPath } from '@overture-os/client';
 import type {
   ConversationTraining,
   TestRunView,
   TrainingView,
 } from '@overture-os/contracts';
-import { Button } from '../../button';
+
 import { TrainingStatusLabel } from '../../agent-status';
-import { TabReloadError } from '../../tab-state';
-import { selectedPillElement } from '../../workspace-panel';
-import { type Resource, useResource } from '../../use-resource';
+import { useLogger } from '../../app-platform';
+import { Button } from '../../button';
+import { ConfirmDialog } from '../../confirm-dialog';
+import { FormError } from '../../form-feedback';
+import { useConversationFeed } from '../../lib/shell/main-view-state';
 import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
-import { useLiveRecord } from '../library/record-label';
 import { ShellLink } from '../../shell-link';
+import { TabReloadError } from '../../tab-state';
+import { useResource, type Resource } from '../../use-resource';
+import { selectedPillElement } from '../../workspace-panel';
+import { DeleteRecordDialog } from '../library/delete-record-dialog';
 import {
   describeLibraryError,
   isHiddenFromViewer,
 } from '../library/library-errors';
-import { useConversationFeed } from '../../lib/shell/main-view-state';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
-import { useLogger } from '../../app-platform';
-import { DeleteRecordDialog } from '../library/delete-record-dialog';
+import { useLiveRecord } from '../library/record-label';
 import { RecordSkeleton } from '../library/record-skeleton';
-import { TestRunRounds } from './test-run-rounds';
+
 import { ActivateAttemptDialog } from './activate-attempt-dialog';
-import { TrainingAttempts, type OpenedAttempts } from './training-attempt';
 import { RoundResult } from './round-result';
 import { roundSummary, type RoundSummary } from './round-summary';
+import { TestRunRounds } from './test-run-rounds';
+import { TrainingAttempts, type OpenedAttempts } from './training-attempt';
 import { PoolProgress, useUsdAmount } from './training-parts';
 
 const CAPTION = 'text-muted-foreground text-caption';

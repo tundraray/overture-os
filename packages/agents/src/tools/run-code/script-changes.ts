@@ -1,10 +1,11 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import { ToolOutcomeSchema } from '@overture-os/contracts';
 import {
+  CodeCallsRepository,
   type CallKey,
   type CodeCallOfRun,
-  CodeCallsRepository,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { MASK_SECRETS } from '../../agents.tokens';
 import { mcpToolName } from '../../mcp/mcp-tool';

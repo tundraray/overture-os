@@ -1,5 +1,6 @@
 import type { NewHistoryEntry } from '../../session/history';
 import type { NewPlatformMessage } from '../rules/request-start';
+
 import { stepEntries } from './step-request';
 
 const CONTINUED: NewHistoryEntry = {

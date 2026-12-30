@@ -1,8 +1,8 @@
 import { isSecretLabel } from '@overture-os/common';
 import {
-  type ActionCall,
   isCodeRunCall,
   scriptNameOf,
+  type ActionCall,
 } from '@overture-os/contracts';
 
 import type { LoggedCall } from './tool-execution';

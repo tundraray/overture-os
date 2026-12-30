@@ -1,14 +1,16 @@
-import { MemoryVersionKindSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   check,
   integer,
   primaryKey,
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
+import { MemoryVersionKindSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { externalText, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';

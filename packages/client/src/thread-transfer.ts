@@ -3,6 +3,7 @@ import {
   MEGABYTE,
   ThreadSummarySchema,
 } from '@overture-os/contracts';
+
 import { threadRoute } from './chat-api';
 
 const NOT_IN_FILE_NAME = /[<>:"/\\|?*\p{Cc}]/gu;
@@ -12,7 +13,7 @@ export function exportFileName(
   untitled: string,
 ): string {
   const name = title?.trim() || untitled;
-  return `${name.replace(NOT_IN_FILE_NAME, '-')}.json`;
+  return `${name.replaceAll(NOT_IN_FILE_NAME, '-')}.json`;
 }
 
 export const threadExportPath = (threadId: string): string =>

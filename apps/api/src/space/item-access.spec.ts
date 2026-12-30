@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import type { Logger } from '@overture-os/common';
 import type { ItemAccessLevel, ItemLevel } from '@overture-os/contracts';
 import type {
@@ -5,9 +7,10 @@ import type {
   FilesRepository,
   SharesRepository,
 } from '@overture-os/db';
-import { describe, expect, it } from 'vitest';
+
 import { errorCodeOf } from '../common/api-error';
 import type { IdentityDirectory } from '../identity/identity-directory';
+
 import { ItemAccess } from './item-access';
 
 const OWNER = 'user-owner';

@@ -4,13 +4,13 @@ import {
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
-  type ScheduleAccess,
   ScheduleAccessSchema,
+  ToolRefusalReasonSchema,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
+  type ScheduleAccess,
   type ToolPair,
   type ToolRefusalReason,
-  ToolRefusalReasonSchema,
 } from '@overture-os/contracts';
 
 import type { ToolGrant } from '../../session/history-entries';

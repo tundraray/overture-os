@@ -3,7 +3,7 @@
 import { CircleXIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { CliChoice, CliExecutor } from '@overture-os/contracts';
+
 import {
   cliNameOf,
   cliOf,
@@ -12,18 +12,21 @@ import {
   type CliChip,
   type SeedTarget,
 } from '@overture-os/client';
+import type { CliChoice, CliExecutor } from '@overture-os/contracts';
+
 import { useAppPlatform, type CliOnComputer } from '../../../app-platform';
 import { FILE_LINE_CLASS } from '../../../attachment-row';
+import { CliModelMenu } from '../../../cli-model-menu';
+import { useCliReadiness, useCliUnavailable } from '../../../cli-readiness';
 import type { CliUnavailable } from '../../../composer-records';
+import { FolderPath, FolderRow } from '../../../folder-row';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { LINK_CLASS } from '../../../markdown-classes';
 import { ShellLink } from '../../../shell-link';
-import { useLiveRecord } from '../../library/record-label';
-import { CliModelMenu } from '../../../cli-model-menu';
-import { FolderPath, FolderRow } from '../../../folder-row';
 import { useResource } from '../../../use-resource';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useLiveRecord } from '../../library/record-label';
 import { useFeedSelector } from '../feed/feed-context';
-import { useCliReadiness, useCliUnavailable } from '../../../cli-readiness';
+
 import { isFolderError } from './cli-place';
 
 const AS_SET: CliChoice = { model: null, effort: null };

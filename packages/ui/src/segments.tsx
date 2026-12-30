@@ -1,8 +1,9 @@
 'use client';
 
-import { cn } from './utils';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
+
+import { cn } from './utils';
 
 /** A segment of a two-to-four-way choice (schedule-rule.md, part «Вид»). */
 const SEGMENT_CLASS = cn(

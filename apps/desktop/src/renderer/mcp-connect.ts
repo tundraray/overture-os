@@ -6,9 +6,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   mcpConnectKey,
   pathOf,
@@ -17,6 +18,7 @@ import {
 } from '@overture-os/client';
 import { connectionPath, threadPath } from '@overture-os/contracts';
 import type { McpSignIn } from '@overture-os/ui';
+
 import type { WindowTabs } from './window-tabs';
 
 /**

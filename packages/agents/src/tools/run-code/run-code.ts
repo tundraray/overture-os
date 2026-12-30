@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import type {
   BridgeRequest,
   CodeRunner,
@@ -10,12 +13,12 @@ import type { Logger } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
   RUN_CODE_TOOL,
-  type RunCodeArgs,
   RunCodeArgsSchema,
   RunCodeConfirmationContentSchema,
-  ToolOutcomeSchema,
-  type SkillScript,
   ScriptToolArgsSchema,
+  ToolOutcomeSchema,
+  type RunCodeArgs,
+  type SkillScript,
   type TypedField,
 } from '@overture-os/contracts';
 import {
@@ -23,18 +26,16 @@ import {
   SettingsRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import { OwnerDisabledError } from '../../access-gate';
-import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
-import { ConversationFiles } from '../../files/conversation-files';
 import { AGENTS_CONFIG, CODE_RUNNER, MASK_SECRETS } from '../../agents.tokens';
 import {
-  type AgentsConfig,
   CODE_RUN_RESULT_MAX_BYTES,
+  type AgentsConfig,
   type CodeRunConfig,
 } from '../../config';
+import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
+import { ConversationFiles } from '../../files/conversation-files';
 import { CallRecords } from '../../session/call-records';
 import { CodeCalls, type CodeCallScope } from '../code-call';
 import {
@@ -42,20 +43,22 @@ import {
   readToolResultSettings,
   resultForModel,
 } from '../results/large-result';
+import { valueResult } from '../results/value-result';
+import { searchTools } from '../search-tools';
 import {
+  inheritedSchedule,
+  refused,
   type AgentTool,
   type BackgroundExecution,
-  inheritedSchedule,
   type OutsideAgentTool,
   type OutsideToolInput,
-  refused,
   type ToolCaller,
   type ToolRunResult,
 } from '../tool';
-import { searchTools } from '../search-tools';
 import { isMcp, targetOfName, ToolRegistry } from '../tool-registry';
 import { failureTextOf } from '../tool-runner';
 import { UNREAD_MESSAGE_REFUSAL, UnreadMessages } from '../unread-messages';
+
 import {
   BackgroundRuns,
   createRunHold,
@@ -64,8 +67,7 @@ import {
   type RunHold,
   type ScriptEnd,
 } from './background-runs';
-import { type CanCallEntry, canCallOf } from './can-call';
-import { valueResult } from '../results/value-result';
+import { canCallOf, type CanCallEntry } from './can-call';
 import { partlyDone, runTexts, type RunTexts } from './run-texts';
 import { checkFields } from './typed-fields';
 

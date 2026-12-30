@@ -1,7 +1,8 @@
-import type { LogFields, Logger, LogLevel } from '@overture-os/common';
 import { screen } from '@testing-library/react';
 import type { SetupServer } from 'msw/node';
 import { afterEach, expect, onTestFinished, vi, type Mock } from 'vitest';
+
+import type { LogFields, Logger, LogLevel } from '@overture-os/common';
 
 // Test support of the admin panel's integration tests (design-admin.md, Test Strategy). This module must not import
 // `@/lib/logger`: the logger mock below loads it from inside `vi.mock('@/lib/logger', ...)`.

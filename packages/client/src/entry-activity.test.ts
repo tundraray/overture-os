@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { entryActivityAt } from './entry-activity';
 
 /** Local wall-clock time in the test zone (Europe/Berlin, set in vitest.config.ts). */

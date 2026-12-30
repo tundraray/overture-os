@@ -1,5 +1,7 @@
-import type { ToolOutcome, ToolSource } from '@overture-os/contracts';
 import type { CallToolResult } from '@modelcontextprotocol/client';
+
+import type { ToolOutcome, ToolSource } from '@overture-os/contracts';
+
 import type { McpCallResponse } from './mcp-client';
 import type { McpFailureReason } from './mcp-failure';
 import type { SignInOutcome } from './mcp-sign-in';
@@ -99,7 +101,7 @@ function linkField(
   maskSecrets: (text: string) => string,
 ): string {
   return maskSecrets(text)
-    .replace(/\p{Cc}/gu, ' ')
+    .replaceAll(/\p{Cc}/gu, ' ')
     .slice(0, LINK_FIELD_MAX_CHARS);
 }
 

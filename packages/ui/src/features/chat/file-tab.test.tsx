@@ -1,9 +1,12 @@
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { TEXT_PREVIEW_BYTES } from '@overture-os/client';
 import type { ThreadFile } from '@overture-os/contracts';
+
 import { ShellServicesContext } from '../../lib/shell/shell-services';
 import { createTestShellServices, render, screen } from '../../test-support';
+
 import { FileTab } from './file-tab';
 
 const file: ThreadFile = {

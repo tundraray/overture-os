@@ -23,10 +23,12 @@ import type {
   TrackerTaskRow,
   UnfinishedTaskRow,
 } from '@overture-os/db';
+
 import {
   conversationState,
   conversationStateAt,
 } from '../chat/threads/chat-status';
+
 import type { WorkConversation, WorkRecords } from './work-records';
 
 /** The groups of an overview, in its order: the first is the strongest state. */

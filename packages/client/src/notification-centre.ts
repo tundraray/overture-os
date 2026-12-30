@@ -1,10 +1,11 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import type {
   AttentionCounts,
   ConversationState,
   ThreadListItem,
   ThreadListResponse,
 } from '@overture-os/contracts';
-import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { describeApiError } from './api-request';
 import { createLiveReads } from './live-reads';

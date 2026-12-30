@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 import {
   isHeld,
   leaveThenGo,
@@ -9,8 +10,10 @@ import {
   type AppPlatform,
   type ShellServices,
 } from '@overture-os/ui';
-import { act, renderHook, waitFor } from '@/test/render';
+
 import { TestIntlProvider } from '@/test/intl';
+import { act, renderHook, waitFor } from '@/test/render';
+
 import { createWebShellServices } from './create-web-shell-services';
 import { useLeaveGuardHistory } from './use-leave-guard-history';
 import { WebAppPlatform } from './web-app-platform';

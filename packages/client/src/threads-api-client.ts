@@ -1,9 +1,10 @@
 import {
   SpendResponseSchema,
+  type FileSummary,
   type SpendResponse,
   type ThreadSummary,
-  type FileSummary,
 } from '@overture-os/contracts';
+
 import { apiRequest, downloadFile, readFileBytes } from './api-request';
 import { chatApi, fileContentUrl } from './chat-api';
 import { decodeFilePreview, TEXT_PREVIEW_BYTES } from './file-preview';

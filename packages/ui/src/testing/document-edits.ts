@@ -1,6 +1,7 @@
 import type { Node } from '@milkdown/kit/prose/model';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
+
 import type { BlockEditor } from '../documents/block-editor/block-editor';
 
 /** A live editor of the text, off the page. */

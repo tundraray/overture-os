@@ -1,11 +1,13 @@
 'use client';
 
 import { useAuiState } from '@assistant-ui/react';
+
 import { isCliReplyFailure } from '@overture-os/client';
+
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { ReplyError } from '../../../reply-error';
 import { CliReplyError } from '../cli/cli-reply-error';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
-import { useShellServices } from '../../../lib/shell/shell-services';
 
 /** A string field of the `ReplyErrorData` the feed build puts on the message; null when it has none. */
 function errorField(error: unknown, name: string): string | null {

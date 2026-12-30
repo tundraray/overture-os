@@ -1,6 +1,5 @@
 import type { ZodType } from 'zod';
-import { apiErrorFields } from './api-error';
-import { readFilePrefix } from './file-preview';
+
 import {
   AppFunctionFailedErrorSchema,
   AppToolRefusedErrorSchema,
@@ -12,6 +11,9 @@ import {
   type HistoryQuery,
   type SkillUnavailableReason,
 } from '@overture-os/contracts';
+
+import { apiErrorFields } from './api-error';
+import { readFilePrefix } from './file-preview';
 
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type ApiRequestInput<T> = {

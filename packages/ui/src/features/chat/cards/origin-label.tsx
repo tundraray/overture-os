@@ -1,7 +1,10 @@
 'use client';
+
 import { useLocale } from 'use-intl';
-import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
+
 import { recordPath } from '@overture-os/client';
+import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
+
 import { builtinName } from '../../../builtin-name';
 import { RecordLabel } from '../../library/record-label';
 

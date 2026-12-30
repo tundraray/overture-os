@@ -1,9 +1,11 @@
-import { START_AGENT_TOOL } from '@overture-os/contracts';
 import { z } from 'zod';
+
+import { START_AGENT_TOOL } from '@overture-os/contracts';
 
 import type { McpTool } from '../../mcp/mcp-tool';
 import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import type { McpSessionTool, SessionTool } from '../../tools/tool-registry';
+
 import {
   CATALOGUE_HEADINGS,
   catalogueSections,

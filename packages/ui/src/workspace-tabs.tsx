@@ -1,5 +1,6 @@
 'use client';
 
+import { LayoutGrid, PlusIcon, XIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -12,25 +13,26 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { LayoutGrid, PlusIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import {
   selectedTabOf,
   tabKey,
-  type PanelTab,
   type PanelStore,
+  type PanelTab,
 } from '@overture-os/client';
+
 import { buttonVariants } from './button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
-import { cn } from './utils';
-import { TooltipIconButton } from './tooltip-icon-button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import { TooltipIconButton } from './tooltip-icon-button';
+import { cn } from './utils';
 import { selectedPillElement, toggleElement } from './workspace-panel';
 
 type TabPresentation = { label: ReactNode; hint?: ReactNode; icon: ReactNode };

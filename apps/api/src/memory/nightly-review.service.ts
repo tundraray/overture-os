@@ -1,4 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import { ReviewOperations } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { NightlyReviewState } from '@overture-os/contracts';
@@ -6,15 +7,17 @@ import { ConversationsRepository, Db } from '@overture-os/db';
 import {
   BackgroundPasses,
   CLOCK,
-  type Clock,
   inSavepoint,
+  type Clock,
 } from '@overture-os/runtime';
+
 import { AuditLog, SYSTEM_ACTOR } from '../audit/audit-log';
 import { SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
 import {
   SettingsService,
   type StoredSettings,
 } from '../settings/settings.service';
+
 import { nightlyReviewDue } from './nightly-review-due';
 
 const STATE = 'nightly_review_state';

@@ -16,21 +16,23 @@
 //   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, @overture-os/client, features/chat/feed/* or @assistant-ui/*.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { toast } from 'sonner';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+
 import type {
   SendMessageResponse,
   ThreadForksResponse,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
-  historyEntry,
-  conversationView,
-  threadSummary,
-  fixtureId,
   agentNode,
+  conversationView,
+  fixtureId,
+  historyEntry,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';

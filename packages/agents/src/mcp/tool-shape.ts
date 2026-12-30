@@ -1,4 +1,5 @@
 import { isJsonObject } from '../json-object';
+
 import type { McpTool } from './mcp-tool';
 
 /**
@@ -116,17 +117,16 @@ class ShapeText {
     }
     const types = membersOf(node, 'type');
     if (types === undefined) return this.typed(node, node['type'], depth);
-    types.forEach((type, index) => {
+    for (const [index, type] of types.entries()) {
       if (index > 0) this.writer.write(' | ');
       this.typed(node, type, depth);
-    });
+    }
   }
 
   /** Definitions referenced from the root, then from those definitions, each written once after the root. */
   definitionsAfterRoot(): void {
     const { referenced } = this.definitions;
-    for (let index = 0; index < referenced.length; index += 1) {
-      const name = referenced[index] ?? '';
+    for (const name of referenced) {
       this.writer.write(`; ${name} = `);
       this.schema(this.definitionOf(name), 1);
       this.writer.fieldEnd();
@@ -164,13 +164,13 @@ class ShapeText {
       ),
     );
     this.writer.write('{ ');
-    properties.forEach(([name, property], index) => {
+    for (const [index, [name, property]] of properties.entries()) {
       if (index > 0) this.writer.write(', ');
       const key = IDENTIFIER.test(name) ? name : JSON.stringify(name);
       this.writer.write(`${key}${required.has(name) ? '' : '?'}: `);
       this.schema(property, depth + 1);
       this.writer.fieldEnd();
-    });
+    }
     this.writer.write(' }');
   }
 
@@ -188,14 +188,14 @@ class ShapeText {
     separator: ' | ' | ' & ',
     depth: number,
   ): void {
-    members.forEach((member, index) => {
+    for (const [index, member] of members.entries()) {
       if (index > 0) this.writer.write(separator);
       const parenthesized =
         separator === ' & ' && compoundOf(member) === 'union';
       if (parenthesized) this.writer.write('(');
       this.schema(member, depth + 1);
       if (parenthesized) this.writer.write(')');
-    });
+    }
   }
 
   /** A reference by the last part of its address; a root definition is queued to be written after the root. */
@@ -251,7 +251,7 @@ export function shapeBlockOf(
   } catch (error) {
     if (error !== OVERFLOW) throw error;
     const cut =
-      writer.fieldEnds.filter((end) => end <= TRUNCATED_TEXT_LIMIT).at(-1) ?? 0;
+      writer.fieldEnds.findLast((end) => end <= TRUNCATED_TEXT_LIMIT) ?? 0;
     return {
       block: `${SHAPE_HEADER}\n${writer.text.slice(0, cut)}\n${SHAPE_TRUNCATED}`,
       truncated: true,

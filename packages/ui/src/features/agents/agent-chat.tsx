@@ -10,25 +10,28 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import type {
-  AgentNode,
-  AgentPageView,
-  AgentTasksView,
-  DeepAgentRunView,
-} from '@overture-os/contracts';
+
 import {
   cliOf,
   describeApiError,
   isDeepAgentRun,
   selectAgent,
 } from '@overture-os/client';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../tabs';
-import { cn } from '../../utils';
-import { pageColumn } from '../../page-column';
+import type {
+  AgentNode,
+  AgentPageView,
+  AgentTasksView,
+  DeepAgentRunView,
+} from '@overture-os/contracts';
+
+import { useAppPlatform, useLogger } from '../../app-platform';
 import { BRIEF_PARTS } from '../../decision-brief';
-import type { Resource } from '../../use-resource';
-import { SessionTaskList, useAgentTasks } from '../../session-task-list';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { pageColumn } from '../../page-column';
+import { SessionTaskList, useAgentTasks } from '../../session-task-list';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../tabs';
+import type { Resource } from '../../use-resource';
+import { cn } from '../../utils';
 import {
   FeedRuntimeProvider,
   useFeed,
@@ -36,11 +39,11 @@ import {
   useOpenAgent,
 } from '../chat/feed/feed-context';
 import { sendFromSeat, useFeedRuntime } from '../chat/feed/use-feed-runtime';
-import { Thread } from '../chat/thread/thread.aui';
 import type { ThreadComponents } from '../chat/thread/thread-context';
+import { Thread } from '../chat/thread/thread.aui';
+
 import { AgentMeta } from './agent-meta';
 import { InheritedHistory } from './inherited-history';
-import { useAppPlatform, useLogger } from '../../app-platform';
 
 type Brief = DeepAgentRunView['brief'];
 

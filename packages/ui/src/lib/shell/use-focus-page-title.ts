@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+
 import { useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
 

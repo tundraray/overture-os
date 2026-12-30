@@ -2,5 +2,12 @@
   "extends": ["../../.oxlintrc.json"],
   "env": {
     "node": true
-  }
+  },
+  "overrides": [
+    {
+      // Tables name each other in foreign keys, read lazily.
+      "files": ["src/schema/**"],
+      "rules": { "import/no-cycle": "off" }
+    }
+  ]
 }

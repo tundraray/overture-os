@@ -1,16 +1,18 @@
 import {
   ALL_SERVERS,
   contentParts,
-  type ContentPart,
   isStartable,
   pinnedRecordIds,
   RECORD_NAME_MAX_LENGTH,
+  type ContentPart,
   type CopyResult,
   type Language,
   type RecordBody,
   type RecordPin,
 } from '@overture-os/contracts';
+
 import { TEXTS } from '../../i18n/texts';
+
 import { isNameTaken, pinSkills } from './record-content';
 
 const FIRST_NUMBERED_COPY = 2;

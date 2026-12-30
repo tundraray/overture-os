@@ -1,6 +1,8 @@
 import type { MarkdownNode } from '@milkdown/kit/transformer';
 import { $nodeSchema, $remark } from '@milkdown/kit/utils';
+
 import { DRAWN_LANGUAGES } from '../../visualization-fence';
+
 import {
   formulaRanges,
   rangeOf,
@@ -54,8 +56,8 @@ function withVerbatimNodes(
 ): SourceNode {
   const pattern = standIns(mark);
   /** A value cut at its formulas: the text between them and the place of each in the source. */
-  const cut = (value: string): Array<string | TextRange> => {
-    const parts: Array<string | TextRange> = [];
+  const cut = (value: string): (string | TextRange)[] => {
+    const parts: (string | TextRange)[] = [];
     let at = 0;
     for (const match of value.matchAll(pattern)) {
       const range = formulas[numberOf(match)];
@@ -150,12 +152,12 @@ export const verbatimSource = $remark(
           return withVerbatimNodes(tree, text, [], mark);
         let masked = '';
         let from = 0;
-        formulas.forEach((range, index) => {
+        for (const [index, range] of formulas.entries()) {
           masked +=
             text.slice(from, range.from) +
             standIn(mark, index, range.to - range.from);
           from = range.to;
-        });
+        }
         masked += text.slice(from);
         return withVerbatimNodes(read(masked, file), text, formulas, mark);
       };

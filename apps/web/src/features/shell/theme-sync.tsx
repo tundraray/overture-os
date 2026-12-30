@@ -2,10 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
-import { logger } from '@/lib/logger';
-import { chooseTheme } from '@/lib/theme';
+
 import { effectiveTheme, type CurrentUserStore } from '@overture-os/client';
 import { readTheme } from '@overture-os/ui';
+
+import { logger } from '@/lib/logger';
+import { chooseTheme } from '@/lib/theme';
 
 /**
  * Theming KD-4: the page was painted from a stale `aos_theme` (the theme changed on another device or in the

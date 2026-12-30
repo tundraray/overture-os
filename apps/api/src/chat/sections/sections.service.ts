@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { Section } from '@overture-os/contracts';
 import { ConversationSectionsRepository, Db } from '@overture-os/db';
-import { isUuid } from '../../common/is-uuid';
-import { sectionOrder } from './section-order';
+
 import { httpError } from '../../common/api-error';
+import { isUuid } from '../../common/is-uuid';
+
+import { sectionOrder } from './section-order';
 
 /**
  * The user's sections of his conversation list (history-organisation design-server.md, KD-2, «Разделы»;

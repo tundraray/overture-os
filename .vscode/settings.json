@@ -12,7 +12,7 @@
     "**/.playwright-mcp/**": true,
     "apps/api/self-check-reports/**": true
   },
-  // Not searched: generated output, the lockfile and the drizzle-kit snapshots.
+  // Not searched: generated output, the lockfile, the drizzle-kit snapshots, the documents and the tests.
   "search.exclude": {
     "**/node_modules": true,
     "**/.turbo": true,
@@ -22,10 +22,16 @@
     "**/.playwright-mcp": true,
     "apps/api/self-check-reports": true,
     "pnpm-lock.yaml": true,
-    "packages/db/src/migrations/meta": true
+    "packages/db/src/migrations/meta": true,
+    // Documents and tests, so a search is over the code: the gear in the search field ("Use Exclude Settings") brings
+    // them back for one search.
+    "docs": true,
+    "**/*.{spec,test,e2e-spec,verify}.{ts,tsx}": true
   },
   // pnpm's node_modules is symlinks into .pnpm: following them searches every package many times.
   "search.followSymlinks": false,
+  // Results as a folder tree: each app and package folds separately.
+  "search.defaultViewMode": "tree",
 
   // --- TypeScript -------------------------------------------------------------------------------
   // The repository is on TypeScript 6 (root devDependency); the editor must check with the same
@@ -64,6 +70,15 @@
   },
   // .gitattributes stores every text file with LF.
   "files.eol": "\n",
+
+  // --- Explorer ---------------------------------------------------------------------------------
+  // A test is folded under the file it checks.
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.expand": false,
+  "explorer.fileNesting.patterns": {
+    "*.ts": "${capture}.spec.ts, ${capture}.test.ts, ${capture}.test.tsx",
+    "*.tsx": "${capture}.test.tsx, ${capture}.test.ts"
+  },
 
   // --- File types -------------------------------------------------------------------------------
   // The oxlint configs carry comments.

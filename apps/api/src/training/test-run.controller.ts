@@ -7,16 +7,19 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+
 import {
   ActivateVersionBodySchema,
   type ActivateVersionBody,
   type TestRunView,
   type TrainingActivated,
 } from '@overture-os/contracts';
+
+import { RouteOutcome } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { TestRunService } from './test-run.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
 
 /** The test runs of a new agent (design-test-run.md); no `@AdminOnly` (KD-6). */
 @Controller('test-runs')

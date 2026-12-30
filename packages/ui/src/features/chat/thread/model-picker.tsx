@@ -1,14 +1,19 @@
 'use client';
+
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { type SeedTarget, isBusy, models } from '@overture-os/client';
+
+import { isBusy, models, type SeedTarget } from '@overture-os/client';
+
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { ChatModelMenu, MODEL_PICKER_SKELETON } from '../../../model-picker';
 import { modelChoiceFailureText } from '../../../send-refusal';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useIsUnstarted } from './use-is-unstarted';
-import { pickerPlace } from '../model-choice';
 import { useResource } from '../../../use-resource';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
+import { pickerPlace } from '../model-choice';
+
+import { useIsUnstarted } from './use-is-unstarted';
+
 /**
  * TC-01: the conversation's model and reasoning level in the composer's action row, and the menu that changes them
  * (turn-context KD-1, model-picker.md). A started conversation shows only what its view says and saves each choice at

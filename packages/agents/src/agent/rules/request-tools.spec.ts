@@ -1,5 +1,6 @@
-import { READ_SKILL_TOOL } from '@overture-os/contracts';
 import { z } from 'zod';
+
+import { READ_SKILL_TOOL } from '@overture-os/contracts';
 
 import type { McpTool } from '../../mcp/mcp-tool';
 import type {
@@ -9,6 +10,7 @@ import type {
 } from '../../session/history-entries';
 import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import type { SessionTool } from '../../tools/tool-registry';
+
 import {
   awaitsLoading,
   requestTools,

@@ -1,23 +1,25 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
+  AgentMessageKindSchema,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
-  AgentMessageKindSchema,
   CLI_AGENT_TASK_TYPE,
   CliPermissionSchema,
-  type DecisionResponse,
-  type FormAnswers,
   FormSchema,
-  type FormViolation,
   formViolations,
   McpConnectCardSchema,
   TaskStatusSchema,
+  type DecisionResponse,
+  type FormAnswers,
+  type FormViolation,
   type ToolPair,
 } from '@overture-os/contracts';
-import { interruptActionOf, isRetryable } from './control-rules';
 import {
   ConversationsRepository,
   Db,
@@ -28,30 +30,32 @@ import {
   Inbox,
   RuntimeError,
   TaskControl,
-  type TaskFailure,
   withTxRetry,
+  type TaskFailure,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
-import type { z } from 'zod';
 
-import { type AccessAudit, conversationGrantEntry } from '../access-gate';
+import { conversationGrantEntry, type AccessAudit } from '../access-gate';
+import { OwnTools } from '../agent/own-tools';
 import { ACCESS_AUDIT, AGENTS_LOGGER } from '../agents.tokens';
 import { AgentsError } from '../errors';
 import { McpAccounts } from '../mcp/mcp-accounts';
-import { connectMismatch } from '../tools/connect-server';
 import { hasOpenDelegation } from '../session/call-state';
 import { signalChange } from '../session/conversation-signal';
 import { History } from '../session/history';
 import { messagePayload } from '../session/resume';
-
-import { OwnTools } from '../agent/own-tools';
+import { STOPPED_BY_USER } from '../session/script-ending';
+import { isQuestion, isScript } from '../session/task-tree';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
+import { connectMismatch } from '../tools/connect-server';
 import { ToolRegistry } from '../tools/tool-registry';
+import { trainingMember } from '../training/training-tree';
+
 import type {
   AgentRef,
   ResolveConfirmationRequest,
   SendRequest,
 } from './agent-sessions';
+import { interruptActionOf, isRetryable } from './control-rules';
 import {
   agentNotFound,
   agentTask,
@@ -60,9 +64,6 @@ import {
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
-import { STOPPED_BY_USER } from '../session/script-ending';
-import { isQuestion, isScript } from '../session/task-tree';
-import { trainingMember } from '../training/training-tree';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
 const {

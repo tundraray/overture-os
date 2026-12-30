@@ -1,8 +1,9 @@
-import { threadPath } from '@overture-os/contracts';
-import { useContext, useEffect } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useContext, useEffect } from 'react';
 import { IntlProvider } from 'use-intl';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { threadPath } from '@overture-os/contracts';
 import {
   AnswerLinkContext,
   createShellServices,
@@ -14,6 +15,7 @@ import {
   useAppPlatform,
   useOpenPath,
 } from '@overture-os/ui';
+
 import { DesktopAppPlatform } from './app-platform';
 import { logger } from './logger';
 import { createNotificationsStore } from './notifications';

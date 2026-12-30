@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { thoughtOf } from './thought-of';
 
 // Catches: a thought taken from a line or a sentence still being written, from a code block, or shown with its marks.

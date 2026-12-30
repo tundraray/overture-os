@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { appCardView } from './app-card';
-import { fixtureId, recordSummary } from '@overture-os/contracts/testing';
+
 import type { AppBuildData } from '@overture-os/client';
+import { fixtureId, recordSummary } from '@overture-os/contracts/testing';
+
+import { appCardView } from './app-card';
 
 const app = (version: number) =>
   recordSummary({ id: fixtureId(1), kind: 'app', version });

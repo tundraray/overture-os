@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
-import { z } from 'zod';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { server } from './test-setup';
+import { z } from 'zod';
+
 import {
   apiRequest,
   isAbortError,
@@ -9,6 +9,7 @@ import {
   setUnauthorizedHandler,
   uploadFile,
 } from './api-request';
+import { server } from './test-setup';
 
 const API = 'http://api.test';
 

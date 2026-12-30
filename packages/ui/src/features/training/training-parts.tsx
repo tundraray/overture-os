@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   ALL_SERVERS,
   type Script,
@@ -9,14 +10,15 @@ import {
   type TrainingView,
   type VersionSkill,
 } from '@overture-os/contracts';
+
 import { TaskStatusGlyph } from '../../agent-status';
+import { formatRecordModel } from '../../formats';
+import { useTaskSubject } from '../../lib/shell/chat-tasks';
+import { ProcedureDefinitionView } from '../../procedure-definition';
 import { DisclosureButton } from '../../script-toggle';
 import { StateBadge } from '../../state-badge';
-import { formatRecordModel } from '../../formats';
-import { ProcedureDefinitionView } from '../../procedure-definition';
-import { useTaskSubject } from '../../lib/shell/chat-tasks';
-import { SkillContentView } from '../library/definition-view';
 import { AgentScriptChange } from '../library/agent-script-change';
+import { SkillContentView } from '../library/definition-view';
 
 export const HEADING = 'text-foreground text-heading font-semibold';
 
@@ -47,7 +49,7 @@ export function TwoLines({
   rows,
 }: {
   caption: string;
-  rows: ReadonlyArray<{ key: string; name: string; cells: string[] }>;
+  rows: readonly { key: string; name: string; cells: string[] }[];
 }) {
   return (
     <ul aria-label={caption} className="divide-border flex flex-col divide-y">
@@ -152,11 +154,11 @@ export function VersionChanges({
     const before = base.subagents.find((s) => s.name === after.name);
     return before === undefined ? [] : [{ before, after }];
   });
-  const lines: Array<{
+  const lines: {
     key: string;
     text: string;
     mark?: ListChange['change'];
-  }> = [
+  }[] = [
     ...(base.model === proposed.model
       ? []
       : [

@@ -1,18 +1,21 @@
 'use client';
-import { cn } from '../../../utils';
-import { Segments } from '../../../segments';
-import { Skeleton } from '../../../skeleton';
-import { formatListTime } from '../../../formats';
-import { useResource } from '../../../use-resource';
-import { isMobileViewport } from '../../../sidebar';
-import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { plainLine } from '../../../plain-line';
-import { TabError, useSkeletonDelay } from '../../../panel-read';
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+
 import { PaperclipIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import type { OutlineRow, ThreadOutlineResponse } from '@overture-os/contracts';
+
+import { formatListTime } from '../../../formats';
+import { useShellServices } from '../../../lib/shell/shell-services';
+import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
+import { TabError, useSkeletonDelay } from '../../../panel-read';
+import { plainLine } from '../../../plain-line';
+import { Segments } from '../../../segments';
+import { isMobileViewport } from '../../../sidebar';
+import { Skeleton } from '../../../skeleton';
+import { useResource } from '../../../use-resource';
+import { cn } from '../../../utils';
 
 const EMPTY_OUTLINE: ThreadOutlineResponse = { rows: [] };
 
@@ -170,7 +173,7 @@ function OutlineList({
     const step = ROW_KEYS[event.key];
     if (step === undefined || listRef.current === null) return;
     const buttons = Array.from(listRef.current.querySelectorAll('button'));
-    const at = buttons.findIndex((button) => button === document.activeElement);
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (at === -1) return;
     event.preventDefault();
     buttons[step(at, buttons.length - 1)]?.focus();
@@ -179,7 +182,7 @@ function OutlineList({
   // Tab enters on the chosen row, else on the last one.
   const tabStop = rows.some((row) => row.seq === chosen)
     ? chosen
-    : rows[rows.length - 1]?.seq;
+    : rows.at(-1)?.seq;
 
   return (
     <ul

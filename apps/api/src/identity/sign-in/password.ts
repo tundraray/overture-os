@@ -1,5 +1,7 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
+
 import { IdentityValidationReason } from '@overture-os/contracts';
+
 import { httpError } from '../../common/api-error';
 
 /** Password length bounds in characters (KD-5); there is no other strength rule. */

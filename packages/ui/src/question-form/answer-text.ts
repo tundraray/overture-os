@@ -1,6 +1,7 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   stepFields,
   type ChoiceStep,
@@ -8,6 +9,7 @@ import {
   type FormAnswers,
   type FormField,
 } from '@overture-os/contracts';
+
 import type { Formatter } from '../formats';
 
 /**

@@ -3,33 +3,35 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { useAppOwnerActions } from './app-owner-actions';
 import { spacePath } from '@overture-os/client';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { Resource } from '../../use-resource';
 import { LanguageSchema } from '@overture-os/contracts';
+
+import { isNotFound } from '../../admin-errors';
 import { Button } from '../../button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
 } from '../../dropdown-menu';
-import { Skeleton } from '../../skeleton';
-import { PageContainer } from '../../page-container';
-import { isNotFound } from '../../admin-errors';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { RecordLabelRest } from '../library/record-label';
-import { useAppendInNewChat } from '../library/use-in-chat';
 import { useShellActions } from '../../lib/shell/shell-actions';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
+import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
+import { useSpaceFilter } from '../../lib/shell/use-space-filter';
+import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
+import { Skeleton } from '../../skeleton';
 import { ThreadNotice } from '../../thread-notice';
+import type { Resource } from '../../use-resource';
+import { MenuTrigger } from '../library/record-card';
+import { RecordLabelRest } from '../library/record-label';
+import { RollbackRecordDialog } from '../library/rollback-record-dialog';
+import { audienceButtonText, AudienceTrigger } from '../library/share-dialog';
+import { useAppendInNewChat } from '../library/use-in-chat';
+
+import { useAppOwnerActions } from './app-owner-actions';
 import { AppRead, type AppRecord } from './app-read';
 import { AppView } from './app-view';
-import { MenuTrigger } from '../library/record-card';
-import { RollbackRecordDialog } from '../library/rollback-record-dialog';
-import { AudienceTrigger, audienceButtonText } from '../library/share-dialog';
 
 /**
  * An app's page: its header and the app's screen in the wide column, always in the current version (`AppRead`).

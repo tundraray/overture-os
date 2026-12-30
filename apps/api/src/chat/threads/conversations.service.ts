@@ -1,69 +1,70 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
-  type AgentHistoryEntry,
-  type AgentView,
   AgentsProviders,
-  ConversationFiles,
-  type ConversationExport,
-  conversationGrantEntry,
-  inRootLaunchSet,
-  descriptionOf,
-  type RootSession,
-  signalChange,
-  toRootSession,
-  ShownMessages,
-  ViewOperations,
-  ConversationCopies,
-  ConversationOperations,
+  compactionThreshold,
   ControlOperations,
+  ConversationCopies,
+  ConversationFiles,
+  conversationGrantEntry,
+  ConversationOperations,
+  descriptionOf,
+  inRootLaunchSet,
+  isRetryable,
+  ShownMessages,
+  signalChange,
   StartOperations,
   ToolRegistry,
-  isRetryable,
-  compactionThreshold,
+  toRootSession,
+  ViewOperations,
+  type AgentHistoryEntry,
+  type AgentView,
+  type ConversationExport,
+  type RootSession,
 } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  type AgentNode,
   ASSISTANT_TASK_TYPE,
+  ATTENTION_PAGE_SIZE,
+  choosesTrainer,
+  HISTORY_PAGE_SIZE,
+  mentionRefOf,
+  recommendedReasoningLevel,
+  THREAD_PAGE_SIZE,
+  TRAINER_BUILTIN_KEY,
+  type AgentNode,
+  type ArchiveResponse,
   type ChipRecord,
   type CliChoice,
   type ConversationTraining,
   type ConversationView,
-  TRAINER_BUILTIN_KEY,
-  type TrainerClosedReason,
   type FileSummary,
   type ForkRequest,
   type GrantedTool,
-  HISTORY_PAGE_SIZE,
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
   type Mention,
   type MentionRef,
-  mentionRefOf,
   type MessageContext,
   type MessageTool,
   type ModelChoice,
-  choosesTrainer,
-  type ReasoningLevel,
-  recommendedReasoningLevel,
   type NotificationLevel,
+  type ReasoningLevel,
   type ScheduleMark,
-  type SendThreadMessageRequest,
   type SendMessageResponse,
-  THREAD_PAGE_SIZE,
+  type SendThreadMessageRequest,
   type ThreadForksResponse,
   type ThreadListItem,
+  type ThreadListQuery,
   type ThreadListResponse,
   type ThreadOutlineResponse,
-  type ArchiveResponse,
-  ATTENTION_PAGE_SIZE,
-  type ThreadListQuery,
   type ThreadPlaceRequest,
   type ThreadSummary,
   type ToolChoice,
   type ToolPair,
+  type TrainerClosedReason,
 } from '@overture-os/contracts';
 import {
   ConversationSectionsRepository,
@@ -74,26 +75,37 @@ import {
   MessagesRepository,
   NOW_MS,
   ProjectsRepository,
-  type RootPosition,
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
   TrackerTasksRepository,
-  type TrainingRow,
   TrainingsRepository,
+  type RootPosition,
+  type TrainingRow,
 } from '@overture-os/db';
 import {
   Inbox,
   QUESTION_TASK_TYPE,
   RuntimeError,
-  type Task,
   TaskControl,
+  type Task,
 } from '@overture-os/runtime';
+
 import { AccessService } from '../../access/access.service';
 import { AuditLog } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { pageOf } from '../../common/opaque-cursor';
 import { LibraryService } from '../../library/library.service';
+import { TrainingService } from '../../training/training.service';
+import { exportTooLarge, importFileTooLarge } from '../chat.errors';
+import { CliAccessService } from '../cli/cli-access.service';
+import { shownDelayed } from '../delayed/delayed-message';
+import { MentionsService } from '../mentions/mentions.service';
+import { PromptsService } from '../prompts/prompts.service';
+import { ScreensService } from '../screens/screens.service';
+
+import { attentionPage, decodeAttentionCursor } from './attention-page';
 import {
   chatStatus,
   conversationState,
@@ -101,32 +113,23 @@ import {
   isCompactable,
   isWorking,
 } from './chat-status';
-import { attentionPage, decodeAttentionCursor } from './attention-page';
-import { exportTooLarge, importFileTooLarge } from '../chat.errors';
 import {
   focusOf,
   focusTools,
+  nextTurnOf,
+  shownPending,
+  testRunSummaryOf,
   toAgentTree,
   toConfirmation,
   toHistoryEntry,
-  shownPending,
   toPending,
-  testRunSummaryOf,
   toWindowFields,
-  nextTurnOf,
 } from './conversation-view';
+import { ownedOrdinaryRoot, ownedRoot } from './owned-root';
 import { decodeThreadCursor, threadPosition } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
-import { ownedOrdinaryRoot, ownedRoot } from './owned-root';
 import { fileNamesTitle } from './title-rules';
 import { TitleService } from './title.service';
-import { TrainingService } from '../../training/training.service';
-import { CliAccessService } from '../cli/cli-access.service';
-import { MentionsService } from '../mentions/mentions.service';
-import { ScreensService } from '../screens/screens.service';
-import { PromptsService } from '../prompts/prompts.service';
-import { shownDelayed } from '../delayed/delayed-message';
-import { httpError } from '../../common/api-error';
 
 /**
  * A message as its sender composed it: the text, the tools, the files, the mentions' references, what he had open and
@@ -444,8 +447,9 @@ export class ConversationsService {
     const forked = await this.copies.fork({
       threadId,
       ownerId,
-      ...(edited !== undefined
-        ? {
+      ...(edited === undefined
+        ? {}
+        : {
             boundary: {
               kind: 'edit',
               seq: edited.seq,
@@ -456,11 +460,10 @@ export class ConversationsService {
               installationId,
               snapshotFiles: edited.files,
             },
-          }
-        : {}),
-      ...(throughSeq !== undefined
-        ? { boundary: { kind: 'through', throughSeq } }
-        : {}),
+          }),
+      ...(throughSeq === undefined
+        ? {}
+        : { boundary: { kind: 'through', throughSeq } }),
     });
     if (forked.kind === 'not_a_message' || forked.kind === 'empty_edit')
       throw httpError('VALIDATION_FAILED');
@@ -1306,7 +1309,7 @@ export class ConversationsService {
       own.training === undefined && trainer !== undefined
         ? await this.trainings.find(trainer.agentId)
         : undefined;
-    if (testRun === undefined || testRun.description === null)
+    if (testRun?.description == null)
       return this.training.conversationTraining(own.training, {
         agentId: threadId,
         run: null,

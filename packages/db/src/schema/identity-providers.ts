@@ -1,5 +1,7 @@
-import { ProviderTypeSchema } from '@overture-os/contracts';
 import { boolean, check, integer, text, uuid } from 'drizzle-orm/pg-core';
+
+import { ProviderTypeSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { createdAt, externalJsonb, externalText, isOneOf } from './helpers';
 

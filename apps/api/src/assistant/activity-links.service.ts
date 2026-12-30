@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
+
 import {
-  type ActivityLink,
   documentPagePath,
   parsePath,
-  type PathTarget,
   schedulePath,
   subAgentPath,
   threadPath,
   trackerTaskPath,
+  type ActivityLink,
+  type PathTarget,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -15,6 +16,7 @@ import {
   SchedulesRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
+
 import { documentNumber } from '../common/document-number';
 import { isUuid } from '../common/is-uuid';
 import { ItemAccess } from '../space/item-access';

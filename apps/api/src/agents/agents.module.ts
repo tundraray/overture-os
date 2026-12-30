@@ -1,18 +1,21 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
 import {
-  type AgentsConfig,
   AgentsModule as AgentsPackageModule,
   McpAccounts,
   parseAgentsConfig,
+  type AgentsConfig,
 } from '@overture-os/agents';
 import { BackgroundPasses } from '@overture-os/runtime';
+
 import { AccessModule } from '../access/access.module';
 import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
-import { IdentityModule } from '../identity/identity.module';
 import { ASSISTANT_NAMES } from '../i18n/texts';
+import { IdentityModule } from '../identity/identity.module';
 import { createAppLogger } from '../logging/app-logger';
 import { SettingsModule } from '../settings/settings.module';
+
 import { AdminMcpServersController } from './admin-mcp-servers.controller';
 import { AdminModelProvidersController } from './admin-model-providers.controller';
 import { AdminToolResultsController } from './admin-tool-results.controller';

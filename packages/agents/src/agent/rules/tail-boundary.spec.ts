@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { HistoryEntry } from '../../session/history-entries';
+
 import { tailBoundary } from './tail-boundary';
 
 const createdAt = new Date('2026-12-05T10:00:00Z');

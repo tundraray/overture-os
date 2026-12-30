@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { tourOpensItself } from './tour-steps';
 
 // AC-26.1, AC-26.4, KD-2: red when the tour opens for a user created before its release or after the tour mark.

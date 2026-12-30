@@ -27,6 +27,10 @@
 //       composition): the plugins integration spec of this directory.
 
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   CopyResultSchema,
   RECORD_MAX_TURNS_MAX,
@@ -34,9 +38,7 @@ import {
   RecordSummarySchema,
   type RecordDetail,
 } from '@overture-os/contracts';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   addModel,
   allowRole,
@@ -45,8 +47,8 @@ import {
   removeRunRows,
   revokeFrom,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
 import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';

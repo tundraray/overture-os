@@ -1,17 +1,18 @@
-import { MEMORY_TOOLS, READ_RUN_TOOL } from '@overture-os/contracts';
-
 import { Inject } from '@nestjs/common';
+
+import { MEMORY_TOOLS, READ_RUN_TOOL } from '@overture-os/contracts';
 
 import { agentOwner } from '../agent/agent-state';
 import { BaseAgent } from '../agent/base-agent';
 import type { InstructionBlocks } from '../agent/prompt-blocks';
 import {
-  type RunDefinition,
   runDefinition,
+  type RunDefinition,
   type RunStart,
 } from '../start/run-definition';
 import { memoryTarget } from '../tools/memory/memory-tools';
 import type { AgentTool, Attendance, MemoryTarget } from '../tools/tool';
+
 import { ReviewTools } from './review-tools';
 
 /** The system prompt of the nightly review (daily-learning DD, «Промпт разбора»). */

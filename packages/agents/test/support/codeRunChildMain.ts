@@ -1,3 +1,5 @@
+import { Test } from '@nestjs/testing';
+
 import {
   AGENT_TURN_CLIENT,
   EMBEDDING_CLIENT,
@@ -11,18 +13,18 @@ import {
   type ScriptedModel,
 } from '@overture-os/agents/testing';
 import { consoleSink, createLogger } from '@overture-os/common';
+import { RUN_CODE_TOOL, type ModelPrice } from '@overture-os/contracts';
 import { DATABASE, type Database } from '@overture-os/db';
-import { type ModelPrice, RUN_CODE_TOOL } from '@overture-os/contracts';
 import { parseRuntimeConfig } from '@overture-os/runtime';
 import { runtimeModules, serveHarness } from '@overture-os/runtime/testing';
-import { Test } from '@nestjs/testing';
+
 import {
   CHILD_MODEL,
   CHILD_SCENARIO_ENV,
-  type ChildScenario,
   readRun,
-  type ScenarioServers,
   writeRun,
+  type ChildScenario,
+  type ScenarioServers,
 } from './codeRunChild';
 import { agentsModule } from './runtimeContext';
 

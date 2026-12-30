@@ -22,23 +22,27 @@
 //   them in a browser; the payload's encryption (NFR-03) is the library's.
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WebPushError } from 'web-push';
+
 import {
+  PushKeySchema,
+  PushTestResponseSchema,
   type AttentionEvent,
   type Language,
   type PushPayload,
-  PushKeySchema,
-  PushTestResponseSchema,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { WebPushError } from 'web-push';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { PushSender, settledOutcome } from '../src/push/push-sender';
+
 import { removeRunRows } from './support/access';
-import { type ChatApi, expectBody, expectError } from './support/api';
+import { expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   conversationsSetup,
-  type ConversationsSetup,
   startConversation,
+  type ConversationsSetup,
 } from './support/library';
 import {
   ageSession,
@@ -47,7 +51,6 @@ import {
   type Session,
 } from './support/session';
 import { openStream } from './support/sseClient';
-import { PushSender, settledOutcome } from '../src/push/push-sender';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;

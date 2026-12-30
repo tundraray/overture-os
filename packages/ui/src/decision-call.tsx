@@ -2,17 +2,19 @@
 
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
-  RunCodeConfirmationContentSchema,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   isCodeRunCall,
   MANAGE_ACTIVITY_TOOL,
   MANAGE_TASK_TOOL,
   ProposeStepsArgsSchema,
+  RunCodeConfirmationContentSchema,
   TaskConfirmationContentSchema,
   type Confirmation,
   type RunCodeConfirmationContent,
 } from '@overture-os/contracts';
+
 import { type ValueRow } from './value-row-format';
 
 type CanCall = RunCodeConfirmationContent['canCall'];

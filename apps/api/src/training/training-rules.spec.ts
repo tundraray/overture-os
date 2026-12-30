@@ -1,4 +1,5 @@
 import type { Attempt, AttemptOutcome } from '@overture-os/contracts';
+
 import {
   activatableAttempt,
   canTrain,

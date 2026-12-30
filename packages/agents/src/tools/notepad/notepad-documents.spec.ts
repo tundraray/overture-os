@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import type { Logger } from '@overture-os/common';
 import { DOCUMENT_MAX_CHARS } from '@overture-os/contracts';
 import type {
@@ -7,7 +9,6 @@ import type {
   ShareRow,
   SharesRepository,
 } from '@overture-os/db';
-import { describe, expect, it } from 'vitest';
 
 import type { DocumentEdit } from './edit-document';
 import { NotepadDocuments } from './notepad-documents';

@@ -1,6 +1,7 @@
+import type { useTranslations } from 'use-intl';
+
 import { formatModel, isProviderFailureReason } from '@overture-os/client';
 import { ModelUnavailableReasonSchema } from '@overture-os/contracts';
-import type { useTranslations } from 'use-intl';
 
 export type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
 

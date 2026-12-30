@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
+
 import {
   NEW_THREAD_TARGET,
   projectPath,
@@ -10,9 +11,8 @@ import {
 } from '@overture-os/client';
 import type { ProjectView } from '@overture-os/contracts';
 import { currentUser, threadSummary } from '@overture-os/contracts/testing';
+
 import { PageHeaderSlotProvider } from '../../page-header';
-import { TestAppPlatform } from '../../testing';
-import { TooltipProvider } from '../../tooltip';
 import { SidebarProvider } from '../../sidebar';
 import {
   createTestLiveSource,
@@ -22,6 +22,9 @@ import {
   server,
   waitFor,
 } from '../../test-support';
+import { TestAppPlatform } from '../../testing';
+import { TooltipProvider } from '../../tooltip';
+
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { MainView } from './main-view';
 

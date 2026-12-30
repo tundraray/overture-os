@@ -1,4 +1,5 @@
 import type { GrantEffect } from '@overture-os/contracts';
+
 import {
   allowedCatalogue,
   effectiveAccess,

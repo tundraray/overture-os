@@ -1,28 +1,21 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import { useEffect, useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
+import { useEffect, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   conversationName,
   isConversationShown,
   type FeedStore,
 } from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
+
+import { useAppPlatform, useLogger } from '../../../app-platform';
 import { BesideHeading } from '../../../beside-chat';
 import { leaveThenGo } from '../../../documents/leave-guard';
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { TabClosed, type GoneItem } from '../../../tab-state';
-import { TabError } from '../../../panel-read';
-import { CopyTyped } from '../../../thread-notice';
 import { focusShellTarget } from '../../../focus';
-import { isFinePointer } from '../../../use-media-query';
-import {
-  FeedProvider,
-  FeedRuntimeProvider,
-} from '../../chat/feed/feed-context';
-import { sendFromSeat, useFeedRuntime } from '../../chat/feed/use-feed-runtime';
 import {
   BesideTabContext,
   useBesideOpener,
@@ -32,17 +25,27 @@ import {
   useShellServices,
   useShellStatus,
 } from '../../../lib/shell/shell-services';
+import { useAssistant } from '../../../lib/shell/use-assistant';
+import { TabError } from '../../../panel-read';
+import { TabClosed, type GoneItem } from '../../../tab-state';
+import { CopyTyped } from '../../../thread-notice';
+import { isFinePointer } from '../../../use-media-query';
+import {
+  FeedProvider,
+  FeedRuntimeProvider,
+} from '../../chat/feed/feed-context';
+import { sendFromSeat, useFeedRuntime } from '../../chat/feed/use-feed-runtime';
 import { MessageEditProvider } from '../../chat/thread/message-edit';
-import { Thread } from '../../chat/thread/thread.aui';
 import type { ThreadComponents } from '../../chat/thread/thread-context';
+import { Thread } from '../../chat/thread/thread.aui';
 import {
   ToMainChatButton,
   ToMainSelectionAction,
 } from '../../chat/thread/to-main-chat';
 import { THREAD_COMPONENTS } from '../main-view';
+
 import { BranchFromAnswerButton } from './branch-from-here';
 import { useChatTasks } from './schema-panel';
-import { useAssistant } from '../../../lib/shell/use-assistant';
 
 /**
  * The beside conversation's tab (feed-widgets design-beside.md, KD-1 – KD-3, KD-5; UXRD FW-11): another conversation of

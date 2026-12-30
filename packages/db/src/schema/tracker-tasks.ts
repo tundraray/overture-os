@@ -1,18 +1,20 @@
-import {
-  ActivityStatusSchema,
-  TrackerTaskPrioritySchema,
-  TrackerTaskStatusSchema,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   check,
   date,
   index,
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
+import {
+  ActivityStatusSchema,
+  TrackerTaskPrioritySchema,
+  TrackerTaskStatusSchema,
+} from '@overture-os/contracts';
+
 import { app } from './app';
 import { createdAt, externalText, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';

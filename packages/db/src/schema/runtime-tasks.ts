@@ -1,7 +1,5 @@
-import { TaskStatusSchema, WaitReasonSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   bigint,
   check,
   index,
@@ -10,7 +8,11 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
+import { TaskStatusSchema, WaitReasonSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { createdAt, externalJsonb, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';

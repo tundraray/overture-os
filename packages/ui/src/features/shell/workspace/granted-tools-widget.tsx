@@ -1,20 +1,23 @@
 'use client';
-import { useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
+
 import { LockOpen } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { GrantedTool, ToolPair } from '@overture-os/contracts';
+
 import { ApprovalButton } from '../../../approval-card';
-import { MoreRows } from '../../../more-rows';
 import { nearestSurvivingKey } from '../../../history-focus';
-import { useFeed } from '../../chat/feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { selectedPillElement } from '../../../workspace-panel';
+import { MoreRows } from '../../../more-rows';
 import {
   OverviewWidget,
   PREVIEW_ITEMS,
   rowName,
   type WidgetItems,
 } from '../../../overview-widget';
+import { selectedPillElement } from '../../../workspace-panel';
+import { useFeed } from '../../chat/feed/feed-context';
 
 /** A row's own state while its revocation is on its way or after it failed. */
 type RowState = 'busy' | 'failed' | undefined;

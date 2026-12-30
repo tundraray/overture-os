@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   FIX_TASK,
   roundFailed,
@@ -15,7 +17,6 @@ import {
   type TestRunView,
 } from '@overture-os/contracts';
 import type { TrainingRow } from '@overture-os/db';
-import { z } from 'zod';
 
 /**
  * The test run's rules its view and its summary share (create-and-test

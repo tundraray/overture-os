@@ -1,14 +1,14 @@
 import {
-  type AgentVersion,
-  type DeepAgentContent,
   GENERAL_PURPOSE_SUBAGENT,
   MEMORY_TOOLS,
   NOTEPAD_PAST_TOOL,
   NOTEPAD_TOOLS,
-  SUBAGENT_MAX_RUNS_MAX,
-  type Subagent,
-  TASK_TOOL,
   procedureToolName,
+  SUBAGENT_MAX_RUNS_MAX,
+  TASK_TOOL,
+  type AgentVersion,
+  type DeepAgentContent,
+  type Subagent,
 } from '@overture-os/contracts';
 
 import { descriptionLine } from '../start/chat-listing';

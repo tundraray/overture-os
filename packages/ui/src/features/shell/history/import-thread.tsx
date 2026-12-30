@@ -1,14 +1,16 @@
 'use client';
 
-import type { Ref } from 'react';
 import { FileUpIcon } from 'lucide-react';
-import { threadImportSizeRefusal, describeApiError } from '@overture-os/client';
-import { useTranslations } from 'use-intl';
+import type { Ref } from 'react';
 import { toast } from 'sonner';
-import { useThreadTransferErrors } from '../../../thread-transfer-errors';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useTranslations } from 'use-intl';
+
+import { describeApiError, threadImportSizeRefusal } from '@overture-os/client';
+
 import { useLogger } from '../../../app-platform';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { SidebarMenuAction } from '../../../sidebar-menu';
+import { useThreadTransferErrors } from '../../../thread-transfer-errors';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../tooltip';
 
 /** The button by "New chat" that opens the file choice. */

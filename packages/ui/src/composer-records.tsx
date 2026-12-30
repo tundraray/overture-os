@@ -1,44 +1,47 @@
 'use client';
+
+import {
+  Bot,
+  FlaskConicalIcon,
+  LayoutGrid,
+  Package,
+  ScrollText,
+  SquareTerminalIcon,
+  WandSparklesIcon,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   useFormatter,
   useLocale,
   useMessages,
   useTranslations,
 } from 'use-intl';
-import {
-  Bot,
-  LayoutGrid,
-  Package,
-  ScrollText,
-  Workflow,
-  SquareTerminalIcon,
-  WandSparklesIcon,
-  FlaskConicalIcon,
-  type LucideIcon,
-} from 'lucide-react';
-import {
-  isStartableKind,
-  type ChipRecord,
-  type CliExecutor,
-  type RecordKind,
-  type CurrentUser,
-  type RecordSummary,
-} from '@overture-os/contracts';
+
 import {
   canUseInChat,
   cliExecutorOfRecord,
   recordPath,
 } from '@overture-os/client';
+import {
+  isStartableKind,
+  type ChipRecord,
+  type CliExecutor,
+  type CurrentUser,
+  type RecordKind,
+  type RecordSummary,
+} from '@overture-os/contracts';
+
 import { builtinName } from './builtin-name';
-import { pluginName } from './plugin-action';
 import { ComposerActionRow } from './composer-add-menu';
-import { ShellLink } from './shell-link';
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from './dropdown-menu';
+import { pluginName } from './plugin-action';
+import { ShellLink } from './shell-link';
 
 export const TEST_RUN_ICON = FlaskConicalIcon;
 

@@ -1,6 +1,30 @@
 'use client';
 
-import { useIsMobile } from '../../../sidebar';
+import { LoaderCircleIcon } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  SELECTED_TARGET,
+  type MessageRecipients,
+} from '@overture-os/client';
+import {
+  CHAT_MESSAGE_MAX_LENGTH,
+  ThreadsErrorCodeSchema,
+} from '@overture-os/contracts';
+
+import { useLogger } from '../../../app-platform';
 import { Button } from '../../../button';
 import {
   Dialog,
@@ -10,42 +34,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../dialog';
-import { Textarea } from '../../../textarea';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
-import { LoaderCircleIcon } from 'lucide-react';
-import { useTranslations } from 'use-intl';
-import { toast } from 'sonner';
-import { useStore } from 'zustand';
-import {
-  CHAT_MESSAGE_MAX_LENGTH,
-  ThreadsErrorCodeSchema,
-} from '@overture-os/contracts';
 import { FormError, FormNote } from '../../../form-feedback';
-import {
-  describeApiError,
-  isApiRequestError,
-  SELECTED_TARGET,
-  type MessageRecipients,
-} from '@overture-os/client';
-import { useLogger } from '../../../app-platform';
 import { noteThreadMessageAccepted } from '../../../lib/shell/message-accepted';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { failedText } from '../../../server-text';
-import { useApplePlatform } from '../../../shell-shortcuts';
-import { sendRefusalText } from '../../../send-refusal';
 import {
   isAccepted,
   RecipientRows,
   type AnsweredRecipient,
   type Recipient,
 } from '../../../recipient-rows';
+import { sendRefusalText } from '../../../send-refusal';
+import { failedText } from '../../../server-text';
+import { useApplePlatform } from '../../../shell-shortcuts';
+import { useIsMobile } from '../../../sidebar';
+import { Textarea } from '../../../textarea';
 
 /** While editing the text lives in the saved draft; from the first send on it stays as it was sent. */
 type Stage =

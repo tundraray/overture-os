@@ -1,7 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+
 import type { MyModels } from '@overture-os/contracts';
 import { PLAIN_MY_MODEL } from '@overture-os/contracts/testing';
+
 import {
   render,
   screen,
@@ -10,6 +12,7 @@ import {
   within,
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
+
 import { ModelsSection } from './models-section';
 
 // Intl separates a Russian amount and its currency sign with U+00A0.

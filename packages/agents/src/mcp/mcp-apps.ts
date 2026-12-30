@@ -1,3 +1,7 @@
+import type { ReadResourceResult } from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   MCP_APP_MIME_TYPE,
@@ -7,9 +11,6 @@ import {
   type McpAppToolResult,
 } from '@overture-os/contracts';
 import { McpServersRepository } from '@overture-os/db';
-import type { ReadResourceResult } from '@modelcontextprotocol/client';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import type {
   AccessAudit,
@@ -26,14 +27,15 @@ import {
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
 import { maskValue } from '../tools/results/large-result';
+
 import { McpAccounts } from './mcp-accounts';
-import { type McpAnswer, McpClient } from './mcp-client';
+import { McpClient, type McpAnswer } from './mcp-client';
 import type { McpFailure } from './mcp-failure';
 import { sendToMcp } from './mcp-send';
 import {
-  type McpAppServer,
   mcpAppCallVerdict,
   mcpAppServerOpen,
+  type McpAppServer,
 } from './mcp-tool';
 
 /**

@@ -1,7 +1,9 @@
 import './instrument';
+
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Agent, setGlobalDispatcher } from 'undici';
+
 import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 import { NestLoggerAdapter } from './logging/nest-logger.adapter';

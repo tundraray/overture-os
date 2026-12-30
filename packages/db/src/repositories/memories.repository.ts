@@ -1,4 +1,3 @@
-import { MemoryVersionKindSchema } from '@overture-os/contracts';
 import {
   and,
   desc,
@@ -7,9 +6,12 @@ import {
   isNull,
   ne,
   or,
-  type SQL,
   sql,
+  type SQL,
 } from 'drizzle-orm';
+
+import { MemoryVersionKindSchema } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identityUsers, memories, memoryVersions } from '../schema';
 

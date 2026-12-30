@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { setUnauthorizedHandler } from './api-request';
-import { createTestLiveSource, silentAnnouncer } from './testing';
-import { server } from './test-setup';
 import { createLiveStore } from './live-store';
+import { server } from './test-setup';
+import { createTestLiveSource, silentAnnouncer } from './testing';
 
 afterEach(() => {
   setUnauthorizedHandler(null);

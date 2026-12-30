@@ -11,6 +11,10 @@
 //
 // acProof: AC-01.1 (the engine half: the hook runs in the interrupt transaction after the fence): this test; AC-01.7 (the engine half: no hook call without the transaction): packages/agents INT-2.
 
+import { sql } from 'drizzle-orm';
+import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import type { Db } from '@overture-os/db';
 import { newUser, waitFor } from '@overture-os/db/testing';
 import type {
@@ -19,9 +23,7 @@ import type {
   TaskHandler,
   TaskInterruptHookInput,
 } from '@overture-os/runtime';
-import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import { closeRuntimeDb, handlerRowsOf } from './support/runtimeDb';
 import {
   createRuntimeHarness,

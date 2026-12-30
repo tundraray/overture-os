@@ -1,8 +1,5 @@
 'use client';
 
-import { useId, type ComponentProps, type ReactNode, type Ref } from 'react';
-import { useTranslations } from 'use-intl';
-import { DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import {
   ArchiveIcon,
   FileUpIcon,
@@ -12,7 +9,12 @@ import {
   SquarePenIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useId, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { useTranslations } from 'use-intl';
+
 import { Button } from './button';
+import { DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
+import { THREAD_LINK_ATTRIBUTE } from './history-focus';
 import {
   SidebarContent,
   SidebarGroup,
@@ -23,7 +25,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from './sidebar-menu';
-import { THREAD_LINK_ATTRIBUTE } from './history-focus';
 import { cn } from './utils';
 
 export function ChatSidebar({

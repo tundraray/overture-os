@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useState, type FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { ArrowLeft, Check } from 'lucide-react';
+import { useEffect, useState, type FC } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import { Button } from '../../../button';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
+
 import {
   SELECTION_ACTION_CLASS,
   useSelectedFragment,

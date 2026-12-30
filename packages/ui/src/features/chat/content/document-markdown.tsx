@@ -1,10 +1,12 @@
 'use client';
 
-import type { MarkdownTextPrimitiveProps } from '@assistant-ui/react-markdown';
 import { TextMessagePartProvider } from '@assistant-ui/react';
+import type { MarkdownTextPrimitiveProps } from '@assistant-ui/react-markdown';
+
 import { Skeleton } from '../../../skeleton';
-import { MarkdownText } from './markdown-text';
 import { visualizationLanguages } from '../inline-vis/inline-visualization';
+
+import { MarkdownText } from './markdown-text';
 
 /** The Markdown of a document or a file: the answer's look and the visualization code languages. */
 export function DocumentMarkdown({ text }: { text: string }) {

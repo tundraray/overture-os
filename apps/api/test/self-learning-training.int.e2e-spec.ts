@@ -14,48 +14,50 @@
 //   the random order (unit `assessment.spec.ts` in packages/agents); the memory rule outside a training tree is self-learning-memory.
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { AgentTurnMessage } from '@overture-os/agents';
 import {
   conversationMessages,
   createLatch,
   modelError,
+  userText,
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedReply,
-  userText,
 } from '@overture-os/agents/testing';
-import type { AgentTurnMessage } from '@overture-os/agents';
 import {
   AgentMemoryViewSchema,
   ASSESSED_TASKS_MIN,
   BUILTIN_NAMES,
   JUDGE_BUILTIN_KEY,
+  pinnedRecordIds,
   QualityDimensionSchema,
   RecordDetailSchema,
+  SelfLearningSettingsSchema,
   TrainingActivatedSchema,
   TrainingStartedSchema,
   TrainingStateSchema,
   TrainingViewSchema,
-  SelfLearningSettingsSchema,
   type AgentMemoryView,
   type CreateRecordBody,
   type DeepAgentBodyContent,
   type HistoryEntry,
-  pinnedRecordIds,
   type RecordDetail,
   type Script,
   type TrainingView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   grantTo,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';

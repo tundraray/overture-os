@@ -1,16 +1,20 @@
+import { describe, expect, it } from 'vitest';
+
+import { canUseInChat } from '@overture-os/client';
 import type {
   AgentBodyContent,
   MissingRight,
   RecordSummary,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
 import {
   deepAgentContent,
   fixtureId,
   recordSummary,
 } from '@overture-os/contracts/testing';
-import { canUseInChat } from '@overture-os/client';
+
+import { changedFields } from '../../record-changes';
 import { testTranslator } from '../../test-support';
+
 import {
   changedAfterRun,
   changedFieldLabel,
@@ -19,7 +23,6 @@ import {
   shownInLibrary,
   type AgentDefinition,
 } from './record-rules';
-import { changedFields } from '../../record-changes';
 
 const t = testTranslator('library');
 /** Changed fields as the form names them, from the English catalogue. */

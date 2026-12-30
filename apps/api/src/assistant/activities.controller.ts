@@ -1,7 +1,10 @@
 import { Controller, Get, Param, Req } from '@nestjs/common';
+
 import type { ActivityList, ActivityView } from '@overture-os/contracts';
+
 import { RouteOutcome } from '../common/route-logging.interceptor';
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { ActivitiesService } from './activities.service';
 
 /**

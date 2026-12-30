@@ -1,18 +1,20 @@
 import { z } from 'zod';
+
 import {
-  ThreadDocumentsViewSchema,
   DocumentSchema,
   DocumentVersionSchema,
   DocumentVersionsViewSchema,
-  type ThreadDocumentsView,
+  ThreadDocumentsViewSchema,
+  type AcceptProposalBody,
   type Document,
-  type SaveDocumentBody,
   type DocumentVersion,
   type DocumentVersionsView,
-  type RevertDocumentBody,
-  type AcceptProposalBody,
   type RejectProposalBody,
+  type RevertDocumentBody,
+  type SaveDocumentBody,
+  type ThreadDocumentsView,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 const documentRoute = (documentId: number): string =>

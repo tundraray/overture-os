@@ -10,11 +10,13 @@
 //     children are not written by the wake-up; the woken parent creates a new group while the third child of the old one
 //     runs, and the end of that third child does not wake it.
 
+import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import { CHILD_FINISHED_KIND } from '@overture-os/contracts';
 import { newUser, waitFor } from '@overture-os/db/testing';
 import type { StepResult, TaskHandler } from '@overture-os/runtime';
-import { afterAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   childRowsOf,
   closeRuntimeDb,
@@ -28,9 +30,9 @@ import {
 import {
   awaitingParentHandler,
   createGateBook,
+  uniqueType,
   type GateBook,
   type StepView,
-  uniqueType,
 } from './support/testHandlers';
 
 const TEST_TIMEOUT_MS = 60_000;

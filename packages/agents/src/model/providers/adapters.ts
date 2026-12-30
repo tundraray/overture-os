@@ -1,20 +1,23 @@
-import { MEGABYTE, type ModelProviderKind } from '@overture-os/contracts';
-import type { FileThresholds } from '../file-parts';
-import type { JsonValue } from '../mastra-turn';
-import type { ProviderConnection } from './provider-registry';
-import {
-  field,
-  type ModelsPage,
-  readAnthropicPage,
-  readGeminiPage,
-  readOpenAICompatiblePage,
-} from './model-list';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import {
   createOpenAICompatible,
   type OpenAICompatibleProvider,
 } from '@ai-sdk/openai-compatible';
+
+import { MEGABYTE, type ModelProviderKind } from '@overture-os/contracts';
+
+import type { FileThresholds } from '../file-parts';
+import type { JsonValue } from '../mastra-turn';
+
+import {
+  field,
+  readAnthropicPage,
+  readGeminiPage,
+  readOpenAICompatiblePage,
+  type ModelsPage,
+} from './model-list';
+import type { ProviderConnection } from './provider-registry';
 
 /** Whether the texts are kept (`document`) or are the question searched with (`query`). */
 export type EmbeddingInputType = 'document' | 'query';
@@ -229,8 +232,7 @@ const anthropicAdapter: ProviderAdapter = {
   contextOverflow(statusCode, body) {
     const error = overflowText(statusCode, body);
     return (
-      error !== null &&
-      error.type === 'invalid_request_error' &&
+      error?.type === 'invalid_request_error' &&
       error.message.startsWith('prompt is too long')
     );
   },

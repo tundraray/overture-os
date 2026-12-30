@@ -1,14 +1,17 @@
-import type { ComponentProps } from 'react';
-import { EDIT_RECORD_TOOL, PROPOSE_STEPS_TOOL } from '@overture-os/contracts';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
 import type { ToolCallArtifact } from '@overture-os/client';
+import { EDIT_RECORD_TOOL, PROPOSE_STEPS_TOOL } from '@overture-os/contracts';
+
 import {
   render,
   screen,
-  within,
   ShellServicesProvider,
+  within,
 } from '../../../test-support';
+
 import { ToolFallback } from './tool-fallback.aui';
 
 const store = vi.hoisted(() => ({ parts: [] as readonly unknown[] }));

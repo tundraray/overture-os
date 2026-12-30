@@ -8,11 +8,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { prepareProcess } from '#executor/prepare-process';
 import {
+  createFrameDecoder,
+  encodeFrame,
   type ExecutorMessage,
   type HostMessage,
   type ReplyMessage,
-  createFrameDecoder,
-  encodeFrame,
 } from '#executor/protocol';
 import { runScript } from '#executor/sandbox';
 

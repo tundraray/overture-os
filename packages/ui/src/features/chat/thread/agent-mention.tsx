@@ -1,35 +1,39 @@
 'use client';
-import {
-  useState,
-  useMemo,
-  useId,
-  useLayoutEffect,
-  type ComponentProps,
-} from 'react';
+
 import {
   ComposerPrimitive,
   useAui,
   useAuiState,
-  type TriggerCategory,
   type TriggerAdapter,
+  type TriggerCategory,
   type TriggerItem,
   type TriggerMatcher,
 } from '@assistant-ui/react';
-import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
 import {
-  type AgentMention,
-  type ComposerOption,
-  type ComposerGroup,
-  useComposerTriggers,
-  serverMatched,
-  ComposerOptionGroups,
-  ComposerOptionLabel,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+} from 'react';
+
+import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
+
+import {
   COMPOSER_LIST_CLASS,
   COMPOSER_OPTION_CLASS,
+  ComposerOptionGroups,
+  ComposerOptionLabel,
+  serverMatched,
+  useComposerTriggers,
+  type AgentMention,
+  type ComposerGroup,
+  type ComposerOption,
 } from '../../../composer-triggers';
 import { useCompactCommand } from '../../../history-mark';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
+
 import {
   seedOfRow,
   useAgentCommands,

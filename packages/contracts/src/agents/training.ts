@@ -1,4 +1,8 @@
 import { z } from 'zod';
+
+import { LanguageSchema } from '../access/identity';
+import { ApiErrorSchema } from '../conversations/threads';
+
 import {
   DeepAgentContentSchema,
   IdSchema,
@@ -6,9 +10,7 @@ import {
   SkillContentSchema,
   StartableKindSchema,
 } from './library';
-import { LanguageSchema } from '../access/identity';
 import { SessionTaskStatusSchema, TaskStatusSchema } from './runtime';
-import { ApiErrorSchema } from '../conversations/threads';
 
 /**
  * The trainer's own tools (design-training.md); `try_script` is `TRY_SCRIPT_TOOL`. Read by position: a new tool goes

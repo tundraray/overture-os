@@ -1,7 +1,8 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setTestMedia } from './testing';
+
 import { focusAfterNewChat, focusShellTarget } from './focus';
+import { setTestMedia } from './testing';
 import { isFinePointer } from './use-media-query';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };

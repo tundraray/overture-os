@@ -1,4 +1,5 @@
 import type { HttpException } from '@nestjs/common';
+
 import { apiError } from '../common/api-error';
 
 /**

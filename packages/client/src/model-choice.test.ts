@@ -1,9 +1,11 @@
+import { describe, expect, it } from 'vitest';
+
 import type {
   ModelReasoningLevel,
   MyModel,
   ReasoningLevel,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
+
 import { choiceFor, depthItems, modelMenu } from './model-choice';
 
 const row = (model: string, reasoning: boolean): MyModel => ({

@@ -1,8 +1,9 @@
 'use client';
 
-import { cn } from '../utils';
 import { useState, type ReactNode } from 'react';
+
 import { CollapsibleContent, CollapsibleRoot } from '../collapsible-root';
+import { cn } from '../utils';
 
 /**
  * The area of a feed card that shows what the agent is writing: its last lines, faded at the top, with no scroll of its

@@ -1,7 +1,7 @@
 import {
+  TaskStatusSchema,
   type LiveEvent,
   type RuntimeTreeSignal,
-  TaskStatusSchema,
 } from '@overture-os/contracts';
 
 import { isUuid } from '../../common/is-uuid';

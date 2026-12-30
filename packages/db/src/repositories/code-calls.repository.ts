@@ -1,9 +1,11 @@
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+
 import {
-  type ToolOutcome,
   ToolOutcomeSchema,
+  type ToolOutcome,
   type ToolRefusalReason,
 } from '@overture-os/contracts';
-import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { codeCalls } from '../schema';
 

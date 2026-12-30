@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
+
 import {
   parseShellRoute,
   projectSidebarOf,
@@ -14,6 +15,7 @@ import {
   useShellServices,
   useSidebar,
 } from '@overture-os/ui';
+
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { watchOtherUser } from '@/features/auth/other-user-watch';
 import { logger } from '@/lib/logger';
@@ -21,6 +23,7 @@ import {
   SIDEBAR_PROJECT_COOKIE,
   type SidebarProject,
 } from '@/lib/shell/sidebar-settings';
+
 import { createWebShellServices } from './create-web-shell-services';
 import { PushConnection } from './notifications/push-connection';
 import { usePushNotifications } from './notifications/use-push-notifications';

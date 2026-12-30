@@ -1,3 +1,4 @@
+import { type RecordHeader, type ResolvedRecord } from '@overture-os/agents';
 import {
   ALL_SERVERS,
   contentParts,
@@ -9,13 +10,14 @@ import {
   type RecordDetail,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { type RecordHeader, type ResolvedRecord } from '@overture-os/agents';
+
 import type { LibraryRecord } from '../library.types';
+
 import {
-  type CompositionView,
-  type PluginParts,
   pluginComposition,
   pluginMissingRights,
+  type CompositionView,
+  type PluginParts,
 } from './plugin-composition';
 import {
   inPlugin,

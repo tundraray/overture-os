@@ -107,7 +107,7 @@ export function snippetOf(row: Headline): MarkedText {
   const prefix = before ? ELLIPSIS : '';
   const shift = prefix.length - start;
   return {
-    text: `${prefix}${text.slice(start, end).replace(/[\r\n]/g, ' ')}${after ? ELLIPSIS : ''}`,
+    text: `${prefix}${text.slice(start, end).replaceAll(/[\r\n]/g, ' ')}${after ? ELLIPSIS : ''}`,
     marks: marks
       .filter((mark) => mark.end > start && mark.start < end)
       .map((mark) => ({

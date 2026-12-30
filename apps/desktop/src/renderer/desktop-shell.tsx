@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   ChatShell,
   isHeld,
   SidebarProvider,
   useShellServices,
 } from '@overture-os/ui';
+
 import { DesktopAppPlatform } from './app-platform';
 import { logger } from './logger';
 import { TabRow } from './tab-row';

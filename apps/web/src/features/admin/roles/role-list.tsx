@@ -1,25 +1,27 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { adminRecordPath, audienceApi } from '@overture-os/client';
+import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
 import {
-  Button,
-  StateBadge,
   builtinRoleName,
+  Button,
   DataTable,
+  PageHeader,
   resourceTableState,
+  StateBadge,
+  useAdminTitles,
   type DataTableColumn,
   type DataTableRow,
-  PageHeader,
-  useAdminTitles,
 } from '@overture-os/ui';
-import { useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
 
 import { ClearableSearch } from '@/components/clearable-search';
 import { useResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
+
 import { RoleNameDialog } from './role-name-dialog';
-import { adminRecordPath, audienceApi } from '@overture-os/client';
 
 type RolesTranslator = ReturnType<typeof useTranslations<'admin.roles'>>;
 

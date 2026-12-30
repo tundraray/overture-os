@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { titleAroundMark } from './search-result';
 
 // A title match whose found word lies past the row's one-line truncation showed no mark at all.

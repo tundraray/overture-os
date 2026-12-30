@@ -1,15 +1,15 @@
 import {
-  type BaseReplay,
-  type DeepAgentContent,
   DeepAgentContentSchema,
   parseSettingsValue,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   TaskStatusSchema,
+  type BaseReplay,
+  type DeepAgentContent,
 } from '@overture-os/contracts';
 import type {
-  AgentTrainingRow,
   AgentsRepository,
+  AgentTrainingRow,
   ConversationsRepository,
   RuntimeModelCallsRepository,
   SettingsRepository,
@@ -20,6 +20,7 @@ import type { AccessGate } from '../access-gate';
 import type { History } from '../session/history';
 import { refused, type ToolCaller, type ToolRefusal } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
+
 import { pickPastTasks } from './round-rules';
 
 /** The administrator's `self_learning_settings`, read where a training or a test run needs them. */

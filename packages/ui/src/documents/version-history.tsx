@@ -1,10 +1,11 @@
 'use client';
 
-import { cn } from '../utils';
-import { StateBadge } from '../state-badge';
-import { Skeleton } from '../skeleton';
 import type { ReactNode, Ref } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { Skeleton } from '../skeleton';
+import { StateBadge } from '../state-badge';
+import { cn } from '../utils';
 
 /**
  * The parts every version history draws the same (design-system version-history.md): the list frame, the Caption

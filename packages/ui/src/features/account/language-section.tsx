@@ -3,13 +3,16 @@
 import { useEffect, useId, useRef, useTransition } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { LanguageSchema, type Language } from '@overture-os/contracts';
+
 import { userApi, type CurrentUserStore } from '@overture-os/client';
+import { LanguageSchema, type Language } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
 import { settingsHeading } from '../../focus';
 import { Label } from '../../label';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { RadioGroupItem } from '../../radio-group';
+
 import { ChoiceGroup } from './choice-group';
 
 /** MC-2: each language is named in itself, so the option carries its own `lang` (UXRD Accessibility). */

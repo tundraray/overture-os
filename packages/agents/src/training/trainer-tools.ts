@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   DeepAgentContentSchema,
@@ -7,10 +9,9 @@ import {
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
 } from '@overture-os/contracts';
-import { roundJudged } from './test-run-phase';
 import type {
-  AgentTrainingRow,
   AgentsRepository,
+  AgentTrainingRow,
   ConversationsRepository,
   DocumentsRepository,
   MemoriesRepository,
@@ -20,47 +21,48 @@ import type {
   TrainingsRepository,
 } from '@overture-os/db';
 import type { TaskControl } from '@overture-os/runtime';
-import { z } from 'zod';
 
 import type { AccessGate } from '../access-gate';
 import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
+import type { History } from '../session/history';
 import {
   pinnedSkills,
   type RecordHeader,
   type RecordLibrary,
 } from '../start/record-library';
-import type { History } from '../session/history';
 import {
-  PageArgsShape,
   pageAnswer,
+  PageArgsShape,
   readPage,
 } from '../tools/results/large-result';
 import {
-  type OutsideAgentTool,
   refused,
+  type OutsideAgentTool,
   type ToolCaller,
   type ToolRunResult,
 } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
+
 import { behaviourProfile } from './behaviour-profile';
 import {
   answerOf,
   firstPhrase,
-  type PastRunTree,
   pastRunTree,
   profiledCalls,
   readPastRun,
   runsOf,
   storedAnswer as storedAnswerOf,
+  type PastRunTree,
 } from './past-run';
 import { roundStandings, trainingStatus } from './recommendations';
 import { readRunProfile } from './run-profile';
+import { roundJudged } from './test-run-phase';
 import { reportDocument } from './trainer-step';
 import {
   pastTaskIds,
   reAsksOf,
-  type TrainingBase,
   trainingBase,
+  type TrainingBase,
 } from './training-reads';
 import {
   pinnedVersionIds,

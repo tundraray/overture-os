@@ -24,6 +24,14 @@
 // - not automated: the training tree's `ask_user` (the existing `sendUnasked` path).
 
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { skillScriptToolName } from '@overture-os/agents';
+import {
+  CATALOGUE_HEADINGS,
+  listUnder,
+  toldState,
+} from '@overture-os/agents/testing';
 import {
   AGENTS_QUESTION_CONFIRMATION,
   AnswersInvalidErrorSchema,
@@ -40,14 +48,8 @@ import {
   type CreateRecordBody,
   type SkillContent,
 } from '@overture-os/contracts';
-import { skillScriptToolName } from '@overture-os/agents';
-import {
-  CATALOGUE_HEADINGS,
-  listUnder,
-  toldState,
-} from '@overture-os/agents/testing';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -55,7 +57,7 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,

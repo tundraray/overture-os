@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
+
 import type {
   PushOutcome,
   PushPayload,
   WebPushKeys,
 } from '@overture-os/contracts';
 import type { PushSubscriptionRow } from '@overture-os/db';
-import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
 
 /** A push service that has not answered in this time is `unreachable` (KD-7, NFR-01). */
 const PUSH_TIMEOUT_MS = 5_000;

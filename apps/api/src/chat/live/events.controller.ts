@@ -6,11 +6,14 @@ import {
   Sse,
   type MessageEvent,
 } from '@nestjs/common';
+import { defer, finalize, map, type Observable } from 'rxjs';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import { EventsQuerySchema, type EventsQuery } from '@overture-os/contracts';
-import { defer, finalize, map, type Observable } from 'rxjs';
+
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
+
 import { parseWatch } from './live-filter';
 import { LiveHub } from './live-hub';
 

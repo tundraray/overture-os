@@ -1,4 +1,5 @@
 import { PresentArgsSchema } from '@overture-os/contracts';
+
 /** JSON of a fragment's text; `undefined` while it is cut off or not JSON. */
 export function jsonOf(code: string): unknown {
   try {

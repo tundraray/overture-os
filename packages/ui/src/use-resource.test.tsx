@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { ApiRequestError } from '@overture-os/client';
-import { usePagedResource, useResource, type Page } from './use-resource';
+
 import { act, fireEvent, render, renderHook, screen } from './test-support';
 import { silentLogger } from './testing/app-platform';
-import { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
+import { useDebouncedValue, USER_SEARCH_DELAY_MS } from './use-debounced-value';
+import { usePagedResource, useResource, type Page } from './use-resource';
 
 afterEach(() => {
   vi.useRealTimers();

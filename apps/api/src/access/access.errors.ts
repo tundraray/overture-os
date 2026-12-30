@@ -1,9 +1,11 @@
 import type { HttpException } from '@nestjs/common';
+
 import type {
   ModelDefaultInvalidReason,
   ModelProviderInvalidReason,
   ModelPurpose,
 } from '@overture-os/contracts';
+
 import { apiError, httpErrorWith } from '../common/api-error';
 
 /**

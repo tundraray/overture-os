@@ -1,11 +1,5 @@
+import { sql, type SQL } from 'drizzle-orm';
 import {
-  CALL_RECORD_KINDS,
-  type HistoryEntryKind,
-  HistoryEntryKindSchema,
-} from '@overture-os/contracts';
-import { type SQL, sql } from 'drizzle-orm';
-import {
-  type AnyPgColumn,
   check,
   index,
   integer,
@@ -13,10 +7,18 @@ import {
   text,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
+import {
+  CALL_RECORD_KINDS,
+  HistoryEntryKindSchema,
+  type HistoryEntryKind,
+} from '@overture-os/contracts';
+
 import { app } from './app';
-import { createdAt, externalJsonb, isOneOf, searchVector } from './helpers';
 import { conversations } from './conversations';
+import { createdAt, externalJsonb, isOneOf, searchVector } from './helpers';
 
 /**
  * The entries a search reads: the texts the feed shows (conversation-search KD-3). Call records, notices,

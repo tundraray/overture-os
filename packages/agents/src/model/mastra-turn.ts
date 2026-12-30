@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto';
-
-import type { FileSummary, ReasoningLevel } from '@overture-os/contracts';
-import type { CallUsage } from '@overture-os/runtime';
 import { Agent } from '@mastra/core/agent';
 import { MastraError } from '@mastra/core/error';
 import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
 
+import type { FileSummary, ReasoningLevel } from '@overture-os/contracts';
+import type { CallUsage } from '@overture-os/runtime';
+
 import { jsonObjectOf } from '../json-object';
 import type { AnswerPart, RequestTool } from '../session/history-entries';
+
 import {
+  providerAdapter,
   type LanguageModel,
   type ProviderOptions,
-  providerAdapter,
 } from './providers/adapters';
 import type { ProviderConnection } from './providers/provider-registry';
 

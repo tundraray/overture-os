@@ -1,6 +1,7 @@
 import type { TabRelay } from '@overture-os/client';
 import type { CurrentUser } from '@overture-os/contracts';
 import { createShellServices, type ShellServices } from '@overture-os/ui';
+
 import { logger } from './logger';
 import { createNotificationsStore } from './notifications';
 import { DESKTOP_SECTIONS } from './sections';

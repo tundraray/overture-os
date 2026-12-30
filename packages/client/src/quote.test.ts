@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { quotedText } from './quote';
 
 // chat-library AC-11.4, composer-context UXRD SQ-02: the quote goes first, every line behind «> », whole; a quote alone

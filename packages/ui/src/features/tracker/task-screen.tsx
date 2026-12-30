@@ -1,17 +1,20 @@
 'use client';
 
-import { trackerTaskPath } from '@overture-os/contracts';
 import { useTranslations } from 'use-intl';
+
 import { trackerPath } from '@overture-os/client';
-import { useAppPlatform } from '../../app-platform';
+import { trackerTaskPath } from '@overture-os/contracts';
+
 import { isNotFound } from '../../admin-errors';
+import { useAppPlatform } from '../../app-platform';
 import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
 import { ThreadNotice } from '../../thread-notice';
-import { TaskSkeleton } from './task-layout';
+
 import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-body';
+import { TaskSkeleton } from './task-layout';
 
 /**
  * The task screen `/tasks/<id>` (TT-05 – TT-09), the page frame of the task's body (tracker-chat KD-5): its header

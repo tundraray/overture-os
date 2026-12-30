@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+
 import {
   CreateRecordBodySchema,
   DeepAgentContentSchema,
-  type NameCandidate,
   nameWinner,
   SkillContentSchema,
   UpdateRecordBodySchema,
+  type NameCandidate,
 } from './library';
 
 const MODEL = 'anthropic/claude-haiku-5-5';

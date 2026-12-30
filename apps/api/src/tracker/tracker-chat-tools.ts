@@ -4,14 +4,15 @@ import {
   Injectable,
   type OnModuleInit,
 } from '@nestjs/common';
+
 import {
   AgentsError,
   done,
-  type InCommitAgentTool,
   inRootLaunchSet,
-  type RecordHeader,
   refused,
   ToolRegistry,
+  type InCommitAgentTool,
+  type RecordHeader,
   type ToolRefusal,
   type ToolReview,
 } from '@overture-os/agents';
@@ -21,25 +22,27 @@ import {
   isStartableKind,
   LanguageSchema,
   LIST_TASKS_TOOL,
-  type ListTasksArgs,
   ListTasksArgsSchema,
   MANAGE_TASK_TOOL,
-  type TaskCall,
   TaskCallSchema,
-  type TaskConfirmationContent,
-  type TaskDone,
   taskDoneLine,
-  type TaskToolArgs,
+  taskLine,
   TaskToolArgsSchema,
   TRACKER_LABELS_MAX,
   TrackerErrorCodeSchema,
+  type ListTasksArgs,
+  type TaskCall,
+  type TaskConfirmationContent,
+  type TaskDone,
+  type TaskToolArgs,
   type TrackerTaskSummary,
-  taskLine,
 } from '@overture-os/contracts';
 import { Db } from '@overture-os/db';
 import { inSavepoint } from '@overture-os/runtime';
+
 import { errorCodeOf } from '../common/api-error';
 import { UsersService } from '../identity/users/users.service';
+
 import { TrackerService } from './tracker.service';
 
 // ---------- Descriptions ----------

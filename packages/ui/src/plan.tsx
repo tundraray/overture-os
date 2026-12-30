@@ -30,9 +30,9 @@
 
 import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import type { SessionTaskStatus } from '@overture-os/contracts';
-import { cn } from './utils';
-import { MoreRows } from './more-rows';
+
 import { TaskStatusGlyph } from './agent-status';
 import {
   CollapsibleContent,
@@ -40,6 +40,8 @@ import {
   CollapsibleTrigger,
 } from './collapsible-root';
 import { ShimmerLabel } from './documents/form-parts';
+import { MoreRows } from './more-rows';
+import { cn } from './utils';
 
 /** How many tasks show before the rest fold under «N more», as in the original. */
 const INITIAL_VISIBLE_TODO_COUNT = 4;

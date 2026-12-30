@@ -1,5 +1,7 @@
 'use client';
+
 import type { Ref } from 'react';
+
 import { Input } from './input';
 
 type TokenFieldProps = {

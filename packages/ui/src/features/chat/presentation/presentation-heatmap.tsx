@@ -1,7 +1,8 @@
 'use client';
 
-import type { PresentBlock } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import type { PresentBlock } from '@overture-os/contracts';
 
 type Heatmap = Extract<PresentBlock, { kind: 'heatmap' }>;
 

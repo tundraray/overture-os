@@ -1,33 +1,35 @@
 'use client';
 
-import {
-  cn,
-  StateBadge,
-  isNotFound,
-  providerRules,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { useId, useState, type ReactNode } from 'react';
+
+import { adminPath, isApiRequestError } from '@overture-os/client';
 import {
   IdentityErrorCode,
   PROVIDER_NAME_MAX_LENGTH,
   type ProviderView,
   type UpdateProviderBody,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminTextField,
+  CAPTION,
+  cn,
+  isNotFound,
+  PageHeader,
+  providerRules,
+  RecordPlaceholder,
+  StateBadge,
+  ThreadNotice,
+  useAdminTitles,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { isApiRequestError, adminPath } from '@overture-os/client';
 import { CopyValue } from '@/components/copy-value';
 import { SecretField } from '@/components/secret-field';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+
 import {
   GoogleWarning,
   PROVIDER_TYPE_LABEL,

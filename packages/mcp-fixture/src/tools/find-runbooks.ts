@@ -1,6 +1,8 @@
 import { z } from 'zod';
+
 import { LOG_SERVICES } from '../dataset';
-import { type FixtureTool, parseArgs } from './fixture-tool';
+
+import { parseArgs, type FixtureTool } from './fixture-tool';
 
 const FindRunbooksArgsSchema = z.strictObject({
   service: z.enum(LOG_SERVICES).meta({ title: 'Service' }),

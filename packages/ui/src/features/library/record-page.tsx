@@ -1,36 +1,23 @@
 'use client';
 
-import { Button, buttonVariants } from '../../button';
-import { builtinDescription, builtinName } from '../../builtin-name';
-import { type Resource } from '../../use-resource';
-import { isNotFound } from '../../admin-errors';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { PageContainer } from '../../page-container';
-import { LINK_CLASS } from '../../markdown-classes';
-import { ShellLink } from '../../shell-link';
-import { useShellServices } from '../../lib/shell/shell-services';
-import {
-  recipientNote,
-  type EditorRecord,
-  type ShownRecord,
-} from './record-rules';
-import { RecordLabel } from './record-label';
-import { useRecordInChat } from './use-in-chat';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
-import { DefinitionRow } from '../../agent-definition-view';
-import { DefinitionView } from './definition-view';
-import { RecordSkeleton } from './record-skeleton';
-import { useCopyRecord } from './copy-record';
-import { BLANK_SKILL, blankAgent } from './agent-fields';
-import { AgentScripts } from './agent-script';
-import { PluginPage } from './plugin-page';
-import { RecordEditor, useCreatedHandoff } from './record-editor';
-import { useId, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import {
+  adminRecordPath,
+  canUseInChat,
+  cliExecutorOfRecord,
+  formatModel,
+  LIBRARY_PATH,
+  libraryApi,
+  newRecordPath,
+  models as readModels,
+  recordPath,
+  type FormKind,
+  type ModelNames,
+} from '@overture-os/client';
 import {
   LanguageSchema,
   type LibraryChoices,
@@ -39,23 +26,38 @@ import {
   type RecordKind,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { useResource } from '../../use-resource';
+
+import { isNotFound } from '../../admin-errors';
+import { DefinitionRow } from '../../agent-definition-view';
+import { builtinDescription, builtinName } from '../../builtin-name';
+import { Button, buttonVariants } from '../../button';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useAdminRight } from '../../lib/shell/use-admin-right';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useLibraryListRead } from './use-library-list-read';
-import {
-  formatModel,
-  type FormKind,
-  type ModelNames,
-  adminRecordPath,
-  LIBRARY_PATH,
-  newRecordPath,
-  recordPath,
-  canUseInChat,
-  cliExecutorOfRecord,
-  models as readModels,
-  libraryApi,
-} from '@overture-os/client';
+import { LINK_CLASS } from '../../markdown-classes';
+import { PageContainer } from '../../page-container';
+import { PageHeader } from '../../page-header';
+import { ShellLink } from '../../shell-link';
+import { ThreadNotice } from '../../thread-notice';
+import { useResource, type Resource } from '../../use-resource';
+
+import { BLANK_SKILL, blankAgent } from './agent-fields';
+import { AgentScripts } from './agent-script';
+import { useCopyRecord } from './copy-record';
 import { DeepAgentCard, type DeepAgentRecord } from './deep-agent-card';
+import { DefinitionView } from './definition-view';
+import { PluginPage } from './plugin-page';
+import { RecordEditor, useCreatedHandoff } from './record-editor';
+import { RecordLabel } from './record-label';
+import {
+  recipientNote,
+  type EditorRecord,
+  type ShownRecord,
+} from './record-rules';
+import { RecordSkeleton } from './record-skeleton';
+import { useRecordInChat } from './use-in-chat';
+import { useLibraryListRead } from './use-library-list-read';
 
 export type RecordPageProps = { id: string };
 
@@ -421,7 +423,7 @@ function ModelHint({
 }) {
   const t = useTranslations('library.recordPage');
   if (models.status === 'loading') return null;
-  const none = models.data !== undefined && models.data.models.length === 0;
+  const none = models.data?.models.length === 0;
   return (
     <Hint>
       {t(none ? 'noModels' : 'modelMissing', {

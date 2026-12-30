@@ -4,4 +4,4 @@ const IE = String.fromCodePoint(0x435);
 
 /** Case and yo/ie folded away, so typed text matches a name however it was written (the palette, the model list). */
 export const foldForMatch = (text: string): string =>
-  text.toLocaleLowerCase().replace(YO, IE);
+  text.toLocaleLowerCase().replaceAll(YO, IE);

@@ -7,13 +7,15 @@
 // reader alone; the progress bar stays only on a list delegation's item, which shows its count in the model's place;
 // a completed agent's report handoff is an item of the list in the same frame; the summary card (`showSummary`) is
 // removed; `pct` of the registry's `range` lives here, its only caller.
-
 import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
 import { cliExecutorOfModel, cliNameOf } from '@overture-os/client';
+
+import { AgentStatus, type AgentStatusView } from './agent-status';
 import { CliName } from './cli-name';
 import { cn } from './utils';
-import { useTranslations } from 'use-intl';
-import { AgentStatus, type AgentStatusView } from './agent-status';
+
 export type OpenAgent = (
   agent: { agentId: string; name: string },
   button: HTMLElement,
@@ -106,17 +108,17 @@ export function SubagentRow({
             {item.name}
           </span>
         )}
-        {cli !== null ? (
-          <CliName
-            executor={cli}
-            className="text-muted-foreground text-caption"
-          />
-        ) : (
+        {cli === null ? (
           model !== undefined && (
             <span className="text-muted-foreground shrink-0 font-mono text-mono @max-md:sr-only">
               {model}
             </span>
           )
+        ) : (
+          <CliName
+            executor={cli}
+            className="text-muted-foreground text-caption"
+          />
         )}
         {aside?.kind === 'time' && (
           <span

@@ -1,13 +1,13 @@
 import {
   ASSESSED_TASKS_MIN,
+  SessionTaskStatusSchema,
+  trainerRunDescription,
   type Assessment,
   type Attempt,
   type AttemptPair,
   type BaseReplay,
   type Hypothesis,
   type RoundEnd,
-  SessionTaskStatusSchema,
-  trainerRunDescription,
   type VersionedAttempt,
 } from '@overture-os/contracts';
 import type {
@@ -27,7 +27,6 @@ import {
 } from '@overture-os/runtime';
 
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import type { Trainer } from './trainer';
 import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
 import { withPrelude } from '../agent/step/prelude';
 import type { StepPrelude } from '../agent/step/step-common';
@@ -42,6 +41,7 @@ import {
   startChild,
   type StartChildRequest,
 } from '../tools/agents/start-child';
+
 import {
   assessOne,
   assessPair,
@@ -64,24 +64,25 @@ import {
   attemptTaskNumbers,
   attemptTasks,
   lastPhase,
-  type PoolStatus,
   poolWrite,
   REVIEW_TASK,
+  type PoolStatus,
 } from './pool';
 import { roundStandings } from './recommendations';
-import { enoughTasks, nextAttempt } from './round-rules';
-import { readRunProfile } from './run-profile';
-import {
-  type RunStatuses,
-  withStoppedBaseReset,
-  withStoppedPairsReset,
-} from './stopped-runs';
 import {
   openAttemptOf,
   proposalClosed,
   roundSpend,
   type RoundSpend,
 } from './round-move';
+import { enoughTasks, nextAttempt } from './round-rules';
+import { readRunProfile } from './run-profile';
+import {
+  withStoppedBaseReset,
+  withStoppedPairsReset,
+  type RunStatuses,
+} from './stopped-runs';
+import type { Trainer } from './trainer';
 import { reAsksOf, selfLearningSettings } from './training-reads';
 
 /** Why a past task its owner deleted, or one of a project the starter does not see, leaves the round. */
@@ -286,17 +287,17 @@ async function withRunsReset(
     (attempt) => attempt.round === training.round,
   );
   const ids =
-    open !== undefined
-      ? open.pairs.flatMap((pair) =>
-          decided(pair)
-            ? []
-            : [pair.replayId, pair.judgeRunId].filter((id) => id !== null),
-        )
-      : roundHasAttempts
+    open === undefined
+      ? roundHasAttempts
         ? []
         : training.baseReplays.flatMap((replay) =>
             replay.replayId === null ? [] : [replay.replayId],
-          );
+          )
+      : open.pairs.flatMap((pair) =>
+          decided(pair)
+            ? []
+            : [pair.replayId, pair.judgeRunId].filter((id) => id !== null),
+        );
   if (ids.length === 0) return training;
   const runs = await Promise.all(
     ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),

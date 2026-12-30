@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { Response } from 'supertest';
+import type { App } from 'supertest/types.js';
+import { z } from 'zod';
+
 import {
   AgentNodeSchema,
   AgentPageViewSchema,
@@ -35,9 +39,7 @@ import {
   type ThreadSummary,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import type { Response } from 'supertest';
-import type { App } from 'supertest/types.js';
-import { z } from 'zod';
+
 import { apiRequest, type Method, type Session } from './session';
 
 export type { Method } from './session';

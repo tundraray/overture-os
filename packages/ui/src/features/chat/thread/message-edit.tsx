@@ -1,4 +1,7 @@
 'use client';
+
+import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import { LoaderCircle, PencilIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -9,7 +12,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import { useTranslations } from 'use-intl';
+
 import {
   canFork,
   feedSeqOf,
@@ -19,26 +23,26 @@ import {
   type FeedState,
 } from '@overture-os/client';
 import { toToolChoice, type ForkRequest } from '@overture-os/contracts';
-import { LoaderCircle, PencilIcon } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+
+import { FILE_LINE_CLASS } from '../../../attachment-row';
+import { Button } from '../../../button';
+import { useShellServices } from '../../../lib/shell/shell-services';
+import { FieldPill, mentionKey } from '../../../mention-pill';
+import { Textarea } from '../../../textarea';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
 import { useMessageFiles } from '../conversation-file';
 import { useFeedSelector } from '../feed/feed-context';
+
 import { useMessageMentions } from './mention-pill';
+import { useMessageTools } from './message-tools';
 import {
   isSent,
   MaterialPill,
   useMaterialNote,
   useOpenMaterial,
 } from './open-material';
-import { useMessageTools } from './message-tools';
 import { messageTextOf } from './to-main-chat';
 import { useOpenBranch } from './use-open-branch';
-import { Button } from '../../../button';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { Textarea } from '../../../textarea';
-import { FILE_LINE_CLASS } from '../../../attachment-row';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { FieldPill, mentionKey } from '../../../mention-pill';
 
 type EditState = {
   /** `seq` of the message being edited in this conversation; null — none. One field at a time. */

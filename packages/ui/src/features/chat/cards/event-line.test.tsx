@@ -4,20 +4,21 @@ import {
   type ThreadMessageLike,
 } from '@assistant-ui/react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import type { AgentPageView } from '@overture-os/contracts';
-import type { ThreadsApiClient } from '@overture-os/client';
 import {
   agentPageView,
-  fixtureTime,
   fixtureId,
+  fixtureTime,
 } from '@overture-os/contracts/testing';
-import { createFeedStore } from '@overture-os/client';
-import { TooltipProvider } from '../../../tooltip';
+
 import { createAnnouncerStore } from '../../../announcer-store';
-import { FeedProvider } from '../feed/feed-context';
-import { Thread } from '../thread/thread.aui';
-import type { ThreadComponents } from '../thread/thread-context';
 import { render, screen, ShellServicesProvider } from '../../../test-support';
+import { TooltipProvider } from '../../../tooltip';
+import { FeedProvider } from '../feed/feed-context';
+import type { ThreadComponents } from '../thread/thread-context';
+import { Thread } from '../thread/thread.aui';
 
 const AGENT_ID = fixtureId(1);
 

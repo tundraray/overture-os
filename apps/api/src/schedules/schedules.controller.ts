@@ -10,6 +10,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+
 import {
   ScheduleBodySchema,
   ScheduleNextRunRequestSchema,
@@ -23,14 +24,16 @@ import {
   type ScheduleRunView,
   type ScheduleView,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { SchedulesService } from './schedules.service';
+
 import {
   RouteOutcome,
   RouteRequest,
   validFields,
 } from '../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import type { AuthedRequest } from '../identity/auth-user';
+
+import { SchedulesService } from './schedules.service';
 
 /** What a route logs of a schedule: ids and the state, never the instruction (Security Considerations). */
 const scheduleOutcome = (view: ScheduleView) => ({

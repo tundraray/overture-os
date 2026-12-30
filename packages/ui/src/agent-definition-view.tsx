@@ -1,7 +1,6 @@
 'use client';
-import { Button } from './button';
-import { StateBadge } from './state-badge';
-import { cn } from './utils';
+
+import { ChevronDown } from 'lucide-react';
 import {
   useId,
   useLayoutEffect,
@@ -9,8 +8,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
+
+import type { ModelNames } from '@overture-os/client';
 import {
   ALL_SERVERS,
   type AgentBodyContent,
@@ -18,14 +18,18 @@ import {
   type MissingRight,
   type Subagent,
 } from '@overture-os/contracts';
-import type { ModelNames } from '@overture-os/client';
+
+import { Button } from './button';
+import { formatRecordModel } from './formats';
+import { ProcedureDefinitionView } from './procedure-definition';
 import type {
   ChangedField,
   RecordField,
   SubagentField,
 } from './record-changes';
-import { formatRecordModel } from './formats';
-import { ProcedureDefinitionView } from './procedure-definition';
+import { StateBadge } from './state-badge';
+import { cn } from './utils';
+
 /**
  * The card variant — a decision card that creates a record; the edit variant — one that edits it, with the changes marked;
  * the on-a-page variant — a record's page in the library or the panel; "Diagram" — the diagram panel beside the conversation.

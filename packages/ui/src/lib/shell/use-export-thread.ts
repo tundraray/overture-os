@@ -1,12 +1,16 @@
 'use client';
 
-import { exportFileName, describeApiError } from '@overture-os/client';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+
+import { describeApiError, exportFileName } from '@overture-os/client';
+
+import { useLogger } from '../../app-platform';
 import { useThreadTransferErrors } from '../../thread-transfer-errors';
+
 import { useShellServices } from './shell-services';
 import { useConversationName } from './use-assistant';
-import { useLogger } from '../../app-platform';
+
 /**
  * HO-09: the conversation's export file, saved by the browser under the name MC-10 — the menus and the palette. A
  * refusal shows MC-10: the limit of `EXPORT_TOO_LARGE`, the general text otherwise.

@@ -1,4 +1,5 @@
 import { DATA_PREAMBLE, LANGUAGE_RULE } from '../model/provider-messages';
+
 import type { BaseAgent } from './base-agent';
 import { constantPrompt } from './platform-rules';
 

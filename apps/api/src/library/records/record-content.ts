@@ -1,10 +1,11 @@
 import {
-  type ContentPart,
   isStartable,
   pinnedRecordIds,
+  type ContentPart,
   type RecordBody,
   type RecordPin,
 } from '@overture-os/contracts';
+
 import type { SaveBody } from '../library.types';
 
 /** The path of a field of a part, as a refusal names it (deep-agents KD-4): `servers`, `subagents.1.model`. */

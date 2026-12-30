@@ -1,11 +1,14 @@
 'use client';
-import { useFormatter, useTranslations } from 'use-intl';
+
 import {
-  FileText as DocumentIcon,
   ClockArrowUp,
+  FileText as DocumentIcon,
   FolderOpen,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import type { FeedView, PanelTab } from '@overture-os/client';
 import type {
   AgentNode,
   Confirmation,
@@ -13,25 +16,25 @@ import type {
   DocumentSummary,
   ThreadFile,
 } from '@overture-os/contracts';
-import type { FeedView, PanelTab } from '@overture-os/client';
-import { askedByChat, waitingSource } from './waiting-title';
-import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
-import { WAITING_GLYPH } from './tool-outcome';
+
+import { AGENT_ICON, AgentRow, shownStatus } from './agent-tree';
 import { ApprovalCardSummary } from './approval-card';
-import { formatListTime, formatComingTime, formatFileSize } from './formats';
-import { FileName, fileKindIcon } from './conversation-file';
+import { fileKindIcon, FileName } from './conversation-file';
+import { formatComingTime, formatFileSize, formatListTime } from './formats';
 import { entryText } from './message-tray';
 import {
   OverviewList,
   OverviewWidget,
-  RowLine,
   ROW_BUTTON,
+  RowLine,
   rowName,
   type WidgetItems,
 } from './overview-widget';
-import { cn } from './utils';
-import { AgentRow, shownStatus, AGENT_ICON } from './agent-tree';
 import type { OpenAgent } from './subagent-row';
+import { WAITING_GLYPH } from './tool-outcome';
+import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
+import { cn } from './utils';
+import { askedByChat, waitingSource } from './waiting-title';
 
 /**
  * «Waiting for you»: the cards of the waiting stack in its order, each row the card's head without its details; a row

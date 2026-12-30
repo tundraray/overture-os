@@ -1,33 +1,36 @@
 'use client';
-import { useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   CornerDownLeftIcon,
   LoaderCircleIcon,
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
+import { useState } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
 import type { FeedStore } from '@overture-os/client';
 import type { DelayedMessage } from '@overture-os/contracts';
+
+import { useLogger } from '../../../app-platform';
+import {
+  delayedActionErrorText,
+  delayedReasonText,
+} from '../../../delayed-errors';
 import { focusShellTarget } from '../../../focus';
+import { formatComingTime } from '../../../formats';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useAnnounceRefusals } from '../../../lib/shell/use-announce-refusals';
-import { useLogger } from '../../../app-platform';
-import { useFeed } from '../feed/feed-context';
-import { cn } from '../../../utils';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
 import {
   entryText,
   MessageTray,
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
 } from '../../../message-tray';
-import {
-  delayedActionErrorText,
-  delayedReasonText,
-} from '../../../delayed-errors';
-import { formatComingTime } from '../../../formats';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
+import { cn } from '../../../utils';
+import { useFeed } from '../feed/feed-context';
 
 /** Marks a row's «Send now»: focus goes there after a delete (message-queue.md, Accessibility «Отложено»). */
 const SEND_NOW_ATTRIBUTE = 'data-delayed-send';

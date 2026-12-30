@@ -1,4 +1,5 @@
 import { DesktopLoginQuerySchema } from '@overture-os/contracts';
+
 import { DesktopLogin } from '@/features/auth/desktop-login';
 import { LoginLayout } from '@/features/auth/login-layout';
 

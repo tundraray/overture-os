@@ -3,20 +3,21 @@ import type {
   ElicitResult,
   PrimitiveSchemaDefinition,
 } from '@modelcontextprotocol/client';
+import { z } from 'zod';
+
 import {
   FORM_FIELD_HINT_MAX_LENGTH,
   FORM_FIELD_LABEL_MAX_LENGTH,
   FORM_FIELDS_MAX,
   FORM_FIELDS_TITLE_MAX_LENGTH,
   FORM_SELECT_OPTIONS_MAX,
-  type Form,
-  type FormAnswers,
   FormAnswersSchema,
   FormSchema,
   isFormValueEmpty,
+  type Form,
+  type FormAnswers,
   type TaskStatus,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
 /** The schema an MCP server sends with `elicitation/create`: a flat object of primitive properties. */
 type RequestedSchema = ElicitRequestFormParams['requestedSchema'];

@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { historyEntry, conversationView } from '@overture-os/contracts/testing';
+import { conversationView, historyEntry } from '@overture-os/contracts/testing';
 
 import { feedMessages } from './testing';
 import { feedViewOf, lacksTask, newDividerSeq, windowStartOf } from './to-feed';
