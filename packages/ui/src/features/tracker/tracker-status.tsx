@@ -7,7 +7,6 @@ import {
   CirclePauseIcon,
   CircleSlashIcon,
   CircleXIcon,
-  ClockIcon,
   ContrastIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -31,7 +30,7 @@ const STATUS_LOOK: Record<ShownStatus, StatusLook> = {
   done: { Icon: CircleCheckIcon, tone: 'text-success' },
   failed: { Icon: CircleXIcon, tone: 'text-destructive' },
   paused: { Icon: CirclePauseIcon, tone: 'text-muted-foreground' },
-  scheduled: { Icon: ClockIcon, tone: 'text-muted-foreground' },
+  scheduled: { Icon: CircleIcon, tone: 'text-muted-foreground' },
   not_scheduled: { Icon: CircleIcon, tone: 'text-muted-foreground' },
   cancelled: { Icon: CircleSlashIcon, tone: 'text-muted-foreground' },
 };
@@ -48,12 +47,18 @@ export function TrackerStatusGlyph({ status }: { status: ShownStatus }) {
   );
 }
 
-/** A task's state: the icon and its word. */
+/** A task's state in the size of its line: the icon and its word; "Not scheduled" is the word alone. */
 export function TaskStateLabel({ state }: { state: TrackerTaskState }) {
   const t = useTranslations('tracker.state');
   return (
-    <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
-      <TrackerStatusGlyph status={state} />
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap',
+        state === 'done' ? 'text-muted-foreground' : STATUS_LOOK[state].tone,
+        toneTransition,
+      )}
+    >
+      {state !== 'not_scheduled' && <TrackerStatusGlyph status={state} />}
       {t(state)}
     </span>
   );

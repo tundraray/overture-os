@@ -1,6 +1,6 @@
 'use client';
 
-import { ArchiveIcon, SearchIcon, XIcon } from 'lucide-react';
+import { ArchiveIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
@@ -17,15 +17,14 @@ import {
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 
 import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
 import { focusShellTarget } from '../../focus';
 import { nearestSurvivingKey } from '../../history-focus';
-import { Input } from '../../input';
 import { DeleteThreadDialog } from '../../lib/shell/delete-thread-dialog';
 import { useAccess, useShellServices } from '../../lib/shell/shell-services';
 import { useRestoreFromArchive } from '../../lib/shell/use-restore-from-archive';
 import { useShownSearch } from '../../lib/shell/use-shown-search';
 import { PageContainer } from '../../page-container';
+import { SearchField } from '../../search-field';
 import { useNow } from '../../use-now';
 import {
   usePagedResource,
@@ -123,6 +122,7 @@ export function ArchiveScreen() {
   const searchState = useShownSearch(search);
   const restoreFromArchive = useRestoreFromArchive();
   const tThread = useTranslations('shell.thread');
+  const tArchive = useTranslations('shell.archive');
   const loadPage = useCallback(
     async (cursor: string | null): Promise<Page<ThreadSummary>> => {
       const page = await services.apiClient.listArchive(cursor ?? undefined);
@@ -207,7 +207,11 @@ export function ArchiveScreen() {
           <EmptyArchive />
         ) : (
           <>
-            <ArchiveSearchField store={search} query={searchState.query} />
+            <SearchField
+              label={tArchive('searchLabel')}
+              value={searchState.query}
+              onChange={search.setQuery}
+            />
             {isSearchActive(searchState) ? (
               <FoundRows
                 store={search}
@@ -244,57 +248,6 @@ function EmptyArchive() {
       <ArchiveIcon aria-hidden className="mb-2 size-6 text-subtle-foreground" />
       <p className="font-medium text-foreground">{t('empty')}</p>
       <p className="max-w-md text-muted-foreground">{t('emptyHint')}</p>
-    </div>
-  );
-}
-
-/** The field searches only the archive, from two characters after a pause; Esc and «✕» bring the whole archive back. */
-function ArchiveSearchField({
-  store,
-  query,
-}: {
-  store: SearchStore;
-  query: string;
-}) {
-  const t = useTranslations('shell.archive');
-  const tSearch = useTranslations('shell.search');
-  const inputRef = useRef<HTMLInputElement>(null);
-  return (
-    <div role="search" className="relative">
-      <SearchIcon
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-subtle-foreground"
-      />
-      <Input
-        ref={inputRef}
-        type="search"
-        value={query}
-        aria-label={t('searchLabel')}
-        placeholder={t('searchLabel')}
-        autoComplete="off"
-        spellCheck={false}
-        onChange={(event) => store.setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || query === '') return;
-          event.preventDefault();
-          store.clear();
-        }}
-        className="pr-9 pl-8 [&::-webkit-search-cancel-button]:appearance-none"
-      />
-      {query !== '' && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={tSearch('clear')}
-          className="absolute top-1/2 right-1 size-7 -translate-y-1/2"
-          onClick={() => {
-            store.clear();
-            inputRef.current?.focus();
-          }}
-        >
-          <XIcon aria-hidden />
-        </Button>
-      )}
     </div>
   );
 }

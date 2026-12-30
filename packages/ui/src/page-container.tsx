@@ -64,6 +64,38 @@ export function PageContainer({ variant, children }: PageContainerProps) {
 }
 
 /**
+ * A list and the record opened from it, each with its own scroll. From 768 px of the content card they stand side by
+ * side; in a narrower card the record covers the list, which stays laid out under it and keeps its scroll. `null` — no
+ * record is open and the list has the whole card. Another `id` starts the record's scroll anew. The parts tell the two layouts apart by the container `page`.
+ */
+export function ListWithRecord({
+  list,
+  record,
+}: {
+  list: ReactNode;
+  record: { id: string; content: ReactNode } | null;
+}) {
+  return (
+    <div className="@container/page relative flex h-full min-h-0">
+      <div
+        className={cn(
+          'min-w-0 flex-1',
+          record !== null &&
+            '@max-3xl/page:invisible @max-3xl/page:absolute @max-3xl/page:inset-0 @3xl/page:w-80 @3xl/page:flex-none @3xl/page:border-r @3xl/page:border-border',
+        )}
+      >
+        <PageContainer variant="wide">{list}</PageContainer>
+      </div>
+      {record !== null && (
+        <div key={record.id} className="min-w-0 flex-1">
+          <PageContainer variant="narrow">{record.content}</PageContainer>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * The bottom panel of the enclosing `PageContainer` (a form's save row). It is drawn into the container's slot,
  * which stays inside the container's DOM, so a submit button there still belongs to a form around the container.
  */

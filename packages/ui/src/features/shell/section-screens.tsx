@@ -67,10 +67,6 @@ const TasksScreen = lazyScreen(
   () => import('../tracker/tasks-screen').then((m) => m.TasksScreen),
   WIDE,
 );
-const TaskScreen = lazyScreen(
-  () => import('../tracker/task-screen').then((m) => m.TaskScreen),
-  WIDE,
-);
 
 function libraryScreenOf(page: LibraryPage): ReactElement {
   switch (page.kind) {
@@ -104,10 +100,11 @@ function screenOf(route: ShellRoute): ReactElement | null {
       return <FilePage key={route.fileId} fileId={route.fileId} />;
     case 'app':
       return <AppPage key={route.appId} id={route.appId} />;
+    // One screen under both addresses: the list keeps its search, filter and scroll while tasks open beside it.
     case 'tracker':
-      return <TasksScreen />;
+      return <TasksScreen taskId={null} />;
     case 'trackerTask':
-      return <TaskScreen key={route.taskId} id={route.taskId} />;
+      return <TasksScreen taskId={route.taskId} />;
     default:
       return null;
   }

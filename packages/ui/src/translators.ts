@@ -8,6 +8,7 @@ export type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
 export type FormatsTranslator = ReturnType<typeof useTranslations<'formats'>>;
 export type LibraryTranslator = ReturnType<typeof useTranslations<'library'>>;
 export type ShellTranslator = ReturnType<typeof useTranslations<'shell'>>;
+export type TrackerTranslator = ReturnType<typeof useTranslations<'tracker'>>;
 export type ModelsTranslator = ReturnType<
   typeof useTranslations<'admin.models'>
 >;

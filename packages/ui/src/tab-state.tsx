@@ -77,12 +77,19 @@ export function TabClosed({
   );
 }
 
-/** One line above a tab's kept content: reading it again failed, so what is shown may be out of date. */
-export function TabReloadError({ onRetry }: { onRetry: () => void }) {
+/** One line above kept content: reading it again failed, so what is shown may be out of date. */
+export function TabReloadError({
+  text,
+  onRetry,
+}: {
+  /** What failed to load; the general text by default. */
+  text?: string;
+  onRetry: () => void;
+}) {
   const t = useTranslations('shell.panel');
   return (
     <div role="status" className="flex items-center justify-between gap-3">
-      <p className="text-foreground text-ui">{t('loadError')}</p>
+      <p className="text-foreground text-ui">{text ?? t('loadError')}</p>
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         {t('retry')}
       </Button>

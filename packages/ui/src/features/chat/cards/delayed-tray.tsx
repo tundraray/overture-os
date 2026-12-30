@@ -162,7 +162,7 @@ function DelayedRows({
                         aria-hidden
                         className="flex min-w-0 flex-1 flex-col min-[480px]:flex-row min-[480px]:items-baseline min-[480px]:gap-2"
                       >
-                        <span className="text-muted-foreground flex w-24 shrink-0 items-center gap-1 text-caption font-medium tabular-nums">
+                        <span className="text-muted-foreground flex w-28 shrink-0 items-center gap-1 text-caption font-medium tabular-nums">
                           {reason !== null && (
                             <TriangleAlertIcon className="text-destructive size-3.5 shrink-0" />
                           )}
@@ -218,7 +218,7 @@ function DelayedRows({
                     {reason !== null && (
                       <p
                         aria-hidden
-                        className="text-destructive text-caption min-[480px]:pl-26"
+                        className="text-destructive text-caption min-[480px]:pl-30"
                       >
                         {t('notSent', { reason })}
                       </p>
@@ -226,7 +226,7 @@ function DelayedRows({
                     {state !== undefined && 'error' in state && (
                       <p
                         role="alert"
-                        className="text-destructive text-caption min-[480px]:pl-26"
+                        className="text-destructive text-caption min-[480px]:pl-30"
                       >
                         {state.error}
                       </p>

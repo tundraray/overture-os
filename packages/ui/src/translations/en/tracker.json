@@ -10,23 +10,60 @@
   },
   "caption": "For the task “{title}”",
   "captionText": "For the task “<name>{title}</name>”",
-  "tab": {
-    "details": "Details"
-  },
   "list": {
     "title": "Tasks",
+    "task": "Task",
+    "next": "Next run",
+    "repeats": "Repeats",
+    "search": "Search tasks",
+    "filter": "Show: {item}",
+    "all": "All",
+    "rowRest": ", {state}, {repeats}{unread, select, true {, new answer} other {}}",
     "emptyTitle": "No tasks yet",
-    "emptyHint": "Ask the agent for one in any chat.",
-    "loadFailed": "Couldn't load tasks"
+    "emptyHint": "Say what to do: the agent will do it now or at the time you pick.",
+    "noMatches": "Nothing found",
+    "found": "{count, plural, =0 {Nothing found} one {# task found} other {# tasks found}}",
+    "loadFailed": "Couldn't load tasks",
+    "refused": "The task “{title}” didn't start: {reason}"
   },
   "task": {
     "actions": "Task actions",
+    "pause": "Pause",
+    "resume": "Resume",
+    "rename": "Rename",
     "delete": "Delete",
-    "deleteTitle": "Delete the task?",
+    "close": "Close",
+    "back": "Back to list",
+    "nameLabel": "Task name",
+    "nameRequired": "Enter a name",
+    "loadFailed": "Couldn't load the task",
+    "next": "{repeats} · Next run {when}",
+    "until": "Until {day}",
+    "inChat": "In “{title}”",
+    "fullAccess": "Full access",
+    "chatDeleted": "The chat was deleted, so the task is paused. Press Edit, choose where to reply, then Resume.",
+    "paused": "Task paused",
+    "resumed": "Next run {when}",
+    "timePassed": "That time has passed. Pick a new one.",
+    "deleteTitle": "Delete task?",
     "deleteBody": "The task “{title}” and its answers will be gone. Chats stay.",
     "deleteConfirm": "Delete",
-    "deleted": "Task deleted",
-    "lastAnswer": "Last answer"
+    "deleted": "Task deleted"
+  },
+  "run": {
+    "last": "Last run",
+    "previous": "Previous runs",
+    "recent": "Last 7 days",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "openChat": "Open chat",
+    "chatDeleted": "Chat deleted",
+    "chatDeletedMark": "{text} · chat deleted",
+    "refused": "Didn't start: {reason}",
+    "noAnswer": "No answer",
+    "answered": "The agent answered",
+    "none": "No runs yet. The agent's answer will show up here.",
+    "rowName": "{text}, {time}{unread, select, true {, new answer} other {}}"
   },
   "rule": {
     "label": "When",
@@ -64,7 +101,9 @@
     "noNext": "Next run: —",
     "zoneLabel": "Time zone",
     "zoneSearch": "Find a time zone…",
-    "zoneNotFound": "No time zone found"
+    "zoneNotFound": "No time zone found",
+    "workdays": "On weekdays",
+    "everyHours": "{hours, plural, =1 {Every hour} other {Every # hours}}"
   },
   "timeErrors": {
     "past": "This time has passed — choose a future one.",
@@ -82,9 +121,9 @@
     "consentHint": "To give full access, tick the consent."
   },
   "refusals": {
-    "agent_unavailable": "the chosen agent is not available to you",
-    "conversation_closed": "the conversation was deleted or doesn't accept messages",
-    "model_unavailable": "the model or its provider is not available",
+    "agent_unavailable": "the agent is unavailable",
+    "conversation_closed": "the chat was deleted or doesn't accept messages",
+    "model_unavailable": "the model or provider is unavailable",
     "not_accepted": "the platform didn't accept the message",
     "interrupted": "you stopped the work"
   }

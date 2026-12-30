@@ -54,7 +54,7 @@ export type ThreadNoticeProps =
   | { variant: 'library-not-found' }
   /** The error: a library record page could not be read. */
   | { variant: 'library-load-error'; onRetry: () => void }
-  /** A foreign, deleted or missing task. */
+  /** A foreign, deleted or missing task; the list beside it names the tab. */
   | { variant: 'task-not-found' }
   /** The task could not be read. */
   | { variant: 'task-load-error'; onRetry: () => void }
@@ -129,11 +129,7 @@ export function ThreadNotice(props: ThreadNoticeProps) {
       );
     case 'task-not-found':
       return (
-        <NoticeScreen
-          variant={props.variant}
-          Icon={SearchXIcon}
-          tab={pageTitle(t('notice.taskNotFound.title'))}
-        >
+        <NoticeScreen variant={props.variant} Icon={SearchXIcon}>
           <AppLink href={TRACKER_PATH} className={buttonVariants()}>
             {t('notice.toTasks')}
           </AppLink>

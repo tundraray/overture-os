@@ -20,8 +20,14 @@
   "defaultModel": "Модель по умолчанию",
   "defaultModelUnset": "Модель по умолчанию — не выбрана",
   "defaultModelNamed": "Модель по умолчанию · {model}",
-  "todayAt": "сегодня, {time}",
-  "tomorrowAt": "завтра, {time}",
+  "todayAt": "сегодня в {time}",
+  "tomorrowAt": "завтра в {time}",
   "sourceCount": "{count, plural, one {# источник} few {# источника} many {# источников} other {# источника}}",
-  "callCount": "{count, plural, one {# вызов} few {# вызова} many {# вызовов} other {# вызова}}"
+  "callCount": "{count, plural, one {# вызов} few {# вызова} many {# вызовов} other {# вызова}}",
+  "ago": {
+    "now": "только что",
+    "minutes": "{count, plural, one {# минуту назад} few {# минуты назад} many {# минут назад} other {# минуты назад}}",
+    "hours": "{count, plural, one {# час назад} few {# часа назад} many {# часов назад} other {# часа назад}}",
+    "yesterday": "вчера"
+  }
 }

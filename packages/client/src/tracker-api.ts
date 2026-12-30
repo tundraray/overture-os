@@ -1,9 +1,12 @@
 import {
   TrackerNextRunResponseSchema,
+  TrackerRunsPageSchema,
   TrackerTaskListResponseSchema,
   TrackerTaskViewSchema,
   type TrackerNextRunResponse,
+  type TrackerRunsPage,
   type TrackerTaskListResponse,
+  type TrackerTaskPatchBody,
   type TrackerTaskView,
   type TrackerWhen,
 } from '@overture-os/contracts';
@@ -18,11 +21,34 @@ const taskRoute = (id: string): string =>
   `${TASKS_ROUTE}/${encodeURIComponent(id)}`;
 
 export const trackerApi = {
-  /** The tasks in every state, recently changed first. */
-  list: (): Promise<TrackerTaskListResponse> =>
-    apiRequest({ path: TASKS_ROUTE, schema: TrackerTaskListResponseSchema }),
+  /** The tasks in every state with `q` in the title or the instruction, recently changed first; an empty `q` is not sent. */
+  list: (q: string): Promise<TrackerTaskListResponse> =>
+    apiRequest({
+      path:
+        q === ''
+          ? TASKS_ROUTE
+          : `${TASKS_ROUTE}?${new URLSearchParams({ q }).toString()}`,
+      schema: TrackerTaskListResponseSchema,
+    }),
   get: (id: string): Promise<TrackerTaskView> =>
     apiRequest({ path: taskRoute(id), schema: TrackerTaskViewSchema }),
+  /** Changes only the fields of `patch`. */
+  change: (id: string, patch: TrackerTaskPatchBody): Promise<TrackerTaskView> =>
+    apiRequest({
+      path: taskRoute(id),
+      method: 'PATCH',
+      body: patch,
+      schema: TrackerTaskViewSchema,
+    }),
+  /** The task's runs, the latest first; the first page's `null` cursor is not sent. */
+  runs: (id: string, cursor: string | null): Promise<TrackerRunsPage> =>
+    apiRequest({
+      path:
+        cursor === null
+          ? `${taskRoute(id)}/runs`
+          : `${taskRoute(id)}/runs?${new URLSearchParams({ cursor }).toString()}`,
+      schema: TrackerRunsPageSchema,
+    }),
   remove: (id: string): Promise<void> =>
     apiRequest({ path: taskRoute(id), method: 'DELETE' }),
   /** The nearest run of a time; writes nothing. */

@@ -28,6 +28,8 @@ import { useDebouncedValue } from '../../use-debounced-value';
 import { useResource } from '../../use-resource';
 import { cn } from '../../utils';
 
+import { DAYS } from './rule-text';
+
 /**
  * "When" and "Time zone" of the task form: the kind of rule, its parameters, the preview of the next run from the
  * server and the time zone the rule runs in.
@@ -36,17 +38,6 @@ import { cn } from '../../utils';
 type RuleKind = TrackerRule['kind'];
 
 const KINDS: readonly RuleKind[] = ['once', 'daily', 'weekdays', 'every_hours'];
-
-/** ISO days 1–7 by their catalogue key: the week starts on Monday. */
-const DAYS = [
-  [1, 'mon'],
-  [2, 'tue'],
-  [3, 'wed'],
-  [4, 'thu'],
-  [5, 'fri'],
-  [6, 'sat'],
-  [7, 'sun'],
-] as const;
 
 /** The preview asks the server once typing has paused. */
 const PREVIEW_DELAY_MS = 400;
@@ -369,8 +360,9 @@ export function TimeRuleField({
   );
 }
 
-/** «{zone} (UTC{offset})»: how a zone reads in the field and its list. */
-const zoneLabel = (zone: string): string => `${zone} (UTC${utcOffset(zone)})`;
+/** «{zone} (UTC{offset})»: how a zone reads. */
+export const zoneLabel = (zone: string): string =>
+  `${zone} (UTC${utcOffset(zone)})`;
 
 /**
  * A searchable list of the IANA zones, each with its offset now. A zone the list does not know (`UTC`, an older name)

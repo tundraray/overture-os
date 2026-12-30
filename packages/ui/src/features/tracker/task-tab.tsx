@@ -1,19 +1,11 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
-
-import { trackerTaskPath } from '@overture-os/contracts';
-
 import { isNotFound } from '../../admin-errors';
-import { ShellLink } from '../../shell-link';
 import { TabState } from '../../tab-state';
 
-import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-body';
+import { TaskPane, useLiveTask } from './task-pane';
 
-/**
- * The tab frame of the task's body: the title row stands inside the tab with the status, the actions and a
- * link to the task's page; nothing takes focus, a deletion closes the tab, and a 404 reads «no longer exists».
- */
+/** The open task in a tab of the panel: it takes no focus, a deletion closes the tab, and a 404 reads "Task deleted". */
 export function TaskTab({
   taskId,
   onClose,
@@ -30,33 +22,13 @@ export function TaskTab({
       onClose={onClose}
     >
       {(task) => (
-        <div className="flex flex-col gap-6">
-          <TaskBody
-            task={task}
-            onDeleted={onClose}
-            header={(parts) => <TabTaskHeader {...parts} />}
-          />
-        </div>
+        <TaskPane
+          task={task}
+          stale={resource.error !== undefined}
+          onChanged={resource.reload}
+          onDeleted={onClose}
+        />
       )}
     </TabState>
-  );
-}
-
-function TabTaskHeader({ taskId, title, badge, actions }: TaskHeaderParts) {
-  const t = useTranslations('tracker');
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <h2 className="min-w-0 flex-1 truncate text-heading font-semibold">
-        {title}
-      </h2>
-      {badge}
-      {actions}
-      <ShellLink
-        href={trackerTaskPath(taskId)}
-        className="text-muted-foreground hover:text-foreground shrink-0 text-ui underline underline-offset-2"
-      >
-        {t('tab.details')}
-      </ShellLink>
-    </div>
   );
 }

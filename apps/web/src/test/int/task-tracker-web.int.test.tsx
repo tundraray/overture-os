@@ -86,13 +86,13 @@ describe('task-tracker web', () => {
     expect(forks).toBeInTheDocument();
   });
 
-  it('a failed background re-read keeps the task on screen, and the next one shows the new data', async () => {
-    const task = (instruction: string): TrackerTaskView =>
+  it('a failed background re-read keeps the task on screen under a line that says so, and the next one shows the new data', async () => {
+    const task = (answer: string): TrackerTaskView =>
       TrackerTaskViewSchema.parse({
         id: TASK_ID,
         title: 'Fix the payment',
-        instruction,
-        state: 'not_scheduled',
+        instruction: 'Fix it',
+        state: 'done',
         when: null,
         nextRunAt: null,
         paused: false,
@@ -102,7 +102,15 @@ describe('task-tracker web', () => {
         lastRefusal: null,
         newChatPerRun: false,
         access: 'read',
-        lastRun: null,
+        lastRun: {
+          id: 'run-1',
+          at: '2026-12-01T09:00:00.000Z',
+          conversation: { deleted: false, id: THREAD_ID, title: 'Payments' },
+          refusal: null,
+          failure: null,
+          answer: { seq: 2, text: answer },
+          unread: false,
+        },
       });
     const answers: (() => Response)[] = [
       () => HttpResponse.json(task('Fails on 3DS')),
@@ -111,6 +119,7 @@ describe('task-tracker web', () => {
     let reads = 0;
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
+      http.get(`${API}/api/tracker/tasks`, () => HttpResponse.json([])),
       http.get(`${API}/api/tracker/tasks/${TASK_ID}`, () => {
         const answer = answers[reads];
         reads += 1;
@@ -124,13 +133,14 @@ describe('task-tracker web', () => {
     // The stream reconnects: the re-read fails
     view.live.emit('ready', {});
     await waitFor(() => expect(reads).toBe(2));
-    // Gives the failed read the time to reach the screen.
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(
+      await screen.findByText("Couldn't load the task"),
+    ).toBeInTheDocument();
     expect(screen.getByText('Fails on 3DS')).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load the task")).toBeNull();
 
     // The next signal reads again (no sooner than a second after the last) and shows the change
     view.live.emit('ready', {});
     expect(await screen.findByText('Fails on 3DS and SBP')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load the task")).toBeNull();
   });
 });

@@ -89,6 +89,10 @@ export type DataTableRow = {
   cells: readonly ReactNode[];
   /** Link row: the first cell links to the record, and the link covers the whole row. */
   href?: string;
+  /** Link row: the record is open beside the table. */
+  current?: boolean;
+  /** The sign of the record's kind, in a round avatar before the first cell. */
+  Icon?: LucideIcon;
   /** Row with actions: buttons or the «⋯» menu at the right end (`DataTableProps.actionsAs`). */
   actions?: readonly DataTableAction[];
   /** Expandable row: the first cell is the button that shows this text under the row. */
@@ -194,7 +198,11 @@ type DataTableProps = {
   state: DataTableState;
   /** Up to two actions read as buttons; a screen that needs a «⋯» menu picks it instead. */
   actionsAs?: 'buttons' | 'menu';
-  /** The two-line variant below 768 px: no header, the first cell, then the others joined by « · ». Plain rows only. */
+  /**
+   * The two-line variant while the table is narrower than 720 px, the room it has in a 768 px card: no header, the
+   * first cell, then the others joined by « · » and the row's result. Plain and link rows only; the first cell of a link
+   * row names the whole row, so the line under it is hidden from screen readers.
+   */
   twoLines?: boolean;
 };
 
@@ -271,10 +279,25 @@ function displayRows(shown: Shown): { row: DataTableRow; leaving: boolean }[] {
 }
 
 /**
+ * Focuses the first link or action of a record's row; `false` — the record has no row with one. Of the two variants of
+ * the table only the visible one takes the focus.
+ */
+export function focusTableRow(root: HTMLElement, key: string): boolean {
+  const rows = root.querySelectorAll<HTMLElement>(
+    `[data-row-key="${CSS.escape(key)}"]:not([data-leaving])`,
+  );
+  return Array.from(rows).some((row) => {
+    const target = row.querySelector<HTMLElement>(FOCUSABLE);
+    target?.focus();
+    return target !== null && document.activeElement === target;
+  });
+}
+
+/**
  * First target of the next row, else of the previous one, else to the page `h1`.
  */
 function moveFocusAfterDeparture(
-  body: HTMLElement | null,
+  root: HTMLElement | null,
   { nextKey, previousKey }: Departure,
   logger: AppLogger,
 ): void {
@@ -282,24 +305,10 @@ function moveFocusAfterDeparture(
   const lost =
     active === null ||
     active === document.body ||
-    active.closest('tr[data-leaving]') !== null;
+    active.closest('[data-leaving]') !== null;
   if (!lost) return;
-  for (const key of [nextKey, previousKey]) {
-    if (key === null || body === null) continue;
-    const groupRows = Array.from(
-      body.querySelectorAll<HTMLElement>(
-        'tr[data-row-key]:not([data-leaving])',
-      ),
-    );
-    const target = groupRows
-      .filter((tr) => tr.dataset.rowKey === key)
-      .map((tr) => tr.querySelector<HTMLElement>(FOCUSABLE))
-      .find((element) => element !== null);
-    if (target !== undefined) {
-      target.focus();
-      return;
-    }
-  }
+  for (const key of [nextKey, previousKey])
+    if (key !== null && root !== null && focusTableRow(root, key)) return;
   focusShellTarget('page-title', logger);
 }
 
@@ -323,12 +332,12 @@ export function DataTable({
   });
   if (shown.rows !== rows) setShown(nextShown(shown, rows));
 
-  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const { departure, leaving } = shown;
 
   useLayoutEffect(() => {
     if (departure !== null)
-      moveFocusAfterDeparture(bodyRef.current, departure, logger);
+      moveFocusAfterDeparture(rootRef.current, departure, logger);
   }, [departure, logger]);
 
   useEffect(() => {
@@ -341,7 +350,9 @@ export function DataTable({
   }, [leaving]);
 
   if (state.status === 'loading')
-    return <LoadingTable caption={caption} columns={columns} />;
+    return (
+      <LoadingTable caption={caption} columns={columns} twoLines={twoLines} />
+    );
   if (state.status === 'error')
     return <LoadError message={state.message} onRetry={state.onRetry} />;
   if (
@@ -362,60 +373,28 @@ export function DataTable({
   );
 
   return (
-    <div className={cn('flex flex-col', hasResult && '@container')}>
+    <div
+      ref={rootRef}
+      className={cn('flex flex-col', (hasResult || twoLines) && '@container')}
+    >
       {twoLines && (
-        <ul aria-label={caption} className="divide-y divide-border md:hidden">
-          {state.rows.map((row) => (
-            <li
-              key={row.key}
-              className={cn(
-                'flex flex-col gap-0.5 py-2',
-                row.href !== undefined && 'relative',
-              )}
-            >
-              <div className="text-ui text-foreground">
-                {row.href === undefined ? (
-                  row.cells[0]
-                ) : (
-                  <RowLink href={row.href}>{row.cells[0]}</RowLink>
-                )}
-              </div>
-              {/*
-                Cells centred on one line: a badge with its icon and plain text otherwise sit on different baselines.
-                Each cell brings its « · » in front; the line is shifted left by one separator and clipped across, so
-                neither the first line nor one a wrap starts begins with a separator. Empty cells are left out.
-              */}
-              <div className="overflow-x-clip">
-                <div className="-ml-3 flex flex-wrap items-center gap-y-0.5 text-caption text-muted-foreground">
-                  {row.cells.map((cell, index) =>
-                    index === 0 || isEmptyCell(cell) ? null : (
-                      <span
-                        key={columns[index]?.header ?? index}
-                        className="inline-flex items-center"
-                      >
-                        <span aria-hidden className="w-3 shrink-0 text-center">
-                          ·
-                        </span>
-                        {cell}
-                      </span>
-                    ),
-                  )}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <TwoLineRows
+          caption={caption}
+          columns={columns}
+          rows={state.rows}
+          noMatches={state.noMatches}
+        />
       )}
       {/* `mb-px`: the table's scroll container would cut the last row's 3 px focus ring by its last pixel. */}
       <Table
         className={cn(
           'mb-px text-ui text-foreground',
-          twoLines && 'max-md:hidden',
+          twoLines && NARROW_HIDDEN,
         )}
       >
         <TableCaption className="sr-only">{caption}</TableCaption>
         <HeaderRow columns={columns} withActions={hasActions} />
-        <TableBody ref={bodyRef}>
+        <TableBody>
           {state.rows.length === 0 ? (
             <TableRow className="h-9 hover:bg-transparent touch:h-10">
               <TableCell
@@ -444,6 +423,98 @@ export function DataTable({
   );
 }
 
+/** What only the table shows, not its two-line variant. */
+const NARROW_HIDDEN = '@max-[45rem]:hidden';
+
+/** The two-line variant's list. */
+function TwoLineRows({
+  caption,
+  columns,
+  rows,
+  noMatches,
+}: {
+  caption: string;
+  columns: readonly DataTableColumn[];
+  rows: readonly DataTableRow[];
+  noMatches: string | undefined;
+}) {
+  if (rows.length === 0)
+    return (
+      <p className="py-2 text-ui text-muted-foreground @[45rem]:hidden">
+        {noMatches}
+      </p>
+    );
+  return (
+    <ul
+      aria-label={caption}
+      className="-mx-2 divide-y divide-border @[45rem]:hidden"
+    >
+      {rows.map((row) => (
+        <li
+          key={row.key}
+          data-row-key={row.key}
+          className={cn(
+            'flex gap-2 px-2 py-2',
+            row.href !== undefined && 'relative hover:bg-state-hover',
+            row.current === true && 'bg-state-active hover:bg-state-active',
+          )}
+        >
+          {row.Icon !== undefined && <RecordAvatar Icon={row.Icon} />}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="text-ui text-foreground">
+              {row.href === undefined ? (
+                row.cells[0]
+              ) : (
+                <RowLink href={row.href} current={row.current}>
+                  {row.cells[0]}
+                </RowLink>
+              )}
+            </div>
+            {/*
+              Cells centred on one line: a badge with its icon and plain text otherwise sit on different baselines.
+              Each cell brings its « · » in front; the line is shifted left by one separator and clipped across, so
+              neither the first line nor one a wrap starts begins with a separator. Empty cells are left out.
+            */}
+            <div
+              aria-hidden={row.href !== undefined}
+              className="overflow-x-clip"
+            >
+              <div className="-ml-3 flex flex-wrap items-center gap-y-0.5 text-caption text-muted-foreground">
+                {row.cells.map((cell, index) =>
+                  index === 0 || isEmptyCell(cell) ? null : (
+                    <span
+                      key={columns[index]?.header ?? index}
+                      className="inline-flex items-center"
+                    >
+                      <span aria-hidden className="w-3 shrink-0 text-center">
+                        ·
+                      </span>
+                      {cell}
+                    </span>
+                  ),
+                )}
+              </div>
+            </div>
+            {row.result !== undefined && <ResultText result={row.result} />}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The sign of a record's kind in a circle; decorative. */
+export function RecordAvatar({ Icon }: { Icon: LucideIcon }) {
+  return (
+    <span
+      aria-hidden
+      className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+    >
+      <Icon className="size-3.5" />
+    </span>
+  );
+}
+
 /** 8 px between cells, 12 px from the table's edges. */
 const headClass =
   'h-8 px-2 text-caption font-medium text-muted-foreground first:pl-3 last:pr-3';
@@ -464,12 +535,14 @@ const widthOf = (columns: readonly DataTableColumn[], index: number) => ({
 function HeaderRow({
   columns,
   withActions,
+  className,
 }: {
   columns: readonly DataTableColumn[];
   withActions: boolean;
+  className?: string | undefined;
 }) {
   return (
-    <TableHeader>
+    <TableHeader className={className}>
       <TableRow className="border-border hover:bg-transparent">
         {columns.map((column) => (
           <TableHead
@@ -571,6 +644,8 @@ function RowGroup({
           rowClass,
           interactive && 'hover:bg-accent',
           row.href !== undefined && 'relative',
+          row.current === true && 'bg-state-active hover:bg-state-active',
+          row.Icon !== undefined && 'h-10',
           followed && 'border-b-0',
         )}
       >
@@ -581,7 +656,14 @@ function RowGroup({
           >
             <Collapsible {...widthOf(columns, index)}>
               {index === 0 && row.href !== undefined ? (
-                <RowLink href={row.href}>{cell}</RowLink>
+                <div className="flex items-center gap-2">
+                  {row.Icon !== undefined && <RecordAvatar Icon={row.Icon} />}
+                  <div className="min-w-0 flex-1">
+                    <RowLink href={row.href} current={row.current}>
+                      {cell}
+                    </RowLink>
+                  </div>
+                </div>
               ) : index === 0 && row.text !== undefined ? (
                 <button
                   type="button"
@@ -708,48 +790,68 @@ function RowGroup({
 }
 
 /**
- * The outcome of an action: a Caption line under the row. It sticks to the visible block's left edge at the block's
- * width, so it wraps instead of scrolling with a wide table; the region `status` announces start and outcome politely,
- * and a standing failure has no such region.
+ * The line under a row of the table. It sticks to the visible block's left edge at the block's width, so it wraps
+ * instead of scrolling with a wide table.
  */
 function ResultLine({ result }: { result: DataTableResult }) {
-  const standing = result.state === 'standing_failure';
-  const failed = standing || result.state === 'failed';
   return (
     <div className="sticky left-0 w-[100cqw] px-3 pb-1.5">
       <Collapsible shrinks>
-        <span role={standing ? undefined : 'status'} className="sr-only">
-          {result.announcement}
-        </span>
-        <p
-          aria-hidden
-          className={cn(
-            'flex items-start gap-1 text-caption font-medium',
-            failed ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
-          {result.state === 'pending' && (
-            <LoaderCircleIcon
-              aria-hidden
-              className="size-3.5 shrink-0 animate-spin"
-            />
-          )}
-          {failed && <CircleXIcon aria-hidden className="size-3.5 shrink-0" />}
-          {result.state === 'ok' && (
-            <StateBadge state="ok">{result.badge}</StateBadge>
-          )}
-          <span className="min-w-0 break-words">{result.text}</span>
-        </p>
+        <ResultText result={result} />
       </Collapsible>
     </div>
   );
 }
 
+/**
+ * The outcome of an action: the region `status` announces start and outcome politely, and a standing failure has no such
+ * region.
+ */
+function ResultText({ result }: { result: DataTableResult }) {
+  const standing = result.state === 'standing_failure';
+  const failed = standing || result.state === 'failed';
+  return (
+    <>
+      <span role={standing ? undefined : 'status'} className="sr-only">
+        {result.announcement}
+      </span>
+      <p
+        aria-hidden
+        className={cn(
+          'flex items-start gap-1 text-caption font-medium',
+          failed ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
+        {result.state === 'pending' && (
+          <LoaderCircleIcon
+            aria-hidden
+            className="size-3.5 shrink-0 animate-spin"
+          />
+        )}
+        {failed && <CircleXIcon aria-hidden className="size-3.5 shrink-0" />}
+        {result.state === 'ok' && (
+          <StateBadge state="ok">{result.badge}</StateBadge>
+        )}
+        <span className="min-w-0 break-words">{result.text}</span>
+      </p>
+    </>
+  );
+}
+
 /** Link row: the link sits in the first cell and its `::after` covers the row, so the whole row opens the record. */
-function RowLink({ href, children }: { href: string; children: ReactNode }) {
+function RowLink({
+  href,
+  current = false,
+  children,
+}: {
+  href: string;
+  current?: boolean | undefined;
+  children: ReactNode;
+}) {
   return (
     <AppLink
       href={href}
+      aria-current={current ? 'true' : undefined}
       className="outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
     >
       {children}
@@ -866,16 +968,26 @@ function Spinner() {
 function LoadingTable({
   caption,
   columns,
+  twoLines,
 }: {
   caption: string;
   columns: readonly DataTableColumn[];
+  twoLines: boolean;
 }) {
   const count = Math.max(columns.length, 1);
   return (
-    <div role="status" aria-label={caption}>
+    <div
+      role="status"
+      aria-label={caption}
+      className={cn(twoLines && '@container')}
+    >
       <Table aria-hidden className="text-ui">
         {columns.length > 0 && (
-          <HeaderRow columns={columns} withActions={false} />
+          <HeaderRow
+            columns={columns}
+            withActions={false}
+            className={cn(twoLines && NARROW_HIDDEN)}
+          />
         )}
         <TableBody>
           {SKELETON_WIDTHS.map((width) => (
