@@ -5,17 +5,11 @@ import { Skeleton } from '../../../skeleton';
 import { formatListTime } from '../../../formats';
 import { useResource } from '../../../use-resource';
 import { isMobileViewport } from '../../../sidebar';
-import { useReloadOnThreadChange } from '../../../session-task-list';
+import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { plainLine } from '../../../plain-line';
-import { SKELETON_DELAY_MS, TabError } from '../../../panel-read';
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { TabError, useSkeletonDelay } from '../../../panel-read';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PaperclipIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import type { OutlineRow, ThreadOutlineResponse } from '@overture-os/contracts';
@@ -113,11 +107,7 @@ export function OutlineTab({ threadId }: { threadId: string | null }) {
 /** Eight row skeletons after 150 ms; a screen reader hears «Loading outline…» at once. */
 function OutlineLoading() {
   const t = useTranslations('shell.panel.outline');
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), SKELETON_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  const late = useSkeletonDelay();
   return (
     <div role="status" aria-busy className="flex flex-col">
       <span className="sr-only">{t('loading')}</span>

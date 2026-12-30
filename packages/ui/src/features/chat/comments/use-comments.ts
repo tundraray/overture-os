@@ -18,7 +18,7 @@ import { type Resource, useResource } from '../../../use-resource';
 import type { AnnouncementKey } from '../../../announcer-store';
 import { useLogger } from '../../../app-platform';
 import { useReloadOnReconnect } from '../../../lib/shell/use-reload-on-reconnect';
-import { useReloadOnThreadChange } from '../../../session-task-list';
+import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
 import { useShellServices } from '../../../lib/shell/shell-services';
 
 export type CommentsFilter = 'open' | 'resolved';

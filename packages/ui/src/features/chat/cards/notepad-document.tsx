@@ -15,30 +15,40 @@ import {
 import { cn } from '../../../utils';
 import { buttonVariants } from '../../../button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../../../tooltip';
-import type { Resource } from '../../../use-resource';
+import { useResource, type Resource } from '../../../use-resource';
 import { usePanelControls, type OpenCard } from './compact-card';
 import { ShellLink } from '../../../shell-link';
 import { ArrivingMarkdown } from '../content/document-markdown';
 import { useFeedSelector, useFeedStoreSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import {
-  useConversationDocuments,
   DocumentCard,
   DocumentsListBody,
   DocumentTabBody,
 } from '../../../documents/conversation-documents';
 import { useConversationFeed } from '../../../lib/shell/main-view-state';
+import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
 import { useIsUnstarted } from '../thread/use-is-unstarted';
 
+const NO_DOCUMENTS: ThreadDocumentsView = { documents: [] };
+
+/** The conversation's documents, read again on its changes; one that has not started reads as none, without a request. */
 export function useThreadDocuments(
   threadId: string | null,
 ): Resource<ThreadDocumentsView> {
   const { apiClient } = useShellServices();
   const unstarted = useIsUnstarted(threadId);
-  return useConversationDocuments(
-    unstarted ? null : threadId,
-    apiClient.getThreadDocuments,
+  const startedId = unstarted ? null : threadId;
+  const documents = useResource(
+    () =>
+      startedId === null
+        ? Promise.resolve(NO_DOCUMENTS)
+        : apiClient.getThreadDocuments(startedId),
+    startedId ?? '',
+    'documents',
   );
+  useReloadOnThreadChange(startedId, documents.reload);
+  return documents;
 }
 
 /**

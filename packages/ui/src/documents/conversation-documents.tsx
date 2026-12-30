@@ -11,11 +11,10 @@ import { isNotFound } from '../admin-errors';
 import { useAppPlatform } from '../app-platform';
 import { Button } from '../button';
 import { PanelReadError } from '../panel-read';
-import { useReloadOnThreadChange } from '../session-task-list';
 import { Skeleton } from '../skeleton';
 import { TabState } from '../tab-state';
 import { formatListTime } from '../formats';
-import { useResource, type Resource } from '../use-resource';
+import type { Resource } from '../use-resource';
 import { ArtifactCard, type ArtifactCardLine } from './artifact-card';
 import { ArrivingArea } from './arriving-area';
 import { useDocumentView, useCopyText, Writing } from './document-view';
@@ -28,21 +27,7 @@ import {
   type DocumentCardData,
   type ShownDocument,
 } from '@overture-os/client';
-const noDocuments: ThreadDocumentsView = { documents: [] };
 
-/** The first read waits for a thread; subsequent reads follow changes to that conversation. */
-export function useConversationDocuments(
-  threadId: string | null,
-  read: (id: string) => Promise<ThreadDocumentsView>,
-) {
-  const resource = useResource(
-    () => (threadId === null ? Promise.resolve(noDocuments) : read(threadId)),
-    threadId ?? '',
-    'documents',
-  );
-  useReloadOnThreadChange(threadId, resource.reload);
-  return resource;
-}
 export function DocumentCard({
   data,
   read,

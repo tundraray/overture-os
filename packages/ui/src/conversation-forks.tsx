@@ -14,8 +14,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-import { useResource, type Resource } from './use-resource';
-import type { ChatApi } from '@overture-os/client';
+import type { Resource } from './use-resource';
 import { formatListTime } from './formats';
 import {
   OverviewWidget,
@@ -27,18 +26,6 @@ import {
 } from './overview-widget';
 
 const MENU_LINE = 'text-muted-foreground px-1.5 py-1 text-caption';
-
-export function useConversationForks(
-  threadId: string,
-  count: number,
-  read: ChatApi['getThreadForks'],
-) {
-  return useResource(
-    () => read(threadId),
-    threadId + ':' + count,
-    'conversation forks',
-  );
-}
 
 export function ForksMenu({
   count,

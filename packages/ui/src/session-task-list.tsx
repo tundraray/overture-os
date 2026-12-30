@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowUpRight, ListTodo } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import type {
@@ -9,7 +8,6 @@ import type {
   DelegationView,
 } from '@overture-os/contracts';
 
-import { createCoalescedRunner } from '@overture-os/client';
 import { Button } from './button';
 import { cn } from './utils';
 import { Skeleton } from './skeleton';
@@ -18,6 +16,7 @@ import { PlanCompact } from './plan';
 import { useResource, type Resource } from './use-resource';
 import { usePlanTodos } from './lib/shell/chat-tasks';
 import { useShellServices } from './lib/shell/shell-services';
+import { useReloadOnThreadChange } from './lib/shell/use-reload-on-thread-change';
 import type { OpenAgent } from './subagent-row';
 
 /** Skeleton rows of the loading state and their widths. */
@@ -34,50 +33,8 @@ const SUMMARY_ORDER: readonly DelegationStatus[] = [
   'cancelled',
 ];
 
-/** Re-reads by live changes no more often than once a second, like the sidebar's counter. */
-const REREAD_INTERVAL_MS = 1000;
-
 /** The widest subagent column (run-task-list.md, part 6: up to 160 px). */
 const SUBAGENT_COLUMN_MAX = '10rem';
-
-/**
- * Calls `reload` on the records of any agent of the conversation `threadId`, on its state and on the user's change
- * of one of its documents: the change does not say whose agent or which document it is (live-feed design-web.md, KD-1;
- * document-coediting design-web.md, KD-3). A send or a step writes several records at once, each its
- * own change: the first one reads now, the rest of the burst share one more read. Every `ready` of the
- * stream reads too, because the changes before it are lost. A null `threadId` listens to nothing.
- */
-export function useReloadOnThreadChange(
-  threadId: string | null,
-  reload: () => void,
-): void {
-  const { live } = useShellServices();
-  const reloadRef = useRef(reload);
-  useLayoutEffect(() => {
-    reloadRef.current = reload;
-  });
-  useEffect(() => {
-    if (threadId === null) return;
-    // `reload` only starts a read; it never rejects, so the runner never hands a rejection on.
-    const runner = createCoalescedRunner(
-      async () => {
-        reloadRef.current();
-      },
-      { minIntervalMs: REREAD_INTERVAL_MS },
-    );
-    const unsubscribers = [
-      live.onChange(
-        { kinds: ['entries', 'state', 'documents'], threadId },
-        () => void runner.request(),
-      ),
-      live.onReady(() => void runner.request()),
-    ];
-    return () => {
-      for (const unsubscribe of unsubscribers) unsubscribe();
-      runner.cancel();
-    };
-  }, [live, threadId]);
-}
 
 /**
  * A session's tasks and delegations (`GET /api/agents/:agentId/tasks`), read on open and again on every live change

@@ -3,7 +3,7 @@ import { createCoalescedRunner } from './coalesced-runner';
 import type { LiveStore } from './live-store';
 
 /** Live changes ask for a re-read no more than once a second. */
-const REREAD_INTERVAL_MS = 1000;
+export const REREAD_INTERVAL_MS = 1000;
 
 /** The reads of a store that follows the live stream. `read` never rejects: it handles its own failure. */
 export function createLiveReads({

@@ -9,6 +9,7 @@ export * from './draft';
 export * from './feed';
 export * from './history';
 export { createCoalescedRunner } from './coalesced-runner';
+export { REREAD_INTERVAL_MS } from './live-reads';
 export * from './history-groups';
 export * from './message-path';
 export * from './quote';

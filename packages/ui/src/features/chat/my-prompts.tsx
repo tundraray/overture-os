@@ -10,6 +10,7 @@ import {
   USER_SEARCH_DELAY_MS,
   useDebouncedValue,
 } from '../../use-debounced-value';
+import { useLoadOnView } from '../../use-load-on-view';
 import { MarkedTextView } from '../../marked-text';
 import { Segments } from '../../segments';
 import { ComposerActionRow } from '../../composer-add-menu';
@@ -17,8 +18,6 @@ import { useLogger } from '../../app-platform';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { describeApiError } from '@overture-os/client';
 import {
-  useEffect,
-  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -419,24 +418,10 @@ function PromptRow({
   );
 }
 
-/** «Loading…» at the end of the list: once it comes into view the next page is read; a failure offers «Try again». */
+/** The end of the list while there is a next page: «Loading…», or «Try again» after a failure. */
 function MoreRows({ list }: { list: PagedResource<PromptHistoryRow> }) {
   const t = useTranslations('chat.prompts');
-  const ref = useRef<HTMLParagraphElement>(null);
-  const loadOnView = useEffectEvent(() => list.loadMore());
-  const failed = list.loadMoreError !== undefined;
-
-  useEffect(() => {
-    const line = ref.current;
-    if (line === null || failed) return;
-    const observer = new IntersectionObserver((records) => {
-      if (records.some((record) => record.isIntersecting)) loadOnView();
-    });
-    observer.observe(line);
-    return () => observer.disconnect();
-  }, [failed]);
-
-  if (failed)
+  if (list.loadMoreError !== undefined)
     return (
       <div
         role="status"
@@ -448,6 +433,13 @@ function MoreRows({ list }: { list: PagedResource<PromptHistoryRow> }) {
         </Button>
       </div>
     );
+  return <LoadingRow onView={list.loadMore} />;
+}
+
+/** «Loading…»: once it comes into view the next page is read. */
+function LoadingRow({ onView }: { onView: () => void }) {
+  const t = useTranslations('chat.prompts');
+  const ref = useLoadOnView<HTMLParagraphElement>(onView);
   return (
     <p ref={ref} className="text-muted-foreground py-2 text-center text-ui">
       {t('loading')}

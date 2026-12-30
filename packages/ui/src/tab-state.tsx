@@ -2,13 +2,13 @@
 
 import { Button } from './button';
 import { Skeleton } from './skeleton';
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { FileX } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { Resource } from './use-resource';
 
-import { SKELETON_DELAY_MS, TabError } from './panel-read';
+import { TabError, useSkeletonDelay } from './panel-read';
 
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 
@@ -94,11 +94,7 @@ export function TabReloadError({ onRetry }: { onRetry: () => void }) {
 /** The heading and six rows after 150 ms; a screen reader hears `label` (MC-5 by default) at once. */
 export function TabLoading({ label }: { label?: string }) {
   const t = useTranslations('shell.panel');
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), SKELETON_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  const late = useSkeletonDelay();
   return (
     <div role="status" aria-busy className="flex flex-col gap-3">
       <span className="sr-only">{label ?? t('loading')}</span>

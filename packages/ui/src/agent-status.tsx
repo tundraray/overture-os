@@ -153,6 +153,12 @@ export function AgentStatus(props: AgentStatusProps) {
   );
 }
 
+/** The word of a training's status under `agents.trainingStatus`, without a failure's reason. */
+export function trainingStatusKey(status: TrainingStatus, capped: boolean) {
+  if (status === 'failed') return 'failedNoReason';
+  return status === 'stopped' && capped ? 'capped' : status;
+}
+
 /** A training's status in the label variant: "Stopped at the cap" and the failure's reason are in its label. */
 export function TrainingStatusLabel({
   status,
@@ -165,13 +171,9 @@ export function TrainingStatusLabel({
 }) {
   const t = useTranslations('agents.trainingStatus');
   const label =
-    status === 'failed'
-      ? reason === null
-        ? t('failedNoReason')
-        : t('failed', { reason })
-      : status === 'stopped' && capped
-        ? t('capped')
-        : t(status);
+    status === 'failed' && reason !== null
+      ? t('failed', { reason })
+      : t(trainingStatusKey(status, capped));
   return (
     <StatusView
       variant="label"

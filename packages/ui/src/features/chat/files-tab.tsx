@@ -1,7 +1,7 @@
 'use client';
 
 import type { ThreadFilesResponse } from '@overture-os/contracts';
-import { useReloadOnThreadChange } from '../../session-task-list';
+import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
 import { FileListRow } from './conversation-file';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { ConversationFiles } from '../../conversation-files';

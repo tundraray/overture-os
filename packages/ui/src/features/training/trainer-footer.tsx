@@ -3,15 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { SquareIcon } from 'lucide-react';
-import { libraryApi } from '@overture-os/client';
 import { Button } from '../../button';
 import { focusShellTarget } from '../../focus';
-import { useReloadOnThreadChange } from '../../session-task-list';
+import { trainingStatusKey } from '../../agent-status';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useFeed } from '../chat/feed/feed-context';
 import type { TrainerFooterProps } from '../../lib/shell/shell-slots';
 import { ModelPicker } from '../chat/thread/model-picker';
-import { useResource } from '../../use-resource';
+import { useTrainingView } from './use-training-view';
 import { useLogger } from '../../app-platform';
 
 /**
@@ -115,27 +114,12 @@ function TrainingEnd({
 }) {
   const tStatus = useTranslations('agents.trainingStatus');
   const { announcer } = useShellServices();
-  const view = useResource(
-    () => libraryApi.training(agentId, trainingId),
-    `training:${agentId}:${trainingId}`,
-    'library',
-  );
-  // The training's conversation is its root's: its id is the training's.
-  useReloadOnThreadChange(
-    view.data === undefined ? null : trainingId,
-    view.reload,
-  );
-  const status = view.data?.status;
+  const view = useTrainingView(agentId, trainingId);
+  const status = view?.status;
   const statusWord =
-    view.data === undefined
+    view === undefined
       ? null
-      : tStatus(
-          view.data.cappedAt !== null
-            ? 'capped'
-            : view.data.status === 'failed'
-              ? 'failedNoReason'
-              : view.data.status,
-        );
+      : tStatus(trainingStatusKey(view.status, view.cappedAt !== null));
   const before = useRef(status);
   useEffect(() => {
     const previous = before.current;

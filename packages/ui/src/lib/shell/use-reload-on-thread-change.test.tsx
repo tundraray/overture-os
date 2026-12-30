@@ -1,8 +1,11 @@
 import { renderHook } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { createTestLiveSource, createTestShellServices } from './test-support';
-import { ShellServicesContext } from './lib/shell/shell-services';
-import { useReloadOnThreadChange } from './session-task-list';
+import {
+  createTestLiveSource,
+  createTestShellServices,
+} from '../../test-support';
+import { ShellServicesContext } from './shell-services';
+import { useReloadOnThreadChange } from './use-reload-on-thread-change';
 
 it('useReloadOnThreadChange reads again when the stream is ready', () => {
   const source = createTestLiveSource();

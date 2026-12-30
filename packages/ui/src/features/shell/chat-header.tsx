@@ -28,18 +28,14 @@ import { Button, buttonVariants } from '../../button';
 import { ConversationFindButton } from '../../conversation-find';
 import { CliName } from '../../cli-name';
 import { cn } from '../../utils';
-import {
-  ForksMenu,
-  useConversationForks,
-  ForksMenuItems,
-} from '../../conversation-forks';
+import { ForksMenu, ForksMenuItems } from '../../conversation-forks';
 import { Skeleton } from '../../skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
 import { TooltipIconButton } from '../../tooltip-icon-button';
 import { ShimmerLabel } from '../../documents/form-parts';
 import { useAppPath } from '../../app-platform';
 import { WINDOW_TABS_ATTRIBUTE } from '../../focus';
-import type { Resource } from '../../use-resource';
+import { useResource, type Resource } from '../../use-resource';
 import { useFeedStoreSelector } from '../chat/feed/feed-context';
 import {
   useShellServices,
@@ -528,7 +524,11 @@ export function useThreadForks(
   forkCount: number,
 ): Resource<ThreadForksResponse> {
   const { apiClient } = useShellServices();
-  return useConversationForks(threadId, forkCount, apiClient.getThreadForks);
+  return useResource(
+    () => apiClient.getThreadForks(threadId),
+    `${threadId}:${forkCount}`,
+    'conversation forks',
+  );
 }
 
 /** The forks menu's items, newest first; mounted with the open menu, so each open reads the list again. */

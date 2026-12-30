@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 
 import {
   createCoalescedRunner,
+  REREAD_INTERVAL_MS,
   groupThreads,
   shownState,
   eachOf,
@@ -42,6 +43,7 @@ import {
   HistorySelection,
 } from '../../../history-selection';
 import { Skeleton } from '../../../skeleton';
+import { useLoadOnView } from '../../../use-load-on-view';
 import { useNow } from '../../../use-now';
 import {
   actionsButtonOf,
@@ -135,13 +137,7 @@ const SKELETON_ROW_WIDTHS = [
 /** Widths of the three next-page loading rows (UXRD 6.8 Loading). */
 const MORE_SKELETON_ROW_WIDTHS = ['68%', '52%', '80%'] as const;
 
-/** SB-10 starts the next page this far before it scrolls into view (UXRD 6.8 Default). */
-const AUTO_LOAD_ROOT_MARGIN = '0px 0px 200px 0px';
-
-/** The shortest gap between two re-reads of page 1 by live changes (design-web.md, KD-2). */
-const TREE_RELOAD_INTERVAL_MS = 1000;
-
-/** The sidebar's scroll container: the observer's root, so the 200 px margin applies to its edge. */
+/** The sidebar's scroll container: the next page loads as its button nears this container's edge. */
 const SIDEBAR_SCROLL_SELECTOR = '[data-sidebar="content"]';
 
 /** A click with `detail === 0` came from Enter/Space, not a pointer. */
@@ -385,24 +381,10 @@ function ShowMoreButton({
   onLoadMore,
 }: Pick<ThreadListPagination, 'onLoadMore'>) {
   const t = useTranslations('shell.list');
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const loadOnView = useEffectEvent(() => onLoadMore('viewport'));
-
-  useEffect(() => {
-    const button = buttonRef.current;
-    if (button === null) return;
-    const observer = new IntersectionObserver(
-      (records) => {
-        if (records.some((record) => record.isIntersecting)) loadOnView();
-      },
-      {
-        root: button.closest(SIDEBAR_SCROLL_SELECTOR),
-        rootMargin: AUTO_LOAD_ROOT_MARGIN,
-      },
-    );
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, []);
+  const buttonRef = useLoadOnView<HTMLButtonElement>(
+    () => onLoadMore('viewport'),
+    SIDEBAR_SCROLL_SELECTOR,
+  );
 
   return (
     <div className="px-2 py-2">
@@ -544,7 +526,7 @@ export function ThreadHistoryList() {
   const reads = useMemo(
     () =>
       createCoalescedRunner(() => aui.threads.reload(), {
-        minIntervalMs: TREE_RELOAD_INTERVAL_MS,
+        minIntervalMs: REREAD_INTERVAL_MS,
       }),
     [aui],
   );
