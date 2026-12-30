@@ -4,27 +4,17 @@ import { ConversationsRepository, type FinishedWindow } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { type AccessGate, OwnerDisabledError } from '../access-gate';
 import {
-  type AccessAudit,
-  type AccessGate,
-  OwnerDisabledError,
-} from '../access-gate';
-import {
-  ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_LOGGER,
   MASK_SECRETS,
   RECORD_LIBRARY,
 } from '../agents.tokens';
 import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
-import { AgentsProviders } from '../model/providers/provider-registry';
 import { History } from '../session/history';
 import type { RecordLibrary } from '../start/record-library';
-import {
-  auditStartRefusal,
-  resolveStart,
-  type StartRefusal,
-} from '../start/resolve-start';
+import type { StartRefusal } from '../start/resolve-start';
 import { startLogFields } from '../tools/agents/start-child';
 import { cutText } from '../tools/results/large-result';
 import { ToolRegistry } from '../tools/tool-registry';
@@ -81,11 +71,8 @@ export class ReviewOperations {
     @Inject(History) private readonly history: History,
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) private readonly access: AccessGate,
-    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
-    @Inject(AgentsProviders)
-    private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(MASK_SECRETS)
     private readonly maskSecrets: (text: string) => string,
     @Inject(AGENTS_LOGGER) logger: Logger,
@@ -151,16 +138,14 @@ export class ReviewOperations {
       startedAt,
     };
     if (resolution.kind === 'refused') {
-      const refusal =
-        resolution.reason === 'owner_disabled' ? null : resolution;
-      if (refusal !== null) await auditStartRefusal(this.audit, refusal);
       this.logger.info(
         'agents start refused',
         startLogFields({
           ...entry,
           rootId: null,
           agentId: null,
-          resolution: refusal,
+          resolution:
+            resolution.reason === 'owner_disabled' ? null : resolution,
           refusal: resolution.reason,
         }),
       );
@@ -209,19 +194,11 @@ export class ReviewOperations {
   /** The start of the agent on the user's behalf. */
   private async resolved(ownerId: string, agentId: string, runModel: string) {
     try {
-      const resolution = await resolveStart(
-        {
-          ownerId,
-          source: { kind: 'record', recordId: agentId, expected: 'deep_agent' },
-          callerModel: runModel,
-        },
-        {
-          library: this.library,
-          access: this.access,
-          providers: this.providers,
-        },
+      return await this.starts.resolve(
+        ownerId,
+        { kind: 'record', recordId: agentId, expected: 'deep_agent' },
+        runModel,
       );
-      return resolution;
     } catch (error) {
       // A disabled user is a refusal of his pair, not a failure of the review.
       if (!(error instanceof OwnerDisabledError)) throw error;

@@ -15,6 +15,7 @@ import {
   toRootSession,
   ShownMessages,
   ViewOperations,
+  ConversationCopies,
   ConversationOperations,
   ControlOperations,
   StartOperations,
@@ -220,6 +221,7 @@ export class ConversationsService {
     @Inject(ViewOperations) private readonly views: ViewOperations,
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
+    @Inject(ConversationCopies) private readonly copies: ConversationCopies,
     @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(StartOperations) private readonly starts: StartOperations,
     @Inject(TaskControl) private readonly tasks: TaskControl,
@@ -439,7 +441,7 @@ export class ConversationsService {
       edit === undefined
         ? undefined
         : { ...edit, ...(await this.snapshots(ownerId, edit)) };
-    const forked = await this.conversationOps.fork({
+    const forked = await this.copies.fork({
       threadId,
       ownerId,
       ...(edited !== undefined
@@ -521,7 +523,7 @@ export class ConversationsService {
     file: Buffer,
     titleSuffix: string,
   ): Promise<ThreadSummary> {
-    const imported = await this.conversationOps.importConversation({
+    const imported = await this.copies.importConversation({
       ownerId,
       text: file.toString('utf8'),
       titleSuffix,

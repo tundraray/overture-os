@@ -21,6 +21,7 @@ import type { RecordLibrary } from '../start/record-library';
 import {
   auditStartRefusal,
   resolveStart,
+  type StartResolution,
   type StartSource,
 } from '../start/resolve-start';
 import type { RunStart } from '../start/run-definition';
@@ -98,9 +99,30 @@ export class AgentStarts {
   }
 
   /**
-   * The version, name and model of a start by `resolveStart` on behalf of the owner, and the log of the start once
-   * its agent exists; a refusal is logged and is `START_REFUSED` with its reason and model, and no agent is made.
-   * Only a refusal of the access gate writes an `access_denied` record.
+   * What a start on behalf of the owner runs on by `resolveStart`, or its refusal; only a refusal of the access gate
+   * writes an `access_denied` record. The caller logs the outcome.
+   */
+  async resolve(
+    ownerId: string,
+    source: StartSource,
+    callerModel: string | null,
+  ): Promise<StartResolution> {
+    const resolution = await resolveStart(
+      { ownerId, source, callerModel },
+      {
+        library: this.library,
+        access: this.access,
+        providers: this.providers,
+      },
+    );
+    if (resolution.kind === 'refused')
+      await auditStartRefusal(this.audit, resolution);
+    return resolution;
+  }
+
+  /**
+   * The version, name and model of a start by {@link resolve}, and the log of the start once its agent exists; a
+   * refusal is logged and is `START_REFUSED` with its reason and model, and no agent is made.
    */
   async startRun(
     ownerId: string,
@@ -112,14 +134,7 @@ export class AgentStarts {
   ): Promise<StartedRun> {
     const startedAt = Date.now();
     const { parentId, callerModel } = place;
-    const resolution = await resolveStart(
-      { ownerId, source, callerModel },
-      {
-        library: this.library,
-        access: this.access,
-        providers: this.providers,
-      },
-    );
+    const resolution = await this.resolve(ownerId, source, callerModel);
     const entry = {
       ownerId,
       parentId,
@@ -128,7 +143,6 @@ export class AgentStarts {
       startedAt,
     };
     if (resolution.kind === 'refused') {
-      await auditStartRefusal(this.audit, resolution);
       this.logger.info(
         'agents start refused',
         startLogFields({

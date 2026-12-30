@@ -111,6 +111,25 @@ function stateOf({ call, confirmationAsked }: Folding): ToolCallState {
  */
 export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
   const calls = new Map<string, Folding>();
+  const open = (
+    call: AnswerCall,
+    origin: CallOrigin,
+    answerSeq: number,
+    position = 0,
+  ): void => {
+    calls.set(call.callId, {
+      call: {
+        ...call,
+        origin,
+        answerSeq,
+        position,
+        sentAt: null,
+        delegation: null,
+        result: null,
+      },
+      confirmationAsked: false,
+    });
+  };
   const update = (callId: string, change: (folding: Folding) => void): void => {
     const folding = calls.get(callId);
     if (folding !== undefined) change(folding);
@@ -119,20 +138,9 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
   for (const entry of entries) {
     switch (entry.kind) {
       case 'model_answer':
-        entry.content.toolCalls.forEach((call, position) => {
-          calls.set(call.callId, {
-            call: {
-              ...call,
-              origin: { kind: 'model' },
-              answerSeq: entry.seq,
-              position,
-              sentAt: null,
-              delegation: null,
-              result: null,
-            },
-            confirmationAsked: false,
-          });
-        });
+        entry.content.toolCalls.forEach((call, position) =>
+          open(call, { kind: 'model' }, entry.seq, position),
+        );
         break;
       case 'procedure_operation': {
         const { call, procedureCallId, operationId } = entry.content;
@@ -145,36 +153,16 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
           calls.has(call.callId)
         )
           break;
-        calls.set(call.callId, {
-          call: {
-            ...call,
-            origin: { kind: 'procedure', procedureCallId, operationId },
-            answerSeq: entry.seq,
-            position: 0,
-            sentAt: null,
-            delegation: null,
-            result: null,
-          },
-          confirmationAsked: false,
-        });
+        open(
+          call,
+          { kind: 'procedure', procedureCallId, operationId },
+          entry.seq,
+        );
         break;
       }
-      case 'action_call': {
-        const { call } = entry.content;
-        calls.set(call.callId, {
-          call: {
-            ...call,
-            origin: { kind: 'cli' },
-            answerSeq: entry.seq,
-            position: 0,
-            sentAt: null,
-            delegation: null,
-            result: null,
-          },
-          confirmationAsked: false,
-        });
+      case 'action_call':
+        open(entry.content.call, { kind: 'cli' }, entry.seq);
         break;
-      }
       case 'tool_confirmation':
         update(entry.content.callId, (folding) => {
           folding.confirmationAsked = true;

@@ -5,6 +5,7 @@ import {
   appToolData,
   type AppStoreScope,
   done,
+  isJsonObject,
   McpApps,
   refused,
   ToolRegistry,
@@ -42,7 +43,6 @@ import {
   functionOutcome,
   hasAppError,
   INVALID_ARGUMENTS,
-  isPlainObject,
   resendEdit,
   toolsFailed,
   trialCalls,
@@ -277,7 +277,7 @@ export class BuildTools implements OnModuleInit {
   ): Promise<TrialOutcome> {
     if (args.kind === 'waits') return { kind: 'not_tried' };
     const { input } = args;
-    if (!isPlainObject(input)) return INVALID_ARGUMENTS;
+    if (!isJsonObject(input)) return INVALID_ARGUMENTS;
     if (target.kind === 'function')
       return functionOutcome(
         await this.functions.trial({

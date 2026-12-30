@@ -32,6 +32,7 @@ export {
   parseAgentsConfig,
 } from './config';
 export { AgentsModule } from './agents.module';
+export { isJsonObject } from './json-object';
 export {
   type AppStoreAnswer,
   type AppStoreScope,
@@ -139,6 +140,7 @@ export {
   type ConversationExport,
   ConversationOperations,
 } from './operations/conversation-operations';
+export { ConversationCopies } from './operations/conversation-copies';
 export { StartOperations } from './operations/start-operations';
 export {
   CONVERSATION_CHANGE_CHANNEL,

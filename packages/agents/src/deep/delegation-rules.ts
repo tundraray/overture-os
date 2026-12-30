@@ -7,6 +7,7 @@ import { AWAITED_CHILDREN_MAX } from '@overture-os/runtime';
 
 import { reportOf } from '../agent/step/deliver';
 import { FILE_NOT_FOUND, givenFiles } from '../files/agent-files';
+import { jsonObjectOf } from '../json-object';
 import type { CallState } from '../session/call-state';
 import { failureTextOf } from '../tools/tool-runner';
 import { descriptionLine } from '../start/chat-listing';
@@ -399,19 +400,10 @@ function answerCells(row: TableRow, fields: readonly string[]): string[] {
   if (fields.length === 0) return [cell(row.answer ?? row.line ?? '')];
   if (row.answer === null)
     return [...fields.map(() => ''), cell(row.line ?? '')];
-  try {
-    const parsed: unknown = JSON.parse(row.answer);
-    if (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      !Array.isArray(parsed)
-    ) {
-      const values = parsed as Record<string, unknown>;
-      return [...fields.map((field) => cell(valueText(values[field]))), ''];
-    }
-  } catch {
-    // Not an object of the fields: the whole answer stands in the first field's cell.
-  }
+  const values = jsonObjectOf(row.answer);
+  if (values !== null)
+    return [...fields.map((field) => cell(valueText(values[field]))), ''];
+  // Not an object of the fields: the whole answer stands in the first field's cell.
   return [cell(row.answer), ...fields.slice(1).map(() => ''), ''];
 }
 

@@ -41,6 +41,7 @@ import { ModelClient } from './model/model-client';
 import { AgentStarts } from './operations/agent-starts';
 import { ActionOperations } from './operations/action-operations';
 import { ControlOperations } from './operations/control-operations';
+import { ConversationCopies } from './operations/conversation-copies';
 import { ConversationOperations } from './operations/conversation-operations';
 import { StartOperations } from './operations/start-operations';
 import { ReviewOperations } from './operations/review-operations';
@@ -98,6 +99,8 @@ const PUBLIC_SERVICES = [
   ActionOperations,
   // The operations on a conversation as a whole.
   ConversationOperations,
+  // A new conversation from an existing history: a fork, an import.
+  ConversationCopies,
   // The start of a training (self-learning design-training.md, KD-1).
   TrainingOperations,
   // The start of a nightly review of one pair (daily-learning KD-4).

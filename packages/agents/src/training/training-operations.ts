@@ -13,19 +13,8 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
-import {
-  ACCESS_AUDIT,
-  ACCESS_GATE,
-  AGENTS_LOGGER,
-  RECORD_LIBRARY,
-} from '../agents.tokens';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import type { RecordLibrary } from '../start/record-library';
-import {
-  auditStartRefusal,
-  resolveStart,
-  type StartRefusal,
-} from '../start/resolve-start';
+import { ACCESS_AUDIT, ACCESS_GATE, AGENTS_LOGGER } from '../agents.tokens';
+import type { StartRefusal } from '../start/resolve-start';
 import { History } from '../session/history';
 import { ToolRegistry } from '../tools/tool-registry';
 import { POOL_TASKS } from './pool';
@@ -77,12 +66,9 @@ export class TrainingOperations {
       TrainingsRepository,
       'insert' | 'unfinishedOf'
     >,
-    @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) private readonly access: AccessGate,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
-    @Inject(AgentsProviders)
-    private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
@@ -135,18 +121,13 @@ export class TrainingOperations {
     if (tasks.baseReplays.length < ASSESSED_TASKS_MIN)
       return { kind: 'no_past_tasks' };
 
-    const resolution = await resolveStart(
-      {
-        ownerId,
-        source: { kind: 'builtin', builtinKey: TRAINER_BUILTIN_KEY },
-        callerModel: null,
-      },
-      { library: this.library, access: this.access, providers: this.providers },
+    const resolution = await this.starts.resolve(
+      ownerId,
+      { kind: 'builtin', builtinKey: TRAINER_BUILTIN_KEY },
+      null,
     );
-    if (resolution.kind === 'refused') {
-      await auditStartRefusal(this.audit, resolution);
+    if (resolution.kind === 'refused')
       return { kind: 'refused', reason: resolution.reason };
-    }
 
     const created = await this.starts.createAgent({
       task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },

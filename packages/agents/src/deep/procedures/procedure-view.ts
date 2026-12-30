@@ -3,6 +3,7 @@ import type {
   ProcedureDefinition,
 } from '@overture-os/contracts';
 
+import { jsonObjectOf } from '../../json-object';
 import { type CallState, launchedAgentIds } from '../../session/call-state';
 
 type OperationView = ProcedureCallView['operations'][number];
@@ -20,20 +21,8 @@ function reasonOf(call: CallState): string {
   if (text) {
     // A procedure's own error is its structured result. Other tool errors
     // are already text; large result wrappers still identify the stored call.
-    if (text.startsWith('{')) {
-      try {
-        const parsed: unknown = JSON.parse(text);
-        if (
-          typeof parsed === 'object' &&
-          parsed !== null &&
-          'reason' in parsed &&
-          typeof parsed.reason === 'string'
-        )
-          return parsed.reason.slice(0, 1000);
-      } catch {
-        // The text can be a truncated result, not a JSON value.
-      }
-    }
+    const reason = text.startsWith('{') ? jsonObjectOf(text)?.reason : null;
+    if (typeof reason === 'string') return reason.slice(0, 1000);
     return text.slice(0, 1000);
   }
   return call.result?.refusalReason ?? call.result?.outcome ?? 'Stopped';

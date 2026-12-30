@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 
 import type { AccessAudit } from '../access-gate';
+import { isJsonObject } from '../json-object';
 import type { McpTool } from '../mcp/mcp-tool';
 import { cutText } from './results/large-result';
 import {
@@ -170,12 +171,7 @@ function withoutServerOnlyKeywords(schema: unknown): unknown {
   for (const [key, value] of Object.entries(schema)) {
     if (SERVER_ONLY_KEYWORDS.has(key)) continue;
     if (DATA_KEYWORDS.has(key)) copy[key] = value;
-    else if (
-      NAME_MAP_KEYWORDS.has(key) &&
-      typeof value === 'object' &&
-      value !== null &&
-      !Array.isArray(value)
-    ) {
+    else if (NAME_MAP_KEYWORDS.has(key) && isJsonObject(value)) {
       copy[key] = Object.fromEntries(
         Object.entries(value).map(([name, subschema]) => [
           name,

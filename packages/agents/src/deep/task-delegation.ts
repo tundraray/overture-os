@@ -18,11 +18,7 @@ import type { HistoryEntry } from '../session/history-entries';
 import type { CallEnding } from '../session/call-records';
 import type { History } from '../session/history';
 import { AnswerFieldSchema } from '../session/sessions';
-import {
-  childTooDeep,
-  startChild,
-  type StartChildRequest,
-} from '../tools/agents/start-child';
+import { childTooDeep, startChild } from '../tools/agents/start-child';
 import { resultForModel } from '../tools/results/large-result';
 import type {
   InCommitAgentTool,
@@ -328,66 +324,46 @@ export async function openDelegations(
   },
 ): Promise<void> {
   const brief = await briefOf(agent.history, caller.agentId);
-  const children = accepted.flatMap((delegation) =>
-    partsOf(delegation).map(({ description, body, files }) => {
-      const run = subagentStart(agent.run, delegation);
-      if (run === null)
-        throw new Error(
-          `Subagent ${delegation.subagent} left the team of ${caller.agentId}`,
-        );
-      const request: StartChildRequest = {
-        run,
-        prompt: assignmentOf(brief, body),
-        description,
-        files,
-        awaited: true,
-        answerFields: delegation.answerFields,
-        ...(delegation.call.origin.kind === 'procedure'
-          ? { procedureReadOnly: true }
-          : {}),
-      };
-      return { delegation, request };
-    }),
-  );
-  const taskIds: string[] = [];
-  for (const { delegation, request } of children) {
-    const { callId } = delegation.call;
-    const taskId = await startChild(
-      { sessions: agent.sessions, maxDepth: agent.runtimeTools.maxDepth },
-      { effects, caller, callId },
-      request,
-    );
-    taskIds.push(taskId);
-    logger.info('task delegation started', {
-      agentId: caller.agentId,
-      rootId: caller.rootId,
-      ownerId: caller.ownerId,
-      callId,
-      taskId,
-      subagent: delegation.subagent,
-      name: delegation.name,
-      versionId: request.run.version.id,
-      version: agent.version.number,
-      model: request.run.model,
-      files: request.files?.map((file) => file.id) ?? [],
-    });
-  }
-
-  let next = 0;
   const startedAt = new Date().toISOString();
   for (const delegation of accepted) {
-    const count = partsOf(delegation).length;
-    const callTasks = taskIds.slice(next, next + count);
-    next += count;
-    await agent.history.append(caller.agentId, [
-      {
-        kind: 'tool_sent',
-        content: {
-          callId: delegation.call.callId,
-          startedAt,
-          taskIds: callTasks,
+    const { callId, origin } = delegation.call;
+    const run = subagentStart(agent.run, delegation);
+    if (run === null)
+      throw new Error(
+        `Subagent ${delegation.subagent} left the team of ${caller.agentId}`,
+      );
+    const taskIds: string[] = [];
+    for (const { description, body, files } of partsOf(delegation)) {
+      const taskId = await startChild(
+        { sessions: agent.sessions, maxDepth: agent.runtimeTools.maxDepth },
+        { effects, caller, callId },
+        {
+          run,
+          prompt: assignmentOf(brief, body),
+          description,
+          files,
+          awaited: true,
+          answerFields: delegation.answerFields,
+          ...(origin.kind === 'procedure' ? { procedureReadOnly: true } : {}),
         },
-      },
+      );
+      taskIds.push(taskId);
+      logger.info('task delegation started', {
+        agentId: caller.agentId,
+        rootId: caller.rootId,
+        ownerId: caller.ownerId,
+        callId,
+        taskId,
+        subagent: delegation.subagent,
+        name: delegation.name,
+        versionId: run.version.id,
+        version: agent.version.number,
+        model: run.model,
+        files: files.map((file) => file.id),
+      });
+    }
+    await agent.history.append(caller.agentId, [
+      { kind: 'tool_sent', content: { callId, startedAt, taskIds } },
     ]);
   }
 }

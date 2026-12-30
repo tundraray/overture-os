@@ -56,7 +56,7 @@ function restartSource(run: RunStart, session: Session): StartSource {
 
 /**
  * The operations that make an agent: the start of a conversation's root and the restart of a finished agent. The
- * fork of a conversation and the import of an export file are `ConversationOperations`.
+ * fork of a conversation and the import of an export file are `ConversationCopies`.
  */
 @Injectable()
 export class StartOperations {
