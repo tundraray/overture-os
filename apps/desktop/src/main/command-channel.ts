@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { requestBody } from '@overture-os/client';
-import type { Logger } from '@overture-os/common';
+import type { LogFields, Logger } from '@overture-os/common';
 import {
   DesktopCommandSchema,
   type DesktopCommand,
@@ -38,14 +38,29 @@ type RunCommand = (
 ) => Promise<DesktopCommandResult>;
 
 /** Ids and kinds alone: a path, a text of a file and a line of a program never reach the log. */
-const commandFields = (command: DesktopCommand) => ({
-  projectId: command.body.projectId,
-  ...(command.kind === 'action' && {
-    callId: command.body.callId,
-    action: command.body.action,
-    threadId: command.body.threadId,
-  }),
-});
+function commandFields({ kind, body }: DesktopCommand): LogFields {
+  switch (kind) {
+    case 'availability':
+      return { projectId: body.projectId, placeId: body.placeId };
+    case 'action':
+      return {
+        projectId: body.projectId,
+        placeId: body.placeId,
+        callId: body.callId,
+        action: body.action,
+        threadId: body.threadId,
+      };
+    case 'cli_turn':
+      return {
+        turnId: body.turnId,
+        conversationId: body.conversationId,
+        placeId: body.placeId,
+        executor: body.executor,
+      };
+    case 'cli_answer':
+      return { turnId: body.turnId, requestId: body.requestId };
+  }
+}
 
 /** One open stream: runs its commands until it ends, then stops the ones still running. Always rejects. */
 async function serveStream({

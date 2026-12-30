@@ -1,7 +1,13 @@
 import {
   AGENT_TASK_TYPES,
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
+  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
+  CliPermissionSchema,
+  CliPlanSchema,
+  CliStartSchema,
   AgentMessageKindSchema,
   type AgentVersion,
   type AgentTasksView,
@@ -393,6 +399,9 @@ export class ViewOperations {
               toolCalls: calls.get(entry.seq) ?? [],
               reasoning: reasoningText(entry.content),
               firstTokenAt: entry.content.firstTokenAt,
+              ...(entry.content.parentCallId === undefined
+                ? {}
+                : { parentCallId: entry.content.parentCallId }),
             },
           }
         : entry;
@@ -449,6 +458,9 @@ export class ViewOperations {
                   ...(resolved.comment === undefined
                     ? {}
                     : { comment: resolved.comment }),
+                  ...(resolved.forSession === undefined
+                    ? {}
+                    : { forSession: resolved.forSession }),
                 },
           createdAt: question.createdAt,
           resolvedAt: status === 'resolved' ? question.finishedAt : null,
@@ -468,13 +480,34 @@ export class ViewOperations {
             serverMessage: request.serverMessage,
           };
         }
-        if (confirmationKind === AGENTS_QUESTION_CONFIRMATION)
-          return {
-            ...card,
-            kind: confirmationKind,
-            content: FormSchema.parse(payload.content),
-          };
-        return { ...card, kind: confirmationKind };
+        switch (confirmationKind) {
+          case AGENTS_QUESTION_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: FormSchema.parse(payload.content),
+            };
+          case AGENTS_CLI_PERMISSION_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: CliPermissionSchema.parse(payload.content),
+            };
+          case AGENTS_CLI_PLAN_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: CliPlanSchema.parse(payload.content),
+            };
+          case AGENTS_CLI_START_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: CliStartSchema.parse(payload.content),
+            };
+          default:
+            return { ...card, kind: confirmationKind };
+        }
       },
     );
   }

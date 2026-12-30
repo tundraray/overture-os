@@ -58,6 +58,7 @@ function agentContent(
   agents: string[] = [],
 ): AgentContent {
   return {
+    executor: 'model',
     prompt: 'You help.',
     servers: [],
     model,

@@ -209,7 +209,20 @@
     "model_not_connected": "модель не подключена",
     "no_models_allowed": "не разрешена ни одна модель",
     "model_disabled": "модель выключена",
-    "tools_not_supported": "модель не умеет вызывать инструменты"
+    "tools_not_supported": "модель не умеет вызывать инструменты",
+    "cli_sign_in": "вход в CLI истёк",
+    "cli_limit": "лимит подписки CLI исчерпан",
+    "cli_overloaded": "провайдер CLI перегружен",
+    "cli_billing": "провайдер CLI не принял оплату",
+    "cli_outdated": "версия CLI не подходит",
+    "cli_hook_blocked": "ваш хук CLI заблокировал сообщение",
+    "cli_session_missing": "сессия CLI недоступна",
+    "cli_failed": "CLI остановился с ошибкой",
+    "program_missing": "программа не найдена на компьютере",
+    "folder_unavailable": "папка недоступна",
+    "folder_not_chosen": "папка не выбрана",
+    "desktop_offline": "связь с компьютером прервалась",
+    "desktop_outdated": "нужно обновить Desktop"
   },
   "providerReason": {
     "named": {

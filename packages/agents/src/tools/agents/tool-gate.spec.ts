@@ -62,6 +62,7 @@ function id(n: number): string {
 const MODEL = 'anthropic/claude-haiku-5-5';
 
 const NO_TOOLS_CONTENT: AgentContent = {
+  executor: 'model',
   prompt: 'Answer.',
   servers: [],
   model: MODEL,

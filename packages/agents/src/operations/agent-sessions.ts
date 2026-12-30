@@ -189,6 +189,8 @@ export interface ResolveConfirmationRequest {
   readonly token?: string;
   /** What the user says with a refusal: only without `approve`; the agent reads it. */
   readonly comment?: string;
+  /** The answer «allow until the reply ends»: only with `approve` and only on a CLI's request that offers it. */
+  readonly forSession?: true;
 }
 
 /** The agent of a history page, the root of its tree and the client that reads it. */
@@ -252,6 +254,7 @@ export type AgentHistoryEntry =
         /** The reasoning text only, never the provider metadata (turn-context KD-3); `null` without one. */
         readonly reasoning: string | null;
         readonly firstTokenAt: string | null;
+        readonly parentCallId?: string;
       };
     };
 

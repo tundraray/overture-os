@@ -12,6 +12,8 @@ export * from './agents/training';
 export { ONE_LINE, type TypedField } from './agents/typed-fields';
 export * from './conversations/apps';
 export * from './conversations/chat';
+export * from './conversations/cli';
+export * from './conversations/cli-turn';
 export * from './conversations/comments';
 export * from './conversations/desktop-commands';
 export * from './conversations/files';

@@ -1,4 +1,5 @@
 import {
+  type CliChoice,
   NotificationLevelSchema,
   ReasoningLevelSchema,
   type ToolPair,
@@ -27,6 +28,17 @@ import {
 import { identityUsers } from './identity-users';
 import { projects } from './projects';
 import { runtimeTasks } from './runtime-tasks';
+
+/** What a conversation with a CLI keeps: the computer and the folder it works in, the user's choice and its turn. */
+export type ConversationCli = CliChoice & {
+  /** The installation of the desktop app that runs the CLI. */
+  readonly installationId: string;
+  readonly placeId: string;
+  /** The sum of what the CLI reported for its turns; `null` — it reported none. */
+  readonly costUsd: number | null;
+  /** The turn that runs and the number of its last accepted event; `null` — none runs. */
+  readonly turn: { readonly id: string; readonly accepted: number } | null;
+};
 
 export const conversations = app.table(
   'conversations',
@@ -75,8 +87,13 @@ export const conversations = app.table(
     /** Name of the run: the agent's, the team member's or the one a call gave a temporary agent. */
     name: externalText('name').notNull(),
     description: externalText('description').notNull(),
-    /** The model the turn runs on: the start's choice (KD-3), then each choice a turn's first step adopted. */
+    /**
+     * The model the turn runs on: the start's choice (KD-3), then each choice a turn's first step adopted; the
+     * executor's name in a conversation with a CLI.
+     */
     model: text('model').notNull(),
+    /** Set only in a conversation with a CLI; null — with a model. */
+    cli: externalJsonb('cli').$type<ConversationCli>(),
     /**
      * The reasoning level the turn runs on (turn-context KD-2): the root's start writes the chosen one, every other
      * start `off`.

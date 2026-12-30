@@ -85,6 +85,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
               waitReason: null,
               contextTokens: null,
               compactionThreshold: 180_000,
+              cli: null,
               costUsd: 0,
             },
             entries: entries.filter((entry) => entry.seq > afterSeq),

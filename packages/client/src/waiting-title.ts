@@ -1,4 +1,7 @@
 import {
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
+  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
@@ -62,6 +65,9 @@ export function waitingTitleOf(decision: Confirmation): WaitingTitle {
       : (decision.toolTitle ?? decision.tool);
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
+    case AGENTS_CLI_PERMISSION_CONFIRMATION:
+    case AGENTS_CLI_PLAN_CONFIRMATION:
+    case AGENTS_CLI_START_CONFIRMATION:
       return tool;
     // KD-3: the head, the call row and the group name read the one label of `propose_steps` in `tools.json`.
     case AGENTS_ACTION_PLAN_CONFIRMATION:

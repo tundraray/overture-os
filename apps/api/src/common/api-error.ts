@@ -124,6 +124,11 @@ const API_ERRORS: Record<
     message: 'Only the desktop app may do this',
   },
   COMMAND_NOT_FOUND: { status: 404, message: 'Command not found' },
+  TURN_NOT_ATTACHED: {
+    status: 409,
+    message: 'The turn is not attached to this desktop app',
+  },
+  TURN_CLOSED: { status: 410, message: 'The turn is closed' },
 
   // Schedules (design-schedules.md, «Error handling»).
   SCHEDULE_NOT_FOUND: { status: 404, message: 'Schedule not found' },

@@ -209,6 +209,7 @@ export function testRecord(
     ...(id === undefined ? {} : { id }),
     ...(viewers === undefined ? {} : { viewers }),
     content: {
+      executor: 'model',
       prompt: 'You are a test agent.',
       servers: [],
       model: TEST_MODEL_DEFAULT,

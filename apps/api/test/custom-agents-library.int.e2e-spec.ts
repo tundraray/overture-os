@@ -502,6 +502,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       });
       expect(copied.record.content).toEqual({
         ...sent.content,
+        executor: 'model',
         servers: [BACKOFFICE_SERVER],
         model: DEFAULT_MODEL,
       });
@@ -513,7 +514,10 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       ]);
       const pluginRecordNow = await getRecord(app, alisa, inPlugin.id);
       expect(pluginRecordNow.version).toBe(1);
-      expect(pluginRecordNow.content).toEqual(sent.content);
+      expect(pluginRecordNow.content).toEqual({
+        ...sent.content,
+        executor: 'model',
+      });
 
       // Step 2 (AC-05.2) - When: Alice saves a new version of the plugin's record and releases it; Then: Kirill's copy is as it was
       const edited = await putRecord(app, alisa, inPlugin.id, {
@@ -577,7 +581,11 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         version: 1,
       });
       expect(kept.version).toBe(2);
-      expect(kept.content).toEqual({ ...sent.content, prompt: keptPrompt });
+      expect(kept.content).toEqual({
+        ...sent.content,
+        executor: 'model',
+        prompt: keptPrompt,
+      });
     },
     TEST_TIMEOUT_MS,
   );

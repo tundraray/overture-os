@@ -129,6 +129,7 @@ function versionOf(preloaded: readonly SkillVersion[]): AgentVersion {
     personalOwnerId: null,
     kind: 'agent',
     content: {
+      executor: 'model',
       prompt: 'Help.',
       servers: [],
       model: 'anthropic/claude-haiku-5-5',

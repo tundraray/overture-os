@@ -16,7 +16,22 @@
 //
 // Mock boundary: none. Real Postgres, the real migrator, the schemas of `@overture-os/contracts` applied to the rows read back.
 
-import { CreateRecordBodySchema } from '@overture-os/contracts';
+import {
+  createLibrary,
+  createParser,
+  defineComponent,
+} from '@openuidev/lang-core';
+import {
+  AgentContentSchema,
+  APP_COMPONENTS,
+  APP_ROOT_COMPONENT,
+  type AppComponent,
+  AppContentSchema,
+  CliExecutorSchema,
+  CreateRecordBodySchema,
+  PLUGIN_APP_COMPONENTS,
+  PROJECT_FOLDER_ACTIONS,
+} from '@overture-os/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyMigrations } from '../src/index';
 import { ScratchDatabases, withDatabase } from './support/scratch-db';
@@ -28,6 +43,21 @@ const ROW_TIMEOUT_MS = 120_000;
 const CHAT_ID = '6a74a70b-e4b9-4b01-9750-20fa789b3b6c';
 const GENERAL_PURPOSE_ID = 'd8992d6d-6ff0-4dc6-9b33-df4f88f00b7d';
 const DEEP_RESEARCH_ID = 'fb06f3c1-a1be-4167-9896-f0d0fba21a89';
+
+/** The key of the plugin the migrations ship. */
+const SHIPPED_PLUGIN_KEY = 'project_folder';
+
+/** The parser of a shipped app's program: it may use the components of the users' apps and those of its own. */
+const shippedProgramParser = createParser(
+  createLibrary({
+    root: APP_ROOT_COMPONENT,
+    components: [...APP_COMPONENTS, ...PLUGIN_APP_COMPONENTS].map(
+      (component: AppComponent) =>
+        defineComponent({ ...component, component: null }),
+    ),
+  }).toJSONSchema(),
+  APP_ROOT_COMPONENT,
+);
 
 interface MigratedAgent {
   id: string;
@@ -61,7 +91,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
   it(
     'DC-21: a migrated database holds one agent per key chat / agent / deep_agent / judge / trainer and deep-research without a key, each with its active version 1 valid for its kind',
     async () => {
-      // Given: an empty database migrated by the initial set; When: every agent and deep agent is read with its active version and its "everyone" holder
+      // Given: an empty database migrated by the initial set; When: every agent and deep agent outside plugins is read with its active version and its "everyone" holder
       const agents = await withDatabase(url, async (client) => {
         const { rows } = await client.query<MigratedAgent>(
           `SELECT a.id, a.kind, a.name, a.description, a.builtin_key, a.owner_id, a.deleted_at,
@@ -69,7 +99,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
                   EXISTS (SELECT 1 FROM app.agent_shares s WHERE s.agent_id = a.id AND s.everyone) AS everyone
              FROM app.agents a
              LEFT JOIN app.agent_versions v ON v.id = a.active_version_id
-            WHERE a.kind IN ('agent', 'deep_agent')
+            WHERE a.kind IN ('agent', 'deep_agent') AND a.plugin_id IS NULL
             ORDER BY a.builtin_key NULLS LAST`,
         );
         return rows;
@@ -122,6 +152,91 @@ describe('data-model / agents: a freshly migrated database holds the default age
       expect(chat?.kind === 'agent' ? chat.content.prompt : chat).not.toContain(
         'Start a record by its id',
       );
+    },
+    ROW_TIMEOUT_MS,
+  );
+
+  // Catches: a shipped plugin whose release does not hold its app, whose screen does not open or reads through a changing action, or whose
+  //   actions differ in name or arguments from those the desktop app carries out.
+  it(
+    'the shipped plugin releases its app, whose program parses and whose actions are those of the desktop app',
+    async () => {
+      const apps = await withDatabase(url, async (client) => {
+        const { rows } = await client.query<{ content: unknown }>(
+          `SELECT av.content
+             FROM app.agents p
+             JOIN app.agent_versions pv ON pv.id = p.active_version_id
+            CROSS JOIN jsonb_array_elements(pv.content -> 'records') released
+             JOIN app.agents a ON a.id = (released ->> 'recordId')::uuid AND a.plugin_id = p.id AND a.kind = 'app'
+             JOIN app.agent_versions av ON av.id = (released ->> 'versionId')::uuid AND av.agent_id = a.id
+            WHERE p.builtin_key = $1 AND p.deleted_at IS NULL`,
+          [SHIPPED_PLUGIN_KEY],
+        );
+        return rows;
+      });
+      expect(apps).toHaveLength(1);
+      const { program, actions } = AppContentSchema.parse(apps[0]?.content);
+
+      const { root, meta, queryStatements, mutationStatements } =
+        shippedProgramParser.parse(program ?? '');
+      expect(root?.typeName).toBe(APP_ROOT_COMPONENT);
+      expect([meta.errors, meta.unresolved, meta.incomplete]).toEqual([
+        [],
+        [],
+        false,
+      ]);
+      expect(mutationStatements).toEqual([]);
+      expect(queryStatements).not.toEqual([]);
+      const reading = actions.filter(({ changes }) => !changes);
+      expect(reading.map(({ name }) => name)).toEqual(
+        expect.arrayContaining(
+          queryStatements.map(({ toolAST }) =>
+            toolAST?.k === 'Str' ? toolAST.v : null,
+          ),
+        ),
+      );
+      expect(
+        Object.fromEntries(
+          actions.map(({ name, inputs }) => [
+            name,
+            inputs.map((input) => input.name),
+          ]),
+        ),
+      ).toEqual(
+        Object.fromEntries(
+          Object.entries(PROJECT_FOLDER_ACTIONS).map(([name, { args }]) => [
+            name,
+            Object.keys(args.shape),
+          ]),
+        ),
+      );
+    },
+    ROW_TIMEOUT_MS,
+  );
+
+  // Catches: the plugin of a CLI whose release does not hold its agent, or whose agent would run on a model or on another CLI.
+  it(
+    'the plugin of each CLI releases one agent that the CLI answers for',
+    async () => {
+      const agents = await withDatabase(url, async (client) => {
+        const { rows } = await client.query<{ key: string; content: unknown }>(
+          `SELECT p.builtin_key AS key, av.content
+             FROM app.agents p
+             JOIN app.agent_versions pv ON pv.id = p.active_version_id
+            CROSS JOIN jsonb_array_elements(pv.content -> 'records') released
+             JOIN app.agents a ON a.id = (released ->> 'recordId')::uuid AND a.plugin_id = p.id AND a.kind = 'agent'
+             JOIN app.agent_versions av ON av.id = (released ->> 'versionId')::uuid AND av.id = a.active_version_id
+            WHERE p.kind = 'plugin'
+            ORDER BY p.builtin_key`,
+        );
+        return rows;
+      });
+      expect(
+        agents.map(({ key, content }) => [
+          key,
+          AgentContentSchema.parse(content).executor,
+        ]),
+      ).toEqual([...CliExecutorSchema.options].sort().map((key) => [key, key]));
     },
     ROW_TIMEOUT_MS,
   );

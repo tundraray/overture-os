@@ -107,6 +107,7 @@ const VERSION: AgentVersion = {
   personalOwnerId: null,
   kind: 'agent',
   content: {
+    executor: 'model',
     prompt: 'Help.',
     servers: [],
     model: MODEL,

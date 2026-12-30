@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { ModelIdSchema } from '../access/access';
 import {
+  CliExecutorSchema,
+  ExecutorSchema,
   RunCodeArgsSchema,
   ScriptCodeSchema,
   ScriptNameSchema,
@@ -75,7 +77,11 @@ export type BuiltinKey = z.infer<typeof BuiltinKeySchema>;
  * Keys of the plugins shipped with the product. The set is apart from the default agents' keys, so a start never
  * takes a plugin for an agent.
  */
-export const PluginKeySchema = z.enum(['project_folder']);
+export const PluginKeySchema = z.enum([
+  'project_folder',
+  /** The plugin of a CLI has the key of its executor. */
+  ...CliExecutorSchema.options,
+]);
 export type PluginKey = z.infer<typeof PluginKeySchema>;
 
 /** Built-in key of the main-chat agent, the root of every conversation. */
@@ -301,12 +307,24 @@ const agentFields = {
   tools: ToolsSchema,
 };
 
-export const AgentContentSchema = z.object({
-  ...agentFields,
-  skills: SkillPinsSchema,
-});
+/**
+ * An agent's content as a version stores it. An agent of a CLI is shipped with the product: its prompt, model, tools
+ * and skills are empty, and the CLI has its own.
+ */
+export const AgentContentSchema = z
+  .object({
+    ...agentFields,
+    executor: ExecutorSchema.default(ExecutorSchema.enum.model),
+    prompt: z.string(),
+    skills: SkillPinsSchema,
+  })
+  .refine(
+    (content) =>
+      content.executor !== ExecutorSchema.enum.model || content.prompt !== '',
+    { message: 'An agent on a model needs a prompt', path: ['prompt'] },
+  );
 export type AgentContent = z.infer<typeof AgentContentSchema>;
-const AgentBodyContentSchema = z.object({
+export const AgentBodyContentSchema = z.object({
   ...agentFields,
   skills: SkillIdsSchema,
 });

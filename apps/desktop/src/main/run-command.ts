@@ -7,10 +7,15 @@ import type { AskServer, CommandRun } from './command-channel';
 import { readProject } from './employee-projects';
 import { actionsAvailability, runFolderAction } from './project-folder/actions';
 
-type ActionBody = Extract<DesktopCommand, { kind: 'action' }>['body'];
+/** The answer to what this version of the app does not carry out. */
+const OUTDATED = { outcome: 'refused', reason: 'desktop_outdated' } as const;
 
 async function runAction(
-  { action, args, projectId }: ActionBody,
+  {
+    action,
+    args,
+    projectId,
+  }: { action: string; args: Record<string, unknown>; projectId: string },
   run: CommandRun,
   { userId, send }: { userId: string; send: AskServer },
 ): Promise<DesktopCommandResult> {
@@ -32,7 +37,8 @@ export async function runCommand(
 ): Promise<DesktopCommandResult> {
   switch (command.kind) {
     case 'availability': {
-      const { actions, projectId } = command.body;
+      const { actions, projectId, placeId } = command.body;
+      if (placeId !== undefined) return OUTDATED;
       const project =
         projectId === null
           ? null
@@ -43,6 +49,11 @@ export async function runCommand(
       };
     }
     case 'action':
-      return runAction(command.body, run, employee);
+      return command.body.placeId === undefined
+        ? runAction(command.body, run, employee)
+        : OUTDATED;
+    case 'cli_turn':
+    case 'cli_answer':
+      return OUTDATED;
   }
 }

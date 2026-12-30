@@ -162,6 +162,9 @@ export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
           toolCalls: entry.content.toolCalls.map((call) => ({ ...call })),
           reasoning: entry.content.reasoning,
           firstTokenAt: entry.content.firstTokenAt,
+          ...(entry.content.parentCallId === undefined
+            ? {}
+            : { parentCallId: entry.content.parentCallId }),
         },
       };
     case 'task':

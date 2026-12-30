@@ -24,14 +24,15 @@ type Chat = ConversationView['chat'];
 type Fill =
   | { kind: 'empty' }
   | { kind: 'compacted' }
-  | { kind: 'share'; tokens: number; share: number };
+  | { kind: 'share'; tokens: number; threshold: number; share: number };
 
 function fillOf(chat: Chat): Fill {
-  if (chat.contextTokens === null)
+  if (chat.contextTokens === null || chat.compactionThreshold === null)
     return chat.costUsd === 0 ? { kind: 'empty' } : { kind: 'compacted' };
   return {
     kind: 'share',
     tokens: chat.contextTokens,
+    threshold: chat.compactionThreshold,
     share: chat.contextTokens / chat.compactionThreshold,
   };
 }
@@ -114,7 +115,7 @@ export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
                 label={t('history')}
                 value={t('historyValue', {
                   tokens: fill.tokens,
-                  threshold: chat.compactionThreshold,
+                  threshold: fill.threshold,
                 })}
               />
               <div className="flex items-center gap-2">
@@ -149,9 +150,11 @@ export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
               {t(fill.kind === 'empty' ? 'empty' : 'compacted')}
             </p>
           )}
-          <p className="text-muted-foreground line-clamp-2 text-caption">
-            {t('thresholdHint', { threshold: chat.compactionThreshold })}
-          </p>
+          {chat.compactionThreshold !== null && (
+            <p className="text-muted-foreground line-clamp-2 text-caption">
+              {t('thresholdHint', { threshold: chat.compactionThreshold })}
+            </p>
+          )}
           <div className="border-t" />
           <Row label={t('cost')} value={cost} />
           <p className="text-muted-foreground line-clamp-2 text-caption">

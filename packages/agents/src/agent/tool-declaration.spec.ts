@@ -133,6 +133,7 @@ function agentRun(): RunStart {
     personalOwnerId: null,
     kind: 'agent',
     content: {
+      executor: 'model',
       prompt: 'Help.',
       servers: [],
       model: MODEL,

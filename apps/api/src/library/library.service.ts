@@ -752,8 +752,8 @@ export class LibraryService {
   // ---------- For the chat ----------
 
   /**
-   * The actions of the shipped plugin with this key, whether or not anyone turned it on; `null` — no such plugin is
-   * shipped.
+   * The actions of the shipped plugin with this key, whether or not anyone turned it on; `null` — no plugin with an app
+   * is shipped under it.
    */
   async shippedActions(key: string): Promise<readonly PluginAction[] | null> {
     const startedAt = Date.now();
@@ -762,7 +762,7 @@ export class LibraryService {
       plugin === undefined ? null : recordBody(plugin.kind, plugin.content);
     const actions =
       body?.kind === 'plugin'
-        ? (await this.shippedApp(body.content)).content.actions
+        ? ((await this.shippedApp(body.content))?.content.actions ?? null)
         : null;
     this.logger.info('library operation', {
       operation: 'shipped_actions',
@@ -774,34 +774,38 @@ export class LibraryService {
     return actions;
   }
 
-  /** Every shipped plugin with its app, turned on by the viewer or not. */
+  /** Every shipped plugin that has an app, with it, turned on by the viewer or not. */
   async shippedPlugins(viewerId: string): Promise<ShippedPlugin[]> {
     const records = await this.records.visible(
       await this.identity.viewerOf(viewerId),
     );
-    return Promise.all(
+    const plugins = await Promise.all(
       records
         .filter(isPlugin)
         .filter(isShipped)
-        .map(async (record) => {
-          const { id, content } = await this.shippedApp(record.body.content);
-          return {
-            pluginId: record.id,
-            key: PluginKeySchema.parse(record.builtinKey),
-            name: record.name,
-            enabled: record.enabled === true,
-            appId: id,
-            tab: content.program !== null,
-            actions: content.actions,
-          };
+        .map(async (record): Promise<ShippedPlugin[]> => {
+          const app = await this.shippedApp(record.body.content);
+          if (app === null) return [];
+          return [
+            {
+              pluginId: record.id,
+              key: PluginKeySchema.parse(record.builtinKey),
+              name: record.name,
+              enabled: record.enabled === true,
+              appId: app.id,
+              tab: app.content.program !== null,
+              actions: app.content.actions,
+            },
+          ];
         }),
     );
+    return plugins.flat();
   }
 
-  /** The one app a shipped plugin's release names, in the version it names. */
+  /** The app a shipped plugin's release names, in the version it names; `null` — it holds a CLI's agent instead. */
   private async shippedApp(
     release: PluginContent,
-  ): Promise<{ readonly id: string; readonly content: AppContent }> {
+  ): Promise<{ readonly id: string; readonly content: AppContent } | null> {
     const versions = await this.repository.findVersions(
       release.records.map(({ versionId }) => versionId),
     );
@@ -809,7 +813,7 @@ export class LibraryService {
       const body = recordBody(kind, content);
       if (body.kind === 'app') return { id: agentId, content: body.content };
     }
-    throw new Error('A shipped plugin has no app in its release');
+    return null;
   }
 
   // ---------- For the runtime part ----------

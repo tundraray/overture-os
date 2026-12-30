@@ -209,7 +209,20 @@
     "model_not_connected": "model not connected",
     "no_models_allowed": "no models allowed",
     "model_disabled": "model is off",
-    "tools_not_supported": "model can't call tools"
+    "tools_not_supported": "model can't call tools",
+    "cli_sign_in": "sign-in to the CLI expired",
+    "cli_limit": "CLI subscription limit reached",
+    "cli_overloaded": "the CLI's provider is overloaded",
+    "cli_billing": "the CLI's provider rejected the payment",
+    "cli_outdated": "unsupported CLI version",
+    "cli_hook_blocked": "your CLI hook blocked the message",
+    "cli_session_missing": "the CLI session is unavailable",
+    "cli_failed": "the CLI stopped with an error",
+    "program_missing": "program not found on the computer",
+    "folder_unavailable": "the folder is unavailable",
+    "folder_not_chosen": "no folder chosen",
+    "desktop_offline": "the computer lost its connection",
+    "desktop_outdated": "Desktop needs an update"
   },
   "providerReason": {
     "named": {

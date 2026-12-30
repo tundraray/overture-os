@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import { ScriptNameSchema, ToolRefusalReasonSchema } from '../agents/agents';
+import { PlaceIdSchema } from './cli';
+import { CliAnswerSchema, CliTurnSchema } from './cli-turn';
 import { ThreadIdSchema } from './threads';
 
 /**
@@ -14,33 +16,68 @@ const commandFields = {
   timeoutMs: z.number().int().positive(),
 };
 
-/** Which of the plugin's actions run now; `projectId` `null` — the answer says nothing of a folder. */
+/**
+ * Which of the plugin's actions run now. `placeId` — the folder of the conversation whose CLI asks, instead of the
+ * project's; `projectId` `null` without it — the answer says nothing of a folder.
+ */
 const AvailabilityCommandSchema = z.object({
   ...commandFields,
   kind: z.literal('availability'),
   body: z.object({
     actions: z.array(ScriptNameSchema),
     projectId: z.uuid().nullable(),
+    placeId: PlaceIdSchema.optional(),
   }),
 });
 
-/** Run an action in the project's folder; `threadId` `null` — for the screen of a new chat. */
+const actionFields = {
+  callId: z.string().min(1),
+  action: ScriptNameSchema,
+  args: z.record(z.string(), z.unknown()),
+  threadId: ThreadIdSchema.nullable(),
+};
+
+/**
+ * Run an action in the project's folder, or in the folder `placeId` of the conversation whose CLI called it, which may
+ * be outside projects; `threadId` `null` — for the screen of a new chat.
+ */
 const ActionCommandSchema = z.object({
   ...commandFields,
   kind: z.literal('action'),
-  body: z.object({
-    callId: z.string().min(1),
-    action: ScriptNameSchema,
-    args: z.record(z.string(), z.unknown()),
-    projectId: z.uuid(),
-    threadId: ThreadIdSchema.nullable(),
-  }),
+  body: z.union([
+    z.object({
+      ...actionFields,
+      projectId: z.uuid().nullable(),
+      placeId: PlaceIdSchema,
+    }),
+    z.object({
+      ...actionFields,
+      projectId: z.uuid(),
+      placeId: z.undefined().optional(),
+    }),
+  ]),
+});
+
+/** Start a turn of a CLI or attach to it; `stop` of this command only detaches, the CLI goes on. */
+const CliTurnCommandSchema = z.object({
+  ...commandFields,
+  kind: z.literal('cli_turn'),
+  body: CliTurnSchema,
+});
+
+/** Answer an open request of a CLI. */
+const CliAnswerCommandSchema = z.object({
+  ...commandFields,
+  kind: z.literal('cli_answer'),
+  body: CliAnswerSchema,
 });
 
 /** A command of a kind this version knows. */
 export const DesktopCommandSchema = z.discriminatedUnion('kind', [
   AvailabilityCommandSchema,
   ActionCommandSchema,
+  CliTurnCommandSchema,
+  CliAnswerCommandSchema,
 ]);
 export type DesktopCommand = z.infer<typeof DesktopCommandSchema>;
 
@@ -88,7 +125,10 @@ export const DesktopAvailabilitySchema = z.record(
 );
 export type DesktopAvailability = z.infer<typeof DesktopAvailabilitySchema>;
 
-/** How a command of any kind ended on the user's computer. */
+/**
+ * How a command of any kind ended on the user's computer. The `value` of an answered `cli_turn` is a `CliTurnResult`, of
+ * a `cli_answer` — a `CliAnswerResult`.
+ */
 export const DesktopCommandResultSchema = z.discriminatedUnion('outcome', [
   z.strictObject({
     outcome: z.literal('success'),
@@ -106,9 +146,15 @@ export const DesktopCommandResultSchema = z.discriminatedUnion('outcome', [
 ]);
 export type DesktopCommandResult = z.infer<typeof DesktopCommandResultSchema>;
 
-/** Error codes of the command routes: a session of the web, and a command that is closed or another installation's. */
+/**
+ * Error codes of the desktop routes: a session of the web; a command that is closed or another installation's; events
+ * of a turn no step is attached to now, which the app keeps; events of a turn that is over for the server, not the
+ * caller's or unknown, whose CLI the app stops.
+ */
 export const DesktopErrorCodeSchema = z.enum([
   'DESKTOP_SESSION_REQUIRED',
   'COMMAND_NOT_FOUND',
+  'TURN_NOT_ATTACHED',
+  'TURN_CLOSED',
 ]);
 export type DesktopErrorCode = z.infer<typeof DesktopErrorCodeSchema>;

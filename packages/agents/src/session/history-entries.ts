@@ -1,5 +1,6 @@
 import {
   ActionCallSourceSchema,
+  CliFailureDetailShape,
   AgentStatusSchema,
   AppRefSchema,
   CalledActionSchema,
@@ -252,6 +253,8 @@ export const HistoryContentSchemas = {
     parts: z.array(AnswerPartSchema).optional(),
     /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
     firstTokenAt: z.iso.datetime().nullable(),
+    /** The `cli_agent` call whose sub-agent answered: not an answer of the conversation; absent for every other answer. */
+    parentCallId: z.string().min(1).optional(),
   }),
   /** A call opened by the procedure's code, rather than a model answer. */
   procedure_operation: z.object({
@@ -278,6 +281,8 @@ export const HistoryContentSchemas = {
     approved: z.boolean(),
     args: z.unknown().optional(),
     grant: ToolGrantSchema.optional(),
+    /** The CLI's request was allowed until its reply ends. */
+    forSession: z.literal(true).optional(),
   }),
   /**
    * The intent of a call sent once — a confirmed one or a code run — committed before it goes out: a call with
@@ -306,8 +311,15 @@ export const HistoryContentSchemas = {
     procedureValue: ProcedureValueSchema.optional(),
     /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
     output: z.string().nullable().optional(),
-    /** Why a started code run or a program on the user's computer was cut off; absent for every other call. */
+    /**
+     * Why a started code run, a program on the user's computer or a background command of a CLI was cut off; absent for
+     * every other call.
+     */
     interruption: ToolInterruptionSchema.optional(),
+    /** `text` of a CLI's call holds only the last part of the output; absent for every other call. */
+    cut: z.literal(true).optional(),
+    /** The code a CLI's command ended with; absent when it named none and for every other call. */
+    exitCode: z.number().int().optional(),
     /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
     recorded: z.array(z.string()).optional(),
     startedAt: z.iso.datetime().nullable(),
@@ -351,7 +363,10 @@ export const HistoryContentSchemas = {
   /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8); a runtime failure and the others — `model: null`. */
   event: z.object({
     event: HistoryEventSchema,
+    /** The failure's reason, or a `CliInterruption` of `interrupted`. */
     reason: z.string().nullable(),
+    /** Only on the `failed` of a CLI's turn. */
+    ...CliFailureDetailShape,
     model: z.string().nullable(),
     /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
     manual: z.literal(true).optional(),

@@ -34,18 +34,27 @@ temporary: true
 - docs/code-system/patterns/immutable-versions.md — исполнитель в содержимом версии агента
 
 #### Work Items
-- [ ] 1. В протоколе канала есть команды `cli_turn` и `cli_answer` с ответами, а `availability` и `action` несут необязательный `placeId`; `action` беседы вне проекта идёт с `projectId: null` — covers DD §Contract Definitions («Команды канала», «Тело `cli_turn`», «Тело `cli_answer`», «Папка беседы в командах»)
-- [ ] 2. В контрактах есть запрос событий хода: события, открытые запросы, живой текст, ответ `accepted`, `TURN_NOT_ATTACHED` и `TURN_CLOSED`, закрытый набор двенадцати имён `cli_*` с аргументами. Разбор пачки отклоняет имя вне набора — covers DD KD-4, §Contract Definitions («События хода», «Событие», «Запрос», «Аргументы вызовов»), §Security Considerations («Вход событий»)
-- [ ] 3. В контрактах есть поля сообщения, `CliView`, `delayed` дочерней беседы, порог контекста `null`, `forSession`, три вида согласия, источник `cli` у `action_call`, новые поля истории, отметка `interrupted` у отложенного и причины ошибки хода — covers DD §Contract Definitions («Сообщение», «Чтение беседы», «Решение по карточке», «История», «Виды согласия», «Причины ошибки хода»)
-- [ ] 4. Значения моста Desktop — готовность, модели с уровнями, исход подготовки места — лежат в контрактах, и главный процесс с интерфейсом берут их из одного источника — covers DD §Contract Definitions («Мост Desktop»)
-- [ ] 5. Сводка беседы в списке несёт `executor`, у беседы с моделью `null` — covers DD §Contract Definitions («Чтение беседы»), UXRD LC-5
-- [ ] 6. Миграция добавляет `conversations.cli`, ключи `codex` и `claude_code`, причину `interrupted` у отложенного сообщения. Содержимое версии агента получает исполнителя, у сохранённых версий это «модель» — covers DD KD-3, KD-5, §Data Model
-- [ ] 7. Custom-миграция поставляет два плагина, в каждом один агент с исполнителем и пустыми моделью, инструкцией, инструментами и скиллами. Включённый плагин показывает агента в Библиотеке, выключенный — нет; правка, копия и выпуск отклоняются, как у других поставляемых — covers DD §Как беседа получает CLI («Поставка»), KD-3, FR-02
-- [ ] 8. Беседы с моделью отвечают `cli: null`, код везде разбирает новые виды, дерево проходит typecheck — covers DD §Snapshot («Does not change»)
-- [ ] 9. Существующие тесты и тестовые данные, которые ломают новые поля, ограничения и строки поставки, найдены поиском по всем папкам тестов и исправлены, в том числе разбор строк поставки и подмена плагина в тестовой базе — covers DD §Testing
+- [x] 1. В протоколе канала есть команды `cli_turn` и `cli_answer` с ответами, а `availability` и `action` несут необязательный `placeId`; `action` беседы вне проекта идёт с `projectId: null` — covers DD §Contract Definitions («Команды канала», «Тело `cli_turn`», «Тело `cli_answer`», «Папка беседы в командах»)
+- [x] 2. В контрактах есть запрос событий хода: события, открытые запросы, живой текст, ответ `accepted`, `TURN_NOT_ATTACHED` и `TURN_CLOSED`, закрытый набор двенадцати имён `cli_*` с аргументами. Разбор пачки отклоняет имя вне набора — covers DD KD-4, §Contract Definitions («События хода», «Событие», «Запрос», «Аргументы вызовов»), §Security Considerations («Вход событий»)
+- [x] 3. В контрактах есть поля сообщения, `CliView`, `delayed` дочерней беседы, порог контекста `null`, `forSession`, три вида согласия, источник `cli` у `action_call`, новые поля истории, отметка `interrupted` у отложенного и причины ошибки хода — covers DD §Contract Definitions («Сообщение», «Чтение беседы», «Решение по карточке», «История», «Виды согласия», «Причины ошибки хода»)
+- [x] 4. Значения моста Desktop — готовность, модели с уровнями, исход подготовки места — лежат в контрактах, и главный процесс с интерфейсом берут их из одного источника — covers DD §Contract Definitions («Мост Desktop»)
+- [x] 5. Сводка беседы в списке несёт `executor`, у беседы с моделью `null` — covers DD §Contract Definitions («Чтение беседы»), UXRD LC-5
+- [x] 6. Миграция добавляет `conversations.cli`, ключи `codex` и `claude_code`, причину `interrupted` у отложенного сообщения. Содержимое версии агента получает исполнителя, у сохранённых версий это «модель» — covers DD KD-3, KD-5, §Data Model
+- [x] 7. Custom-миграция поставляет два плагина, в каждом один агент с исполнителем и пустыми моделью, инструкцией, инструментами и скиллами. Включённый плагин показывает агента в Библиотеке, выключенный — нет; правка, копия и выпуск отклоняются, как у других поставляемых — covers DD §Как беседа получает CLI («Поставка»), KD-3, FR-02
+- [x] 8. Беседы с моделью отвечают `cli: null`, код везде разбирает новые виды, дерево проходит typecheck — covers DD §Snapshot («Does not change»)
+- [x] 9. Существующие тесты и тестовые данные, которые ломают новые поля, ограничения и строки поставки, найдены поиском по всем папкам тестов и исправлены, в том числе разбор строк поставки и подмена плагина в тестовой базе — covers DD §Testing
 
 #### Proof Obligations
 - Своего теста у фазы нет: схемы проверяют тесты приёма событий (фаза 12), строки поставки — существующий тест встроенных строк.
+
+#### Investigation Notes
+- Контракты CLI лежат в `packages/contracts/src/conversations/cli.ts` (чтение, карточки, мост) и `cli-turn.ts` (команда, события, запросы). Ответ `cli_turn` и `cli_answer` приходит в `value` успешного результата команды.
+- До фазы 2 сервер отвечает 400 на `agentId` и `cli`, а у дочерней беседы и на `files`. До фазы 3 Desktop отвечает `desktop_outdated` на `cli_turn`, `cli_answer` и любую команду с `placeId`. До фазы 4 три новые карточки рисует общая `DecisionCard`, без заголовка с именем CLI.
+- `start_agent` до фазы 10 не отличает агента CLI от агента на модели и запустит его с пустой инструкцией.
+- `conversations.cli.turn` хранит только номер хода и последний принятый номер события. Если шагу нужно ещё что-то о ходе, тип `ConversationCli` расширяет фаза 2.
+- Миграции 0009 и 0010 ни к одной базе не применялись; интеграционные и e2e-тесты не запускались.
+
+**Files changed:** `packages/contracts/src` (`conversations/cli.ts`, `cli-turn.ts`, `chat.ts`, `desktop-commands.ts`, `threads.ts`, `notices.ts`, `agents/agents.ts`, `agents/library.ts`, `index.ts`, `testing.ts`); `packages/db` (миграции 0009 и 0010, `schema/conversations.ts`, `repositories/conversations.repository.ts`, `test/data-model-agents.int.e2e-spec.ts`); `packages/agents/src` (`session/`, `operations/`, `deep/procedures/procedure.ts`) и тестовые данные агентов; `apps/api/src` (`chat/`, `library/`, `desktop/desktop-actions.ts`, `common/api-error.ts`, `i18n/`) и `test/custom-agents-library.int.e2e-spec.ts`; `apps/desktop/src/main` (`command-channel.ts`, `run-command.ts`); `packages/client/src/waiting-title.ts`; `packages/ui/src` (переводы, `waiting-title.ts`, `conversation-meter.tsx`, `delayed-errors.ts`, `agent-definition-view.tsx`, `features/shell/shell-slots.tsx`); тестовые данные `packages/client`, `apps/web`, `apps/desktop`.
 
 ### Phase 2: Ход CLI на сервере
 **Purpose**: первое сообщение агенту CLI создаёт беседу, а шаги сервера ведут её ход через Desktop: начинают один раз, подключаются снова после любого разрыва и пишут каждое событие в историю один раз. Backend.

@@ -404,6 +404,7 @@ const workingChat = (waitReason: 'agent_limit' | null = null) => ({
   waitReason,
   contextTokens: null,
   compactionThreshold: 180_000,
+  cli: null,
   costUsd: 0,
 });
 
@@ -1701,6 +1702,7 @@ describe('the feed build', () => {
           waitReason: null,
           contextTokens: null,
           compactionThreshold: 180_000,
+          cli: null,
           costUsd: 0,
         },
         entries: [task, answer(2)],
@@ -1990,6 +1992,7 @@ describe('canFork', () => {
     waitReason: null,
     contextTokens: null,
     compactionThreshold: 180_000,
+    cli: null,
     costUsd: 0,
   });
 

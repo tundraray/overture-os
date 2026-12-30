@@ -44,8 +44,8 @@ export function delayedReasonText(
     return others.length === 0
       ? t('delayed.reasons.agent_unavailable', { name: record.name })
       : t('delayed.reasons.one_unavailable');
-  if (refusal === 'conversation_closed')
-    return t('delayed.reasons.conversation_closed');
+  if (refusal === 'conversation_closed' || refusal === 'interrupted')
+    return t(`delayed.reasons.${refusal}`);
   return t(
     screen === null || screen.kind === 'thread'
       ? 'delayed.reasons.not_accepted'

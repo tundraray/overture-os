@@ -386,6 +386,7 @@ export class ConversationsService {
       pinned: false,
       sectionId: null,
       archivedAt: null,
+      executor: null,
     };
   }
 
@@ -526,7 +527,8 @@ export class ConversationsService {
    * it runs anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model
    * and level of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is
    * created. A model without a level gets the model's recommended level. `projectId` is
-   * the project a first message starts the conversation in.
+   * the project a first message starts the conversation in. A conversation with a model takes neither `agentId` nor
+   * `cli`: 400 `VALIDATION_FAILED`.
    */
   async send(
     threadId: string,
@@ -536,10 +538,14 @@ export class ConversationsService {
       model,
       reasoning,
       projectId,
+      agentId,
+      cli,
       ...message
     }: SendThreadMessageRequest,
     installationId: string | null,
   ): Promise<SendMessageResponse> {
+    if (agentId !== undefined || cli !== undefined)
+      throw httpError('VALIDATION_FAILED');
     const choice: ModelChoice | undefined =
       model === undefined
         ? undefined
@@ -1114,6 +1120,7 @@ export class ConversationsService {
         compactionThreshold: compactionThreshold(
           nextModel?.purpose === 'chat' ? nextModel.contextWindowTokens : null,
         ),
+        cli: null,
         costUsd: Number(costUsd),
       },
       ...toWindowFields(window, query),

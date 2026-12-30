@@ -64,6 +64,20 @@
       "when": 1798609085814,
       "tag": "0008_message_installation",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798617611059,
+      "tag": "0009_cli_conversations",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798617616922,
+      "tag": "0010_cli_plugins",
+      "breakpoints": true
     }
   ]
 }

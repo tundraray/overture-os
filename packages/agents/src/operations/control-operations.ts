@@ -1,10 +1,12 @@
 import type { Logger } from '@overture-os/common';
 import {
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AgentMessageKindSchema,
+  CliPermissionSchema,
   type DecisionResponse,
   type FormAnswers,
   FormSchema,
@@ -85,6 +87,14 @@ function cardPairOf(
   return ToolPairSchema.safeParse(pair && { ...pair, command }).data ?? null;
 }
 
+/** The card is a request of a CLI whose program offers «allow until the reply ends». */
+function offersSession(card: z.infer<typeof QuestionInputSchema>): boolean {
+  return (
+    card.kind === AGENTS_CLI_PERMISSION_CONFIRMATION &&
+    CliPermissionSchema.parse(card.payload.content).session !== 'none'
+  );
+}
+
 /** The cards whose content is a form the user fills (chat-forms KD-2, KD-4). */
 const FORM_CARDS: ReadonlySet<string> = new Set([
   AGENTS_QUESTION_CONFIRMATION,
@@ -103,7 +113,8 @@ interface AllowedPair {
 /**
  * The answer to a user's decision on a card; `allowed` — what «allow in this conversation» asked to allow and whether
  * the conversation's permission changed; `answers_invalid` — the answers fail the check of the card's form;
- * `comment_refused` — a comment on a server's request, which takes none; `other_desktop` — the card is answered on another
+ * `comment_refused` — a comment on a server's request, which takes none; `session_refused` — «allow until the reply
+ * ends» on a card that does not offer it; `other_desktop` — the card is answered on another
  * computer.
  */
 type ConfirmationOutcome =
@@ -114,6 +125,7 @@ type ConfirmationOutcome =
         | 'not_question_card'
         | 'connect_mismatch'
         | 'comment_refused'
+        | 'session_refused'
         | 'other_desktop';
       readonly allowed?: AllowedPair & { readonly changed: boolean };
     }
@@ -403,6 +415,7 @@ export class ControlOperations {
     answers,
     token,
     comment,
+    forSession,
     installationId,
   }: ResolveConfirmationRequest): Promise<ConfirmationOutcome> {
     // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
@@ -440,6 +453,8 @@ export class ControlOperations {
         ? (answers ?? NO_ANSWERS)
         : undefined
       : answers;
+    if (forSession === true && card !== undefined && !offersSession(card))
+      return { outcome: 'session_refused' };
     const open = card !== undefined && question?.status === waiting;
     // Answers go only on a form card, and on an open one they pass the one check of its form (chat-forms KD-2).
     if (given !== undefined && open) {
@@ -450,14 +465,15 @@ export class ControlOperations {
       args !== undefined && open
         ? { args: this.editedArgs(card.payload, args) }
         : {};
-    // The tool step reads `{ approve, args?, allowInConversation?, answers?, comment? }` from the question's result and
-    // the call id from its input.
+    // The step reads `{ approve, args?, allowInConversation?, answers?, comment?, forSession? }` from the question's
+    // result and the call id from its input.
     const answer = {
       approve,
       ...edited,
       ...(allowInConversation === true ? { allowInConversation: true } : {}),
       ...(given === undefined ? {} : { answers: given }),
       ...(comment === undefined ? {} : { comment }),
+      ...(forSession === undefined ? {} : { forSession }),
     };
     if (question !== undefined && pair !== undefined)
       return this.answerAllowing(decisionId, ownerId, answer, {

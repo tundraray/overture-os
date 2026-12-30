@@ -1,6 +1,7 @@
 import {
   type ProcedureDefinition,
   type ProcedureOperation,
+  RunInterruptionSchema,
   type Script,
   ScriptToolArgsSchema,
   TASK_TOOL,
@@ -162,14 +163,17 @@ export function nextProcedureAction(
     if (existing !== undefined) {
       if (existing.result === null) return { kind: 'run', call: existing };
       const { result } = existing;
-      if (result.outcome !== 'success' && result.outcome !== 'empty')
+      if (result.outcome !== 'success' && result.outcome !== 'empty') {
+        const { data: interruption } = RunInterruptionSchema.safeParse(
+          result.interruption,
+        );
         return fail(
           operation.id,
-          result.interruption === undefined ||
-            result.interruption === 'timed_out'
+          interruption === undefined
             ? `operation ended as ${result.outcome}`
-            : INTERRUPTED_RUN_TEXTS[result.interruption],
+            : INTERRUPTED_RUN_TEXTS[interruption],
         );
+      }
       if (result.procedureValue?.kind !== 'valid')
         return fail(
           operation.id,

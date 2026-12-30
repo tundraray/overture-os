@@ -21,6 +21,12 @@ const AVAILABILITY_MS = 5000;
 /** How long after the time of an action its answer may still come. */
 const ANSWER_MARGIN_MS = 10_000;
 
+/** The commands about the actions of the plugins. */
+type ActionsCommand = Extract<
+  DesktopCommand,
+  { kind: 'availability' | 'action' }
+>;
+
 const OFFLINE = { available: false, reason: 'desktop_offline' } as const;
 
 /** What the record of an ended command says; never a path, a text of a file or a line of a program. */
@@ -112,7 +118,7 @@ export class DesktopActions implements LocalActions {
 
   private async exchange(
     address: DesktopAddress,
-    command: DesktopCommand,
+    command: ActionsCommand,
     wait: { waitMs: number; signal?: AbortSignal },
   ): Promise<CommandEnd> {
     const startedAt = Date.now();

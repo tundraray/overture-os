@@ -31,6 +31,12 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   MEMORY_REVIEW_TASK_TYPE,
 ];
 
+/** What answers in a conversation of an agent: a model the platform calls, or a CLI on the user's computer. */
+export const ExecutorSchema = z.enum(['model', 'codex', 'claude_code']);
+export type Executor = z.infer<typeof ExecutorSchema>;
+export const CliExecutorSchema = ExecutorSchema.exclude(['model']);
+export type CliExecutor = z.infer<typeof CliExecutorSchema>;
+
 /** Task type of a code run that outlived its call, a child of the agent that started it: not an agent. */
 export const CODE_RUN_TASK_TYPE = 'code_run';
 
@@ -143,10 +149,14 @@ export type ToolOutcome = z.infer<typeof ToolOutcomeSchema>;
 export const RunInterruptionSchema = z.enum(['stopped', 'restarted']);
 export type RunInterruption = z.infer<typeof RunInterruptionSchema>;
 
-/** Why a call was cut off: the causes of a code run, and the time limit of a program on the user's computer. */
+/**
+ * Why a call was cut off: the causes of a code run, the time limit of a program on the user's computer, and the end of
+ * the answer a background command of a CLI was left with.
+ */
 export const ToolInterruptionSchema = z.enum([
   ...RunInterruptionSchema.options,
   'timed_out',
+  'with_answer',
 ]);
 export type ToolInterruption = z.infer<typeof ToolInterruptionSchema>;
 
@@ -252,6 +262,45 @@ export const GrantedToolSchema = ToolPairSchema.extend({
 export type GrantedTool = z.infer<typeof GrantedToolSchema>;
 
 /**
+ * Why a turn of a CLI ended `interrupted` when the user did not see it stop: the desktop app was closed, it restarted
+ * and lost the turn, or the user stopped the turn while the computer was not connected.
+ */
+export const CliInterruptionSchema = z.enum([
+  'desktop_closed',
+  'turn_lost',
+  'computer_offline',
+]);
+export type CliInterruption = z.infer<typeof CliInterruptionSchema>;
+
+/** Why a turn of a CLI failed or did not start. */
+export const CliFailureReasonSchema = z.enum([
+  /** The user is not signed in to the CLI. */
+  'cli_sign_in',
+  /** The limit of the user's subscription. */
+  'cli_limit',
+  /** The CLI's provider is overloaded. */
+  'cli_overloaded',
+  /** A payment, or a suspended account. */
+  'cli_billing',
+  /** The version of the CLI does not fit. */
+  'cli_outdated',
+  /** The user's own hook of the CLI blocked the message. */
+  'cli_hook_blocked',
+  /** The session of the CLI is gone, archived, of another folder or open in another program. */
+  'cli_session_missing',
+  /** Any other failure of the CLI. */
+  'cli_failed',
+  ...ToolRefusalReasonSchema.extract([
+    'program_missing',
+    'folder_unavailable',
+    'folder_not_chosen',
+    'desktop_offline',
+    'desktop_outdated',
+  ]).options,
+]);
+export type CliFailureReason = z.infer<typeof CliFailureReasonSchema>;
+
+/**
  * Why an agent failed by itself (`failureReason` of its view): its turn limit, the provider, or a refusal
  * of the access gate. `provider_*` name a provider state or rejection; `context_overflow` — the history does
  * not fit the model's context window even after compaction; `model_refused` — the model declined to answer the
@@ -280,6 +329,7 @@ export const AgentFailureReasonSchema = z.enum([
   /** The catalogue model is disabled, or cannot call tools; a retry after the catalogue is fixed goes on (model-catalogue KD-4, KD-5). */
   'model_disabled',
   'tools_not_supported',
+  ...CliFailureReasonSchema.options,
 ]);
 export type AgentFailureReason = z.infer<typeof AgentFailureReasonSchema>;
 

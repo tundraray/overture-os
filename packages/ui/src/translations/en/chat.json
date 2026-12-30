@@ -500,6 +500,7 @@
       "one_unavailable": "one of the chosen agents and skills is no longer available to you",
       "conversation_closed": "the conversation no longer accepts messages",
       "not_accepted": "the platform didn't accept the message",
+      "interrupted": "you stopped the work",
       "material_closed": "the open document or file may no longer be available. Send the text again without it"
     },
     "sendFailed": "Couldn't send. Try again.",

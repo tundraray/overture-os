@@ -33,10 +33,14 @@
     "judge": "Judge",
     "super_admin": "Super administrator",
     "everyone": "All users",
-    "project_folder": "Project folder"
+    "project_folder": "Project folder",
+    "codex": "Codex",
+    "claude_code": "Claude Code"
   },
   "builtinDescriptions": {
-    "project_folder": "Works with the files and programs of the project folder on your computer: finds, reads and writes files, runs programs, adds files to the conversation and shows uncommitted changes."
+    "project_folder": "Works with the files and programs of the project folder on your computer: finds, reads and writes files, runs programs, adds files to the conversation and shows uncommitted changes.",
+    "codex": "Works on your computer under your own Codex sign-in: reads and changes the files of the chosen folder and runs commands there.",
+    "claude_code": "Works on your computer under your own Claude Code sign-in: reads and changes the files of the chosen folder and runs commands there."
   },
   "trainerRuns": {
     "pairJudge": "Judge of pair {pair} of attempt {attempt}",

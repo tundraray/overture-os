@@ -201,6 +201,7 @@ describe('feed-store - queue announcement (turn-context FR-11)', () => {
             waitReason,
             contextTokens: null,
             compactionThreshold: 180_000,
+            cli: null,
             costUsd: 0,
           },
         });

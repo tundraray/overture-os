@@ -1,6 +1,9 @@
 import type { MessageKeys, NestedKeyOf, TranslationValues } from 'use-intl';
 import type { uiMessages } from './translations';
 import {
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
+  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
@@ -81,6 +84,9 @@ export function waitingSource(
             key: 'agents.elicitation.source',
             values: { server: decision.server },
           };
+    case AGENTS_CLI_PERMISSION_CONFIRMATION:
+    case AGENTS_CLI_PLAN_CONFIRMATION:
+    case AGENTS_CLI_START_CONFIRMATION:
     case AGENTS_BRIEF_CONFIRMATION:
     case IDENTITY_INSTRUCTIONS_CONFIRMATION:
       return null;

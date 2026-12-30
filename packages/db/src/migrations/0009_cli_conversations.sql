@@ -1,0 +1,7 @@
+ALTER TABLE "app"."agents" DROP CONSTRAINT "agents_builtin_key_check";--> statement-breakpoint
+ALTER TABLE "app"."schedule_runs" DROP CONSTRAINT "schedule_runs_refusal_check";--> statement-breakpoint
+ALTER TABLE "app"."delayed_messages" DROP CONSTRAINT "delayed_messages_refusal_check";--> statement-breakpoint
+ALTER TABLE "app"."conversations" ADD COLUMN "cli" jsonb;--> statement-breakpoint
+ALTER TABLE "app"."agents" ADD CONSTRAINT "agents_builtin_key_check" CHECK ("app"."agents"."builtin_key" is null or ("app"."agents"."owner_id" is null and case when "app"."agents"."kind" = 'plugin' then "app"."agents"."builtin_key" in ('project_folder', 'codex', 'claude_code') else "app"."agents"."builtin_key" in ('chat', 'agent', 'deep_agent', 'trainer', 'judge') end));--> statement-breakpoint
+ALTER TABLE "app"."schedule_runs" ADD CONSTRAINT "schedule_runs_refusal_check" CHECK ("app"."schedule_runs"."refusal" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted', 'interrupted'));--> statement-breakpoint
+ALTER TABLE "app"."delayed_messages" ADD CONSTRAINT "delayed_messages_refusal_check" CHECK ("app"."delayed_messages"."refusal" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted', 'interrupted'));

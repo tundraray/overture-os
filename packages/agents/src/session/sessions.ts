@@ -1,5 +1,7 @@
 import {
   CHAT_TASK_TYPE,
+  type CliExecutor,
+  CliExecutorSchema,
   type FileSummary,
   type Mention,
   type MessageContext,
@@ -195,6 +197,8 @@ export interface RootSession {
   readonly archivedAt: Date | null;
   /** The project it belongs to; `null` — outside projects. */
   readonly projectId: string | null;
+  /** The CLI it is with; `null` — with a model. */
+  readonly executor: CliExecutor | null;
 }
 
 /** Reads a root's row as a root session; a row without a title or a list time is not a root's. */
@@ -227,6 +231,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
     sectionId: row.sectionId,
     archivedAt: row.archivedAt,
     projectId: row.projectId,
+    executor: CliExecutorSchema.nullable().parse(row.executor),
   };
 }
 

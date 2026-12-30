@@ -25,6 +25,7 @@ const item = (
   pinned: false,
   sectionId: null,
   archivedAt: null,
+  executor: null,
   state,
   stateAt:
     minute === null

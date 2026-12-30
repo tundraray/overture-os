@@ -120,6 +120,8 @@ export interface RootConversationRow {
   readonly archivedAt: Date | null;
   /** The root's project; `null` — outside projects. */
   readonly projectId: string | null;
+  /** The CLI the conversation is with; `null` — with a model. */
+  readonly executor: string | null;
 }
 
 /**
@@ -320,6 +322,9 @@ const ROOT_COLUMNS = {
   sectionId: conversations.sectionId,
   archivedAt: conversations.archivedAt,
   projectId: conversations.projectId,
+  executor: sql<
+    string | null
+  >`case when ${conversations.cli} is not null then ${conversations.model} end`,
 };
 
 /**

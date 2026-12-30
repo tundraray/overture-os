@@ -3,6 +3,9 @@
 import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
+  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -145,6 +148,9 @@ const FEED_WIDGETS = {
   },
   [AGENTS_TOOL_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
+  [AGENTS_CLI_PERMISSION_CONFIRMATION]: { waiting: DecisionCard },
+  [AGENTS_CLI_PLAN_CONFIRMATION]: { waiting: DecisionCard },
+  [AGENTS_CLI_START_CONFIRMATION]: { waiting: DecisionCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
   // A server's request in the middle of its tool's call: the question card's body (chat-forms KD-4).

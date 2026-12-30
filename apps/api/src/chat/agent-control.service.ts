@@ -192,6 +192,8 @@ export class AgentControlService {
             ? null
             : await this.training.closedReason(training),
       }),
+      cli: null,
+      delayed: [],
     };
   }
 
@@ -240,14 +242,17 @@ export class AgentControlService {
   /**
    * A message to the agent; to a finished agent it continues with its history. One transaction takes the send key
    * first (runtime-fixes design-send.md, KD-1, KD-2), then checks the agent and queues the message; a key this
-   * user has already sent is a repeat: `messageId` null and nothing is queued.
+   * user has already sent is a repeat: `messageId` null and nothing is queued. An agent on a model takes text alone: `files`
+   * and `cli` are 400 `VALIDATION_FAILED`.
    */
   async send(
     agentId: string,
     ownerId: string,
-    { text, sendKey }: SendMessageRequest,
+    { text, sendKey, files, cli }: SendMessageRequest,
     installationId: string | null,
   ): Promise<SendMessageResponse> {
+    if (files !== undefined || cli !== undefined)
+      throw httpError('VALIDATION_FAILED');
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
       await this.agent(agentId, ownerId);
@@ -302,7 +307,8 @@ export class AgentControlService {
    * card is approved only with one (personal-token DC-3): 400 `connect_mismatch` otherwise; a server gone or no
    * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`. Answers that fail the check of the open question
    * card's form are 400 `answers_invalid` with the violations by id, and the card stays open (chat-forms KD-2); a
-   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400. A card of an action
+   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400, as is
+   * «allow until the reply ends» on a card that does not offer it. A card of an action
    * on the user's computer is answered only there: 409 `ACTION_UNAVAILABLE` from any other client, the card stays open.
    */
   async decide(
@@ -330,12 +336,16 @@ export class AgentControlService {
         ...(decision.comment === undefined
           ? {}
           : { comment: decision.comment }),
+        ...(decision.forSession === undefined
+          ? {}
+          : { forSession: decision.forSession }),
       }),
     );
     switch (outcome.outcome) {
       case 'not_mcp_card':
       case 'not_question_card':
       case 'comment_refused':
+      case 'session_refused':
         throw httpError('VALIDATION_FAILED');
       case 'answers_invalid':
         throw httpErrorWith('VALIDATION_FAILED', {
