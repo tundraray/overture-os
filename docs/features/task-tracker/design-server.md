@@ -17,7 +17,7 @@
 
 Задаче нужно найти свои беседы, последнюю живую из них и их состояние (FR-06, FR-08), инструменту — задачу своей беседы (FR-07), а вебу — задачу открытой беседы для подписи (FR-12). Все три — запросы по связи, поэтому связь — строка таблицы `tracker_task_conversations`: задача, беседа, агент поручения с его именем и время. Вид беседы получает поле `trackerTask` — id и нынешнее название задачи из связи или `null`; записи истории не меняются. Отвергнуто: отметка задачи на каждом сообщении — ради подписи она прошла бы через запись истории, доставку, старт, форк и ленту веба, хотя задачу беседы связь уже знает; колонка задачи в `conversations` — таблица бесед узнала бы о трекере, а агенту поручения там нет места; свой маршрут трекера «задача беседы» — вебу понадобились бы ещё один запрос и ещё одно обновление там, где вид беседы он уже читает и перечитывает.
 
-Переименование и удаление задачи меняют `trackerTask`, а сигнала рантайма у них нет. Поэтому `TrackerService` в транзакции этой записи шлёт каждой беседе задачи `change` `summary` её владельцу: тем же `signalConversation` на канал `conversation_change`, которым `ConversationsService` шлёт `summary` при смене уровня беседы ([live-feed design-server.md, KD-2](../live-feed/design-server.md#kd-2-записи-беседы-о-которых-рантайм-не-знает-шлют-готовое-событие-с-владельцем-на-свой-канал)). `summary` в live-feed и значит «данные строки и шапки беседы изменились, перечитай их». Откат транзакции не шлёт ничего. Отвергнуто: новый вид изменения или свой канал трекера — веб перечитал бы то же, что по `summary`; подпись, которая устаревает до перезагрузки, — AC-12.2 требует подпись с нынешним названием.
+Переименование и удаление задачи меняют `trackerTask`, а сигнала рантайма у них нет. Поэтому `TrackerService` в транзакции этой записи шлёт каждой беседе задачи `change` `summary` её владельцу: тем же `signalChange` на канал `conversation_change`, которым `ConversationsService` шлёт `summary` при смене уровня беседы ([live-feed design-server.md, KD-2](../live-feed/design-server.md#kd-2-записи-беседы-о-которых-рантайм-не-знает-шлют-готовое-событие-с-владельцем-на-свой-канал)). `summary` в live-feed и значит «данные строки и шапки беседы изменились, перечитай их». Откат транзакции не шлёт ничего. Отвергнуто: новый вид изменения или свой канал трекера — веб перечитал бы то же, что по `summary`; подпись, которая устаревает до перезагрузки, — AC-12.2 требует подпись с нынешним названием.
 
 #### KD-2: Поручение — одна транзакция сервиса трекера вокруг отправки чата в новый id
 
@@ -90,7 +90,7 @@ Follows the [code system](../../code-system/README.md).
 | Таблицы `tracker_tasks`, `tracker_task_conversations`, `tracker_task_events`, их `TrackerTasksRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | искали среди `conversation_tasks` и `schedules`: план беседы и расписание — другие сущности (KD-1) |
 | `TrackerService`, `TrackerController`, модуль `apps/api/src/tracker/` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | устроены как `apps/api/src/schedules/`: владелец из `req.user`, одна 404 на чужое и отсутствующее |
 | Сборка стартового сообщения, свод состояния задачи | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистые функции рядом со службой |
-| `tracker_report` и его регистрация в `onModuleInit` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | new | регистрация как у `RecordToolsRegistration`, режим `in_commit` |
+| `tracker_report` и его регистрация в `onModuleInit` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | new | регистрация как у `RecordTools`, режим `in_commit` |
 | `ChatAgent` (инструменты вида), `AgentTaskInputSchema` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | признак беседы задачи, как `testRun` у `Trainer` (KD-4) |
 
 ## Acceptance Criteria
@@ -216,7 +216,7 @@ flowchart TB
     class e6 w6
 ```
 
-- **`TrackerService`** держит все правила трекера: владение задачей, переходы статуса, сборку стартового сообщения, выбор последней живой беседы, свод состояния и журнал. Транзакцию поручения и передачи открывает он. Его зависимости: `Db`, `TrackerTasksRepository`, `ConversationsRepository` для фактов состояния, `RuntimeTasksRepository` для `signalConversation`, `ConversationsService`, часы и журнал. Модуль трекера импортирует `ChatModule` ради `ConversationsService`, а `ChatModule` модуля трекера не импортирует.
+- **`TrackerService`** держит все правила трекера: владение задачей, переходы статуса, сборку стартового сообщения, выбор последней живой беседы, свод состояния и журнал. Транзакцию поручения и передачи открывает он. Его зависимости: `Db`, `TrackerTasksRepository`, `ConversationsRepository` для фактов состояния, `RuntimeTasksRepository` для `signalChange`, `ConversationsService`, часы и журнал. Модуль трекера импортирует `ChatModule` ради `ConversationsService`, а `ChatModule` модуля трекера не импортирует.
 - **`ConversationsService.send`** принимает в последнем параметре заголовок и признак беседы задачи без расписания (KD-3). Переданный комментарий она отправляет как сообщение вручную.
 - **Операции агентов** — `StartOperations.start` кладёт признак во вход корневой задачи, а заголовок пишет в транзакции создания корня, как для расписания. `ControlOperations.send` ставит переданный комментарий в очередь беседы без изменений.
 
@@ -686,3 +686,4 @@ stateDiagram-v2
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.4 | 2026-12-24 | Сверка с кодом: журнал изменения — запись маршрута, журнал `tracker_report` — запись исполнителя инструментов и `tracker report` |
 | 1.5 | 2026-12-29 | По коду: беседы закрытого проекта в задаче не показаны (Contract Definitions) |
+| 1.6 | 2026-12-30 | По коду: событие беседы шлёт `signalChange`; инструменты записей регистрирует `RecordTools` |

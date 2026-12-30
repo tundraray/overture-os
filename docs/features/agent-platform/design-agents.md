@@ -764,7 +764,7 @@ sequenceDiagram
 - **`history({ agentId, ownerId, afterSeq?, limit })`** — записи истории с номером больше `afterSeq` по порядку, не больше `limit` (до 500); у остановленного агента — с выведенными записями остановки (Flow 7).
 - **`historyTree(agentId, rootId, ownerId)`** один раз читает дерево владельца и возвращает агентов дерева (`agents`), фоновые скрипты выбранного агента (`scripts`) и запросы подтверждения всего дерева в любом статусе (`confirmations`). Каждый запрос содержит `decisionId`, `agentId`, описание агента, вид запроса, инструмент, сервер, аргументы, содержимое карточки, статус, решение, время. Источником служат задачи-вопросы `runtime.question` дерева. Вход задачи хранит запрос, итог — решение ([design-chat.md](./design-chat.md), KD-1).
 - **`resolveConfirmation({ decisionId, ownerId, approve, args? })`** — решение сотрудника. `args` принимаются, только если инструмент разрешает правку. Решение — ответ на вопрос через `tasks.answer`. Возвращает `resolved` или `already_resolved`; ошибки `TASK_NOT_FOUND` runtime (вопроса нет, он чужой или удалён), `INVALID_ARGUMENTS`.
-- Операции корневой сессии `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `touchRoot`) описаны в [design-chat.md](./design-chat.md#contract-definitions) (KD-1). `deleteRoot` одной транзакцией вызывает `tasks.deleteTree` runtime в этой транзакции и помечает корневую сессию удалённой; после неё операции агентов над деревом отвечают `AGENT_NOT_FOUND`, а операции корня беседы не видят.
+- Операции корневой сессии `ConversationOperations` (`root`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `updateRoot`) описаны в [design-chat.md](./design-chat.md#contract-definitions) (KD-1). `deleteRoot` одной транзакцией вызывает `tasks.deleteTree` runtime в этой транзакции и помечает корневую сессию удалённой; после неё операции агентов над деревом отвечают `AGENT_NOT_FOUND`, а операции корня беседы не видят.
 
 **AgentView**
 
@@ -1011,3 +1011,4 @@ stateDiagram-v2
 | 1.21 | 2026-12-25 | Среди причин `failureReason` — `answer_limit` |
 | 1.22 | 2026-12-26 | По коду: агентов отдаёт только `ViewOperations.list` одного дерева (Contract Definitions) |
 | 1.23 | 2026-12-30 | После карточки входа у вызова бывает вторая `tool_confirmation` и второй `tool_sent` (Data Model, состояния вызова; personal-assistant design-core, KD-12) |
+| 1.24 | 2026-12-30 | Запросы корней — `rootOwner`, `roots`, `updateRoot` |

@@ -51,7 +51,7 @@
 
 Стор панели `PanelStore` держит вкладку вида `run` («Проверка» или «Обучение»). Она есть у беседы обучения, у страницы тренера прогона и у чата, запустившего прогон (`selectRun`); вкладки «Задачи» у такой беседы нет: задачи пула стоят в итоге вкладки (self-learning UXRD, TR-01). Компонент вкладки один ([self-learning UXRD, TR-02](../self-learning/uxrd.md)): строка «когда и с чего», итог, состояния загрузки и ошибки общие, средний блок свой.
 
-- Данные — по правилу [read-on-open.md](../../code-system/patterns/read-on-open.md): `useResource` с `GET /api/test-runs/:testRunId` у проверки или `GET /api/library/:id/training/:trainingId` у обучения. Пока прогон идёт, `useReloadOnChange` перечитывает вид по событиям этой беседы — тем же способом, что список задач; таймера опроса нет.
+- Данные — по правилу [read-on-open.md](../../code-system/patterns/read-on-open.md): `useResource` с `GET /api/test-runs/:testRunId` у проверки или `GET /api/library/:id/training/:trainingId` у обучения. Пока прогон идёт, `useReloadOnThreadChange` перечитывает вид по событиям этой беседы — тем же способом, что список задач; таймера опроса нет.
 - Блоки вкладки — `PoolProgress`, `VersionChanges`, баллы ответа, блок попытки обучения, подпись записи и `DefinitionView`, `ConfirmDialog`, `DeleteRecordDialog`; тесты по раундам — свой блок вкладки хода.
 - Панель сама не открывается (UXRD KD-4). Открывают вкладку «Ход и итог» в шапке, «Открыть» на карточке и меню панели; фокус остаётся на кнопке.
 - В шапке кнопка «Ход и итог» стоит на месте кнопки панели: у чата с прогоном — после первого раунда, у беседы обучения — когда у неё есть агент. У проверки слева от неё «Открыть агента», пока агент создан.
@@ -128,7 +128,7 @@ Follows the [code system](../../code-system/README.md). Искали в `feature
 | `ChatHeader` | — | extended | «Ход и итог», «Открыть агента», «Ветки · N» |
 | `ThreadHistoryItem`, `toRemoteMetadata` | — | extended | «Ответвить чат», иконка ветки (KD-8) |
 | `threadsApiClient`, `libraryApi` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | Contract Definitions |
-| `describeLibraryError` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | новые отказы |
+| `sendRefusalText` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | новые отказы |
 | `TrainingBlock` | — | extended | ссылки ведут в беседу с вкладкой (KD-7) |
 
 ## Acceptance Criteria
@@ -606,3 +606,4 @@ sequenceDiagram
 | 1.7 | 2026-12-24 | Карточка проверки в чате одна на весь прогон и стоит у вызова, запустившего тренера, на странице тренера — у вызовов раундов; названия задач проверки переводит веб; ветка называется как исходная беседа; пункта «Ответвить чат» нет у беседы обучения (Snapshot, KD-5, KD-11, инвентарь, C3, Contract Definitions, Invariants, Test Strategy) |
 | 1.8 | 2026-12-24 | Названия задач обучения веб тоже переводит, в том числе в карточке плана, на вкладке «Обзор» и на странице тренера (KD-11, инвентарь, Contract Definitions) |
 | 1.9 | 2026-12-29 | По коду: на 404 `TRAINING_NOT_FOUND` веб перечитывает открытую беседу |
+| 1.10 | 2026-12-30 | По коду: отказ отправки называет `sendRefusalText`, вид прогона перечитывает `useReloadOnThreadChange` |

@@ -44,7 +44,7 @@
 
 #### KD-5: Конец задачи останавливает потомков и зовёт крючки конца
 
-Каждый конец идёт через конец задачи (`endTask`, `packages/runtime/src/tasks/task-end.ts`) (D7):
+Каждый конец идёт через конец задачи (`TaskEnder`, `packages/runtime/src/tasks/task-ender.ts`) (D7):
 
 - **Правило движка: упавшая задача останавливает своих незаконченных потомков в той же транзакции.** Остановка идёт той же процедурой, что `TaskControl.stop`, сверху вниз; шаги остановленных потомков в этом процессе обрываются после коммита.
 - **Крючок конца задачи.** Верхний слой регистрирует его в `onModuleInit`; движок зовёт его в транзакции конца, в точке сохранения (`Db.savepoint`). Упавший крючок откатывает только свои записи, пишется в лог и конец задачи не отменяет. Крючки регистрирует `packages/agents/src/agents-registration.ts`: частичный ответ (`agents.partial-answer`), сообщения упавшего или потерянного шага в историю агента (`agents.delivered-messages`) и итог проверки (`agents.review-summary`). `agents.delivered-messages` после этих сообщений пишет событие `failed` с `model: null`, если сбой записал runtime; отчёты запусков раунда в беседу обучения он не пишет.
@@ -121,7 +121,7 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `Tasks`, `StepCommitter`, `TaskControl`, `Inbox`, `endTask` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | `awaited_step` и правило пробуждения, вопрос, остановка потомков, крючок, сигнал, повтор при `40P01` |
+| `Tasks`, `StepCommitter`, `TaskControl`, `Inbox`, `TaskEnder` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | `awaited_step` и правило пробуждения, вопрос, остановка потомков, крючок, сигнал, повтор при `40P01` |
 | Репозитории `RuntimeTasksRepository`, `RuntimeInboxRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | подсчёт ждущих детей по `awaited_step` и `step_no` родителя, сигнал, `delivered_at` |
 | Реестр крючков конца задачи в `packages/runtime` | [step-handler.md](../../code-system/patterns/step-handler.md) — KD-5 | new | искал в каталоге и коде: ближе всего `HandlerRegistry` (регистрация в `onModuleInit`); он отдаёт обработчик по типу и одного на тип, а крючок зовётся на конце каждой задачи, поэтому реестр отдельный |
 | Инструмент `task`, `DeepAgent`, `ViewOperations`, `ControlOperations`, шаг инструментов | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | итоги детей из `child_finished`, вопросы — задачи |
@@ -719,3 +719,4 @@ erDiagram
 | 1.10 | 2026-12-30 | Изменение схемы добавляет миграцию, строки базы сохраняются (KD-9, Constraints) |
 | 1.11 | 2026-12-30 | `effects.ask` работает с итогом «ждать» и «продолжить»; с «продолжить» вопрос не держит спросившего (KD-3, Contract Definitions) |
 | 1.12 | 2026-12-30 | Строка журнала расходов называет, на что ушёл вызов (Data Model) |
+| 1.13 | 2026-12-30 | Конец задачи — служба `TaskEnder` |

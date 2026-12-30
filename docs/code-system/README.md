@@ -90,7 +90,7 @@ flowchart TB
 |---|---|---|
 | `db` | `DbModule`: `Db` — вход в базу с транзакциями, все репозитории и типы строк, функции миграций | все модули бэкенда |
 | `runtime` | `RuntimeModule`: сервисы задач и сообщений, реестры крючков конца задачи и фоновых проходов, журнала токенов и контракт обработчика шага | `agents`, `apps/api` |
-| `agents` | `AgentsModule`: операции агентов (`StartOperations`, `ControlOperations`, `ViewOperations`) и бесед (`ConversationOperations`), реестр инструментов, сервисы MCP, провайдеров моделей, эмбеддингов и больших результатов, хранилище и функции открытых приложений; интерфейсы и токены портов, которые реализует `apps/api` | `apps/api` |
+| `agents` | `AgentsModule`: операции агентов (`StartOperations`, `ControlOperations`, `ViewOperations`) и бесед (`ConversationOperations`, `ConversationCopies`), реестр инструментов, сервисы MCP, провайдеров моделей, эмбеддингов и больших результатов, хранилище и функции открытых приложений; интерфейсы и токены портов, которые реализует `apps/api` | `apps/api` |
 | `code-runner` | `createCodeRunner` и операция `CodeRunner.run` | только `agents` |
 | `common` | логгер, токен `LOGGER`, маска и память секретов | приложения и серверные пакеты |
 | `contracts` | zod-схемы и наборы значений | приложения, `client` и серверные пакеты |

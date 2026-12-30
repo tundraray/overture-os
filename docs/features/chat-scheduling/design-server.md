@@ -67,7 +67,7 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `list_schedules`, `manage_schedule` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | Встроенные `rootOnly`-инструменты, их регистрирует `SchedulesModule` в `onModuleInit` по образцу `RecordToolsRegistration` |
+| `list_schedules`, `manage_schedule` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | Встроенные `rootOnly`-инструменты, их регистрирует класс `ScheduleTools` в своём `onModuleInit` по образцу `RecordTools` |
 | `callRule` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Факт `scheduleAccess`, правило по виду карточки (KD-3) |
 | `SchedulesService` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | Одни `create`, `update`, `pause`, `resume`, `delete` для маршрутов формы и инструмента; `access` и согласие; пояс и язык по KD-5 |
 | `SchedulesRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | `access`; чтение последнего расписания сотрудника |
@@ -200,14 +200,14 @@ flowchart TB
     class e6 r2
 ```
 
-- **Шаг инструментов** кладёт в `ToolCaller.attendance` расписание, чьё разрешение действует в вызове (KD-4); права роли, схема аргументов и правило повтора — как сейчас. Для вызовов с карточкой он, как и сейчас, спрашивает `callRule` ([How the call rule works](#how-the-call-rule-works)).
+- **Шаг инструментов** кладёт в `ToolCaller.attendance` расписание, чьё разрешение действует в вызове (KD-4); права роли и схема аргументов — как сейчас. Для вызовов с карточкой он, как и сейчас, спрашивает `callRule` ([How the call rule works](#how-the-call-rule-works)).
 - **`manage_schedule`** отказывает в ходе расписания, дополняет изменение сохранёнными значениями, у создания выбирает пояс и язык по KD-5 и зовёт метод сервиса в транзакции шага; ошибку сервиса возвращает модели причиной отказа.
 - **`SchedulesService`** держит все проверки — правило, агент по правилу чипа «+» (`checkAgent`), беседа, уровень и согласие — для маршрутов формы и для инструмента.
 - **`list_schedules`** — инструмент чтения: `SchedulesService.list` по владельцу и текущее время в поясе по KD-5.
 
 #### How the call rule works
 
-`callRule` отвечает на вызов, которому нужна карточка и у которого нет решения сотрудника. До него шаг уже отказал в вызове без права по роли (`no_access`), с неверными аргументами, при третьем одинаковом вызове и по проверке `review` самого инструмента.
+`callRule` отвечает на вызов, которому нужна карточка и у которого нет решения сотрудника. До него шаг уже отказал в вызове без права по роли (`no_access`), с неверными аргументами и по проверке `review` самого инструмента.
 
 | Ход | Вид карточки | Уровень расписания | Решение |
 |---|---|---|---|
@@ -411,3 +411,4 @@ sequenceDiagram
 | 1.5 | 2026-12-24 | Ход расписания модель узнаёт из раздела `mode:schedule`, инструменты остаются в списке (KD-4); дата хода стоит в разделе `turn` (KD-5) |
 | 1.6 | 2026-12-30 | Ход расписания определяет разрешение по ходу (personal-assistant design-core, KD-13), а не последнее сообщение корня (KD-4, Flow 2) |
 | 1.7 | 2026-12-30 | Разрешение расписания снимает и сообщение сотрудника агенту на пути от корня до вызывающего (Flow 2) |
+| 1.8 | 2026-12-30 | Инструменты расписаний регистрирует `ScheduleTools`; правила повтора вызова в шаге инструментов нет |

@@ -74,7 +74,7 @@ Follows the [code system](../../code-system/README.md). Перед `new` иск�
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Вкладка «Обучение» (`run-tab.tsx`) | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | перечитывание по `useReloadOnChange` (KD-2) |
+| Вкладка «Обучение» (`run-tab.tsx`) | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | перечитывание по `useReloadOnThreadChange` (KD-2) |
 | Клиент обучения | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | функции в `libraryApi`; права и потолок — в `adminApi` |
 | Блок «Самообучение» на трёх хостах | — | new | обёртывает существующий `SelfLearningField` |
 | Скрипты на карточке и форма скрипта | [agent-script.md](../../design-system/components/agent-script.md) | new | код — `ScriptToggle`; поле кода — `Textarea` |
@@ -206,7 +206,7 @@ flowchart TB
         route["1 · стор панели<br/>вкладка run"]
         page["2 · вкладка «Обучение»<br/>итог, изменения, задачи"]
         client["3 · libraryApi<br/>и apiRequest"]
-        live["события беседы<br/>useReloadOnChange"]
+        live["события беседы<br/>useReloadOnThreadChange"]
         dialog["окно включения<br/>ConfirmDialog"]
     end
     api(["api"])
@@ -505,3 +505,4 @@ sequenceDiagram
 | 2.4 | 2026-12-14 | Итог раунда, попытки, окно старта с целью и окно включения — по trainer-optimizer training-web (Overview, KD-2, окно включения, DC-3, вкладка, Flow 1, Flow 2, UC-3, L1) |
 | 2.5 | 2026-12-21 | Отказ в старте обучения — при меньше чем трёх подходящих прошлых задачах; карточка решения показывает описание и код сохранённого скрипта (KD-4) |
 | 2.6 | 2026-12-26 | По коду: повтор открывается вкладкой сабагента в правой панели |
+| 2.7 | 2026-12-30 | По коду: вкладка «Обучение» перечитывается хуком `useReloadOnThreadChange` |

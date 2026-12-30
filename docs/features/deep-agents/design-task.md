@@ -74,7 +74,7 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | Инструмент `task` | [step-handler.md](../../code-system/patterns/step-handler.md) | new | ожидаемые дети шага (KD-1) |
-| Проверка вызова, таблица ответов | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | по образцу `gateStart` |
+| Проверка вызова, таблица ответов | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция над аргументами вызова и версией |
 | Определение `general-purpose` | [agent-launch.md](../../code-system/patterns/agent-launch.md) | extended | рядом с `subagentDefinition` |
 | `endOfTurn` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | поля ответа, финальный сабагент из `task` |
 | Сохранённый результат | — | reused | правило `tool_results` для MCP |
@@ -346,3 +346,4 @@ sequenceDiagram
 | 1.5 | 2026-12-23 | Сохранённый результат поручения несёт начало и конец текста |
 | 1.6 | 2026-12-24 | Сверка с кодом: вид запуска не отдаёт `limitRefusals` (KD-6) |
 | 1.7 | 2026-12-26 | По коду: поручения глубокого агента показывает вкладка «План» его чата |
+| 1.8 | 2026-12-30 | Проверка поручения описана без ссылки на `gateStart` |

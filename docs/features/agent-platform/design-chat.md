@@ -14,7 +14,7 @@
 
 #### KD-1: Беседа — корневая сессия агента `chat`; её id — id беседы, и появляется она с первым сообщением
 
-Сессии агента нужно задание, а у новой беседы его нет. Поэтому `POST /api/threads` ничего не пишет и только выдаёт новый UUID. Первое сообщение вызывает `StartOperations.start` без родителя с этим id и текстом сообщения как заданием: задача runtime и сессия создаются в одной транзакции. Каждое следующее сообщение — `send` в очередь корня. До первого сообщения беседы нет: её нет в списке, и все маршруты беседы, кроме отправки, отвечают 404 `THREAD_NOT_FOUND`. `apps/api` доходит до бесед через операции корня `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `touchRoot`).
+Сессии агента нужно задание, а у новой беседы его нет. Поэтому `POST /api/threads` ничего не пишет и только выдаёт новый UUID. Первое сообщение вызывает `StartOperations.start` без родителя с этим id и текстом сообщения как заданием: задача runtime и сессия создаются в одной транзакции. Каждое следующее сообщение — `send` в очередь корня. До первого сообщения беседы нет: её нет в списке, и все маршруты беседы, кроме отправки, отвечают 404 `THREAD_NOT_FOUND`. `apps/api` доходит до бесед через операции корня `ConversationOperations` (`root`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `updateRoot`).
 
 Гонки решает runtime. Из двух одновременных первых отправок вторая ждёт транзакцию первой и получает `TASK_EXISTS` на первичном ключе, а её сообщение уходит в очередь уже созданного корня. Отправка и удаление по очереди берут замок задачи корня. Заголовок пишется условием «только в пустой».
 
@@ -26,7 +26,7 @@
 - на маршруте отправки чужой и удалённый id отвечают 404, а никогда не использованный принимается, поэтому только здесь чужой id отвечает не так, как несуществующий;
 - строки удалённых бесед копятся: очистки по сроку хранения нет, внешние ключи с каскадом остаются в схеме для неё;
 - переименование до первого сообщения — 404;
-- `touchRoot` поднимает беседу в списке после постановки сообщения в очередь, а не в одной транзакции с ней.
+- `updateRoot` поднимает беседу в списке после постановки сообщения в очередь, а не в одной транзакции с ней.
 
 #### KD-2: Команды — обычный HTTP, живые изменения — один поток SSE с заметками, данные — перечитывание
 
@@ -51,7 +51,7 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 - в `packages/agents` — порт `ON_TEXT_DELTA`, ради которого `ModelClient` вызывает `Agent.stream` с `maxSteps: 1` (KD-3);
 - в `packages/agents` — `agents.completeText` для заголовка: разовый вызов модели без задачи, который пишет строку журнала токенов без `taskId` (так журнал уже допускает), поэтому Mastra не остаётся в `apps/api`;
 - в `packages/agents` — `historyTree(agentId, rootId, ownerId)` для страницы истории. Запросы фоновых агентов приходят со статусом и решением и после перезагрузки беседы (AC-14.2);
-- в `packages/agents` — `start` с id, который задаёт вызывающий, и операции корневой сессии `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`); запросы корней (`rootOwner`, `roots`, `touchRoot`) — в `ConversationsRepository` пакета `packages/db`: беседа — корневая сессия (KD-1).
+- в `packages/agents` — `start` с id, который задаёт вызывающий, и операции корневой сессии `ConversationOperations` (`root`, `titleRootIfEmpty`, `deleteRoot`); запросы корней (`rootOwner`, `roots`, `updateRoot`) — в `ConversationsRepository` пакета `packages/db`: беседа — корневая сессия (KD-1).
 
 Не взято: свой вызов Mastra в `apps/api` — он нарушает правила пакетов [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md).
 
@@ -95,7 +95,7 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | `ChatModule` в `apps/api/src/chat/` | обычный провайдер Nest ([composition-root.md](../../code-system/patterns/composition-root.md), Not For) | extended | — |
-| Операции корня `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `touchRoot`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-1 | над `conversations` |
+| Операции корня `ConversationOperations` (`root`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `updateRoot`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-1 | над `conversations` |
 | `ConversationsService`, `ThreadsController` | — | extended | маршруты и формы бесед, история, отправка, прерывание |
 | `AgentControlService`, `AgentsController`, `DecisionsController`, `SpendController` | — | new | тонкие обёртки над операциями `agents`, `runtime` с проверкой владельца |
 | `LiveHub`, `EventsController` | — | new — KD-2 | искали: SSE, WebSocket и `EventSource` в коде нет; `LISTEN` берётся у `listenChannel` из `packages/db`, им же пользуется runtime для своих воркеров |
@@ -243,7 +243,7 @@ flowchart TB
     class e4 w4
 ```
 
-- `ConversationsService` находит корневую сессию владельца через `ConversationOperations.root` (иначе `THREAD_NOT_FOUND`). Если корня ещё нет, отправка создаёт его через `StartOperations.start` с id беседы, а иначе кладёт сообщение в очередь через `send` и поднимает беседу в списке через `ConversationsRepository.touchRoot`. Удаление — проверка владельца и `ConversationOperations.deleteRoot`: дерево остановлено и помечено удалённым вместе с корневой сессией, а строки остаются (Flow 6).
+- `ConversationsService` находит корневую сессию владельца через `ConversationOperations.root` (иначе `THREAD_NOT_FOUND`). Если корня ещё нет, отправка создаёт его через `StartOperations.start` с id беседы, а иначе кладёт сообщение в очередь через `send` и поднимает беседу в списке через `ConversationsRepository.updateRoot`. Удаление — проверка владельца и `ConversationOperations.deleteRoot`: дерево остановлено и помечено удалённым вместе с корневой сессией, а строки остаются (Flow 6).
 - `AgentControlService` (не нарисован, тот же путь) делает то же для маршрутов агентов и решений: владелец проверяется операцией `agents`, а корень беседы отвергается как несуществующий агент.
 - `TitleService` пишет заголовок через `titleRootIfEmpty` — условием «только в пустой».
 
@@ -380,7 +380,7 @@ sequenceDiagram
 - Беседа удалена → её строки держат id: `start` получает `TASK_EXISTS`, ответ — 404 `THREAD_NOT_FOUND`, как на чужой id, и ничего не создано (KD-1). Отказ процедуры старта проверяется раньше и даёт 409 `START_REFUSED` одинаково для удалённого, чужого и нового id.
 - Id никогда не использовался → отправка начинает новую беседу с этим id.
 - Две первые отправки одновременно → `start` второй ждёт транзакцию первой и получает `TASK_EXISTS`, а её сообщение ложится в очередь созданного корня.
-- Сбой `touchRoot` после `send` → сообщение уже в очереди, а ответ 500 и беседа не поднялась в списке: `touchRoot` идёт не в одной транзакции с постановкой в очередь.
+- Сбой `updateRoot` после `send` → сообщение уже в очереди, а ответ 500 и беседа не поднялась в списке: `updateRoot` идёт не в одной транзакции с постановкой в очередь.
 - Повтор потерянного шага начинает части заново с `offset` 0 → веб сбрасывает черновик.
 - Ошибка модели → корень `failed` с `model_error`; заметка `tree` показывает вебу статус, черновик убирается, следующее сообщение продолжает беседу (AC-09.1).
 - Потерянный `pg_notify` части текста → черновик неполный до прихода записи истории; запись истории полная.
@@ -749,7 +749,7 @@ sequenceDiagram
   - `ConversationOperations.root(rootId, ownerId)` — корневая сессия владельца: id, заголовок (пустой, пока не записан), время создания и изменения; иначе ничего.
   - `ConversationsRepository.rootOwner(rootId)` — владелец корневой сессии, кто бы он ни был; иначе ничего. Нужна `LiveHub`, потому что сигнал `runtime_tree` не несёт владельца.
   - `ConversationsRepository.roots(ownerId, { limit?, after? })` — корни владельца по времени изменения, затем по id, по убыванию, строго после `after`.
-  - `ConversationsRepository.touchRoot(rootId, ownerId)` поднимает корень в списке; `ConversationOperations.renameRoot(rootId, ownerId, title)` пишет заголовок, поднимает корень и возвращает его или ничего.
+  - `ConversationsRepository.updateRoot(rootId, ownerId, patch)` пишет поля живого корня владельца — так `apps/api` поднимает корень в списке и пишет название, заданное сотрудником; у отсутствующего, чужого и удалённого корня ничего не пишется.
   - `ConversationOperations.titleRootIfEmpty(rootId, ownerId, title)` пишет заголовок только в пустой и отвечает, записан ли он.
   - `ConversationOperations.deleteRoot(rootId, ownerId)` одной транзакцией останавливает дерево беседы и помечает удалёнными каждую его задачу и корневую сессию; строки остаются. При deadlock или сбое сериализации транзакция повторяется целиком. Отсутствующий, чужой и уже удалённый корень — `AGENT_NOT_FOUND`.
 
@@ -896,3 +896,4 @@ stateDiagram-v2
 | 1.10 | 2026-12-24 | `GET /agents` читает агентов всех бесед одним `ViewOperations.listTrees`, счётчик ждущих решений — одним запросом `listWaitingOfType` |
 | 1.11 | 2026-12-24 | `completeText` отклоняется, когда провайдер закрыл поток до конца текста |
 | 1.12 | 2026-12-26 | По коду: маршрута списка агентов всех бесед нет — агентов отдаёт дерево беседы, остаётся счётчик ждущих решений `GET /agents/awaiting`; `AgentPageView.agent` без `threadTitle` (KD-7, API, Terms) |
+| 1.13 | 2026-12-30 | Корень беседы `apps/api` поднимает и переименовывает через `ConversationsRepository.updateRoot` |

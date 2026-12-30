@@ -462,7 +462,6 @@ sequenceDiagram
 | `packages/agents/src/files/conversation-files.ts` | список файлов агента принимает записи, которых ещё нет в базе |
 | `packages/db/src/repositories/files.repository.ts` | `listInTree` принимает id файлов из ещё не записанных сообщений и включает их в список |
 | `packages/agents/src/agent/rules/compaction-rules.ts` | вид не считается новой записью; оценка без сообщения состояния, с текстом начала |
-| `packages/agents/src/agent/rules/turn-rules.ts` | `closedCallsOfTurn` пропускает вид: сообщение платформы посреди цикла инструментов не заканчивает ход, и правило повторов считает вызовы дальше |
 | `packages/agents/src/model/provider-messages.ts`, `model-client.ts`, `mastra-turn.ts`, `providers/adapters.ts`, `file-parts.ts` | обёртка и экранирование тега, порядок частей, признак адаптера, правила платформы до разделов |
 | `packages/agents/src/tools/agents/read-agent-history.ts` | вид пропускается |
 
@@ -559,3 +558,4 @@ sequenceDiagram
 | 1.1 | 2026-12-23 | Приведено к собранному коду: слова просьбы о сводке, хранение удалённой памяти и инструкции, место изменения после неудачного сжатия, `listInTree` и `closedCallsOfTurn` |
 | 1.2 | 2026-12-24 | По `append-only-tools`: список инструментов хранится с началом и идёт в запрос сводки; раздел `scripts`; оценка запроса считает обычные инструменты начала |
 | 1.3 | 2026-12-24 | Отказ модели отвечать — исключение из неизменного начала запроса и из FR-15 |
+| 1.4 | 2026-12-30 | Убрана строка о `closedCallsOfTurn`: правила повтора вызовов нет |

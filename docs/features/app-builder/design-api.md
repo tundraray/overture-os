@@ -101,7 +101,7 @@ Follows the [code system](../../code-system/README.md).
 | Проверка программы | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция над программой и набором компонентов; искали среди правил сохранения библиотеки — разбора программы там нет |
 | Пробный запуск | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | пробует функции и прямые запросы к MCP; выбор вызовов, класс причины и текст для модели — чистые функции, вызовы — `AppFunctions.trial` и `McpApps.callTool` (KD-9) |
 | Модуль маршрутов приложений в `apps/api` | [port-module-split.md](../../code-system/patterns/port-module-split.md), [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | модуль маршрутов: импортирует `AgentsModule` и `LibraryModule`, портов не даёт |
-| Запуск функции (`agents`, папка `apps/`) | — | new | искали `run_code` (`createCodeRun`): он требует `ToolCaller`, шаг и ключ `code_calls`, которых у вызова приложения нет (KD-5) |
+| Запуск функции (`agents`, папка `apps/`) | — | new | искали `run_code` (`RunCodeTool.codeRun`): он требует `ToolCaller`, шаг и ключ `code_calls`, которых у вызова приложения нет (KD-5) |
 | Хранилище приложения (`agents`, папка `apps/`) | — | new | искали память агента, блокнот, версии записей: ни одно не даёт общих изменяемых записей (KD-6) |
 | `AppRecordsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | одна таблица — один репозиторий в `REPOSITORIES` |
 | Согласие смотрящего, `AppConsentsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | искали `conversations.granted_tools` (ключ — корень беседы и пара инструмента) и `access_grants` (права администратора на сервер, инструмент, модель): ни одно не хранит выбор смотрящего по приложению и версии (KD-8); один репозиторий в `REPOSITORIES` |
@@ -794,3 +794,4 @@ erDiagram
 | 1.9 | 2026-12-24 | Строки `create_app` и `edit_app` — в разделе `tools`, загруженное хранит результат `load_tools` (KD-2) |
 | 1.10 | 2026-12-24 | Сверка с кодом: тело 422 `program_invalid` маршрутов библиотеки несёт только `reason` |
 | 1.11 | 2026-12-26 | По коду: приложения на экране стоят в разделе Space (KD-1, Contract Definitions) |
+| 1.12 | 2026-12-30 | По коду: запуск кода — метод `RunCodeTool.codeRun` |

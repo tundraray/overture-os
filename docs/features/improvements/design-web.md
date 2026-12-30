@@ -79,7 +79,7 @@ Follows the [code system](../../code-system/README.md) и [web.md](../../code-sy
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | строка причины блока вызова | — | extended | причина `unattended` и для инструментов записей (IM-03) |
-| `DecisionCard`, `FeedStore.decide` | — | extended | третья кнопка и признак ответа (KD-6) |
+| `ActionCard`, `FeedStore.decide` | — | extended | третья кнопка и признак ответа (KD-6) |
 | `threadsApiClient` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | тело ответвления; отметка «прочитано» |
 | `Thread`, `ThreadComponents` | — | extended | кнопки ветки и «В основной чат» в action bar; отметка; разделитель через `NewDividerContext`; плашка агентов |
 | поле правки, `MessageEditProvider` (`message-edit.tsx`) | — | new | искали правку в `thread.aui.tsx` и `use-feed-runtime.ts`: правка assistant-ui не подключена (KD-2); контекст держит одно правящееся сообщение |
@@ -634,3 +634,4 @@ jsdom не показывает раскладку, прокрутку и пот
 | 1.4 | 2026-12-12 | Фича chat-library: цитата ветки стоит над полем (composer-context KD-3) |
 | 1.5 | 2026-12-23 | По коду: строка Building-block Inventory называет правила ленты в `to-feed.ts` |
 | 1.6 | 2026-12-26 | По коду: агенты над полем ввода — дерево в плашке, имя открывает вкладку сабагента (Snapshot, Building-block Inventory, FR-12, FR-13, C3, UC-8, Проверка в браузере, Risks) |
+| 1.7 | 2026-12-30 | По коду: третья кнопка решения — в `ActionCard` |
