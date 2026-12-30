@@ -86,7 +86,7 @@ describe('task-tracker web', () => {
     expect(forks).toBeInTheDocument();
   });
 
-  it('I002: a failed background re-read keeps the task on screen, and the next one shows the new data', async () => {
+  it('a failed background re-read keeps the task on screen, and the next one shows the new data', async () => {
     const task = (description: string): TrackerTaskView =>
       TrackerTaskViewSchema.parse({
         id: TASK_ID,

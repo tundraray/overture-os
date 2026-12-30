@@ -25,7 +25,6 @@ import {
   documentCardOf,
   feedViewOf,
   newDividerSeq,
-  scheduleCardOf,
   statusOf,
   taskCardOf,
   trayEntries,
@@ -1320,17 +1319,6 @@ describe('the feed build', () => {
     card: unknown;
   }>([
     {
-      name: 'a successful manage_schedule call',
-      read: scheduleCardOf,
-      call: succeeded({ action: 'create' }, 'Schedule s-1: Payments summary'),
-      card: {
-        scheduleId: 's-1',
-        name: 'Payments summary',
-        action: 'create',
-        accessDropped: false,
-      },
-    },
-    {
       name: 'a successful manage_task call',
       read: taskCardOf,
       call: succeeded(
@@ -1366,12 +1354,6 @@ describe('the feed build', () => {
         ...succeeded({ action: 'change' }, 'Refused'),
         artifact: { server: null, outcome: 'refused' },
       },
-      card: null,
-    },
-    {
-      name: 'a manage_schedule result that names no schedule',
-      read: scheduleCardOf,
-      call: succeeded({ action: 'create' }, 'Done'),
       card: null,
     },
   ])('$name', ({ read, call, card }) => {

@@ -1,5 +1,4 @@
 import {
-  ClockIcon,
   KeyRoundIcon,
   LibraryBigIcon,
   ShapesIcon,
@@ -24,7 +23,6 @@ export const SECTIONS = {
   tasks: { Icon: TRACKER_ICON, label: 'sidebar.tasks' },
   library: { Icon: LibraryBigIcon, label: 'sidebar.library' },
   space: { Icon: ShapesIcon, label: 'sidebar.space' },
-  schedules: { Icon: ClockIcon, label: 'sidebar.schedules' },
   account: { Icon: KeyRoundIcon, label: 'userMenu.myAccess' },
 } as const satisfies Record<string, Section>;
 
@@ -38,8 +36,6 @@ const SECTION_OF: Partial<Record<ShellRoute['kind'], keyof typeof SECTIONS>> = {
   document: 'space',
   file: 'space',
   app: 'space',
-  schedules: 'schedules',
-  schedule: 'schedules',
   account: 'account',
 };
 

@@ -22,11 +22,6 @@ type FailedAction =
   | 'test_run'
   | 'send'
   | 'restore'
-  | 'create_task'
-  | 'create_subtask'
-  | 'status'
-  | 'move'
-  | 'delegate'
   /** Models added together from a provider's list. */
   | 'add_models'
   /** An action that names itself on its button: "Couldn't do it: …". */

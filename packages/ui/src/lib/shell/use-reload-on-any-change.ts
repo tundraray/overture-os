@@ -7,8 +7,8 @@ import { useCoalescedReload } from './use-coalesced-reload';
 
 /**
  * While a screen is open it re-reads on any conversation's state, row or deletion, on every notice and on every
- * reconnect. What changes the schedules and the tracker's list — a trigger, an agent's report — writes into a
- * conversation, and a refused trigger, which has none, comes as a notice, so this shows it without a reload.
+ * reconnect. What changes the tracker's list — an agent's work on a task — writes into a conversation, so this shows
+ * it without a reload.
  * `entriesOf` — the conversations whose own records, without those of their sub-agents, re-read it too.
  */
 export function useReloadOnAnyChange(

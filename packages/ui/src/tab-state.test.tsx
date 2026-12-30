@@ -11,7 +11,7 @@ const readFailed = (kind: 'not_found' | 'http', status: number) =>
   new ApiRequestError({
     kind,
     method: 'GET',
-    path: '/api/schedules/s-1',
+    path: '/api/tracker/tasks/t-1',
     status,
   });
 
@@ -38,7 +38,7 @@ describe('TabState', () => {
     {
       name: 'nothing where the key points',
       state: { status: 'ready', data: null, error: null },
-      text: 'This schedule no longer exists',
+      text: 'This task no longer exists',
       button: 'Close tab',
     },
     {
@@ -48,7 +48,7 @@ describe('TabState', () => {
         data: undefined,
         error: readFailed('not_found', 404),
       },
-      text: 'This schedule no longer exists',
+      text: 'This task no longer exists',
       button: 'Close tab',
     },
     {
@@ -71,7 +71,7 @@ describe('TabState', () => {
     render(
       <TabState
         resource={resource(state)}
-        gone="schedule"
+        gone="task"
         isNotFound={isNotFound}
         onClose={() => undefined}
       >

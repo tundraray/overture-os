@@ -28,11 +28,10 @@ import {
   adminPath,
   LIBRARY_PATH,
   spacePath,
-  trackerPath,
   type AdminSection,
   type PanelTabKind,
 } from '@overture-os/client';
-import { ACCOUNT_PATH, SCHEDULES_PATH } from '@overture-os/contracts';
+import { ACCOUNT_PATH, TRACKER_PATH } from '@overture-os/contracts';
 
 import { foldForMatch } from '../../../fold-for-match';
 import type { Shortcut } from '../../../keyboard-shortcuts';
@@ -42,13 +41,7 @@ import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 
 /** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */
 export type GoTarget =
-  | 'chats'
-  | 'tasks'
-  | 'library'
-  | 'space'
-  | 'schedules'
-  | 'account'
-  | { admin: AdminSection };
+  'chats' | 'tasks' | 'library' | 'space' | 'account' | { admin: AdminSection };
 
 /** A command of the conversation on screen; it carries that conversation. */
 export type ThreadCommand = {
@@ -140,13 +133,11 @@ export function goTargetPath(target: GoTarget): string {
     case 'chats':
       return '/';
     case 'tasks':
-      return trackerPath();
+      return TRACKER_PATH;
     case 'library':
       return LIBRARY_PATH;
     case 'space':
       return spacePath();
-    case 'schedules':
-      return SCHEDULES_PATH;
     case 'account':
       return ACCOUNT_PATH;
   }
@@ -157,7 +148,6 @@ const RAIL_TARGETS: readonly GoTarget[] = [
   'tasks',
   'library',
   'space',
-  'schedules',
   'account',
 ];
 

@@ -1,226 +1,68 @@
 'use client';
 
 import { ListChecksIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 
 import {
   trackerTaskPath,
-  type TrackerTaskStatus,
   type TrackerTaskSummary,
 } from '@overture-os/contracts';
 
-import { formatListTime } from '../../formats';
 import { ShellLink } from '../../shell-link';
 import { Skeleton } from '../../skeleton';
 import { cn } from '../../utils';
 
-import {
-  TaskDueCell,
-  TaskNarrowLine,
-  TaskParentPrefix,
-  TaskPriorityCell,
-  TaskStateCell,
-  useTaskRowFacts,
-} from './task-row-parts';
-import { TaskSummaryName } from './task-summary-name';
-import { TrackerSubtaskCount } from './tracker-fields';
-import { TrackerLabelsText } from './tracker-labels';
-import { TrackerStatusIcon } from './tracker-status';
-
-/** The filter's value: "Open" or one status. */
-export type Filter = 'open' | TrackerTaskStatus;
+import { TrackerStatusLabel } from './tracker-status';
 
 const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2', 'w-3/4', 'w-1/3', 'w-2/3'];
 
-/** The grouped variant for "Open", the one-status variant for a status, or the empty state. */
-export function TaskList({
-  filter,
-  tasks,
-}: {
-  filter: Filter;
-  tasks: readonly TrackerTaskSummary[];
-}) {
-  const t = useTranslations('tracker');
-  if (tasks.length === 0)
-    return filter === 'open' ? (
-      <EmptyList
-        title={t('list.emptyOpenTitle')}
-        hint={t('list.emptyOpenHint')}
-      />
-    ) : (
-      <EmptyList
-        title={t('list.emptyStatus', { status: t(`status.${filter}`) })}
-      />
-    );
-  if (filter !== 'open')
-    return <TaskRows label={t(`status.${filter}`)} tasks={tasks} />;
+/** The tasks as rows of a title and a status, or the empty state. */
+export function TaskList({ tasks }: { tasks: readonly TrackerTaskSummary[] }) {
+  const t = useTranslations('tracker.list');
+  if (tasks.length === 0) return <EmptyList />;
   return (
-    <div className="flex flex-col gap-4">
-      {groupOpenTasks(tasks).map((group) => (
-        <section key={group.status} className="flex flex-col">
-          <h2 className="flex h-6 items-center text-caption text-subtle-foreground tabular-nums">
-            {t('list.group', {
-              status: t(`status.${group.status}`),
-              count: group.tasks.length,
-            })}
-          </h2>
-          <TaskRows tasks={group.tasks} />
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function TaskRows({
-  label,
-  tasks,
-}: {
-  /** The list's name when no group heading names it. */
-  label?: string;
-  tasks: readonly TrackerTaskSummary[];
-}) {
-  return (
-    <ul aria-label={label} className="flex flex-col">
+    <ul aria-label={t('title')} className="flex flex-col">
       {tasks.map((task) => (
-        <TaskRow key={task.id} task={task} />
+        <li key={task.id} className="border-b border-border">
+          <ShellLink
+            href={trackerTaskPath(task.id)}
+            className="flex min-h-11 items-center gap-2 rounded-md px-1 focus-inset hover:bg-state-hover @3xl:min-h-8 touch:@3xl:min-h-10"
+          >
+            <span
+              title={task.title}
+              className="min-w-0 flex-1 truncate text-ui text-foreground"
+            >
+              {task.title}
+            </span>
+            <TrackerStatusLabel status={task.status} />
+          </ShellLink>
+        </li>
       ))}
     </ul>
   );
 }
 
-/**
- * One row: status, the parent of a subtask, title, labels, priority, due date, the done subtasks, the conversations'
- * state, the time of the last change; an empty field takes no place in the text and keeps its slot in the columns. From
- * 768 px of the list's width in columns, below in lines (the narrow variant). The link's name tells them in hidden
- * text; the visible parts are decorative.
- */
-function TaskRow({ task }: { task: TrackerTaskSummary }) {
-  const t = useTranslations('tracker');
-  const format = useFormatter();
-  const facts = useTaskRowFacts(task);
-  const time = formatListTime(format, task.updatedAt);
-
-  return (
-    <li className="border-b border-border">
-      <ShellLink
-        href={trackerTaskPath(task.id)}
-        className="flex min-h-11 items-center gap-2 rounded-md px-1 focus-inset hover:bg-state-hover @3xl:min-h-8 touch:@3xl:min-h-10"
-      >
-        <span className="sr-only">
-          <TaskSummaryName
-            task={task}
-            status={task.status}
-            due={facts.due}
-            overdue={facts.overdue}
-          />
-          {t('list.changed', { time })}
-        </span>
-        <TrackerStatusIcon status={task.status} />
-        <span aria-hidden className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="flex min-w-0 shrink items-center text-ui">
-              {task.parent !== null && (
-                <TaskParentPrefix
-                  title={task.parent.title}
-                  className="max-w-[40%] shrink-0"
-                />
-              )}
-              <span
-                title={task.title}
-                className={cn(
-                  'truncate',
-                  facts.closed ? 'text-muted-foreground' : 'text-foreground',
-                )}
-              >
-                {task.title}
-              </span>
-            </span>
-            <span className="hidden min-w-0 @3xl:flex">
-              <TrackerLabelsText labels={task.labels} />
-            </span>
-          </span>
-          <TaskNarrowLine task={task} facts={facts} time={time} />
-          {task.labels.length > 0 && (
-            <span className="flex min-w-0 pt-0.5 @3xl:hidden">
-              <TrackerLabelsText labels={task.labels} />
-            </span>
-          )}
-        </span>
-        <TaskPriorityCell task={task} />
-        <TaskDueCell task={task} facts={facts} />
-        <span className="hidden w-12 shrink-0 @3xl:flex">
-          <TrackerSubtaskCount counts={task.subtaskCounts} />
-        </span>
-        <TaskStateCell task={task} facts={facts} />
-        <span
-          aria-hidden
-          className="hidden w-24 shrink-0 text-right text-caption text-muted-foreground tabular-nums @3xl:block"
-        >
-          {time}
-        </span>
-      </ShellLink>
-    </li>
-  );
-}
-
-/** Empty: the icon, the line, the hint and an action at the centre of the area. */
-export function EmptyList({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children?: ReactNode;
-}) {
+function EmptyList() {
+  const t = useTranslations('tracker.list');
   return (
     <div className="flex flex-col items-center gap-1 py-12 text-center">
       <ListChecksIcon
         aria-hidden
         className="mb-2 size-6 text-muted-foreground"
       />
-      <p className="text-ui text-foreground">{title}</p>
-      {hint !== undefined && (
-        <p className="text-caption text-muted-foreground">{hint}</p>
-      )}
-      {children !== undefined && <div className="mt-2">{children}</div>}
+      <p className="text-ui text-foreground">{t('emptyTitle')}</p>
+      <p className="text-caption text-muted-foreground">{t('emptyHint')}</p>
     </div>
   );
 }
 
-/** Loading: a heading skeleton and six rows of different widths. */
+/** Loading: six rows of different widths. */
 export function ListSkeleton() {
   return (
     <div aria-busy className="flex flex-col gap-2">
-      <Skeleton aria-hidden className="h-3 w-32" />
       {SKELETON_WIDTHS.map((width) => (
         <Skeleton key={width} aria-hidden className={cn('h-5', width)} />
       ))}
     </div>
   );
-}
-
-/** The open statuses, what waits for the user first. */
-const OPEN_GROUPS: readonly TrackerTaskStatus[] = [
-  'needs_decision',
-  'in_review',
-  'in_progress',
-  'todo',
-];
-
-type TaskGroup = {
-  status: TrackerTaskStatus;
-  tasks: TrackerTaskSummary[];
-};
-
-/**
- * The open tasks by group: the groups in their fixed order, no empty group, and inside a group the server's order —
- * recently changed first.
- */
-function groupOpenTasks(tasks: readonly TrackerTaskSummary[]): TaskGroup[] {
-  return OPEN_GROUPS.map((status) => ({
-    status,
-    tasks: tasks.filter((task) => task.status === status),
-  })).filter((group) => group.tasks.length > 0);
 }

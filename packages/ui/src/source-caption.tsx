@@ -4,11 +4,7 @@ import { ClockIcon } from 'lucide-react';
 import type { FC, ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import {
-  schedulePath,
-  type Language,
-  type ScheduleMark,
-} from '@overture-os/contracts';
+import type { Language, ScheduleMark } from '@overture-os/contracts';
 
 import { agentDescription } from './builtin-name';
 import { cn } from './utils';
@@ -59,15 +55,8 @@ export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   </p>
 );
 
-/** "On the schedule “{name}”" with the clock, the name a link to the schedule; "· manual run" for "Run now". */
-export const ScheduleCaption: FC<{
-  mark: ScheduleMark;
-  link: (props: {
-    href: string;
-    className: string;
-    children: ReactNode;
-  }) => ReactNode;
-}> = ({ mark, link }) => {
+/** "On the schedule “{name}”" with the clock; "· manual run" for a run the user started. */
+export const ScheduleCaption: FC<{ mark: ScheduleMark }> = ({ mark }) => {
   const t = useTranslations('chat');
   return (
     <p
@@ -76,14 +65,8 @@ export const ScheduleCaption: FC<{
     >
       <ClockIcon aria-hidden className="size-3.5 shrink-0" />
       <span>
-        {t.rich(mark.manual ? 'caption.scheduleManual' : 'caption.schedule', {
+        {t(mark.manual ? 'caption.scheduleManual' : 'caption.schedule', {
           name: mark.name,
-          link: (children) =>
-            link({
-              href: schedulePath(mark.scheduleId),
-              className: 'hover:text-foreground underline underline-offset-2',
-              children,
-            }),
         })}
       </span>
     </p>

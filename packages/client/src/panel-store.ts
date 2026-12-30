@@ -65,11 +65,6 @@ const TabSchema = z.discriminatedUnion('kind', [
     name: z.string(),
     server: z.string(),
   }),
-  z.object({
-    kind: z.literal('schedule'),
-    scheduleId: z.string(),
-    name: z.string(),
-  }),
   /**
    * A conversation file: the conversation it is read through and the name for the pill. One tab
    * per file, whichever feed or list opened it.
@@ -113,8 +108,6 @@ export function tabKey(tab: PanelTab): string {
       return `visualization:${sourceKeyOf(tab.source)}:${tab.seq}:${tab.start}:${tab.end}`;
     case 'mcp_app':
       return `mcp_app:${sourceKeyOf(tab.source)}:${tab.callId}`;
-    case 'schedule':
-      return `schedule:${tab.scheduleId}`;
     case 'task':
       return `task:${tab.taskId}`;
     case 'agent':

@@ -1,7 +1,6 @@
 'use client';
 
 import type { TriggerItem, TriggerMatcher } from '@assistant-ui/react';
-import { ClockIcon } from 'lucide-react';
 import {
   Fragment,
   useId,
@@ -112,7 +111,6 @@ type TriggerProps = {
   agentCommands: readonly ComposerCommand[];
   chooseRecord: (row: ChatRecordRow) => void;
   addPill: (pill: Pill) => void;
-  prepend: (text: string) => void;
   compact?: () => void;
   /** The `/` list has no other command: the message goes to a CLI. */
   compactOnly?: boolean;
@@ -127,7 +125,6 @@ export function useComposerTriggers({
   agentCommands,
   chooseRecord,
   addPill,
-  prepend,
   compact,
   compactOnly = false,
   mentionOptions,
@@ -167,15 +164,6 @@ export function useComposerTriggers({
   const commandRows: ComposerOption[] = compactOnly
     ? compactRows
     : [
-        {
-          key: 'schedule',
-          icon: ClockIcon,
-          name: t('commands.schedule'),
-          hint: t('commands.scheduleHint'),
-          group: 'commands',
-          // Only a phrase, through `setText`: a text seed would drop the agent chips.
-          run: () => prepend(t('commands.scheduleText')),
-        },
         ...compactRows,
         ...agentCommands.map((agentCommand) => ({
           ...agentCommand,

@@ -3,7 +3,6 @@ import {
   AppWindow,
   BookMarked,
   ChartColumn,
-  ClockIcon,
   Files,
   FileText,
   FlaskConical,
@@ -37,7 +36,6 @@ export const PANEL_TAB_ICON: Record<PanelTabKind, LucideIcon> = {
   document: FileText,
   visualization: ChartColumn,
   mcp_app: AppWindow,
-  schedule: ClockIcon,
   // The pill of a file shows its own kind's icon; this one stands for the kind.
   file: FileText,
   app: RECORD_KIND_ICON.app,

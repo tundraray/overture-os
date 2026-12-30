@@ -47,10 +47,6 @@ import {
   useOpenTab,
 } from '../../chat/feed/feed-context';
 import { useThreadFiles } from '../../chat/files-tab';
-import {
-  SchedulesWidget,
-  useThreadSchedules,
-} from '../../schedules/schedules-widget';
 import { TaskWidget } from '../../tracker/task-widget';
 import { useThreadForks } from '../chat-header';
 
@@ -124,7 +120,6 @@ function ThreadOverview({
   const tasks = itemsOfResource(data.chatTasks.tasks, (list) => list.tasks);
   const documents = itemsOfResource(data.documents, (list) => list.documents);
   const files = itemsOfResource(useThreadFiles(threadId), (list) => list.files);
-  const schedules = useThreadSchedules(threadId);
   const delayed = fromView((thread) => thread.delayed);
   // The task's title and the forks' count come with the view; their widgets read the rest while they stand.
   const task = fromView((thread) =>
@@ -141,7 +136,6 @@ function ThreadOverview({
     tasks,
     documents,
     files,
-    schedules,
     delayed,
     task,
     forkCount,
@@ -177,7 +171,6 @@ function ThreadOverview({
           </FileOpenTarget>
         )}
       />
-      <SchedulesWidget widget={schedules} />
       <DelayedWidget widget={delayed} />
       <TaskWidget widget={task} />
       <ForksWidget widget={forkCount} threadId={threadId} />

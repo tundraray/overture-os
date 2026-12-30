@@ -4,11 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { assistantApi, dateGroups } from '@overture-os/client';
-import {
-  ActivityStatusSchema,
-  type ActivityStatus,
-  type ActivitySummary,
-} from '@overture-os/contracts';
+import type { ActivitySummary } from '@overture-os/contracts';
 
 import { formatListTime } from '../../formats';
 import { useShellServices } from '../../lib/shell/shell-services';
@@ -19,11 +15,11 @@ import { TabLoading, TabReloadError } from '../../tab-state';
 import { useNow } from '../../use-now';
 import { useResource, type Resource } from '../../use-resource';
 import { cn } from '../../utils';
-import { StatusFilter } from '../tracker/status-filter';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
 
 import { ActivityDetails } from './activity-details';
 import { ActivityStatusText } from './activity-status-text';
+import { StatusFilter, type StatusChoice } from './status-filter';
 
 /**
  * What the assistant works on: the list, or one activity in its place. The tab holds the list and its filter while an
@@ -82,8 +78,6 @@ export function ActivityTab({
   );
 }
 
-type StatusChoice = 'all' | ActivityStatus;
-
 function ActivityList({
   list,
   status,
@@ -126,16 +120,7 @@ function ActivityList({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <StatusFilter
-              all={{ value: 'all', label: t('panel.overview.all') }}
-              statuses={ActivityStatusSchema.options.map((value) => ({
-                value,
-                label: t(`panel.activity.status.${value}`),
-              }))}
-              value={status}
-              onChange={onStatus}
-              className="w-48"
-            />
+            <StatusFilter value={status} onChange={onStatus} />
             <label className="flex shrink-0 items-center gap-2 text-ui text-foreground">
               <Switch
                 checked={scheduledHidden}

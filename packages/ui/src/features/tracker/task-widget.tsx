@@ -17,7 +17,7 @@ import { usePanelControls } from '../chat/cards/compact-card';
 import { useOpenTab } from '../chat/feed/feed-context';
 
 import { useTrackerTask } from './task-card';
-import { TrackerStatusIcon } from './tracker-status';
+import { TrackerStatusGlyph } from './tracker-status';
 
 /** The tracker task a conversation works on, as its view names it. */
 type LinkedTask = NonNullable<
@@ -46,7 +46,9 @@ function TaskRow({ task }: { task: LinkedTask }) {
   const status = useTrackerTask(task.id).data?.status;
   const row = (
     <RowLine
-      icon={status === undefined ? null : <TrackerStatusIcon status={status} />}
+      icon={
+        status === undefined ? null : <TrackerStatusGlyph status={status} />
+      }
       text={task.title}
       aside=""
     />

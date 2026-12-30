@@ -2,7 +2,6 @@
 
 import {
   ComposerPrimitive,
-  useAui,
   useAuiState,
   type TriggerAdapter,
   type TriggerCategory,
@@ -45,7 +44,6 @@ export function useAgentMention(
   target: SeedTarget,
   cli: boolean,
 ): AgentMention {
-  const aui = useAui();
   const text = useAuiState((s) => s.composer.text);
   const { apiClient, composerSeed, announcer } = useShellServices();
   const feed = useFeed();
@@ -75,8 +73,6 @@ export function useAgentMention(
             void feed.compact().catch(() => undefined);
           }
         : undefined,
-    prepend: (prefix) =>
-      aui.composer.setText(prefix + aui.composer.getState().text),
     chooseRecord: (row) => composerSeed.put(target, seedOfRow(row, target)),
     addPill: (pill) => {
       composerSeed.addPills(target, [pill]);

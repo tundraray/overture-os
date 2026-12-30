@@ -10,7 +10,6 @@ import enFormats from './translations/en/formats.json';
 import enLibrary from './translations/en/library.json';
 import enNotificationCentre from './translations/en/notification-centre.json';
 import enProjects from './translations/en/projects.json';
-import enSchedules from './translations/en/schedules.json';
 import enShell from './translations/en/shell.json';
 import enSpace from './translations/en/space.json';
 import enTools from './translations/en/tools.json';
@@ -27,7 +26,6 @@ import ruFormats from './translations/ru/formats.json';
 import ruLibrary from './translations/ru/library.json';
 import ruNotificationCentre from './translations/ru/notification-centre.json';
 import ruProjects from './translations/ru/projects.json';
-import ruSchedules from './translations/ru/schedules.json';
 import ruShell from './translations/ru/shell.json';
 import ruSpace from './translations/ru/space.json';
 import ruTools from './translations/ru/tools.json';
@@ -35,7 +33,6 @@ import ruTracker from './translations/ru/tracker.json';
 
 const en = {
   projects: enProjects,
-  schedules: enSchedules,
   space: enSpace,
   tracker: enTracker,
   account: enAccount,
@@ -54,7 +51,6 @@ const en = {
 };
 const ru: typeof en = {
   projects: ruProjects,
-  schedules: ruSchedules,
   space: ruSpace,
   tracker: ruTracker,
   account: ruAccount,

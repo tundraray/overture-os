@@ -1,5 +1,5 @@
 // oxlint-disable-next-line typescript/triple-slash-reference -- an app that compiles this file must see the ambient types too
-// / <reference path="./assistant-ui-tap-react-shim.d.ts" />
+/// <reference path="./assistant-ui-tap-react-shim.d.ts" />
 'use client';
 
 import {

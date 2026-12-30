@@ -197,7 +197,7 @@ export function useChatRecords(target: SeedTarget) {
     : { agents, skills };
 }
 
-/** The agents a task or a schedule may be given to: a CLI works only in a conversation. */
+/** The agents a task may be given to: a CLI works only in a conversation. */
 export function useChatAgents() {
   return useLibraryRecords().agents.filter((agent) => agent.cli === null);
 }

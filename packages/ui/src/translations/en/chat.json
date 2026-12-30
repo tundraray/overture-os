@@ -9,8 +9,8 @@
     "fromAgentUnnamed": "From agent",
     "report": "Report",
     "brief": "Brief",
-    "schedule": "On the schedule “<link>{name}</link>”",
-    "scheduleManual": "On the schedule “<link>{name}</link>” · manual run"
+    "schedule": "On the schedule “{name}”",
+    "scheduleManual": "On the schedule “{name}” · manual run"
   },
   "copy": "Copy",
   "aside": {
@@ -219,9 +219,6 @@
     "commands": {
       "label": "Commands",
       "none": "No commands found",
-      "schedule": "Schedule",
-      "scheduleHint": "The agent does the task by itself at the set time",
-      "scheduleText": "Schedule: ",
       "compact": "Compact context",
       "compactHint": "Compact the conversation history for the model"
     },

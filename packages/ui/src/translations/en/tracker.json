@@ -25,155 +25,80 @@
   },
   "list": {
     "title": "Tasks",
-    "filter": "Show",
-    "open": "Open",
-    "group": "{status} · {count}",
-    "changed": ", changed {time}",
-    "newTask": "New task",
-    "created": "Task “{title}” created",
-    "emptyOpenTitle": "No open tasks",
-    "emptyOpenHint": "Write a to-do in the field above — do it yourself or delegate it to an agent.",
-    "emptyStatus": "No tasks with the status “{status}”",
-    "loadFailed": "Couldn't load tasks",
-    "sort": "Order",
-    "sortBy": {
-      "updated": "Recently changed",
-      "due_date": "By due date",
-      "priority": "By priority"
-    },
-    "labelFilter": "Label:",
-    "removeLabelFilter": "Remove the filter by the label “{label}”",
-    "emptyLabel": "No tasks with the label “{label}”",
-    "clearLabel": "Remove label"
+    "emptyTitle": "No tasks yet",
+    "emptyHint": "Ask the agent for one in any chat.",
+    "loadFailed": "Couldn't load tasks"
   },
   "task": {
-    "delegate": "Delegate to agent",
     "actions": "Task actions",
-    "rename": "Rename",
-    "titleLabel": "Task title",
     "delete": "Delete",
-    "statusButton": "Status: {status}",
-    "statusAnnounced": "Status: {status}",
-    "description": "Description",
-    "edit": "Edit",
-    "addDescription": "Add description",
-    "save": "Save",
-    "delegated": "Delegated: {agent}",
-    "openConversation": "Open chat",
     "deleteTitle": "Delete the task?",
-    "deleteBody": "The task “{title}” and its comments will be gone. Its chats stay in the chat list and keep working.{count, plural, =0 {} one { # subtask will be deleted with it.} other { # subtasks will be deleted with it.}}",
+    "deleteBody": "The task “{title}” and its answers will be gone. Chats stay.",
     "deleteConfirm": "Delete",
     "deleted": "Task deleted"
   },
-  "feed": {
-    "label": "Task feed",
-    "you": "You",
-    "article": "{author}, {time}",
-    "from": "from the chat “<link>{title}</link>”",
-    "fromDeleted": "from the chat “{title}” · chat deleted",
-    "forwarded": "Sent to the chat “<link>{title}</link>”",
-    "forwardedDeleted": "Sent to the chat “{title}” · chat deleted",
-    "created": "You created the task",
-    "delegated": "You delegated the task to the agent “{agent}” · chat “{title}”",
-    "delegatedChat": "You delegated the task to the chat agent · chat “{title}”",
-    "statusByYou": "You changed the status to “{status}”",
-    "statusByAgent": "The agent “{agent}” changed the status to “{status}”",
-    "statusByChat": "The chat agent changed the status to “{status}”",
-    "empty": "No comments yet",
-    "agentComment": "Comment from {agent}: {text}",
-    "comment": "Comment",
-    "forward": "Send to agent",
-    "target": "to the chat “{title}”",
-    "notDelegated": "The task isn't delegated to an agent yet",
-    "allDeleted": "All chats of the task are deleted",
-    "sendToAgent": "Send to agent",
-    "send": "Comment"
-  },
   "conversations": {
     "title": "Chats · {count}",
-    "titleEmpty": "Chats",
-    "delegatedAt": "delegated {time}",
-    "deleted": "chat deleted",
-    "empty": "The task isn't delegated to an agent yet."
+    "deleted": "chat deleted"
   },
-  "dialog": {
-    "title": "Delegate to agent",
-    "note": "Anything else to tell the agent",
-    "optional": "(optional)",
-    "hint": "The agent gets the task's title, description, priority, due date and labels, its subtasks or parent task, and the latest comments.",
-    "working": "A chat already works on the task: “{title}”. Delegating opens another one.",
-    "submit": "Delegate"
-  },
-  "subtasks": {
-    "title": "Subtasks",
-    "empty": "Break the task into parts — each one can go to its own agent.",
-    "newSubtask": "New subtask",
-    "created": "Subtask “{title}” created",
-    "delegate": "Delegate to agent",
-    "delegateName": "Delegate to agent: {title}"
-  },
-  "priority": {
-    "none": "None",
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "urgent": "Urgent"
-  },
-  "fields": {
-    "priorityButton": "Priority: {priority}",
-    "dueButton": "Due date: {date}",
-    "dueButtonOverdue": "Due date: {date}, overdue",
-    "dueButtonNone": "Due date: not set",
-    "dueNone": "Not set",
-    "overdue": "overdue",
-    "overdueHint": "Overdue",
-    "due": "Due date",
-    "dueSave": "Save",
-    "dueClear": "Remove due date",
-    "subtasksHint": "{done} of {total} done"
-  },
-  "row": {
-    "parentMark": ", subtask of “{title}”",
-    "priorityMark": {
-      "none": "",
-      "low": ", priority low",
-      "medium": ", priority medium",
-      "high": ", priority high",
-      "urgent": ", priority urgent"
+  "rule": {
+    "label": "When",
+    "kind": {
+      "once": "Once",
+      "daily": "Every day",
+      "weekdays": "On weekdays",
+      "every_hours": "Every N hours"
     },
-    "dueMark": ", due {date}",
-    "overdueMark": ", overdue, due {date}",
-    "labelsMark": ", labels: {labels}",
-    "moreLabels": "{count, plural, one {# more label} other {# more labels}}",
-    "subtasksMark": ", {done} of {total} done",
-    "subtasksDone": "{done} of {total} done"
+    "at": "at",
+    "date": "Date",
+    "time": "Time",
+    "timePlaceholder": "HH:MM",
+    "hours": "Every, hours",
+    "days": "Days of the week",
+    "dayShort": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "dayLong": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    },
+    "next": "Next run: {at}",
+    "noNext": "Next run: —",
+    "zoneLabel": "Time zone",
+    "zoneSearch": "Find a time zone…",
+    "zoneNotFound": "No time zone found"
   },
-  "properties": {
-    "title": "Task properties",
-    "parent": "Task",
-    "priority": "Priority",
-    "due": "Due date",
-    "labels": "Labels",
-    "addLabel": "Label",
-    "newLabel": "New label",
-    "removeLabel": "Remove label “{label}”",
-    "labelLink": "Tasks with label “{label}”",
-    "priorityAnnounced": "Priority: {priority}",
-    "dueAnnounced": "Due date: {date}",
-    "dueCleared": "Due date removed",
-    "labelAdded": "Label “{label}” added",
-    "labelRemoved": "Label “{label}” removed"
+  "timeErrors": {
+    "past": "This time has passed — choose a future one.",
+    "noDays": "Choose at least one day.",
+    "time": "Enter the time as HH:MM, from 00:00 to 23:59.",
+    "hours": "Enter a whole number of hours from 1 to {max, number}."
   },
-  "view": {
-    "label": "View",
-    "list": "List",
-    "board": "Board"
+  "access": {
+    "label": "Access",
+    "read": "Read only",
+    "readHint": "The agent searches and reads. It makes no writes — tickets, emails, data changes — and says so in its reply.",
+    "full": "Full access",
+    "fullHint": "The agent makes changes without asking you, within your permissions.",
+    "consent": "I understand: at the set time the agent creates and changes records on my behalf — tickets, emails, data in systems — without asking. It may also act on text it read in an email or a ticket.",
+    "consentHint": "To give full access, tick the consent."
   },
-  "board": {
-    "label": "Task board",
-    "column": "{status}<muted> · {count}</muted>",
-    "empty": "No tasks",
-    "moved": "Task “{title}” moved to “{status}”",
-    "gone": "Task “{title}” was deleted — status not changed"
+  "refusals": {
+    "agent_unavailable": "the chosen agent is not available to you",
+    "conversation_closed": "the conversation was deleted or doesn't accept messages",
+    "model_unavailable": "the model or its provider is not available",
+    "not_accepted": "the platform didn't accept the message",
+    "interrupted": "you stopped the work"
   }
 }

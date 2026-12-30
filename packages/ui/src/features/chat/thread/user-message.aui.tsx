@@ -29,7 +29,6 @@ import {
   SEARCH_MARK_USER_BUBBLE_CLASS,
   UPPER_THIRD_CLASS,
 } from '../../../search-result';
-import { ShellLink } from '../../../shell-link';
 import { ScheduleCaption, SourceCaption } from '../../../source-caption';
 import { UserText } from '../../../user-text';
 import { RecordLabel } from '../../library/record-label';
@@ -99,10 +98,7 @@ export const UserMessage: FC = () => {
     <MessagePrimitive.Root asChild {...markProps}>
       <UserMessageRoot className={UPPER_THIRD_CLASS}>
         {schedule !== null && Brief === undefined ? (
-          <ScheduleCaption
-            mark={schedule}
-            link={(props) => <ShellLink {...props} />}
-          />
+          <ScheduleCaption mark={schedule} />
         ) : (
           caption !== null && <SourceCaption text={caption} />
         )}

@@ -23,7 +23,6 @@
     "retry": "Повторить"
   },
   "agentField": {
-    "label": "Агент",
     "chatAgent": "Агент чата"
   },
   "builtinNames": {

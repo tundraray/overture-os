@@ -16,19 +16,19 @@ import {
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from './combobox';
-import { CAPTION } from './documents/form-parts';
-import { formats, type Formatter } from './formats';
-import { Input } from './input';
-import { OnceFields, TimeInput } from './once-fields';
-import { Segments } from './segments';
-import { defaultOnce, parseTime, utcOffset } from './send-later-terms';
-import { useDebouncedValue } from './use-debounced-value';
-import { useResource } from './use-resource';
-import { cn } from './utils';
+} from '../../combobox';
+import { CAPTION } from '../../documents/form-parts';
+import { formats, type Formatter } from '../../formats';
+import { Input } from '../../input';
+import { OnceFields, TimeInput } from '../../once-fields';
+import { Segments } from '../../segments';
+import { defaultOnce, parseTime, utcOffset } from '../../send-later-terms';
+import { useDebouncedValue } from '../../use-debounced-value';
+import { useResource } from '../../use-resource';
+import { cn } from '../../utils';
 
 /**
- * "When" and "Time zone" of the schedule dialog: the kind of rule, its parameters, the preview of the next run from the
+ * "When" and "Time zone" of the task form: the kind of rule, its parameters, the preview of the next run from the
  * server and the time zone the rule runs in.
  */
 
@@ -37,7 +37,7 @@ type RuleKind = ScheduleRule['kind'];
 const KINDS: readonly RuleKind[] = ['once', 'daily', 'weekdays', 'every_hours'];
 
 /** ISO days 1–7 by their catalogue key: the week starts on Monday. */
-export const DAYS = [
+const DAYS = [
   [1, 'mon'],
   [2, 'tue'],
   [3, 'wed'],
@@ -142,8 +142,8 @@ export const isPastRefusal = (rule: ScheduleRule, error: unknown): boolean =>
   error.status === 400 &&
   error.code === SchedulesErrorCodeSchema.enum.VALIDATION_FAILED;
 
-/** A run's day and time as the schedule's zone reads it: "Nov 26, 09:00". */
-export function formatRunTime(
+/** A run's day and time as the task's zone reads it: "Nov 26, 09:00". */
+function formatRunTime(
   format: Formatter,
   at: string,
   timeZone: string,
@@ -154,10 +154,10 @@ export function formatRunTime(
   });
 }
 
-export type ScheduleRuleFieldProps = {
+export type TimeRuleFieldProps = {
   draft: RuleDraft;
   onChange: (draft: RuleDraft) => void;
-  /** The chosen zone: the browser's for a new schedule, the saved one's own for an edit to start with. */
+  /** The chosen zone: the browser's for a new task, the saved one's own for an edit to start with. */
   timeZone: string;
   onTimeZoneChange: (timeZone: string) => void;
   /** Shown after a save attempt; any change of the rule clears it. A preview refused as past shows `past` too. */
@@ -166,16 +166,16 @@ export type ScheduleRuleFieldProps = {
   disabled: boolean;
 };
 
-export function ScheduleRuleField({
+export function TimeRuleField({
   draft,
   onChange,
   timeZone,
   onTimeZoneChange,
   error,
   disabled,
-}: ScheduleRuleFieldProps) {
-  const t = useTranslations('schedules.rule');
-  const tErrors = useTranslations('schedules.errors');
+}: TimeRuleFieldProps) {
+  const t = useTranslations('tracker.rule');
+  const tErrors = useTranslations('tracker.timeErrors');
   const format = useFormatter();
   const id = useId();
   const labelId = `${id}-label`;
@@ -199,7 +199,7 @@ export function ScheduleRuleField({
       }
     },
     readKey,
-    'schedules',
+    'tracker',
   );
   const past =
     preview.status === 'ready' &&
@@ -366,10 +366,6 @@ export function ScheduleRuleField({
   );
 }
 
-/**
- * A 24-hour `HH:MM` typed as text: a native time field follows the browser's locale (AM/PM), not the interface's. The
- * caller reads what was typed. `errorId` — the error line that names this field; absent while it has none.
- */
 /** «{zone} (UTC{offset})»: how a zone reads in the field and its list. */
 const zoneLabel = (zone: string): string => `${zone} (UTC${utcOffset(zone)})`;
 
@@ -386,7 +382,7 @@ function TimeZoneField({
   onChange: (timeZone: string) => void;
   disabled: boolean;
 }) {
-  const t = useTranslations('schedules.rule');
+  const t = useTranslations('tracker.rule');
   const id = useId();
   const [started] = useState(value);
   const zones = useMemo(() => {

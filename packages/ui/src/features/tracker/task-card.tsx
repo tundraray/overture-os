@@ -71,9 +71,8 @@ export function TaskCard({
 }
 
 /**
- * The tab frame of the task's body: the title row stands inside the tab with the status, «Delegate», the actions and a
- * link to the task's page; nothing takes focus, a deletion closes the tab, and a 404 reads «no longer exists». The body
- * is a size container, so the task stacks in one column in a narrow panel.
+ * The tab frame of the task's body: the title row stands inside the tab with the status, the actions and a
+ * link to the task's page; nothing takes focus, a deletion closes the tab, and a 404 reads «no longer exists».
  */
 export function TaskTab({
   taskId,
@@ -84,7 +83,7 @@ export function TaskTab({
   conversationId: string | null;
   onClose: () => void;
 }) {
-  const { resource, agents } = useLiveTask(taskId, conversationId);
+  const resource = useLiveTask(taskId, conversationId);
   return (
     <TabState
       resource={resource}
@@ -93,11 +92,9 @@ export function TaskTab({
       onClose={onClose}
     >
       {(task) => (
-        <div className="@container flex flex-col gap-6">
+        <div className="flex flex-col gap-6">
           <TaskBody
             task={task}
-            agents={agents}
-            onChanged={resource.reload}
             onDeleted={onClose}
             header={(parts) => <TabTaskHeader {...parts} />}
           />
@@ -107,21 +104,13 @@ export function TaskTab({
   );
 }
 
-function TabTaskHeader({
-  taskId,
-  title,
-  titleField,
-  badge,
-  actions,
-}: TaskHeaderParts) {
+function TabTaskHeader({ taskId, title, badge, actions }: TaskHeaderParts) {
   const t = useTranslations('tracker');
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      {titleField ?? (
-        <h2 className="min-w-0 flex-1 truncate text-heading font-semibold">
-          {title}
-        </h2>
-      )}
+      <h2 className="min-w-0 flex-1 truncate text-heading font-semibold">
+        {title}
+      </h2>
       {badge}
       {actions}
       <ShellLink

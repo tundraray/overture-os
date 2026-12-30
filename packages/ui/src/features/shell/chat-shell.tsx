@@ -280,8 +280,8 @@ function PanelContentData({
 }
 
 /**
- * First stop in the Tab order; visible only while focused. The panel, the library and the schedules have no composer: there
- * it leads to the screen's `h1`.
+ * First stop in the Tab order; visible only while focused. The panel, the library and the tasks have no composer: there it
+ * leads to the screen's `h1`.
  */
 function SkipLink() {
   const t = useTranslations('shell.skipLink');

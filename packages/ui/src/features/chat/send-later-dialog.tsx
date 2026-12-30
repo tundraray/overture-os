@@ -93,7 +93,7 @@ function SendLaterBody({
   const seat = { composerSeed, target };
   const t = useTranslations('chat');
   const tFormats = useTranslations('formats');
-  const tErrors = useTranslations('schedules.errors');
+  const tErrors = useTranslations('tracker.timeErrors');
   const format = useFormatter();
   const [now] = useState(() => new Date());
   const [once, setOnce] = useState(() => defaultOnce(now));

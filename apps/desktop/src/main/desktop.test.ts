@@ -308,14 +308,14 @@ beforeEach(() => {
 
 // Catches: a link from an answer or an app starts a program or opens a file on the employee's computer.
 it.each([
-  { target: '/schedules/7', opened: 'https://company.test/schedules/7' },
+  { target: '/tasks/7', opened: 'https://company.test/tasks/7' },
   { target: 'https://example.org/a', opened: 'https://example.org/a' },
   { target: 'mailto:ann@example.org', opened: 'mailto:ann@example.org' },
   { target: 'file:///C:/Windows/system32/calc.exe', opened: null },
   { target: 'javascript:alert(1)', opened: null },
   { target: 'ms-settings:privacy', opened: null },
   { target: '\\\\host\\share\\run.exe', opened: null },
-  { target: 'schedules/7', opened: null },
+  { target: 'tasks/7', opened: null },
 ])('opens $target in the browser as $opened', async ({ target, opened }) => {
   const attempt = openDesktop().actions.openInBrowser(target);
 

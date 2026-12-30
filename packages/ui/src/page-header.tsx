@@ -68,7 +68,7 @@ type PageHeaderProps = {
   parents?: readonly { title: string; href: string }[];
   /** The area the page belongs to, named in the tab after the parent (the panel's "Admin panel"). */
   area?: string;
-  /** Stands in the `h1`'s place while given: the tracker task's rename field. */
+  /** Stands in the `h1`'s place while given: a rename field. */
   titleField?: ReactNode;
   /** A state badge after the title. */
   badge?: ReactNode;

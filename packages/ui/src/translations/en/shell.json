@@ -9,7 +9,6 @@
     "tasks": "Tasks",
     "library": "Library",
     "space": "Space",
-    "schedules": "Schedules",
     "archive": "Archive",
     "projects": "Projects"
   },
@@ -275,14 +274,6 @@
       "title": "Couldn't load",
       "description": "Check your connection and try again."
     },
-    "scheduleNotFound": {
-      "title": "Schedule not found",
-      "description": "It was deleted, or it belongs to another user."
-    },
-    "scheduleLoadError": {
-      "title": "Couldn't load the schedule",
-      "description": "Check your connection and try again."
-    },
     "taskNotFound": {
       "title": "Task not found",
       "description": "It was deleted, or it belongs to another user."
@@ -295,7 +286,6 @@
     "toChat": "Go to chat",
     "toList": "Back to list",
     "toLibrary": "Go to library",
-    "toSchedules": "Back to schedules",
     "toTasks": "Back to tasks",
     "appNotFound": {
       "title": "App not found",
@@ -328,7 +318,7 @@
     "tabHint": "Delete — close tab",
     "addView": "Open conversation view",
     "loading": "Loading…",
-    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} app {App unavailable} agent {This agent no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
+    "gone": "{item, select, document {This document no longer exists} task {This task no longer exists} app {App unavailable} agent {This agent no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
     "closeTab": "Close tab",
     "loadError": "Couldn't load.",
     "retry": "Try again",
@@ -336,7 +326,6 @@
       "empty": "Nothing to show in this conversation yet.",
       "waiting": "Waiting for you",
       "agents": "Agents",
-      "schedules": "Schedules",
       "delayed": "Scheduled",
       "task": "Task",
       "forks": "Branches",
@@ -387,7 +376,6 @@
       "document": "Document",
       "plan": "Plan",
       "offer": "Similar agent",
-      "schedule": "Schedule",
       "memory": "Memory",
       "activity": "Activity"
     },
@@ -399,6 +387,7 @@
         "failed": "Failed",
         "cancelled": "Cancelled"
       },
+      "filter": "Show",
       "scheduled": "In progress · next run {time}",
       "hideScheduled": "Hide scheduled",
       "hint": "To reply or correct something, write in the conversation",
@@ -612,7 +601,7 @@
       },
       "composer-add": {
         "title": "The + menu",
-        "text": "Attach files, insert one of your prompts, or send a message later or on a schedule."
+        "text": "Attach files, insert one of your prompts or send a message later."
       },
       "panel": {
         "title": "Panel",

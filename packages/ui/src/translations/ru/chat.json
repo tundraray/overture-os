@@ -9,8 +9,8 @@
     "fromAgentUnnamed": "От агента",
     "report": "Отчёт",
     "brief": "Задание",
-    "schedule": "По расписанию «<link>{name}</link>»",
-    "scheduleManual": "По расписанию «<link>{name}</link>» · вручную"
+    "schedule": "По расписанию «{name}»",
+    "scheduleManual": "По расписанию «{name}» · вручную"
   },
   "copy": "Копировать",
   "aside": {
@@ -219,9 +219,6 @@
     "commands": {
       "label": "Команды",
       "none": "Команд не нашлось",
-      "schedule": "Запланировать",
-      "scheduleHint": "Агент сам выполнит задачу в заданное время",
-      "scheduleText": "Запланируй: ",
       "compact": "Сжать контекст",
       "compactHint": "Сжать историю чата для модели"
     },

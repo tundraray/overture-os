@@ -24,7 +24,6 @@
   "delayedDeleted": "Отложенное сообщение удалено",
   "toolRevoked": "Разрешение отозвано: {tool}",
   "delayedRefused": "Отложенное сообщение не отправлено: {reason}",
-  "scheduleRefused": "Расписание «{name}» не сработало: {reason}",
   "sectionMoved": "Раздел «{name}» перемещён",
   "linkCopied": "Ссылка скопирована",
   "conversationsFound": "Найдено чатов: {count}",

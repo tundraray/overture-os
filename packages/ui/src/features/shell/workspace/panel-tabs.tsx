@@ -54,7 +54,6 @@ import { FileTab } from '../../chat/file-tab';
 import { FilesTab } from '../../chat/files-tab';
 import { VisualizationTab } from '../../chat/inline-vis/visualization-tab';
 import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
-import { ScheduleTab } from '../../schedules/schedule-card';
 import { TaskTab } from '../../tracker/task-card';
 import { RunTab } from '../../training/run-tab';
 
@@ -291,17 +290,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Body: ({ tab, onClose }) => (
       // Another call's tab loads its own page.
       <McpAppTab key={tabKey(tab)} app={tab} onClose={onClose} />
-    ),
-  },
-  schedule: {
-    Label: ItemName,
-    Body: ({ tab, onClose }) => (
-      // Another schedule's tab starts a fresh read and a fresh form.
-      <ScheduleTab
-        key={tab.scheduleId}
-        scheduleId={tab.scheduleId}
-        onClose={onClose}
-      />
     ),
   },
   file: {

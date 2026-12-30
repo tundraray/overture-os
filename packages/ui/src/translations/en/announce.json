@@ -24,7 +24,6 @@
   "delayedDeleted": "Scheduled message deleted",
   "toolRevoked": "Permission revoked: {tool}",
   "delayedRefused": "Scheduled message not sent: {reason}",
-  "scheduleRefused": "Schedule “{name}” didn't run: {reason}",
   "sectionMoved": "Section “{name}” moved",
   "linkCopied": "Link copied",
   "conversationsFound": "Conversations found: {count}",

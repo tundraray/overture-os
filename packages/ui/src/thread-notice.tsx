@@ -17,11 +17,10 @@ import {
   LIBRARY_PATH,
   PROJECTS_PATH,
   spacePath,
-  trackerPath,
   type AdminSection,
   type SeedTarget,
 } from '@overture-os/client';
-import { SCHEDULES_PATH } from '@overture-os/contracts';
+import { TRACKER_PATH } from '@overture-os/contracts';
 
 import { AppLink, useAppPlatform } from './app-platform';
 import { Button, buttonVariants } from './button';
@@ -55,10 +54,6 @@ export type ThreadNoticeProps =
   | { variant: 'library-not-found' }
   /** The error: a library record page could not be read. */
   | { variant: 'library-load-error'; onRetry: () => void }
-  /** A foreign, deleted or missing schedule. */
-  | { variant: 'schedule-not-found' }
-  /** The schedule page could not be read. */
-  | { variant: 'schedule-load-error'; onRetry: () => void }
   /** A foreign, deleted or missing task. */
   | { variant: 'task-not-found' }
   /** The task could not be read. */
@@ -85,8 +80,6 @@ const COPY = {
   'record-not-found': 'recordNotFound',
   'library-not-found': 'libraryNotFound',
   'library-load-error': 'libraryLoadError',
-  'schedule-not-found': 'scheduleNotFound',
-  'schedule-load-error': 'scheduleLoadError',
   'task-not-found': 'taskNotFound',
   'task-load-error': 'taskLoadError',
   'project-not-found': 'projectNotFound',
@@ -98,7 +91,7 @@ const COPY = {
 
 /**
  * The missing or deleted chat screen replaces the feed: the same screen for a foreign, missing or deleted thread, with
- * focus on its h1. The panel, a library record page, a schedule page and a tracker task show the same screen with their
+ * focus on its h1. The panel, a library record page and a tracker task show the same screen with their
  * own texts. `deleted` is the inline notice the feed shows in place of the failed reply block.
  */
 export function ThreadNotice(props: ThreadNoticeProps) {
@@ -134,18 +127,6 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           </AppLink>
         </NoticeScreen>
       );
-    case 'schedule-not-found':
-      return (
-        <NoticeScreen
-          variant={props.variant}
-          Icon={SearchXIcon}
-          tab={pageTitle(t('notice.scheduleNotFound.title'))}
-        >
-          <AppLink href={SCHEDULES_PATH} className={buttonVariants()}>
-            {t('notice.toSchedules')}
-          </AppLink>
-        </NoticeScreen>
-      );
     case 'task-not-found':
       return (
         <NoticeScreen
@@ -153,7 +134,7 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           Icon={SearchXIcon}
           tab={pageTitle(t('notice.taskNotFound.title'))}
         >
-          <AppLink href={trackerPath()} className={buttonVariants()}>
+          <AppLink href={TRACKER_PATH} className={buttonVariants()}>
             {t('notice.toTasks')}
           </AppLink>
         </NoticeScreen>
@@ -196,7 +177,6 @@ export function ThreadNotice(props: ThreadNoticeProps) {
         </NoticeScreen>
       );
     case 'library-load-error':
-    case 'schedule-load-error':
     case 'task-load-error':
     case 'app-load-error':
     case 'item-load-error':

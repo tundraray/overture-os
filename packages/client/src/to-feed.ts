@@ -11,12 +11,9 @@ import {
   EDIT_APP_TOOL,
   endsTurn,
   FileSummarySchema,
-  MANAGE_SCHEDULE_TOOL,
   parseTaskDoneLine,
   parseTaskLine,
   ProcedureCallViewSchema,
-  SCHEDULE_ACCESS_DROPPED_LINE,
-  ScheduleToolActionSchema,
   TASK_LIST_TOOLS,
   TaskToolActionSchema,
   type AgentNode,
@@ -39,7 +36,6 @@ import {
   type PendingMessage,
   type ProcedureCallView,
   type ScheduleMark,
-  type ScheduleToolAction,
   type TaskToolAction,
   type TestRunSummary,
   type ToolCallState,
@@ -299,16 +295,6 @@ export type TrainingRoundPartData = {
   result: TrainingRound | null;
 };
 
-/** The schedule card of a successful `manage_schedule` call, read from the call and its result. */
-export type ScheduleCardData = {
-  /** The schedule of the call: the first line of its result, `Schedule <id>: <name>`. */
-  scheduleId: string;
-  name: string;
-  /** The call's `args.action`: the result word of a pause or a resume; a delete reads nothing. */
-  action: ScheduleToolAction;
-  /** The result's second line is `SCHEDULE_ACCESS_DROPPED_LINE`: the change took full access away. */
-  accessDropped: boolean;
-};
 /** The plan card carries nothing: it shows the conversation's current list. */
 export type PlanCardData = Record<string, never>;
 /** The task card of a successful `manage_task` call, read from the call and its result. */
@@ -851,31 +837,6 @@ function successText({ result, artifact }: ToolCallOf): string | null {
     typeof result === 'string'
     ? result
     : null;
-}
-
-/** The first line of a `manage_schedule` result. */
-const SCHEDULE_RESULT_TITLE = /^Schedule (\S+): (.+)$/;
-
-/**
- * The schedule card of a `manage_schedule` call; null before the result, for a call that did not
- * succeed and for a result whose first line does not name a schedule or whose action is unknown — those stay the
- * call's row.
- */
-export function scheduleCardOf(call: ToolCallOf): ScheduleCardData | null {
-  const text = successText(call);
-  if (text === null) return null;
-  const lines = text.split('\n');
-  const title = SCHEDULE_RESULT_TITLE.exec(lines[0]);
-  const action = ScheduleToolActionSchema.safeParse(
-    stringField(call.args, 'action'),
-  );
-  if (title === null || !action.success) return null;
-  return {
-    scheduleId: title[1],
-    name: title[2],
-    action: action.data,
-    accessDropped: lines[1] === SCHEDULE_ACCESS_DROPPED_LINE,
-  };
 }
 
 /**
@@ -2117,35 +2078,6 @@ export function liveTail(
 
 // ---------------------------------------------------------------------------------------------------
 // Selectors
-
-/**
- * The feed's last successful `manage_schedule` call on the schedule: the `seq` of its result, by which an open tab knows
- * a new change, and whether it took the full access away; null without such a call.
- */
-export function lastScheduleCallOf(
-  view: FeedView | null,
-  scheduleId: string,
-): { seq: number; accessDropped: boolean } | null {
-  let last: { seq: number; accessDropped: boolean } | null = null;
-  for (const entry of view?.entries ?? []) {
-    if (
-      entry.kind !== 'tool_result' ||
-      entry.content.tool !== MANAGE_SCHEDULE_TOOL ||
-      (last !== null && entry.seq < last.seq)
-    )
-      continue;
-    const { tool, server, args, outcome, text } = entry.content;
-    const card = scheduleCardOf({
-      toolName: tool,
-      args,
-      result: text ?? undefined,
-      artifact: { server, outcome },
-    });
-    if (card?.scheduleId === scheduleId)
-      last = { seq: entry.seq, accessDropped: card.accessDropped };
-  }
-  return last;
-}
 
 /** Whether a queued message is the one an optimistic feed entry already draws. */
 export function drawsPending(

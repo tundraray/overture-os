@@ -27,15 +27,6 @@ const AccountScreen = lazyScreen(
   () => import('../account/account-screen').then((m) => m.AccountScreen),
   NARROW,
 );
-const SchedulesScreen = lazyScreen(
-  () => import('../schedules/schedules-screen').then((m) => m.SchedulesScreen),
-  WIDE,
-);
-const ScheduleScreen = lazyScreen(
-  () => import('../schedules/schedule-screen').then((m) => m.ScheduleScreen),
-  NARROW,
-);
-
 const ProjectsScreen = lazyScreen(
   () => import('../projects/projects-screen').then((m) => m.ProjectsScreen),
   WIDE,
@@ -99,10 +90,6 @@ function screenOf(route: ShellRoute): ReactElement | null {
   switch (route.kind) {
     case 'account':
       return <AccountScreen />;
-    case 'schedules':
-      return <SchedulesScreen />;
-    case 'schedule':
-      return <ScheduleScreen key={route.scheduleId} id={route.scheduleId} />;
     case 'projects':
       return <ProjectsScreen />;
     case 'library':

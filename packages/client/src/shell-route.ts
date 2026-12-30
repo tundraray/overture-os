@@ -3,7 +3,6 @@ import {
   CONNECTIONS_SECTION_ID,
   DOCUMENT_PATH_PREFIX,
   documentPagePath,
-  SCHEDULES_PATH,
   SPACE_PATH,
   SPACE_PATH_PREFIX,
   TRACKER_PATH,
@@ -84,9 +83,6 @@ const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
 
 const FILE_PATH_PREFIX = `${SPACE_PATH_PREFIX}files/`;
 const APP_PATH_PREFIX = '/apps/';
-/** The user's tracker. */
-
-const SCHEDULES_PATH_PREFIX = `${SCHEDULES_PATH}/`;
 /** After a record id: a deep agent's memory. */
 const MEMORY_SUFFIX = '/memory';
 
@@ -156,8 +152,6 @@ export type ShellRoute =
   | { kind: 'project'; projectId: string }
   | { kind: 'account' }
   | { kind: 'library'; page: LibraryPage }
-  | { kind: 'schedules' }
-  | { kind: 'schedule'; scheduleId: string }
   | { kind: 'tracker' }
   | { kind: 'trackerTask'; taskId: string }
   | { kind: 'space' }
@@ -167,7 +161,7 @@ export type ShellRoute =
   | { kind: 'admin'; section: AdminSection; page: AdminPage };
 
 /**
- * A screen with its own `PageHeader`: the panel, the library, the projects, the schedules, the tracker and Space with its
+ * A screen with its own `PageHeader`: the panel, the library, the projects, the tracker and Space with its
  * items. The shell header gives it the header slot, and it titles the tab itself.
  */
 export const isPageRoute = (route: ShellRoute): boolean =>
@@ -175,8 +169,6 @@ export const isPageRoute = (route: ShellRoute): boolean =>
   route.kind === 'library' ||
   route.kind === 'projects' ||
   route.kind === 'project' ||
-  route.kind === 'schedules' ||
-  route.kind === 'schedule' ||
   route.kind === 'tracker' ||
   route.kind === 'trackerTask' ||
   isSpaceRoute(route);
@@ -224,17 +216,6 @@ export const filePath = (id: string, filter: SpaceFilter = 'all'): string =>
 /** The only way an app's page path is built; an unknown, deleted or closed app shows "not found" there. */
 export const appPath = (id: string, filter: SpaceFilter = 'all'): string =>
   withSpaceFilter(`${APP_PATH_PREFIX}${encodeURIComponent(id)}`, filter);
-
-/** The query parameter of the list filtered by a label; `parseShellRoute` does not read it. */
-export const TRACKER_LABEL_PARAM = 'label';
-
-/** The only way the tracker's list path is built; `label` — the list filtered by it. */
-export const trackerPath = (label?: string): string =>
-  label === undefined
-    ? TRACKER_PATH
-    : `${TRACKER_PATH}?${TRACKER_LABEL_PARAM}=${encodeURIComponent(label)}`;
-
-/** The only way a tracker task's path is built; an unknown or foreign id shows "not found" there. */
 
 /** The only way a panel section list path is built. */
 export const adminPath = (section: AdminSection): string =>
@@ -363,16 +344,6 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
     return projectId === undefined
       ? { kind: 'projects' }
       : { kind: 'project', projectId };
-  }
-  // `/schedules`, an id after it; any other path under it opens the list.
-  if (
-    pathname === SCHEDULES_PATH ||
-    pathname.startsWith(SCHEDULES_PATH_PREFIX)
-  ) {
-    const scheduleId = singleSegment(pathname, SCHEDULES_PATH_PREFIX);
-    return scheduleId === undefined
-      ? { kind: 'schedules' }
-      : { kind: 'schedule', scheduleId };
   }
   const appId = singleSegment(pathname, APP_PATH_PREFIX);
   if (appId !== undefined) return { kind: 'app', appId };

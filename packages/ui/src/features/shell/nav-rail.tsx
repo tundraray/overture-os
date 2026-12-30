@@ -16,10 +16,9 @@ import {
   parseShellRoute,
   shownState,
   spacePath,
-  trackerPath,
   type NamedAssistant,
 } from '@overture-os/client';
-import { SCHEDULES_PATH, threadPath } from '@overture-os/contracts';
+import { threadPath, TRACKER_PATH } from '@overture-os/contracts';
 
 import { useAppPath, useLogger } from '../../app-platform';
 import { ConversationStateMark } from '../../conversation-state';
@@ -42,10 +41,9 @@ export const SIDEBAR_ID = 'shell-sidebar';
 
 /** The sections in the rail's order, each with the address of its list. */
 const RAIL_SECTIONS = [
-  { section: SECTIONS.tasks, href: trackerPath() },
+  { section: SECTIONS.tasks, href: TRACKER_PATH },
   { section: SECTIONS.library, href: LIBRARY_PATH },
   { section: SECTIONS.space, href: spacePath() },
-  { section: SECTIONS.schedules, href: SCHEDULES_PATH },
 ];
 
 /** Hover shows the name after 300 ms; focus shows it at once. */

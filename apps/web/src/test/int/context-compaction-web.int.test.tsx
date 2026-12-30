@@ -81,7 +81,6 @@ describe('context-compaction / web - «Compact context» in the `/` list', () =>
       expect(field).toHaveValue('');
       await user.clear(field);
       await user.type(field, '/');
-      await screen.findByRole('option', { name: /Schedule/ });
       await waitFor(() =>
         expect(
           screen.queryByRole('option', { name: /Compact context/ }),

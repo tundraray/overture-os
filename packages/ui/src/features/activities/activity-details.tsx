@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ClockIcon, type LucideIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { assistantApi } from '@overture-os/client';
@@ -19,10 +19,10 @@ import { ShellLink } from '../../shell-link';
 import { TabLoading, TabReloadError } from '../../tab-state';
 import { useResource, type Resource } from '../../use-resource';
 import { PANEL_TAB_ICON } from '../shell/workspace/panel-tab-icons';
-import { FeedEvent } from '../tracker/feed-event';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
 
 import { ActivityStatusText } from './activity-status-text';
+import { FeedEvent } from './feed-event';
 
 /** One activity under "Back to list", read-only: the user replies and corrects in the conversation. */
 export function ActivityDetails({
@@ -126,8 +126,16 @@ function Entry({ entry }: { entry: ActivityEntry }) {
   );
 }
 
-const linkIcon = (kind: ActivityLinkKind) =>
-  PANEL_TAB_ICON[kind === 'chat' ? 'beside' : kind];
+function linkIcon(kind: ActivityLinkKind): LucideIcon {
+  switch (kind) {
+    case 'chat':
+      return PANEL_TAB_ICON.beside;
+    case 'schedule':
+      return ClockIcon;
+    default:
+      return PANEL_TAB_ICON[kind];
+  }
+}
 
 /** What the entry is about; a record that is gone or closed to the user is named in words, without a link. */
 function EntryLink({ link }: { link: ActivityLink }) {

@@ -64,14 +64,14 @@ function noticeSkip(
 /** The title and body of a notice; a kind without its branch fails the type check. */
 function useNoticeTexts() {
   const shell = useTranslations('shell.notifications.notice');
-  const schedules = useTranslations('schedules.refusals');
+  const refusals = useTranslations('tracker.refusals');
   return (notice: Notice): { title: string; body: string } => {
     switch (notice.kind) {
       case 'schedule_refused':
         return {
           title: notice.name,
           body: shell('schedule_refused', {
-            reason: schedules(notice.refusal),
+            reason: refusals(notice.refusal),
           }),
         };
       case 'mcp_connection': {

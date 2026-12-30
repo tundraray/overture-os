@@ -23,7 +23,6 @@
     "retry": "Retry"
   },
   "agentField": {
-    "label": "Agent",
     "chatAgent": "Chat agent"
   },
   "builtinNames": {

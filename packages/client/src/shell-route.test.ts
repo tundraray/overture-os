@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  schedulePath,
-  SCHEDULES_PATH,
-  threadPath,
-} from '@overture-os/contracts';
+import { threadPath } from '@overture-os/contracts';
 
 import { recordPath } from './message-path';
 import {
@@ -89,20 +85,6 @@ describe('lib/shell-route', () => {
     },
   );
 
-  // schedules design, pages section: the list and one schedule; a schedule address must never open a chat.
-  it.each([
-    { pathname: '/schedules', expected: { kind: 'schedules' } },
-    {
-      pathname: '/schedules/s1',
-      expected: { kind: 'schedule', scheduleId: 's1' },
-    },
-  ])(
-    'schedule addresses open the list or one schedule: $pathname',
-    ({ pathname, expected }) => {
-      expect(parseShellRoute(pathname)).toEqual(expected);
-    },
-  );
-
   // Catches: a document or a file page that opens the list, and an address that is no document read as one.
   it.each([
     { pathname: '/space', expected: { kind: 'space' } },
@@ -122,15 +104,6 @@ describe('lib/shell-route', () => {
       expect(parseShellRoute(pathname)).toEqual(expected);
     },
   );
-
-  it('builds a schedule address that parses back to the same id', () => {
-    expect(schedulePath('a/b')).toBe('/schedules/a%2Fb');
-    expect(parseShellRoute(schedulePath('a/b'))).toEqual({
-      kind: 'schedule',
-      scheduleId: 'a/b',
-    });
-    expect(parseShellRoute(SCHEDULES_PATH)).toEqual({ kind: 'schedules' });
-  });
 
   const usersList = { kind: 'admin', section: 'users', page: { kind: 'list' } };
   it.each([

@@ -1,8 +1,8 @@
 'use client';
 
 import { ArrowUpRightIcon, BotIcon } from 'lucide-react';
-import { useId } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useEffect, useId } from 'react';
+import { useTranslations } from 'use-intl';
 
 import {
   threadPath,
@@ -12,47 +12,42 @@ import {
 
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { ConversationStateLabel } from '../../conversation-state';
-import { formatListTime } from '../../formats';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useConversationName } from '../../lib/shell/use-assistant';
 import { LinkRow } from '../../link-row';
+import { useChatAgents } from '../chat/thread/composer-actions';
 
-/**
- * The task's conversations, the latest delegation first, deleted ones as rows without a link. `agents` — the agents of
- * «+», for the icon of a delegation's agent.
- */
+/** The task's conversations, the latest first, deleted ones as rows without a link. */
 export function TaskConversations({
   conversations,
-  agents,
 }: {
   conversations: readonly TrackerTaskConversation[];
-  agents: readonly ChipRecord[];
 }) {
   const t = useTranslations('tracker.conversations');
   const headingId = useId();
+  const { libraryIndex } = useShellServices();
+  const agents = useChatAgents().map((agent) => agent.chip);
+  // The agents' icons read the library list, as a conversation does on entering.
+  useEffect(() => {
+    void libraryIndex.refresh();
+  }, [libraryIndex]);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h2
         id={headingId}
-        tabIndex={-1}
-        className="flex min-h-8 items-center text-ui font-medium outline-none tabular-nums"
+        className="flex min-h-8 items-center text-ui font-medium tabular-nums"
       >
-        {conversations.length === 0
-          ? t('titleEmpty')
-          : t('title', { count: conversations.length })}
+        {t('title', { count: conversations.length })}
       </h2>
-      {conversations.length === 0 ? (
-        <p className="text-caption text-muted-foreground">{t('empty')}</p>
-      ) : (
-        <ul className="flex flex-col">
-          {conversations.map((conversation) => (
-            <ConversationRow
-              key={conversation.id}
-              conversation={conversation}
-              agents={agents}
-            />
-          ))}
-        </ul>
-      )}
+      <ul className="flex flex-col">
+        {conversations.map((conversation) => (
+          <ConversationRow
+            key={conversation.id}
+            conversation={conversation}
+            agents={agents}
+          />
+        ))}
+      </ul>
     </section>
   );
 }
@@ -68,22 +63,16 @@ function ConversationRow({
   const tThread = useTranslations('shell.thread');
   const conversationName = useConversationName();
   const tAgent = useTranslations('common.agentField');
-  const format = useFormatter();
   const title = conversationName(conversation);
   const agentName = conversation.agent?.name ?? tAgent('chatAgent');
   const kind = agents.find(
     (agent) => agent.id === conversation.agent?.id,
   )?.kind;
   const AgentIcon = kind === undefined ? BotIcon : RECORD_KIND_ICON[kind];
-  const delegated = t('delegatedAt', {
-    time: formatListTime(format, conversation.delegatedAt),
-  });
   const agentLine = (
     <span className="flex min-w-0 items-center gap-1 text-caption text-muted-foreground">
       <AgentIcon aria-hidden className="size-3.5 shrink-0" />
-      <span className="truncate">
-        {agentName} · {delegated}
-      </span>
+      <span className="truncate">{agentName}</span>
     </span>
   );
 
@@ -103,7 +92,7 @@ function ConversationRow({
         {title}
         {conversation.state !== null &&
           tThread(`stateMark.${conversation.state}`)}
-        , {agentName}, {delegated}
+        , {agentName}
       </span>
       {conversation.state !== null && (
         <ConversationStateLabel
