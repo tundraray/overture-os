@@ -100,9 +100,7 @@ export function CliStart({
       {target === NEW_THREAD_TARGET && cliOnComputer !== undefined && (
         <NewChatFolder executor={executor} computer={cliOnComputer} />
       )}
-      <p>
-        {t('warning')} {t('warningTrust', { cli: cliNameOf(executor) })}
-      </p>
+      <p>{t('warning')}</p>
     </div>
   );
 }

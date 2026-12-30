@@ -283,7 +283,6 @@ function StartCard({
           <div className="text-muted-foreground flex flex-col gap-1 text-caption">
             <p>{t('startGets', { cli })}</p>
             <p>{tCli('warning')}</p>
-            <p>{tCli('warningTrust', { cli })}</p>
           </div>
           {refusal?.status === 'file_not_saved' && (
             <ErrorLine>

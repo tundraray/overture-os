@@ -613,7 +613,6 @@
     },
     "howToFix": "How to fix {cli}",
     "warning": "The chat, command parameters, their output and file edits will be sent to the company server.",
-    "warningTrust": "This folder's settings, and the programs they start, apply only if you have confirmed trust in it in the {cli} terminal.",
     "model": {
       "asSet": "As in {cli} settings",
       "payer": "{cli} reports these models. Your provider account pays for them.",
