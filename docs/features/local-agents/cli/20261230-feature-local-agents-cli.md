@@ -368,11 +368,11 @@ temporary: true
 - AC-09.1, DD §Testing («выключенный плагин») — `unit`, строки в существующей таблице выбора агента по имени: включён, выключен, вызов из Web — turns red when вместо CLI запускается агент с моделью
 
 #### Investigation Notes
-- Фазе 11: правка карточки — это `args: { task, files }` целиком, где `files` — номера отмеченных файлов; лишние поля дают 400. `placeId` карточки — `<номер основной беседы>:<callId>`, его же вернёт `CliView.placeId` дочерней беседы. Ответ с чужого клиента — 409 `other_desktop`, карточка остаётся открытой.
+- `start_agent` запускает CLI сразу, без карточки. Папку и файлы готовит Desktop на старте первого хода: команда `cli_turn` несёт `start.projectId`, вне проекта вызов отклоняется `folder_not_chosen`. Запрос разрешения в ходе, который начал агент, получает отказ без карточки; вопросы и планы остаются карточками.
 - Фазе 11: `POST /agents/:id/messages` дочерней беседы CLI принимает `files` и `cli`, отложенное сообщение доходит с файлами. Перезапуск разрешён из Web; выключенный плагин — `PLUGIN_OFF`, компьютер не на связи — `ACTION_UNAVAILABLE` с `desktop_offline`.
-- `message_agent` к беседе CLI отклоняется `not_allowed`: иначе основной агент запускал бы CLI без решения сотрудника. Новое поручение — новый `start_agent`. В дизайне этого правила нет.
+- `message_agent` доходит до беседы CLI как до любого ребёнка, без карточки. Условия те же, что у сообщения сотрудника (`CliAccessService.refusal`): плагин включён, сообщение с компьютера беседы, компьютер на связи.
 - Свой агент сотрудника с именем «Codex» выигрывает у поставляемого, который в списке стоит как «Codex:Codex»: действует обычное правило имён.
-- Фазе 12: не запускались интеграционные тесты и не проверены вживую карточка → дочерняя беседа → отчёт, правка файлов, перезапуск, `child_waiting`.
+- Фазе 12: не запускались интеграционные тесты и не проверены вживую запуск → дочерняя беседа → отчёт, файлы поручения, перезапуск, `child_waiting`.
 
 **Files changed:** `packages/agents/src` (новые `start/cli-start.ts`, `agent/step/wait-notice.ts`, `tools/agents/start-agent.spec.ts`; `start/` — `resolve-start.ts` и его тест, `record-library.ts`; `tools/` — `tool.ts`, `tool-runner.ts`, тест `connect-server.spec.ts`; `tools/agents/` — `start-agent.ts`, `start-child.ts` и его тест, `start-deep-agent.ts`, `agent-control-tools.ts`, `read-agent-history.ts` и его тест; `agent/base-agent.ts`, `agent/step/` — `model-step.ts`, `tool-step.ts`, `turn-tools.ts`; `cli/request-cards.ts`, `operations/` — `control-operations.ts`, `operation-support.ts`, `start-operations.ts`; `index.ts`, `testing.ts`); `apps/api/src` (`library/library.service.ts`, `library/records/record-view.ts`, `chat/agent-control.service.ts`, `chat/cli/cli-access.service.ts`, `chat/delayed/delayed-messages.service.ts`)
 
