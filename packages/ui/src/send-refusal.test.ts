@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ApiRequestError, type SendContext } from '@overture-os/client';
-import { runningLink } from './features/library/library-errors';
 import { trainerRefusal } from './reply-error';
 import { sendRefusalText, startRefusal } from './send-refusal';
 import { render, testTranslator } from './test-support';
@@ -103,9 +102,7 @@ describe('sendRefusalText', () => {
       `A test run “${RUNNING_LINK}” is already running — wait for its result or stop it.`,
     ],
   ])('%s', (_, error, context, expected) => {
-    expect(markup(sendRefusalText(t, error, context, runningLink))).toBe(
-      expected,
-    );
+    expect(markup(sendRefusalText(t, error, context))).toBe(expected);
   });
 });
 
@@ -123,9 +120,9 @@ describe('trainerRefusal of a retry', () => {
       null,
     ],
   ])('%s', (_, error, expected) => {
-    expect(
-      markup(trainerRefusal(t, error, 'retry', 'Invoice bot', runningLink)),
-    ).toBe(expected);
+    expect(markup(trainerRefusal(t, error, 'retry', 'Invoice bot'))).toBe(
+      expected,
+    );
   });
 });
 

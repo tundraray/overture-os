@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   LibraryErrorCode,
   LibraryRejectReasonSchema,
@@ -6,7 +6,6 @@ import {
   TrainingErrorCode,
   type RecordKind,
   type ToolRefusalReason,
-  threadPath,
 } from '@overture-os/contracts';
 
 import {
@@ -18,7 +17,6 @@ import { failedText } from '../../server-text';
 import { modelNotStarted, providerNotStarted } from '../../send-refusal';
 import { isNotFound } from '../../admin-errors';
 import type { ErrorsTranslator } from '../../translators';
-import { ShellLink } from '../../shell-link';
 
 /**
  * Texts of the library's errors and refusals and where each one shows. Screens keep no refusal texts of their own; each
@@ -211,18 +209,6 @@ function conflict(
           { fields: fields.join(', ') },
         );
   return at({ at: 'conflict' }, text);
-}
-
-/** A link to the conversation a running test run is in, for a `t.rich` text's `<link>` (create-and-test KD-8). */
-export function runningLink(id: string, chunks: ReactNode): ReactNode {
-  return createElement(
-    ShellLink,
-    {
-      href: threadPath(id),
-      className: 'underline underline-offset-2',
-    },
-    chunks,
-  );
 }
 
 /**

@@ -16,7 +16,7 @@ import {
   type WaitingCardProps,
 } from '../../../card-parts';
 import { ToolFallback } from '../thread/tool-fallback.aui';
-import { DecisionCard } from './decision/decision-card';
+import { ActionCard } from './decision/action-card';
 
 // The block reads only the message time and the message's parts from the assistant-ui store.
 vi.mock('@assistant-ui/react', async (importOriginal) => {
@@ -185,9 +185,7 @@ function renderCard(request: WaitingCardProps['confirmation']) {
   const onDecide = vi.fn<WaitingCardProps['onDecide']>();
   return within(
     render(
-      inStack(
-        <DecisionCard confirmation={request} byChat onDecide={onDecide} />,
-      ),
+      inStack(<ActionCard confirmation={request} byChat onDecide={onDecide} />),
       { wrapper: ShellServicesProvider },
     ).container,
   );

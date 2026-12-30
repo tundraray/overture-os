@@ -23,7 +23,6 @@ import { isFolderError, PlaceError } from '../cli/cli-place';
 import { PlaceFailure } from '../cli/place-failure';
 import { useFeedSelector } from '../feed/feed-context';
 import { sendRefusalText } from '../../../send-refusal';
-import { runningLink } from '../../library/library-errors';
 
 /** Failures whose text went back to the field: a remounted composer does not paste it again. */
 const returnedFailures = new WeakSet<object>();
@@ -91,8 +90,7 @@ export const useSendFailure = (
   }
   // The general line when the cause has no text of its own.
   return (
-    sendRefusalText(t, failure.cause, failure.context, runningLink) ??
-    tChat('sendFailed')
+    sendRefusalText(t, failure.cause, failure.context) ?? tChat('sendFailed')
   );
 };
 

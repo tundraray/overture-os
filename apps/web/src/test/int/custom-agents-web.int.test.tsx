@@ -690,7 +690,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   // Catches: a label that takes author, version or name from the live record instead of `origin`; an absent record rendered as a broken
   //   link or as a «changed» line; a refused restart that opens a new agent anyway.
   // @category: core-functionality
-  // @dependency: to-feed, FeedStore, libraryIndex, DecisionCard, AgentMeta, AgentTabHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
+  // @dependency: to-feed, FeedStore, libraryIndex, ActionCard, AgentMeta, AgentTabHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
   // @complexity: high
   it('INT-3: record labels take name, author and version from the origin and the audience from the live data, and a changed record offers a restart on the new version', async () => {
     const user = userEvent.setup();

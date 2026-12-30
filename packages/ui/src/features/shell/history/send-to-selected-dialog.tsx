@@ -40,7 +40,6 @@ import { useShellServices } from '../../../lib/shell/shell-services';
 import { failedText } from '../../../server-text';
 import { useApplePlatform } from '../../../shell-shortcuts';
 import { sendRefusalText } from '../../../send-refusal';
-import { runningLink } from '../../library/library-errors';
 import {
   isAccepted,
   RecipientRows,
@@ -328,12 +327,7 @@ function useSendToThread(): (row: Recipient, text: string) => Promise<void> {
 function RefusalReason({ cause }: { cause: unknown }): ReactNode {
   const t = useTranslations('shell.thread');
   const tErrors = useTranslations('errors');
-  const own = sendRefusalText(
-    tErrors,
-    cause,
-    { where: 'message' },
-    runningLink,
-  );
+  const own = sendRefusalText(tErrors, cause, { where: 'message' });
   if (own !== null) return own;
   return isApiRequestError(cause) &&
     cause.code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND

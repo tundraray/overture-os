@@ -14,7 +14,6 @@ import { CutLine, FolderResultView } from '../../../folder-result-view';
 import { PlanCompact } from '../../../plan';
 import { codeRow } from '../../../project-folder-call';
 import { field } from '../../../tool-outcome';
-import type { CallView, ToolBlockProps } from '../../../tool-progress-row';
 import { parsedResult, ReasonParagraph } from '../../../tool-reason';
 import { flatRows, type ValueRow } from '../../../value-row-format';
 import { RowList, ValueRows } from '../../../value-rows';
@@ -22,7 +21,12 @@ import { QuestionReceipt } from '../cards/question-receipt';
 import { DocumentMarkdown } from '../content/document-markdown';
 import { CopyTextButton } from '../../../copy-text-button';
 import { ReasoningBody, ReasoningRoot } from '../thread/reasoning.aui';
-import { blockProps, ToolBlock } from '../thread/tool-fallback.aui';
+import {
+  ToolBlock,
+  type CallView,
+  type ToolBlockProps,
+} from '../thread/tool-block';
+import { blockProps } from '../thread/tool-fallback.aui';
 import { cliCallOf } from './cli-call';
 import { CLI_COMMANDS } from '../../../cli-commands';
 import { editDiffsOf, EditDiffs, type EditDiff } from './cli-edit-diffs';
@@ -89,14 +93,9 @@ function CliBlock({ call, block }: { call: CliCall; block: ToolBlockProps }) {
     <ToolBlock
       {...block}
       view={{
-        title: null,
-        subject: null,
         outcomeText: isStoppedWithAnswer(block.artifact)
           ? t('cli.withAnswer')
-          : null,
-        look: null,
-        changes: null,
-        note: null,
+          : undefined,
         ...viewOf(call, edited, context),
       }}
     />
@@ -121,7 +120,7 @@ function viewOf(
   call: CliCall,
   edited: readonly EditDiff[],
   context: RowContext,
-): Partial<CallView> & Pick<CallView, 'details'> {
+): CallView {
   const { t, labels, cli, artifact } = context;
   const row = (key: string, label: string, text: string): ValueRow => ({
     key,
@@ -205,7 +204,7 @@ function viewOf(
       const { query, url } = call.args;
       const about = query ?? url;
       return {
-        subject: about === undefined ? null : plain(about),
+        subject: about === undefined ? undefined : plain(about),
         details: (
           <>
             <RowList
@@ -230,7 +229,7 @@ function viewOf(
       return {
         subject:
           first === undefined
-            ? null
+            ? undefined
             : code(
                 edited.length === 1
                   ? first.path
@@ -241,7 +240,7 @@ function viewOf(
               ),
         changes:
           compared.length === 0
-            ? null
+            ? undefined
             : {
                 added: compared.reduce((sum, { added }) => sum + added, 0),
                 removed: compared.reduce(
@@ -392,7 +391,7 @@ function CallResult({ t, result, artifact }: RowContext) {
 function noticeView(
   notice: Notice,
   { t, cli, executor }: RowContext,
-): Partial<CallView> & Pick<CallView, 'details'> {
+): CallView {
   const rows = (fields: Partial<Record<NoticeField, string>>): ReactNode => (
     <RowList
       density="data"

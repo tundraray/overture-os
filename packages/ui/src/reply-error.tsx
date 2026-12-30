@@ -10,16 +10,22 @@ import { useTranslations } from 'use-intl';
 import { threadRefusal, type ThreadRefusal } from '@overture-os/client';
 import {
   ThreadsErrorCodeSchema,
+  threadPath,
   TrainingErrorCode,
 } from '@overture-os/contracts';
 import { Button } from './button';
 import { replyFailureText, type ErrorsTranslator } from './reply-failure';
+import { ShellLink } from './shell-link';
 
-/** Draws the link to the conversation a running test run is in. */
-export type RunningLink = (id: string, children: ReactNode) => ReactNode;
+/** The link to the conversation a running test run is in, for a `t.rich` text's `<link>`. */
+export const runningLink = (id: string, children: ReactNode): ReactNode => (
+  <ShellLink href={threadPath(id)} className="underline underline-offset-2">
+    {children}
+  </ShellLink>
+);
 
 /**
- * trainer-continue MC-3: why a trainer's conversation refused a message (`send`) or a retry (`retry`); `null` — no reason
+ * Why a trainer's conversation refused a message (`send`) or a retry (`retry`); `null` — no reason
  * of its own: the place's general failure text. `name` — the agent being trained. A running test run is named by a link
  * to its conversation. A closed conversation names only a deleted agent, and only for a message: a retry it refuses
  * leaves with the re-read view.
@@ -29,7 +35,6 @@ export function trainerRefusal(
   error: Pick<ThreadRefusal, 'code' | 'reason' | 'testRun'>,
   action: 'send' | 'retry',
   name: string | undefined,
-  link: RunningLink,
 ): ReactNode {
   switch (error.code) {
     case TrainingErrorCode.TRAINING_FORBIDDEN:
@@ -46,7 +51,7 @@ export function trainerRefusal(
       return t.rich('library.trainer.testRunRunning', {
         action,
         title: running.title,
-        link: (children) => link(running.id, children),
+        link: (children) => runningLink(running.id, children),
       });
     }
     case TrainingErrorCode.TRAINER_NOT_ACCEPTING:
@@ -90,7 +95,6 @@ export function ReplyError({
   retryable,
   agentName,
   onRetry,
-  runningLink,
 }: {
   reason: string | null;
   model: string | null;
@@ -98,7 +102,6 @@ export function ReplyError({
   retryable: boolean;
   agentName: string | null;
   onRetry: () => Promise<void>;
-  runningLink: RunningLink;
 }) {
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
@@ -140,13 +143,7 @@ export function ReplyError({
         return;
       }
       const refused = failure
-        ? trainerRefusal(
-            t,
-            failure,
-            'retry',
-            agentName ?? undefined,
-            runningLink,
-          )
+        ? trainerRefusal(t, failure, 'retry', agentName ?? undefined)
         : null;
       setRefusal(refused);
       setState(refused === null ? 'failed' : 'refused');

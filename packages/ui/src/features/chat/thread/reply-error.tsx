@@ -6,7 +6,6 @@ import { ReplyError } from '../../../reply-error';
 import { CliReplyError } from '../cli/cli-reply-error';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { runningLink } from '../../library/library-errors';
 
 /** A string field of the `ReplyErrorData` the feed build puts on the message; null when it has none. */
 function errorField(error: unknown, name: string): string | null {
@@ -50,7 +49,6 @@ export function ReplyErrorBlock() {
       isLast={isLast}
       retryable={retryable && feed !== null}
       agentName={agentName}
-      runningLink={runningLink}
       onRetry={async () => {
         announcer.getState().announce('announce.retrying');
         await feed?.retry();
