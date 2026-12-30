@@ -115,6 +115,7 @@ describe('useFeedRuntime - running state and queue (FR-09, AC-07.3)', () => {
 });
 
 const NO_TOOLS = {};
+const noSend = () => Promise.resolve();
 
 describe('useFeedRuntime - a piece of the answer rebuilds only the turn being written', () => {
   // Catches: a finished turn's message built or translated again for every piece, so a long conversation slows the
@@ -139,7 +140,7 @@ describe('useFeedRuntime - a piece of the answer rebuilds only the turn being wr
         ],
       }),
     );
-    const { result } = renderHook(() => useFeedRuntime(feed, NO_TOOLS));
+    const { result } = renderHook(() => useFeedRuntime(feed, NO_TOOLS, noSend));
     const held = () => result.current.thread.getState().messages;
     const piece = (
       kind: 'reasoning' | 'text',

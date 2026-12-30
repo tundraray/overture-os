@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 import { HistoryIcon, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
@@ -30,7 +30,7 @@ import {
   type DataTableColumn,
   type DataTableRow,
 } from '../../data-table';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { FormError } from '../../form-feedback';
 import type { Formatter } from '../../formats';
 import { leaveTo } from '../../lib/shell/leave-to';
@@ -134,10 +134,7 @@ function SchedulePage({
   const [deleting, setDeleting] = useState(false);
   const scheduleId = schedule.id;
 
-  // UXRD, focus order: once the schedule is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [scheduleId, logger]);
+  useFocusPageTitle(scheduleId);
 
   const conversationName = useConversationName();
   const conversationTitle = conversationName({

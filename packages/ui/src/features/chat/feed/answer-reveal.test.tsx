@@ -16,9 +16,12 @@ import {
   ShellServicesProvider,
 } from '../../../test-support';
 
+/** These feeds only show messages: nothing is sent. */
+const noSend = () => Promise.resolve();
+
 function Feed({ feed }: { feed: FeedStore }) {
   const { slots } = useShellServices();
-  const runtime = useFeedRuntime(feed, slots.feedWidgets.tools);
+  const runtime = useFeedRuntime(feed, slots.feedWidgets.tools, noSend);
   return (
     <FeedProvider feed={feed}>
       <AssistantRuntimeProvider runtime={runtime}>

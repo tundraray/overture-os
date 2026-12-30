@@ -1,11 +1,10 @@
 'use client';
 
 import type { KeyboardEvent, ReactNode } from 'react';
-import { RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 import type { SearchState, SearchStore } from '@overture-os/client';
-import { Button } from '../../button';
+import { ReadError } from '../../read-error';
 import { ShowMoreButton } from '../../show-more-button';
 import { Skeleton } from '../../skeleton';
 import type { PagedResource } from '../../use-resource';
@@ -112,19 +111,6 @@ function RowList({ children }: { children: ReactNode }) {
     >
       {children}
     </ul>
-  );
-}
-
-function ReadError({ text, onRetry }: { text: string; onRetry: () => void }) {
-  const t = useTranslations('shell.archive');
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center text-ui">
-      <p role="alert">{text}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        <RotateCwIcon aria-hidden />
-        {t('retry')}
-      </Button>
-    </div>
   );
 }
 

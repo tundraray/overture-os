@@ -10,6 +10,7 @@ import type {
 import { isNotFound } from '../admin-errors';
 import { useAppPlatform } from '../app-platform';
 import { Button } from '../button';
+import { PanelReadError } from '../panel-read';
 import { useReloadOnThreadChange } from '../session-task-list';
 import { Skeleton } from '../skeleton';
 import { TabState } from '../tab-state';
@@ -17,12 +18,7 @@ import { formatListTime } from '../formats';
 import { useResource, type Resource } from '../use-resource';
 import { ArtifactCard, type ArtifactCardLine } from './artifact-card';
 import { ArrivingArea } from './arriving-area';
-import {
-  useDocumentView,
-  useCopyText,
-  Writing,
-  DocumentError,
-} from './document-view';
+import { useDocumentView, useCopyText, Writing } from './document-view';
 import { ROW_BUTTON } from './document-editor';
 import { writingDirectly, isBeingWritten, isEditable } from './document-access';
 import { useVersionAuthor } from './document-versions';
@@ -139,10 +135,11 @@ export function DocumentsListBody({
   documents: Resource<ThreadDocumentsView>;
   onOpen: (doc: DocumentSummary, button: HTMLElement) => void;
 }) {
+  const t = useTranslations('agents.documents');
   if (documents.status === 'loading' && documents.data === undefined)
     return <TextSkeleton />;
   if (documents.data === undefined)
-    return <DocumentError onRetry={documents.reload} />;
+    return <PanelReadError text={t('loadError')} onRetry={documents.reload} />;
   return <DocumentList documents={documents.data} onOpen={onOpen} />;
 }
 function DocumentList({

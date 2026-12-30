@@ -94,7 +94,6 @@ export function FeedImage({
                 src={src}
                 onError={() => setFailed(true)}
                 errorLabel={t('tab.imageFailed')}
-                containerClassName="w-full"
                 className={IMAGE_CLASS[size]}
               />
             </ImageRoot>

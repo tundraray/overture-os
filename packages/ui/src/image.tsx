@@ -28,19 +28,19 @@ function ImageRoot({ className, children, ...props }: ImageRootProps) {
   );
 }
 
-type ImagePreviewProps = Omit<React.ComponentProps<'img'>, 'children'> & {
-  containerClassName?: string | undefined;
+/** The button around the picture names it, so the picture's own alternative text is empty. */
+type ImagePreviewProps = Omit<
+  React.ComponentProps<'img'>,
+  'children' | 'alt' | 'onLoad'
+> & {
   /** What the failed state says under its icon. */
   errorLabel?: ReactNode;
 };
 
 function ImagePreview({
   className,
-  containerClassName,
   errorLabel,
-  onLoad,
   onError,
-  alt = '',
   src,
   ...props
 }: ImagePreviewProps) {
@@ -61,10 +61,7 @@ function ImagePreview({
   return (
     <div
       data-slot="image-preview"
-      className={cn(
-        'relative flex items-center justify-center',
-        containerClassName,
-      )}
+      className="relative flex w-full items-center justify-center"
     >
       {!loaded && !error && (
         <Skeleton
@@ -84,15 +81,14 @@ function ImagePreview({
         <img
           ref={imgRef}
           src={src}
-          alt={alt}
+          alt=""
           className={cn(
             'block h-auto max-h-full max-w-full object-contain',
             !loaded && 'absolute invisible',
             className,
           )}
-          onLoad={(e) => {
+          onLoad={() => {
             if (typeof src === 'string') setLoadedSrc(src);
-            onLoad?.(e);
           }}
           onError={(e) => {
             if (typeof src === 'string') setErrorSrc(src);

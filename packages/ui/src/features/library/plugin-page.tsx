@@ -23,7 +23,7 @@ import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
 import { FormWarning } from '../../admin-form';
 import { SavingSwitch } from '../../saving-switch';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { formatDay } from '../../formats';
 import { ShellLink } from '../../shell-link';
 import { useShellServices } from '../../lib/shell/shell-services';
@@ -229,17 +229,13 @@ export function PluginPage({
     (state) => state.records?.get(plugin.id) ?? null,
   );
   const [deleting, setDeleting] = useState(false);
-  const logger = useLogger();
   const name = builtinName(plugin, locale);
   const shipped = plugin.builtinKey !== null;
   const enabled = row?.enabled === true;
 
   const executor = cliExecutorOfRecord(plugin);
 
-  // UXRD, focus order: once the plugin is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [plugin.id, logger]);
+  useFocusPageTitle(plugin.id);
 
   return (
     <>

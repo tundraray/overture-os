@@ -19,7 +19,7 @@ import {
   selectThreadId,
   libraryApi,
 } from '@overture-os/client';
-import { Button } from '../../../button';
+import { PanelReadError } from '../../../panel-read';
 import { Skeleton } from '../../../skeleton';
 import { formatListTime } from '../../../formats';
 import { useAgentTasks } from '../../../session-task-list';
@@ -148,14 +148,7 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
         </p>
       );
     }
-    return (
-      <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <p className="text-foreground text-ui">{t('loadError')}</p>
-        <Button variant="outline" size="sm" onClick={reload}>
-          {t('retry')}
-        </Button>
-      </div>
-    );
+    return <PanelReadError text={t('loadError')} onRetry={reload} />;
   }
 
   const data = record.data;

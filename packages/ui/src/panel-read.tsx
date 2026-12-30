@@ -26,3 +26,22 @@ export function TabError({
     </div>
   );
 }
+
+/** A document or a record in a panel could not be read: `text` and "Try again" at the top of its place. */
+export function PanelReadError({
+  text,
+  onRetry,
+}: {
+  text: string;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('shell.panel');
+  return (
+    <div className="flex flex-col items-center gap-3 py-6 text-center">
+      <p className="text-foreground text-ui">{text}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        {t('retry')}
+      </Button>
+    </div>
+  );
+}

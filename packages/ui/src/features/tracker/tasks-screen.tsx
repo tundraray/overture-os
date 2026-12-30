@@ -25,7 +25,7 @@ import {
 } from '../../select';
 import { Segments } from '../../segments';
 import { LoadError } from '../../data-table';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { PageContainer } from '../../page-container';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { PageHeader } from '../../page-header';
@@ -127,10 +127,7 @@ function TaskLists({ userId }: { userId: string }) {
   );
   useReloadOnAnyChange(list.reload);
 
-  // UXRD, focus order: after the move to the page, and after a task was deleted, focus lands on its h1.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [logger]);
+  useFocusPageTitle();
 
   /** TX-03: the filter goes, and focus lands on "New task". */
   const clearLabel = (): void => {

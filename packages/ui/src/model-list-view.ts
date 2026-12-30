@@ -1,7 +1,7 @@
 import { modelProvider } from '@overture-os/contracts';
 import { foldForMatch } from './fold-for-match';
 
-/** A model row of `ModelList` (model-catalogue design-web, Contract `ModelList`). The provider comes from the id (ADR-0018). */
+/** A model row of the model list. The provider comes from the id. */
 export type ModelListRow = {
   model: string;
   name: string;
@@ -38,7 +38,7 @@ const byPlace = (a: ModelListRow, b: ModelListRow): number =>
   a.name.localeCompare(b.name);
 
 /**
- * What `ModelList` shows (model-list.md, «Порядок», «Поиск»): the mode by the number of model rows — the pinned row is
+ * What the model list shows: the mode by the number of model rows — the pinned row is
  * not counted and hides while a query is typed; the rows whose name or id holds the query, case and yo/ie folded; the selected
  * unavailable model first; in search mode, groups by provider with unavailable rows last in each.
  */

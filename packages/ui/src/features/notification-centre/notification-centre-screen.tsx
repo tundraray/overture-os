@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { BellIcon, RotateCwIcon } from 'lucide-react';
+import { BellIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   threadPath,
@@ -11,6 +11,7 @@ import {
 } from '@overture-os/contracts';
 import { isRowShown, type NotificationCentreStore } from '@overture-os/client';
 import { Button } from '../../button';
+import { ReadError } from '../../read-error';
 import { ShowMoreButton } from '../../show-more-button';
 import { Skeleton } from '../../skeleton';
 import { PageContainer } from '../../page-container';
@@ -301,19 +302,6 @@ function MorePages({
       label={t('showMore')}
       onLoadMore={() => void store.loadMore()}
     />
-  );
-}
-
-function ReadError({ text, onRetry }: { text: string; onRetry: () => void }) {
-  const t = useTranslations('notificationCentre');
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center text-ui">
-      <p role="alert">{text}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        <RotateCwIcon aria-hidden />
-        {t('retry')}
-      </Button>
-    </div>
   );
 }
 

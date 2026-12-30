@@ -2,6 +2,7 @@
 
 import { useCopyToClipboard } from '../use-copy-to-clipboard';
 import { Button } from '../button';
+import { PanelReadError } from '../panel-read';
 import {
   useEffect,
   useEffectEvent,
@@ -292,7 +293,7 @@ export function useDocumentView({
       return <DocumentText text={document.text} />;
     return (
       <>
-        {failed && <DocumentError onRetry={retry} />}
+        {failed && <PanelReadError text={t('loadError')} onRetry={retry} />}
         {/* The editor that comes in place of the text has its blocks' field at the side. */}
         <BlockFieldRoom>
           <DocumentText text={document.text} />
@@ -608,19 +609,6 @@ function CommentOnlyText({
         <TouchToolbar editor={editor} />
       </div>
     </DocumentCommentedText>
-  );
-}
-
-/** The document or its editor did not come. */
-export function DocumentError({ onRetry }: { onRetry: () => void }) {
-  const t = useTranslations('agents.documents');
-  return (
-    <div className="flex flex-col items-center gap-3 py-6 text-center">
-      <p className="text-foreground text-ui">{t('loadError')}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        {t('retry')}
-      </Button>
-    </div>
   );
 }
 

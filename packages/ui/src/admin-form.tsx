@@ -49,17 +49,6 @@ import { focusShellTarget } from './focus';
 import type { ErrorsTranslator } from './translators';
 
 /**
- * The tabs of a record page (a role, a user, a server): at a narrow width the list scrolls sideways without a
- * visible scrollbar, and never vertically — the active line sits inside the list's height, where the default would
- * put it a pixel below. The tabs start at the left: a centred list that overflows would cut its first tab beyond the
- * scroll's reach.
- */
-export const RECORD_TABS = {
-  list: 'no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden',
-  tab: 'flex-none after:-bottom-1!',
-} as const;
-
-/**
  * The one handling of a refused change for the panel's forms, confirmations and switches: logged once,
  * here, with the request's shape only (no body, so no secret), and turned into the UXRD text.
  */
@@ -90,11 +79,6 @@ export function FormWarning({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-/**
- * settings-form, warning block with a question and its answers: an alert that takes focus when it appears, the
- * answers in a row, a column under a finger on a narrow screen.
- */
 
 export type AdminTextFieldProps = {
   id: string;

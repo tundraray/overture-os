@@ -2,7 +2,7 @@
 
 import { buttonVariants } from '../../button';
 import { builtinName } from '../../builtin-name';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { MemoryTable } from '../../memory-table';
 import { PageContainer } from '../../page-container';
 import { ShellLink } from '../../shell-link';
@@ -11,12 +11,11 @@ import { useAdminTitles } from '../../lib/shell/use-admin-titles';
 import { PageHeader } from '../../page-header';
 import { ThreadNotice } from '../../thread-notice';
 import { RecordSkeleton } from './record-skeleton';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Info } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
 import { RecordPlaceholder } from '../../record-placeholder';
-import { useLogger } from '../../app-platform';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useResource } from '../../use-resource';
 import {
@@ -136,11 +135,8 @@ function MemoryHeader({
   variant: MemoryPageProps['variant'];
 }) {
   const titles = useAdminTitles();
-  const logger = useLogger();
   const t = useTranslations('library');
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [record.id, logger]);
+  useFocusPageTitle(record.id);
 
   const library = variant === 'library';
   return (

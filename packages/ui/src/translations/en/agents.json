@@ -302,7 +302,6 @@
     "acceptedBy": "{agent}, decided by {name}",
     "readOnly": "Read only: documents can't be edited in this conversation",
     "loadError": "Couldn't load the document",
-    "retry": "Try again",
     "saveFailed": "Couldn't save the document. Your text is still on the screen.",
     "editor": {
       "fieldName": "Document text",

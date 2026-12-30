@@ -18,21 +18,20 @@ import {
   DialogTitle,
 } from '../../dialog';
 import { builtinName } from '../../builtin-name';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { describeLibraryError } from './library-errors';
 import { RecordLabel } from './record-label';
 import { useAdminTitles } from '../../lib/shell/use-admin-titles';
 import { PageHeader } from '../../page-header';
 import { DefinitionView } from './definition-view';
-import { useLogger } from '../../app-platform';
 import { useRecordAction } from './record-action';
 import { useCopyRecord } from './copy-record';
 import { AgentsField, useFieldCandidates } from './agent-fields';
 import { AgentScripts } from './agent-script';
 import { EditorHeaderActions } from './editor-header';
 import { useHeldRecord } from './use-held-record';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
@@ -66,7 +65,6 @@ export function DeepAgentCard({
   modelNames,
 }: DeepAgentCardProps) {
   const recordAction = useRecordAction();
-  const logger = useLogger();
   const system = mode === 'system';
   const client = libraryClientOf(mode);
   const { libraryIndex, slots } = useShellServices();
@@ -92,10 +90,7 @@ export function DeepAgentCard({
     if (opened.version >= record.version) setRecord(opened);
   }
 
-  // UXRD, focus order: once the card is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [record.id, logger]);
+  useFocusPageTitle(record.id);
 
   async function saveContent(
     change: Partial<DeepAgentBodyContent>,

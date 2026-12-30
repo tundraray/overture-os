@@ -1,12 +1,11 @@
 'use client';
 
 import { trackerTaskPath } from '@overture-os/contracts';
-import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
 import { trackerPath } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
 import { isNotFound } from '../../admin-errors';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
@@ -59,7 +58,7 @@ export function TaskScreen({ id }: { id: string }) {
   );
 }
 
-/** The page's header: the shell's `PageHeader`; once the task is on screen, focus lands on its title (UXRD). */
+/** The page's header: the shell's `PageHeader`; once the task is on screen, focus lands on its title. */
 function PageTaskHeader({
   taskId,
   title,
@@ -68,10 +67,7 @@ function PageTaskHeader({
   actions,
   parents,
 }: TaskHeaderParts & { parents: { title: string; href: string }[] }) {
-  const { logger } = useAppPlatform();
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [taskId, logger]);
+  useFocusPageTitle(taskId);
   return (
     <PageHeader
       title={title}

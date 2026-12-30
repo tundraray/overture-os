@@ -17,6 +17,5 @@
   "markFailed": "Couldn't mark the conversations as read. Try again.",
   "loading": "Loading notifications…",
   "loadFailed": "Couldn't load notifications",
-  "retry": "Try again",
   "showMore": "Show more"
 }

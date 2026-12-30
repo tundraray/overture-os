@@ -4,7 +4,7 @@ import { Button, buttonVariants } from '../../button';
 import { builtinDescription, builtinName } from '../../builtin-name';
 import { type Resource } from '../../use-resource';
 import { isNotFound } from '../../admin-errors';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { PageContainer } from '../../page-container';
 import { LINK_CLASS } from '../../markdown-classes';
 import { ShellLink } from '../../shell-link';
@@ -27,7 +27,7 @@ import { BLANK_SKILL, blankAgent } from './agent-fields';
 import { AgentScripts } from './agent-script';
 import { PluginPage } from './plugin-page';
 import { RecordEditor, useCreatedHandoff } from './record-editor';
-import { useEffect, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
@@ -40,7 +40,6 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 import { useResource } from '../../use-resource';
-import { useLogger } from '../../app-platform';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useLibraryListRead } from './use-library-list-read';
 import {
@@ -210,7 +209,6 @@ function RecordView({ record }: { record: ShownRecord }) {
   const tCli = useTranslations('chat.cli');
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
-  const logger = useLogger();
   const copy = useCopyRecord();
   const errorId = useId();
   const reasonId = useId();
@@ -235,10 +233,7 @@ function RecordView({ record }: { record: ShownRecord }) {
   // A company record changes only in the panel: an administrator gets the way there (RV-01).
   const inPanel = useAdminRight() === 'admin' && record.author === null;
 
-  // UXRD, focus order: once the record is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [record.id, logger]);
+  useFocusPageTitle(record.id);
 
   return (
     <>

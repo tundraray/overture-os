@@ -110,6 +110,9 @@ function Turn() {
   return role === 'assistant' ? <AssistantMessage /> : null;
 }
 
+/** These feeds only show messages: nothing is sent. */
+const noSend = () => Promise.resolve();
+
 function Feed({
   feed,
   services,
@@ -117,7 +120,11 @@ function Feed({
   feed: FeedStore;
   services: ShellServices;
 }) {
-  const runtime = useFeedRuntime(feed, services.slots.feedWidgets.tools);
+  const runtime = useFeedRuntime(
+    feed,
+    services.slots.feedWidgets.tools,
+    noSend,
+  );
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ClockIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import {
@@ -17,7 +17,7 @@ import {
   type DataTableResult,
   type DataTableRow,
 } from '../../data-table';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import type { Formatter } from '../../formats';
 import { useAnnounceRefusals } from '../../lib/shell/use-announce-refusals';
 import { PageContainer } from '../../page-container';
@@ -40,7 +40,7 @@ import {
 export function SchedulesScreen() {
   const t = useTranslations('schedules');
   const format = useFormatter();
-  const { navigate, logger } = useAppPlatform();
+  const { navigate } = useAppPlatform();
   const list = useScheduleList();
   const tAnnounce = useTranslations('announce');
   useAnnounceRefusals(
@@ -56,10 +56,7 @@ export function SchedulesScreen() {
   );
   const [creating, setCreating] = useState(false);
 
-  // UXRD, focus order: after the move to the page, and after a schedule was deleted, focus lands on its h1.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [logger]);
+  useFocusPageTitle();
 
   /** The line under a schedule whose last trigger was refused; a screen reader hears the schedule's name in it. */
   const refusalLine = ({

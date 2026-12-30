@@ -121,7 +121,7 @@ export function modelOptions({
     );
 }
 
-/** An option as a row of `ModelList`: the dimensions as the second caption, the reason in its short words. */
+/** An option as a row of the model list: the dimensions as the second caption, the reason in its short words. */
 export const modelListRow = (
   t: ModelsTranslator,
   option: ModelOption,

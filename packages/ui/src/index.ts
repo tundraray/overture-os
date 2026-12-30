@@ -8,7 +8,6 @@ export {
   AdminSelectField,
   AdminTextField,
   FormWarning,
-  RECORD_TABS,
   describeRefusal,
 } from './admin-form';
 export {
@@ -174,7 +173,7 @@ export { useAdminTitles } from './lib/shell/use-admin-titles';
 export { LoginFrame } from './login-frame';
 export type { ModelListRow } from './model-list-view';
 export {
-  ModelList,
+  ModelFieldList,
   type ModelListState,
   useFoundAnnouncement,
 } from './model-list';

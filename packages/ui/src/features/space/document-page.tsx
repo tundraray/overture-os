@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
 import { MessageSquareText } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import type { Document } from '@overture-os/contracts';
 import { useSpaceFilter } from '../../lib/shell/use-space-filter';
 import { saveDocumentText } from './item-actions';
 import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
-import { ItemPageLoading } from './item-page-loading';
+import { ItemPage } from './item-page';
 import { documentPath, spacePath } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
@@ -24,19 +23,16 @@ import {
   type DocumentView,
 } from '../../documents/document-view';
 import { PageContainer } from '../../page-container';
-import { isNotFound } from '../../admin-errors';
-import { focusShellTarget } from '../../focus';
 import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
 
 /** A document's page: what the viewer may do with it in the header, the document and its comments under it. */
 export function DocumentPage({ documentId }: { documentId: number }) {
   const t = useTranslations('space');
   const filter = useSpaceFilter();
-  const { navigate, logger } = useAppPlatform();
+  const { navigate } = useAppPlatform();
   const draftKey = documentPath(documentId);
   const {
-    resource: { data, status, error, reload },
+    resource,
     lost,
     openVersions,
     leave,
@@ -50,42 +46,37 @@ export function DocumentPage({ documentId }: { documentId: number }) {
     // The page of a deleted document gives its place to the list.
     onLeave: () => navigate(spacePath(), { replace: true }),
   });
-  const loaded = data !== undefined;
-  useEffect(() => {
-    if (loaded) focusShellTarget('page-title', logger);
-  }, [loaded, logger]);
-
-  if (isNotFound(error)) return <ThreadNotice variant="item-not-found" />;
-  if (data === undefined)
-    return status === 'error' ? (
-      <ThreadNotice variant="item-load-error" onRetry={reload} />
-    ) : (
-      <ItemPageLoading />
-    );
   return (
-    <PageContainer variant={takesComments(data) ? 'wide' : 'narrow'}>
-      <PageHeader
-        title={data.title}
-        parents={[{ title: t('title'), href: spacePath(filter) }]}
-        oneLine
-        badge={isBeingWritten(data) ? <Writing /> : undefined}
-      >
-        {!lost && (
-          <Actions
-            document={data}
-            openVersions={openVersions}
-            leave={leave}
-            comments={comments}
-            commentsRef={commentsRef}
-            menuRef={returnRef}
-          />
-        )}
-      </PageHeader>
-      <div data-page className="group/document flex min-w-0 flex-1 flex-col">
-        {data.access !== 'owner' && <RecipientLines document={data} />}
-        {content}
-      </div>
-    </PageContainer>
+    <ItemPage resource={resource}>
+      {(data) => (
+        <PageContainer variant={takesComments(data) ? 'wide' : 'narrow'}>
+          <PageHeader
+            title={data.title}
+            parents={[{ title: t('title'), href: spacePath(filter) }]}
+            oneLine
+            badge={isBeingWritten(data) ? <Writing /> : undefined}
+          >
+            {!lost && (
+              <Actions
+                document={data}
+                openVersions={openVersions}
+                leave={leave}
+                comments={comments}
+                commentsRef={commentsRef}
+                menuRef={returnRef}
+              />
+            )}
+          </PageHeader>
+          <div
+            data-page
+            className="group/document flex min-w-0 flex-1 flex-col"
+          >
+            {data.access !== 'owner' && <RecipientLines document={data} />}
+            {content}
+          </div>
+        </PageContainer>
+      )}
+    </ItemPage>
   );
 }
 

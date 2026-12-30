@@ -8,7 +8,7 @@ import { projectPath } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
 import { EmptyTable } from '../../data-table';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { LinkRow, LinkRowsSkeleton } from '../../link-row';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
@@ -20,16 +20,14 @@ import { NewProjectDialog } from './new-project-dialog';
 /** The page "Projects": every project the user sees, by name; a row opens the project. */
 export function ProjectsScreen() {
   const t = useTranslations('projects');
-  const { navigate, logger } = useAppPlatform();
+  const { navigate } = useAppPlatform();
   const { projects } = useShellServices();
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     void projects.refresh();
   }, [projects]);
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [logger]);
+  useFocusPageTitle();
 
   return (
     <PageContainer variant="wide">

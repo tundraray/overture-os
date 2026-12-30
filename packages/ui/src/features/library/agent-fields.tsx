@@ -12,12 +12,13 @@ import {
 } from '../../combobox';
 import { StateBadge } from '../../state-badge';
 import { Skeleton } from '../../skeleton';
-import { ModelList } from '../../model-list';
+import { ModelFieldList } from '../../model-list';
 import { Checkbox } from '../../checkbox';
 import { Textarea } from '../../textarea';
 import { Chip } from '../../chip';
 import { CAPTION } from '../../documents/form-parts';
 import { FormWarning } from '../../admin-form';
+import { isWholeIn } from '../../form-rules';
 import {
   Field,
   FieldDescription,
@@ -211,13 +212,8 @@ export function validateAgent(values: AgentDefinition): AgentFieldErrors {
   if (values.content.prompt.trim() === '')
     errors.prompt = failed('enterPrompt');
   const { maxTurns } = values.content;
-  if (
-    !Number.isInteger(maxTurns) ||
-    maxTurns < RECORD_MAX_TURNS_MIN ||
-    maxTurns > RECORD_MAX_TURNS_MAX
-  ) {
+  if (!isWholeIn(maxTurns, RECORD_MAX_TURNS_MIN, RECORD_MAX_TURNS_MAX))
     errors.maxTurns = failed('wholeNumber');
-  }
   return errors;
 }
 
@@ -1040,7 +1036,7 @@ type ModelFieldProps = {
 };
 
 /**
- * "Model" (model-catalogue MK-07, model-providers MP-08): the author's chat models in `ModelList`. The record's own
+ * "Model": the author's chat models in `ModelFieldList`. The record's own
  * model that cannot be chosen comes first with its mark: off, of a broken provider, or without a right at all; a
  * record without its own model shows the default chat model as the pinned row, and choosing another gives it its own.
  */
@@ -1080,8 +1076,7 @@ function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
         {tLibrary('fields.model')}
       </FieldLabel>
       <div className="w-full max-w-90">
-        <ModelList
-          variant="field"
+        <ModelFieldList
           id={id}
           rows={rows}
           selected={model}

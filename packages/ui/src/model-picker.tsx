@@ -28,7 +28,7 @@ import {
 } from '@overture-os/client';
 import { Button } from './button';
 import { cn } from './utils';
-import { MenuCheckItem, ModelList } from './model-list';
+import { MenuCheckItem, ModelMenuList } from './model-list';
 import type { ModelListRow } from './model-list-view';
 import { StateBadge } from './state-badge';
 import { Skeleton } from './skeleton';
@@ -248,8 +248,7 @@ export function ChatModelMenu({
   const blocked = pending !== null;
   const pendingModel = pending?.group === 'model' ? pending.value : null;
   const modelList = (part: MenuPart) => (
-    <ModelList
-      variant="menu"
+    <ModelMenuList
       rows={listRows}
       selected={current?.model ?? null}
       onSelect={(model) => pickModel(model, part)}

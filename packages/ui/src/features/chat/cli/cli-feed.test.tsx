@@ -71,10 +71,13 @@ async function renderInFeed(
   );
 }
 
+/** These feeds only show messages: nothing is sent. */
+const noSend = () => Promise.resolve();
+
 /** The thread over the feed's own runtime, as a sub-agent's chat draws it. */
 function LiveThread() {
   const { feedWidgets } = useShellServices().slots;
-  const runtime = useFeedRuntime(useFeed(), feedWidgets.tools);
+  const runtime = useFeedRuntime(useFeed(), feedWidgets.tools, noSend);
   return (
     <FeedRuntimeProvider runtime={runtime}>
       <Thread />
