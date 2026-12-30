@@ -1275,7 +1275,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
         );
 
         const rows = await ledgerRowsOf(harness, ownerId);
-        const recorded = { ownerId, ...usage, calledAt };
+        const recorded = { ownerId, ...usage, purpose: 'turn', calledAt };
         expect(rows).toEqual(
           expect.arrayContaining([
             {

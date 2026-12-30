@@ -66,6 +66,11 @@ describe('the result of a script lists the external changes it made', () => {
           { orderId: 8 },
           { refusalReason: 'changing_in_read_run' },
         ),
+        call(
+          'refused',
+          {},
+          { tool: 'no_such_tool', refusalReason: 'tool_not_in_definition' },
+        ),
       ],
       'done',
     ],

@@ -47,10 +47,12 @@ export class ScriptChanges {
   private async changesOf(run: CallKey): Promise<ChangingCall[]> {
     const calls = (await this.codeCallRows.ofRun(run)).flatMap(
       (call): ChangingCall[] =>
-        // A reading run may not change anything, and a training sends no change: neither is an outcome of the user's work.
+        // A reading run may not change anything, a training sends no change, and a tool the script does not have was
+        // never called: none is an outcome of the user's work.
         call.server === null ||
         call.outcome === recorded ||
-        call.refusalReason === 'changing_in_read_run'
+        call.refusalReason === 'changing_in_read_run' ||
+        call.refusalReason === 'tool_not_in_definition'
           ? []
           : [
               {
