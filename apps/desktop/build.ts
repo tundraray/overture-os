@@ -1,7 +1,7 @@
 import { copyFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
-import { build as bundle } from 'esbuild';
+import { build as bundle, type BuildOptions } from 'esbuild';
 import { build as buildRenderer } from 'vite';
 
 const packaging = process.argv[2] === '--package';
@@ -20,15 +20,30 @@ if (
   );
 }
 
-await bundle({
-  entryPoints: ['src/main/index.ts', 'src/preload/index.ts'],
-  outdir: 'dist',
+const bundled = {
   outExtension: { '.js': '.cjs' },
   platform: 'node',
   format: 'cjs',
   bundle: true,
   external: ['electron'],
-  define: { __SERVER_ORIGIN__: JSON.stringify(server.origin) },
+} satisfies BuildOptions;
+await bundle({
+  ...bundled,
+  entryPoints: ['src/main/index.ts'],
+  outdir: 'dist/main',
+  // The Claude Agent SDK is an ES module and fails to load without the address of its file.
+  banner: {
+    js: "const moduleUrl = require('node:url').pathToFileURL(__filename).href;",
+  },
+  define: {
+    __SERVER_ORIGIN__: JSON.stringify(server.origin),
+    'import.meta.url': 'moduleUrl',
+  },
+});
+await bundle({
+  ...bundled,
+  entryPoints: ['src/preload/index.ts'],
+  outdir: 'dist/preload',
 });
 
 await buildRenderer({

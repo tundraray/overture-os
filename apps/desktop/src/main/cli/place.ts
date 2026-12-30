@@ -30,6 +30,7 @@ type Place = z.infer<typeof PlaceSchema>;
 const SessionSchema: z.ZodType<CliSession> = z.object({
   id: z.string(),
   signInsShown: z.array(z.string()),
+  costUsd: z.number().optional(),
 });
 
 const PLACE_FILE = 'Place file';

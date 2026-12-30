@@ -79,6 +79,8 @@ export type CliSession = {
   id: string;
   /** The MCP servers whose missing sign-in the feed has already named. */
   signInsShown: string[];
+  /** What the session has cost so far; absent — the program names the cost of a turn alone, or no cost. */
+  costUsd?: number;
 };
 
 export type CliTurnRun = CliRun & {

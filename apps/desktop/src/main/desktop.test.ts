@@ -58,7 +58,9 @@ vi.mock('node:fs/promises', () => {
   return { ...files, default: files };
 });
 // The CLIs of the developer's own computer are not started.
-vi.mock('./cli/adapters', () => ({ CLI_ADAPTERS: {} }));
+vi.mock('./cli/readiness', () => ({
+  createReadiness: () => ({ checkAll: () => {} }),
+}));
 vi.mock('electron', () => ({
   app: {
     getPath: () => 'user-data',

@@ -18,15 +18,13 @@ export function createTurns(logger: Logger) {
   const released = new Map<string, Promise<void>>();
   let closing = false;
 
-  function start(command: StartingTurn, employee: Employee): Turn | undefined {
+  function start(command: StartingTurn, employee: Employee): Turn {
     const { turnId, conversationId, executor } = command;
-    const adapter = CLI_ADAPTERS[executor];
-    if (!adapter) return undefined;
     // The server starts a turn only after it has closed the one before: that one learns it now.
     for (const turn of turns.values()) turn.poke();
     const turn = openTurn({
       command,
-      adapter,
+      adapter: CLI_ADAPTERS[executor],
       employee,
       previous: released.get(conversationId) ?? Promise.resolve(),
       logger: logger.child({ turnId, conversationId, executor }),
@@ -53,7 +51,6 @@ export function createTurns(logger: Logger) {
         if (!isStarting(command)) return { status: 'turn_unknown' };
         if (closing) return { status: 'refused', reason: 'desktop_offline' };
         turn = start(command, employee);
-        if (!turn) return { status: 'refused', reason: 'desktop_outdated' };
       }
       return turn.attach(command, signal);
     },

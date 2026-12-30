@@ -45,10 +45,9 @@ export function createReadiness(logger: Logger) {
   async function run(executor: CliExecutor): Promise<CliState> {
     const start = Date.now();
     const log = logger.child({ executor });
-    const adapter = CLI_ADAPTERS[executor];
     let state: CliState = { status: 'failed' };
     try {
-      if (adapter) state = await ask(adapter, log);
+      state = await ask(CLI_ADAPTERS[executor], log);
     } catch (error) {
       // The message may hold a path or the program's own words.
       const { name, code } = error as NodeJS.ErrnoException;
