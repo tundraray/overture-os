@@ -1,3 +1,4 @@
+import { join, resolve } from 'node:path';
 import { createLogger } from '@overture-os/common';
 import type { CliPermission } from '@overture-os/contracts';
 import { expect, it } from 'vitest';
@@ -7,6 +8,8 @@ import { openTranslator } from './translator';
 
 const ACCESS = 'item/permissions/requestApproval';
 const COMMAND = 'item/commandExecution/requestApproval';
+const PROJECT = resolve('/project');
+const OUTSIDE = resolve('/other/b.txt');
 const files = { read: null, write: ['C:\\other'] };
 const access = {
   threadId: 'main',
@@ -26,7 +29,7 @@ async function take(
   const cards: CliPermission[] = [];
   const requests = openRequests({
     run: {
-      folder: 'C:\\project',
+      folder: PROJECT,
       logger: createLogger({ sinks: [], minLevel: 'error' }),
       ask: (request, withdrawn) =>
         new Promise((resolve, reject) => {
@@ -42,7 +45,7 @@ async function take(
     },
     translator: openTranslator({
       threadId: 'main',
-      folder: 'C:\\project',
+      folder: PROJECT,
       emit: () => {},
       write: () => {},
       hasActions: false,
@@ -51,7 +54,7 @@ async function take(
       onEnd: () => {},
     }),
   });
-  requests.noteEdit('e1', ['C:\\project\\a.txt', 'D:\\other\\b.txt']);
+  requests.noteEdit('e1', [join(PROJECT, 'a.txt'), OUTSIDE]);
   const taken = requests.take(7, method, params);
   if (!reply) requests.resolved(7);
   await taken;
@@ -136,7 +139,7 @@ it.each<{ name: string; method: string; params: object; card: object }>([
     name: 'a file that is moved',
     method: 'item/fileChange/requestApproval',
     params: { threadId: 'main', itemId: 'e1' },
-    card: { target: 'a.txt\nD:\\other\\b.txt', session: true },
+    card: { target: `a.txt\n${OUTSIDE}`, session: true },
   },
   {
     name: 'a command the program offers to allow once',
