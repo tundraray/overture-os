@@ -613,7 +613,6 @@
       "checking": "Checking…"
     },
     "howToFix": "How to fix {cli}",
-    "warning": "The chat, command parameters, their output and file edits will be sent to the company server.",
     "model": {
       "asSet": "As in {cli} settings",
       "payer": "{cli} reports these models. Your provider account pays for them.",

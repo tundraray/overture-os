@@ -84,7 +84,7 @@ export function CliBlocked({
   );
 }
 
-/** Under the field of a new chat with a CLI: the folder it will work in and what leaves the computer. */
+/** Under the field of a new chat with a CLI: the folder it will work in. A project's page has the project's folder in a row of its own. */
 export function CliStart({
   executor,
   target,
@@ -92,15 +92,11 @@ export function CliStart({
   executor: CliExecutor;
   target: SeedTarget;
 }) {
-  const t = useTranslations('chat.cli');
   const { cliOnComputer } = useAppPlatform();
+  if (target !== NEW_THREAD_TARGET || cliOnComputer === undefined) return null;
   return (
     <div className={UNDER_FIELD}>
-      {/* A project's page has the project's folder in a row of its own. */}
-      {target === NEW_THREAD_TARGET && cliOnComputer !== undefined && (
-        <NewChatFolder executor={executor} computer={cliOnComputer} />
-      )}
-      <p>{t('warning')}</p>
+      <NewChatFolder executor={executor} computer={cliOnComputer} />
     </div>
   );
 }

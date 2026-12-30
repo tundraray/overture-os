@@ -82,7 +82,6 @@ function StartCard({
   start: { executor, task, files: named, placeId },
 }: WaitingCardProps & { start: CliStart }) {
   const t = useTranslations('agents.cli');
-  const tCli = useTranslations('chat.cli');
   const tDecision = useTranslations('agents.decision');
   const tFailure = useTranslations('errors');
   const { cliOnComputer, logger } = useAppPlatform();
@@ -280,10 +279,9 @@ function StartCard({
               </Pair>
             )}
           </dl>
-          <div className="text-muted-foreground flex flex-col gap-1 text-caption">
-            <p>{t('startGets', { cli })}</p>
-            <p>{tCli('warning')}</p>
-          </div>
+          <p className="text-muted-foreground text-caption">
+            {t('startGets', { cli })}
+          </p>
           {refusal?.status === 'file_not_saved' && (
             <ErrorLine>
               {t('startFileNotSaved', {
