@@ -14,6 +14,7 @@ import {
   ArrowUpRightIcon,
   BotIcon,
   ChevronDownIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { AgentStatus } from './agent-status';
 import {
@@ -32,6 +33,7 @@ const ROW_BUTTON =
 
 export type AgentHandoffProps = {
   agentId: string;
+  Icon: LucideIcon;
   /** The agent's name: also its button's accessible name. */
   from: string;
   to: string;
@@ -50,6 +52,7 @@ export type AgentHandoffProps = {
 /** A completed agent's report handoff: an item of the subagent list, which draws its frame. */
 export function AgentHandoff({
   agentId,
+  Icon,
   from,
   to,
   report,
@@ -94,7 +97,7 @@ export function AgentHandoff({
             }
             className={cn(PILL, ROW_BUTTON, 'text-foreground font-medium')}
           >
-            <BotIcon aria-hidden className="size-3.5 shrink-0" />
+            <Icon aria-hidden className="size-3.5 shrink-0" />
             <span title={from} className="min-w-0 truncate">
               {from}
             </span>

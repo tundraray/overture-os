@@ -9,7 +9,12 @@ import {
 } from 'react';
 import type { McpConnectTarget, uploadFile } from '@overture-os/client';
 import type {
+  CliExecutor,
+  CliState,
+  FileSummary,
   Language,
+  PlaceFolder,
+  PreparedPlace,
   ProjectPreferences,
   ThemeId,
 } from '@overture-os/contracts';
@@ -41,12 +46,39 @@ export type ProjectOnComputer = {
   sidebar: ProjectPreferences;
 };
 
+/** The file the employee picked for the conversation. */
+export type ProjectFileChoice =
+  /** The path is relative to the project's folder, its parts divided by `/`. */
+  | { status: 'chosen'; path: string }
+  | { status: 'cancelled' }
+  | { status: 'outside' };
+
 export type ProjectsOnComputer = {
   read: (projectId: string) => Promise<ProjectOnComputer>;
   /** Opens the system's window; `null` — closed without a choice, and the folder stays. */
   chooseFolder: (projectId: string) => Promise<string | null>;
+  /** Opens the system's window in the project's folder; the file itself is not read. */
+  chooseFile: (projectId: string) => Promise<ProjectFileChoice>;
   /** The settings left out stay as they were. */
   saveSidebar: (projectId: string, change: ProjectPreferences) => Promise<void>;
+};
+
+/** The CLIs of the employee's computer and the folders their conversations work in. */
+export type CliOnComputer = {
+  /** What is known of the CLI now; `checking` — `check` tells when the answer is there. */
+  state: (executor: CliExecutor) => Promise<CliState>;
+  /** Checks the CLI again, or waits for the check that already runs. */
+  check: (executor: CliExecutor) => Promise<CliState>;
+  /** Opens the system's window for a folder outside projects; `null` — closed without a choice. */
+  chooseFolder: () => Promise<string | null>;
+  /** Remembers the folder of a conversation and downloads the files of its message. */
+  preparePlace: (
+    placeId: string,
+    source: PlaceFolder,
+    files: FileSummary[],
+  ) => Promise<PreparedPlace>;
+  /** The folder of a conversation; `null` — it is not kept on this computer. */
+  placeOf: (placeId: string) => Promise<string | null>;
 };
 
 /** The app's logger, as the shared code writes to it. */
@@ -110,6 +142,8 @@ export type AppPlatform = {
   document: DocumentPlatform;
   /** Absent in a browser, which has no folders and keeps no settings of a project apart. */
   projectsOnComputer?: ProjectsOnComputer;
+  /** Absent in a browser, which starts no program of the computer. */
+  cliOnComputer?: CliOnComputer;
   /** The page that takes an `inline-vis` document where the app's content policy forbids one written into the frame. */
   visualizationFrame?: string;
   logger: AppLogger;

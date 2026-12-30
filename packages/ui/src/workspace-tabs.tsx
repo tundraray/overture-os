@@ -373,7 +373,7 @@ function ViewMenu({
           const { label, icon } = presentation(view);
           return (
             <DropdownMenuItem
-              key={view.kind}
+              key={tabKey(view)}
               onClick={() => {
                 chosen.current = true;
                 // «+» is the opener Esc on the row goes back to: the item leaves with the menu.

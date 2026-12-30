@@ -1,9 +1,10 @@
 import { mergeStatements } from '@openuidev/lang-core';
-import type {
-  AppContent,
-  AppFunction,
-  RecordBody,
-  ToolRefusalReason,
+import {
+  type AppBodyContent,
+  AppBodyContentSchema,
+  type AppFunction,
+  type RecordBody,
+  type ToolRefusalReason,
 } from '@overture-os/contracts';
 import type { Refused } from '../library/library.types';
 import { isPersonalOf } from '../library/records/plugin-rules';
@@ -42,7 +43,7 @@ export function appEditTarget<Candidate extends AppRecordCandidate>(
   | {
       readonly kind: 'allowed';
       readonly record: Candidate;
-      readonly content: AppContent;
+      readonly content: AppBodyContent;
     } {
   if (record === undefined || record.body.kind !== 'app')
     return {
@@ -54,7 +55,11 @@ export function appEditTarget<Candidate extends AppRecordCandidate>(
       kind: 'refused',
       refusal: { reason: 'read_only', text: NOT_OWNER_TEXT },
     };
-  return { kind: 'allowed', record, content: record.body.content };
+  return {
+    kind: 'allowed',
+    record,
+    content: AppBodyContentSchema.parse(record.body.content),
+  };
 }
 
 /**
@@ -116,9 +121,9 @@ export function mergeAppEdit({
   current,
   edit,
 }: {
-  readonly current: AppContent;
+  readonly current: AppBodyContent;
   readonly edit: AppEdit;
-}): AppContent {
+}): AppBodyContent {
   const replacing = new Map(edit.functions.map((fn) => [fn.name, fn]));
   const removed = new Set(edit.removeFunctions);
   const kept = current.functions
@@ -129,5 +134,6 @@ export function mergeAppEdit({
   return {
     program: mergeStatements(current.program, edit.patch, ROOT_STATEMENT),
     functions: [...kept, ...added],
+    actions: [],
   };
 }

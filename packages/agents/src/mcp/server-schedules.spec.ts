@@ -10,6 +10,7 @@ const NOW = new Date('2026-12-23T09:00:00Z');
 
 function agentContent(servers: string[]): AgentContent {
   return {
+    executor: 'model',
     prompt: 'You help.',
     servers,
     model: null,

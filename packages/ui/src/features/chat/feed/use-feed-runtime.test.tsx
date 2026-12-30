@@ -11,8 +11,9 @@ import {
   ComposerPrimitive,
   useAuiState,
 } from '@assistant-ui/react';
-import type { ConversationView } from '@overture-os/contracts';
+import type { ConversationView, PreparedPlace } from '@overture-os/contracts';
 import {
+  type CliChip,
   type ThreadsApiClient,
   ApiRequestError,
   createFeedStore,
@@ -25,12 +26,13 @@ import {
 } from '@overture-os/contracts/testing';
 import {
   act,
+  createTestShellServices,
   render,
   renderHook,
   screen,
   waitFor,
 } from '../../../test-support';
-import { neverSaved, useFeedRuntime } from './use-feed-runtime';
+import { neverSaved, sendFromSeat, useFeedRuntime } from './use-feed-runtime';
 import { createAnnouncerStore } from '../../../announcer-store';
 
 async function loadedFeed(view: ConversationView): Promise<FeedStore> {
@@ -215,5 +217,112 @@ describe('neverSaved - the first message of a new conversation did not go', () =
     },
   ])('$row: may be saved - $saved', ({ uploadFailed, cause, saved }) => {
     expect(neverSaved({ uploadFailed, cause })).toBe(!saved);
+  });
+});
+
+describe('sendFromSeat - the first message to a CLI', () => {
+  const CODEX: CliChip = {
+    cli: 'codex',
+    id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
+    name: 'Codex',
+  };
+
+  /**
+   * Sends "fix it" on the model "old" to a new Codex conversation in the folder C:/work, whose preparation ends as
+   * `place`; `picked` — the model the user picks while it runs.
+   */
+  async function sendTo(place: PreparedPlace, picked: string | null = null) {
+    const view = conversationView();
+    const target = view.thread.id;
+    const steps: string[] = [];
+    const sendThreadMessage = vi.fn(() => {
+      steps.push('server');
+      return Promise.resolve({ messageId: 'm-1' });
+    });
+    const feed = createFeedStore({
+      source: { kind: 'thread', threadId: target },
+      api: {
+        getConversation: () => Promise.resolve(view),
+        sendThreadMessage,
+      } as unknown as ThreadsApiClient,
+      announcer: createAnnouncerStore(),
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+    const composerSeed = createTestShellServices().composerSeed;
+    composerSeed.put(target, { cli: CODEX });
+    composerSeed.chooseFolder(target, 'C:/work');
+    composerSeed.chooseCli(target, { model: 'old', effort: null });
+    const preparePlace = vi.fn(() => {
+      steps.push('computer');
+      if (picked !== null)
+        composerSeed.chooseCli(target, { model: picked, effort: null });
+      return Promise.resolve(place);
+    });
+    await sendFromSeat(feed, 'fix it', {
+      composerSeed,
+      target,
+      computer: {
+        state: vi.fn(),
+        check: vi.fn(),
+        chooseFolder: vi.fn(),
+        placeOf: vi.fn(),
+        preparePlace,
+      },
+    });
+    return {
+      feed,
+      composerSeed,
+      target,
+      steps,
+      preparePlace,
+      sendThreadMessage,
+    };
+  }
+
+  // Catches: the server starting the program before its folder and files are on the computer, or on the main agent.
+  it('prepares the folder on the computer and only then starts the conversation', async () => {
+    const { steps, preparePlace, sendThreadMessage, target } = await sendTo({
+      status: 'ready',
+    });
+
+    expect(steps).toEqual(['computer', 'server']);
+    expect(preparePlace).toHaveBeenCalledWith(
+      target,
+      { folder: 'C:/work' },
+      [],
+    );
+    expect(sendThreadMessage).toHaveBeenCalledWith(
+      target,
+      'fix it',
+      expect.any(String),
+      expect.objectContaining({ agentId: CODEX.id }),
+    );
+  });
+
+  // Catches: a model picked while the message is prepared, wiped or replaced once the message went or was refused.
+  it.each<{ place: PreparedPlace; picked: string | null; kept?: string }>([
+    { place: { status: 'ready' }, picked: 'new', kept: 'new' },
+    { place: { status: 'ready' }, picked: null, kept: undefined },
+    { place: { status: 'folder_unavailable' }, picked: 'new', kept: 'new' },
+    { place: { status: 'folder_unavailable' }, picked: null, kept: 'old' },
+  ])(
+    '$place.status, picked meanwhile: $picked - the field keeps $kept',
+    async ({ place, picked, kept }) => {
+      const { composerSeed, target } = await sendTo(place, picked);
+
+      expect(composerSeed.getState().cliChoices.get(target)?.model).toBe(kept);
+    },
+  );
+
+  // Catches: a message lost, or sent without its agent the next time, when the folder is not there.
+  it('an unavailable folder keeps the text, the agent and the folder, and the server hears nothing', async () => {
+    const { feed, composerSeed, target, sendThreadMessage } = await sendTo({
+      status: 'folder_unavailable',
+    });
+
+    expect(sendThreadMessage).not.toHaveBeenCalled();
+    expect(feed.getState().sendFailure).toMatchObject({ text: 'fix it' });
+    expect(composerSeed.getState().chips.get(target)).toEqual([CODEX]);
+    expect(composerSeed.getState().folders.get(target)).toBe('C:/work');
   });
 });

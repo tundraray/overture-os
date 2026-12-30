@@ -4,6 +4,7 @@ import {
   APP_BOUND_VALUES,
   APP_COMPONENTS,
   APP_ROOT_COMPONENT,
+  PLUGIN_APP_COMPONENTS,
   AppActionSchema,
   type AppComponent,
 } from '@overture-os/contracts';
@@ -13,10 +14,11 @@ import { appRenderer } from './app-components';
 tagSchemaId(AppActionSchema, 'ActionExpression');
 for (const value of APP_BOUND_VALUES) markReactive(value);
 
-/** The web's component set: each component of `APP_COMPONENTS` with its React renderer. */
+/** Every component of the users' apps and of the shipped plugins' apps with its React renderer. */
 export const appComponentLibrary = createLibrary({
   root: APP_ROOT_COMPONENT,
-  components: APP_COMPONENTS.map((component: AppComponent) =>
-    defineComponent({ ...component, component: appRenderer(component.name) }),
+  components: [...APP_COMPONENTS, ...PLUGIN_APP_COMPONENTS].map(
+    (component: AppComponent) =>
+      defineComponent({ ...component, component: appRenderer(component.name) }),
   ),
 });

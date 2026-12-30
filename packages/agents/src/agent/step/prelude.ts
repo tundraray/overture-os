@@ -17,7 +17,11 @@ import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
 import { isDecided, type ParkedCall } from './parked-calls';
-import { stepLogFields, type StepPrelude } from './step-common';
+import {
+  interruptedEvent,
+  stepLogFields,
+  type StepPrelude,
+} from './step-common';
 import { resumeMarkOf, startsTurn } from './deliver';
 
 const { user_message: userMessage } = AgentMessageKindSchema.enum;
@@ -29,15 +33,6 @@ const CONTINUED_EVENT: NewHistoryEntry = {
   kind: 'event',
   content: {
     event: HistoryEventSchema.enum.continued,
-    reason: null,
-    model: null,
-  },
-};
-
-const INTERRUPTED_EVENT: NewHistoryEntry = {
-  kind: 'event',
-  content: {
-    event: HistoryEventSchema.enum.interrupted,
     reason: null,
     model: null,
   },
@@ -137,7 +132,7 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
   const entries: NewHistoryEntry[] = [];
   if (stop !== null) entries.push(stopEvent(stop.withParent));
   if (plan.continuation !== undefined) entries.push(CONTINUED_EVENT);
-  if (plan.interrupted) entries.push(INTERRUPTED_EVENT);
+  if (plan.interrupted) entries.push(interruptedEvent(null));
   return entries;
 }
 
@@ -148,7 +143,7 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
  * will close them. `undefined` when there is nothing to write.
  */
 export async function preludeOf(
-  agent: Pick<BaseAgent, 'callRecords'>,
+  agent: Pick<BaseAgent, 'callRecords' | 'caller'>,
   ctx: StepContext,
   session: Session,
   plan: StepPlan,
@@ -177,7 +172,7 @@ export async function preludeOf(
     patch,
     write: async () => {
       // The results are appended here, ahead of the events the caller appends.
-      await agent.callRecords.closeInterrupted(ctx.taskId, closing);
+      await agent.callRecords.closeInterrupted(agent.caller, closing);
       return events;
     },
   };

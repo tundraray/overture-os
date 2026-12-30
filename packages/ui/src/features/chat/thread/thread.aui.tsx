@@ -66,6 +66,8 @@ import {
 } from './composer-placement';
 import { SeededComposer, TrainerComposer } from './seeded-composer.aui';
 import { FeedTray } from './feed-tray.aui';
+import { CliClosed, useCliClosed } from '../cli/cli-closed';
+import { CliCompacting } from '../cli/cli-lines';
 import { ThoughtAnnouncer } from './thought-announcer';
 
 type ThreadProps = {
@@ -194,8 +196,12 @@ const ThreadRoot: FC<{
     historyPending,
   });
   // KD-3: a quote goes over the field only where the seeded composer stands — the conversation and the beside one.
+  const cliClosed = useCliClosed();
   const takesQuote =
-    seedTarget !== undefined && !DeletedNotice && training === null;
+    seedTarget !== undefined &&
+    !DeletedNotice &&
+    training === null &&
+    cliClosed === null;
   const placement = useThreadComposerPlacement();
 
   return (
@@ -254,7 +260,9 @@ const ThreadRoot: FC<{
                       <>
                         {ArchivedNotice && <ArchivedNotice />}
                         <FeedTray />
-                        {seedTarget === undefined ? (
+                        {cliClosed !== null ? (
+                          <CliClosed reason={cliClosed} />
+                        ) : seedTarget === undefined ? (
                           <Composer
                             sendBlocked={sendBlocked}
                             placeholder={placeholder}
@@ -310,6 +318,7 @@ const ThreadRoot: FC<{
                         {() => <ThreadMessage />}
                       </ThreadPrimitive.Messages>
                     </ChatFeed>
+                    <CliCompacting />
                     <ThoughtAnnouncer />
                   </>
                 )}

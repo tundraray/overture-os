@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from './utils';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { ChevronRightIcon } from 'lucide-react';
 import { ScriptToggle } from './script-toggle';
@@ -44,12 +44,15 @@ function RawBlock({
 
 type Density = keyof typeof VALUE_TEXT;
 
-const ROW_LIST =
-  'grid grid-cols-[fit-content(33.333%)_minmax(0,1fr)] gap-x-3 gap-y-1';
-
-function Row({ row, density }: { row: ValueRow; density: Density }) {
+/** One pair «label — value» of a description list; a nested object or list is a list of its own, indented under its label. */
+function RowPair({
+  row: { label, value },
+  density,
+}: {
+  row: ValueRow;
+  density: Density;
+}) {
   const t = useTranslations('agents');
-  const { label, value } = row;
   const nested = value.kind === 'rows' && value.rows.length > 0;
   return (
     <div className="contents">
@@ -64,33 +67,36 @@ function Row({ row, density }: { row: ValueRow; density: Density }) {
         <dd
           className={cn(
             'text-foreground min-w-0 break-words whitespace-pre-wrap',
-            VALUE_TEXT[density],
+            value.kind === 'code' ? 'font-mono text-mono' : VALUE_TEXT[density],
           )}
         >
-          {value.kind === 'text'
-            ? value.text
-            : value.kind === 'message'
-              ? t(value.key)
-              : EMPTY}
+          {value.kind === 'message'
+            ? t(value.key)
+            : value.kind === 'rows'
+              ? EMPTY
+              : value.text}
         </dd>
       )}
     </div>
   );
 }
 
-/** Rows «label — value» as a description list; a nested object or list is a list of its own, indented under its label. */
-function RowList({
+/** Rows «label — value»; `children` — more pairs of the same list. */
+export function RowList({
   rows,
   density,
+  children,
 }: {
   rows: readonly ValueRow[];
   density: Density;
+  children?: ReactNode;
 }) {
   return (
-    <dl className={ROW_LIST}>
+    <dl className="grid grid-cols-[fit-content(33.333%)_minmax(0,1fr)] gap-x-3 gap-y-1">
       {rows.map((row) => (
-        <Row key={row.key} row={row} density={density} />
+        <RowPair key={row.key} row={row} density={density} />
       ))}
+      {children}
     </dl>
   );
 }
@@ -144,10 +150,7 @@ export function ValueRows({
     >
       <p className={CAPTION}>{label}</p>
       {(rows.length > 0 || script !== undefined) && (
-        <dl className={ROW_LIST}>
-          {rows.map((row) => (
-            <Row key={row.key} row={row} density={density} />
-          ))}
+        <RowList rows={rows} density={density}>
           {script !== undefined && (
             <div className="contents">
               <dt className={cn(CAPTION, 'pt-0.5 break-words')}>
@@ -156,7 +159,7 @@ export function ValueRows({
               <ScriptToggle script={script.text} density={density} />
             </div>
           )}
-        </dl>
+        </RowList>
       )}
       {disclosure && (
         <button

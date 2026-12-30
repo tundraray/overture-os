@@ -1,5 +1,5 @@
 {
-  "id": "57251f20-0b67-4591-8b60-e7d062c60b15",
+  "id": "ea5a11a7-3cd2-4980-9e3d-4bc5240a2252",
   "prevId": "5d6127c7-d09c-479b-bf7a-a48803cd0b88",
   "version": "7",
   "dialect": "postgresql",
@@ -477,13 +477,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "purpose": {
-          "name": "purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'turn'"
-        },
         "called_at": {
           "name": "called_at",
           "type": "timestamp with time zone",
@@ -563,12 +556,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "runtime_model_calls_purpose_check": {
-          "name": "runtime_model_calls_purpose_check",
-          "value": "\"app\".\"runtime_model_calls\".\"purpose\" in ('turn', 'compaction', 'schedule')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.conversations": {
@@ -770,13 +758,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "followed_by_assistant": {
-          "name": "followed_by_assistant",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "archived_at": {
           "name": "archived_at",
@@ -1160,7 +1141,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"messages\".\"kind\" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result')",
+          "where": "\"app\".\"messages\".\"kind\" in ('procedure_operation', 'action_call', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1179,22 +1160,6 @@
           "where": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'model_answer', 'tool_result')",
           "concurrently": false,
           "method": "gin",
-          "with": {}
-        },
-        "messages_sent_idx": {
-          "name": "messages_sent_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"app\".\"messages\".\"kind\" = 'tool_sent'",
-          "concurrently": false,
-          "method": "btree",
           "with": {}
         }
       },
@@ -1228,11 +1193,11 @@
       "checkConstraints": {
         "messages_kind_check": {
           "name": "messages_kind_check",
-          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction', 'platform_message')"
+          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'action_call', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result', 'notice', 'event', 'compaction', 'platform_message')"
         },
         "messages_call_id_check": {
           "name": "messages_call_id_check",
-          "value": "(\"app\".\"messages\".\"call_id\" is not null) = (\"app\".\"messages\".\"kind\" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result'))"
+          "value": "(\"app\".\"messages\".\"call_id\" is not null) = (\"app\".\"messages\".\"kind\" in ('procedure_operation', 'action_call', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result'))"
         }
       },
       "isRLSEnabled": false
@@ -1415,7 +1380,7 @@
         },
         "code_calls_refusal_reason_check": {
           "name": "code_calls_refusal_reason_check",
-          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'code_run_limit', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved', 'unread_message')"
+          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'code_run_limit', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved', 'plugin_off', 'desktop_required')"
         }
       },
       "isRLSEnabled": false
@@ -2156,19 +2121,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "assistant_thread_id": {
-          "name": "assistant_thread_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "assistant_name": {
-          "name": "assistant_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2198,21 +2150,6 @@
           "columns": [
             {
               "expression": "login",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "identity_users_assistant_thread_id_idx": {
-          "name": "identity_users_assistant_thread_id_idx",
-          "columns": [
-            {
-              "expression": "assistant_thread_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3316,7 +3253,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"agents\".\"owner_id\" is null and \"app\".\"agents\".\"deleted_at\" is null",
+          "where": "\"app\".\"agents\".\"owner_id\" is null and \"app\".\"agents\".\"plugin_id\" is null and \"app\".\"agents\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3408,11 +3345,11 @@
         },
         "agents_builtin_key_check": {
           "name": "agents_builtin_key_check",
-          "value": "\"app\".\"agents\".\"builtin_key\" is null or (\"app\".\"agents\".\"owner_id\" is null and \"app\".\"agents\".\"builtin_key\" in ('chat', 'assistant', 'agent', 'deep_agent', 'trainer', 'judge'))"
+          "value": "\"app\".\"agents\".\"builtin_key\" is null or (\"app\".\"agents\".\"owner_id\" is null and case when \"app\".\"agents\".\"kind\" = 'plugin' then \"app\".\"agents\".\"builtin_key\" in ('project_folder') else \"app\".\"agents\".\"builtin_key\" in ('chat', 'agent', 'deep_agent', 'trainer', 'judge') end)"
         },
         "agents_plugin_id_check": {
           "name": "agents_plugin_id_check",
-          "value": "\"app\".\"agents\".\"plugin_id\" is null or (\"app\".\"agents\".\"owner_id\" is not null and \"app\".\"agents\".\"builtin_key\" is null and \"app\".\"agents\".\"kind\" <> 'plugin')"
+          "value": "\"app\".\"agents\".\"plugin_id\" is null or (\"app\".\"agents\".\"builtin_key\" is null and \"app\".\"agents\".\"kind\" <> 'plugin')"
         },
         "agents_deleted_at_check": {
           "name": "agents_deleted_at_check",
@@ -5731,13 +5668,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "led_by": {
-          "name": "led_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'user'"
-        },
         "title": {
           "name": "title",
           "type": "text",
@@ -5878,7 +5808,7 @@
       "checkConstraints": {
         "tracker_tasks_status_check": {
           "name": "tracker_tasks_status_check",
-          "value": "\"app\".\"tracker_tasks\".\"status\" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled', 'failed')"
+          "value": "\"app\".\"tracker_tasks\".\"status\" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled')"
         },
         "tracker_tasks_priority_check": {
           "name": "tracker_tasks_priority_check",
@@ -6058,13 +5988,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "links": {
-          "name": "links",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6147,7 +6070,7 @@
       "checkConstraints": {
         "tracker_task_events_kind_check": {
           "name": "tracker_task_events_kind_check",
-          "value": "\"app\".\"tracker_task_events\".\"kind\" in ('comment', 'status', 'progress')"
+          "value": "\"app\".\"tracker_task_events\".\"kind\" in ('comment', 'status')"
         },
         "tracker_task_events_author_check": {
           "name": "tracker_task_events_author_check",
@@ -6155,11 +6078,11 @@
         },
         "tracker_task_events_status_check": {
           "name": "tracker_task_events_status_check",
-          "value": "\"app\".\"tracker_task_events\".\"status\" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled', 'failed')"
+          "value": "\"app\".\"tracker_task_events\".\"status\" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled')"
         },
         "tracker_task_events_content_check": {
           "name": "tracker_task_events_content_check",
-          "value": "case \"app\".\"tracker_task_events\".\"kind\" when 'comment' then \"app\".\"tracker_task_events\".\"text\" is not null and \"app\".\"tracker_task_events\".\"status\" is null when 'status' then \"app\".\"tracker_task_events\".\"text\" is null and \"app\".\"tracker_task_events\".\"status\" is not null when 'progress' then \"app\".\"tracker_task_events\".\"text\" is not null end"
+          "value": "(\"app\".\"tracker_task_events\".\"text\" is not null) = (\"app\".\"tracker_task_events\".\"kind\" = 'comment') and (\"app\".\"tracker_task_events\".\"status\" is not null) = (\"app\".\"tracker_task_events\".\"kind\" = 'status')"
         }
       },
       "isRLSEnabled": false

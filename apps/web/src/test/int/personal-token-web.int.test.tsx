@@ -166,6 +166,7 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
               waitReason: null,
               contextTokens: null,
               compactionThreshold: 180_000,
+              cli: null,
               costUsd: 0,
             },
             entries: [

@@ -54,7 +54,11 @@ const colleague = {
     name: 'Anna',
     disabled: false,
   },
-  plugin: { id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', name: 'sre-tools' },
+  plugin: {
+    id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+    name: 'sre-tools',
+    key: null,
+  },
 } satisfies Pick<
   RecordSummary,
   'kind' | 'name' | 'canEdit' | 'author' | 'plugin'

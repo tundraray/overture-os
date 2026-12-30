@@ -30,6 +30,7 @@ type AgentFields = Omit<AgentContent, 'skills'>;
 
 function agentFields(fields: Partial<AgentFields> = {}): AgentFields {
   return {
+    executor: 'model',
     prompt: 'Review the payments',
     servers: ['sentry'],
     model: HAIKU,

@@ -55,6 +55,8 @@ const MessagePayloadSchemas = {
     mentions: z.array(MentionSchema),
     /** What the user had open, carried into its entry as it is. */
     context: MessageContextSchema.nullable(),
+    /** The computer the message was written on, carried into its entry as it is. */
+    installationId: z.uuid().nullable(),
     resume: ResumeMarkSchema.optional(),
   }),
   agent_message: z.object({
@@ -161,6 +163,15 @@ export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
   return undefined;
 }
 
+/** The user's message in the queue as he sent it; `undefined` — a message of another kind. */
+export function userMessageOf(
+  message: Pick<StepMessage, 'kind' | 'payload'>,
+): z.infer<typeof MessagePayloadSchemas.user_message> | undefined {
+  return message.kind === userMessage
+    ? MessagePayloadSchemas.user_message.parse(message.payload)
+    : undefined;
+}
+
 async function childReport(
   agent: Pick<BaseAgent, 'messageRows'>,
   notice: ChildFinishedPayload,
@@ -241,7 +252,7 @@ async function scriptNotice(
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
  * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
  * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what
- * it waits for (turn-context KD-6). A `conversation_news` is a `notice` with the news. A question and a script have no session, so only a
+ * it waits for. A `conversation_news` is a `notice` with the news. A question and a script have no session, so only a
  * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
  */
 export async function entriesOf(
@@ -280,8 +291,16 @@ export async function entriesOf(
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
     if (message.kind === userMessage) {
-      const { text, tools, schedule, fromAssistant, files, mentions, context } =
-        MessagePayloadSchemas.user_message.parse(message.payload);
+      const {
+        text,
+        tools,
+        schedule,
+        fromAssistant,
+        files,
+        mentions,
+        context,
+        installationId,
+      } = MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
         content: {
@@ -294,6 +313,7 @@ export async function entriesOf(
           files,
           mentions,
           context,
+          installationId,
         },
       });
     } else if (message.kind === agentMessage) {
@@ -365,29 +385,34 @@ export async function writeDelivered(
   > & {
     readonly history: Pick<BaseAgent['history'], 'append'>;
   },
-  end: Pick<TaskEndHookInput, 'taskId' | 'ownerId' | 'failure' | 'delivered'>,
+  end: Pick<
+    TaskEndHookInput,
+    'taskId' | 'rootId' | 'ownerId' | 'status' | 'failure' | 'delivered'
+  >,
 ): Promise<void> {
   const { taskId, ownerId, delivered } = end;
   const failure = RuntimeFailureReasonSchema.safeParse(end.failure?.reason);
-  if (delivered.length === 0 && !failure.success) return;
-  const { type, input } = await agent.tasks.get(taskId, agentOwner(end));
-  const entries = await entriesOf(agent, {
-    taskId,
-    ownerId,
-    type,
-    input,
-    messages: delivered,
-  });
-  await agent.history.append(taskId, [
-    ...entries,
-    ...(failure.success ? [failedEvent(failure.data, null)] : []),
-  ]);
+  if (delivered.length > 0) {
+    const { type, input } = await agent.tasks.get(taskId, agentOwner(end));
+    await agent.history.append(
+      taskId,
+      await entriesOf(agent, {
+        taskId,
+        ownerId,
+        type,
+        input,
+        messages: delivered,
+      }),
+    );
+  }
+  if (failure.success)
+    await agent.history.append(taskId, [failedEvent(failure.data, null)]);
 }
 
 /**
  * Whether the step's messages hold more than an `interrupt`: a question's `child_finished` is no more than it
  * (the tool step reads the answer), so an interrupt with it still only closes the calls and waits. Nor is a
- * `compact`, a command and not a message to the agent (context-compaction KD-8): it leaves the `interrupted` mark.
+ * `compact`, a command and not a message to the agent: it leaves the `interrupted` mark.
  */
 export async function hasOtherMessages(
   agent: Pick<BaseAgent, 'tasks'>,

@@ -12,15 +12,31 @@ import { formatListTime } from './formats';
 
 export type MarkEvent = 'continued' | 'compacted' | 'compaction_failed';
 
+/** The line of a compaction that is going on. */
+export const COMPACTING_ICON = FoldVerticalIcon;
+
 const MARK_ICON: Record<MarkEvent, LucideIcon> = {
   continued: HistoryIcon,
   compacted: FoldVerticalIcon,
   compaction_failed: ArchiveXIcon,
 };
 
-export function HistoryMark({ event, at }: { event: MarkEvent; at: string }) {
-  const t = useTranslations('agents.event');
-  return <MarkLine Icon={MARK_ICON[event]} text={t(event)} at={at} />;
+/** `cli` — the name of the CLI that keeps its context itself; null — a model's conversation. */
+export function HistoryMark({
+  event,
+  at,
+  cli,
+}: {
+  event: MarkEvent;
+  at: string;
+  cli: string | null;
+}) {
+  const t = useTranslations('agents');
+  const text =
+    cli === null || event === 'continued'
+      ? t(`event.${event}`)
+      : t(`cli.${event}`, { cli });
+  return <MarkLine Icon={MARK_ICON[event]} text={text} at={at} />;
 }
 
 /** A line that marks a moment, not a status: a static muted icon, the text and the time. */
@@ -31,7 +47,8 @@ export function MarkLine({
 }: {
   Icon: LucideIcon;
   text: ReactNode;
-  at: string;
+  /** `null` — it is still going on. */
+  at: string | null;
 }) {
   const format = useFormatter();
   return (
@@ -43,12 +60,16 @@ export function MarkLine({
         <StatusGlyph Icon={Icon} spinning={false} />
       </span>
       <span className="min-w-0 truncate">{text}</span>
-      <span aria-hidden className="shrink-0">
-        ·
-      </span>
-      <time dateTime={at} className="shrink-0 tabular-nums">
-        {formatListTime(format, at)}
-      </time>
+      {at !== null && (
+        <>
+          <span aria-hidden className="shrink-0">
+            ·
+          </span>
+          <time dateTime={at} className="shrink-0 tabular-nums">
+            {formatListTime(format, at)}
+          </time>
+        </>
+      )}
     </p>
   );
 }

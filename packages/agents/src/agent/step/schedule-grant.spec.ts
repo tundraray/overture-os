@@ -20,6 +20,7 @@ const message = (scheduleId: string | null): NewHistoryEntry => ({
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 });
 const answer = (tools: number): NewHistoryEntry =>

@@ -1,4 +1,5 @@
 import type {
+  CliExecutor,
   ConversationState,
   NotificationLevel,
 } from '@overture-os/contracts';
@@ -18,6 +19,8 @@ export type ThreadListEntry = {
    * import icon (history-organisation MC-17); `null` — its own history.
    */
   origin: ThreadOrigin | null;
+  /** The CLI the conversation is with; `null` — with an agent on a model. */
+  executor: CliExecutor | null;
   /** What the conversation is doing (improvements IM-09); `null` — read and idle, no mark. */
   state: ConversationState | null;
   /** The main agent has answered in it (read-marks KD-4). */

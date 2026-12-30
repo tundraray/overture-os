@@ -1160,12 +1160,11 @@ export type FieldCandidates = {
  * versions — its composition without those to be removed, read by `plugin.id` — and the system records.
  */
 export function useFieldCandidates(
-  plugin: { id: string; name: string } | null,
+  plugin: RecordSummary['plugin'],
 ): FieldCandidates {
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
   const pluginId = plugin?.id ?? null;
-  const pluginName = plugin?.name ?? null;
   const read = useResource(
     () =>
       pluginId === null ? Promise.resolve(null) : libraryApi.get(pluginId),
@@ -1176,26 +1175,26 @@ export function useFieldCandidates(
   useReloadOnReconnect(read);
   const detail = read.data;
   return useMemo(() => {
-    if (pluginId === null || pluginName === null)
+    if (plugin === null)
       return {
         rows: records === null ? null : [...records.values()],
         plugin: null,
       };
     if (records === null || detail == null)
-      return { rows: null, plugin: pluginName };
+      return { rows: null, plugin: plugin.name };
     const own = (detail.composition?.records ?? [])
       .filter((row) => row.draft !== 'removed')
       .map((row) => ({
         id: row.id,
         kind: row.kind,
         name: row.name,
-        plugin: { id: pluginId, name: pluginName },
+        plugin,
       }));
     const system = [...records.values()].filter(
       (row) => row.author === null && row.plugin === null,
     );
-    return { rows: [...own, ...system], plugin: pluginName };
-  }, [records, detail, pluginId, pluginName]);
+    return { rows: [...own, ...system], plugin: plugin.name };
+  }, [records, detail, plugin]);
 }
 
 type AgentsFieldProps = {

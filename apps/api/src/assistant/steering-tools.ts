@@ -123,7 +123,7 @@ export function createSteeringTools(options: {
         .sendWithoutKey(
           target.rootId,
           caller.ownerId,
-          { text: args.message },
+          { text: args.message, installationId: null },
           { fromAssistant: true },
         )
         .catch((error: unknown) => {

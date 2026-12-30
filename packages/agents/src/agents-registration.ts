@@ -1,13 +1,17 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPES,
+  CLI_AGENT_TASK_TYPE,
   CODE_RUN_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
+  DelayedMessagesRepository,
   MessagesRepository,
+  RuntimeInboxRepository,
   RuntimeModelCallsRepository,
+  RuntimeTasksRepository,
 } from '@overture-os/db';
 import {
   HandlerRegistry,
@@ -30,6 +34,7 @@ import { writePartialAnswer } from './agent/step/partial-answer';
 import { closeSentCalls } from './agent/step/sent-calls';
 import { AGENTS_CONFIG, AGENTS_LOGGER } from './agents.tokens';
 import type { AgentsConfig } from './config';
+import { endCliTurn } from './cli/cli-end';
 import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
 import { ConversationNews } from './session/conversation-news';
@@ -42,12 +47,13 @@ import { CodeRunTask } from './tools/run-code/code-run-task';
 import { ToolRegistry } from './tools/tool-registry';
 
 /**
- * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`)
+ * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`, `CliAgent`)
  * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
  * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end,
- * the closing of the calls an ended agent had sent as a task end hook,
+ * the closing of the calls an ended agent had sent, and of its open calls of plugins' actions, as a task end hook,
+ * the closing of a CLI's turn as a task end hook of `cli_agent` tasks,
  * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
- * into the history, the news of a followed conversation's failure as a task end hook, the summary of a nightly review (daily-learning NFR-01) as a task end hook of `memory_review` tasks,
+ * into the history, the news of a followed conversation's failure as a task end hook, the summary of a nightly review as a task end hook of `memory_review` tasks,
  * and the handler of a background script's task with its end hook.
  * Once every module has registered its external tools it closes the registry.
  */
@@ -55,6 +61,8 @@ import { ToolRegistry } from './tools/tool-registry';
 const SENT_CALLS_HOOK = 'agents.sent-calls';
 /** The name of the partial answer's hooks in the runtime. */
 const PARTIAL_ANSWER_HOOK = 'agents.partial-answer';
+/** The name of the hook that closes the turn of a CLI with its task. */
+const CLI_END_HOOK = 'agents.cli-end';
 /** The name of the hook that keeps the messages of a failed or lost step and marks a runtime failure. */
 const DELIVERED_MESSAGES_HOOK = 'agents.delivered-messages';
 /** The name of the hook that tells the assistant a conversation it follows failed. */
@@ -85,26 +93,32 @@ export class AgentsRegistration
     private readonly endHooks: Pick<TaskEndHooks, 'register'>,
     @Inject(ModelClient) private readonly modelClient: ModelClient,
     @Inject(History) private readonly history: History,
+    @Inject(CallRecords)
+    private readonly callRecords: Pick<CallRecords, 'close'>,
     @Inject(Sessions) private readonly sessions: Sessions,
     @Inject(MessagesRepository)
     private readonly messageRows: MessagesRepository,
+    @Inject(RuntimeInboxRepository)
+    private readonly inboxRows: RuntimeInboxRepository,
     @Inject(TaskControl)
     private readonly tasks: Pick<TaskControl, 'get' | 'listTree'>,
     @Inject(ConversationsRepository)
     private readonly sessionRows: Pick<
       ConversationsRepository,
-      'find' | 'setFollowedByAssistant'
+      'find' | 'update' | 'setFollowedByAssistant'
     >,
     @Inject(RuntimeModelCallsRepository)
     private readonly modelCalls: Pick<RuntimeModelCallsRepository, 'sumTree'>,
     @Inject(CodeRunTask)
     private readonly codeRunTask: Pick<CodeRunTask, 'step' | 'ended'>,
-    @Inject(CallRecords)
-    private readonly callRecords: Pick<CallRecords, 'close'>,
     @Inject(ScriptChanges)
     private readonly scriptChanges: Pick<ScriptChanges, 'after'>,
     @Inject(ConversationNews)
     private readonly news: Pick<ConversationNews, 'failed'>,
+    @Inject(DelayedMessagesRepository)
+    private readonly delayedRows: Pick<DelayedMessagesRepository, 'insert'>,
+    @Inject(RuntimeTasksRepository)
+    private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
   ) {}
 
   onModuleInit(): void {
@@ -130,6 +144,22 @@ export class AgentsRegistration
     this.endHooks.register(PARTIAL_ANSWER_HOOK, async (end) => {
       if (end.status === 'stopped')
         await writePartialAnswer(partialAnswer, end, 'stop');
+    });
+    const cliEnd = {
+      history: this.history,
+      sessions: this.sessions,
+      messageRows: this.messageRows,
+      tasks: this.tasks,
+      scriptChanges: this.scriptChanges,
+      conversationRows: this.sessionRows,
+      inboxRows: this.inboxRows,
+      delayedRows: this.delayedRows,
+      signals: this.signals,
+      logger: this.logger.child({ service: 'agents.cli-end' }),
+    };
+    // Ahead of the delivered messages: the results of the calls precede the event that ends the turn.
+    this.endHooks.register(CLI_END_HOOK, async (end) => {
+      if (end.type === CLI_AGENT_TASK_TYPE) await endCliTurn(cliEnd, end);
     });
     this.endHooks.register(DELIVERED_MESSAGES_HOOK, async (end) => {
       // Only an agent has a history to write into.

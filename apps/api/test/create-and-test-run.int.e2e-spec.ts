@@ -61,7 +61,11 @@ import {
   useRunModels,
 } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
-import { createTestApp, type TestApp } from './support/createTestApp';
+import {
+  appOfBoot,
+  createTestApp,
+  type TestApp,
+} from './support/createTestApp';
 import {
   createRecord,
   deepAgentBody,
@@ -510,14 +514,7 @@ async function foreignAgent(role: RunRole, tag: string) {
 }
 
 /** The app of the current boot, as the restores of `useRunModels` and `pointBuiltinsAt` reach it after the restart. */
-const liveApp = new Proxy({} as TestApp['app'], {
-  get(_target, property) {
-    const value: unknown = Reflect.get(harness.app, property);
-    return typeof value === 'function'
-      ? (value as (...args: unknown[]) => unknown).bind(harness.app)
-      : value;
-  },
-});
+const liveApp = appOfBoot(() => harness);
 
 function boot(): Promise<TestApp> {
   return createTestApp({

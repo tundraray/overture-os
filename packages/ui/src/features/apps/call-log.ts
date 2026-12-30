@@ -5,8 +5,18 @@ import type { CallOutcome } from './call-outcome';
 export type StartedCall = {
   name: string;
   outcome: Promise<CallOutcome>;
-  /** Before the call ends: its outcome is a control's own, and blocks reading the same call do not get it. */
+  /**
+   * In the same task as the call's start: a control pressed it, so the outcome is the control's own, and blocks
+   * reading the same call do not get it.
+   */
   claim: () => void;
+};
+
+/** The side of a started call that runs it. */
+type RunningCall = {
+  /** A control pressed the call; otherwise it is a query of the screen. */
+  isClaimed: () => boolean;
+  end: (outcome: CallOutcome) => void;
 };
 
 /**
@@ -22,8 +32,7 @@ export type CallLogState = {
   unavailable: boolean;
   /** A call was answered that the viewer has not consented to the app's version. */
   consentRequired: boolean;
-  /** A call starts; the returned function takes its outcome when it ends. */
-  start: (name: string, args: unknown) => (outcome: CallOutcome) => void;
+  start: (name: string, args: unknown) => RunningCall;
 };
 
 export type CallLog = StoreApi<CallLogState>;
@@ -45,16 +54,19 @@ export function createCallLog(): CallLog {
         claimed = true;
       };
       set({ lastCall: { name, outcome: ended.promise, claim } });
-      return (outcome) => {
-        set((state) => ({
-          outcomes: claimed
-            ? state.outcomes
-            : { ...state.outcomes, [callKey(name, args)]: outcome },
-          unavailable: state.unavailable || outcome.kind === 'unavailable',
-          consentRequired:
-            state.consentRequired || outcome.kind === 'consent_required',
-        }));
-        ended.resolve(outcome);
+      return {
+        isClaimed: () => claimed,
+        end: (outcome) => {
+          set((state) => ({
+            outcomes: claimed
+              ? state.outcomes
+              : { ...state.outcomes, [callKey(name, args)]: outcome },
+            unavailable: state.unavailable || outcome.kind === 'unavailable',
+            consentRequired:
+              state.consentRequired || outcome.kind === 'consent_required',
+          }));
+          ended.resolve(outcome);
+        },
       };
     },
   }));

@@ -134,11 +134,13 @@ export function toAgentTree(
   return nodesOf(parentId);
 }
 
-/** A message without its context, which only the agent reads. */
-function withoutContext<Content extends { readonly context: unknown }>({
-  context: _context,
-  ...shown
-}: Content) {
+/** A message without its context, which only the agent reads, and the computer it was written on, which no client learns. */
+function shownMessage<
+  Content extends {
+    readonly context: unknown;
+    readonly installationId?: string | null;
+  },
+>({ context: _context, installationId: _installationId, ...shown }: Content) {
   return shown;
 }
 
@@ -160,12 +162,15 @@ export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
           toolCalls: entry.content.toolCalls.map((call) => ({ ...call })),
           reasoning: entry.content.reasoning,
           firstTokenAt: entry.content.firstTokenAt,
+          ...(entry.content.parentCallId === undefined
+            ? {}
+            : { parentCallId: entry.content.parentCallId }),
         },
       };
     case 'task':
-      return { ...entry, createdAt, content: withoutContext(entry.content) };
+      return { ...entry, createdAt, content: shownMessage(entry.content) };
     case 'user_message':
-      return { ...entry, createdAt, content: withoutContext(entry.content) };
+      return { ...entry, createdAt, content: shownMessage(entry.content) };
     default:
       return { ...entry, createdAt };
   }
@@ -354,7 +359,7 @@ const {
  * `interrupt` is left out: it carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
  * shows only as the turn running again; so is a `compact` (context-compaction KD-8), a command the history's row
  * shows done; so is a subagent's `child_waiting` (turn-context KD-6), which its
- * card shows; so is a followed conversation's `conversation_news`; so is the end of a question (data-model/design-runtime.md): the decision shows it. `confirmations` —
+ * card shows; so is a followed conversation's `conversation_news`; so is the end of a question: the decision shows it. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
  * holds only these eight.
  */
@@ -393,7 +398,7 @@ export function toPending(
       switch (message.kind) {
         case userMessage: {
           const payload = UserPayloadSchema.parse(message.payload);
-          return { ...base, source: 'user', ...withoutContext(payload) };
+          return { ...base, source: 'user', ...shownMessage(payload) };
         }
         case agentMessage:
           return {

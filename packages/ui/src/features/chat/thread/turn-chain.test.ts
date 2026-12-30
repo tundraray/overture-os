@@ -108,13 +108,14 @@ describe('turnPathOf', () => {
 describe('chainCountsOf', () => {
   it.each([
     [
-      'a tool error and a lost server are failed; a refusal is not',
+      'a tool error, a lost server and an unknown outcome are failed; a refusal is not',
       [
         call({ outcome: 'tool_error' }),
         call({ outcome: 'transport_failure' }),
+        call({ outcome: 'unknown' }),
         call({ outcome: 'refused' }),
       ],
-      { calls: 3, failed: 2, steps: 3, thoughtOnly: false },
+      { calls: 4, failed: 3, steps: 4, thoughtOnly: false },
     ],
     [
       'reasoning parts next to each other are one step, sources none',

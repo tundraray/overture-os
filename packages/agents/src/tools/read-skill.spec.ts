@@ -129,6 +129,7 @@ function versionOf(preloaded: readonly SkillVersion[]): AgentVersion {
     personalOwnerId: null,
     kind: 'agent',
     content: {
+      executor: 'model',
       prompt: 'Help.',
       servers: [],
       model: 'anthropic/claude-haiku-5-5',
@@ -220,6 +221,8 @@ async function read(
     logger,
     guard: (async () => {}) as never,
     toEnd: false,
+    deadline: Number.MAX_SAFE_INTEGER,
+    yieldSlot: () => {},
   });
   if (result.kind === 'background')
     throw new Error('reading a skill runs no script');

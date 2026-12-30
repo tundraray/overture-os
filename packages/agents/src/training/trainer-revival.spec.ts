@@ -54,6 +54,7 @@ async function revive(facts: Case) {
             files: [],
             mentions: [],
             context: null,
+            installationId: null,
           },
         }),
       },

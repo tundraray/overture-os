@@ -13,11 +13,11 @@ export type RowValueKey =
   | 'taskCard.chatAgent';
 
 /**
- * A value as a row shows it: plain text, a word of the page's language that `ValueRows` translates, or the rows of
- * a nested object or list; none of an empty one.
+ * A value as a row shows it: plain text, a path or a command in the monospace style, a word of the page's language
+ * that `ValueRows` translates, or the rows of a nested object or list; none of an empty one.
  */
 export type RowValue =
-  | { kind: 'text'; text: string }
+  | { kind: 'text' | 'code'; text: string }
   | { kind: 'message'; key: RowValueKey }
   | { kind: 'rows'; rows: ValueRow[] };
 

@@ -8,7 +8,7 @@
 |---|---|---|
 | Выведено из кода | `packages/*`, `apps/api`, `apps/web`, `apps/desktop` | слои, раскладка пакетов, репозиторий и сервис, модули NestJS, объект агента на один шаг |
 | Решения владельца | [agent-platform/prd.md](../features/agent-platform/prd.md), Constraints; [CLAUDE.md](../../CLAUDE.md), Code rules и Logging | слои `runtime ← agents ← приложения`, общий пакет `common`, логирование |
-| ADR | [ADR-0001](../adr/ADR-0001-durable-runtime-owner.md), [ADR-0003](../adr/ADR-0003-drizzle-data-layer.md), [ADR-0004](../adr/ADR-0004-agent-framework-packages.md), [ADR-0022](../adr/ADR-0022-one-database-and-nestjs-modules.md), [ADR-0023](../adr/ADR-0023-live-task-objects-one-stepping-process.md), [ADR-0028](../adr/ADR-0028-shared-chat-shell.md), [ADR-0029](../adr/ADR-0029-desktop-window-server-origin.md) | runtime — владелец состояния задач; Drizzle и миграции; правила приватных пакетов; одна база и модули NestJS; один процесс шагов, объект агента живёт один шаг; общая оболочка чата Web и Desktop; путь запросов окна Desktop к API |
+| ADR | [ADR-0001](../adr/ADR-0001-durable-runtime-owner.md), [ADR-0003](../adr/ADR-0003-drizzle-data-layer.md), [ADR-0004](../adr/ADR-0004-agent-framework-packages.md), [ADR-0022](../adr/ADR-0022-one-database-and-nestjs-modules.md), [ADR-0023](../adr/ADR-0023-live-task-objects-one-stepping-process.md), [ADR-0028](../adr/ADR-0028-shared-chat-shell.md), [ADR-0029](../adr/ADR-0029-desktop-window-server-origin.md), [ADR-0032](../adr/ADR-0032-local-call-address-and-command-stream.md) | runtime — владелец состояния задач; Drizzle и миграции; правила приватных пакетов; одна база и модули NestJS; один процесс шагов, объект агента живёт один шаг; общая оболочка чата Web и Desktop; путь запросов окна Desktop к API; адрес вызова и поток команд к одному Desktop |
 | Design Docs | раздел Used In каждого паттерна | паттерны каталога |
 
 ## Style
@@ -61,7 +61,7 @@ flowchart TB
     class web,desktop,ui,client,api,agents,runner,runtime,db,contracts,common unchanged
 ```
 
-Стрелка значит «зависит от». Пакет может зависеть от любого пакета ниже себя по стрелкам. Из пакетов монорепозитория Web и [Desktop](../features/hybrid-workspace/design-desktop.md) импортируют только `ui`, `client`, `contracts` и `common`. Оболочка чата одна на оба приложения и лежит в `ui`; она и операции чата независимы от Next.js и Electron. Что приложения делают по-разному, оболочка получает от них самих ([app-platform.md](./patterns/app-platform.md)). В Web беседу выбирает маршрут, в Desktop — вкладка. Окно Desktop зовёт `/api/...` тем же общим клиентом, что и Web. Сеть и сессия Desktop остаются в главном процессе: он пересылает запрос окна на сервер со своей сессией ([ADR-0029](../adr/ADR-0029-desktop-window-server-origin.md)). Через `preload` окно вызывает только именованные операции, которых у страницы нет: вход, окно, уведомления, системный браузер.
+Стрелка значит «зависит от». Пакет может зависеть от любого пакета ниже себя по стрелкам. Из пакетов монорепозитория Web и [Desktop](../features/hybrid-workspace/design-desktop.md) импортируют только `ui`, `client`, `contracts` и `common`. Оболочка чата одна на оба приложения и лежит в `ui`; она и операции чата независимы от Next.js и Electron. Что приложения делают по-разному, оболочка получает от них самих ([app-platform.md](./patterns/app-platform.md)). В Web беседу выбирает маршрут, в Desktop — вкладка. Окно Desktop зовёт `/api/...` тем же общим клиентом, что и Web. Сеть и сессия Desktop остаются в главном процессе: он пересылает запрос окна на сервер со своей сессией ([ADR-0029](../adr/ADR-0029-desktop-window-server-origin.md)). Через `preload` окно вызывает только именованные операции, которых у страницы нет: вход, окно, уведомления, системный браузер. В обратную сторону сервер обращается к главному процессу командами: работа на компьютере сотрудника идёт там, а окно её не видит ([desktop-command.md](./patterns/desktop-command.md), [desktop-executor.md](./patterns/desktop-executor.md)).
 
 | Слой | Что держит | Где | NestJS |
 |---|---|---|---|
@@ -125,6 +125,8 @@ flowchart TB
 | Логирование через `common` | как любой код пишет лог в консоль и Sentry, не утекая секретами | [logging.md](./patterns/logging.md) |
 | Маршрут с файлом | как маршрут `apps/api` принимает файл с пределом из настроек и отдаёт его на скачивание | [binary-route.md](./patterns/binary-route.md) |
 | Внешний вызов с таймаутом и исходом | как сервер зовёт чужую систему, не зависая на её молчании и не выдавая секрет в лог, и как тест подменяет этот вызов | [outbound-call.md](./patterns/outbound-call.md) |
+| Команда одному Desktop | как сервер поручает работу одному компьютеру сотрудника и узнаёт её итог или обрыв | [desktop-command.md](./patterns/desktop-command.md) |
+| Исполнитель в главном процессе Desktop | как главный процесс работает с файлами и программами по чужим аргументам, не выходя из папки и не запуская лишнего | [desktop-executor.md](./patterns/desktop-executor.md) |
 
 **Данные**
 
@@ -160,11 +162,12 @@ flowchart TB
 | Корень беседы из готовой истории | как новая беседа начинается с записей другой беседы или файла, и агент продолжает с них | [root-from-history.md](./patterns/root-from-history.md) |
 | Объект агента | как класс агента получает зависимости без конструктора и строится заново на каждый шаг через `ModuleRef.create` | [agent-object.md](./patterns/agent-object.md) |
 | Блок промпта шага | как модель на каждом шаге видит живое состояние из таблиц, которое переживает сжатие истории | [step-prompt-block.md](./patterns/step-prompt-block.md) |
-| Метка сообщения | как сообщение сотрудника меняет правила инструментов на все шаги своего хода и несёт то, что было открыто при отправке | [message-mark.md](./patterns/message-mark.md) |
+| Метка сообщения | как сообщение сотрудника меняет правила инструментов на все шаги своего хода и несёт то, что было открыто при отправке, и компьютер, где его написали | [message-mark.md](./patterns/message-mark.md) |
 | Отметка модели каталога | как способность модели, которую отметил администратор, доходит до вызова модели | [model-capability-flag.md](./patterns/model-capability-flag.md) |
 | Чтение текста страницами | как агент читает длинный сохранённый текст частями без потери строк | [paged-text-read.md](./patterns/paged-text-read.md) |
 | Счёт по вызовам текущего хода | как шаг инструментов знает, что уже сделали прошлые вызовы агента и вызовы того же ответа, не храня счётчик | [folded-call-count.md](./patterns/folded-call-count.md) |
 | Итог внешнего вызова, записанный в коммите шага | как данные из ответа вызова вне транзакции — полный результат, файлы картинок — пишутся вместе с результатом вызова | [outside-result-in-commit.md](./patterns/outside-result-in-commit.md) |
+| Закрытие вызова инструмента | как у вызова, который заканчивают разные места, остаётся один результат и одна запись аудита | [call-closing.md](./patterns/call-closing.md) |
 
 **Интерфейс Web и Desktop**
 

@@ -5,10 +5,12 @@ import {
   type ApiRequestError,
 } from '@overture-os/client';
 import {
+  AppsErrorCodeSchema,
   LibraryErrorCode,
   ModelRefusedReasonSchema,
   ModelUnavailableReasonSchema,
   ThreadsErrorCodeSchema,
+  ToolRefusalReasonSchema,
   TrainingErrorCode,
   type ModelRefusedReason,
   type RecordKind,
@@ -16,6 +18,7 @@ import {
 import { firstMessageRefusal, type ErrorsTranslator } from './reply-failure';
 import { trainerRefusal, type RunningLink } from './reply-error';
 import { failedText } from './server-text';
+import { actionReasonText } from './tool-reason';
 import type { enErrors as errorMessages } from './translations';
 
 /**
@@ -216,6 +219,19 @@ export function sendRefusalText(
         ? t('modelChoice.firstMessage', { reason: refused })
         : null;
     }
+    case AppsErrorCodeSchema.enum.ACTION_UNAVAILABLE:
+      return reason === 'desktop_offline'
+        ? t('cliFailure.desktop_offline')
+        : actionReasonText(
+            t,
+            ToolRefusalReasonSchema.safeParse(reason).data ?? null,
+            name ?? '',
+          );
+    case AppsErrorCodeSchema.enum.PLUGIN_OFF:
+      // In a started conversation the reason stands in place of the field.
+      return name === undefined
+        ? null
+        : t('actionUnavailable.plugin_off', { plugin: name });
     default:
       return null;
   }

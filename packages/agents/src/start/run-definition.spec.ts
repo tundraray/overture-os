@@ -45,6 +45,7 @@ const AGENT_VERSION: AgentVersion = {
   personalOwnerId: null,
   kind: 'agent',
   content: {
+    executor: 'model',
     prompt: 'You sort payments.',
     servers: ['billing'],
     model: null,

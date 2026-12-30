@@ -10,8 +10,8 @@ export type NewRuntimeInboxRow = Pick<
 >;
 
 /**
- * Drizzle queries of `runtime_inbox`. The runtime's `Inbox` is the only writer:
- * it holds the wake-up.
+ * Drizzle queries of `runtime_inbox`. Only the runtime's `Inbox` inserts: it holds the wake-up. The end of a
+ * stopped conversation with a CLI marks what is left in its queue delivered.
  */
 export class RuntimeInboxRepository {
   constructor(private readonly db: Db) {}

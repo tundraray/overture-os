@@ -50,7 +50,7 @@ const FeedTrayArea: FC = () => {
   const { McpReturnScope } = useAppPlatform();
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
-  const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
+  const delayed = view?.delayed ?? NO_DELAYED;
   // The limit is a ceiling: on a short window the footer gives the area only what the composer leaves.
   return (
     <div

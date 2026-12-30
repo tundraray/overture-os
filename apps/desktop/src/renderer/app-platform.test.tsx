@@ -29,6 +29,7 @@ const thread = ThreadSummarySchema.parse({
   pinned: false,
   sectionId: null,
   archivedAt: null,
+  executor: null,
 });
 
 afterEach(() => {

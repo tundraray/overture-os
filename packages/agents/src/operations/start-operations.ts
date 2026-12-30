@@ -4,9 +4,14 @@ import {
   ASSISTANT_TASK_TYPE,
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
   THREAD_TITLE_MAX_LENGTH,
 } from '@overture-os/contracts';
-import { ConversationsRepository, Db } from '@overture-os/db';
+import {
+  ConversationsRepository,
+  Db,
+  MessagesRepository,
+} from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -19,26 +24,30 @@ import {
 } from '../agents.tokens';
 import { AgentsError } from '../errors';
 import { AgentsProviders } from '../model/providers/provider-registry';
+import { latestComputer } from '../apps/call-address';
 import type { RecordLibrary } from '../start/record-library';
+import { cliRun, newCli } from '../start/cli-start';
 import type { StartSource } from '../start/resolve-start';
 import type { RunStart } from '../start/run-definition';
 import { History } from '../session/history';
 import {
   type AgentTaskInput,
   agentTaskInputOf,
+  descriptionOf,
   type Session,
   Sessions,
   type SessionStart,
 } from '../session/sessions';
-import { childTypeOf } from '../tools/agents/start-child';
+import { childTypeOf, startLogFields } from '../tools/agents/start-child';
 import { trainingIdOf } from '../training/training-tree';
-import type { AgentRef, StartRequest } from './agent-sessions';
+import type { AgentRef, CliStartRequest, StartRequest } from './agent-sessions';
 import {
   type AgentCreationDeps,
   agentNotFound,
   agentTask,
   asAgent,
   createAgent,
+  type StartedRun,
   startRun,
   type StartRunDeps,
 } from './operation-support';
@@ -83,6 +92,8 @@ export class StartOperations {
     private readonly tasks: Pick<TaskControl, 'create' | 'get' | 'listTree'>,
     @Inject(ConversationsRepository)
     private readonly sessionRows: ConversationsRepository,
+    @Inject(MessagesRepository)
+    private readonly messageRows: Pick<MessagesRepository, 'lastSentFrom'>,
     /** `resolveStart` asks it for the agent of a start or a restart; a restart reads the restarted version. */
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
@@ -119,6 +130,7 @@ export class StartOperations {
     files,
     mentions,
     screen,
+    installationId,
     title,
     trackerTask,
     choice,
@@ -143,6 +155,7 @@ export class StartOperations {
         run: started.run,
         prompt,
         description,
+        installationId,
         ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
         ...(tools === undefined ? {} : { tools }),
         ...(schedule === undefined ? {} : { schedule }),
@@ -157,19 +170,67 @@ export class StartOperations {
         ...(trackerTask === undefined ? {} : { input: { trackerTask } }),
         ...(title === undefined
           ? {}
-          : {
-              after: async (rootId: string) => {
-                await this.sessionRows.titleRootIfEmpty(
-                  rootId,
-                  ownerId,
-                  title.slice(0, THREAD_TITLE_MAX_LENGTH),
-                );
-              },
-            }),
+          : { after: (rootId) => this.writeTitle(rootId, ownerId, title) }),
       },
     );
     started.done(created.agentId, created.agentId);
     return created;
+  }
+
+  /**
+   * Starts a conversation with a CLI on the user's computer: its root runs on the version of the CLI's agent the caller
+   * found and asks for no model of the platform; its title is there from the start.
+   */
+  async startCli({
+    agentId,
+    versionId,
+    name,
+    executor,
+    ownerId,
+    prompt,
+    title,
+    installationId,
+    choice,
+    ...message
+  }: CliStartRequest): Promise<{ agentId: string }> {
+    const version = await this.library.version(versionId);
+    const created = await this.createRoot(
+      ownerId,
+      {
+        ...message,
+        run: cliRun(version, name, executor),
+        prompt,
+        description: descriptionOf(prompt),
+        installationId,
+        reasoning: 'off',
+        cli: newCli({ installationId, placeId: agentId }, choice),
+      },
+      {
+        agentId,
+        type: CLI_AGENT_TASK_TYPE,
+        after: (rootId) => this.writeTitle(rootId, ownerId, title),
+      },
+    );
+    this.logger.info('cli conversation started', {
+      ownerId,
+      rootId: agentId,
+      executor,
+      versionId,
+      installationId,
+    });
+    return created;
+  }
+
+  private async writeTitle(
+    rootId: string,
+    ownerId: string,
+    title: string,
+  ): Promise<void> {
+    await this.sessionRows.titleRootIfEmpty(
+      rootId,
+      ownerId,
+      title.slice(0, THREAD_TITLE_MAX_LENGTH),
+    );
   }
 
   async restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
@@ -177,6 +238,11 @@ export class StartOperations {
     // Nothing of a training is restarted (self-learning design-training.md KD-3, place 5).
     if ((await trainingIdOf(this.tasks, task)) !== null)
       throw agentNotFound(agentId);
+    if (task.type === CLI_AGENT_TASK_TYPE && task.parentId === null)
+      throw new AgentsError(
+        'RETRY_NOT_AVAILABLE',
+        `The conversation ${agentId} with a CLI is not restarted`,
+      );
     if (!isFinished(task.status)) {
       throw new AgentsError(
         'NOT_FINISHED',
@@ -194,15 +260,18 @@ export class StartOperations {
     };
     // AC-09.2: the same assignment and parent; the version by the start table, the model by the chain
     // with the same parent (KD-3). The history starts anew, and a restarted fork does not inherit its parent's.
-    const started = await startRun(
-      this.starting,
-      ownerId,
-      restartSource(restarted, session),
-      {
-        parentId: task.parentId,
-        callerModel: await this.parentModel(task.parentId),
-      },
-    );
+    const started =
+      session.cli === null
+        ? await startRun(
+            this.starting,
+            ownerId,
+            restartSource(restarted, session),
+            {
+              parentId: task.parentId,
+              callerModel: await this.parentModel(task.parentId),
+            },
+          )
+        : this.sameCliRun(ownerId, task.parentId, restarted);
     // A restarted child keeps the call that started the agent it replaces; its task keeps its files,
     // its mentions with their snapshots and what the user had open.
     const assignment = await this.history.task(agentId);
@@ -210,6 +279,13 @@ export class StartOperations {
       run: started.run,
       description: session.description,
       prompt: assignment.text,
+      // The assignment is the same, so it stays with the computer the finished agent worked on.
+      installationId: latestComputer(
+        await this.messageRows.lastSentFrom(
+          agentId,
+          task.finishedAt ?? undefined,
+        ),
+      ),
       files: assignment.files,
       mentions: assignment.mentions,
       ...(assignment.context === null
@@ -218,6 +294,10 @@ export class StartOperations {
       ...(session.startCallId === null
         ? {}
         : { startCallId: session.startCallId }),
+      // The same computer, folder and choice; the CLI starts a new session for the new conversation.
+      ...(session.cli === null
+        ? {}
+        : { cli: newCli(session.cli, session.cli) }),
     };
     const created =
       task.parentId === null
@@ -232,6 +312,32 @@ export class StartOperations {
           );
     started.done(created.agentId, task.rootId);
     return created;
+  }
+
+  /** The run of a restarted agent in a CLI: the same version, with no model of the platform to check. */
+  private sameCliRun(
+    ownerId: string,
+    parentId: string | null,
+    run: RunStart,
+  ): StartedRun {
+    const startedAt = Date.now();
+    return {
+      run,
+      done: (agentId, rootId) =>
+        this.logger.info(
+          'agents start done',
+          startLogFields({
+            ownerId,
+            rootId,
+            parentId,
+            agentId,
+            source: 'restart',
+            resolution: { kind: 'cli', run },
+            refusal: null,
+            startedAt,
+          }),
+        ),
+    };
   }
 
   /** The model of the parent's conversation, the second link of the chain (KD-3); `null` for a root. */

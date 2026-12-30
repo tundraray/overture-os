@@ -13,6 +13,7 @@ import {
   textBinding,
 } from './app-controls';
 import { useAppScreen } from './app-screen-context';
+import { FolderChanges } from './folder-changes';
 import { RecordRows } from './record-list';
 import {
   Card,
@@ -245,6 +246,9 @@ const RENDERERS: Renderers = {
     <Block bindSource={bindSource} props={props} title={undefined} shape="rows">
       {() => <RecordRows props={props} />}
     </Block>
+  ),
+  FolderChanges: ({ props, bindSource }) => (
+    <FolderChanges props={props} bindSource={bindSource} />
   ),
 };
 

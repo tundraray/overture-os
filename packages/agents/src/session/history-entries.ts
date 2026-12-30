@@ -1,6 +1,8 @@
 import {
+  CliFailureDetailShape,
   AgentStatusSchema,
   AppRefSchema,
+  CalledActionSchema,
   ConversationNewsSchema,
   HistoryEventSchema,
   ToolOutcomeSchema,
@@ -12,8 +14,9 @@ import {
   type MessageContext,
   MessageContextSchema,
   MessageToolSchema,
-  RunInterruptionSchema,
+  RefusalDetailSchema,
   ScheduleMarkSchema,
+  ToolInterruptionSchema,
   ToolRefusalReasonSchema,
   ToolSourceSchema,
   TrainingRoundSchema,
@@ -72,15 +75,26 @@ export const SkillReadSchema = z.object({
 });
 export type SkillRead = z.infer<typeof SkillReadSchema>;
 
-/** One tool call of a model answer: its place in `toolCalls` is its position in the answer. */
+/** One tool call: of a model answer, where its place in `toolCalls` is its position, of a procedure or of a CLI. */
 const AnswerCallSchema = z.object({
   callId: z.string(),
   tool: z.string(),
   /** MCP server id; null for built-in and registered tools. */
   server: z.string().nullable(),
   args: z.unknown(),
+  /** The plugin and the title of the called action; absent for every other call. */
+  action: CalledActionSchema.optional(),
+  /**
+   * The user's computer an action that runs there goes to, chosen when the call is made and never changed; absent
+   * without one and on every other call.
+   */
+  installationId: z.uuid().optional(),
 });
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
+
+/** A call of a plugin's action by a CLI: it always names its plugin and title. */
+export const ActionCallSchema = AnswerCallSchema.required({ action: true });
+export type ActionCall = z.infer<typeof ActionCallSchema>;
 
 /** A checked operation's projection, persisted with its ordinary tool result. */
 const ProcedureValueSchema = z.discriminatedUnion('kind', [
@@ -184,6 +198,11 @@ export const HistoryContentSchemas = {
     mentions: z.array(MentionSchema),
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
+    /**
+     * The computer the assignment came from: an installation of the desktop app, `null` — the web or a schedule. Absent
+     * from an assignment an agent wrote.
+     */
+    installationId: z.uuid().nullable().optional(),
   }),
   /**
    * A message of the user, with what he chose for it and the mark
@@ -204,6 +223,8 @@ export const HistoryContentSchemas = {
     mentions: z.array(MentionSchema),
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
+    /** The computer the message was written on: an installation of the desktop app, `null` — the web or a schedule. */
+    installationId: z.uuid().nullable(),
   }),
   /** A message of the parent agent. */
   agent_message: z.object({ text: z.string(), agentId: z.string() }),
@@ -236,6 +257,8 @@ export const HistoryContentSchemas = {
     parts: z.array(AnswerPartSchema).optional(),
     /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
     firstTokenAt: z.iso.datetime().nullable(),
+    /** The `cli_agent` call whose sub-agent answered: not an answer of the conversation; absent for every other answer. */
+    parentCallId: z.string().min(1).optional(),
   }),
   /** A call opened by the procedure's code, rather than a model answer. */
   procedure_operation: z.object({
@@ -243,6 +266,8 @@ export const HistoryContentSchemas = {
     operationId: z.string().min(1),
     call: AnswerCallSchema,
   }),
+  /** A call of a plugin's action by the CLI of the conversation. */
+  action_call: z.object({ call: ActionCallSchema }),
   /**
    * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
    * and ends the step; `questionId` — the question's task.
@@ -265,6 +290,8 @@ export const HistoryContentSchemas = {
     approved: z.boolean(),
     args: z.unknown().optional(),
     grant: ToolGrantSchema.optional(),
+    /** The CLI's request was allowed until its reply ends. */
+    forSession: z.literal(true).optional(),
   }),
   /**
    * The intent of a call sent once — a confirmed one or a code run — committed before it goes out: a call with
@@ -287,14 +314,21 @@ export const HistoryContentSchemas = {
     args: z.unknown(),
     outcome: ToolOutcomeSchema,
     refusalReason: ToolRefusalReasonSchema.nullable(),
-    /** The refused model of a refusal by model, otherwise `null`. */
-    refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
+    /** What the refusal's text names; `null` when it names nothing. */
+    refusalDetail: RefusalDetailSchema.nullable(),
     text: z.string().nullable(),
     procedureValue: ProcedureValueSchema.optional(),
     /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
     output: z.string().nullable().optional(),
-    /** Why a started code run ended `interrupted`; absent for every other call. */
-    interruption: RunInterruptionSchema.optional(),
+    /**
+     * Why a started code run, a program on the user's computer or a background command of a CLI was cut off; absent for
+     * every other call.
+     */
+    interruption: ToolInterruptionSchema.optional(),
+    /** `text` of a CLI's call holds only the last part of the output; absent for every other call. */
+    cut: z.literal(true).optional(),
+    /** The code a CLI's command ended with; absent when it named none and for every other call. */
+    exitCode: z.number().int().optional(),
     /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
     recorded: z.array(z.string()).optional(),
     startedAt: z.iso.datetime().nullable(),
@@ -342,7 +376,10 @@ export const HistoryContentSchemas = {
   /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8); a runtime failure and the others — `model: null`. */
   event: z.object({
     event: HistoryEventSchema,
+    /** The failure's reason, or a `CliInterruption` of `interrupted`. */
     reason: z.string().nullable(),
+    /** Only on the `failed` of a CLI's turn. */
+    ...CliFailureDetailShape,
     model: z.string().nullable(),
     /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
     manual: z.literal(true).optional(),
@@ -390,6 +427,26 @@ export type HistoryEntry = {
 export function callIdOf(
   content: HistoryContent<HistoryEntryKind>,
 ): string | null {
-  if ('procedureCallId' in content) return content.call.callId;
+  if ('call' in content) return content.call.callId;
   return 'callId' in content ? content.callId : null;
+}
+
+/**
+ * The entries without the calls the model did not make, an operation of a procedure or an action a CLI called: neither
+ * the opening nor any record after it.
+ */
+export function withoutInnerCalls<
+  T extends Pick<HistoryEntry, 'kind' | 'content'>,
+>(entries: readonly T[]): T[] {
+  const inner = new Set(
+    entries.flatMap(({ kind, content }) =>
+      kind === 'procedure_operation' || kind === 'action_call'
+        ? [callIdOf(content)]
+        : [],
+    ),
+  );
+  return entries.filter((entry) => {
+    const id = callIdOf(entry.content);
+    return id === null || !inner.has(id);
+  });
 }

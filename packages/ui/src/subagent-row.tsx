@@ -9,6 +9,8 @@
 // removed; `pct` of the registry's `range` lives here, its only caller.
 
 import type { ReactNode } from 'react';
+import { cliExecutorOfModel, cliNameOf } from '@overture-os/client';
+import { CliName } from './cli-name';
 import { cn } from './utils';
 import { useTranslations } from 'use-intl';
 import { AgentStatus, type AgentStatusView } from './agent-status';
@@ -66,6 +68,8 @@ export function SubagentRow({
   const t = useTranslations('agents.status');
   const aside = item.kind === 'agent' ? item.aside : null;
   const note = aside?.kind === 'time' ? aside.note : null;
+  const model = aside?.kind === 'model' ? aside.model : undefined;
+  const cli = cliExecutorOfModel(model);
   return (
     <div
       className={cn('@container flex flex-col gap-1.5 px-3 py-2', className)}
@@ -74,7 +78,7 @@ export function SubagentRow({
         <AgentStatus
           variant="icon"
           status={item.status}
-          detail={aside?.kind === 'model' ? aside.model : undefined}
+          detail={cli === null ? model : cliNameOf(cli)}
           className="shrink-0"
         />
         {item.kind === 'agent' ? (
@@ -102,10 +106,17 @@ export function SubagentRow({
             {item.name}
           </span>
         )}
-        {aside?.kind === 'model' && (
-          <span className="text-muted-foreground shrink-0 font-mono text-mono @max-md:sr-only">
-            {aside.model}
-          </span>
+        {cli !== null ? (
+          <CliName
+            executor={cli}
+            className="text-muted-foreground text-caption"
+          />
+        ) : (
+          model !== undefined && (
+            <span className="text-muted-foreground shrink-0 font-mono text-mono @max-md:sr-only">
+              {model}
+            </span>
+          )
         )}
         {aside?.kind === 'time' && (
           <span

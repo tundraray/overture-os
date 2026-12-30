@@ -66,7 +66,7 @@ function AgentTabBody({
     <div data-slot="agent-tab" className="flex h-full min-h-0 flex-col gap-2">
       <AgentTabHeader name={name} />
       <div className="min-h-0 flex-1">
-        <AgentChat view={view} onView={setView} />
+        <AgentChat agentId={agentId} view={view} onView={setView} />
       </div>
     </div>
   );

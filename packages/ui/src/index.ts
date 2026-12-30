@@ -26,6 +26,7 @@ export {
   type AppNotifications,
   type AppPlatform,
   AppPlatformContext,
+  type ProjectFileChoice,
   type ProjectOnComputer,
   useAppPath,
   useAppPlatform,

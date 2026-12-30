@@ -10,7 +10,13 @@ import {
   type SeedTarget,
   type SendFailure,
 } from '@overture-os/client';
-import { useId, type FC, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useId,
+  type FC,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { FILE_LINE_CLASS } from '../../../attachment-row';
 import {
   ComposerToolbar,
@@ -21,6 +27,8 @@ import {
 import { ComposerQuote } from '../../../message-actions';
 import { focusShellTarget } from '../../../focus';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
+import { CliInterrupt } from '../cli/cli-interrupt';
+import { useCli } from '../cli/use-cli';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import type { AttachAction } from './composer-file-row';
 import type { AgentMention } from '../../../composer-triggers';
@@ -57,10 +65,10 @@ export const Composer: FC<{
   /** The line on what the agent will not see of the open document; it describes the field too. */
   materialNote?: string | null;
   /**
-   * The quota line (chat-elements EL-05), last under the capsule. It may render nothing, so it does not describe the
-   * field: it is announced by itself when it appears.
+   * What stands last under the capsule: the quota line, or a CLI's folder and warning. It may render nothing, so it does
+   * not describe the field: what appears later announces itself.
    */
-  quotaLine?: ReactNode;
+  below?: ReactNode;
   /** The composer's tiles (conversation-files KD-1): the seeded composer's. */
   files?: readonly ComposerFile[];
   /** The row of tiles, under the chip and above the text (CF-04). */
@@ -87,7 +95,7 @@ export const Composer: FC<{
   onEmptyBackspace,
   note,
   materialNote = null,
-  quotaLine,
+  below,
   files = NO_FILES,
   fileRow = null,
   fileLines = null,
@@ -284,7 +292,7 @@ export const Composer: FC<{
           {note}
         </p>
       )}
-      {quotaLine}
+      {below}
     </ComposerPrimitive.Root>
   );
   return mention === undefined ? (
@@ -307,15 +315,21 @@ const ComposerInterrupt: FC = () => {
   const field = useComposerFocusTarget();
   const logger = useLogger();
   const feed = useFeed();
+  const { executor } = useCli();
   const running = useAuiState((s) => s.thread.isRunning);
   const cardOpen = useFeedSelector(
     (state) => hasOwnOpenCard(state.view),
     false,
   );
+  const focusField = useCallback(
+    () => focusShellTarget(field, logger),
+    [field, logger],
+  );
+  if (executor !== null) return <CliInterrupt onEnd={focusField} />;
   if (running)
     return (
       <ComposerPrimitive.Cancel
-        onClick={() => focusShellTarget(field, logger)}
+        onClick={focusField}
         render={<ComposerInterruptButton label={t('interrupt')} />}
       />
     );
@@ -327,7 +341,7 @@ const ComposerInterrupt: FC = () => {
       onClick={() => {
         // The store logs a refused interrupt.
         feed.interrupt().catch(() => undefined);
-        focusShellTarget(field, logger);
+        focusField();
       }}
     />
   );

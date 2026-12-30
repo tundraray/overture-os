@@ -138,8 +138,17 @@ const DESKTOP_WINDOW = {
   projectsOnComputer: {
     read: (projectId) => window.desktop.readProject(projectId),
     chooseFolder: (projectId) => window.desktop.chooseProjectFolder(projectId),
+    chooseFile: (projectId) => window.desktop.chooseProjectFile(projectId),
     saveSidebar: (projectId, change) =>
       window.desktop.saveProjectSidebar(projectId, change),
+  },
+  cliOnComputer: {
+    state: (executor) => window.desktop.cliState(executor),
+    check: (executor) => window.desktop.checkCli(executor),
+    chooseFolder: () => window.desktop.chooseFolder(),
+    preparePlace: (placeId, source, files) =>
+      window.desktop.preparePlace(placeId, source, files),
+    placeOf: (placeId) => window.desktop.placeOf(placeId),
   },
   logger,
 } satisfies Partial<AppPlatform>;

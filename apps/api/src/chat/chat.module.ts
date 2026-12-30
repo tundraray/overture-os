@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module';
 import { AgentsModule } from '../agents/agents.module';
+import { AgentsPortsModule } from '../agents/agents-ports.module';
+import { DesktopModule } from '../desktop/desktop.module';
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
 import { PushModule } from '../push/push.module';
@@ -47,12 +49,15 @@ import { TitleService } from './threads/title.service';
  * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
  * event of an owner without streams to `PushService` (attention-push KD-1). A send, a retry, the view and the documents of a trainer's
  * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message (trainer-continue KD-1).
+ * Who may write to a conversation with a CLI is asked of `CliAccessService` of `AgentsPortsModule`.
  * One document, its comments, one file and what the user had open at a send are read through `ItemAccess` of `SpaceModule`.
  */
 @Module({
   imports: [
     AccessModule,
     AgentsModule,
+    AgentsPortsModule,
+    DesktopModule,
     IdentityModule,
     LibraryModule,
     PushModule,

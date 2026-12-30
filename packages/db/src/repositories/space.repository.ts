@@ -1,4 +1,5 @@
 import {
+  CLI_AGENT_TASK_TYPE,
   CONVERSATION_TASK_TYPES,
   type ItemAccessLevel,
   ItemLevelSchema,
@@ -75,8 +76,8 @@ const openRoot = (ownerId: AnyPgColumn): SQL =>
 /** The root of the joined task's tree. */
 const rootTask = alias(runtimeTasks, 'root_task');
 
-/** The joined task belongs to the tree of a user's conversation and neither it nor a task above it is a trainer. */
-const inConversation = sql`exists (select 1 from ${runtimeTasks} ${rootTask} where ${rootTask.taskId} = ${runtimeTasks.rootId} and ${isOneOf(rootTask.type, CONVERSATION_TASK_TYPES)})
+/** The joined task belongs to the tree of a user's conversation, with a CLI too, and neither it nor a task above it is a trainer. */
+const inConversation = sql`exists (select 1 from ${runtimeTasks} ${rootTask} where ${rootTask.taskId} = ${runtimeTasks.rootId} and ${isOneOf(rootTask.type, [...CONVERSATION_TASK_TYPES, CLI_AGENT_TASK_TYPE])})
   and ${runtimeTasks.taskId} not in (select task_id from under_trainer)`;
 
 /** The joined task belongs to a conversation of the project. */

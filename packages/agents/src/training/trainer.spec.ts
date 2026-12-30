@@ -23,6 +23,7 @@ const question: HistoryEntry = {
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 };
 const answer: HistoryEntry = {

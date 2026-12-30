@@ -669,6 +669,10 @@
     "openCard": "Open card"
   },
   "pluginPage": {
+    "shippedNote": "This plugin comes with Overture. Its actions run with your permissions.",
+    "actions": "Actions",
+    "changes": "makes changes",
+    "actionsFailed": "Couldn't load the actions.",
     "active": "Version {version} is active · {date}",
     "drafts": "{count, plural, =0 {No unreleased changes} other {Unreleased changes: #}}",
     "release": "Release version {version}",

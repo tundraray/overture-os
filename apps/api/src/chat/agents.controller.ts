@@ -65,7 +65,12 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<AgentPageView> {
     const ownerId = req.user.id;
-    return this.control.history(agentId, ownerId, query);
+    return this.control.history(
+      agentId,
+      ownerId,
+      query,
+      req.user.installationId,
+    );
   }
 
   @RouteOutcome((page: InheritedHistory) => ({ entries: page.entries.length }))
@@ -110,7 +115,7 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<SendMessageResponse> {
     const ownerId = req.user.id;
-    return this.control.send(agentId, ownerId, body);
+    return this.control.send(agentId, ownerId, body, req.user.installationId);
   }
 
   /** A widget's request of an MCP App in the agent's conversation (chat-forms KD-5, KD-6). */

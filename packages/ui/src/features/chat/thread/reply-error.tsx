@@ -1,7 +1,9 @@
 'use client';
 
 import { useAuiState } from '@assistant-ui/react';
+import { isCliReplyFailure } from '@overture-os/client';
 import { ReplyError } from '../../../reply-error';
+import { CliReplyError } from '../cli/cli-reply-error';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { runningLink } from '../../library/library-errors';
@@ -32,9 +34,18 @@ export function ReplyErrorBlock() {
     (s) => s.view?.training?.agentName ?? null,
     null,
   );
+  const reason = errorField(error, 'reason');
+  if (isCliReplyFailure(reason))
+    return (
+      <CliReplyError
+        reason={reason}
+        detail={errorField(error, 'detail')}
+        resetAt={errorField(error, 'resetAt')}
+      />
+    );
   return (
     <ReplyError
-      reason={errorField(error, 'reason')}
+      reason={reason}
       model={errorField(error, 'model')}
       isLast={isLast}
       retryable={retryable && feed !== null}

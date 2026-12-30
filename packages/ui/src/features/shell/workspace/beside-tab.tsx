@@ -118,6 +118,7 @@ export function BesideTabBody({
 }) {
   const t = useTranslations('shell.panel');
   const { besideLive, composerSeed, slots } = useShellServices();
+  const { cliOnComputer } = useAppPlatform();
   const feed = useBesideFeed(threadId);
   const title = useBesideTitle(threadId);
   const loaded = useStore(feed, (state) => state.loaded);
@@ -127,7 +128,11 @@ export function BesideTabBody({
   // The beside conversation's plan cards read its own list (chat-elements KD-2).
   const chatTasks = useChatTasks(feed);
   const runtime = useFeedRuntime(feed, slots.feedWidgets.tools, (text) =>
-    sendFromSeat(feed, text, { composerSeed, target: threadId }),
+    sendFromSeat(feed, text, {
+      composerSeed,
+      target: threadId,
+      computer: cliOnComputer,
+    }),
   );
 
   useEffect(() => {

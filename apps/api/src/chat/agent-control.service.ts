@@ -3,6 +3,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   agentTask,
   asAgent,
+  ConversationFiles,
   McpApps,
   type McpAppAnswer,
   type McpAppScope,
@@ -16,6 +17,7 @@ import {
 } from '@overture-os/agents';
 import {
   HISTORY_PAGE_SIZE,
+  type ActionUnavailableError,
   type AgentPageView,
   type AnswersInvalidError,
   type AwaitingCount,
@@ -39,6 +41,7 @@ import {
 import {
   ConversationsRepository,
   Db,
+  DelayedMessagesRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
 } from '@overture-os/db';
@@ -54,6 +57,8 @@ import {
 import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
+import { CliAccessService } from './cli/cli-access.service';
+import { shownDelayed } from './delayed/delayed-message';
 import {
   nextAfterSeqOf,
   toAgentTree,
@@ -97,6 +102,11 @@ export class AgentControlService {
     private readonly taskRows: RuntimeTasksRepository,
     /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
+    private readonly cliAccess: CliAccessService,
+    @Inject(ConversationFiles)
+    private readonly files: Pick<ConversationFiles, 'ownSummaries'>,
+    @Inject(DelayedMessagesRepository)
+    private readonly delayedRows: DelayedMessagesRepository,
     /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
     @Inject(McpApps) private readonly mcpApps: McpApps,
     @Inject(TaskControl)
@@ -122,6 +132,7 @@ export class AgentControlService {
     requestedAgentId: string,
     ownerId: string,
     query: HistoryQuery,
+    installationId: string | null,
   ): Promise<AgentPageView> {
     const task = await this.seenAgentTask(requestedAgentId, ownerId);
     if (task.parentId === null) throw agentNotFound();
@@ -131,8 +142,15 @@ export class AgentControlService {
       window,
       messages,
       training,
+      conversation,
+      delayed,
     ] = await Promise.all([
-      this.views.historyTree(agentId, task.rootId, ownerId),
+      this.views.historyTree({
+        agentId,
+        rootId: task.rootId,
+        ownerId,
+        installationId,
+      }),
       this.views.window({
         agentId,
         ownerId,
@@ -141,9 +159,11 @@ export class AgentControlService {
       }),
       this.inbox.listPending(agentId, ownerId),
       this.training.ofAgent(agentId, ownerId),
+      this.conversations.find(agentId),
+      this.delayedRows.listOfConversation(agentId, ownerId),
     ]);
     const view = views.find((candidate) => candidate.agentId === agentId);
-    if (view === undefined) throw agentNotFound();
+    if (view === undefined || conversation === undefined) throw agentNotFound();
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
     const parent = views.find(
       (candidate) => candidate.agentId === view.parentId,
@@ -185,6 +205,8 @@ export class AgentControlService {
             ? null
             : await this.training.closedReason(training),
       }),
+      cli: await this.cliAccess.view(conversation, installationId),
+      delayed: await shownDelayed(this.shownMessages, ownerId, delayed),
     };
   }
 
@@ -238,20 +260,52 @@ export class AgentControlService {
   async send(
     agentId: string,
     ownerId: string,
-    { text, sendKey }: SendMessageRequest,
+    { sendKey, ...message }: SendMessageRequest,
+    installationId: string | null,
   ): Promise<SendMessageResponse> {
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
-      await this.agent(agentId, ownerId);
-      return this.control.send({ agentId, ownerId, text });
+      return this.sendWithoutKey(agentId, ownerId, {
+        ...message,
+        installationId,
+      });
     });
     this.logger.info('agent send', {
       sendKey,
       ownerId,
       agentId,
       outcome: sent === undefined ? 'repeat' : 'new',
+      fileIds: message.files ?? [],
     });
     return { messageId: sent?.messageId ?? null };
+  }
+
+  /**
+   * A message to the agent in the caller's transaction; one a CLI leads takes it only while the CLI can work, with the
+   * sender's own files and the choice it runs on from its next turn. An agent on a model takes text alone: `files` and
+   * `cli` are 400 `VALIDATION_FAILED`.
+   */
+  async sendWithoutKey(
+    agentId: string,
+    ownerId: string,
+    {
+      text,
+      files: fileIds,
+      cli,
+      installationId,
+    }: Pick<SendMessageRequest, 'text' | 'files' | 'cli'> & {
+      readonly installationId: string | null;
+    },
+  ): Promise<{ readonly messageId: string }> {
+    await this.agent(agentId, ownerId);
+    const withCli = (await this.conversations.find(agentId))?.cli != null;
+    if (!withCli && (fileIds !== undefined || cli !== undefined))
+      throw httpError('VALIDATION_FAILED');
+    await this.cliAccess.check(agentId, installationId);
+    const files = await this.files.ownSummaries(ownerId, fileIds ?? []);
+    if (files === undefined) throw httpError('FILE_NOT_FOUND');
+    if (cli !== undefined) await this.conversations.update(agentId, { cli });
+    return this.control.send({ agentId, ownerId, text, files, installationId });
   }
 
   /** As the conversation's interrupt (FR-16). */
@@ -279,11 +333,13 @@ export class AgentControlService {
   }
 
   /**
-   * A new agent with the same task; `NOT_FINISHED`, `PARENT_FINISHED` and `START_REFUSED` (409 with the
+   * A new agent with the same task; one a CLI leads starts on its own computer, whichever client asks, while the CLI can
+   * work there. `NOT_FINISHED`, `PARENT_FINISHED` and `START_REFUSED` (409 with the
    * reason and the model) come from the packages.
    */
   async restart(agentId: string, ownerId: string): Promise<RestartResponse> {
     await this.agent(agentId, ownerId);
+    await this.cliAccess.checkRestart(agentId);
     return this.starts.restart({ agentId, ownerId });
   }
 
@@ -294,12 +350,15 @@ export class AgentControlService {
    * card is approved only with one (personal-token DC-3): 400 `connect_mismatch` otherwise; a server gone or no
    * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`. Answers that fail the check of the open question
    * card's form are 400 `answers_invalid` with the violations by id, and the card stays open (chat-forms KD-2); a
-   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400.
+   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400, as is
+   * «allow until the reply ends» on a card that does not offer it. A card of an action
+   * on the user's computer is answered only there: 409 `ACTION_UNAVAILABLE` from any other client, the card stays open.
    */
   async decide(
     decisionId: string,
     ownerId: string,
     decision: DecisionRequest,
+    installationId: string | null,
   ): Promise<DecisionResponse> {
     if (!isUuid(decisionId)) throw httpError('DECISION_NOT_FOUND');
     await this.seenTask(decisionId, ownerId);
@@ -307,6 +366,7 @@ export class AgentControlService {
       this.control.resolveConfirmation({
         decisionId,
         ownerId,
+        installationId,
         approve: decision.approve,
         ...(decision.args === undefined ? {} : { args: decision.args }),
         ...(decision.allowInConversation === true
@@ -319,18 +379,26 @@ export class AgentControlService {
         ...(decision.comment === undefined
           ? {}
           : { comment: decision.comment }),
+        ...(decision.forSession === undefined
+          ? {}
+          : { forSession: decision.forSession }),
       }),
     );
     switch (outcome.outcome) {
       case 'not_mcp_card':
       case 'not_question_card':
       case 'comment_refused':
+      case 'session_refused':
         throw httpError('VALIDATION_FAILED');
       case 'answers_invalid':
         throw httpErrorWith('VALIDATION_FAILED', {
           reason: 'answers_invalid',
           violations: outcome.violations,
         } satisfies Pick<AnswersInvalidError, 'reason' | 'violations'>);
+      case 'other_desktop':
+        throw httpErrorWith('ACTION_UNAVAILABLE', {
+          reason: outcome.outcome,
+        } satisfies Pick<ActionUnavailableError, 'reason'>);
       case 'connect_mismatch':
         throw apiError(
           400,

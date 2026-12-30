@@ -25,7 +25,6 @@ import { McpElicitations } from '../mcp/mcp-elicitations';
 import { McpSignIn } from '../mcp/mcp-sign-in';
 import { CallRecords } from '../session/call-records';
 import type { ToolGrant } from '../session/history-entries';
-import type { Session } from '../session/sessions';
 import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
 import {
   type CodeCallExecution,
@@ -33,7 +32,12 @@ import {
   type CodeCallScope,
   createCodeCall,
 } from './code-call';
-import type { BackgroundExecution, OutsideToolInput, ToolReview } from './tool';
+import type {
+  BackgroundExecution,
+  InCommitToolInput,
+  OutsideToolInput,
+  ToolReview,
+} from './tool';
 import {
   type AbortedExecution,
   createMcpCalls,
@@ -46,6 +50,7 @@ import {
 import { readToolResultSettings } from './results/large-result';
 import {
   callTarget,
+  isAction,
   isMcp,
   type SessionTool,
   ToolRegistry,
@@ -90,10 +95,10 @@ export interface ConfirmationRequest {
   };
 }
 
-/** The card of a call that needs a decision, or the refusal its tool's `review` gave before any card (deep-agents KD-3). */
+/** The card of a call that needs a decision, or what its tool's `review` said before any card (deep-agents KD-3). */
 export type ConfirmationCard =
   | { readonly kind: 'request'; readonly request: ConfirmationRequest }
-  | Extract<ToolReview, { readonly kind: 'refused' }>;
+  | Exclude<ToolReview, { readonly kind: 'card' }>;
 
 /**
  * The step context the runner needs for an outside call; the tool gets the signal, logger and guard in its input. An
@@ -106,7 +111,7 @@ export type OutsideContext = Pick<
   StepContext,
   'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
 > &
-  Pick<OutsideToolInput<unknown>, 'toEnd'> & {
+  Pick<OutsideToolInput<unknown>, 'toEnd' | 'installationId' | 'placeId'> & {
     readonly description: string;
     readonly authRequiredServers: ReadonlySet<string>;
     readonly signInHolds: boolean;
@@ -161,7 +166,7 @@ export class ToolRunner {
     @Inject(McpSignIn) signIn: Pick<McpSignIn, 'request'>,
     /** The tools of the caller's servers, read for every call a script makes. */
     @Inject(ToolRegistry) registry: Pick<ToolRegistry, 'declaredMcpTools'>,
-    /** Asked before a changing MCP call leaves. */
+    /** Asked before a changing MCP call or plugin action leaves. */
     @Inject(UnreadMessages)
     private readonly unread: Pick<UnreadMessages, 'holdChangeOf'>,
   ) {
@@ -198,16 +203,14 @@ export class ToolRunner {
 
   /**
    * The question (`effects.ask`) of the call; `agents.tool_confirmation` for an MCP tool. A tool with
-   * `review` is asked first, outside any transaction: its refusal is the answer and no request is made, its
-   * card is the request's content (deep-agents KD-3). Without `review` the content is the tool's
+   * `review` is asked first, outside any transaction: its refusal is the answer and no request is made; its card is the request's content (deep-agents KD-3). Without `review` the content is the tool's
    * `content(args, tools)` — `tools` the step's tools (code-execution KD-10).
    */
   async confirmationRequest(
     call: ResolvedCall,
-    session: Pick<Session, 'description'>,
+    { description }: ConfirmContext,
     tools: readonly SessionTool[],
   ): Promise<ConfirmationCard> {
-    const { tool, server } = callTarget(call.tool);
     const confirmation = isMcp(call.tool)
       ? undefined
       : call.tool.tool.confirmation;
@@ -221,17 +224,16 @@ export class ToolRunner {
                 : confirmation.content(call.args, tools),
           }
         : await confirmation.review(call.args, call.caller);
-    if (review.kind === 'refused') return review;
+    if (review.kind !== 'card') return review;
     return {
       kind: 'request',
       request: {
         kind: confirmation?.kind ?? AGENTS_TOOL_CONFIRMATION,
         payload: {
           agentId: call.caller.agentId,
-          description: session.description,
+          description,
           callId: call.callId,
-          tool,
-          server,
+          ...callTarget(call.tool),
           args: call.args,
           content: review.content,
         },
@@ -279,14 +281,19 @@ export class ToolRunner {
    */
   async planInCommit(
     call: InCommitCall,
-    logger: Logger,
+    { logger, installationId }: ConfirmContext,
   ): Promise<InCommitPlan> {
-    const prepared = await this.prepareInCommit(call, logger);
+    const prepared = await this.prepareInCommit(call, {
+      logger,
+      installationId,
+    });
     return async (effects) => {
       const startedAt = Date.now();
       const execution =
         prepared.kind === 'prepared'
-          ? await this.runInCommit(call, prepared.value, effects)
+          ? await this.runInCommit(call, prepared.value, effects, {
+              installationId,
+            })
           : prepared;
       const { level, message, fields } = callLog(
         loggedCall(call),
@@ -317,7 +324,7 @@ export class ToolRunner {
 
   /**
    * Sends a confirmed call once (Flow 5): first the `tool_sent` intent through `ctx.guard`; `fenced`, or a
-   * call no longer awaiting confirmation, is not sent (Invariant 2). A changing MCP call that unread messages hold is
+   * call no longer awaiting confirmation, is not sent (Invariant 2). A changing MCP call or plugin action that unread messages hold is
    * refused in the same transaction, without an intent. `editedArgs` are the arguments the
    * user edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
    * the tool in its input, `outside` or `in_commit` (code-execution KD-10; deep-agents KD-3). `answers` — the
@@ -377,10 +384,13 @@ export class ToolRunner {
     };
     if (isInCommit(call)) {
       const inCommit = { ...call, args: sent.args };
-      const prepared = await this.prepareInCommit(inCommit, ctx.logger);
+      const prepared = await this.prepareInCommit(inCommit, ctx);
       const run = async (effects: StepEffects): Promise<ToolExecution> =>
         prepared.kind === 'prepared'
-          ? this.runInCommit(inCommit, prepared.value, effects, confirmed)
+          ? this.runInCommit(inCommit, prepared.value, effects, {
+              confirmed,
+              installationId: ctx.installationId,
+            })
           : prepared;
       return {
         kind: 'in_commit',
@@ -402,7 +412,10 @@ export class ToolRunner {
     const startedAt = Date.now();
     // Committed before the request leaves: a step lost from here on finds the intent and never resends.
     const intent = await ctx.guard(async () => {
-      if (isMcp(sent.tool) && (await this.unread.holdChangeOf(sent.caller)))
+      if (
+        (isMcp(sent.tool) || isAction(sent.tool)) &&
+        (await this.unread.holdChangeOf(sent.caller))
+      )
         return 'unread';
       return (await mark(key)) ? 'sent' : 'not_awaiting';
     });
@@ -460,6 +473,12 @@ export class ToolRunner {
         logger: ctx.logger,
         guard: (work) => ctx.guard(work),
         toEnd: ctx.toEnd,
+        deadline: ctx.deadline,
+        yieldSlot: () => ctx.yieldSlot(),
+        ...(ctx.installationId === undefined
+          ? {}
+          : { installationId: ctx.installationId }),
+        ...(ctx.placeId === undefined ? {} : { placeId: ctx.placeId }),
         ...(confirmed === undefined ? {} : { confirmed }),
         ...(answers === undefined ? {} : { answers }),
       }),
@@ -487,13 +506,17 @@ export class ToolRunner {
   /** The tool's `prepare`, run before the commit transaction opens; one that throws is a tool error. */
   private prepareInCommit(
     call: InCommitCall,
-    logger: Logger,
+    {
+      logger,
+      installationId,
+    }: Pick<ConfirmContext, 'logger' | 'installationId'>,
   ): Promise<Prepared | ToolExecution> {
     return this.caught(call, logger, async (): Promise<Prepared> => {
       const value = await call.tool.tool.prepare?.({
         callId: call.callId,
         args: call.args,
         caller: call.caller,
+        ...(installationId === undefined ? {} : { installationId }),
       });
       return { kind: 'prepared', value };
     });
@@ -503,7 +526,10 @@ export class ToolRunner {
     call: InCommitCall,
     prepared: unknown,
     effects: StepEffects,
-    confirmed?: unknown,
+    {
+      confirmed,
+      installationId,
+    }: Pick<InCommitToolInput<unknown>, 'confirmed' | 'installationId'>,
   ): Promise<ToolExecution> {
     return call.tool.tool.execute({
       callId: call.callId,
@@ -511,6 +537,7 @@ export class ToolRunner {
       caller: call.caller,
       effects,
       prepared,
+      ...(installationId === undefined ? {} : { installationId }),
       ...(confirmed === undefined ? {} : { confirmed }),
     });
   }

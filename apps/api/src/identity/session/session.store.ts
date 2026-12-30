@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { IdentitySessionsRepository } from '@overture-os/db';
+import {
+  IdentitySessionsRepository,
+  type SessionOrigin,
+} from '@overture-os/db';
 import {
   LanguageSchema,
   NotificationLevelSchema,
@@ -24,6 +27,7 @@ export interface OpenedSession {
 export interface FoundSession {
   sessionId: string;
   source: SessionSource;
+  installationId: string | null;
   createdAt: Date;
   lastSeenAt: Date;
   /** Why the session was ended (`account_disabled`), or null while it is live. */
@@ -31,7 +35,7 @@ export interface FoundSession {
   /** Past the idle or the absolute limit of the current settings (session-lifetime.ts). */
   expired: boolean;
   userStatus: UserStatus;
-  user: Omit<AuthUser, 'sessionId' | 'sessionSource'>;
+  user: Omit<AuthUser, 'sessionId' | 'sessionSource' | 'installationId'>;
 }
 
 /** `ended_reason` of a session ended by a block (KD-4, DC-9). */
@@ -52,14 +56,14 @@ export class SessionStore {
   ) {}
 
   /** Opens a session of the user and deletes his rows older than the absolute limit. */
-  async open(userId: string, source: SessionSource): Promise<OpenedSession> {
+  async open(userId: string, origin: SessionOrigin): Promise<OpenedSession> {
     const { value } = await this.settings.read('sign_in_settings');
     await this.sessions.deleteOlderThan(userId, value.absoluteMinutes);
     const token = newToken();
     const sessionId = await this.sessions.insert(
       userId,
       hashToken(token),
-      source,
+      origin,
     );
     return { sessionId, token };
   }
@@ -75,6 +79,7 @@ export class SessionStore {
     return {
       sessionId: row.sessionId,
       source: row.source,
+      installationId: row.installationId,
       createdAt: row.createdAt,
       lastSeenAt: row.lastSeenAt,
       endedReason: row.endedReason,

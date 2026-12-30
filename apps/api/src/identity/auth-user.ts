@@ -42,6 +42,8 @@ export interface AuthUser {
   assistant: CurrentUser['assistant'];
   sessionId: string;
   sessionSource: SessionSource;
+  /** The installation of the desktop app that opened the session, or null for the web; no answer to a client holds it. */
+  installationId: string | null;
 }
 
 export type AuthedRequest = Request & { user: AuthUser };

@@ -8,7 +8,10 @@ export type DelayedMessageRow = typeof delayedMessages.$inferSelect;
 export type NewDelayedMessageRow = Omit<
   typeof delayedMessages.$inferInsert,
   'id' | 'refusal' | 'createdAt'
->;
+> & {
+  /** Set on a message that waits for the user alone; absent on one that waits for its term. */
+  readonly refusal?: SendRefusal;
+};
 
 /** By term, one term by creation (composer-context Contract Definitions, `delayed`). */
 const termOrder = [

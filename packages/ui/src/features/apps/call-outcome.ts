@@ -18,6 +18,7 @@ export type FailureCause =
   | 'server_account'
   | 'invalid_call'
   | 'record_gone'
+  | 'plugin_off'
   | 'network'
   | 'other';
 
@@ -50,8 +51,10 @@ const toolName = (call: string): string => call.replace(/^mcp__.*?__/, '');
 
 const FAILURE_CAUSE: Record<string, FailureCause> = {
   APP_FUNCTION_NOT_FOUND: 'function_not_found',
+  ACTION_NOT_FOUND: 'function_not_found',
   APP_RECORD_NOT_FOUND: 'record_gone',
   VALIDATION_FAILED: 'invalid_call',
+  PLUGIN_OFF: 'plugin_off',
 };
 
 const errorOf = (cause: FailureCause): CallFailure => ({

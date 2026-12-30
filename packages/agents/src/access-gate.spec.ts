@@ -107,6 +107,7 @@ const VERSION: AgentVersion = {
   personalOwnerId: null,
   kind: 'agent',
   content: {
+    executor: 'model',
     prompt: 'Help.',
     servers: [],
     model: MODEL,
@@ -153,6 +154,7 @@ const SESSION: Session = {
   closed: false,
   lastInputTokens: 50_000,
   overflowed: false,
+  cli: null,
   createdAt: new Date(0),
 };
 
@@ -171,6 +173,7 @@ function stepContext(logger: Logger): StepContext {
     signal: new AbortController().signal,
     deadline: Number.MAX_SAFE_INTEGER,
     yieldSlot: () => {},
+    leaveInQueue: () => {},
     logger,
     guard: async () => {
       throw new Error('a refused call writes nothing outside the commit');
@@ -224,6 +227,8 @@ async function agentOver(access: AccessGate, session: Session) {
       toolResultRows,
       new BackgroundRuns(),
       { after: async (text) => text },
+      audit,
+      (text) => text,
     ),
     promptBlocks: new PromptBlocks(
       // The step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
@@ -468,6 +473,7 @@ describe('the model call goes at the level of the turn, only on a model the cata
           files: [],
           mentions: [],
           context: null,
+          installationId: null,
         },
         revive: false,
         createdAt: new Date(0),

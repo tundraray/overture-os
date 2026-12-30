@@ -86,6 +86,7 @@ const message = (
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 });
 const answer = (seq: number, text: string): AgentHistoryEntry => ({

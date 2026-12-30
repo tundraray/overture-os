@@ -61,8 +61,10 @@ export function createAgentApi(apiRequest: ChatRequest) {
     agentId: string,
     text: string,
     sendKey: string,
+    /** What only a CLI takes: files and the model it runs on from its next turn. */
+    forCli: Pick<SendMessageRequest, 'files' | 'cli'>,
   ): Promise<SendMessageResponse> {
-    const body: SendMessageRequest = { text, sendKey };
+    const body: SendMessageRequest = { text, sendKey, ...forCli };
     return apiRequest({
       path: `${agentRoute(agentId)}/messages`,
       method: 'POST',

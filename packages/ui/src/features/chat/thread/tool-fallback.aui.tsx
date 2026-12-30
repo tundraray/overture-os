@@ -12,7 +12,7 @@ import {
   type ChatRecordTool,
   type ProcedureCallView,
 } from '@overture-os/contracts';
-import { isRecordTool } from '@overture-os/client';
+import { cliStepsOf, isRecordTool } from '@overture-os/client';
 import {
   ToolProgressRow,
   type ToolBlockProps,
@@ -50,7 +50,7 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = (call) => {
 };
 
 /** The block's props from a call's part. */
-function blockProps({
+export function blockProps({
   toolCallId,
   toolName,
   args,
@@ -58,7 +58,16 @@ function blockProps({
   result,
   artifact,
   approval,
-}: ToolCallMessagePartProps): ToolBlockProps {
+}: Pick<
+  ToolCallMessagePartProps,
+  | 'toolCallId'
+  | 'toolName'
+  | 'args'
+  | 'argsText'
+  | 'result'
+  | 'artifact'
+  | 'approval'
+>): ToolBlockProps {
   return {
     callId: toolCallId,
     toolName,
@@ -81,14 +90,17 @@ export function ProcedureRow({
   return <ToolBlock {...blockProps(call)} procedure={data} />;
 }
 
-function ToolBlock(props: ToolBlockProps) {
+export function ToolBlock(props: ToolBlockProps) {
   const { callId, toolName, args, artifact, procedure } = props;
   const [open, setOpen] = useOpenOnMark(
     (mark) =>
       mark.callId === callId ||
       procedure?.operations.some(
         (op) => 'callId' in op && op.callId === mark.callId,
-      ) === true,
+      ) === true ||
+      cliStepsOf(props).some(
+        (step) => step.type === 'tool-call' && step.toolCallId === mark.callId,
+      ),
   );
   const markProps = useCallMarkProps(callId);
   // The call's sources are the `source` parts right after it in its turn's message (chat-aui-model KD-6); the row

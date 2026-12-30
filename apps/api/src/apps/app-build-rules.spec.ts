@@ -1,5 +1,5 @@
 import type {
-  AppContent,
+  AppBodyContent,
   AppFunction,
   RecordBody,
 } from '@overture-os/contracts';
@@ -11,9 +11,10 @@ import { appEditTarget, mergeAppEdit } from './app-build-rules';
 
 const ANYA = 'user-anya';
 const BORIS = 'user-boris';
-const CONTENT: AppContent = {
+const CONTENT: AppBodyContent = {
   program: 'root = App("Errors", [])',
   functions: [],
+  actions: [],
 };
 
 /** A record open to every colleague. */
@@ -54,7 +55,7 @@ const fn = (name: string, code: string): AppFunction => ({
   code,
 });
 
-const CURRENT: AppContent = {
+const CURRENT: AppBodyContent = {
   program: [
     'root = App("Tasks", [title, list])',
     'title = Text("All tasks")',
@@ -62,6 +63,7 @@ const CURRENT: AppContent = {
     'list = RecordList("tasks", rows, ["title"])',
   ].join('\n'),
   functions: [fn('countErrors', 'return 1'), fn('listOwners', 'return []')],
+  actions: [],
 };
 
 describe('mergeAppEdit: an edit keeps every block it does not name', () => {

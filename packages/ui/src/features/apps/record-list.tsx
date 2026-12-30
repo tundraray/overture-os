@@ -22,7 +22,7 @@ import {
 import { ConfirmDialog } from '../../confirm-dialog';
 import { FormError } from '../../form-feedback';
 import { useAppScreen } from './app-screen-context';
-import { isActionPlan, useNotSavedText } from './app-controls';
+import { isActionPlan, mutationOf, useNotSavedText } from './app-controls';
 import { failedCall, isFailure, type CallFailure } from './call-outcome';
 
 /** What a row's write does: the operation and data come from the program, the record's id from the row. */
@@ -40,15 +40,13 @@ function rowWriteOf(
   sources: DataSources | null,
 ): RowWrite | null {
   if (!isActionPlan(action)) return null;
-  const step = action.steps.find(
-    (candidate) => candidate.type === 'run' && candidate.refType === 'mutation',
+  const mutation = mutationOf(
+    action.steps.find(
+      (candidate) =>
+        candidate.type === 'run' && candidate.refType === 'mutation',
+    ),
+    program,
   );
-  const mutation =
-    step?.type === 'run'
-      ? program?.mutationStatements.find(
-          (statement) => statement.statementId === step.statementId,
-        )
-      : undefined;
   if (mutation?.toolAST == null) return null;
   const context = {
     getState: (name: string) => sources?.state[name],

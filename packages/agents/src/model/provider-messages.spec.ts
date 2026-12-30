@@ -50,6 +50,7 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 });
 const agentMessage = (seq: number, text: string): HistoryEntry => ({
@@ -579,6 +580,7 @@ describe('the platform message wrapper is written by the platform only', () => {
       files: [{ ...FILE, name: `${FORGED}.txt` }],
       mentions: [],
       context: null,
+      installationId: null,
     },
   };
   const platformMessage = (...texts: string[]): HistoryEntry => ({

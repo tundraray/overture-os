@@ -5,11 +5,17 @@ import {
 } from '@overture-os/contracts';
 
 import { mcpToolName } from '../mcp/mcp-tool';
-import type { HistoryContent, HistoryEntry } from './history-entries';
+import type {
+  AnswerCall,
+  HistoryContent,
+  HistoryEntry,
+} from './history-entries';
 
 /** The origin of a call is recorded before any attempt to execute it. */
-type CallOrigin =
+export type CallOrigin =
   | { readonly kind: 'model' }
+  /** A call of a plugin's action by the CLI of the conversation. */
+  | { readonly kind: 'cli' }
   | {
       readonly kind: 'procedure';
       readonly procedureCallId: string;
@@ -20,13 +26,17 @@ type CallOrigin =
 export interface CallState {
   readonly callId: string;
   readonly origin: CallOrigin;
-  /** The seq of the model answer or the procedure's operation record. */
+  /** The seq of the record that opened the call: a model answer, a procedure's operation or an `action_call`. */
   readonly answerSeq: number;
   /** Position of the call within its answer. */
   readonly position: number;
   readonly tool: string;
   /** MCP server id; null for built-in and registered tools. */
   readonly server: string | null;
+  /** The plugin and the title of the called action; absent for every other call. */
+  readonly action?: AnswerCall['action'];
+  /** The user's computer the call goes to; absent for a call that goes to none. */
+  readonly installationId?: AnswerCall['installationId'];
   /** The arguments the call has for the model and the tool: the ones sent when the user edited them. */
   readonly args: unknown;
   readonly state: ToolCallState;
@@ -139,6 +149,22 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
           call: {
             ...call,
             origin: { kind: 'procedure', procedureCallId, operationId },
+            answerSeq: entry.seq,
+            position: 0,
+            sentAt: null,
+            delegation: null,
+            result: null,
+          },
+          confirmationAsked: false,
+        });
+        break;
+      }
+      case 'action_call': {
+        const { call } = entry.content;
+        calls.set(call.callId, {
+          call: {
+            ...call,
+            origin: { kind: 'cli' },
             answerSeq: entry.seq,
             position: 0,
             sentAt: null,

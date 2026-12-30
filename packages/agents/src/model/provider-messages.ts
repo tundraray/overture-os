@@ -11,12 +11,11 @@ import {
 import { foldCalls, requestedName } from '../session/call-state';
 import {
   type AgentToolDefinition,
-  callIdOf,
   type HistoryContent,
   type HistoryEntry,
   type RequestTool,
+  withoutInnerCalls,
 } from '../session/history-entries';
-import type { NewHistoryEntry } from '../session/history';
 import { cutText, STORED_RESULT_MARK } from '../tools/results/large-result';
 import type {
   AgentToolCall,
@@ -231,8 +230,13 @@ function resultAuthor({ tool, server }: HistoryContent<'tool_result'>): string {
 /** A card the user declined: the platform's own refusals have the outcome `refused`. */
 const DECLINED_BY_USER = 'The user declined this call, so it did not run.';
 
-/** What a result says, without the tools it opened: how the call ended when it did not succeed, its text, its sources. */
-function resultData(
+/** The time of a program on the user's computer ran out. */
+const TIMED_OUT =
+  "The action ran out of time and was stopped on the user's computer. Part of its changes may have been made: " +
+  'check the project folder before repeating it. What it gave by then:';
+
+/** How a call ended as whoever made it reads it: its text, after its outcome when it is not a success. */
+export function endingText(
   result: HistoryContent<'tool_result'>,
   previewChars: number | undefined,
 ): string {
@@ -240,14 +244,16 @@ function resultData(
     resultText(result.text ?? '', previewChars),
     result.sources,
   );
-  if (result.outcome === 'success') return text;
-  return [
-    `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
-    result.outcome === 'rejected' ? DECLINED_BY_USER : '',
-    text,
-  ]
-    .filter((part) => part !== '')
-    .join('\n');
+  return result.outcome === 'success'
+    ? text
+    : [
+        `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
+        result.outcome === 'rejected' ? DECLINED_BY_USER : '',
+        result.interruption === 'timed_out' ? TIMED_OUT : '',
+        text,
+      ]
+        .filter((part) => part !== '')
+        .join('\n');
 }
 
 /**
@@ -268,7 +274,7 @@ function lateResultOf(
         MODEL_AUTHOR,
         cutText(JSON.stringify(result.args), LATE_ARGS_MAX_CHARS),
       ),
-      envelope(source, resultAuthor(result), resultData(result, previewChars)),
+      envelope(source, resultAuthor(result), endingText(result, previewChars)),
     ].join('\n'),
   };
 }
@@ -283,7 +289,7 @@ function toolResultOf(
   /** Whether a reference to the tool finds its description in the request. */
   isHeld: (name: string) => boolean,
 ): AgentToolResult {
-  const data = resultData(result, previewChars);
+  const data = endingText(result, previewChars);
   const { tools = [] } = result;
   const source = `tool ${result.tool}`;
   const author = resultAuthor(result);
@@ -486,21 +492,6 @@ function answerCalls(
   return byAnswer;
 }
 
-/** Internal procedure calls are journal data, not separate model messages. */
-export function withoutProcedureOperations<T extends NewHistoryEntry>(
-  entries: readonly T[],
-): T[] {
-  const internal = new Set(
-    entries.flatMap((entry) =>
-      entry.kind === 'procedure_operation' ? [entry.content.call.callId] : [],
-    ),
-  );
-  return entries.filter((entry) => {
-    const id = callIdOf(entry.content);
-    return id === null || !internal.has(id);
-  });
-}
-
 /**
  * The provider messages of a history (KD-1, Invariant 3): a model answer is followed by the results of all
  * its calls in one `tool` message, and a message written while some calls of the answer were still open
@@ -509,7 +500,7 @@ export function withoutProcedureOperations<T extends NewHistoryEntry>(
  * own, so an answer to a card changes nothing already sent.
  * Records of state are not messages: the model sees a call and its result, not the call's state records, and
  * not the `failed` and `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the user's
- * message (turn-context KD-5).
+ * message.
  */
 export function buildProviderMessages(
   input: ProviderMessagesInput,
@@ -559,7 +550,8 @@ export function buildProviderMessages(
   };
 
   for (const { entries, startSeq } of visibleSegments(input)) {
-    const segment = withoutProcedureOperations(entries);
+    // The calls the model did not make are journal data, not separate model messages.
+    const segment = withoutInnerCalls(entries);
     const calls = answerCalls(segment);
     for (const entry of segment) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
@@ -609,6 +601,7 @@ export function buildProviderMessages(
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;
+        case 'action_call':
         case 'tool_decision':
         case 'procedure_operation':
         case 'tool_sent':

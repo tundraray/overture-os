@@ -113,4 +113,6 @@ export const ConfirmationResolutionSchema = z.object({
   answers: FormAnswersSchema.optional(),
   /** What the user said with a refusal: the text of the rejected call's result. */
   comment: z.string().optional(),
+  /** The answer «allow until the reply ends» to a CLI's request. */
+  forSession: z.literal(true).optional(),
 });

@@ -65,6 +65,7 @@ function userMessage(seq: number): HistoryEntry {
       files: [],
       mentions: [],
       context: null,
+      installationId: null,
     },
   };
 }

@@ -34,6 +34,7 @@ import {
   agents,
   agentVersions,
   codeCalls,
+  type ConversationCli,
   conversations,
   identityUsers,
   messages,
@@ -78,6 +79,7 @@ export type NewConversationRow = Pick<
   | 'firstRun'
   | 'forkedThroughSeq'
   | 'projectId'
+  | 'cli'
 >;
 
 /**
@@ -121,6 +123,8 @@ export interface RootConversationRow {
   readonly archivedAt: Date | null;
   /** The root's project; `null` — outside projects. */
   readonly projectId: string | null;
+  /** The CLI the conversation is with; `null` — with a model. */
+  readonly executor: string | null;
 }
 
 /**
@@ -210,6 +214,8 @@ export interface SessionPatch {
    * choice is cleared only while it is still this one, so a choice saved during the step waits for the next turn.
    */
   readonly adoptedChoice?: ModelChoice;
+  /** The changed fields of a conversation with a CLI; the others stay. */
+  readonly cli?: Partial<ConversationCli>;
 }
 
 /** Seq of the `task` entry: the first own entry of every session. */
@@ -256,10 +262,13 @@ const ownedRoot = (rootId: string, ownerId: string) =>
     seesRootProject(conversations.projectId, ownerId),
   );
 
-/** A history entry that is an answer without calls: the main agent's answer on a root (read-marks KD-2). */
+/**
+ * A history entry that is an answer without calls: the main agent's answer on a root (read-marks KD-2). An answer of
+ * a CLI's sub-agent is none.
+ */
 const ANSWER = [
   HistoryEntryKindSchema.enum.model_answer,
-  sql`jsonb_array_length(entry.content -> 'toolCalls') = 0`,
+  sql`jsonb_array_length(entry.content -> 'toolCalls') = 0 and entry.content -> 'parentCallId' is null`,
 ] as const;
 
 /**
@@ -337,6 +346,9 @@ const ROOT_COLUMNS = {
   sectionId: conversations.sectionId,
   archivedAt: conversations.archivedAt,
   projectId: conversations.projectId,
+  executor: sql<
+    string | null
+  >`case when ${conversations.cli} is not null then ${conversations.model} end`,
 };
 
 /**
@@ -492,12 +504,17 @@ export class ConversationsRepository {
   /** Writes the given fields of the session; an empty patch writes nothing. */
   async update(taskId: string, patch: SessionPatch): Promise<void> {
     if (Object.values(patch).every((value) => value === undefined)) return;
-    const { adoptedChoice, ...columns } = patch;
+    const { adoptedChoice, cli, ...columns } = patch;
     await this.db.client
       .update(conversations)
       .set({
         ...columns,
         ...(adoptedChoice === undefined ? {} : adoptedColumns(adoptedChoice)),
+        ...(cli === undefined
+          ? {}
+          : {
+              cli: sql`${conversations.cli} || ${storableJson(cli)}::jsonb`,
+            }),
       })
       .where(eq(conversations.id, taskId));
   }

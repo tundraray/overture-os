@@ -19,6 +19,7 @@ import {
   RecordChoices,
   useComposerRecords,
   useRecordCommands,
+  type ChatRecordRow,
 } from '../../../composer-records';
 import { focusShellTarget, shellTargetElement } from '../../../focus';
 import { useShellServices } from '../../../lib/shell/shell-services';
@@ -26,6 +27,7 @@ import { useIsAssistant } from '../../../lib/shell/use-assistant';
 import { ShellLink } from '../../../shell-link';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useFeedSelector } from '../feed/feed-context';
+import { useCliUnavailable } from '../../../cli-readiness';
 import { useAttachFiles } from './composer-file-row';
 import { SendLaterDialog } from '../send-later-dialog';
 import { useLogger } from '../../../app-platform';
@@ -37,9 +39,16 @@ import { useLogger } from '../../../app-platform';
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
  * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
  * where the field's selection was; «Send later» opens its dialog, which delays the field's message. In a trainer's
- * conversation only «Attach files» stands.
+ * conversation only «Attach files» stands, for a CLI «My prompts» too.
  */
-export function ComposerActions({ target }: { target: SeedTarget }) {
+export function ComposerActions({
+  target,
+  cli,
+}: {
+  target: SeedTarget;
+  /** The message goes to a CLI, which takes files and text only. */
+  cli: boolean;
+}) {
   const t = useTranslations('chat.composer');
   const { composerSeed } = useShellServices();
   const { agents, skills } = useChatRecords(target);
@@ -81,8 +90,10 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
         tour={'composer-add' satisfies TourStepName}
       >
         {!trainerDialog && (
+          <MyPromptsAction onClick={() => setPromptsOpen(true)} />
+        )}
+        {!trainerDialog && !cli && (
           <>
-            <MyPromptsAction onClick={() => setPromptsOpen(true)} />
             <ComposerActionRow
               icon={ClockIcon}
               name={t('later.name')}
@@ -94,7 +105,9 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
               agents={agents}
               skills={skills}
               commands={commands}
-              chooseRecord={(record) => composerSeed.put(target, { record })}
+              chooseRecord={(row) =>
+                composerSeed.put(target, seedOfRow(row, target))
+              }
             />
             <ComposerActionRow
               icon={PlugIcon}
@@ -171,7 +184,7 @@ export function useAgentCommands(target: SeedTarget) {
 function useLibraryRecords() {
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
-  return useComposerRecords(records?.values() ?? []);
+  return useComposerRecords(records?.values() ?? [], useCliUnavailable());
 }
 
 /** The records the target's composer offers; the assistant works without skills, so there `skills` is `null`. */
@@ -180,6 +193,13 @@ export function useChatRecords(target: SeedTarget) {
   return { agents, skills: useIsAssistant(target) ? null : skills };
 }
 
+/** The agents a task or a schedule may be given to: a CLI works only in a conversation. */
 export function useChatAgents() {
-  return useLibraryRecords().agents;
+  return useLibraryRecords().agents.filter((agent) => agent.cli === null);
 }
+
+/** What a chosen row puts in the field: in a new chat a CLI becomes its agent, elsewhere it is a record like any other. */
+export const seedOfRow = ({ chip, cli }: ChatRecordRow, target: SeedTarget) =>
+  cli !== null && isNewChatTarget(target)
+    ? { cli: { cli: cli.executor, id: chip.id, name: chip.name } }
+    : { record: chip };

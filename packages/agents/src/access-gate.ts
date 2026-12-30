@@ -3,9 +3,13 @@ import type {
   McpAppRefusalReason,
   ModelPrice,
   ModelReasoningLevel,
+  ToolOutcome,
   ToolPair,
+  ToolRefusalReason,
 } from '@overture-os/contracts';
 import type { FailReason } from '@overture-os/code-runner';
+
+import type { CallOrigin } from './session/call-state';
 
 /** A tool the gate is asked about: its server, its name and its effective class (access-levels KD-4). */
 export interface GateTool {
@@ -120,8 +124,8 @@ export interface AccessDeniedEntry {
 }
 
 /**
- * A refused MCP call whose arguments the model got wrong — invalid for the tool's schema or a repeat of the
- * same call (agent-harness design-core.md KD-6): a model's mistake, kept apart from `access_denied`.
+ * An MCP call whose arguments the model got wrong — invalid for the tool's schema or a repeat of the same call: kept
+ * apart from `access_denied`.
  */
 export interface ToolCallRefusedEntry {
   readonly kind: 'tool_call_refused';
@@ -130,7 +134,60 @@ export interface ToolCallRefusedEntry {
   /** `<server>/<tool>`. */
   readonly objectId: string;
   readonly outcome: 'rejected';
-  readonly reason: 'invalid_arguments' | 'repeated_call';
+  readonly reason: ToolRefusalReason;
+}
+
+/**
+ * A closed call of a plugin's action, whoever made it: written in the transaction of its `tool_result`, with the same
+ * outcome. A press of a button and a read of the plugin's screen have no `tool_result`, and their record is written on
+ * its own.
+ */
+export interface PluginActionCallEntry {
+  readonly kind: 'plugin_action_call';
+  readonly actor: string;
+  readonly objectType: 'tool';
+  /** `plugin:<key>/<action>`. */
+  readonly objectId: string;
+  readonly outcome: ToolOutcome;
+  /** Set for `refused`. */
+  readonly reason?: ToolRefusalReason;
+  readonly after: {
+    readonly callId: string;
+    /** The conversation of the call and who made it; a read of a screen names its app. */
+    readonly place:
+      | {
+          readonly threadId: string;
+          readonly agentId: string;
+          readonly source: CallOrigin['kind'] | 'button';
+        }
+      | { readonly appId: string };
+    /** The arguments, their secrets masked. */
+    readonly args: unknown;
+  };
+}
+
+/** The record of an ended call of a plugin's action; the caller has masked its arguments. */
+export function pluginActionCallEntry({
+  ownerId,
+  pair,
+  outcome,
+  reason,
+  ...after
+}: {
+  readonly ownerId: string;
+  readonly pair: ToolPair;
+  readonly outcome: ToolOutcome;
+  readonly reason: ToolRefusalReason | undefined;
+} & PluginActionCallEntry['after']): PluginActionCallEntry {
+  return {
+    kind: 'plugin_action_call',
+    actor: ownerId,
+    objectType: 'tool',
+    objectId: `${pair.server}/${pair.tool}`,
+    outcome,
+    ...(reason === undefined ? {} : { reason }),
+    after,
+  };
 }
 
 /** Stands in for a secret (a token, a key) in an audit before/after: `AuditLog` writes `secret_changed` for its field name. */
@@ -268,6 +325,7 @@ export interface TrainingStartEntry {
 export type AuditRecord =
   | AccessDeniedEntry
   | ToolCallRefusedEntry
+  | PluginActionCallEntry
   | McpTokenChangedEntry
   | ConversationGrantEntry
   | TrainingStartEntry
@@ -279,8 +337,8 @@ export type AuditRecord =
 
 /**
  * Writes an audit record; supplied by the upper part together with the gate. A refusal is written on its own,
- * a token change, a change of a conversation's permission and a start of the trainer join the transaction open around
- * them.
+ * a token change, a change of a conversation's permission, a start of the trainer and a call of a plugin's action join
+ * the transaction open around them.
  */
 export type AccessAudit = (entry: AuditRecord) => Promise<void>;
 

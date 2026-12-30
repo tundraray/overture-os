@@ -109,7 +109,11 @@ async function send(tools: ToolChoice[], assistantOwner?: string) {
     .compile();
   const refusal = await module
     .get(ConversationsService)
-    .sendWithoutKey(THREAD, OWNER, { text: 'Look into it', tools })
+    .sendWithoutKey(THREAD, OWNER, {
+      text: 'Look into it',
+      tools,
+      installationId: null,
+    })
     .then(
       () => null,
       (error: unknown) =>

@@ -34,6 +34,7 @@ const writtenMessage = (plan: boolean): UserMessageEntry => ({
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 });
 
@@ -62,6 +63,7 @@ const DELIVERED: NewHistoryEntry = {
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 };
 

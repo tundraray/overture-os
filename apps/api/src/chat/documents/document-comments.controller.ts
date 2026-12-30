@@ -132,6 +132,7 @@ export class DocumentCommentsController {
       documentId,
       commentId,
       body.language,
+      req.user.installationId,
     );
   }
 }

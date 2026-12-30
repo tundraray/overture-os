@@ -5,9 +5,15 @@ import type { TestProject } from 'vitest/node';
 import { createDatabase, type DatabaseConnection } from './database';
 import { applyMigrations } from './migrate';
 
+export {
+  insertTestPlugin,
+  removeTestPlugin,
+  type TestPlugin,
+} from './testing-plugin';
+
 /**
  * Test support of the Postgres suites of every package (`@overture-os/db/testing`): the database address, a
- * test-unique user, the Vitest global setups and the polling wait. The child processes of the tests load
+ * test-unique user, a shipped plugin, the Vitest global setups and the polling wait. The child processes of the tests load
  * this file under plain `tsx`, outside Vitest: it imports nothing of Vitest but types.
  */
 

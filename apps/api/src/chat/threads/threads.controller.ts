@@ -177,7 +177,12 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<ConversationView> {
     const ownerId = req.user.id;
-    return this.conversations.view(threadId, ownerId, query);
+    return this.conversations.view(
+      threadId,
+      ownerId,
+      query,
+      req.user.installationId,
+    );
   }
 
   @RouteOutcome((nodes: AgentNode[]) => ({ count: nodes.length }))
@@ -338,7 +343,12 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<ThreadSummary> {
     const ownerId = req.user.id;
-    return this.conversations.fork(threadId, ownerId, body);
+    return this.conversations.fork(
+      threadId,
+      ownerId,
+      body,
+      req.user.installationId,
+    );
   }
 
   @RouteOutcome((page: ThreadForksResponse) => ({ count: page.threads.length }))
@@ -406,7 +416,12 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<SendMessageResponse> {
     const ownerId = req.user.id;
-    return this.conversations.send(threadId, ownerId, body);
+    return this.conversations.send(
+      threadId,
+      ownerId,
+      body,
+      req.user.installationId,
+    );
   }
 
   /** The model and reasoning level of the conversation's next turn (turn-context KD-2, Flow 1). */
@@ -445,7 +460,11 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
-    return this.conversations.compact(threadId, ownerId);
+    return this.conversations.compact(
+      threadId,
+      ownerId,
+      req.user.installationId,
+    );
   }
 
   /** Stars the user's message (composer-context KD-4, Flow 4); a repeat changes nothing. */

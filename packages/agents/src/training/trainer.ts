@@ -162,6 +162,11 @@ export class Trainer extends BaseAgent {
     return { kind: this.input.testRun === true ? 'user' : 'nobody' };
   }
 
+  /** A trainer changes nothing of the user's for real, a test run's either. */
+  override get usesPluginActions(): boolean {
+    return false;
+  }
+
   /** Its model adds no task to the pool (design-task-list.md «Список тренера»), so it is not offered `task_create`. */
   protected override get taskListTools(): readonly string[] {
     return TASK_LIST_TOOLS.filter((tool) => tool !== TASK_CREATE_TOOL);

@@ -94,6 +94,8 @@ async function end(
         {} as ToolResultsRepository,
         { drop: () => false } as unknown as BackgroundRuns,
         { after: async (text) => text },
+        async () => {},
+        (text) => text,
       ),
       tasks: {
         get: async (questionId: string) =>

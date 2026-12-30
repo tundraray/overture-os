@@ -1,4 +1,6 @@
 import type {
+  CliChoice,
+  CliExecutor,
   Confirmation,
   FileSummary,
   Mention,
@@ -24,6 +26,23 @@ import type { ToolDisplay } from '../tools/tool';
  * operation is logged with its ids and outcome.
  */
 
+/** The root of a conversation with a CLI of the user's computer. */
+export interface CliStartRequest extends Pick<
+  StartRequest,
+  'ownerId' | 'prompt' | 'tools' | 'files' | 'mentions' | 'screen' | 'projectId'
+> {
+  /** The id of the new root, a UUID; a taken one is the runtime's `TASK_EXISTS`. */
+  readonly agentId: string;
+  /** The version of the CLI's agent and its name, one the user sees, checked by the caller. */
+  readonly versionId: string;
+  readonly name: string;
+  readonly executor: CliExecutor;
+  readonly title: string;
+  /** The computer the message was written on: the conversation stays with it. */
+  readonly installationId: string;
+  readonly choice: CliChoice;
+}
+
 /** The root of a conversation (design-runtime.md): it runs the `chat` record, the assistant's the `assistant` one. */
 export interface StartRequest {
   /** The id of the new root, a UUID; a new one when absent. A taken id is the runtime's `TASK_EXISTS`. */
@@ -43,6 +62,8 @@ export interface StartRequest {
   readonly mentions?: readonly Mention[];
   /** What the user had open when he sent the first message, checked by the caller; no context when absent. */
   readonly screen?: MessageContext['screen'];
+  /** The computer the first message was written on; `null` — the web or a schedule. */
+  readonly installationId: string | null;
   /** The conversation's title, written in the transaction that creates the root (schedules KD-6). */
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
@@ -71,6 +92,8 @@ export type ForkBoundary =
       readonly mentions: readonly Mention[];
       /** What the user had open when he sent the edit, checked by the caller. */
       readonly screen: MessageContext['screen'];
+      /** The computer the edit was made on; `null` — the web. */
+      readonly installationId: string | null;
       /** The files of the snapshots of the mentions and of the open document: they join the files the edit keeps. */
       readonly snapshotFiles: readonly FileSummary[];
     };
@@ -140,6 +163,8 @@ export interface SendRequest extends AgentRef {
   readonly mentions?: readonly Mention[];
   /** The conversation, its project and what the user had open, checked by the caller; none when absent. */
   readonly context?: MessageContext;
+  /** The computer the message was written on; `null` — the web or a schedule. */
+  readonly installationId: string | null;
 }
 
 export interface HistoryRequest extends AgentRef {
@@ -168,6 +193,8 @@ export interface HistoryWindow {
 export interface ResolveConfirmationRequest {
   readonly decisionId: string;
   readonly ownerId: string;
+  /** The computer the user answers on; `null` — the web. */
+  readonly installationId: string | null;
   readonly approve: boolean;
   /** The user's edit of the arguments; only a tool that allows it accepts one. */
   readonly args?: unknown;
@@ -179,6 +206,15 @@ export interface ResolveConfirmationRequest {
   readonly token?: string;
   /** What the user says with a refusal: only without `approve`; the agent reads it. */
   readonly comment?: string;
+  /** The answer «allow until the reply ends»: only with `approve` and only on a CLI's request that offers it. */
+  readonly forSession?: true;
+}
+
+/** The agent of a history page, the root of its tree and the client that reads it. */
+export interface HistoryTreeRequest extends AgentRef {
+  readonly rootId: string;
+  /** The computer the client runs on; `null` — the web. */
+  readonly installationId: string | null;
 }
 
 /** One tool call of a model answer as `history` shows it; an open call carries its state. */
@@ -209,10 +245,17 @@ export type ShownResult = Omit<StoredResult, 'content'> & {
 
 /**
  * An entry of `history` (design-agents.md, HistoryEntry): as stored, except that each tool call of a
- * `model_answer` carries its state, folded from the call's records, which are not entries of their own.
+ * `model_answer` and of an `action_call` carries its state, folded from the call's records, which are not entries of
+ * their own.
  */
 export type AgentHistoryEntry =
-  | Exclude<PageEntry, { kind: 'model_answer' | 'tool_result' }>
+  | Exclude<PageEntry, { kind: 'model_answer' | 'action_call' | 'tool_result' }>
+  | {
+      readonly seq: number;
+      readonly kind: 'action_call';
+      readonly createdAt: Date;
+      readonly content: { readonly call: AnswerToolCall };
+    }
   | ShownResult
   | {
       readonly seq: number;
@@ -225,6 +268,7 @@ export type AgentHistoryEntry =
         /** The reasoning text only, never the provider metadata (turn-context KD-3); `null` without one. */
         readonly reasoning: string | null;
         readonly firstTokenAt: string | null;
+        readonly parentCallId?: string;
       };
     };
 

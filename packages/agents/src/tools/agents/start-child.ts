@@ -1,5 +1,6 @@
 import {
   AGENT_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   type FileSummary,
   TRAINER_TASK_TYPE,
@@ -8,16 +9,21 @@ import type { StepEffects } from '@overture-os/runtime';
 
 import { AgentsError } from '../../errors';
 import { descriptionLine } from '../../start/chat-listing';
-import type { StartResolution, StartSource } from '../../start/resolve-start';
+import { cliExecutorOf, type CliPlace, newCli } from '../../start/cli-start';
+import type {
+  NamedStartResolution,
+  StartSource,
+} from '../../start/resolve-start';
 import type { RunStart } from '../../start/run-definition';
 import type { AgentTaskInput, Sessions } from '../../session/sessions';
 import { inheritedSchedule, type ToolCaller } from '../tool';
 
 /**
- * The task type a run under a parent is created with: a deep agent's version runs as `DeepAgent`, any other run
- * — a team member of a deep agent's version among them — as `Agent`.
+ * The task type a run under a parent is created with: a deep agent's version runs as `DeepAgent`, the version of
+ * a CLI's agent as `CliAgent`, any other run — a team member of a deep agent's version among them — as `Agent`.
  */
 export function childTypeOf(run: RunStart): string {
+  if (cliExecutorOf(run.version) !== null) return CLI_AGENT_TASK_TYPE;
   return run.version.kind === 'deep_agent' && run.subagent === null
     ? DEEP_AGENT_TASK_TYPE
     : AGENT_TASK_TYPE;
@@ -57,6 +63,8 @@ export interface StartChildRequest {
   readonly procedureReadOnly?: true;
   /** Set only by `start_trainer`: the child runs as the trainer of a test run. */
   readonly testRun?: true;
+  /** Set only for a child in a CLI: where it works. */
+  readonly cli?: CliPlace;
   /** The fields the child answers with, named at the end of its task; none when absent or empty. */
   readonly answerFields?: Readonly<AnswerFields>;
 }
@@ -89,7 +97,7 @@ export async function startChild(
   { effects, caller, callId }: StartChildScope,
   request: StartChildRequest,
 ): Promise<string> {
-  const { run, prompt, description, files, forkedFrom, awaited, testRun } =
+  const { run, prompt, description, files, forkedFrom, awaited, testRun, cli } =
     request;
   if (childTooDeep(caller.depth, deps.maxDepth)) {
     throw new AgentsError(
@@ -123,6 +131,7 @@ export async function startChild(
         ? {}
         : { forkedThroughSeq: forkedFrom.throughSeq }),
       startCallId: callId,
+      ...(cli === undefined ? {} : { cli: newCli(cli) }),
     },
   );
   return agentId;
@@ -143,8 +152,8 @@ export interface StartLogEntry {
   readonly name?: string;
   /** The records chosen for the message a call by name answers; absent — none. */
   readonly chosenRecordIds?: readonly string[];
-  /** What the start procedure answered; `null` when it found a name of another kind. */
-  readonly resolution: StartResolution | null;
+  /** What the start procedure answered; `null` when it was not asked. */
+  readonly resolution: NamedStartResolution | null;
   /** The refusal of the start, when it was refused. */
   readonly refusal: string | null;
   readonly startedAt: number;
@@ -156,7 +165,9 @@ export interface StartLogEntry {
  */
 export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
   const run =
-    entry.resolution?.kind === 'started' ? entry.resolution.run : null;
+    entry.resolution?.kind === 'started' || entry.resolution?.kind === 'cli'
+      ? entry.resolution.run
+      : null;
   return {
     ownerId: entry.ownerId,
     rootId: entry.rootId,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  CliExecutorSchema,
   isPlatformStarted,
   MentionRefSchema,
   sameMentionRef,
@@ -29,16 +30,26 @@ export function canUseInChat(
 export const TEST_RUN_ACTION = 'test_run';
 export type ActionChip = { action: typeof TEST_RUN_ACTION };
 
-/** A chip of a composer: a library record, any number of them in one field, or the action, which stands alone. */
-export type SeedChip = ChipRecord | ActionChip;
+/** The CLI a new chat starts with: the agent of its plugin. */
+export const CliChipSchema = z.object({
+  cli: CliExecutorSchema,
+  id: z.string(),
+  name: z.string(),
+});
+export type CliChip = z.infer<typeof CliChipSchema>;
+
+/** A chip of a composer: a library record, any number of them in one field, or the action or the CLI, which stand alone. */
+export type SeedChip = ChipRecord | ActionChip | CliChip;
 
 export const isActionChip = (chip: SeedChip): chip is ActionChip =>
   'action' in chip;
 
-export const isRecordChip = (chip: SeedChip): chip is ChipRecord =>
-  !isActionChip(chip);
+export const isCliChip = (chip: SeedChip): chip is CliChip => 'cli' in chip;
 
-/** `added` after `chips`, a record already there standing once; the action chip and records replace each other. */
+export const isRecordChip = (chip: SeedChip): chip is ChipRecord =>
+  !isActionChip(chip) && !isCliChip(chip);
+
+/** `added` after `chips`, a record already there standing once; a chip that stands alone and records replace each other. */
 export const withChips = (
   chips: readonly SeedChip[],
   added: readonly SeedChip[],

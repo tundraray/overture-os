@@ -20,12 +20,16 @@ import { useIsAssistant } from './lib/shell/use-assistant';
 import { WaitingFrameContext } from './card-parts';
 import { useHeightFollow } from './use-height-follow';
 import { prefersReducedMotion } from './motion';
+import type { FeedView } from '@overture-os/client';
 import { askedByChat, waitingSource } from './waiting-title';
 import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 import { formatListTime } from './formats';
 import { WAITING_GLYPH } from './tool-outcome';
 import { StatusGlyph } from './status-glyph';
 import { cn } from './utils';
+
+/** The message field under the stack: a card may hold a focus target of its own, such as its folder button. */
+const COMPOSER_FIELD = '[data-shell-focus$="composer"]';
 
 /** Which card is open: the cards in order, the open one, and whether the user folded the open one. */
 type Tracked = {
@@ -181,9 +185,8 @@ export function useWaitingStack(
       return;
     const target =
       expanded === null
-        ? (root?.parentElement?.querySelector<HTMLElement>(
-            '[data-shell-focus]',
-          ) ?? null)
+        ? (root?.parentElement?.querySelector<HTMLElement>(COMPOSER_FIELD) ??
+          null)
         : document.getElementById(headId(expanded));
     target?.focus();
   });
@@ -214,7 +217,7 @@ export function useWaitingStack(
           : state,
       );
       area.current?.parentElement
-        ?.querySelector<HTMLElement>('[data-shell-focus]')
+        ?.querySelector<HTMLElement>(COMPOSER_FIELD)
         ?.focus();
     },
   };
@@ -267,14 +270,14 @@ function StackRow({
 
 /** Part 4: the head — the waiting icon, who asks and the card's title on one line, the time and the chevron. */
 function WaitingHead({
-  byChat,
+  view,
   decision,
   id,
   bodyId,
   expanded,
   onToggle,
 }: {
-  byChat: boolean;
+  view: FeedView | null;
   decision: Confirmation;
   id: string;
   bodyId: string;
@@ -283,8 +286,9 @@ function WaitingHead({
 }) {
   const t = useTranslations();
   const format = useFormatter();
-  const source = waitingSource(useWaitingAsker(decision, byChat), decision);
-  const title = useWaitingTitle(decision);
+  const asker = useWaitingAsker(decision, askedByChat(decision, view));
+  const source = waitingSource(asker, decision, view);
+  const title = useWaitingTitle(decision, view);
   const look = WAITING_GLYPH;
   return (
     <button
@@ -328,13 +332,13 @@ function WaitingHead({
 
 /** One card of the stack: the stack gives the head and the opening, the registry entry of its kind the rest. */
 function WaitingItem({
-  byChat,
+  view,
   inAssistant,
   item,
   stack,
   renderCard,
 }: {
-  byChat: boolean;
+  view: FeedView | null;
   /** The stack stands in the assistant's conversation. */
   inAssistant: boolean;
   renderCard: (decision: Confirmation, byChat: boolean) => ReactNode;
@@ -345,6 +349,7 @@ function WaitingItem({
   const t = useTranslations('agents.decision');
   const locale = LanguageSchema.parse(useLocale());
   const { decision } = item;
+  const byChat = askedByChat(decision, view);
   // A sub-agent's card names its task in its head; a server's request names the server there instead.
   const matter =
     inAssistant && (byChat || decision.kind === AGENTS_ELICITATION_CONFIRMATION)
@@ -362,7 +367,7 @@ function WaitingItem({
         fold: () => stack.fold(decision.decisionId),
         head: (
           <WaitingHead
-            byChat={byChat}
+            view={view}
             decision={decision}
             id={stack.headId(decision.decisionId)}
             bodyId={bodyId}
@@ -384,15 +389,17 @@ function WaitingItem({
  */
 export function WaitingStackView({
   stack,
-  rootAgentId,
+  view,
   renderCard,
 }: {
   stack: WaitingStackModel;
-  rootAgentId: string | null;
+  view: FeedView | null;
   renderCard: (decision: Confirmation, byChat: boolean) => ReactNode;
 }) {
   const t = useTranslations('chat.waitingStack');
-  const inAssistant = useIsAssistant(rootAgentId);
+  const inAssistant = useIsAssistant(
+    view?.kind === 'thread' ? view.chat.rootAgentId : null,
+  );
   if (stack.items.length === 0) return null;
   return (
     <section
@@ -407,7 +414,7 @@ export function WaitingStackView({
           open={stack.expanded === item.decision.decisionId}
         >
           <WaitingItem
-            byChat={askedByChat(item.decision, rootAgentId)}
+            view={view}
             inAssistant={inAssistant}
             item={item}
             stack={stack}

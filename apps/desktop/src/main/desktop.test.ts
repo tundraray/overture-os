@@ -31,6 +31,8 @@ const system = vi.hoisted(() => ({
   received: [] as { path: string; cookie: unknown; origin: unknown }[],
   /** Requests the server no longer answers. */
   dropped: [] as string[],
+  /** The command channels the app opened, by the signals that end them. */
+  channels: [] as AbortSignal[],
   /** The other windows of the app. */
   windows: [] as { close: () => void }[],
   /** The operations of the bridge by name. */
@@ -46,9 +48,19 @@ vi.mock('node:fs/promises', () => {
   const files = {
     mkdir: async () => undefined,
     readdir: async () => ['index.js'],
+    // Nothing is saved on this computer yet.
+    readFile: async () => {
+      throw Object.assign(new Error('no file'), { code: 'ENOENT' });
+    },
+    writeFile: async () => undefined,
+    rename: async () => undefined,
   };
   return { ...files, default: files };
 });
+// The CLIs of the developer's own computer are not started.
+vi.mock('./cli/readiness', () => ({
+  createReadiness: () => ({ checkAll: () => {} }),
+}));
 vi.mock('electron', () => ({
   app: {
     getPath: () => 'user-data',
@@ -121,6 +133,10 @@ vi.mock('electron', () => ({
             requestHeaders.cookie = 'desktop=1';
           prepare({ url, method, requestHeaders }, () => {});
           const path = new URL(url).pathname;
+          if (path === '/api/desktop/commands' && init.signal) {
+            system.channels.push(init.signal);
+            return new Response(new ReadableStream());
+          }
           init.signal?.addEventListener('abort', () =>
             system.dropped.push(path),
           );
@@ -284,6 +300,7 @@ beforeEach(() => {
   system.dropped.length = 0;
   system.external.length = 0;
   system.windows.length = 0;
+  system.channels.length = 0;
   system.bridge.clear();
   system.keptUntil = undefined;
 });
@@ -568,7 +585,23 @@ it('an ended session answers what it was asked before and nothing after', async 
   expect(states).toEqual(['signed-in', 'signed-out']);
 });
 
-// Catches: the next employee at this computer reads the previous one's PDF files or titles of conversations.
+// Catches: one failed request of the window stops the programs that agents run on this computer.
+it('keeps the command channel when a request of the window fails', async () => {
+  const { actions, request, states } = await openWindow();
+  system.answer = () => {
+    throw new Error('net::ERR_CONNECTION_RESET');
+  };
+
+  await request(`${SERVER}/api/threads`);
+  expect(states).toEqual(['signed-in', 'reconnecting']);
+  system.answer = signedIn(ANNA);
+  await actions.currentUser();
+
+  expect(system.channels.map(({ aborted }) => aborted)).toEqual([false]);
+});
+
+// Catches: the next employee at this computer reads the previous one's PDF files or titles of conversations, or a
+// program started for the previous one works on.
 it.each([
   {
     end: 'sign-out',
@@ -593,23 +626,29 @@ it.each([
   },
   {
     end: 'closing the app',
-    act: async ({ closeWindow }: ReturnType<typeof openDesktop>) =>
-      closeWindow(),
+    act: async ({ closeWindow, finish }: ReturnType<typeof openDesktop>) => {
+      closeWindow();
+      await finish();
+    },
   },
-])('$end closes the shown notifications and PDF windows', async ({ act }) => {
-  system.answer = signedIn(ANNA);
-  const desktop = openDesktop();
-  await desktop.actions.currentUser();
-  await desktop.actions.showNotification(BUDGET);
-  expect([...system.shown]).toEqual(['Budget']);
-  const pdf = { close: () => (system.windows = []) };
-  system.windows = [pdf];
+])(
+  '$end closes the notifications, PDF windows and command channel',
+  async ({ act }) => {
+    system.answer = signedIn(ANNA);
+    const desktop = openDesktop();
+    await desktop.actions.currentUser();
+    await desktop.actions.showNotification(BUDGET);
+    expect([...system.shown]).toEqual(['Budget']);
+    const pdf = { close: () => (system.windows = []) };
+    system.windows = [pdf];
 
-  await act(desktop);
+    await act(desktop);
 
-  expect([...system.shown]).toEqual([]);
-  expect(system.windows).toEqual([]);
-});
+    expect([...system.shown]).toEqual([]);
+    expect(system.windows).toEqual([]);
+    expect(system.channels[0]?.aborted).toBe(true);
+  },
+);
 
 // Catches: a late event of an ended session shows a conversation's title on the sign-in screen.
 it('shows no notification without a session', async () => {

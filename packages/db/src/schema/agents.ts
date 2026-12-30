@@ -1,4 +1,8 @@
-import { BuiltinKeySchema, RecordKindSchema } from '@overture-os/contracts';
+import {
+  BuiltinKeySchema,
+  PluginKeySchema,
+  RecordKindSchema,
+} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -24,16 +28,16 @@ export const agents = app.table(
   'agents',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    /** `agent`, `deep_agent`, `skill` or `plugin`; never changes. */
+    /** `agent`, `deep_agent`, `skill`, `plugin` or `app`; never changes. */
     kind: text('kind').notNull(),
-    /** Null — a system agent (an exception to the owner rule, design-agents.md). */
+    /** Null — a system agent, a shipped plugin or a record of one. */
     ownerId: uuid('owner_id').references(() => identityUsers.id, {
       onDelete: 'cascade',
     }),
     name: externalText('name').notNull(),
     description: externalText('description').notNull(),
     offerInChat: boolean('offer_in_chat').notNull().default(false),
-    /** Key of a default agent (`chat`, `agent`, `deep_agent`); null for every other agent. */
+    /** Key of a default agent (`chat`, `agent`, `deep_agent`) or of a shipped plugin; null for every other record. */
     builtinKey: text('builtin_key'),
     /** The plugin the record belongs to (plugins KD-2); null — not a record of a plugin. */
     pluginId: uuid('plugin_id').references((): AnyPgColumn => agents.id, {
@@ -67,7 +71,9 @@ export const agents = app.table(
       .where(sql`${t.kind} = 'plugin' and ${t.deletedAt} is null`),
     uniqueIndex('agents_system_name_idx')
       .on(sql`lower(${t.name})`)
-      .where(sql`${t.ownerId} is null and ${t.deletedAt} is null`),
+      .where(
+        sql`${t.ownerId} is null and ${t.pluginId} is null and ${t.deletedAt} is null`,
+      ),
     uniqueIndex('agents_builtin_key_idx').on(t.builtinKey),
     index('agents_plugin_idx').on(t.pluginId),
     /** The pointer names only a version of this agent. */
@@ -79,11 +85,11 @@ export const agents = app.table(
     check('agents_kind_check', isOneOf(t.kind, RecordKindSchema.options)),
     check(
       'agents_builtin_key_check',
-      sql`${t.builtinKey} is null or (${t.ownerId} is null and ${isOneOf(t.builtinKey, BuiltinKeySchema.options)})`,
+      sql`${t.builtinKey} is null or (${t.ownerId} is null and case when ${t.kind} = 'plugin' then ${isOneOf(t.builtinKey, PluginKeySchema.options)} else ${isOneOf(t.builtinKey, BuiltinKeySchema.options)} end)`,
     ),
     check(
       'agents_plugin_id_check',
-      sql`${t.pluginId} is null or (${t.ownerId} is not null and ${t.builtinKey} is null and ${t.kind} <> 'plugin')`,
+      sql`${t.pluginId} is null or (${t.builtinKey} is null and ${t.kind} <> 'plugin')`,
     ),
     check(
       'agents_deleted_at_check',

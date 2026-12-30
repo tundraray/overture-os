@@ -1,4 +1,8 @@
-import { CHILD_FINISHED_KIND, isCodeRunCall } from '@overture-os/contracts';
+import {
+  CHILD_FINISHED_KIND,
+  isCodeRunCall,
+  RecordToolSchema,
+} from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import {
   isFinished,
@@ -12,10 +16,11 @@ import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
 import type { RequestTool } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
-import { callTargetOf } from '../../tools/tool-registry';
+import { callTargetOf, isLocalAction } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { callPurposeOf } from './offered-tools';
 import { stepEntries, type StepRequest } from './step-request';
+import { addressOf } from './turn-tools';
 import {
   FAILURE_REASONS,
   failResult,
@@ -38,6 +43,12 @@ import { agentOwner, type SessionHistory } from '../agent-state';
 
 /** The step kind in the step log. */
 const STEP_KIND = 'model';
+
+/** The tools whose call may set an agent on the user's computer to work. */
+const REACHES_AGENT: ReadonlySet<string> = new Set([
+  RecordToolSchema.enum.start_agent,
+  RecordToolSchema.enum.message_agent,
+]);
 
 /**
  * Calls the model; a cancel of the step (the signal aborted) gives `undefined`. The step wrote its messages before the
@@ -323,6 +334,15 @@ export async function runModelStep(
     ...answerFields(request.list, result),
     overflowCleared: session.overflowed,
   };
+  const onComputer = new Set([
+    ...REACHES_AGENT,
+    ...request.tools.tools.filter(isLocalAction).map((tool) => tool.name),
+  ]);
+  const installationId = result.toolCalls.some((call) =>
+    onComputer.has(call.toolName),
+  )
+    ? await addressOf(agent, ctx, delivered)
+    : null;
   const answerEntry: NewHistoryEntry = {
     kind: 'model_answer',
     content: {
@@ -334,6 +354,9 @@ export async function runModelStep(
         // is among them, so a call of it keeps its server and meets its own rule.
         ...callTargetOf(request.tools.tools, call.toolName),
         args: call.args,
+        ...(installationId !== null && onComputer.has(call.toolName)
+          ? { installationId }
+          : {}),
       })),
       // The parts go back to the same model on the next calls (turn-context KD-3); an answer without them keeps none.
       ...(result.reasoning.length === 0

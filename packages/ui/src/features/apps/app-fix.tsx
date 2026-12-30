@@ -17,6 +17,7 @@ const FIXABLE_CAUSE: Record<FailureCause, boolean> = {
   server_down: false,
   server_account: false,
   record_gone: false,
+  plugin_off: false,
   network: false,
   other: false,
 };

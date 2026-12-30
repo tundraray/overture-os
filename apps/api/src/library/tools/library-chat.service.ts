@@ -27,7 +27,7 @@ import type {
   SaveRequest,
   SaveResult,
 } from '../library.types';
-import { isPersonalOf } from '../records/plugin-rules';
+import { isPersonalOf, isSystem } from '../records/plugin-rules';
 import { chatRecordOf, type ChatRecord } from '../records/record-listing';
 import { hasHolders } from '../records/record-view';
 import { decideDelete, type RefusedField } from '../records/save-rules';
@@ -85,7 +85,7 @@ export function chatScope<
   },
 ): ChatRefusal | { readonly outcome: 'allowed'; readonly record: Target } {
   if (record === undefined) return chatRefused('not_found');
-  if (record.ownerId === null)
+  if (isSystem(record))
     return context.isAdmin
       ? { outcome: 'allowed', record }
       : chatRefused('admin_only');

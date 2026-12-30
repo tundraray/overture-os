@@ -71,7 +71,6 @@
 //   replaced by the record tools of deep-agents agent-types.
 
 import { randomUUID } from 'node:crypto';
-import type { INestApplication } from '@nestjs/common';
 import {
   CATALOGUE_HEADINGS,
   conversationMessages,
@@ -93,7 +92,6 @@ import {
   type HistoryEntry,
   type RecordDetail,
 } from '@overture-os/contracts';
-import type { App } from 'supertest/types.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { waitFor } from '@overture-os/db/testing';
 import {
@@ -107,7 +105,11 @@ import {
   useRunModels,
 } from './support/access';
 import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
-import { createTestApp, type TestApp } from './support/createTestApp';
+import {
+  appOfBoot,
+  createTestApp,
+  type TestApp,
+} from './support/createTestApp';
 import {
   agentBody,
   BUILTIN,
@@ -285,14 +287,7 @@ let restoreModels: (() => Promise<void>) | undefined;
 const made = { users: [] as string[], roles: [] as string[] };
 
 /** The app of the file, as the restore of `pointBuiltinsAt` and a `ChatApi` reach it. */
-const liveApp = new Proxy({} as INestApplication<App>, {
-  get(_target, property) {
-    const value: unknown = Reflect.get(harness.app, property);
-    return typeof value === 'function'
-      ? (value as (...args: unknown[]) => unknown).bind(harness.app)
-      : value;
-  },
-});
+const liveApp = appOfBoot(() => harness);
 
 function boot(): Promise<TestApp> {
   return createTestApp({

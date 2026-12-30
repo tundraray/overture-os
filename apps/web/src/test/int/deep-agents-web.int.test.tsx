@@ -213,6 +213,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         waitReason: null,
         contextTokens: null,
         compactionThreshold: 180_000,
+        cli: null,
         costUsd: 0,
       },
       entries: [
@@ -296,6 +297,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         waitReason: null,
         contextTokens: null,
         compactionThreshold: 180_000,
+        cli: null,
         costUsd: 0,
       },
       entries: [

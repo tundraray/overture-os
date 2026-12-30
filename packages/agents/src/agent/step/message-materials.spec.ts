@@ -32,7 +32,14 @@ const sent = (messageId: string, context: MessageContext): StepMessage =>
   ({
     messageId,
     kind: 'user_message',
-    payload: { text: messageId, tools: [], files: [], mentions: [], context },
+    payload: {
+      text: messageId,
+      tools: [],
+      files: [],
+      mentions: [],
+      context,
+      installationId: null,
+    },
     createdAt: new Date('2026-12-21T10:00:00.000Z'),
   }) as unknown as StepMessage;
 
@@ -98,6 +105,7 @@ describe('the open material of a message the summary covers is a section of the 
       files: [],
       mentions: [],
       context,
+      installationId: null,
     },
   });
   const message = written(4, documentOpen(3, 'budget 100'));

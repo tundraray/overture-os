@@ -1,8 +1,13 @@
 import {
+  AppsErrorCodeSchema,
+  CliInterruptionSchema,
   ThreadsErrorCodeSchema,
   TrainingErrorCode,
   choosesTrainer,
   chosenRecords,
+  type CliChoice,
+  type CliExecutor,
+  type CliInterruption,
   type ConversationView,
   type LiveDelta,
   type AgentPageView,
@@ -26,13 +31,15 @@ import {
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { waitingTitleOf, type WaitingTitle } from './waiting-title';
+import { cliNameOf, cliOf } from './cli-view';
+import { STOP_EVENTS } from './feed';
 import type {
   HistoryStatus,
   SendFailure,
   ShellStatusStore,
 } from './shell-status-store';
 import type { ComposerFile } from './composer-seed';
-import type { Pill } from './composer-choices';
+import type { CliChip, Pill } from './composer-choices';
 import { tilesAsUploaded } from './composer-uploads';
 import { sourceKeyOf, type FeedSource } from './feed-source';
 import { summariesOf } from './composer-files';
@@ -150,6 +157,12 @@ export type FeedState = {
   loaded: boolean;
   /** The screen's error state: the first read failed, or a read or command found nothing. */
   loadError: 'not_found' | 'failed' | null;
+  /** The CLI whose first message is on its way: the feed knows its agent before the first read. */
+  startingCli: CliExecutor | null;
+  /** The agent was asked to interrupt its work, which has not ended yet. */
+  stopping: boolean;
+  /** The work that runs now was started by `compact`. */
+  compacting: boolean;
   /**
    * The last message the server did not accept: the composer returns its text with the refusal's notice
    * under the field — MC-16 for a library refusal (an unavailable record, a refused first message), else MC-27.
@@ -175,6 +188,17 @@ type SendOptions = {
   screen?: Screen | undefined;
   /** The message creates its conversation: a failure removes it, unless a message sent after still waits in it. */
   createsConversation?: boolean;
+  /** What a message for a CLI carries besides. */
+  cli?: CliSend | undefined;
+};
+
+export type CliSend = {
+  /** The agent the first message starts the conversation with. */
+  start?: CliChip | undefined;
+  /** The model and level from this message on; left out, the conversation's own stay. */
+  choice?: CliChoice | undefined;
+  /** Runs once the files are uploaded and before the request; a rejection keeps the message unsent. */
+  prepare: (files: readonly FileSummary[]) => Promise<void>;
 };
 
 /** The application's announcer, as far as a feed speaks through it: its own phrases and those of its parts. */
@@ -185,6 +209,8 @@ export type FeedAnnouncer = {
         | 'announce.agentQueued'
         | 'announce.waitingForAnswer'
         | 'announce.reportArrived'
+        | 'announce.cliOffline'
+        | `announce.cliInterrupted.${CliInterruption | 'user'}`
         | 'announce.delegationEnded'
         | 'announce.agentEnded'
         | 'announce.thought',
@@ -315,6 +341,23 @@ type FeedLogger = Record<
   (message: string, fields?: Record<string, unknown>) => void
 >;
 
+/** Whether a message sent now waits in the tray: a CLI takes it at once unless a card or its compaction holds it. */
+const goesToTray = ({
+  view,
+  compacting,
+}: Pick<FeedState, 'view' | 'compacting'>): boolean =>
+  compacting ||
+  (isBusy(view) && (cliOf(view) === null || waitingDecisions(view).length > 0));
+
+/** Whether these entries tell that a CLI is done compacting its context; a held message's turn may follow at once. */
+const endsCompaction = (added: readonly HistoryEntry[]): boolean =>
+  added.some(
+    (entry) =>
+      entry.kind === 'event' &&
+      (entry.content.event === 'compacted' ||
+        entry.content.event === 'compaction_failed'),
+  );
+
 export type CreateFeedStoreInput = {
   source: FeedSource;
   api: ThreadsApiClient;
@@ -364,6 +407,9 @@ export function createFeedStore({
     optimistic: [],
     loaded: createdHere,
     loadError: null,
+    startingCli: null,
+    stopping: false,
+    compacting: false,
     sendFailure: null,
   }));
   const { getState: get, setState: set } = store;
@@ -407,10 +453,25 @@ export function createFeedStore({
     for (const decision of waitingDecisions(next)) {
       if (!known.has(decision.decisionId))
         announcer.getState().announce('announce.waitingForAnswer', {
-          title: waitingTitleOf(decision),
+          title: waitingTitleOf(decision, next),
         });
     }
+    const cli = cliOf(next);
+    if (cli?.offline === true && cliOf(previous)?.offline !== true)
+      announcer.getState().announce('announce.cliOffline');
     for (const entry of added) {
+      if (
+        cli !== null &&
+        entry.kind === 'event' &&
+        STOP_EVENTS.has(entry.content.event)
+      ) {
+        const cause = CliInterruptionSchema.safeParse(entry.content.reason);
+        announcer
+          .getState()
+          .announce(`announce.cliInterrupted.${cause.data ?? 'user'}`, {
+            cli: cliNameOf(cli.executor),
+          });
+      }
       if (entry.kind === 'child_report') {
         announcer.getState().announce('announce.reportArrived', {
           description: runNameValue(entry.content.description),
@@ -512,6 +573,8 @@ export function createFeedStore({
         now: Date.now(),
       }),
       optimistic: remaining(current.optimistic, eligible, view),
+      ...(!isBusy(view) && { stopping: false }),
+      ...((!isBusy(view) || endsCompaction(added)) && { compacting: false }),
       loaded: true,
       loadError: null,
       refreshFailed: false,
@@ -637,10 +700,12 @@ export function createFeedStore({
         // The decision is gone, perhaps with its conversation: the re-read tells which.
         if (error.code === 'DECISION_NOT_FOUND') await reads.request();
       }
-      // trainer-continue KD-3: the screen is behind the server — the re-read puts the footer by the new closing reason.
+      // The screen is behind the server: the re-read puts the reason in the field's place.
       if (
         isApiRequestError(error) &&
-        error.code === TrainingErrorCode.TRAINER_NOT_ACCEPTING
+        (error.code === TrainingErrorCode.TRAINER_NOT_ACCEPTING ||
+          error.code === AppsErrorCodeSchema.enum.PLUGIN_OFF ||
+          error.code === AppsErrorCodeSchema.enum.ACTION_UNAVAILABLE)
       )
         await reads.request();
       throw error;
@@ -719,7 +784,7 @@ export function createFeedStore({
     }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
-    const place = isBusy(get().view) ? 'tray' : 'feed';
+    const place = goesToTray(get()) ? 'tray' : 'feed';
     let accepted: Accepted;
     try {
       accepted = await call(sendKey, files);
@@ -772,6 +837,7 @@ export function createFeedStore({
     const [record, ...others] = chosenRecords(tools);
     onNotSent?.(failure);
     set({
+      startingCli: null,
       sendFailure: {
         uploadFailed: false,
         ...failure,
@@ -889,29 +955,54 @@ export function createFeedStore({
     sendKey: string,
     tools: readonly MessageTool[],
     files: readonly ComposerFile[],
-    { choice, pills = [], screen }: SendOptions,
+    { choice, pills = [], screen, cli }: SendOptions,
   ): Promise<SendMessageResponse> => {
     const project = projectId();
+    const filesAndCli = {
+      // Each tile is uploaded by now: the message waited for its files.
+      ...(files.length > 0 && {
+        files: summariesOf(files).map((summary) => summary.id),
+      }),
+      ...(cli?.choice !== undefined && { cli: cli.choice }),
+    };
     return source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
           ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
           // Only the message that starts the conversation may carry a choice.
           ...(firstMessage() && choice),
-          // Each tile is uploaded by now: the message waited for its files.
-          ...(files.length > 0 && {
-            files: summariesOf(files).map((summary) => summary.id),
-          }),
+          ...filesAndCli,
           ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
           ...(screen !== undefined && { screen }),
           ...(project !== undefined && { projectId: project }),
+          ...(cli?.start !== undefined && { agentId: cli.start.id }),
         })
-      : api.sendAgentMessage(source.agentId, text, sendKey);
+      : api.sendAgentMessage(source.agentId, text, sendKey, filesAndCli);
   };
+
+  /** The files of a message for a CLI are on the computer, and its folder is known, before the server hears of it. */
+  async function preparePlace(
+    { prepare }: CliSend,
+    files: readonly ComposerFile[],
+  ): Promise<void> {
+    try {
+      await prepare(summariesOf(files));
+    } catch (error) {
+      logger.info('feed message not sent: its place is not ready', {
+        ...ids,
+        error: String(error),
+      });
+      throw error;
+    }
+  }
 
   const interruptCall = (): Promise<InterruptResponse> =>
     source.kind === 'thread'
       ? api.interruptThread(source.threadId)
       : api.interruptAgent(source.agentId);
+
+  /** An agent's chat is a conversation of its own, whose delayed messages the server keeps by the agent's id. */
+  const conversationId =
+    source.kind === 'thread' ? source.threadId : source.agentId;
 
   function threadOnly(name: string): string {
     if (source.kind !== 'thread')
@@ -957,6 +1048,7 @@ export function createFeedStore({
       const call: Send = async (sendKey, files) => {
         // A refusal of a message with records is logged by `command` with `recordIds` and its code.
         const extra = recordFields(tools);
+        if (options.cli !== undefined) await preparePlace(options.cli, files);
         const { messageId } = await command(
           'send',
           () => sendCall(text, sendKey, tools, files, { ...options, screen }),
@@ -971,6 +1063,8 @@ export function createFeedStore({
         // A null `messageId` is the conversation's first message: it becomes the task.
         return { messageId, first: messageId === null };
       };
+      if (options.cli?.start !== undefined)
+        set({ startingCli: options.cli.start.cli });
       // A card's button sends at once, out of the composer's order, under a key of its own (create-and-test KD-4).
       if (options.quiet === true)
         return post(text, {
@@ -1040,19 +1134,17 @@ export function createFeedStore({
       );
     },
     sendDelayedNow: async (delayedId: string) => {
-      const threadId = threadOnly('sendDelayedNow');
       const { refusal } = await rereadCommand(
         'send delayed',
-        () => api.sendDelayed(threadId, delayedId),
+        () => api.sendDelayed(conversationId, delayedId),
         { delayedId },
       );
       return refusal;
     },
     deleteDelayed: async (delayedId: string) => {
-      const threadId = threadOnly('deleteDelayed');
       await rereadCommand(
         'delete delayed',
-        () => api.deleteDelayed(threadId, delayedId),
+        () => api.deleteDelayed(conversationId, delayedId),
         { delayedId },
       );
     },
@@ -1081,11 +1173,20 @@ export function createFeedStore({
           error.code !== ThreadsErrorCodeSchema.enum.COMPACT_NOT_AVAILABLE
         )
           throw error;
+        await reads.request();
+        return;
       }
+      set({ compacting: true });
       await reads.request();
     },
     interrupt: async () => {
-      await command('interrupt', interruptCall);
+      set({ stopping: true });
+      try {
+        await command('interrupt', interruptCall);
+      } catch (error) {
+        set({ stopping: false });
+        throw error;
+      }
       await reads.request();
     },
     decide: async (decisionId: string, decision: DecisionRequest) => {

@@ -270,10 +270,12 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       throw new Error('comment arguments passed the schema without a comment');
     const before = await tracker.get(taskId, caller.ownerId);
     const forward = forwards(args, before);
-    const view = await tracker.comment(taskId, caller.ownerId, {
-      text: args.comment,
-      forward,
-    });
+    const view = await tracker.comment(
+      taskId,
+      caller.ownerId,
+      { text: args.comment, forward },
+      null,
+    );
     return {
       task: view,
       done: { action: 'comment', forwarded: forward, status: view.status },
@@ -290,11 +292,16 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
     const agentId = args.agentId ?? null;
     const language = await options.languageOf(ownerId);
     const sent = await inSavepoint(db, () =>
-      tracker.delegate(taskId, ownerId, {
-        agentId,
-        language,
-        ...(args.note === undefined ? {} : { note: args.note }),
-      }),
+      tracker.delegate(
+        taskId,
+        ownerId,
+        {
+          agentId,
+          language,
+          ...(args.note === undefined ? {} : { note: args.note }),
+        },
+        null,
+      ),
     );
     if (!sent.ok) return delegationRefusalOf(sent.error, args);
     const { task, conversationId } = sent.value;

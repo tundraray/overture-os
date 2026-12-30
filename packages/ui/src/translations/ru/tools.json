@@ -251,5 +251,51 @@
     "title": "Запустить тренера",
     "args": { "description": "Задача", "files": "Файлы" }
   },
-  "present": { "title": "Визуальный отчёт", "args": {} }
+  "present": { "title": "Визуальный отчёт", "args": {} },
+  "plugin__project_folder__find_files": {
+    "title": "Найти файлы",
+    "args": { "pattern": "Маска пути", "text": "Искомый текст" }
+  },
+  "plugin__project_folder__read_file": {
+    "title": "Прочитать файл",
+    "args": { "path": "Файл" }
+  },
+  "plugin__project_folder__write_file": {
+    "title": "Записать файл",
+    "args": {
+      "path": "Файл",
+      "replace": "Заменяемый текст",
+      "text": "Новый текст"
+    }
+  },
+  "plugin__project_folder__run_program": {
+    "title": "Запустить программу",
+    "args": { "command": "Команда" }
+  },
+  "plugin__project_folder__add_file": {
+    "title": "Добавить файл в беседу",
+    "args": { "path": "Файл" }
+  },
+  "plugin__project_folder__list_changes": {
+    "title": "Список изменений",
+    "args": {}
+  },
+  "cli_command": {
+    "title": "Команда",
+    "args": { "command": "Команда", "reason": "Зачем" }
+  },
+  "cli_read": { "title": "Чтение файла", "args": { "path": "Файл" } },
+  "cli_search": {
+    "title": "Поиск",
+    "args": { "query": "Запрос", "path": "Путь" }
+  },
+  "cli_web": { "title": "Веб", "args": { "query": "Запрос", "url": "Адрес" } },
+  "cli_edit": { "title": "Правка файла", "args": { "path": "Файл" } },
+  "cli_tasks": { "title": "Список дел", "args": {} },
+  "cli_mcp": { "title": "MCP", "args": {} },
+  "cli_plan": { "title": "План", "args": {} },
+  "cli_question": { "title": "Вопрос", "args": {} },
+  "cli_agent": { "title": "Сабагент", "args": { "task": "Задача" } },
+  "cli_notice": { "title": "Событие", "args": {} },
+  "cli_other": { "title": "Событие", "args": {} }
 }

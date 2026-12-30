@@ -1,5 +1,7 @@
 import {
   CHAT_TASK_TYPE,
+  type CliExecutor,
+  CliExecutorSchema,
   type FileSummary,
   type Mention,
   type MessageContext,
@@ -15,6 +17,7 @@ import {
   StartableKindSchema,
 } from '@overture-os/contracts';
 import {
+  type ConversationCli,
   type ConversationRow,
   ConversationsRepository,
   type RootConversationRow,
@@ -133,8 +136,12 @@ export interface SessionStart {
   readonly mentions?: readonly Mention[];
   /** At a conversation's root, what the user had open when he sent the first message; no context when absent. */
   readonly screen?: MessageContext['screen'];
+  /** The computer the assignment came from, `null` — none; absent on an assignment an agent wrote. */
+  readonly installationId?: string | null;
   /** At a conversation's root, the project it belongs to for good; outside projects when absent. */
   readonly projectId?: string;
+  /** With a CLI: the computer, the folder and the choice it works with; absent — with a model. */
+  readonly cli?: ConversationCli;
 }
 
 /** A `conversations` row: the run's name, parent, origin read through its version, and first-run mark. */
@@ -170,6 +177,8 @@ export interface Session {
   readonly lastInputTokens: number | null;
   /** The last provider overflow has not ended in a model answer yet (runtime-fixes design-steps.md, KD-5). */
   readonly overflowed: boolean;
+  /** What a conversation with a CLI keeps; `null` — with a model. */
+  readonly cli: ConversationCli | null;
   readonly createdAt: Date;
 }
 
@@ -211,6 +220,8 @@ export interface RootSession {
   readonly archivedAt: Date | null;
   /** The project it belongs to; `null` — outside projects. */
   readonly projectId: string | null;
+  /** The CLI it is with; `null` — with a model. */
+  readonly executor: CliExecutor | null;
 }
 
 /** Reads a root's row as a root session; a row without a title or a list time is not a root's. */
@@ -244,6 +255,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
     sectionId: row.sectionId,
     archivedAt: row.archivedAt,
     projectId: row.projectId,
+    executor: CliExecutorSchema.nullable().parse(row.executor),
   };
 }
 
@@ -296,6 +308,7 @@ function toSession(row: ConversationRow): Session {
     closed: row.closed,
     lastInputTokens: row.lastInputTokens,
     overflowed: row.overflowed,
+    cli: row.cli,
     createdAt: row.createdAt,
   };
 }
@@ -355,6 +368,7 @@ export class Sessions {
         firstRun,
         forkedThroughSeq: start.forkedThroughSeq ?? null,
         projectId: start.projectId ?? null,
+        cli: start.cli ?? null,
       },
       // The tools of a conversation's first message stay on the root's task (plan Notes 9a).
       {
@@ -372,6 +386,9 @@ export class Sessions {
                 threadId: taskId,
                 screen: start.screen,
               },
+        ...(start.installationId === undefined
+          ? {}
+          : { installationId: start.installationId }),
       },
       start.firstEntryAt,
     );

@@ -603,7 +603,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
                   CASE WHEN g % 2 = 0
                        THEN jsonb_build_object('text', 'seeded ' || g, 'tools', '[]'::jsonb, 'schedule', NULL,
                                           'sentAt', '2026-01-01T00:00:00.000Z', 'files', '[]'::jsonb, 'mentions', '[]'::jsonb,
-                                          'context', NULL)
+                                          'context', NULL, 'installationId', NULL)
                        ELSE jsonb_build_object('callId', 'seed-' || g, 'startedAt', '2026-01-01T00:00:00.000Z') END,
                   CASE WHEN g % 2 = 0 THEN NULL ELSE 'seed-' || g END
              FROM generate_series(1, $2::int) g`,

@@ -105,6 +105,7 @@ export class SessionGuard implements CanActivate {
       ...session.user,
       sessionId: session.sessionId,
       sessionSource: session.source,
+      installationId: session.installationId,
     };
   }
 

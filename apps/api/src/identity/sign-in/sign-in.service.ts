@@ -31,17 +31,16 @@ import { PasswordSignIn } from './password-sign-in';
 import { SessionStore, type OpenedSession } from '../session/session.store';
 import { httpError } from '../../common/api-error';
 
-/** How the user signed in; written to the audit and the log. */
-type SignInMethod = 'password' | 'provider' | 'desktop';
-
-/** One sign-in attempt: what the audit and the log say about it besides the outcome. */
-interface Attempt {
-  method: SignInMethod;
+/** One sign-in attempt: how the user signs in and what the audit and the log say about it besides the outcome. */
+type Attempt = {
   startedAt: number;
   /** Set for a provider sign-in. */
   providerId?: string;
   loginRequestId?: string;
-}
+} & (
+  | { method: 'password' | 'provider' }
+  | { method: 'desktop'; installationId: string }
+);
 
 /** A refused sign-in: its real reason goes to the audit and the log, never to the client. */
 interface Rejection {
@@ -131,6 +130,7 @@ export class SignInService {
     code,
     redirectUri,
     verifier,
+    installationId,
   }: DesktopExchangeBody): Promise<OpenedSession> {
     const startedAt = Date.now();
     const challenge = await calculatePKCECodeChallenge(verifier);
@@ -142,6 +142,7 @@ export class SignInService {
       });
       const attempt: Attempt = {
         method: 'desktop',
+        installationId,
         startedAt,
         loginRequestId: request?.id,
       };
@@ -262,11 +263,12 @@ export class SignInService {
       return undefined;
     }
     const opened = await this.db.transaction(async () => {
-      const source =
+      const session = await this.sessionStore.open(
+        user.id,
         attempt.method === 'desktop'
-          ? SessionSourceSchema.enum.desktop
-          : SessionSourceSchema.enum.web;
-      const session = await this.sessionStore.open(user.id, source);
+          ? { source: 'desktop', installationId: attempt.installationId }
+          : { source: 'web', installationId: null },
+      );
       await this.users.markSignedIn(user.id);
       await this.auditLog.record({
         kind: 'sign_in',

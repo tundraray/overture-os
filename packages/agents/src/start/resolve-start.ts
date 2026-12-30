@@ -1,4 +1,5 @@
 import {
+  type AgentVersion,
   type BuiltinKey,
   isPlatformStarted,
   type ChipRecord,
@@ -24,6 +25,7 @@ import {
   type ResolvedAgent,
   type ResolvedRecord,
 } from './record-library';
+import { cliExecutorOf, cliRun } from './cli-start';
 import type { RunStart } from './run-definition';
 
 /**
@@ -107,14 +109,24 @@ export interface NamedStartRequest {
   readonly chosen: readonly ChipRecord[];
 }
 
-/**
- * The answer of a start by name: a start or a refusal as by id, or `other_kind` — the owner sees no agent of
- * the asked kind with the name, but one of `found`: the tool refuses it with `not_allowed` and names the tool
- * that starts it.
- */
-export type NamedStartResolution =
-  | StartResolution
-  | { readonly kind: 'other_kind'; readonly found: StartableKind };
+/** What a name starts besides an agent on a model. */
+type NamedExceptAgent =
+  /**
+   * The owner sees no agent of the asked kind with the name, but one of `found`: the tool refuses it with `not_allowed`
+   * and names the tool that starts it.
+   */
+  | { readonly kind: 'other_kind'; readonly found: StartableKind }
+  /** An agent that works in a CLI on the user's computer: no model of the platform is asked for. */
+  | { readonly kind: 'cli'; readonly run: RunStart }
+  /** The name of such an agent whose plugin the owner turned off: nothing starts in its place. */
+  | { readonly kind: 'plugin_off' };
+
+/** What a name picks, before the rights to its model. */
+type NamedPick =
+  { readonly kind: 'agent'; readonly record: ResolvedAgent } | NamedExceptAgent;
+
+/** The answer of a start by name: a start or a refusal as by id, or one of the other things a name may mean. */
+export type NamedStartResolution = StartResolution | NamedExceptAgent;
 
 const RECORD_UNAVAILABLE: StartRefusal = {
   kind: 'refused',
@@ -162,15 +174,30 @@ export async function resolveStart(
  * message, when the call names it (`chosenHeader`); else the winner of the name among the list's agents of `kind`
  * (`nameWinner`) — either under its own name, its version read by the id the list gives; else, when the list
  * holds an agent of the other kind with the name, `other_kind`; else a temporary agent — the default agent of
- * `kind` (`agent` or `deep_agent`) under the call's name. An invisible, a deleted and a missing name all start the
- * temporary agent, so a call never learns that a colleague has an agent of that name. The model and its provider
- * are checked as in `resolveStart`.
+ * `kind` (`agent` or `deep_agent`) under the call's name, unless the name is a CLI's. An invisible, a deleted and a
+ * missing name all start the temporary agent, so a call never learns that a colleague has an agent of that name. The
+ * model and its provider are checked as in `resolveStart`; a CLI has none to check.
  */
 export async function resolveNamedStart(
   request: NamedStartRequest,
   deps: StartDeps,
 ): Promise<NamedStartResolution> {
-  const { ownerId, kind, callerModel, listed } = request;
+  const pick = await pickNamed(request, deps.library);
+  if (pick.kind !== 'agent') return pick;
+  const { ownerId, callerModel } = request;
+  return checked(
+    ownerId,
+    await startOfRecord(pick.record, callerModel, deps),
+    deps,
+  );
+}
+
+/** What the name of a call picks by the rule of `resolveNamedStart`, without asking for the rights to a model. */
+async function pickNamed(
+  request: NamedStartRequest,
+  library: Pick<RecordLibrary, 'version' | 'resolveBuiltin' | 'cliAgentNames'>,
+): Promise<NamedPick> {
+  const { kind, listed } = request;
   // The model copies the name out of a data envelope, where it stands escaped.
   const asked = unescapeData(request.name);
   // A model sometimes names a chosen record by the id it read next to the name.
@@ -178,13 +205,25 @@ export async function resolveNamedStart(
     request.chosen.find((record) => record.id === asked)?.name ?? asked;
   const header =
     chosenHeader({ ...request, name }) ?? nameWinner(listed, kind, name);
-  if (header === null && nameWinner(listed, otherKind(kind), name) !== null)
+  if (header !== null) return pickListed(header, library);
+  if (nameWinner(listed, otherKind(kind), name) !== null)
     return { kind: 'other_kind', found: otherKind(kind) };
-  const record =
-    header === null
-      ? { ...(await deps.library.resolveBuiltin(kind)), name }
-      : await recordOf(header, deps.library);
-  return checked(ownerId, await startOfRecord(record, callerModel, deps), deps);
+  const cliAgent = (await library.cliAgentNames()).find((names) =>
+    [names.plain, names.listed].some(
+      (known) => known.toLowerCase() === name.toLowerCase(),
+    ),
+  );
+  if (cliAgent === undefined)
+    return {
+      kind: 'agent',
+      record: { ...(await library.resolveBuiltin(kind)), name },
+    };
+  if (kind !== 'agent') return { kind: 'other_kind', found: 'agent' };
+  // The list holds the agent of a plugin only while the plugin is on.
+  const cliHeader = nameWinner(listed, 'agent', cliAgent.listed);
+  return cliHeader === null
+    ? { kind: 'plugin_off' }
+    : pickListed(cliHeader, library);
 }
 
 /**
@@ -212,12 +251,19 @@ function chosenHeader({
   );
 }
 
-/** The record of a header of the list with the version it names, read by its id (immutable-versions.md). */
-async function recordOf(
+/** What a header of the list starts, on the version it names, read by its id (immutable-versions.md). */
+async function pickListed(
   header: RecordHeader,
   library: Pick<RecordLibrary, 'version'>,
-): Promise<ResolvedAgent> {
+): Promise<NamedPick> {
   const version = await library.version(header.versionId);
+  const executor = cliExecutorOf(version);
+  return executor === null
+    ? { kind: 'agent', record: recordOf(header, version) }
+    : { kind: 'cli', run: cliRun(version, header.name, executor) };
+}
+
+function recordOf(header: RecordHeader, version: AgentVersion): ResolvedAgent {
   return version.kind === 'agent'
     ? { ...header, kind: 'agent', content: version.content }
     : { ...header, kind: 'deep_agent', content: version.content };

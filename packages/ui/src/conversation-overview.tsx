@@ -13,7 +13,7 @@ import type {
   DocumentSummary,
   ThreadFile,
 } from '@overture-os/contracts';
-import type { PanelTab } from '@overture-os/client';
+import type { FeedView, PanelTab } from '@overture-os/client';
 import { askedByChat, waitingSource } from './waiting-title';
 import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 import { WAITING_GLYPH } from './tool-outcome';
@@ -39,11 +39,11 @@ import type { OpenAgent } from './subagent-row';
  */
 export function WaitingWidget({
   widget,
-  rootAgentId,
+  view,
   reveal,
 }: {
   widget: WidgetItems<Confirmation>;
-  rootAgentId: string | null;
+  view: FeedView | null;
   reveal: (decisionId: string) => void;
 }) {
   const t = useTranslations('shell.panel.overview');
@@ -58,13 +58,7 @@ export function WaitingWidget({
     >
       {(cards) => (
         <OverviewList items={cards} keyOf={(card) => card.decisionId}>
-          {(card) => (
-            <WaitingRow
-              decision={card}
-              rootAgentId={rootAgentId}
-              reveal={reveal}
-            />
-          )}
+          {(card) => <WaitingRow decision={card} view={view} reveal={reveal} />}
         </OverviewList>
       )}
     </OverviewWidget>
@@ -73,19 +67,20 @@ export function WaitingWidget({
 
 function WaitingRow({
   decision,
-  rootAgentId,
+  view,
   reveal,
 }: {
   decision: Confirmation;
-  rootAgentId: string | null;
+  view: FeedView | null;
   reveal: (decisionId: string) => void;
 }) {
   const t = useTranslations();
   const format = useFormatter();
-  const title = useWaitingTitle(decision);
+  const title = useWaitingTitle(decision, view);
   const source = waitingSource(
-    useWaitingAsker(decision, askedByChat(decision, rootAgentId)),
+    useWaitingAsker(decision, askedByChat(decision, view)),
     decision,
+    view,
   );
   const at = formatListTime(format, decision.createdAt);
   const asks =

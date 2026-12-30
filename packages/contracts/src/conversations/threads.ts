@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ToolRefusalReasonSchema } from '../agents/agents';
+import { CliExecutorSchema, ToolRefusalReasonSchema } from '../agents/agents';
 import { NotificationLevelSchema } from '../access/identity';
 import { ProviderRefusalReasonSchema } from '../access/model-providers';
 import { ItemPersonSchema, ItemThreadIdSchema } from './items';
@@ -45,6 +45,8 @@ export const ThreadSummarySchema = z.object({
   sectionId: z.string().min(1).nullable(),
   /** When the conversation was archived; `null` — not in the archive. */
   archivedAt: z.iso.datetime().nullable(),
+  /** The CLI the conversation is with; `null` — a conversation with a model. */
+  executor: CliExecutorSchema.nullable(),
 });
 export type ThreadSummary = z.infer<typeof ThreadSummarySchema>;
 

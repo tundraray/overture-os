@@ -23,6 +23,8 @@ export const TRAINER_TASK_TYPE = 'trainer';
  * behalf (daily-learning design-core.md, KD-4).
  */
 export const MEMORY_REVIEW_TASK_TYPE = 'memory_review';
+/** Task type of an agent whose turns a CLI on the user's computer runs: a conversation's root or a child of one. */
+export const CLI_AGENT_TASK_TYPE = 'cli_agent';
 
 /** Every task type that is an agent: such a task has a session and a snapshot in its input. */
 export const AGENT_TASK_TYPES: readonly string[] = [
@@ -32,6 +34,7 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   DEEP_AGENT_TASK_TYPE,
   TRAINER_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
 ];
 
 /** The roots that are a user's own live conversations: his schedules, files and documents belong to them. */
@@ -43,6 +46,11 @@ export const CONVERSATION_TASK_TYPES: readonly string[] = [
 /** The agent types the owner's limit of running agents counts and makes wait: all but the assistant, whose subagents are counted. */
 export const LIMITED_AGENT_TASK_TYPES: readonly string[] =
   AGENT_TASK_TYPES.filter((type) => type !== ASSISTANT_TASK_TYPE);
+/** What answers in a conversation of an agent: a model the platform calls, or a CLI on the user's computer. */
+export const ExecutorSchema = z.enum(['model', 'codex', 'claude_code']);
+export type Executor = z.infer<typeof ExecutorSchema>;
+export const CliExecutorSchema = ExecutorSchema.exclude(['model']);
+export type CliExecutor = z.infer<typeof CliExecutorSchema>;
 
 /** Task type of a code run that outlived its call, a child of the agent that started it: not an agent. */
 export const CODE_RUN_TASK_TYPE = 'code_run';
@@ -77,6 +85,8 @@ export const HistoryEntryKindSchema = z.enum([
   'child_report',
   'model_answer',
   'procedure_operation',
+  /** A call of a plugin's action by the CLI of the conversation. */
+  'action_call',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -120,11 +130,12 @@ export type CompactionFailureReason = z.infer<
 
 /**
  * Kinds that record the state of one tool call and are keyed by its `callId`. A call is the item of a
- * `model_answer`; its state is which of these records exist (`foldCalls` of the agents package). A call has at most
+ * `model_answer`, or the `call` of an `action_call`; its state is which of these records exist (`foldCalls` of the agents package). A call has at most
  * one record of each kind.
  */
 export const CALL_RECORD_KINDS = [
   'procedure_operation',
+  'action_call',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -159,6 +170,17 @@ export type ToolOutcome = z.infer<typeof ToolOutcomeSchema>;
 /** Why a started code run ended `interrupted`: the user stopped it, or the server restarted under it. */
 export const RunInterruptionSchema = z.enum(['stopped', 'restarted']);
 export type RunInterruption = z.infer<typeof RunInterruptionSchema>;
+
+/**
+ * Why a call was cut off: the causes of a code run, the time limit of a program on the user's computer, and the end of
+ * the answer a background command of a CLI was left with.
+ */
+export const ToolInterruptionSchema = z.enum([
+  ...RunInterruptionSchema.options,
+  'timed_out',
+  'with_answer',
+]);
+export type ToolInterruption = z.infer<typeof ToolInterruptionSchema>;
 
 /** Why a tool call was refused (outcome `refused`). */
 export const ToolRefusalReasonSchema = z.enum([
@@ -208,10 +230,29 @@ export const ToolRefusalReasonSchema = z.enum([
   'plan_not_approved',
   /** The user's words to the assistant wait unread in the agent's queue. */
   'unread_message',
+  /** The plugin of the action is off for the user, or deleted. */
+  'plugin_off',
+  /** An agent of the user's computer starts only on a message from the desktop app. */
+  'desktop_required',
+  /** The agent works on another computer of the user. */
+  'other_desktop',
+  /** The desktop app of that computer is not connected or does not answer. */
+  'desktop_offline',
+  /** The conversation has no project, or its folder is not chosen on that computer. */
+  'folder_not_chosen',
 ]);
 export type ToolRefusalReason = z.infer<typeof ToolRefusalReasonSchema>;
 
-/** An MCP tool by its server and name: the pair rights and audit already know a tool by. */
+/** What the text of a refusal names: the refused model of a refusal by model. */
+export const RefusalDetailSchema = z.object({ model: z.string().min(1) });
+export type RefusalDetail = z.infer<typeof RefusalDetailSchema>;
+
+/** The server of a plugin action's pair; a colon never stands in an MCP server's name. */
+export function pluginServer(pluginKey: string): string {
+  return `plugin:${pluginKey}`;
+}
+
+/** An MCP tool or a plugin's action by its server and name: the pair rights and audit know a tool by. */
 export const ToolPairSchema = z.object({
   server: z.string().min(1),
   tool: z.string().min(1),
@@ -219,13 +260,61 @@ export const ToolPairSchema = z.object({
 export type ToolPair = z.infer<typeof ToolPairSchema>;
 
 /**
- * A pair allowed to a conversation as its owner sees it: `title` — the tool's title from the server, `null` when it
- * has none or the tool or its server is no longer in the registry.
+ * A pair allowed to a conversation as its owner sees it: `title` — the tool's title from the server or the action's from
+ * its plugin's record, `null` when it has none or the tool or its server is no longer in the registry.
  */
 export const GrantedToolSchema = ToolPairSchema.extend({
   title: z.string().nullable(),
 });
 export type GrantedTool = z.infer<typeof GrantedToolSchema>;
+
+/**
+ * Why a turn of a CLI ended `interrupted` when the user did not see it stop: the desktop app was closed, it restarted
+ * and lost the turn, or the user stopped the turn while the computer was not connected.
+ */
+export const CliInterruptionSchema = z.enum([
+  'desktop_closed',
+  'turn_lost',
+  'computer_offline',
+]);
+export type CliInterruption = z.infer<typeof CliInterruptionSchema>;
+
+/** Why the desktop app does not start what the server asks of it. */
+export const DesktopRefusalReasonSchema = z.enum([
+  /** The app is too old to know the command. */
+  'desktop_outdated',
+  /** There is no project, or its folder is not chosen on this computer. */
+  'folder_not_chosen',
+  /** The chosen folder does not open. */
+  'folder_unavailable',
+  /** This computer lacks a needed program. */
+  'program_missing',
+]);
+export type DesktopRefusalReason = z.infer<typeof DesktopRefusalReasonSchema>;
+
+/** Why a turn of a CLI failed or did not start. */
+export const CliFailureReasonSchema = z.enum([
+  /** The user is not signed in to the CLI. */
+  'cli_sign_in',
+  /** The limit of the user's subscription. */
+  'cli_limit',
+  /** The CLI's provider is overloaded. */
+  'cli_overloaded',
+  /** A payment, or a suspended account. */
+  'cli_billing',
+  /** The version of the CLI does not fit. */
+  'cli_outdated',
+  /** The user's own hook of the CLI blocked the message. */
+  'cli_hook_blocked',
+  /** The session of the CLI is gone, archived, of another folder or open in another program. */
+  'cli_session_missing',
+  /** Any other failure of the CLI. */
+  'cli_failed',
+  ...DesktopRefusalReasonSchema.options,
+  /** The desktop app is not connected or does not answer. */
+  'desktop_offline',
+]);
+export type CliFailureReason = z.infer<typeof CliFailureReasonSchema>;
 
 /**
  * Why an agent failed by itself (`failureReason` of its view): its turn limit, the provider, or a refusal
@@ -256,6 +345,7 @@ export const AgentFailureReasonSchema = z.enum([
   /** The catalogue model is disabled, or cannot call tools; a retry after the catalogue is fixed goes on (model-catalogue KD-4, KD-5). */
   'model_disabled',
   'tools_not_supported',
+  ...CliFailureReasonSchema.options,
 ]);
 export type AgentFailureReason = z.infer<typeof AgentFailureReasonSchema>;
 

@@ -37,6 +37,7 @@ import {
   useTriggerAction,
   type ActionPlan,
   type ActionStep,
+  type ParseResult,
   type StateField,
 } from '@openuidev/react-lang';
 import type { FormField } from '@overture-os/contracts';
@@ -57,6 +58,28 @@ export const isActionPlan = (action: unknown): action is ActionPlan =>
   action !== null &&
   'steps' in action &&
   Array.isArray(action.steps);
+
+/** The program's Mutation an action's step runs; `undefined` — the step runs none. */
+export function mutationOf(
+  step: ActionStep | undefined,
+  program: ParseResult | null,
+): ParseResult['mutationStatements'][number] | undefined {
+  if (step?.type !== 'run' || step.refType !== 'mutation') return undefined;
+  return program?.mutationStatements.find(
+    (statement) => statement.statementId === step.statementId,
+  );
+}
+
+/** Whether the plan runs an action of the plugin in a tab without a conversation to run it in. */
+function useNeedsChat(plan: ActionPlan | undefined): boolean {
+  const { plugin, program } = useAppScreen();
+  return (
+    plugin !== null &&
+    plugin.place.threadId === undefined &&
+    plan !== undefined &&
+    plan.steps.some((step) => mutationOf(step, program) !== undefined)
+  );
+}
 
 /** «Not saved: {reason}» of a failed write. */
 export function useNotSavedText(): (failure: CallFailure) => string {
@@ -81,10 +104,11 @@ type ActionRun = {
  * renderer starts a Mutation's call before the trigger returns, so the call last started right then is the step's own,
  * whatever queries run beside it; no new call means the Mutation already runs from another press. A change that failed
  * or did not start stops the steps after it. A record that failed to save keeps what was entered; a saved one is
- * announced once, also when a function or a tool after it failed, so a second press does not save it again.
+ * announced once, also when a function or a tool after it failed, so a second press does not save it again. The end
+ * of a plugin's action is announced once.
  */
 function useActionRun(onSaved: () => void): ActionRun {
-  const { log } = useAppScreen();
+  const { log, plugin } = useAppScreen();
   const { announcer } = useShellServices();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PlacedFailure | null>(null);
@@ -93,6 +117,7 @@ function useActionRun(onSaved: () => void): ActionRun {
     failure,
     run: async (steps, trigger) => {
       let saved = false;
+      let ran = false;
       let done = true;
       setBusy(true);
       setFailure(null);
@@ -128,6 +153,7 @@ function useActionRun(onSaved: () => void): ActionRun {
             break;
           }
           saved ||= write;
+          ran ||= plugin !== null;
         }
       } finally {
         setBusy(false);
@@ -136,6 +162,7 @@ function useActionRun(onSaved: () => void): ActionRun {
         announcer.getState().announce('apps.control.saved');
         onSaved();
       }
+      if (ran && done) announcer.getState().announce('apps.control.done');
       return done;
     },
   };
@@ -276,6 +303,7 @@ export function AppForm({
  * A button of the program. In a form it is the form's `default` submit button, and Enter in a field presses it;
  * elsewhere it is `outline`, with its own error line under it. A button whose action sends to the conversation runs
  * its other steps first and sends only when every change they made succeeded; focus comes back to it while it is on screen.
+ * In a plugin's app the button keeps the focus while it runs; without a conversation it asks to start one.
  */
 export function AppButton({
   label,
@@ -294,7 +322,10 @@ export function AppButton({
   const chat = useChatSend();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const descriptionId = useId();
+  const reasonId = useId();
+  const { plugin } = useAppScreen();
   const plan = isActionPlan(action) ? action : undefined;
+  const needsChat = useNeedsChat(plan);
   const messages = plan === undefined ? [] : chatMessagesOf(plan);
   const toChat = messages.length > 0;
   const busy = actionRun.busy || chat.busy;
@@ -303,9 +334,9 @@ export function AppButton({
     const done = await actionRun.run(steps, (step) =>
       triggerAction(label, formName, { steps: [step] }),
     );
-    if (!toChat || !done) return;
-    await chat.send(messages);
-    // Disabled while it sent, the button lost focus; a host that moved focus on (the composer) keeps it.
+    if (toChat && done) await chat.send(messages);
+    // Disabled while the action ran, the button or the field lost focus; a host that moved focus on (the composer)
+    // keeps it.
     const button = buttonRef.current;
     if (
       button?.isConnected === true &&
@@ -320,10 +351,17 @@ export function AppButton({
         ref={buttonRef}
         type={form === null ? 'button' : 'submit'}
         variant={form === null ? 'outline' : 'default'}
-        className="self-start"
-        aria-describedby={toChat ? descriptionId : undefined}
+        className="self-start aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        aria-describedby={
+          needsChat ? reasonId : toChat ? descriptionId : undefined
+        }
+        focusableWhenDisabled={plugin !== null}
         disabled={
-          streaming || plan === undefined || busy || (toChat && !chat.available)
+          streaming ||
+          plan === undefined ||
+          busy ||
+          needsChat ||
+          (toChat && !chat.available)
         }
         onClick={() => plan !== undefined && void press(plan.steps)}
       >
@@ -334,6 +372,14 @@ export function AppButton({
         )}
         {label}
       </Button>
+      {needsChat && (
+        <p
+          id={reasonId}
+          className="text-muted-foreground text-caption break-words"
+        >
+          {t('startChat')}
+        </p>
+      )}
       {toChat && (
         <span id={descriptionId} className="sr-only">
           {t('toChatDescription')}

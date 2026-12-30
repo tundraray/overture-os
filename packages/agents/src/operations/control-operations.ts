@@ -1,10 +1,13 @@
 import type { Logger } from '@overture-os/common';
 import {
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AgentMessageKindSchema,
+  CLI_AGENT_TASK_TYPE,
+  CliPermissionSchema,
   type DecisionResponse,
   type FormAnswers,
   FormSchema,
@@ -51,8 +54,8 @@ import type {
 import {
   agentNotFound,
   agentTask,
+  answeredElsewhere,
   asAgent,
-  type ConfirmationPayloadSchema,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
@@ -78,6 +81,14 @@ function mcpPairOf(card: z.infer<typeof QuestionInputSchema>): ToolPair | null {
     : null;
 }
 
+/** The card is a request of a CLI whose program offers «allow until the reply ends». */
+function offersSession(card: z.infer<typeof QuestionInputSchema>): boolean {
+  return (
+    card.kind === AGENTS_CLI_PERMISSION_CONFIRMATION &&
+    CliPermissionSchema.parse(card.payload.content).session
+  );
+}
+
 /** The cards whose content is a form the user fills (chat-forms KD-2, KD-4). */
 const FORM_CARDS: ReadonlySet<string> = new Set([
   AGENTS_QUESTION_CONFIRMATION,
@@ -96,7 +107,9 @@ interface AllowedPair {
 /**
  * The answer to a user's decision on a card; `allowed` — what «allow in this conversation» asked to allow and whether
  * the conversation's permission changed; `answers_invalid` — the answers fail the check of the card's form;
- * `comment_refused` — a comment on a server's request, which takes none.
+ * `comment_refused` — a comment on a server's request, which takes none; `session_refused` — «allow until the reply
+ * ends» on a card that does not offer it; `other_desktop` — the card is answered on another
+ * computer.
  */
 type ConfirmationOutcome =
   | {
@@ -105,7 +118,9 @@ type ConfirmationOutcome =
         | 'not_mcp_card'
         | 'not_question_card'
         | 'connect_mismatch'
-        | 'comment_refused';
+        | 'comment_refused'
+        | 'session_refused'
+        | 'other_desktop';
       readonly allowed?: AllowedPair & { readonly changed: boolean };
     }
   | {
@@ -173,6 +188,7 @@ export class ControlOperations {
     files = [],
     mentions = [],
     context,
+    installationId,
   }: SendRequest): Promise<{ messageId: string }> {
     const target = await agentTask(this.tasks, agentId, ownerId);
     if (await trainingMember(this.tasks, target)) throw agentNotFound(agentId);
@@ -195,6 +211,7 @@ export class ControlOperations {
           files,
           mentions,
           context: context ?? null,
+          installationId,
         },
         revive: true,
       }),
@@ -227,6 +244,8 @@ export class ControlOperations {
           const root = await agentTask(this.tasks, agentId, ownerId);
           if (await trainingMember(this.tasks, root))
             throw agentNotFound(agentId);
+          // A message is what continues a conversation with a CLI.
+          if (root.type === CLI_AGENT_TASK_TYPE) throw notAvailable();
           const { held, woken } = await this.inbox.insertMessage({
             recipientId: agentId,
             ownerId,
@@ -386,6 +405,8 @@ export class ControlOperations {
     answers,
     token,
     comment,
+    forSession,
+    installationId,
   }: ResolveConfirmationRequest): Promise<ConfirmationOutcome> {
     // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
     // checked only against an open question of this owner. For any other task `tasks.answer` answers
@@ -397,6 +418,8 @@ export class ControlOperations {
       question !== undefined && isQuestion(question)
         ? QuestionInputSchema.parse(question.input)
         : undefined;
+    if (card !== undefined && answeredElsewhere(card.payload, installationId))
+      return { outcome: 'other_desktop' };
     // A token on a card that is already closed is still saved (DC-2), so the card's status is not read here.
     const connect =
       card !== undefined
@@ -420,6 +443,8 @@ export class ControlOperations {
         ? (answers ?? NO_ANSWERS)
         : undefined
       : answers;
+    if (forSession === true && card !== undefined && !offersSession(card))
+      return { outcome: 'session_refused' };
     const open = card !== undefined && question?.status === waiting;
     // Answers go only on a form card, and on an open one they pass the one check of its form (chat-forms KD-2).
     if (given !== undefined && open) {
@@ -427,17 +452,16 @@ export class ControlOperations {
       if (checked !== null) return checked;
     }
     const edited =
-      args !== undefined && open
-        ? { args: this.editedArgs(card.payload, args) }
-        : {};
-    // The tool step reads `{ approve, args?, allowInConversation?, answers?, comment? }` from the question's result and
-    // the call id from its input.
+      args !== undefined && open ? { args: this.editedArgs(card, args) } : {};
+    // The step reads `{ approve, args?, allowInConversation?, answers?, comment?, forSession? }` from the question's
+    // result and the call id from its input.
     const answer = {
       approve,
       ...edited,
       ...(allowInConversation === true ? { allowInConversation: true } : {}),
       ...(given === undefined ? {} : { answers: given }),
       ...(comment === undefined ? {} : { comment }),
+      ...(forSession === undefined ? {} : { forSession }),
     };
     if (question !== undefined && pair !== undefined)
       return this.answerAllowing(decisionId, ownerId, answer, {
@@ -554,8 +578,8 @@ export class ControlOperations {
 
   /** The edited arguments parsed by the tool's schema; `INVALID_ARGUMENTS` unless the tool allows the edit. */
   private editedArgs(
-    payload: z.infer<typeof ConfirmationPayloadSchema>,
-    args: unknown,
+    { payload }: z.infer<typeof QuestionInputSchema>,
+    edit: unknown,
   ): unknown {
     // An MCP tool never allows an edit.
     const tool =
@@ -570,7 +594,7 @@ export class ControlOperations {
         `Tool ${payload.tool} does not allow editing its arguments`,
       );
     }
-    const parsed = tool.argsSchema.safeParse(args);
+    const parsed = tool.argsSchema.safeParse(edit);
     if (!parsed.success) {
       throw new AgentsError(
         'INVALID_ARGUMENTS',

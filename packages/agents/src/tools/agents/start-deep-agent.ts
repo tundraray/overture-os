@@ -141,7 +141,7 @@ export function createStartDeepAgentTool(
         source: 'name' as const,
         name: args.deepAgent,
         chosenRecordIds: chosen.map((record) => record.id),
-        resolution: resolution.kind === 'other_kind' ? null : resolution,
+        resolution,
         startedAt: prepared.startedAt,
       };
       const refuse = (
@@ -172,6 +172,9 @@ export function createStartDeepAgentTool(
         );
         return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
       }
+      // Only an agent works in a CLI: such a name comes as one of the other kind.
+      if (resolution.kind === 'cli' || resolution.kind === 'plugin_off')
+        throw new Error(`Deep agent ${args.deepAgent} resolved to a CLI`);
       if (resolution.kind === 'other_kind')
         return refuse('not_allowed', null, AGENT_NAME_TEXT);
       if (resolution.kind === 'refused') {

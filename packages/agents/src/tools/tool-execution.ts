@@ -2,7 +2,9 @@ import type { Logger } from '@overture-os/common';
 import type {
   AppRef,
   FileSummary,
+  RefusalDetail,
   SettingsValue,
+  ToolInterruption,
   ToolRefusalReason,
 } from '@overture-os/contracts';
 import type { CallToolResult } from '@modelcontextprotocol/client';
@@ -45,6 +47,8 @@ export type ToolExecution =
       readonly text: string;
       /** Why an MCP call got no answer; only with `transport_failure` and `unknown`. */
       readonly failureReason?: McpFailureReason;
+      /** Why an action on the user's computer was cut off. */
+      readonly interruption?: ToolInterruption;
       /** Script output of a `run_code` run: text of a successful run, `null` of a failed one. */
       readonly output?: string | null;
       /** The tools whose calls a code run of a training tree recorded and did not send, in call order. */
@@ -78,8 +82,8 @@ export type ToolExecution =
   | {
       readonly kind: 'refused';
       readonly reason: ToolRefusalReason;
-      /** The refused model of a refusal by model; absent otherwise. */
-      readonly refusalDetail?: { readonly model: string } | null;
+      /** What the refusal's text names; absent when it names nothing. */
+      readonly refusalDetail?: RefusalDetail | null;
       /** What the model reads after `[refused: <reason>]` (deep-agents KD-4); absent — the reason alone. */
       readonly text?: string;
     };

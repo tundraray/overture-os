@@ -209,4 +209,5 @@ export const FEED_PART = {
   trainingCard: 'training-card',
   trainingRound: 'training-round',
   queued: 'queued',
+  cliOffline: 'cli-offline',
 } as const;

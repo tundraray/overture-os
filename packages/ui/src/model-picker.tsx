@@ -49,7 +49,7 @@ import {
   TooltipTrigger,
 } from './tooltip';
 /** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, UI text 13 px (model-picker.md, item 1). */
-const BUTTON =
+export const MODEL_BUTTON =
   'h-8 min-w-0 shrink gap-1 rounded-md px-2 text-ui font-normal text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-active touch:h-10';
 
 /** The part of the menu a choice was made in: the menu itself or one of its submenus (model-picker.md, item 11). */
@@ -164,7 +164,7 @@ export function ChatModelMenu({
                 variant="ghost"
                 aria-disabled
                 aria-label={accessibleName}
-                className={cn(BUTTON, 'cursor-not-allowed opacity-50')}
+                className={cn(MODEL_BUTTON, 'cursor-not-allowed opacity-50')}
               />
             }
           >
@@ -293,7 +293,7 @@ export function ChatModelMenu({
             type="button"
             variant="ghost"
             aria-label={accessibleName}
-            className={BUTTON}
+            className={MODEL_BUTTON}
           />
         }
       >
@@ -487,7 +487,13 @@ function MainModelItem({
  * The first row of a submenu's sheet below 768 px: back to the menu, with the item's name (model-picker.md, Variants &
  * Sizes). Wider, the submenu stands beside its item and the row is gone.
  */
-function BackRow({ title, onBack }: { title: string; onBack: () => void }) {
+export function BackRow({
+  title,
+  onBack,
+}: {
+  title: string;
+  onBack: () => void;
+}) {
   const t = useTranslations('chat.composer.model');
   return (
     <div className="hidden h-10 items-center gap-1 px-1 text-ui text-foreground max-md:flex">
@@ -508,7 +514,7 @@ function BackRow({ title, onBack }: { title: string; onBack: () => void }) {
  * The «Depth» submenu opens with the focus on its checked level (model-picker.md, «Подменю открыто»); the frame lets
  * the menu finish its own opening focus first.
  */
-function focusCheckedLevel(popup: HTMLDivElement | null): void {
+export function focusCheckedLevel(popup: HTMLDivElement | null): void {
   if (popup === null) return;
   requestAnimationFrame(() =>
     popup.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(),

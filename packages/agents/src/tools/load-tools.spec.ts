@@ -39,6 +39,8 @@ const load = (names: string[]) =>
     logger: SILENT,
     guard: (async () => ({ outcome: 'done' })) as never,
     toEnd: false,
+    deadline: Number.MAX_SAFE_INTEGER,
+    yieldSlot: () => {},
   });
 
 it('load_tools opens a known tool once, and says which names are in the list already and which are not there', async () => {

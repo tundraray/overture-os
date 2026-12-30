@@ -30,7 +30,7 @@ async function taskOf(
     },
     {
       run: {
-        version: { kind: 'agent' },
+        version: { kind: 'agent', content: { executor: 'model' } },
         subagent: null,
       } as StartChildRequest['run'],
       prompt: 'Assess the run.',

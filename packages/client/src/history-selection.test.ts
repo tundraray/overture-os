@@ -15,6 +15,7 @@ const row = (
   activityAt: 0,
   forkable: !training,
   origin: null,
+  executor: null,
   state: null,
   answered: false,
   titleSetByHand: false,

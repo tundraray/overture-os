@@ -3,7 +3,11 @@ import { type ReactNode } from 'react';
 import { useTranslations, useMessages } from 'use-intl';
 import { CircleXIcon } from 'lucide-react';
 import { z } from 'zod';
-import { HistoryEventSchema, type HistoryEvent } from '@overture-os/contracts';
+import {
+  CliToolSchema,
+  HistoryEventSchema,
+  type HistoryEvent,
+} from '@overture-os/contracts';
 import { FEED_PART, STOP_EVENTS } from '@overture-os/client';
 import {
   outcomeOf,
@@ -62,7 +66,7 @@ export const STEP_LINES: ReadonlySet<unknown> = new Set([
 export type ChainCounts = {
   /** Tool calls; a launch call stands in the subagent block, outside the chain. */
   calls: number;
-  /** Calls that ended in a tool error or a lost server (run-activity.md, «С ошибками»). */
+  /** Calls that ended in a tool error, a lost server or an unknown outcome (run-activity.md, «С ошибками»). */
   failed: number;
   /**
    * Steps as the chain shows them: reasoning, text, calls and lines; reasoning parts next to each other are one row.
@@ -104,6 +108,9 @@ export function chainCountsOf(parts: readonly TurnPart[]): ChainCounts {
     if (part.type !== 'reasoning') counts.thoughtOnly = false;
     previous = part.type;
     if (part.type !== 'tool-call') continue;
+    // A line about the program itself, not a call it made.
+    if (Reflect.get(part, 'toolName') === CliToolSchema.enum.cli_notice)
+      continue;
     counts.calls += 1;
     if (FAILED_OUTCOMES.has(partOutcomeOf(part))) counts.failed += 1;
   }
