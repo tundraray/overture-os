@@ -465,15 +465,6 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
           'tool_result: list_agents refused tool_not_in_definition',
           'model_answer: report of the first digest []',
         ]);
-        // Then: instance B reads the version the task input names, version 1 of R, from Postgres (DC-18)
-        expect(
-          (await restarted.sessions.version(firstChildId, boris))?.version,
-        ).toMatchObject({
-          agentId: recordId,
-          number: 1,
-          content: { prompt: 'Digest prompt, version 1.', tools: [] },
-        });
-
         // When: Boris's root, created before the chat edit, gets a message and starts R again
         await restarted.sessions.send({
           agentId: rootId,

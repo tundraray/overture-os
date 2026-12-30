@@ -1,5 +1,4 @@
 import {
-  AGENT_TASK_TYPES,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
@@ -7,7 +6,6 @@ import {
   CliPermissionSchema,
   CliPlanSchema,
   AgentMessageKindSchema,
-  type AgentVersion,
   type AgentTasksView,
   type BackgroundScript,
   ConfirmationKindSchema,
@@ -39,9 +37,10 @@ import {
 } from '../session/agent-view';
 import { reportOf } from '../agent/step/deliver';
 import { RECORD_LIBRARY } from '../agents.tokens';
-import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
 import { foldCalls, launchedAgentIds, openCalls } from '../session/call-state';
 import { procedureView } from '../deep/procedures/procedure-view';
+import { AgentsError } from '../errors';
+import { DeepAgentBriefSchema } from '../start/brief';
 import type { RecordLibrary } from '../start/record-library';
 import { History, type PageEntry } from '../session/history';
 import { type Session, Sessions } from '../session/sessions';
@@ -51,6 +50,7 @@ import type {
   AgentConfirmation,
   AgentHistoryEntry,
   AnswerToolCall,
+  DeepAgentRun,
   HistoryRequest,
   HistoryTreeRequest,
   HistoryWindow,
@@ -126,6 +126,26 @@ function confirmationStatus(status: Task['status']): ConfirmationStatus {
   }
 }
 
+function runNotFound(agentId: string, cause?: unknown): AgentsError {
+  return new AgentsError(
+    'RUN_NOT_FOUND',
+    `Deep agent run ${agentId} is not found`,
+    { cause },
+  );
+}
+
+/** A saved script's description and code for its call, which the history never holds; empty for any other call. */
+function scriptDisplay(
+  { tool, server }: ToolTarget,
+  content: DeepAgentContent | null,
+): ToolDisplay {
+  const name = scriptNameOf(tool, server);
+  const script = content?.scripts.find((candidate) => candidate.name === name);
+  return script === undefined
+    ? {}
+    : { toolTitle: script.description, scriptCode: script.code };
+}
+
 /** A delegation row: the subagent's task and its session. */
 function delegationView(task: Task, session: Session): DelegationView {
   const status = delegationStatus(task.status);
@@ -165,33 +185,11 @@ export class ViewOperations {
     private readonly inboxRows: Pick<RuntimeInboxRepository, 'withPending'>,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'displays'>,
-    /** The version a run's session names, for the view of a run. */
+    /** The version of an agent, for its calls of scripts and procedures. */
     @Inject(RECORD_LIBRARY)
     private readonly library: Pick<RecordLibrary, 'version'>,
     @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
   ) {}
-
-  /**
-   * The version the agent runs on and the team member it is, read from its session (KD-8), for the view of a
-   * run; `null` when the task is not an agent.
-   */
-  async version(
-    agentId: string,
-    ownerId: string,
-  ): Promise<{ version: AgentVersion; subagent: string | null } | null> {
-    const task = await agentTask(this.tasks, agentId, ownerId);
-    const session = AGENT_TASK_TYPES.includes(task.type)
-      ? await this.sessions.get(agentId)
-      : null;
-    if (session === undefined)
-      throw new Error(`Agent ${agentId} has no session`);
-    return session === null
-      ? null
-      : {
-          version: await this.library.version(session.versionId),
-          subagent: session.origin.subagent,
-        };
-  }
 
   async get(agentId: string, ownerId: string): Promise<AgentView> {
     const task = await agentTask(this.tasks, agentId, ownerId);
@@ -502,11 +500,30 @@ export class ViewOperations {
   }
 
   /**
-   * The run view of a deep agent: its record and brief.
-   * A missing agent, another owner's and one that is not a deep agent are alike `RUN_NOT_FOUND`.
+   * The run view of a deep agent: its record and the brief it was started with.
+   * A missing agent, another owner's and one that is not a deep agent's own run (a team member runs on its deep
+   * agent's version too) are alike `RUN_NOT_FOUND`.
    */
-  run(agentId: string, ownerId: string): Promise<DeepAgentRun> {
-    return readDeepAgentRun(this, agentId, ownerId);
+  async run(agentId: string, ownerId: string): Promise<DeepAgentRun> {
+    const task = await agentTask(this.tasks, agentId, ownerId).catch(
+      (error: unknown) => {
+        if (error instanceof AgentsError && error.code === 'AGENT_NOT_FOUND')
+          throw runNotFound(agentId, error);
+        throw error;
+      },
+    );
+    const session = await this.sessions.get(agentId);
+    if (
+      task.parentId === null ||
+      session?.origin.kind !== 'deep_agent' ||
+      session.origin.subagent !== null
+    )
+      throw runNotFound(agentId);
+    const brief = await this.entries.taskText(agentId);
+    return {
+      origin: session.origin,
+      brief: DeepAgentBriefSchema.parse(JSON.parse(brief)),
+    };
   }
 
   /** The owner's tree; `AGENT_NOT_FOUND` for another owner's or no tree. */
@@ -584,52 +601,15 @@ export class ViewOperations {
     );
   }
 
-  /**
-   * How the given calls read for the user (`ToolRegistry.displays`), with a saved script's description as
-   * the `toolTitle` and its code as the `scriptCode` of its call (self-learning scripts): from
-   * the version of the calling agent's session, read once per agent; the history never holds them.
-   */
-  private async withScripts(
-    calls: readonly (ToolTarget & { readonly agentId: string })[],
-    versions: Map<string, Promise<DeepAgentContent | null>>,
-  ): Promise<ToolDisplay[]> {
-    const displays = await this.registry.displays(calls);
-    return Promise.all(
-      calls.map(async (call, index): Promise<ToolDisplay> => {
-        const display = displays[index];
-        const name = scriptNameOf(call.tool, call.server);
-        if (name === null) return display;
-        const content = await this.versionContent(call.agentId, versions);
-        const script = content?.scripts.find(
-          (candidate) => candidate.name === name,
-        );
-        return script === undefined
-          ? display
-          : {
-              ...display,
-              toolTitle: script.description,
-              scriptCode: script.code,
-            };
-      }),
-    );
-  }
-
-  /** The immutable definition, read once per agent for this history request. */
-  private versionContent(
+  /** The content of the version the agent runs on; `null` when it is not a deep agent's. */
+  private async versionContent(
     agentId: string,
-    versions: Map<string, Promise<DeepAgentContent | null>>,
   ): Promise<DeepAgentContent | null> {
-    const existing = versions.get(agentId);
-    if (existing !== undefined) return existing;
-    const pending = (async () => {
-      const session = await this.sessions.get(agentId);
-      if (session === undefined)
-        throw new Error(`Agent ${agentId} has no session`);
-      const version = await this.library.version(session.versionId);
-      return version.kind === 'deep_agent' ? version.content : null;
-    })();
-    versions.set(agentId, pending);
-    return pending;
+    const session = await this.sessions.get(agentId);
+    if (session === undefined)
+      throw new Error(`Agent ${agentId} has no session`);
+    const version = await this.library.version(session.versionId);
+    return version.kind === 'deep_agent' ? version.content : null;
   }
 
   /** The tool calls the given entries opened with their state, by the seq of their entry and by position. */
@@ -658,15 +638,14 @@ export class ViewOperations {
       [...answers, ...records, ...operations].sort((a, b) => a.seq - b.seq),
     );
     const calls = all.filter((call) => call.origin.kind !== 'procedure');
-    const versions = new Map<string, Promise<DeepAgentContent | null>>();
-    const displays = await this.withScripts(
-      calls.map((call) => ({ ...call, agentId })),
-      versions,
-    );
-    const content =
-      parentIds.length === 0
-        ? null
-        : await this.versionContent(agentId, versions);
+    const displays = await this.registry.displays(calls);
+    const content = calls.some(
+      ({ tool, server }) =>
+        scriptNameOf(tool, server) !== null ||
+        procedureNameOf(tool, server) !== null,
+    )
+      ? await this.versionContent(agentId)
+      : null;
     for (const [index, call] of calls.entries()) {
       const ofAnswer = byAnswer.get(call.answerSeq) ?? [];
       const name = procedureNameOf(call.tool, call.server);
@@ -683,6 +662,7 @@ export class ViewOperations {
         // A stopped agent's open calls are shown closed (Flow 7): the stop records follow them.
         state: shownClosed ? ToolCallStateSchema.enum.done : call.state,
         ...displays[index],
+        ...scriptDisplay(call, content),
         ...(definition === undefined
           ? {}
           : { procedure: procedureView(definition, call, all, shownClosed) }),

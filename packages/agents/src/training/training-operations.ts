@@ -7,11 +7,9 @@ import {
 import {
   ConversationsRepository,
   ConversationTasksRepository,
-  Db,
   RuntimeModelCallsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
@@ -29,14 +27,10 @@ import {
   type StartRefusal,
 } from '../start/resolve-start';
 import { History } from '../session/history';
-import { Sessions } from '../session/sessions';
 import { ToolRegistry } from '../tools/tool-registry';
 import { POOL_TASKS } from './pool';
 import { roundTasks } from './training-reads';
-import {
-  type AgentCreationDeps,
-  createAgent,
-} from '../operations/operation-support';
+import { AgentStarts } from '../operations/agent-starts';
 
 /**
  * What the start of a training takes: who starts it, the agent, its active version, the title and the first message of
@@ -65,14 +59,9 @@ export type TrainingStart =
 @Injectable()
 export class TrainingOperations {
   private readonly logger: Logger;
-  private readonly creation: AgentCreationDeps;
 
   constructor(
-    @Inject(Db) db: Db,
-    @Inject(TaskControl)
-    tasks: Pick<TaskControl, 'create'>,
-    /** Writes the session of a started trainer in the transaction that creates its task. */
-    @Inject(Sessions) sessions: Sessions,
+    @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(ConversationsRepository)
     private readonly conversationRows: ConversationsRepository,
     @Inject(ConversationTasksRepository)
@@ -98,7 +87,6 @@ export class TrainingOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.training' });
-    this.creation = { db, tasks, sessions };
   }
 
   /**
@@ -160,7 +148,7 @@ export class TrainingOperations {
       return { kind: 'refused', reason: resolution.reason };
     }
 
-    const created = await createAgent(this.creation, {
+    const created = await this.starts.createAgent({
       task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },
       start: {
         run: resolution.run,

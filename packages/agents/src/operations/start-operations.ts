@@ -7,23 +7,12 @@ import {
   CLI_AGENT_TASK_TYPE,
   THREAD_TITLE_MAX_LENGTH,
 } from '@overture-os/contracts';
-import {
-  ConversationsRepository,
-  Db,
-  MessagesRepository,
-} from '@overture-os/db';
+import { ConversationsRepository, MessagesRepository } from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
-import {
-  ACCESS_AUDIT,
-  ACCESS_GATE,
-  AGENTS_LOGGER,
-  RECORD_LIBRARY,
-} from '../agents.tokens';
+import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { AgentsError } from '../errors';
-import { AgentsProviders } from '../model/providers/provider-registry';
 import { latestComputer } from '../apps/call-address';
 import type { RecordLibrary } from '../start/record-library';
 import { cliRun, newCli } from '../start/cli-start';
@@ -41,16 +30,8 @@ import {
 import { childTypeOf, startLogFields } from '../tools/agents/start-child';
 import { trainingIdOf } from '../training/training-tree';
 import type { AgentRef, CliStartRequest, StartRequest } from './agent-sessions';
-import {
-  type AgentCreationDeps,
-  agentNotFound,
-  agentTask,
-  asAgent,
-  createAgent,
-  type StartedRun,
-  startRun,
-  type StartRunDeps,
-} from './operation-support';
+import { AgentStarts, type StartedRun } from './agent-starts';
+import { agentNotFound, agentTask, asAgent } from './operation-support';
 
 /**
  * Where a restart takes its version (data-model design-agents.md): an
@@ -80,37 +61,23 @@ function restartSource(run: RunStart, session: Session): StartSource {
 @Injectable()
 export class StartOperations {
   private readonly logger: Logger;
-  private readonly creation: AgentCreationDeps;
-  private readonly starting: StartRunDeps;
 
   constructor(
-    @Inject(Db) db: Db,
+    @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(Sessions) private readonly sessions: Sessions,
     /** A restart repeats the assignment of the restarted session's `task` entry (KD-6). */
     @Inject(History) private readonly history: History,
     @Inject(TaskControl)
-    private readonly tasks: Pick<TaskControl, 'create' | 'get' | 'listTree'>,
+    private readonly tasks: Pick<TaskControl, 'get'>,
     @Inject(ConversationsRepository)
     private readonly sessionRows: ConversationsRepository,
     @Inject(MessagesRepository)
     private readonly messageRows: Pick<MessagesRepository, 'lastSentFrom'>,
-    /** `resolveStart` asks it for the agent of a start or a restart; a restart reads the restarted version. */
+    /** The version of a CLI's start and the restarted version. */
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
-    @Inject(ACCESS_GATE) access: AccessGate,
-    @Inject(AgentsProviders)
-    providers: Pick<AgentsProviders, 'readyConnection'>,
-    @Inject(ACCESS_AUDIT) audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.creation = { db, tasks, sessions };
-    this.starting = {
-      library: this.library,
-      access,
-      providers,
-      audit,
-      logger: this.logger,
-    };
   }
 
   /**
@@ -139,8 +106,7 @@ export class StartOperations {
     const { type, builtinKey } = assistant
       ? { type: ASSISTANT_TASK_TYPE, builtinKey: ASSISTANT_BUILTIN_KEY }
       : { type: CHAT_TASK_TYPE, builtinKey: CHAT_BUILTIN_KEY };
-    const started = await startRun(
-      this.starting,
+    const started = await this.starts.startRun(
       ownerId,
       {
         kind: 'builtin',
@@ -262,8 +228,7 @@ export class StartOperations {
     // with the same parent (KD-3). The history starts anew, and a restarted fork does not inherit its parent's.
     const started =
       session.cli === null
-        ? await startRun(
-            this.starting,
+        ? await this.starts.startRun(
             ownerId,
             restartSource(restarted, session),
             {
@@ -364,7 +329,7 @@ export class StartOperations {
     },
   ): Promise<{ agentId: string }> {
     const { type, agentId, input, after } = options;
-    return createAgent(this.creation, {
+    return this.starts.createAgent({
       task: {
         type,
         ownerId,
@@ -384,7 +349,7 @@ export class StartOperations {
     input: AgentTaskInput,
   ): Promise<{ agentId: string }> {
     return asAgent(
-      createAgent(this.creation, {
+      this.starts.createAgent({
         task: { type: childTypeOf(start.run), ownerId, parentId },
         start,
         input,

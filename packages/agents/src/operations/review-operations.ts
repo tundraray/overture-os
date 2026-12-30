@@ -1,10 +1,6 @@
 import type { Logger } from '@overture-os/common';
 import { MEMORY_REVIEW_TASK_TYPE } from '@overture-os/contracts';
-import {
-  ConversationsRepository,
-  Db,
-  type FinishedWindow,
-} from '@overture-os/db';
+import { ConversationsRepository, type FinishedWindow } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -23,7 +19,6 @@ import {
 import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import { History } from '../session/history';
-import { Sessions } from '../session/sessions';
 import type { RecordLibrary } from '../start/record-library';
 import {
   auditStartRefusal,
@@ -35,7 +30,7 @@ import { cutText } from '../tools/results/large-result';
 import { ToolRegistry } from '../tools/tool-registry';
 import { answerOf, firstPhrase, pastRun } from '../training/past-run';
 import { pastTaskIds } from '../training/training-reads';
-import { type AgentCreationDeps, createAgent } from './operation-support';
+import { AgentStarts } from './agent-starts';
 
 /** At most this many runs, the newest, go into one review (daily-learning KD-6). */
 const REVIEW_RUNS_MAX = 20;
@@ -77,12 +72,10 @@ export type ReviewStart =
 @Injectable()
 export class ReviewOperations {
   private readonly logger: Logger;
-  private readonly creation: AgentCreationDeps;
 
   constructor(
-    @Inject(Db) db: Db,
+    @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(TaskControl) private readonly tasks: TaskControl,
-    @Inject(Sessions) sessions: Sessions,
     @Inject(ConversationsRepository)
     private readonly conversationRows: ConversationsRepository,
     @Inject(History) private readonly history: History,
@@ -98,7 +91,6 @@ export class ReviewOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.review' });
-    this.creation = { db, tasks, sessions };
   }
 
   /**
@@ -182,7 +174,7 @@ export class ReviewOperations {
     const { run } = resolution;
     const record = await this.library.resolve(ownerId, agentId);
     const description = record?.description ?? '';
-    const created = await createAgent(this.creation, {
+    const created = await this.starts.createAgent({
       task: { type: MEMORY_REVIEW_TASK_TYPE, ownerId },
       input: {
         memoryReview: {

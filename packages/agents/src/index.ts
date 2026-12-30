@@ -105,6 +105,7 @@ export {
 export type {
   AgentConfirmation,
   AgentHistoryEntry,
+  DeepAgentRun,
   ForkResult,
   HistoryWindow,
 } from './operations/agent-sessions';
@@ -191,7 +192,6 @@ export {
   toRootSession,
 } from './session/sessions';
 export { ViewOperations } from './operations/view-operations';
-export type { DeepAgentRun } from './deep/deep-agent-run';
 export type { EmbeddingInputType } from './model/providers/adapters';
 export {
   ModelProviderError,

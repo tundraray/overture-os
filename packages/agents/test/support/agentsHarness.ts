@@ -511,10 +511,7 @@ type FromWeb<Request extends { readonly installationId: string | null }> = Omit<
 /** The agent operations the tests call, over the four operation services. */
 export type HarnessSessions = Pick<StartOperations, 'restart'> &
   Pick<ControlOperations, 'interrupt' | 'stop' | 'compact'> &
-  Pick<
-    ViewOperations,
-    'version' | 'get' | 'list' | 'history' | 'taskList' | 'run'
-  > & {
+  Pick<ViewOperations, 'get' | 'list' | 'history' | 'taskList' | 'run'> & {
     /** The tests write from the web unless a request names a computer. */
     readonly start: (
       request: FromWeb<Parameters<StartOperations['start']>[0]>,
@@ -746,7 +743,6 @@ export async function createAgentsHarness(
     compact: (request) => control.compact(request),
     resolveConfirmation: (request) =>
       control.resolveConfirmation({ installationId: null, ...request }),
-    version: (agentId, ownerId) => views.version(agentId, ownerId),
     get: (agentId, ownerId) => views.get(agentId, ownerId),
     list: (rootId, ownerId) => views.list(rootId, ownerId),
     history: (request) => views.history(request),

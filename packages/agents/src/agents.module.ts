@@ -38,6 +38,7 @@ import { MidStepQuestions } from './mcp/mid-step-questions';
 import { ServerSchedules } from './mcp/server-schedules';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
+import { AgentStarts } from './operations/agent-starts';
 import { ActionOperations } from './operations/action-operations';
 import { ControlOperations } from './operations/control-operations';
 import { ConversationOperations } from './operations/conversation-operations';
@@ -212,6 +213,8 @@ export class AgentsModule {
         // Builds an agent for each step; the agents' own `@Inject` properties are filled from this module (agent-launch.md).
         AgentFactory,
         AgentsRegistration,
+        // The start of an agent outside a step, for the operations below.
+        AgentStarts,
         ...PUBLIC_SERVICES,
       ],
       exports: PUBLIC_SERVICES,

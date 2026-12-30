@@ -5,6 +5,7 @@ import {
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
   type FileSummary,
+  HistoryEventSchema,
   MAX_FILE_MB_MAX,
   toToolChoice,
 } from '@overture-os/contracts';
@@ -21,17 +22,11 @@ import {
 import { Inbox, TaskControl, withTxRetry } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
-import {
-  ACCESS_AUDIT,
-  ACCESS_GATE,
-  AGENTS_LOGGER,
-  RECORD_LIBRARY,
-} from '../agents.tokens';
+import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
 import { exceedsFileLimit } from '../files/file-rules';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import { hasOpenDelegation } from '../session/call-state';
+import { interruptedResults } from '../session/call-records';
+import { hasOpenDelegation, openCalls } from '../session/call-state';
 import { signalConversation } from '../session/conversation-signal';
 import {
   EXPORT_FORMAT,
@@ -59,6 +54,7 @@ import {
 import type { RecordLibrary } from '../start/record-library';
 import type { RunStart } from '../start/run-definition';
 import { NotepadDocuments } from '../tools/notepad/notepad-documents';
+import { AgentStarts } from './agent-starts';
 import type {
   ForkBoundary,
   ForkRequest,
@@ -67,23 +63,39 @@ import type {
   ImportResult,
 } from './agent-sessions';
 import {
-  copyHistory,
-  type CopyHistoryDeps,
-  endInheritedHistory,
+  FIRST_COPIED_SEQ,
+  FORKED_REASON,
   IMPORTED_REASON,
   inheritedThrough,
   readForkRefusal,
 } from './fork-history';
-import {
-  type AgentCreationDeps,
-  asAgent,
-  createAgent,
-  startRun,
-  type StartRunDeps,
-} from './operation-support';
+import { asAgent } from './operation-support';
 
 /** Entries of an import per insert: five values each, far below the 65 535 one statement can bind. */
 const IMPORT_INSERT_CHUNK = 2000;
+
+/** A fork's copy of its source's history. */
+interface HistoryCopy {
+  readonly sourceId: string;
+  readonly targetId: string;
+  /** The last inherited entry; the last one of the source, read in this transaction, when absent. */
+  readonly throughSeq?: number;
+  /** Copy the task list and `last_input_tokens` too. */
+  readonly withTasks: boolean;
+}
+
+/** The end of an inherited history in a new root (root-from-history.md). */
+interface InheritedTail {
+  readonly targetId: string;
+  /** The source conversation; absent for a history from an export file. */
+  readonly forkedFromId?: string;
+  /** The last inherited entry. */
+  readonly throughSeq: number;
+  /** What the model reads after the inherited history, in English. */
+  readonly reason: string;
+  /** The source's input size, when the fork keeps it. */
+  readonly lastInputTokens?: number | null;
+}
 
 /**
  * The export of a conversation: the text of its export file with what the log counts, or the limit it would exceed
@@ -144,9 +156,6 @@ function importOutcomeFields(result: ImportResult) {
 @Injectable()
 export class ConversationOperations {
   private readonly logger: Logger;
-  private readonly creation: AgentCreationDeps;
-  private readonly copying: CopyHistoryDeps;
-  private readonly starting: StartRunDeps;
 
   constructor(
     @Inject(Db) private readonly db: Db,
@@ -154,10 +163,9 @@ export class ConversationOperations {
     /** A fork copies the history; the export and the outline read it. */
     @Inject(History) private readonly history: History,
     @Inject(TaskControl)
-    private readonly tasks: Pick<
-      TaskControl,
-      'create' | 'listTree' | 'deleteTree'
-    >,
+    private readonly tasks: Pick<TaskControl, 'listTree' | 'deleteTree'>,
+    /** Makes the root of a fork and of an import. */
+    @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(ConversationsRepository)
     private readonly sessionRows: ConversationsRepository,
     @Inject(MessagesRepository)
@@ -168,7 +176,7 @@ export class ConversationOperations {
     private readonly documentRows: DocumentsRepository,
     @Inject(FilesRepository) private readonly fileRows: FilesRepository,
     @Inject(ConversationTasksRepository)
-    sessionTaskRows: ConversationTasksRepository,
+    private readonly sessionTaskRows: ConversationTasksRepository,
     /**
      * An import writes the documents and the files of its export file (history-organisation KD-6); each document
      * gets version 1 `created` by the loaded root (document-coediting, Risks).
@@ -183,31 +191,11 @@ export class ConversationOperations {
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
-    /** A fork reads the version of the source's session; `resolveStart` asks it for the agent of a start. */
+    /** A fork reads the version of the source's session. */
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
-    @Inject(ACCESS_GATE) access: AccessGate,
-    @Inject(AgentsProviders)
-    providers: Pick<AgentsProviders, 'readyConnection'>,
-    @Inject(ACCESS_AUDIT) audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.creation = { db, tasks, sessions };
-    this.copying = {
-      history,
-      messageRows,
-      toolResultRows: resultRows,
-      sessionTaskRows,
-      conversationRows: sessionRows,
-      logger: this.logger,
-    };
-    this.starting = {
-      library: this.library,
-      access,
-      providers,
-      audit,
-      logger: this.logger,
-    };
   }
 
   /**
@@ -482,8 +470,7 @@ export class ConversationOperations {
       subagent: session.origin.subagent,
       model: turn.model,
     };
-    const started = await startRun(
-      this.starting,
+    const started = await this.starts.startRun(
       ownerId,
       { kind: 'restart', run },
       { parentId: null, callerModel: null },
@@ -508,7 +495,7 @@ export class ConversationOperations {
           screen: first.content.context?.screen,
           installationId: null,
         };
-    const { agentId } = await createAgent(this.creation, {
+    const { agentId } = await this.starts.createAgent({
       task: {
         type: CHAT_TASK_TYPE,
         ownerId,
@@ -544,10 +531,9 @@ export class ConversationOperations {
             seenThroughSeq: 1,
           });
         } else {
-          await copyHistory(this.copying, {
+          await this.copyHistory({
             sourceId: threadId,
             targetId: forkId,
-            forkedFromId: threadId,
             ...(throughSeq === undefined ? {} : { throughSeq }),
             // A fork through a message leaves out the task list and the input size of the source's end (KD-6).
             withTasks: boundary === undefined,
@@ -627,8 +613,7 @@ export class ConversationOperations {
     const large = files.find((file) => exceedsFileLimit(file.bytes, limitMb));
     if (large !== undefined)
       return { kind: 'file_too_large', fileName: large.name, limitMb };
-    const started = await startRun(
-      this.starting,
+    const started = await this.starts.startRun(
       ownerId,
       { kind: 'builtin', builtinKey: CHAT_BUILTIN_KEY },
       { parentId: null, callerModel: null },
@@ -643,7 +628,7 @@ export class ConversationOperations {
       throw new Error('An export file without its task entry first');
     const toolResults = withNewFileIds(exported.toolResults, fileIds);
     const task = first.content;
-    const { agentId } = await createAgent(this.creation, {
+    const { agentId } = await this.starts.createAgent({
       task: { type: CHAT_TASK_TYPE, ownerId, waiting: true },
       start: {
         run: started.run,
@@ -698,7 +683,7 @@ export class ConversationOperations {
           );
         for (const result of toolResults)
           await this.resultRows.insert({ taskId: rootId, ...result });
-        await endInheritedHistory(this.copying, {
+        await this.endInheritedHistory({
           targetId: rootId,
           throughSeq: (rest.at(-1) ?? first).seq,
           reason: IMPORTED_REASON,
@@ -718,6 +703,86 @@ export class ConversationOperations {
       documents: exported.documents.length,
       files: files.length,
     };
+  }
+
+  /**
+   * Copies the source's history into a fork made in the open transaction, after the fork's `task` entry: entries
+   * 2 … the boundary, the full results of their calls and, with `withTasks`, the task list and `last_input_tokens`;
+   * then {@link endInheritedHistory}.
+   */
+  private async copyHistory(request: HistoryCopy): Promise<void> {
+    const startedAt = Date.now();
+    const { sourceId, targetId, withTasks } = request;
+    const throughSeq =
+      request.throughSeq ?? (await this.messageRows.lastSeq(sourceId));
+    const entries = await this.messageRows.copy(
+      sourceId,
+      targetId,
+      FIRST_COPIED_SEQ,
+      throughSeq,
+    );
+    const results = await this.resultRows.copy(sourceId, targetId, throughSeq);
+    const tasks = withTasks
+      ? await this.sessionTaskRows.copy(sourceId, targetId)
+      : 0;
+    const { eventSeq, closedCalls } = await this.endInheritedHistory({
+      targetId,
+      forkedFromId: sourceId,
+      throughSeq,
+      reason: FORKED_REASON,
+      ...(withTasks
+        ? {
+            lastInputTokens: (await this.sessionRows.find(sourceId))
+              ?.lastInputTokens,
+          }
+        : {}),
+    });
+    this.logger.info('history copied', {
+      sourceId,
+      targetId,
+      throughSeq,
+      entries,
+      results,
+      tasks,
+      closedCalls,
+      eventSeq,
+      durationMs: Date.now() - startedAt,
+    });
+  }
+
+  /**
+   * Ends an inherited history written into a new root in the open transaction, for a fork and an import alike: the
+   * open calls closed «interrupted» or «unknown», the `forked` event with its reason and the fork's columns —
+   * through the last inherited entry, read through the event. Returns the seq of the event and the number of calls
+   * closed.
+   */
+  private async endInheritedHistory({
+    targetId,
+    forkedFromId,
+    throughSeq,
+    reason,
+    lastInputTokens,
+  }: InheritedTail): Promise<{ eventSeq: number; closedCalls: number }> {
+    const closing = interruptedResults(
+      openCalls(await this.history.visible(targetId)),
+      new Date(),
+    );
+    const appended = await this.history.append(targetId, [
+      ...closing,
+      {
+        kind: 'event',
+        content: { event: HistoryEventSchema.enum.forked, reason, model: null },
+      },
+    ]);
+    const eventSeq = appended.at(-1)!.seq;
+    // The fork starts read through its last entry.
+    await this.sessionRows.update(targetId, {
+      forkedFromId,
+      forkedThroughSeq: throughSeq,
+      seenThroughSeq: eventSeq,
+      lastInputTokens,
+    });
+    return { eventSeq, closedCalls: closing.length };
   }
 
   /**
