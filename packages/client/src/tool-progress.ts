@@ -64,6 +64,18 @@ export function toolResultsOf(
   return results;
 }
 
+/** What the user answered to the card of a plugin's action. */
+export type ActionDecision = 'once' | 'conversation' | 'rejected';
+
+function actionDecisionOf(
+  decision: Confirmation | undefined,
+): ActionDecision | undefined {
+  const resolution = decision?.resolution ?? null;
+  if (resolution === null) return undefined;
+  if (!resolution.approve) return 'rejected';
+  return resolution.allowInConversation === true ? 'conversation' : 'once';
+}
+
 export function toolProgress(
   call: AnswerToolCall,
   result: ToolResult | undefined,
@@ -90,6 +102,9 @@ export function toolProgress(
     toolTitle: call.toolTitle,
     argLabels: call.argLabels,
     scriptCode: call.scriptCode,
+    ...(call.action === undefined
+      ? {}
+      : { action: call.action, decision: actionDecisionOf(decision) }),
     ...(call.procedure === undefined ? {} : { procedure: call.procedure }),
     refusalReason: result?.refusalReason ?? null,
     refusalDetail: result?.refusalDetail ?? null,

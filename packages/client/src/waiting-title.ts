@@ -18,10 +18,13 @@ import {
 } from '@overture-os/contracts';
 import { stringField } from './tool-progress';
 
-/** A title as it is stored, a built-in tool's name, or a phrase of the interface catalogue. */
+/**
+ * A title as it is stored, a built-in tool's name — for a plugin's action with the title its call carries — or a phrase
+ * of the interface catalogue.
+ */
 export type WaitingTitle =
   | string
-  | { builtinTool: string }
+  | { builtinTool: string; title?: string | undefined }
   | {
       message:
         | 'agents.brief.title'
@@ -55,7 +58,7 @@ const RECORD_HEADING = {
 export function waitingTitleOf(decision: Confirmation): WaitingTitle {
   const tool =
     decision.server === null
-      ? { builtinTool: decision.tool }
+      ? { builtinTool: decision.tool, title: decision.action?.title }
       : (decision.toolTitle ?? decision.tool);
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:

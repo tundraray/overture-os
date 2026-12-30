@@ -1,7 +1,7 @@
 'use client';
 import { useMessages, useTranslations, useLocale } from 'use-intl';
 import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
-import { builtinToolLabels } from './tool-labels';
+import { toolCallLabels } from './tool-labels';
 import { agentDescription } from './builtin-name';
 import { waitingTitleOf } from '@overture-os/client';
 
@@ -11,9 +11,11 @@ export function useWaitingTitle(decision: Confirmation) {
   const { tools } = useMessages();
   if (typeof title === 'string') return title;
   if ('builtinTool' in title)
-    return (
-      builtinToolLabels(tools, title.builtinTool)?.title ?? title.builtinTool
-    );
+    return toolCallLabels(tools, {
+      tool: title.builtinTool,
+      server: null,
+      actionTitle: title.title,
+    }).title;
   return t(title.message, title.values);
 }
 

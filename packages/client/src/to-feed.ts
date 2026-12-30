@@ -378,6 +378,7 @@ import {
   decisionsByCallOf,
   type ToolResult,
   savesFile,
+  type ActionDecision,
 } from './tool-progress';
 import {
   isChatFailureReason,
@@ -435,6 +436,10 @@ export type ToolCallArtifact = {
   /** The code of a saved script, on a call of that script. */
   scriptCode?: AnswerToolCall['scriptCode'];
   procedure?: AnswerToolCall['procedure'];
+  /** The plugin and the title of the called action; absent for any other call. */
+  action?: AnswerToolCall['action'];
+  /** The user's answer to the action's card; absent when no card was answered. */
+  decision?: ActionDecision | undefined;
   /** The agents a launch call started, in launch order (chat-aui-model KD-4); absent when it started none. */
   agentIds?: AnswerToolCall['agentIds'];
   /** The last reports of the agents in `agentIds` the feed holds (KD-5); absent when it holds none. */
@@ -1597,6 +1602,48 @@ const launchDocumentParts = (
     ),
   );
 
+/** A call joins its turn with what it gave; a call that waits for the user stands under the chain (KD-2). */
+function addCall(
+  turn: Turn,
+  call: AnswerToolCall,
+  { seq, createdAt }: Pick<HistoryEntry, 'seq' | 'createdAt'>,
+  {
+    firstTaskListCall,
+    context,
+  }: { firstTaskListCall: boolean; context: CallContext },
+): void {
+  const inherited = seq <= context.inheritedThrough;
+  const result = context.results.get(call.callId);
+  const decision = context.decisions.get(call.callId);
+  const awaiting = result === undefined && decision?.status === 'open';
+  const part = toolCallPart(call, result, {
+    answeredAt: createdAt,
+    recordName: recordNameOf(call, context.cards),
+    savedRecord: savedRecordOf(decision, result),
+    fileNames: context.fileNames,
+    reports: launchedIdsOf(call, inherited).flatMap(
+      (agentId) => context.agentReports.get(agentId)?.last ?? [],
+    ),
+    decision,
+    inherited,
+    firstTaskListCall,
+    stepSeq: seq,
+  });
+  turn.calls += 1;
+  if (awaiting) turn.awaiting.push(part);
+  else turn.parts.push(part, ...resultParts(call, createdAt, context));
+}
+
+/** The final answer is the last thing the turn did: a call after it would turn it into a step. */
+const endsInAnswer = (turn: Turn): boolean => {
+  const last = turn.parts.findLast(
+    (part) => part.type === 'text' || part.type === 'tool-call',
+  );
+  return (
+    last?.type === 'text' && !('intermediate' in last) && !('goesOn' in last)
+  );
+};
+
 /** A model answer joins its turn: its reasoning and text, then each call with what it gave (KD-1, KD-5). */
 function addAnswer(
   turn: Turn,
@@ -1649,25 +1696,10 @@ function addAnswer(
     (call) => launchedIdsOf(call, inherited).length > 0,
   );
   for (const call of toolCalls) {
-    const result = context.results.get(call.callId);
-    const decision = context.decisions.get(call.callId);
-    const awaiting = result === undefined && decision?.status === 'open';
-    const part = toolCallPart(call, result, {
-      answeredAt: entry.createdAt,
-      recordName: recordNameOf(call, context.cards),
-      savedRecord: savedRecordOf(decision, result),
-      fileNames: context.fileNames,
-      reports: launchedIdsOf(call, inherited).flatMap(
-        (agentId) => context.agentReports.get(agentId)?.last ?? [],
-      ),
-      decision,
-      inherited,
+    addCall(turn, call, entry, {
       firstTaskListCall: call === taskListCall,
-      stepSeq: entry.seq,
+      context,
     });
-    turn.calls += 1;
-    if (awaiting) turn.awaiting.push(part);
-    else turn.parts.push(part, ...resultParts(call, entry.createdAt, context));
     // The documents follow the step's last launch, so they never split its subagent block (KD-5).
     if (call === lastLaunch)
       turn.parts.push(...launchDocumentParts(stepLaunches, entry.seq, context));
@@ -1825,7 +1857,18 @@ function placeEntry(
       addAnswer(current, entry, next, context);
       return current;
     }
-    case 'action_call':
+    case 'action_call': {
+      // A press while the agent works is a step of its turn; at rest it is a message of its own.
+      const atRest = turn === null || endsInAnswer(turn);
+      if (atRest) closeTurn(turn, feed);
+      const current = atRest ? newTurn(entry.seq, entry.createdAt) : turn;
+      current.seqs.push(entry.seq);
+      addCall(current, entry.content.call, entry, {
+        firstTaskListCall: false,
+        context,
+      });
+      return atRest ? closeTurn(current, feed) : current;
+    }
     case 'tool_result':
       // A result is a part right after its call; the entry still belongs to the turn.
       turn?.seqs.push(entry.seq);
@@ -1936,8 +1979,8 @@ export function settledFeed(
     turn = placeEntry(turn, entries[index], entries[index + 1], feed);
 
   // After an answer without calls the agent's next step answers a message the store has not read yet, so the turn
-  // before it is done.
-  const last = entries.at(-1);
+  // before it is done. A result after such an answer is of a button's press the agent did not wait for.
+  const last = entries.findLast((entry) => entry.kind !== 'tool_result');
   if (last?.kind === 'model_answer' && endsTurn(last))
     turn = closeTurn(turn, feed);
   return { view, messages, openTurn: turn };

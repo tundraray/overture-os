@@ -32,7 +32,8 @@
     "trainer": "Тренер",
     "judge": "Судья",
     "super_admin": "Супер-администратор",
-    "everyone": "Все пользователи"
+    "everyone": "Все пользователи",
+    "project_folder": "Папка проекта"
   },
   "trainerRuns": {
     "pairJudge": "Судья пары {pair}, попытка {attempt}",

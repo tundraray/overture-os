@@ -41,6 +41,8 @@ import {
   toolCallNaming,
   callTime,
 } from './tool-outcome';
+import { hasMessage } from './has-message';
+import { pluginName } from './plugin-action';
 import { parsedResult, reasonLine, ReasonParagraph } from './tool-reason';
 
 export type ToolBlockProps = {
@@ -96,12 +98,11 @@ export function ToolProgressRow({
     explicitProcedure ??
     ProcedureCallViewSchema.safeParse(field(artifact, 'procedure')).data;
   // The block an opened search match points at is expanded and marked (search-result.md, the match target).
-  const { tools } = useMessages();
-  const { server, scriptName, toolTitle, labels, name } = toolCallNaming(
-    tools,
-    toolName,
-    artifact,
-  );
+  const { tools, common, chat } = useMessages();
+  const { server, action, scriptName, toolTitle, labels, name } =
+    toolCallNaming(tools, toolName, artifact);
+  const plugin =
+    action === null ? null : pluginName(common.builtinNames, action.plugin);
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const tAgents = useTranslations('agents');
@@ -159,6 +160,7 @@ export function ToolProgressRow({
 
   const detail =
     procedure?.description ??
+    plugin ??
     (scriptName !== null && toolTitle !== null
       ? tChat('tool.savedScript', { description: toolTitle })
       : null) ??
@@ -178,6 +180,7 @@ export function ToolProgressRow({
         outcome,
         artifact,
         server,
+        plugin,
         toolName,
         result,
         renderAccountLink,
@@ -204,6 +207,8 @@ export function ToolProgressRow({
   /** A training trial lists the tools it recorded. */
   const recorded =
     RecordedSchema.safeParse(field(artifact, 'recorded')).data ?? null;
+  /** What the user answered to the card of a plugin's action. */
+  const decision = textField(artifact, 'decision');
   const savedRecord =
     ChipRecordSchema.safeParse(field(artifact, 'savedRecord')).data ?? null;
   /** A saved file has its own row. Other returned files open in the call details. */
@@ -327,6 +332,11 @@ export function ToolProgressRow({
             disclosure
             density="data"
           />
+          {hasMessage(chat.tool.decision, decision) && (
+            <p className="text-muted-foreground text-caption">
+              {tChat(`tool.decision.${decision}`)}
+            </p>
+          )}
           {resultText !== null ? (
             <ValueRows
               label={tChat('tool.result')}

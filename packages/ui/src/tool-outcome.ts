@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  CalledActionSchema,
   CONNECT_SERVER_TOOL,
   NOTEPAD_CREATE_TOOL,
   PROPOSE_STEPS_TOOL,
@@ -140,8 +141,8 @@ export function textField(artifact: unknown, key: string): string | null {
 }
 
 /**
- * How a call is named (tool-call.md, part 4): its procedure, its saved script or its catalogue title, with the labels
- * of its arguments. `name` is the row's text when the block has no title of its own.
+ * How a call is named (tool-call.md, part 4): its procedure, its saved script, its plugin's action or its catalogue
+ * title, with the labels of its arguments. `name` is the row's text when the block has no title of its own.
  */
 export function toolCallNaming(
   tools: Parameters<typeof toolCallLabels>[0],
@@ -151,6 +152,8 @@ export function toolCallNaming(
   const procedure = ProcedureCallViewSchema.safeParse(
     field(artifact, 'procedure'),
   ).data;
+  const action =
+    CalledActionSchema.safeParse(field(artifact, 'action')).data ?? null;
   const server = textField(artifact, 'server');
   const scriptName = scriptNameOf(toolName, server);
   const toolTitle =
@@ -162,10 +165,12 @@ export function toolCallNaming(
     tool: toolName,
     server,
     toolTitle,
+    actionTitle: action?.title,
     argLabels: sentLabels.success ? sentLabels.data : undefined,
   });
   return {
     server,
+    action,
     scriptName,
     toolTitle,
     labels,

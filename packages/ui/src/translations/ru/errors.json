@@ -142,6 +142,11 @@
     "memory_changed": "Запись уже изменили — агент получил её новый текст",
     "tool_disabled": "Инструмент выключен администратором"
   },
+  "actionUnavailable": {
+    "no_access": "Нет права на это действие",
+    "desktop_required": "Доступно в Desktop",
+    "plugin_off": "Плагин «{plugin}» выключен"
+  },
   "refusalWithModel": {
     "model_not_allowed": "Модель не разрешена: {model}",
     "model_not_connected": "Модель не подключена: {model}"

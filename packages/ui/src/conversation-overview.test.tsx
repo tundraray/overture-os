@@ -10,6 +10,11 @@ describe('the granted tools of the conversation overview', () => {
     const tools: GrantedTool[] = [
       { server: 'training', tool: 'note', title: 'Save a note' },
       { server: 'training', tool: 'draft', title: null },
+      {
+        server: 'plugin:project_folder',
+        tool: 'add_note',
+        title: 'Add note',
+      },
     ];
     const announced = vi.fn();
     const send = vi
@@ -54,5 +59,11 @@ describe('the granted tools of the conversation overview', () => {
       }),
     ).toBeEnabled();
     expect(announced).toHaveBeenCalledWith('Save a note');
+    // A plugin's action reads by the names of the action and the plugin, never by their keys.
+    expect(
+      screen.getByRole('button', {
+        name: 'Revoke permission: Add note, Project folder',
+      }),
+    ).toBeEnabled();
   });
 });

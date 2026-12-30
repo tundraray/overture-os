@@ -142,6 +142,11 @@
     "memory_changed": "The record was already changed — the agent got its new text",
     "tool_disabled": "The tool is switched off by the administrator"
   },
+  "actionUnavailable": {
+    "no_access": "You don't have permission for this action",
+    "desktop_required": "Available in Desktop",
+    "plugin_off": "The plugin “{plugin}” is off"
+  },
   "refusalWithModel": {
     "model_not_allowed": "Model not allowed: {model}",
     "model_not_connected": "Model not connected: {model}"

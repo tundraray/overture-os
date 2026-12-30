@@ -37,6 +37,20 @@ export function refusalText(
     : null;
 }
 
+/**
+ * Why a plugin's action did not run or does not run now: the one set of texts of its call in the feed, its button and
+ * the plugin's page. `null` — the reason has no text. `plugin` — the plugin's name in the page's language.
+ */
+function actionReasonText(
+  t: ErrorsTranslator,
+  reason: ToolRefusalReason,
+  plugin: string,
+): string | null {
+  return hasMessage(errorMessages.actionUnavailable, reason)
+    ? t(`actionUnavailable.${reason}`, { plugin })
+    : refusalText(t, reason, null);
+}
+
 const RefusalDetailSchema = z.object({ model: z.string() });
 
 /** The refused model of a refusal by model: `refusalDetail.model` of the result, never the call's arguments. */
@@ -82,6 +96,7 @@ export function reasonLine(
     outcome,
     artifact,
     server,
+    plugin,
     toolName,
     result,
     tokenServer,
@@ -90,6 +105,8 @@ export function reasonLine(
     outcome: CallOutcome;
     artifact: unknown;
     server: string | null;
+    /** The name of the plugin whose action was called; `null` for any other call. */
+    plugin: string | null;
     toolName: string;
     result: unknown;
 
@@ -100,10 +117,16 @@ export function reasonLine(
   // An unrecognized value can also display as "unknown". Only a reported outcome can mean a change went through.
   if (
     outcome === 'unknown' &&
-    server !== null &&
+    (server !== null || plugin !== null) &&
     field(artifact, 'outcome') === 'unknown'
   ) {
     return { content: tChat('tool.unknownAction') };
+  }
+
+  if (outcome === 'refused' && plugin !== null) {
+    const reason = refusalReasonOf(artifact);
+    const text = reason === null ? null : actionReasonText(t, reason, plugin);
+    return { content: text ?? t('platformRefusal') };
   }
 
   if (outcome === 'refused' && toolName === CONNECT_SERVER_TOOL) {

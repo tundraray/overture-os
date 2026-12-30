@@ -16,6 +16,7 @@ import { ValueRows } from '../../../../value-rows';
 import { Textarea } from '../../../../textarea';
 import { StateBadge } from '../../../../state-badge';
 import { toolCallLabels } from '../../../../tool-labels';
+import { pluginName } from '../../../../plugin-action';
 import { runCodeView } from '../../../../run-code';
 import { valueRows } from '../../../../value-row-format';
 import { OriginLabel } from '../origin-label';
@@ -45,12 +46,12 @@ import {
 import { recordCardOf } from '@overture-os/client';
 
 /**
- * The third answer stands only on an MCP tool's action card — the server takes it on no other (KD-6): a code
- * run and an agent's script come without a server, a brief and a record card are other kinds.
+ * The third answer stands only on the action card of an MCP tool or of a plugin's action — the server takes it on no
+ * other (KD-6): a code run and an agent's script come without either, a brief and a record card are other kinds.
  */
 const allowsInConversation = (confirmation: Confirmation): boolean =>
   confirmation.kind === AGENTS_TOOL_CONFIRMATION &&
-  confirmation.server !== null;
+  (confirmation.server !== null || confirmation.action !== undefined);
 
 type Pressed = 'approve' | 'allow' | 'reject' | 'launch' | 'launchEdited';
 
@@ -76,13 +77,14 @@ export function DecisionCard({
   const steps = stepsOf(confirmation);
   const tAgents = useTranslations('agents');
   const tChat = useTranslations('chat');
-  const { tools } = useMessages();
-  const { tool, server, args } = confirmation;
+  const { tools, common } = useMessages();
+  const { tool, server, args, action } = confirmation;
   const toolTitle = server === null ? undefined : confirmation.toolTitle;
   const { title: toolName, args: argLabels } = toolCallLabels(tools, {
     tool,
     server,
     toolTitle,
+    actionTitle: action?.title,
     argLabels: confirmation.argLabels,
   });
   const thirdAnswer =
@@ -270,11 +272,13 @@ export function DecisionCard({
             </>
           }
           // A built-in tool's title stands alone, without the technical line (decision-card.md, part 4); a saved
-          // script reads by its description.
+          // script reads by its description, a plugin's action names its plugin.
           subtitle={
-            toolTitle !== undefined && server !== null
-              ? `${tool} · ${server}`
-              : runContent?.script?.description
+            action !== undefined
+              ? pluginName(common.builtinNames, action.plugin)
+              : toolTitle !== undefined && server !== null
+                ? `${tool} · ${server}`
+                : runContent?.script?.description
           }
         >
           <ValueRows

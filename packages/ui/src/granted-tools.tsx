@@ -1,11 +1,16 @@
 'use client';
 import { useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import { LockOpen } from 'lucide-react';
-import { useTranslations } from 'use-intl';
-import type { GrantedTool, ToolPair } from '@overture-os/contracts';
+import { useMessages, useTranslations } from 'use-intl';
+import {
+  pluginKeyOf,
+  type GrantedTool,
+  type ToolPair,
+} from '@overture-os/contracts';
 import { ApprovalButton } from './approval-card';
 import { MoreRows } from './more-rows';
 import { nearestSurvivingKey } from './history-focus';
+import { pluginActionTitle, pluginName } from './plugin-action';
 import { selectedPillElement } from './workspace-panel';
 import {
   OverviewWidget,
@@ -25,10 +30,25 @@ const NO_TOOLS: readonly GrantedTool[] = [];
 const keyOf = ({ server, tool }: ToolPair): string =>
   JSON.stringify([server, tool]);
 
-const nameOf = ({ title, tool }: GrantedTool): string => title ?? tool;
+/** How a permission reads: its tool over its server, or a plugin's action over its plugin. */
+function useGrantedNames() {
+  const { tools, common } = useMessages();
+  return ({ server, tool, title }: GrantedTool) => {
+    const pluginKey = pluginKeyOf(server);
+    return pluginKey === null
+      ? { tool: title ?? tool, server }
+      : {
+          tool: pluginActionTitle(tools, { pluginKey, action: tool, title }),
+          server: pluginName(common.builtinNames, {
+            key: pluginKey,
+            name: pluginKey,
+          }),
+        };
+  };
+}
 
 /**
- * «Allowed in this conversation»: the tools the user allowed to the conversation, each with «Revoke», which acts at
+ * «Allowed in this conversation»: the tools and the plugins' actions the user allowed to the conversation, each with «Revoke», which acts at
  * once. The row leaves with the conversation's re-read. Mounted anew for each conversation, so its state is one
  * conversation's.
  */
@@ -44,6 +64,7 @@ export function GrantedToolsView({
   onRevoked: (name: string) => void;
 }) {
   const t = useTranslations('shell.panel.overview');
+  const namesOf = useGrantedNames();
   const [states, setStates] = useState<Record<string, RowState>>({});
   const tools = widget.status === 'ready' ? widget.items : NO_TOOLS;
   const list = useFocusOfGoneRow(tools);
@@ -68,7 +89,7 @@ export function GrantedToolsView({
       return;
     }
     setRow(undefined);
-    onRevoked(nameOf(granted));
+    onRevoked(namesOf(granted).tool);
   };
 
   const rowsOf = (granted: readonly GrantedTool[]) =>
@@ -78,7 +99,7 @@ export function GrantedToolsView({
         <GrantedToolRow
           key={key}
           rowKey={key}
-          granted={tool}
+          names={namesOf(tool)}
           state={states[key]}
           onRevoke={() => void revoke(tool)}
         />
@@ -111,21 +132,19 @@ export function GrantedToolsView({
   );
 }
 
-/** The tool's title, or its technical name, over its server's name; «Revoke» on the right, a failure underneath. */
+/** The permission's names (`useGrantedNames`), one over the other; «Revoke» on the right, a failure underneath. */
 function GrantedToolRow({
   rowKey,
-  granted,
+  names: { tool, server },
   state,
   onRevoke,
 }: {
   rowKey: string;
-  granted: GrantedTool;
+  names: { tool: string; server: string };
   state: RowState;
   onRevoke: () => void;
 }) {
   const t = useTranslations('shell.panel.overview');
-  const { server } = granted;
-  const tool = nameOf(granted);
   const busy = state === 'busy';
   return (
     <li

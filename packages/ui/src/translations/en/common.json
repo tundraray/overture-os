@@ -32,7 +32,8 @@
     "trainer": "Trainer",
     "judge": "Judge",
     "super_admin": "Super administrator",
-    "everyone": "All users"
+    "everyone": "All users",
+    "project_folder": "Project folder"
   },
   "trainerRuns": {
     "pairJudge": "Judge of pair {pair} of attempt {attempt}",

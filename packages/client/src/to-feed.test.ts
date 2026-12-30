@@ -219,6 +219,27 @@ function result(
   });
 }
 
+/** A press of a plugin's button at `seq`, its call `callId`. */
+const press = (seq: number, callId: string): HistoryEntry => ({
+  seq,
+  kind: 'action_call',
+  createdAt: fixtureTime(seq),
+  content: {
+    source: 'button',
+    call: {
+      callId,
+      tool: 'add_note',
+      server: null,
+      args: {},
+      state: 'requested',
+      action: {
+        plugin: { key: 'project_folder', name: 'Project folder' },
+        title: 'Add note',
+      },
+    },
+  },
+});
+
 /** The report `text` of agent `a1` at `seq`, naming notepad document 7 when `document`. */
 const report = (seq: number, document: boolean, text = 'Done'): HistoryEntry =>
   historyEntry({
@@ -445,6 +466,50 @@ describe('the feed build', () => {
       }),
       feed: ['seq-1', 'turn-1 text~ tool:create_ticket#c1'],
       turn: { seqs: [2], answerSeq: null },
+    },
+    {
+      // Catches: a press that hides the final answer among the steps, or takes the next answer into its own message.
+      name: 'a press at rest is a message of its own, the answer before it stays final',
+      view: conversationView({
+        entries: [
+          task,
+          answer(2),
+          press(3, 'p1'),
+          result(4, 'p1', 'add_note', 'success'),
+          press(5, 'p2'),
+          message('user_message', 6, 6),
+          answer(7),
+        ],
+      }),
+      feed: [
+        'seq-1',
+        'turn-1 text',
+        'turn-3 tool:add_note#p1',
+        'turn-5 tool:add_note#p2',
+        'seq-6',
+        'turn-6 text',
+      ],
+    },
+    {
+      // Catches: the next answer drawn inside the turn whose press ended after its answer.
+      name: "a press during the work is a step of the turn, which its late result doesn't reopen",
+      view: conversationView({
+        chat: workingChat(null),
+        entries: [
+          task,
+          answer(2, [['c1', 'create_ticket']]),
+          press(3, 'p1'),
+          result(4, 'c1', 'create_ticket', 'success'),
+          answer(5),
+          result(6, 'p1', 'add_note', 'success'),
+        ],
+      }),
+      draft: answerDraft('Next'),
+      feed: [
+        'seq-1',
+        'turn-1 text~ tool:create_ticket#c1 tool:add_note#p1 text',
+        'draft text',
+      ],
     },
     {
       // DC-1: the message mid-turn stands in its place; each half has its own chain.

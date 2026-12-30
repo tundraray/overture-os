@@ -316,6 +316,11 @@
       "no_answer": "no answer",
       "unknown": "outcome unknown"
     },
+    "decision": {
+      "once": "Decision: allowed once",
+      "conversation": "Decision: allowed in this conversation",
+      "rejected": "Decision: rejected"
+    },
     "interruption": {
       "stopped": "The script was stopped",
       "restarted": "The server restarted and interrupted the script"
