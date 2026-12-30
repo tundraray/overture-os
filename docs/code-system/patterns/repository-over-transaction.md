@@ -96,4 +96,3 @@ flowchart LR
 - [tracker-extras/design-server.md](../../features/tracker-extras/design-server.md) — список задач одним запросом с фильтром, порядком, родителем и счётом подзадач; удаление с подзадачами каскадом в транзакции службы (KD-3, KD-4)
 - [mcp-source-notes/design-core.md](../../features/mcp-source-notes/design-core.md) — колонка `note` у `mcp_servers`; `McpRegistry` пишет заметку при регистрации и в `PATCH` (KD-1, KD-4)
 - [app-builder/design-api.md](../../features/app-builder/design-api.md) — `AppRecordsRepository` над таблицей `app_records`, одна строка на запись коллекции (KD-6)
-- [personal-assistant/design-recall.md](../../features/personal-assistant/design-recall.md) — видимость корня при каждом чтении чужой для агента беседы (KD-4)

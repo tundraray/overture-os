@@ -33,4 +33,3 @@
 - [judge-agent design-server.md](../../features/judge-agent/design-server.md) — встроенный судья с ключом `judge`, ребёнок тренера (KD-1)
 - [personal-assistant design-core.md](../../features/personal-assistant/design-core.md) — встроенный ассистент с ключом `assistant`, корень вечного разговора (KD-1)
 - [personal-assistant design-overview.md](../../features/personal-assistant/design-overview.md) — версия 2 встроенного ассистента приходит миграцией (KD-6)
-- [personal-assistant design-sources.md](../../features/personal-assistant/design-sources.md) — следующие версии ассистента и трёх записей исследователей одной миграцией (KD-7, KD-8)

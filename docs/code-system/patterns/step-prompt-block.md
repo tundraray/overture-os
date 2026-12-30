@@ -40,5 +40,3 @@
 - [agent-guidance/design-server.md](../../features/agent-guidance/design-server.md) — инструкции организации и сотрудника; порядок разделов (KD-3)
 - [turn-context/design-server.md](../../features/turn-context/design-server.md) — дата, пояс и имя сотрудника, без часов (KD-1)
 - [personal-assistant/design-overview.md](../../features/personal-assistant/design-overview.md) — новая версия ассистента сбрасывает начало запроса (KD-6)
-- [personal-assistant/design-safe-actions.md](../../features/personal-assistant/design-safe-actions.md) — режим запрета изменений (KD-5)
-- [personal-assistant/design-sources.md](../../features/personal-assistant/design-sources.md) — раздел `unavailable` ассистента с причинами; правила чтения источников в общей политике (KD-4, KD-7)

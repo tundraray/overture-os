@@ -28,4 +28,3 @@
 
 - [agent-harness/design-core.md](../../features/agent-harness/design-core.md) — правило повтора вызовов (KD-5)
 - [chat-elements/design-api.md](../../features/chat-elements/design-api.md) — номера источников в ходе агента; начало хода по `endsTurn` (KD-2)
-- [personal-assistant/design-safe-actions.md](../../features/personal-assistant/design-safe-actions.md) — знает ли агент в этом ходе о прежней попытке с неизвестным исходом (KD-3)

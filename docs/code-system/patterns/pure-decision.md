@@ -43,5 +43,3 @@
 - [chat-elements/design-api.md](../../features/chat-elements/design-api.md) — правило конца хода `endsTurn` в `contracts` для нумерации источников шага инструментов (KD-2); порог сжатия `compactionThreshold` для вида беседы (KD-5)
 - [chat-elements/design-web.md](../../features/chat-elements/design-web.md) — `endsTurn` из `contracts` для карты источников ленты (KD-1); изменённые места и сборка текста предложения в `line-diff.ts` (KD-6)
 - [app-builder/design-api.md](../../features/app-builder/design-api.md) — проверка программы приложения по набору компонентов при сохранении (KD-3); пределы запуска функции и её ответ маршруту (KD-5)
-- [personal-assistant/design-safe-actions.md](../../features/personal-assistant/design-safe-actions.md) — «то же действие» по опознавательным значениям и правило вызова с запретом и неизвестной попыткой (KD-2, KD-3); поле секрета по целым словам имени (KD-10)
-- [personal-assistant/design-sources.md](../../features/personal-assistant/design-sources.md) — причина, почему известная сотруднику система не работает (KD-4)
