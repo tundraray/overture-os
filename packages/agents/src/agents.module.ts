@@ -64,6 +64,8 @@ import { CodeRunTask } from './tools/run-code/code-run-task';
 import { RunCodeTool } from './tools/run-code/run-code';
 import { ToolRegistry } from './tools/tool-registry';
 import { ScriptChanges } from './tools/run-code/script-changes';
+import { CodeCalls } from './tools/code-call';
+import { McpCalls } from './tools/tool-execution';
 import { ToolRunner } from './tools/tool-runner';
 import { UnreadMessages } from './tools/unread-messages';
 import { ReviewTools } from './review/review-tools';
@@ -73,8 +75,8 @@ import { TrainingBudget } from './training/training-budget';
 
 /**
  * Where the composition root gets the agents settings from (parsed by `parseAgentsConfig`), the modules that
- * export the ports it implements (`ACCESS_GATE`, `ACCESS_AUDIT`, `RECORD_LIBRARY` and, when it listens to the
- * text parts, `ON_TEXT_DELTA`), and the logger of the package when it is not the application's `LOGGER`.
+ * export the ports it implements (`ACCESS_GATE`, `ACCESS_AUDIT`, `RECORD_LIBRARY` and
+ * `ON_TEXT_DELTA`), and the logger of the package when it is not the application's `LOGGER`.
  */
 type AgentsModuleOptions = Pick<ModuleMetadata, 'imports'> &
   Pick<
@@ -191,6 +193,9 @@ export class AgentsModule {
         ServerSchedules,
         ScriptChanges,
         UnreadMessages,
+        // The sending of MCP calls, the check of a script's calls and the runner of a step's calls.
+        McpCalls,
+        CodeCalls,
         ToolRunner,
         // The tools of the plugins' actions, which a step builds from the owner's records.
         PluginActionTools,

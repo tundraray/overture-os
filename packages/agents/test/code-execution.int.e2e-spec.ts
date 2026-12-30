@@ -220,7 +220,7 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
   //   count and returns errors per service -> the model gets only the returned value, the history carries the value and the `output`, the audit has one run row and one from-code row linked to it, the log has start, call with outcome and duration, output and end under one `runId`
   // Catches: a run whose pieces work alone but not chained - `readResult` returning the 16 KiB slice instead of the full result (the count is not `totalMatched`), the script output reaching the model, a from-code call row not linked to its run row, or a run missing from the log
   // @category: core-functionality
-  // @dependency: run_code tool, CodeRunner (real process), ToolRunner.callFromCode, tool_results, tool calls in `messages`, MCP fixture (logs), logger, ScriptedModel, Postgres
+  // @dependency: run_code tool, CodeRunner (real process), CodeCalls.call, tool_results, tool calls in `messages`, MCP fixture (logs), logger, ScriptedModel, Postgres
   // @complexity: high
   it(
     'INT-1 row A: AC-01.1 a read run counts the full result by callId, reaches the second page, and the model gets only the returned value',
@@ -832,7 +832,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
   // Behavior: a confirmed script makes three note calls, then calls `mcp__${LOGS_SERVER}__search_logs` by a name built from two parts -> refusal `not_in_confirmed_script` naming the tool, audit row "refused", the journal has three calls and no `search_logs`, the log's run start carries "confirmed" and the code hash
   // Catches: a confirmed script reaching a tool the user never saw in the "Can call" list (the confirmation covers more than what was shown)
   // @category: core-functionality
-  // @dependency: run_code tool, ToolRunner.callFromCode, decision list "Can call", tool calls in `messages`, MCP fixture, logger
+  // @dependency: run_code tool, CodeCalls.call, decision list "Can call", tool calls in `messages`, MCP fixture, logger
   // @complexity: high
   it(
     'INT-2 row E: AC-03.7 a confirmed script calling a tool absent from the confirmed list is refused not_in_confirmed_script and the server never sees it',
@@ -917,7 +917,7 @@ describe('INT-3: rights and isolation of calls from code - user A, user B, a for
   //   `create_incident_note` in a `read` run -> `changing_in_read_run` with tool name and class -> every row has an audit row "refused" and the fixture journal is empty
   // Catches: a script reaching a server its user may not use, a built-in tool through the code door (it would start agents or nest runs past the gate), a change slipping into a read run
   // @category: core-functionality
-  // @dependency: run_code tool, ToolRunner.callFromCode, MCP access table, tool calls in `messages`, MCP fixture
+  // @dependency: run_code tool, CodeCalls.call, MCP access table, tool calls in `messages`, MCP fixture
   // @complexity: high
   it(
     'INT-3 row A: AC-03.1 each refused call from code (built-in, invented, outside the definition, not permitted, changing in read) gets its reason and an audit row, and the server journal stays empty',

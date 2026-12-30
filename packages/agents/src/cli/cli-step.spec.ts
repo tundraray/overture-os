@@ -297,12 +297,10 @@ function conversation(
       (text) => text,
     ),
     // Only its records and the action's own tool work in these tests, and no unread message holds a call.
-    runner: Reflect.construct(ToolRunner, [
-      callRecords,
-      ...Array.from({ length: ToolRunner.length - 1 }, () => ({
-        holdChangeOf: async () => false,
-      })),
-    ]),
+    runner: new ToolRunner(callRecords, {} as never, {
+      holdChangeOf: async () => false,
+    }),
+    onTextDelta: () => {},
     resultRows: { findForRun: async () => undefined },
     conversationRows: {
       find: async () => ({ projectId: null }),

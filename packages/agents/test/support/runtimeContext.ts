@@ -21,8 +21,8 @@ export interface AgentsPorts {
   readonly access: AccessGate;
   readonly audit: AccessAudit;
   readonly library: RecordLibrary;
-  /** Gets every text part of an agent's answer; none by default. */
-  readonly onTextDelta?: OnTextDelta;
+  /** Gets every text part of an agent's answer. */
+  readonly onTextDelta: OnTextDelta;
 }
 
 /** No agent of these tests works in a CLI. */
@@ -54,9 +54,7 @@ export function agentsModule(
     { provide: RECORD_LIBRARY, useValue: ports.library },
     { provide: LOCAL_ACTIONS, useValue: NO_COMPUTERS },
     { provide: CLI_ACCESS, useValue: NO_CLI },
-    ...(ports.onTextDelta === undefined
-      ? []
-      : [{ provide: ON_TEXT_DELTA, useValue: ports.onTextDelta }]),
+    { provide: ON_TEXT_DELTA, useValue: ports.onTextDelta },
   ];
   return AgentsModule.forRootAsync({
     imports: [{ module: PortsModule, providers, exports: providers }],

@@ -479,7 +479,7 @@ interface AgentsHarnessSettings {
   readonly contextLimits?: AccessGateDoubleOptions['contextLimits'];
   /** Catalogue prices of the test's own models, next to the harness's two; the access gate double answers them. */
   readonly prices?: Readonly<Record<string, ModelPrice>>;
-  /** Gets every text part of an agent's answer (the `ON_TEXT_DELTA` port); none by default. */
+  /** Gets every text part of an agent's answer (the `ON_TEXT_DELTA` port); nobody by default. */
   readonly onTextDelta?: (delta: TextDelta) => void;
   /** The embeddings double under the service; shared with a second instance; a fresh one by default. */
   readonly embeddings?: ScriptedEmbeddings;
@@ -693,9 +693,7 @@ export async function createAgentsHarness(
           auditEntries.push(entry);
         },
         library,
-        ...(options.onTextDelta === undefined
-          ? {}
-          : { onTextDelta: options.onTextDelta }),
+        onTextDelta: options.onTextDelta ?? (() => {}),
       }),
     ],
   })

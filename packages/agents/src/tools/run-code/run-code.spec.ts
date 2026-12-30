@@ -15,9 +15,9 @@ import type {
 import type { AgentsConfig } from '../../config';
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { CallRecords } from '../../session/call-records';
+import type { CodeCalls } from '../code-call';
 import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
 import type { McpSessionTool, ToolRegistry } from '../tool-registry';
-import type { ToolRunner } from '../tool-runner';
 import { BackgroundRuns } from './background-runs';
 import { confirmedCallsOf, outcomeOfRun, RunCodeTool } from './run-code';
 import { runTexts } from './run-texts';
@@ -51,17 +51,19 @@ describe("a run outcome becomes the model's outcome", () => {
       'success',
       '12 errors',
       'printed',
+      '12 errors',
     ],
-    ['undefined as empty', returned(null), 'empty', '', 'printed'],
-    ['an empty string as empty', returned('""'), 'empty', '', 'printed'],
-    ['an empty array as empty', returned('[]'), 'empty', '[]', 'printed'],
-    ['a number as its JSON', returned('42'), 'success', '42', 'printed'],
+    ['undefined as empty', returned(null), 'empty', '', 'printed', undefined],
+    ['an empty string as empty', returned('""'), 'empty', '', 'printed', ''],
+    ['an empty array as empty', returned('[]'), 'empty', '[]', 'printed', []],
+    ['a number as its JSON', returned('42'), 'success', '42', 'printed', 42],
     [
       'an object as its JSON',
       returned('{"api":3}'),
       'success',
       '{"api":3}',
       'printed',
+      { api: 3 },
     ],
     [
       'a result that is not JSON as a broken protocol',
@@ -69,6 +71,7 @@ describe("a run outcome becomes the model's outcome", () => {
       'tool_error',
       'the executor broke the protocol',
       null,
+      undefined,
     ],
     [
       'a syntax error with its message and line',
@@ -76,6 +79,7 @@ describe("a run outcome becomes the model's outcome", () => {
       'tool_error',
       'syntax error: SyntaxError: unexpected token; line 3',
       null,
+      undefined,
     ],
     [
       'an exception with its message and line',
@@ -83,6 +87,7 @@ describe("a run outcome becomes the model's outcome", () => {
       'tool_error',
       'exception: TypeError: x is not a function; line 5',
       null,
+      undefined,
     ],
     [
       'a timeout',
@@ -90,6 +95,7 @@ describe("a run outcome becomes the model's outcome", () => {
       'tool_error',
       'time limit exceeded (30 s)',
       null,
+      undefined,
     ],
     [
       'a memory limit with a line',
@@ -97,15 +103,20 @@ describe("a run outcome becomes the model's outcome", () => {
       'tool_error',
       'memory limit exceeded (512 MB); line 7',
       null,
+      undefined,
     ],
-  ] as const)('gives %s', (_case, outcome, expectedOutcome, text, output) => {
-    expect(outcomeOfRun(outcome, TEXTS)).toEqual({
-      kind: 'done',
-      outcome: expectedOutcome,
-      text,
-      output,
-    });
-  });
+  ] as const)(
+    'gives %s',
+    (_case, outcome, expectedOutcome, text, output, value) => {
+      expect(outcomeOfRun(outcome, TEXTS)).toEqual({
+        kind: 'done',
+        outcome: expectedOutcome,
+        text,
+        output,
+        value,
+      });
+    },
+  );
 });
 
 // DC-16, KD-10: a confirmed write run calls only the tools of the decided request's list.
@@ -201,8 +212,8 @@ function scriptRun(
       toolsFor: async () => ({ tools: [ALLOWED_TOOL], connectable: [] }),
     } as unknown as ToolRegistry,
     {
-      callFromCode: async () => ({ kind: 'done', outcome: 'empty', text: '' }),
-    } as unknown as ToolRunner,
+      call: async () => ({ kind: 'done', outcome: 'empty', text: '' }),
+    } as unknown as CodeCalls,
     {
       codeRun: {
         timeoutMs: 30000,

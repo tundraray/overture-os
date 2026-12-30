@@ -58,6 +58,7 @@ import {
 } from './testing';
 import type { AgentTool } from './tools/tool';
 import { ToolRegistry } from './tools/tool-registry';
+import { McpCalls } from './tools/tool-execution';
 import { ToolRunner } from './tools/tool-runner';
 
 const OWNER = 'user-1';
@@ -253,8 +254,8 @@ async function agentOver(access: AccessGate, session: Session) {
     new McpAccountsRepository(db),
     access,
   );
-  const runner = new ToolRunner(
-    stores.callRecords,
+  const unread = { holdChangeOf: async () => false };
+  const mcpCalls = new McpCalls(
     {
       callTool: async () => {
         toolRuns += 1;
@@ -262,8 +263,6 @@ async function agentOver(access: AccessGate, session: Session) {
       },
     },
     { credentialsFor: async () => ({ kind: 'server_gone' }) as const },
-    access,
-    audit,
     { mcpCallTimeoutMs: 1000 },
     {
       read: async () => ({
@@ -287,9 +286,9 @@ async function agentOver(access: AccessGate, session: Session) {
         throw new Error('no call asks for a sign-in here');
       },
     },
-    registry,
-    { holdChangeOf: async () => false },
+    unread,
   );
+  const runner = new ToolRunner(stores.callRecords, mcpCalls, unread);
   const modelClient = new ModelClient(
     model.turnClient,
     { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
@@ -299,6 +298,7 @@ async function agentOver(access: AccessGate, session: Session) {
     audit,
     systemClock,
     { bytesOf: async () => undefined },
+    () => {},
   );
   const notCalled = async (): Promise<never> => {
     throw new Error('not called by these specs');

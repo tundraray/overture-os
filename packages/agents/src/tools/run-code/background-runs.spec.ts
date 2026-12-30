@@ -21,9 +21,9 @@ import type { AgentsConfig } from '../../config';
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { CallRecords } from '../../session/call-records';
 import type { ScriptTaskInput } from '../../session/task-tree';
+import type { CodeCalls } from '../code-call';
 import type { OutsideAgentTool, ToolCaller } from '../tool';
 import type { ToolRegistry } from '../tool-registry';
-import type { ToolRunner } from '../tool-runner';
 import { BackgroundRuns } from './background-runs';
 import { CodeRunTask } from './code-run-task';
 import { BACKGROUND_AFTER_MS, RunCodeTool } from './run-code';
@@ -89,8 +89,8 @@ function setUp() {
   } as unknown as SettingsRepository;
   /** The calls that reached the server; with `hang` they end only by their signal. */
   const server = { sent: 0, hang: false };
-  const runner = {
-    callFromCode: async (_call: unknown, scope: { signal: AbortSignal }) => {
+  const codeCalls = {
+    call: async (_call: unknown, scope: { signal: AbortSignal }) => {
       server.sent += 1;
       if (server.hang) {
         await new Promise((resolve) =>
@@ -105,7 +105,7 @@ function setUp() {
         fullResult: { value: 'found' },
       };
     },
-  } as unknown as ToolRunner;
+  } as unknown as CodeCalls;
   const runs = new BackgroundRuns();
   const tool = new RunCodeTool(
     codeRunner,
@@ -114,7 +114,7 @@ function setUp() {
     {} as ToolResultsRepository,
     settingsRows,
     {} as ToolRegistry,
-    runner,
+    codeCalls,
     {
       codeRun: {
         timeoutMs: 600_000,

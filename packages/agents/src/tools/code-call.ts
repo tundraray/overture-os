@@ -4,6 +4,7 @@ import type {
   ToolOutcome,
   ToolRefusalReason,
 } from '@overture-os/contracts';
+import { Inject, Injectable } from '@nestjs/common';
 
 import {
   type AccessAudit,
@@ -11,6 +12,7 @@ import {
   OwnerDisabledError,
   type ToolAccess,
 } from '../access-gate';
+import { ACCESS_AUDIT, ACCESS_GATE } from '../agents.tokens';
 import { isMcpToolName } from '../mcp/mcp-tool';
 import { checkCall, type McpCall, reportCheck } from './call-check';
 import type { CanCallEntry } from './run-code/can-call';
@@ -19,18 +21,18 @@ import {
   type AbortedExecution,
   callLog,
   type LoggedCall,
-  type McpCalls,
+  McpCalls,
   type ToolExecution,
 } from './tool-execution';
-import { isMcp, targetOfName, type ToolRegistry } from './tool-registry';
+import { isMcp, targetOfName, ToolRegistry } from './tool-registry';
 
 /** A script's request to call a tool: the name from the model's tool list and the arguments. */
-export interface CodeCallRequest {
+interface CodeCallRequest {
   readonly name: string;
   readonly args: unknown;
 }
 
-/** What a call from code is checked against (code-execution KD-2, KD-8, KD-10). */
+/** What a call from code is checked against. */
 export interface CodeCallScope {
   /** The calling agent of the run; the call goes out on behalf of its owner. */
   readonly caller: ToolCaller;
@@ -49,55 +51,8 @@ type PairAllowed = Extract<ToolAccess, { readonly kind: 'allowed' }>['allows'];
 /** Refusals of a call from code written as `access_denied`: no right, or the admin switched the tool off. */
 type AccessRefusal = 'no_access' | 'tool_disabled';
 
-/**
- * The gate's answer for the caller's owner, asked right before a script's call starts: a disabled owner is logged
- * and thrown as `OwnerDisabledError`, so the call does not start.
- */
-async function pairsOf(
-  access: Pick<AccessGate, 'tools'>,
-  callId: string,
-  caller: ToolCaller,
-  logger: Logger,
-): Promise<PairAllowed> {
-  const answer = await access.tools(caller.ownerId);
-  if (answer.kind === 'allowed') return answer.allows;
-  logger.warn('access gate refused a tool call', {
-    ownerId: caller.ownerId,
-    agentId: caller.agentId,
-    callId,
-    reason: 'owner_disabled',
-  });
-  throw new OwnerDisabledError(caller.ownerId);
-}
-
-/** The one `access_denied` record of a `no_access` or `tool_disabled` of a call from code (KD-6), and its log line. */
-async function auditAccessRefusal(
-  audit: AccessAudit,
-  call: { readonly callId: string; readonly caller: ToolCaller },
-  target: { readonly server: string; readonly tool: string },
-  reason: AccessRefusal,
-  logger: Logger,
-): Promise<void> {
-  logger.warn('tool call refused before the send', {
-    ownerId: call.caller.ownerId,
-    agentId: call.caller.agentId,
-    callId: call.callId,
-    server: target.server,
-    tool: target.tool,
-    reason,
-  });
-  await audit({
-    kind: 'access_denied',
-    actor: call.caller.ownerId,
-    objectType: 'tool',
-    objectId: `${target.server}/${target.tool}`,
-    outcome: 'rejected',
-    reason,
-  });
-}
-
 /** A refused call from code: the text names the tool, the reason and the run class. */
-export interface CodeCallRefusal {
+interface CodeCallRefusal {
   readonly kind: 'refused';
   readonly reason: ToolRefusalReason;
   readonly text: string;
@@ -108,12 +63,11 @@ export interface CodeCallRefusal {
  * whole value of `success`/`empty`; a `tool_error` or `transport_failure` has an empty text (its text
  * is only in the run log); an `unknown` keeps the platform's text that the action may have run.
  */
-export type CodeCallExecution =
+type CodeCallExecution =
   Extract<ToolExecution, { kind: 'done' }> | CodeCallRefusal | AbortedExecution;
 
 /**
- * The text of a refused call from code: it names the tool, the reason and the run class
- * (code-execution «Error handling», AC-05.5, AC-03.7).
+ * The text of a refused call from code: it names the tool, the reason and the run class.
  */
 function codeRefusalText(
   tool: string,
@@ -170,20 +124,46 @@ function withoutServerText(
   return { ...execution, text: '' };
 }
 
-/** The check and the run of a script's call: `ToolRunner.callFromCode`. */
-export function createCodeCall(options: {
-  readonly access: Pick<AccessGate, 'tools'>;
-  readonly audit: AccessAudit;
-  readonly callMcp: McpCalls['fromCode'];
-  readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
-}): (
-  request: CodeCallRequest,
-  scope: CodeCallScope,
-) => Promise<CodeCallExecution> {
-  const { access, audit, callMcp, registry } = options;
+/** The check and the run of a script's call. */
+@Injectable()
+export class CodeCalls {
+  constructor(
+    /** Asked before every call: a disabled owner rejects it, a pair it does not allow is refused `no_access`. */
+    @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'tools'>,
+    /** Gets the `access_denied` and `tool_call_refused` records of the refused calls. */
+    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
+    @Inject(McpCalls) private readonly mcpCalls: Pick<McpCalls, 'fromCode'>,
+    /** The tools of the caller's servers, read for every call. */
+    @Inject(ToolRegistry)
+    private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
+  ) {}
 
-  /** The filters of the call-from-code check (design-code-execution.md) in their order, then the MCP call itself. */
-  async function checkAndCallFromCode(
+  /**
+   * Checks and runs a script's call: a name that is not an MCP tool's — `not_callable_from_code`; a `write` run and a
+   * name outside the confirmed list — `not_in_confirmed_script`; the gate's answer asked for this call: a disabled
+   * owner rejects, a switched-off tool is `tool_disabled` and a pair it does not allow `no_access`, each with one
+   * audit record; then `checkCall` against the caller's tools as they are at this call; a `read` run and a tool that
+   * is not read-only — `changing_in_read_run`. An allowed call goes to its server on behalf of the caller's owner; a
+   * value is not cut, a server's error text is not returned.
+   */
+  async call(
+    request: CodeCallRequest,
+    scope: CodeCallScope,
+  ): Promise<CodeCallExecution> {
+    const startedAt = Date.now();
+    const logged: LoggedCall = {
+      callId: scope.callId,
+      ...targetOfName(request.name),
+      args: request.args,
+    };
+    const execution = await this.checkAndCall(request, scope);
+    const { level, message, fields } = callLog(logged, execution, startedAt);
+    scope.logger[level](message, fields);
+    return withoutServerText(execution, logged, scope.logger);
+  }
+
+  /** The filters of the check in their order, then the MCP call itself. */
+  private async checkAndCall(
     request: CodeCallRequest,
     scope: CodeCallScope,
   ): Promise<CodeCallExecution> {
@@ -193,14 +173,14 @@ export function createCodeCall(options: {
       detail?: string,
     ): CodeCallRefusal => {
       const text = codeRefusalText(name, reason, scope.runClass);
-      // DC-2: a refusal for the arguments carries the same error a direct call's refusal does.
+      // A refusal for the arguments carries the same error a direct call's refusal does.
       return {
         kind: 'refused',
         reason,
         text: detail === undefined ? text : `${text}: ${detail}`,
       };
     };
-    // A script calls MCP tools only: a tool of the platform — `run_code`, a script, a runtime tool — never (DC-5).
+    // A script calls MCP tools only: a tool of the platform — `run_code`, a script, a runtime tool — never.
     if (!isMcpToolName(name)) return refuse('not_callable_from_code');
     const confirmed = scope.confirmedCalls?.find(
       (entry) => entry.name === name,
@@ -209,15 +189,10 @@ export function createCodeCall(options: {
       return refuse('not_in_confirmed_script');
     }
     // One answer of the gate for this call: `checkCall` decides with it, and nothing is asked again before the send.
-    const allows = await pairsOf(
-      access,
-      scope.callId,
-      scope.caller,
-      scope.logger,
-    );
+    const allows = await this.pairsOf(scope);
     // Read for every call: a tool switched off or taken away during a long run is refused from the next call on.
-    const tools = await registry.declaredMcpTools(scope.caller.servers);
-    // Before the rights: a switched-off tool is refused alike for everyone, the super-administrator included (KD-2).
+    const tools = await this.registry.declaredMcpTools(scope.caller.servers);
+    // Before the rights: a switched-off tool is refused alike for everyone, the super-administrator included.
     const listed = tools.find((tool) => tool.name === name);
     if (listed !== undefined) {
       const denied: AccessRefusal | null = !listed.mcp.enabled
@@ -226,13 +201,7 @@ export function createCodeCall(options: {
           ? null
           : 'no_access';
       if (denied !== null) {
-        await auditAccessRefusal(
-          audit,
-          scope,
-          listed.mcp,
-          denied,
-          scope.logger,
-        );
+        await this.auditAccessRefusal(scope, listed.mcp, denied);
         return refuse(denied);
       }
     }
@@ -243,7 +212,11 @@ export function createCodeCall(options: {
     await reportCheck(
       checked,
       { callId: scope.callId, ...targetOfName(name) },
-      { ownerId: scope.caller.ownerId, logger: scope.logger, audit },
+      {
+        ownerId: scope.caller.ownerId,
+        logger: scope.logger,
+        audit: this.audit,
+      },
     );
     if (checked.kind === 'refused') return refuse(checked.reason, checked.text);
     const { call } = checked;
@@ -262,20 +235,51 @@ export function createCodeCall(options: {
       );
     }
     const mcpCall: McpCall = { ...call, tool: call.tool };
-    const execution = await callMcp(mcpCall, scope);
+    const execution = await this.mcpCalls.fromCode(mcpCall, scope);
     return execution.kind === 'refused' ? refuse(execution.reason) : execution;
   }
 
-  return async (request, scope) => {
-    const startedAt = Date.now();
-    const logged: LoggedCall = {
-      callId: scope.callId,
-      ...targetOfName(request.name),
-      args: request.args,
-    };
-    const execution = await checkAndCallFromCode(request, scope);
-    const { level, message, fields } = callLog(logged, execution, startedAt);
-    scope.logger[level](message, fields);
-    return withoutServerText(execution, logged, scope.logger);
-  };
+  /**
+   * The gate's answer for the caller's owner, asked right before the call starts: a disabled owner is logged and
+   * thrown as `OwnerDisabledError`, so the call does not start.
+   */
+  private async pairsOf({
+    callId,
+    caller,
+    logger,
+  }: CodeCallScope): Promise<PairAllowed> {
+    const answer = await this.access.tools(caller.ownerId);
+    if (answer.kind === 'allowed') return answer.allows;
+    logger.warn('access gate refused a tool call', {
+      ownerId: caller.ownerId,
+      agentId: caller.agentId,
+      callId,
+      reason: 'owner_disabled',
+    });
+    throw new OwnerDisabledError(caller.ownerId);
+  }
+
+  /** The one `access_denied` record of a `no_access` or `tool_disabled` of a call from code, and its log line. */
+  private async auditAccessRefusal(
+    { callId, caller, logger }: CodeCallScope,
+    { server, tool }: { readonly server: string; readonly tool: string },
+    reason: AccessRefusal,
+  ): Promise<void> {
+    logger.warn('tool call refused before the send', {
+      ownerId: caller.ownerId,
+      agentId: caller.agentId,
+      callId,
+      server,
+      tool,
+      reason,
+    });
+    await this.audit({
+      kind: 'access_denied',
+      actor: caller.ownerId,
+      objectType: 'tool',
+      objectId: `${server}/${tool}`,
+      outcome: 'rejected',
+      reason,
+    });
+  }
 }

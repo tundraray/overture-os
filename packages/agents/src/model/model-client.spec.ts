@@ -139,7 +139,7 @@ function createModelClient(deps: {
     deps.audit,
     deps.clock ?? systemClock,
     { bytesOf: async () => undefined },
-    deps.onTextDelta,
+    deps.onTextDelta ?? (() => {}),
   );
 }
 
