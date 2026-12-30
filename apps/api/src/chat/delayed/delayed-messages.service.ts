@@ -6,6 +6,7 @@ import {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  CLI_AGENT_TASK_TYPE,
   type DelayedMessage,
   type SendRefusal,
   type DelayMessageRequest,
@@ -27,6 +28,8 @@ import {
 } from '@overture-os/runtime';
 import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
+import { AgentControlService } from '../agent-control.service';
+import { CliAccessService } from '../cli/cli-access.service';
 import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
 import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
@@ -43,6 +46,8 @@ import { httpError } from '../../common/api-error';
 interface ClaimOwner {
   readonly conversationId: string;
   readonly ownerId: string;
+  /** The root of its tree: itself, but for a subagent's conversation. */
+  readonly rootId: string;
 }
 
 /**
@@ -62,13 +67,14 @@ export class DelayedMessagesService implements OnModuleInit {
     @Inject(DelayedMessagesRepository)
     private readonly rows: DelayedMessagesRepository,
     private readonly conversations: ConversationsService,
+    private readonly agents: AgentControlService,
+    private readonly cliAccess: CliAccessService,
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
     @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
     private readonly identity: IdentityDirectory,
-    /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
-    private readonly signals: RuntimeTasksRepository,
+    private readonly taskRows: RuntimeTasksRepository,
     @Inject(BackgroundPasses) private readonly passes: BackgroundPasses,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
@@ -145,17 +151,21 @@ export class DelayedMessagesService implements OnModuleInit {
   /**
    * POST /threads/:threadId/delayed/:delayedId/send (Flow 3): the same claim from the request, a refused row too. A row
    * that is missing or gone is 404 `DELAYED_NOT_FOUND`, a conversation the owner does not see 404 `THREAD_NOT_FOUND`.
+   * A message to a CLI is refused as a new one would be, and its row stays as it was.
    */
   async sendNow(
     threadId: string,
     delayedId: string,
     ownerId: string,
+    installationId: string | null,
   ): Promise<SendDelayedResponse> {
-    await ownedRoot(this.conversationOps, threadId, ownerId);
+    const rootId = await this.ownedRootId(threadId, ownerId);
+    await this.cliAccess.check(threadId, installationId);
     const claimed = isUuid(delayedId)
       ? await this.claim(delayedId, 'now', {
           conversationId: threadId,
           ownerId,
+          rootId,
         })
       : undefined;
     if (claimed === undefined) throw httpError('DELAYED_NOT_FOUND');
@@ -171,13 +181,13 @@ export class DelayedMessagesService implements OnModuleInit {
     delayedId: string,
     ownerId: string,
   ): Promise<void> {
-    await ownedRoot(this.conversationOps, threadId, ownerId);
+    const rootId = await this.ownedRootId(threadId, ownerId);
     const deleted =
       isUuid(delayedId) &&
       (await this.db.transaction(async () => {
         if (!(await this.rows.deleteOwned(delayedId, threadId, ownerId)))
           return false;
-        await this.signal(threadId, ownerId);
+        await this.signal(rootId, ownerId);
         return true;
       }));
     if (!deleted) throw httpError('DELAYED_NOT_FOUND');
@@ -231,10 +241,19 @@ export class DelayedMessagesService implements OnModuleInit {
       }
       const { text, files, tools, mentions, screen, installationId } =
         StoredDelayedMessageSchema.parse(held.message);
+      const rootId = owner?.rootId ?? held.conversationId;
       const active = await this.identity.isActive(held.ownerId);
       const sent = active
-        ? await inSavepoint(this.db, () =>
-            this.conversations.sendWithoutKey(
+        ? await inSavepoint(this.db, async () => {
+            if (rootId !== held.conversationId) {
+              await this.agents.sendWithoutKey(
+                held.conversationId,
+                held.ownerId,
+                { text, installationId },
+              );
+              return;
+            }
+            await this.conversations.sendWithoutKey(
               held.conversationId,
               held.ownerId,
               {
@@ -245,8 +264,8 @@ export class DelayedMessagesService implements OnModuleInit {
                 installationId,
                 ...(screen === null ? {} : { screen }),
               },
-            ),
-          )
+            );
+          })
         : undefined;
       const refusal =
         sent === undefined
@@ -256,7 +275,7 @@ export class DelayedMessagesService implements OnModuleInit {
             : refusalOf(sent.error);
       if (refusal === null) await this.rows.delete(held.id);
       else await this.rows.refuse(held.id, refusal);
-      await this.signal(held.conversationId, held.ownerId);
+      await this.signal(rootId, held.ownerId);
       const fields = {
         ...this.fieldsOf(held),
         source,
@@ -278,9 +297,26 @@ export class DelayedMessagesService implements OnModuleInit {
     });
   }
 
+  /**
+   * The root of the conversation whose delayed messages the owner reaches: his own conversation, or a subagent's one
+   * that a CLI leads.
+   */
+  private async ownedRootId(
+    conversationId: string,
+    ownerId: string,
+  ): Promise<string> {
+    const task = isUuid(conversationId)
+      ? await this.taskRows.find(conversationId)
+      : undefined;
+    const rootId =
+      task?.type === CLI_AGENT_TASK_TYPE ? task.rootId : conversationId;
+    await ownedRoot(this.conversationOps, rootId, ownerId);
+    return rootId;
+  }
+
   /** The conversation's live streams reread it with its delayed messages (DC-10), when the transaction commits. */
   private signal(threadId: string, ownerId: string): Promise<void> {
-    return signalConversation(this.signals, {
+    return signalConversation(this.taskRows, {
       ownerId,
       event: { type: 'change', data: { threadId, kind: 'state' } },
     });

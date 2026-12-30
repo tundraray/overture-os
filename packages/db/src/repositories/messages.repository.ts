@@ -1,4 +1,5 @@
 import {
+  HistoryEventSchema,
   OUTLINE_TEXT_MAX_CHARS,
   ToolOutcomeSchema,
 } from '@overture-os/contracts';
@@ -465,8 +466,8 @@ export class MessagesRepository {
   }
 
   /**
-   * Whether the session has a `model_answer` after its last `compaction` entry, or any one when it has none
-   * (context-compaction KD-10, the view's `compactable`).
+   * Whether the session has a `model_answer` after its last compaction — its own `compaction` entry or the `compacted`
+   * event of its CLI — or any one when it has none (context-compaction KD-10, the view's `compactable`).
    */
   async answeredSinceCompaction(taskId: string): Promise<boolean> {
     const lastCompactionSeq = this.db.client
@@ -475,7 +476,13 @@ export class MessagesRepository {
       .where(
         and(
           eq(messages.conversationId, taskId),
-          eq(messages.kind, 'compaction'),
+          or(
+            eq(messages.kind, 'compaction'),
+            and(
+              eq(messages.kind, 'event'),
+              sql`${messages.content} ->> 'event' = ${HistoryEventSchema.enum.compacted}`,
+            ),
+          ),
         ),
       );
     const [row] = await this.db.client

@@ -21,6 +21,8 @@ export const TRAINER_TASK_TYPE = 'trainer';
  * behalf (daily-learning design-core.md, KD-4).
  */
 export const MEMORY_REVIEW_TASK_TYPE = 'memory_review';
+/** Task type of an agent whose turns a CLI on the user's computer runs: a conversation's root or a child of one. */
+export const CLI_AGENT_TASK_TYPE = 'cli_agent';
 
 /** Every task type that is an agent: such a task has a session and a snapshot in its input. */
 export const AGENT_TASK_TYPES: readonly string[] = [
@@ -29,6 +31,7 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   DEEP_AGENT_TASK_TYPE,
   TRAINER_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
 ];
 
 /** What answers in a conversation of an agent: a model the platform calls, or a CLI on the user's computer. */

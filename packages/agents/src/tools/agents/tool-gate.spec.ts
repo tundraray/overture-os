@@ -450,6 +450,7 @@ function stepContext(): StepContext {
     signal: new AbortController().signal,
     deadline: Number.MAX_SAFE_INTEGER,
     yieldSlot: () => {},
+    leaveInQueue: () => {},
     logger: SILENT,
     guard: NO_SERVER_CALLS,
     guardWithDelivery: NO_SERVER_CALLS,

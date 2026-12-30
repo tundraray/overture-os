@@ -102,7 +102,7 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
 /**
  * What the agent writes ahead of the chosen step (Flow 6, Flow 7, KD-3): the continuation entries of a
  * finished agent, then on an `interrupt` the open calls and the presses it came after closed and the `interrupted`
- * event; the turn of a CLI closed with its calls; the `interrupted` mark cleared by a message of another kind; the turn's choice adopted. The model sees the
+ * event; the `interrupted` mark cleared by a message of another kind; the turn's choice adopted. The model sees the
  * open calls as the commit will close them. `undefined` when there is nothing to write.
  */
 export function preludeOf(
@@ -136,8 +136,6 @@ export function preludeOf(
   const patch: SessionPatch = {
     ...(plan.continuation === undefined ? {} : CONTINUATION_PATCH),
     ...(clearsMark ? { interrupted: false } : {}),
-    // The desktop app learns that the turn is closed from the answer to its next events.
-    ...(closes && session.cli !== null ? { cli: { turn: null } } : {}),
     ...(plan.choice === null ? {} : { adoptedChoice: plan.choice }),
   };
   if (entries.length === 0 && Object.keys(patch).length === 0) return undefined;

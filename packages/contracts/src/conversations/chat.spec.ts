@@ -22,6 +22,14 @@ describe('endsTurn — a history entry ends an agent turn', () => {
       entry: { kind: 'model_answer', content: { toolCalls: [{}] } },
       expected: false,
     },
+    {
+      name: "an answer of a CLI's sub-agent",
+      entry: {
+        kind: 'model_answer',
+        content: { toolCalls: [], parentCallId: 'call-1' },
+      },
+      expected: false,
+    },
     { name: 'stopped', entry: event('stopped'), expected: true },
     {
       name: 'stopped_with_parent',

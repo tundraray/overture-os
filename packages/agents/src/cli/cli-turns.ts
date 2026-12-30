@@ -1,4 +1,6 @@
 import type {
+  CliAnswer,
+  CliAnswerResult,
   CliTurn,
   CliTurnEvents,
   CliTurnResult,
@@ -41,6 +43,12 @@ export type CliAttachmentEnd =
 export interface CliTurns {
   /** Sends the command once and hands the events of the turn to the attachment until it ends. */
   attach(attachment: CliAttachment): Promise<CliAttachmentEnd>;
+  /** Answers a request of the CLI; `undelivered` — the computer gave no answer, and the request may still be open. */
+  answer(
+    address: DesktopAddress,
+    answer: CliAnswer,
+    signal: AbortSignal,
+  ): Promise<CliAnswerResult | 'undelivered'>;
   /** Resolves when the computer is connected, or when the signal is aborted. */
   untilConnected(address: DesktopAddress, signal: AbortSignal): Promise<void>;
 }

@@ -2,6 +2,7 @@ import type {
   AttentionEvent,
   CliEvent,
   CliFailure,
+  CliInterruption,
   CliTurnEvents,
 } from '@overture-os/contracts';
 import type { ConversationCli, SessionPatch } from '@overture-os/db';
@@ -14,11 +15,20 @@ import type { NewHistoryEntry } from '../session/history';
 import type { CliAgent } from './cli-agent';
 import { cliEntries, closedCliCalls, type OpenCliCalls } from './cli-entries';
 import type { CliBatchEnd } from './cli-turns';
+import type { RequestCards } from './request-cards';
 
 /** The turn that runs, as the conversation's row holds it. */
 export type RunningCli = ConversationCli & {
   readonly turn: NonNullable<ConversationCli['turn']>;
 };
+
+/** What a step does with the turn it is attached to. */
+export interface TurnRole {
+  /** The turn compacts the CLI's context: it carries no message, takes none and gives no answer. */
+  readonly compacts: boolean;
+  /** The step stops the turn: writes what else goes with its end, in the transaction that closes it. */
+  readonly stops?: () => Promise<void>;
+}
 
 /** The attention a root's turn end calls for; none for one that was cut off. */
 const ATTENTION: Readonly<
@@ -28,11 +38,11 @@ const ATTENTION: Readonly<
 /**
  * A running turn of a CLI while a step is attached to it: takes its events in order and writes them into the history
  * together with the number of the last one, so a repeated event writes nothing. The turn is closed by its `end` event
- * or by the step.
+ * or by the step, and its cards go with it.
  */
 export class AttachedTurn {
-  /** Aborted when the turn is closed without its `end`. */
-  readonly broken = new AbortController();
+  /** Aborted when the step is to let the command go: the turn is closed without its `end`, or a message waits for it. */
+  readonly released = new AbortController();
   private accepted: number;
   private isClosed = false;
   /** The end of the live text already sent to the readers. */
@@ -45,6 +55,8 @@ export class AttachedTurn {
     private readonly ctx: StepContext,
     private readonly cli: RunningCli,
     private open: OpenCliCalls,
+    private readonly cards: RequestCards,
+    private readonly role: TurnRole,
   ) {
     this.accepted = cli.turn.accepted;
   }
@@ -68,6 +80,7 @@ export class AttachedTurn {
         return 'invalid';
       }
       if (events.length > 0 && !(await this.write(events))) return 'detached';
+      if (!(await this.followRequests(batch.requests))) return 'detached';
       if (batch.live !== undefined && !this.isClosed) this.show(batch.live);
       return { accepted: this.accepted };
     });
@@ -87,11 +100,30 @@ export class AttachedTurn {
     );
   }
 
-  /** The computer knows nothing of the turn: what its open calls did is unknown. */
-  lose(): Promise<boolean> {
+  /** Closes the turn whose `end` will not come: what its open calls did is unknown. */
+  interrupt(reason: CliInterruption | null): Promise<boolean> {
     return this.exclusively(() =>
-      this.close([interruptedEvent('turn_lost')], { interrupted: true }),
+      this.close([interruptedEvent(reason)], { interrupted: true }),
     );
+  }
+
+  /**
+   * Something changed in the conversation: a card may have been answered, a message may wait in the queue. The step
+   * lets the turn go for the next one to bring the message, but not while a card waits.
+   */
+  async heard(): Promise<void> {
+    try {
+      await this.exclusively(async () => {
+        if (this.isClosed || !(await this.cards.settle(this.open))) return;
+        await this.releaseForMessage();
+      });
+    } catch (error) {
+      this.ctx.logger.error('cli turn released: its queue was not read', {
+        ...this.logFields(),
+        error,
+      });
+      this.released.abort();
+    }
   }
 
   /** Resolves when no batch is being stored. */
@@ -106,12 +138,29 @@ export class AttachedTurn {
     return result;
   }
 
+  /** Cards by the open requests; a turn that is over or stops has none. `false` — the step is no longer current. */
+  private async followRequests(
+    requests: CliTurnEvents['requests'],
+  ): Promise<boolean> {
+    if (this.isClosed || this.role.stops !== undefined) return true;
+    if (!(await this.cards.follow(requests, this.open))) return false;
+    await this.releaseForMessage();
+    return true;
+  }
+
+  private async releaseForMessage(): Promise<void> {
+    const { agent, ctx, cards, role } = this;
+    if (cards.waiting || role.compacts) return;
+    const queued = await agent.inbox.listPending(ctx.taskId, agentOwner(ctx));
+    if (queued.length > 0) this.released.abort();
+  }
+
   private async break(): Promise<void> {
     if (this.isClosed) return;
     await this.close([failedEvent('cli_failed', null)], {
       attention: 'failure',
     });
-    this.broken.abort();
+    this.released.abort();
   }
 
   /** The entries of the events and their last number in one transaction; `false` — the step is no longer current. */
@@ -129,7 +178,7 @@ export class AttachedTurn {
         ? await this.store(entries, {
             cli: { turn: { ...cli.turn, accepted } },
           })
-        : await this.store(
+        : await this.end(
             entries,
             {
               cli: {
@@ -141,7 +190,9 @@ export class AttachedTurn {
               },
               ...(end.outcome === 'interrupted' ? { interrupted: true } : {}),
             },
-            ATTENTION[end.outcome],
+            end.outcome === 'completed' && this.role.compacts
+              ? null
+              : ATTENTION[end.outcome],
           );
     ctx.logger.info('cli events taken', {
       ...this.logFields(),
@@ -165,7 +216,7 @@ export class AttachedTurn {
     end: { readonly attention?: AttentionEvent; readonly interrupted?: true },
   ): Promise<boolean> {
     const { attention = null, ...patch } = end;
-    this.isClosed = await this.store(
+    this.isClosed = await this.end(
       [...closedCliCalls(this.open, 'unknown', new Date()), ...events],
       { ...patch, cli: { turn: null } },
       attention,
@@ -176,28 +227,51 @@ export class AttachedTurn {
   private async store(
     entries: readonly NewHistoryEntry[],
     patch: SessionPatch,
-    attention: AttentionEvent | null = null,
   ): Promise<boolean> {
-    const { agent, ctx } = this;
-    const { outcome } = await ctx.guard(async () => {
-      await agent.history.append(ctx.taskId, entries);
-      await agent.conversationRows.update(ctx.taskId, patch);
-      // The step goes on, so no change of its task tells the readers about the entries.
-      await signalConversation(agent.signals, {
-        ownerId: agentOwner(ctx),
-        event: {
-          type: 'change',
-          data: {
-            threadId: ctx.rootId,
-            kind: 'entries',
-            agentId: ctx.taskId,
-          },
-        },
-      });
+    const { outcome } = await this.ctx.guard(() => this.append(entries, patch));
+    return outcome === 'committed';
+  }
+
+  /** The last write of the turn: its cards go, and the message that stopped it counts as delivered only now. */
+  private async end(
+    entries: readonly NewHistoryEntry[],
+    patch: SessionPatch,
+    attention: AttentionEvent | null,
+  ): Promise<boolean> {
+    const { agent, ctx, cards, role } = this;
+    const { stops } = role;
+    const close = async (): Promise<void> => {
+      await cards.withdraw();
+      await stops?.();
+      await this.append(entries, patch);
       if (attention !== null && ctx.parentId === null)
         await agent.attention(ctx, attention);
-    });
+    };
+    const { outcome } = await (stops === undefined
+      ? ctx.guard(close)
+      : ctx.guardWithDelivery(close));
     return outcome === 'committed';
+  }
+
+  private async append(
+    entries: readonly NewHistoryEntry[],
+    patch: SessionPatch,
+  ): Promise<void> {
+    const { agent, ctx } = this;
+    await agent.history.append(ctx.taskId, entries);
+    await agent.conversationRows.update(ctx.taskId, patch);
+    // The step goes on, so no change of its task tells the readers about the entries.
+    await signalConversation(agent.signals, {
+      ownerId: agentOwner(ctx),
+      event: {
+        type: 'change',
+        data: {
+          threadId: ctx.rootId,
+          kind: 'entries',
+          agentId: ctx.taskId,
+        },
+      },
+    });
   }
 
   /** Sends on the part of the live text the readers have not got yet. */

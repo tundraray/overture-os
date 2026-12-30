@@ -8,6 +8,9 @@ import type {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  type CliAnswer,
+  type CliAnswerResult,
+  CliAnswerResultSchema,
   type CliTurnEventsResponse,
   CliTurnEventsSchema,
   CliTurnResultSchema,
@@ -16,6 +19,9 @@ import { ConversationsRepository } from '@overture-os/db';
 import { z } from 'zod';
 import { httpError } from '../common/api-error';
 import { DesktopChannels, type CommandEnd } from './desktop-channels';
+
+/** How long the app may take to hand an answer to its CLI. */
+const ANSWER_MS = 5000;
 
 const ConversationSchema = z.object({ conversationId: z.uuid() });
 
@@ -94,6 +100,35 @@ export class DesktopTurns implements CliTurns {
       durationMs: Date.now() - startedAt,
     });
     return end;
+  }
+
+  async answer(
+    address: DesktopAddress,
+    answer: CliAnswer,
+    signal: AbortSignal,
+  ): Promise<CliAnswerResult | 'undelivered'> {
+    const startedAt = Date.now();
+    const commandId = randomUUID();
+    const end = await this.channels.send(
+      address,
+      { commandId, kind: 'cli_answer', timeoutMs: ANSWER_MS, body: answer },
+      { waitMs: ANSWER_MS, signal },
+    );
+    const result =
+      end.outcome === 'success'
+        ? (CliAnswerResultSchema.safeParse(end.value).data ?? 'undelivered')
+        : 'undelivered';
+    this.logger.info('desktop answer command ended', {
+      ...address,
+      commandId,
+      turnId: answer.turnId,
+      requestId: answer.requestId,
+      answer: answer.answer.kind,
+      channel: end.outcome,
+      outcome: result,
+      durationMs: Date.now() - startedAt,
+    });
+    return result;
   }
 
   untilConnected(address: DesktopAddress, signal: AbortSignal): Promise<void> {

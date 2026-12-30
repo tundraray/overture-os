@@ -957,7 +957,10 @@ export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 export type TurnEndInput =
   | {
       readonly kind: 'model_answer';
-      readonly content: { readonly toolCalls: readonly unknown[] };
+      readonly content: {
+        readonly toolCalls: readonly unknown[];
+        readonly parentCallId?: string;
+      };
     }
   | {
       readonly kind: 'event';
@@ -978,13 +981,16 @@ const TURN_END_EVENTS: readonly HistoryEvent[] = [
 ];
 
 /**
- * The entry ends an agent's turn (chat-elements KD-2): an answer without tool calls or an `interrupted`, `stopped` or
- * `failed` event. A turn is the entries after the last entry this holds for; the tools step and the feed both split
+ * The entry ends an agent's turn (chat-elements KD-2): an answer without tool calls, unless a CLI's sub-agent gave it, or
+ * an `interrupted`, `stopped` or `failed` event. A turn is the entries after the last entry this holds for; the tools step and the feed both split
  * history by it.
  */
 export function endsTurn(entry: TurnEndInput): boolean {
   if (entry.kind === 'model_answer')
-    return entry.content.toolCalls.length === 0;
+    return (
+      entry.content.toolCalls.length === 0 &&
+      entry.content.parentCallId === undefined
+    );
   if (entry.kind === 'event')
     return TURN_END_EVENTS.includes(entry.content.event);
   return false;

@@ -1,9 +1,14 @@
-import { SettingsRepository } from '@overture-os/db';
-import type { StepContext, StepResult } from '@overture-os/runtime';
+import { DelayedMessagesRepository, SettingsRepository } from '@overture-os/db';
+import {
+  type StepContext,
+  type StepResult,
+  TaskControl,
+} from '@overture-os/runtime';
 import { Inject, Optional } from '@nestjs/common';
 
 import { BaseAgent, type TurnWork } from '../agent/base-agent';
 import { CLI_TURNS, ON_TEXT_DELTA } from '../agents.tokens';
+import { MidStepQuestions } from '../mcp/mid-step-questions';
 import type { OnTextDelta } from '../model/model-client';
 import type { CallState } from '../session/call-state';
 import { runCliStep } from './cli-step';
@@ -18,6 +23,13 @@ export class CliAgent extends BaseAgent {
   @Inject(CLI_TURNS) readonly turns!: CliTurns;
   @Inject(SettingsRepository)
   readonly settingsRows!: Pick<SettingsRepository, 'read'>;
+  /** Asks about the CLI's requests, hears the answers, and withdraws the cards of those that are gone. */
+  @Inject(MidStepQuestions)
+  readonly questions!: Pick<MidStepQuestions, 'ask' | 'hear'>;
+  @Inject(TaskControl) readonly control!: Pick<TaskControl, 'stop'>;
+  /** Keeps the messages an interrupt found in the queue. */
+  @Inject(DelayedMessagesRepository)
+  readonly delayedRows!: Pick<DelayedMessagesRepository, 'insert'>;
   /** Gets the text the CLI is writing. */
   @Optional()
   @Inject(ON_TEXT_DELTA)
@@ -26,6 +38,11 @@ export class CliAgent extends BaseAgent {
   /** The CLI runs its calls itself: the platform never does. */
   protected override callsToRun(): readonly CallState[] {
     return [];
+  }
+
+  /** Its turn on the computer has to be stopped first. */
+  protected override restsOnInterrupt(): boolean {
+    return false;
   }
 
   protected override turnStep(

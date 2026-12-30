@@ -1,4 +1,5 @@
 import {
+  AGENT_TASK_TYPES,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
   AGENTS_CLI_START_CONFIRMATION,
@@ -26,7 +27,6 @@ import {
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import {
-  CONVERSATION_TASK_TYPES,
   MessagesRepository,
   ConversationTasksRepository,
   RuntimeInboxRepository,
@@ -183,7 +183,7 @@ export class ViewOperations {
     ownerId: string,
   ): Promise<{ version: AgentVersion; subagent: string | null } | null> {
     const task = await agentTask(this.tasks, agentId, ownerId);
-    const session = CONVERSATION_TASK_TYPES.includes(task.type)
+    const session = AGENT_TASK_TYPES.includes(task.type)
       ? await this.sessions.get(agentId)
       : null;
     if (session === undefined)
@@ -610,7 +610,9 @@ export class ViewOperations {
     const waitingForSlot = await this.tasks.waitingForSlot(ownerId, tasks);
     return agents.map(({ task, session, tree }) =>
       toAgentView(task, session, {
-        pendingInterrupt: interrupted.has(task.taskId),
+        // A CLI works until its computer has stopped it, and the step then closes the turn.
+        pendingInterrupt:
+          interrupted.has(task.taskId) && (session.cli?.turn ?? null) === null,
         openQuestion: hasOpenQuestion(tree, task.taskId),
         waitsForSlot: waitingForSlot.has(task.taskId),
       }),

@@ -92,6 +92,8 @@ export interface CallDecision {
   readonly args?: unknown;
   /** Whose permission sent the call (improvements design-server.md KD-3). */
   readonly grant?: ToolGrant;
+  /** The CLI's request was allowed until its reply ends. */
+  readonly forSession?: true;
 }
 
 /** The agent whose call is closed. */
@@ -121,6 +123,9 @@ function decisionEntry(
       approved: decision.approved,
       ...(decision.args === undefined ? {} : { args: decision.args }),
       ...(decision.grant === undefined ? {} : { grant: decision.grant }),
+      ...(decision.forSession === undefined
+        ? {}
+        : { forSession: decision.forSession }),
     },
   };
 }
@@ -438,6 +443,15 @@ export class CallRecords {
    */
   markIntent(call: CallKey, grant?: ToolGrant): Promise<boolean> {
     return this.appendIntent(call, false, grant);
+  }
+
+  /** Writes the user's decision on a call that its CLI runs itself; a call keeps its first one. */
+  async recordDecision(call: CallKey, decision: CallDecision): Promise<void> {
+    const records = await this.history.callRecords(call.taskId, [call.callId]);
+    if (records.some((record) => record.kind === 'tool_decision')) return;
+    await this.history.append(call.taskId, [
+      decisionEntry(call.callId, decision),
+    ]);
   }
 
   private async appendIntent(

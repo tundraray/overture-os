@@ -2,10 +2,10 @@ import type { Logger } from '@overture-os/common';
 import {
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
   THREAD_TITLE_MAX_LENGTH,
 } from '@overture-os/contracts';
 import {
-  CLI_AGENT_TASK_TYPE,
   ConversationsRepository,
   Db,
   MessagesRepository,

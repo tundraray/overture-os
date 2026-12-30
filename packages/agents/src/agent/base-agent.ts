@@ -553,7 +553,7 @@ export abstract class BaseAgent {
     };
     const prelude = preludeOf(this, ctx, session, plan);
     // `prelude` is set: an interrupt always writes its event.
-    if (plan.interrupted && !plan.otherMessages && prelude !== undefined) {
+    if (this.restsOnInterrupt(plan) && prelude !== undefined) {
       return interruptWait(this, ctx, prelude, startedAt);
     }
     const toRun = this.callsToRun(plan);
@@ -568,6 +568,11 @@ export abstract class BaseAgent {
       );
     }
     return this.turnStep(ctx, { state, plan, prelude, startedAt });
+  }
+
+  /** An `interrupt` and no other message only closes the calls and waits. Overridden by `CliAgent`. */
+  protected restsOnInterrupt(plan: StepPlan): boolean {
+    return plan.interrupted && !plan.otherMessages;
   }
 
   /**

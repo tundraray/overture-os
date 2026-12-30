@@ -40,6 +40,7 @@ import {
 import {
   ConversationsRepository,
   Db,
+  DelayedMessagesRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
 } from '@overture-os/db';
@@ -56,6 +57,7 @@ import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { CliAccessService } from './cli/cli-access.service';
+import { shownDelayed } from './delayed/delayed-message';
 import {
   nextAfterSeqOf,
   toAgentTree,
@@ -100,6 +102,8 @@ export class AgentControlService {
     /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
     private readonly cliAccess: CliAccessService,
+    @Inject(DelayedMessagesRepository)
+    private readonly delayedRows: DelayedMessagesRepository,
     /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
     @Inject(McpApps) private readonly mcpApps: McpApps,
     @Inject(TaskControl)
@@ -136,6 +140,7 @@ export class AgentControlService {
       messages,
       training,
       conversation,
+      delayed,
     ] = await Promise.all([
       this.views.historyTree({
         agentId,
@@ -152,6 +157,7 @@ export class AgentControlService {
       this.inbox.listPending(agentId, ownerId),
       this.training.ofAgent(agentId, ownerId),
       this.conversations.find(agentId),
+      this.delayedRows.listOfConversation(agentId, ownerId),
     ]);
     const view = views.find((candidate) => candidate.agentId === agentId);
     if (view === undefined || conversation === undefined) throw agentNotFound();
@@ -197,7 +203,7 @@ export class AgentControlService {
             : await this.training.closedReason(training),
       }),
       cli: await this.cliAccess.view(conversation, installationId),
-      delayed: [],
+      delayed: await shownDelayed(this.shownMessages, ownerId, delayed),
     };
   }
 
@@ -259,8 +265,7 @@ export class AgentControlService {
       throw httpError('VALIDATION_FAILED');
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
-      await this.agent(agentId, ownerId);
-      return this.control.send({ agentId, ownerId, text, installationId });
+      return this.sendWithoutKey(agentId, ownerId, { text, installationId });
     });
     this.logger.info('agent send', {
       sendKey,
@@ -269,6 +274,17 @@ export class AgentControlService {
       outcome: sent === undefined ? 'repeat' : 'new',
     });
     return { messageId: sent?.messageId ?? null };
+  }
+
+  /** A message to the agent in the caller's transaction; one a CLI leads takes it only while the CLI can work. */
+  async sendWithoutKey(
+    agentId: string,
+    ownerId: string,
+    message: { readonly text: string; readonly installationId: string | null },
+  ): Promise<{ readonly messageId: string }> {
+    await this.agent(agentId, ownerId);
+    await this.cliAccess.check(agentId, message.installationId);
+    return this.control.send({ agentId, ownerId, ...message });
   }
 
   /** As the conversation's interrupt (FR-16). */

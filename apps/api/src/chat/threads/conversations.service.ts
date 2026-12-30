@@ -811,7 +811,7 @@ export class ConversationsService {
       throw httpError('VALIDATION_FAILED');
     if (root.executor === null) {
       if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
-    } else await this.checkCliMessage(threadId, parts.installationId);
+    } else await this.cliAccess.check(threadId, parts.installationId);
     // A trainer's conversation (trainer-continue KD-1, KD-2): the check and the spend window commit with the message.
     const trainingRow = await this.training.ofConversation(threadId);
     const { messageId } = await this.db.transaction(async () => {
@@ -830,16 +830,6 @@ export class ConversationsService {
     });
     await this.conversations.touchRoot(threadId, ownerId);
     return { messageId, created: false, untitled: root.title === '' };
-  }
-
-  private async checkCliMessage(
-    threadId: string,
-    installationId: string | null,
-  ): Promise<void> {
-    const row = await this.conversations.find(threadId);
-    if (row === undefined || row.cli === null)
-      throw new Error(`Conversation ${threadId} has no CLI`);
-    await this.cliAccess.checkMessage({ ...row, cli: row.cli }, installationId);
   }
 
   /**
@@ -1084,12 +1074,18 @@ export class ConversationsService {
    * POST /threads/:threadId/compact (context-compaction KD-8, Flow 4): puts the user's command to compact the
    * history in the root's queue. A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`; a training is 409
    * `COMPACT_NOT_AVAILABLE` before anything is written; so is a root the message did not wake or that failed, checked
-   * by `ControlOperations.compact` in the transaction that writes the message.
+   * by `ControlOperations.compact` in the transaction that writes the message. A CLI compacts its own context, so the
+   * command is refused as a message to it would be.
    */
-  async compact(threadId: string, ownerId: string): Promise<void> {
+  async compact(
+    threadId: string,
+    ownerId: string,
+    installationId: string | null,
+  ): Promise<void> {
     await this.owned(threadId, ownerId);
     if ((await this.training.ofConversation(threadId)) !== undefined)
       throw httpError('COMPACT_NOT_AVAILABLE');
+    await this.cliAccess.check(threadId, installationId);
     await this.control.compact({ agentId: threadId, ownerId });
   }
 
@@ -1188,7 +1184,10 @@ export class ConversationsService {
         ...nextTurn,
         // A trainer's failed turn is retried while its conversation takes one; the rights come with the answer.
         retryable: cli === null && closedReason === null && isRetryable(root),
-        compactable: cli === null && compactable,
+        compactable:
+          compactable &&
+          (cli === null ||
+            (cli.closed === null && this.cliAccess.isConnected(conversation))),
         waitReason: root.waitReason,
         // The root's last call after its last compaction: the compaction clears it (context-compaction KD-7).
         contextTokens: conversation.lastInputTokens,

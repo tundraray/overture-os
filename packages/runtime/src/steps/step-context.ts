@@ -54,6 +54,7 @@ export class TaskStepContext implements StepContext {
   readonly logger: Logger;
   /** The claim's attempt: only it may write (Invariant 1). */
   readonly attempt: number;
+  private left: ReadonlySet<string> = new Set();
 
   constructor(
     private readonly deps: StepContextDeps,
@@ -87,9 +88,18 @@ export class TaskStepContext implements StepContext {
     });
   }
 
-  /** Ids of the messages the step took, for its log records. */
+  /** Ids of the messages the step got, for its log records. */
   get messageIds(): string[] {
     return this.messages.map((message) => message.messageId);
+  }
+
+  /** The step's messages its end marks delivered: all but those it left. */
+  get taken(): readonly StepMessage[] {
+    return this.messages.filter(({ messageId }) => !this.left.has(messageId));
+  }
+
+  leaveInQueue(messages: readonly StepMessage[]): void {
+    this.left = new Set(messages.map(({ messageId }) => messageId));
   }
 
   /**
@@ -111,13 +121,13 @@ export class TaskStepContext implements StepContext {
       'step.guardWithDelivery',
       async (task) => {
         const value = await work();
-        await this.deps.inbox.markDelivered(task, this.messages);
+        await this.deps.inbox.markDelivered(task, this.taken);
         return value;
       },
     );
     if (result.outcome === 'committed') {
       this.logger.info('step messages delivered by guard', {
-        messageIds: this.messageIds,
+        messageIds: this.taken.map(({ messageId }) => messageId),
       });
     }
     return result;

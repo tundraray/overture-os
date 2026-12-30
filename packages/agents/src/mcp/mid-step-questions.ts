@@ -1,5 +1,8 @@
 import type { Logger } from '@overture-os/common';
-import { RuntimeTreeSignalSchema } from '@overture-os/contracts';
+import {
+  type RuntimeTreeSignal,
+  RuntimeTreeSignalSchema,
+} from '@overture-os/contracts';
 import { RuntimeTasksRepository } from '@overture-os/db';
 import {
   Dispatcher,
@@ -11,8 +14,8 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { signalConversation } from '../session/conversation-signal';
 
-/** The direct MCP call that needs the user in the middle of its step, and until when it may wait for him. */
-export interface McpCallScope {
+/** The call a card asks the user about in the middle of a step, as every card of it names it. */
+export interface AskedCall {
   readonly agentId: string;
   readonly ownerId: string;
   /** The conversation: the root of the agent's tree. */
@@ -20,16 +23,22 @@ export interface McpCallScope {
   /** The session's description, as on every card of the agent. */
   readonly description: string;
   readonly callId: string;
-  readonly server: string;
+  /** `null` — the call is of no MCP server. */
+  readonly server: string | null;
   readonly tool: string;
-  readonly args: Readonly<Record<string, unknown>>;
+  readonly args: unknown;
+  readonly logger: Logger;
+}
+
+/** The direct MCP call that needs the user in the middle of its step, and until when it may wait for him. */
+export interface McpCallScope extends AskedCall {
+  readonly server: string;
   /** Ends the wait at once: the step or the call was cut off. */
   readonly signal: AbortSignal;
   /** Epoch ms: the wait ends here, before the step's limit. */
   readonly waitUntil: number;
   /** Frees the step's slot of the runtime while the call waits for the user (`StepContext.yieldSlot`). */
   readonly yieldSlot: () => void;
-  readonly logger: Logger;
 }
 
 /** A question the call waits for. */
@@ -55,8 +64,9 @@ export interface QuestionWatch {
 }
 
 /**
- * Questions to the user in the middle of a step: the call waits in the open with the step's slot
- * free. Such a question does not wake the agent and leaves nothing in its history.
+ * Questions to the user in the middle of a step. Such a question does not wake the agent and leaves nothing in its
+ * history. One of an MCP call lives as long as the call waits for it, with the step's slot free (`follow`); one of a
+ * CLI outlives the step and is closed by whoever leads the CLI's turn.
  */
 @Injectable()
 export class MidStepQuestions {
@@ -82,16 +92,17 @@ export class MidStepQuestions {
     const { ownerId, rootId, signal } = scope;
     const finished = new Set<string>();
     let wake = () => {};
-    const unsubscribe = this.dispatcher.subscribeTree((payload) => {
-      const notice = RuntimeTreeSignalSchema.parse(JSON.parse(payload));
-      if (notice.rootId !== rootId) return;
+    const unsubscribe = this.hear(rootId, (notice) => {
       if (notice.status === undefined || !isFinished(notice.status)) return;
       finished.add(notice.taskId);
       wake();
     });
     try {
       return await work({
-        ask: (kind, payload) => this.ask(scope, kind, payload),
+        ask: async (kind, payload) => ({
+          questionId: await this.ask(scope, kind, payload),
+          own: true,
+        }),
         end: async ({ questionId, own }) => {
           scope.yieldSlot();
           await new Promise<void>((resolve) => {
@@ -118,14 +129,28 @@ export class MidStepQuestions {
     }
   }
 
-  /** Writes the question, then tells the owner's streams that the conversation waits for his decision. */
-  private async ask(
-    scope: McpCallScope,
+  /** Hears every change in the tree of the conversation until the returned function is called. */
+  hear(
+    rootId: string,
+    listener: (notice: RuntimeTreeSignal) => void,
+  ): () => void {
+    return this.dispatcher.subscribeTree((payload) => {
+      const notice = RuntimeTreeSignalSchema.parse(JSON.parse(payload));
+      if (notice.rootId === rootId) listener(notice);
+    });
+  }
+
+  /**
+   * Writes the question, then tells the owner's streams that the conversation waits for his decision; both join the
+   * caller's transaction, if he has one. Returns the question's id.
+   */
+  async ask(
+    call: AskedCall,
     kind: string,
     payload: Readonly<Record<string, unknown>>,
-  ): Promise<FollowedQuestion> {
-    const { agentId, ownerId, rootId, description, callId } = scope;
-    const { tool, server, args } = scope;
+  ): Promise<string> {
+    const { agentId, ownerId, rootId, description, callId } = call;
+    const { tool, server, args } = call;
     const questionId = await this.tasks.ask(agentId, ownerId, {
       kind,
       payload: {
@@ -145,12 +170,12 @@ export class MidStepQuestions {
         data: { threadId: rootId, event: 'decision' },
       },
     });
-    scope.logger.info('attention event sent for a question asked in the step', {
+    call.logger.info('attention event sent for a question asked in the step', {
       agentId,
       callId,
       questionId,
       event: 'decision',
     });
-    return { questionId, own: true };
+    return questionId;
   }
 }

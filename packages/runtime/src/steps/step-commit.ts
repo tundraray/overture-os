@@ -165,7 +165,7 @@ function stepCommittedFields(
     from: running,
     to: row.status,
     waitReason: row.waitReason,
-    deliveredMessages: step.messages.map(({ messageId, kind }) => ({
+    deliveredMessages: step.taken.map(({ messageId, kind }) => ({
       messageId,
       kind,
     })),
@@ -316,7 +316,7 @@ export class StepCommitter {
         ends: [],
       };
       crashPoints.hit('step.inside-commit');
-      await inbox.markDelivered(task, step.messages);
+      await inbox.markDelivered(task, step.taken);
 
       const stepFields: TaskValues = {
         stepNo: task.stepNo + 1,
@@ -592,7 +592,7 @@ export class StepCommitter {
             failure,
             fields: { recoveries: 0 },
             fence: true,
-            delivers: step.messages,
+            delivers: step.taken,
             cause:
               reason === FAILURE.invalid_step_result
                 ? 'invalid_result'

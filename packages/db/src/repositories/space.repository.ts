@@ -1,5 +1,6 @@
 import {
   CHAT_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
   type ItemAccessLevel,
   ItemLevelSchema,
   type SharedItemKind,
@@ -10,7 +11,6 @@ import {
 } from '@overture-os/contracts';
 import { type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { CLI_AGENT_TASK_TYPE } from '../agent-task-types';
 import type { Db } from '../db';
 import {
   agents,

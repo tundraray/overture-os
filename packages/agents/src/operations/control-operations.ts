@@ -6,6 +6,7 @@ import {
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AgentMessageKindSchema,
+  CLI_AGENT_TASK_TYPE,
   CliPermissionSchema,
   type DecisionResponse,
   type FormAnswers,
@@ -19,7 +20,6 @@ import {
 } from '@overture-os/contracts';
 import { interruptActionOf, isRetryable } from './control-rules';
 import {
-  CLI_AGENT_TASK_TYPE,
   ConversationsRepository,
   Db,
   MessagesRepository,
@@ -299,7 +299,6 @@ export class ControlOperations {
           const root = await agentTask(this.tasks, agentId, ownerId);
           if (await trainingMember(this.tasks, root))
             throw agentNotFound(agentId);
-          if (root.type === CLI_AGENT_TASK_TYPE) throw notAvailable();
           // A root has no parent: the mark says only that the root was stopped.
           const { resume } = messagePayload('', root);
           const { held, woken } = await this.inbox.insertMessage({

@@ -72,11 +72,17 @@ export interface StepContext {
    */
   guard<T>(work: () => Promise<T>): Promise<GuardResult<T>>;
   /**
-   * As {@link guard}, and the same transaction marks the step's {@link messages} delivered, so a step
+   * As {@link guard}, and the same transaction marks the step's {@link messages} delivered, but those
+   * {@link leaveInQueue} left, so a step
    * repeated after a restart does not get them again (runtime-fixes design-steps.md). `fenced` means nothing was written and the messages stay pending; the step's commit
    * marks them again, which changes nothing.
    */
   guardWithDelivery<T>(work: () => Promise<T>): Promise<GuardResult<T>>;
+  /**
+   * These of the step's messages stay in the queue for the next step: from now on neither a guard, nor the step's
+   * commit, nor its failure marks them delivered. A step that leaves any and waits is queued again.
+   */
+  leaveInQueue(messages: readonly StepMessage[]): void;
 }
 
 /** A message to put in an inbox, by the rules of `inbox.enqueue`; the owner is the task's. */

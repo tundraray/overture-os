@@ -151,6 +151,15 @@ export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
   return undefined;
 }
 
+/** The user's message in the queue as he sent it; `undefined` — a message of another kind. */
+export function userMessageOf(
+  message: Pick<StepMessage, 'kind' | 'payload'>,
+): z.infer<typeof MessagePayloadSchemas.user_message> | undefined {
+  return message.kind === userMessage
+    ? MessagePayloadSchemas.user_message.parse(message.payload)
+    : undefined;
+}
+
 /** The call a press in the queue asks for; `undefined` — a message of another kind. */
 export function pressedCallOf(
   message: Pick<StepMessage, 'kind' | 'payload'>,
@@ -164,7 +173,7 @@ export function pressedCallOf(
  * How many of the step's messages came before its last `interrupt`, that one included: a press among them is
  * interrupted with the turn, one after them runs.
  */
-const interruptedCount = (messages: readonly StepMessage[]): number =>
+export const interruptedCount = (messages: readonly StepMessage[]): number =>
   messages.findLastIndex(({ kind }) => kind === interrupt) + 1;
 
 /** The calls of the presses the step's `interrupt` came after: they end with the turn and never run. */

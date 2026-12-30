@@ -1,12 +1,12 @@
 import {
   AGENT_TASK_TYPE,
   CHAT_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import type { Logger } from '@overture-os/common';
-import { CLI_AGENT_TASK_TYPE } from '@overture-os/db';
 import type { StepContext, StepResult } from '@overture-os/runtime';
 import { Inject, Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';

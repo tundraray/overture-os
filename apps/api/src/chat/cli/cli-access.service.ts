@@ -1,11 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   type CliClosedReason,
   type CliExecutor,
   CliExecutorSchema,
   type CliView,
 } from '@overture-os/contracts';
-import type { ConversationCli, ConversationRow } from '@overture-os/db';
+import {
+  type ConversationCli,
+  type ConversationRow,
+  ConversationsRepository,
+} from '@overture-os/db';
 import { httpError } from '../../common/api-error';
 import { DesktopChannels } from '../../desktop/desktop-channels';
 import { LibraryService } from '../../library/library.service';
@@ -30,6 +34,8 @@ export class CliAccessService {
   constructor(
     private readonly library: LibraryService,
     private readonly channels: DesktopChannels,
+    @Inject(ConversationsRepository)
+    private readonly conversations: ConversationsRepository,
   ) {}
 
   /**
@@ -53,7 +59,8 @@ export class CliAccessService {
     if (executor === undefined) throw httpError('VALIDATION_FAILED');
     if (installationId === null)
       throw httpError('ACTION_UNAVAILABLE', 'desktop_required');
-    this.checkConnected({ ownerId, installationId });
+    if (!this.channels.isOpen({ ownerId, installationId }))
+      throw httpError('ACTION_UNAVAILABLE', 'desktop_offline');
     return {
       versionId: agent.versionId,
       name: agent.name,
@@ -62,15 +69,30 @@ export class CliAccessService {
     };
   }
 
-  /** Refuses a message to the conversation's CLI from a client that cannot write to it now. */
-  async checkMessage(
-    row: CliRow & { readonly cli: ConversationCli },
+  /**
+   * Refuses new work for the conversation's CLI from a client that cannot give it now. A conversation with a model
+   * passes from anywhere.
+   */
+  async check(
+    conversationId: string,
     installationId: string | null,
   ): Promise<void> {
-    const closed = await this.closed(row, installationId);
+    const row = await this.conversations.find(conversationId);
+    if (row === undefined || row.cli === null) return;
+    const conversation = { ...row, cli: row.cli };
+    const closed = await this.closed(conversation, installationId);
     if (closed === 'plugin_off') throw httpError('PLUGIN_OFF');
     if (closed !== null) throw httpError('ACTION_UNAVAILABLE', closed);
-    this.checkConnected(addressOf(row));
+    if (!this.isConnected(conversation))
+      throw httpError('ACTION_UNAVAILABLE', 'desktop_offline');
+  }
+
+  /** The computer the conversation's CLI works on is connected. */
+  isConnected({ ownerId, cli }: Pick<CliRow, 'ownerId' | 'cli'>): boolean {
+    return (
+      cli !== null &&
+      this.channels.isOpen({ ownerId, installationId: cli.installationId })
+    );
   }
 
   /** The CLI side of the conversation as the client reads it; `null` — the conversation is with a model. */
@@ -86,8 +108,7 @@ export class CliAccessService {
       model: cli.model,
       effort: cli.effort,
       costUsd: cli.costUsd,
-      offline:
-        cli.turn !== null && !this.channels.isOpen(addressOf(conversation)),
+      offline: cli.turn !== null && !this.isConnected(conversation),
       closed: await this.closed(conversation, installationId),
     };
   }
@@ -100,17 +121,4 @@ export class CliAccessService {
     if (installationId === null) return 'desktop_required';
     return installationId === cli.installationId ? null : 'other_desktop';
   }
-
-  private checkConnected(address: Parameters<DesktopChannels['isOpen']>[0]) {
-    if (!this.channels.isOpen(address))
-      throw httpError('ACTION_UNAVAILABLE', 'desktop_offline');
-  }
 }
-
-const addressOf = ({
-  ownerId,
-  cli,
-}: Pick<CliRow, 'ownerId'> & { readonly cli: ConversationCli }) => ({
-  ownerId,
-  installationId: cli.installationId,
-});

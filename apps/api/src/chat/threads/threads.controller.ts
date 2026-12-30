@@ -460,7 +460,11 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
-    return this.conversations.compact(threadId, ownerId);
+    return this.conversations.compact(
+      threadId,
+      ownerId,
+      req.user.installationId,
+    );
   }
 
   /** Stars the user's message (composer-context KD-4, Flow 4); a repeat changes nothing. */
