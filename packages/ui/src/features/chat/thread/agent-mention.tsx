@@ -35,7 +35,6 @@ import {
   useAgentCommands,
   useChatRecords,
 } from './composer-actions';
-import { useReadErrors } from '../../../read-errors';
 
 /** `cli` — the message goes to a CLI: `@` is plain text there, and `/` offers only what Overture does itself. */
 export function useAgentMention(
@@ -66,7 +65,6 @@ export function useAgentMention(
     agentCommands: useAgentCommands(target),
     compactOnly: cli,
     mentionOptions: apiClient.mentionOptions,
-    errors: useReadErrors(),
     compact:
       feed && compactable
         ? () => {

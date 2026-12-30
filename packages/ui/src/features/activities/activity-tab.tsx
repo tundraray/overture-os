@@ -12,7 +12,6 @@ import { formatListTime } from '../../formats';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { TabError } from '../../panel-read';
-import { useReadErrors } from '../../read-errors';
 import { Switch } from '../../switch';
 import { TabLoading, TabReloadError } from '../../tab-state';
 import { useNow } from '../../use-now';
@@ -35,12 +34,7 @@ export function ActivityTab({
   activityId: string | null;
 }) {
   const { panel } = useShellServices();
-  const list = useResource(
-    assistantApi.activities,
-    'activities',
-    'assistant',
-    useReadErrors(),
-  );
+  const list = useResource(assistantApi.activities, 'activities', 'assistant');
   useReloadOnAnyChange(list.reload, [threadId]);
   const [status, setStatus] = useState<StatusChoice>('all');
   const [scheduledHidden, setScheduledHidden] = useState(false);

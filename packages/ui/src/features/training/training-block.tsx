@@ -32,7 +32,6 @@ import type { TrainingBlockProps } from '../../lib/shell/shell-slots';
 import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
 
 /** Three lines of the goal at first, growing with its text up to eight. */
 const GOAL_HEIGHT = 'min-h-[calc(3lh+1rem)] max-h-[calc(8lh+1rem)]';
@@ -161,7 +160,6 @@ export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
     () => libraryApi.trainingState(id),
     `training-state:${id}`,
     'library',
-    useReadErrors(),
   );
   useReloadOnReconnect(state);
   const { panel } = useShellServices();

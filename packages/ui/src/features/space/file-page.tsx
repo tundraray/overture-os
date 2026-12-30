@@ -9,7 +9,6 @@ import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
 import { ItemPageLoading } from './item-page-loading';
 import { spaceApi, spacePath } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { formatFileSize } from '../../formats';
 import { Button } from '../../button';
 import { PageContainer } from '../../page-container';
@@ -40,7 +39,6 @@ export function FilePage({ fileId }: { fileId: string }) {
     },
     fileId,
     'space',
-    useReadErrors(),
   );
   const { data, status, error, reload } = file;
   useReloadOnReconnect(file);

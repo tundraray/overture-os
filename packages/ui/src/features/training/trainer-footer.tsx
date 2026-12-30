@@ -12,7 +12,6 @@ import { useFeed } from '../chat/feed/feed-context';
 import type { TrainerFooterProps } from '../../lib/shell/shell-slots';
 import { ModelPicker } from '../chat/thread/model-picker';
 import { useResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
 import { useLogger } from '../../app-platform';
 
 /**
@@ -120,7 +119,6 @@ function TrainingEnd({
     () => libraryApi.training(agentId, trainingId),
     `training:${agentId}:${trainingId}`,
     'library',
-    useReadErrors(),
   );
   // The training's conversation is its root's: its id is the training's.
   useReloadOnThreadChange(

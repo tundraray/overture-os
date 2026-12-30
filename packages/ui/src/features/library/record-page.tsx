@@ -41,7 +41,6 @@ import {
 } from '@overture-os/contracts';
 import { useResource } from '../../use-resource';
 import { useLogger } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useLibraryListRead } from './use-library-list-read';
 import {
@@ -67,12 +66,7 @@ export type RecordPageProps = { id: string };
  * deleted or missing record — is the one screen RV-02, which names nothing of the record (ADR-0016).
  */
 export function RecordPage({ id }: RecordPageProps) {
-  const record = useResource(
-    () => libraryApi.get(id),
-    id,
-    'library',
-    useReadErrors(),
-  );
+  const record = useResource(() => libraryApi.get(id), id, 'library');
   useReloadOnReconnect(record, { edited: true });
   const created = useCreatedHandoff(recordPath(id));
   useLibraryListRead();
@@ -141,19 +135,14 @@ export function NewRecordPage({ kind }: { kind: FormKind }) {
 
 /** The viewer's systems and default model, read on open. */
 function useChoices(): Resource<LibraryChoices> {
-  const choices = useResource(
-    libraryApi.choices,
-    'choices',
-    'library',
-    useReadErrors(),
-  );
+  const choices = useResource(libraryApi.choices, 'choices', 'library');
   useReloadOnReconnect(choices);
   return choices;
 }
 
 /** The viewer's models, read on open. */
 function useMyModels(): Resource<MyModels> {
-  const models = useResource(readModels, 'models', 'library', useReadErrors());
+  const models = useResource(readModels, 'models', 'library');
   useReloadOnReconnect(models);
   return models;
 }

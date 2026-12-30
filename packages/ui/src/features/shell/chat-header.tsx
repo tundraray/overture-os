@@ -55,7 +55,6 @@ import {
 } from '../../lib/shell/main-view-state';
 import type { TourStepName } from '../../lib/shell/tour-step';
 import { useShortcutLabel } from './use-global-shortcuts';
-import { useReadErrors } from '../../read-errors';
 import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
 import { TRACKER_ICON } from '../../tracker-icon';
 import { PROJECT_ICON } from '../../project-icon';
@@ -528,14 +527,8 @@ export function useThreadForks(
   threadId: string,
   forkCount: number,
 ): Resource<ThreadForksResponse> {
-  const readErrors = useReadErrors();
   const { apiClient } = useShellServices();
-  return useConversationForks(
-    threadId,
-    forkCount,
-    apiClient.getThreadForks,
-    readErrors,
-  );
+  return useConversationForks(threadId, forkCount, apiClient.getThreadForks);
 }
 
 /** The forks menu's items, newest first; mounted with the open menu, so each open reads the list again. */

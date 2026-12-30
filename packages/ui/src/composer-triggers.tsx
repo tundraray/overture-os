@@ -16,7 +16,7 @@ import type { ChatApi, Pill } from '@overture-os/client';
 import type { ComposerCommand, ChatRecordRow } from './composer-records';
 import { useCompactCommand } from './history-mark';
 import { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
-import { useResource, type ReadErrors } from './use-resource';
+import { useResource } from './use-resource';
 import { MENTION_KIND_ICON, mentionKey } from './mention-pill';
 import { StateBadge } from './state-badge';
 import { formatListTime } from './formats';
@@ -113,7 +113,6 @@ type TriggerProps = {
   /** The `/` list has no other command: the message goes to a CLI. */
   compactOnly?: boolean;
   mentionOptions: ChatApi['mentionOptions'];
-  errors?: ReadErrors;
 };
 export function useComposerTriggers({
   enabled,
@@ -128,7 +127,6 @@ export function useComposerTriggers({
   compact,
   compactOnly = false,
   mentionOptions,
-  errors,
 }: TriggerProps) {
   const t = useTranslations('chat.composer');
   const tMention = useTranslations('chat.mention');
@@ -147,7 +145,6 @@ export function useComposerTriggers({
     threadId,
     mention?.query ?? null,
     mentionOptions,
-    errors,
   );
   const mentionRows = useMentionRows(options.data);
 
@@ -264,7 +261,6 @@ function useMentionOptions(
   threadId: string | undefined,
   typed: string | null,
   read: ChatApi['mentionOptions'],
-  errors?: ReadErrors,
 ): { data: MentionOptionsResponse | null; status: MentionStatus } {
   const query = typed?.slice(0, MENTION_QUERY_MAX) ?? null;
   const searched = useDebouncedValue(query, USER_SEARCH_DELAY_MS);
@@ -273,7 +269,6 @@ function useMentionOptions(
     () => (closed ? Promise.resolve(null) : read({ q: searched, threadId })),
     closed ? 'closed' : `${threadId ?? ''}:${searched}`,
     'chat',
-    errors,
   );
   // Rows of an older text never show: the groups wait for the text as it stands (MN-01, «Загрузка»).
   if (searched !== query || resource.status === 'loading')

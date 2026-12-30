@@ -8,7 +8,6 @@ import { useResource } from '../../../../use-resource';
 import { builtinName } from '../../../../builtin-name';
 import { useRecordNamed } from '../launch-context';
 import { RecordLabel } from '../../../library/record-label';
-import { useReadErrors } from '../../../../read-errors';
 
 /**
  * RN-05, deep-agents MC-22: "Brief · {name}" by the name of the brief's content (design-web.md);
@@ -45,7 +44,6 @@ function SelfLearningLine({ deepAgentId }: { deepAgentId: string }) {
     () => libraryApi.get(deepAgentId),
     deepAgentId,
     'library',
-    useReadErrors(),
   );
   const learns =
     record.data?.kind === 'deep_agent' && record.data.content.selfLearning;

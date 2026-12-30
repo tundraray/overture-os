@@ -3,7 +3,7 @@ import { cn } from './utils';
 import { Segments } from './segments';
 import { Skeleton } from './skeleton';
 import { formatListTime } from './formats';
-import { useResource, type ReadErrors, type Resource } from './use-resource';
+import { useResource, type Resource } from './use-resource';
 import type { ChatApi } from '@overture-os/client';
 import { plainLine } from './plain-line';
 import { SKELETON_DELAY_MS, TabError } from './panel-read';
@@ -23,13 +23,11 @@ const EMPTY_OUTLINE: ThreadOutlineResponse = { rows: [] };
 export function useConversationOutline(
   threadId: string | null,
   read: ChatApi['getThreadOutline'],
-  errors?: ReadErrors,
 ) {
   return useResource(
     () => (threadId === null ? Promise.resolve(EMPTY_OUTLINE) : read(threadId)),
     threadId ?? '',
     'outline',
-    errors,
   );
 }
 

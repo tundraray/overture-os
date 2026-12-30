@@ -64,7 +64,6 @@ import {
 import { ConfirmDialog } from '../../confirm-dialog';
 
 import { useResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
 import { useLogger } from '../../app-platform';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import {
@@ -834,12 +833,7 @@ function Servers({
   const headingId = useId();
   const hintId = useId();
   const inputId = useId();
-  const choices = useResource(
-    libraryApi.choices,
-    'choices',
-    'library',
-    useReadErrors(),
-  );
+  const choices = useResource(libraryApi.choices, 'choices', 'library');
   useReloadOnReconnect(choices);
   const needed = new Map(
     (composition?.servers ?? [])

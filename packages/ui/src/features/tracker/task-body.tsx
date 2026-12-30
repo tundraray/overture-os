@@ -14,7 +14,6 @@ import type {
 } from '@overture-os/contracts';
 import { FormError } from '../../form-feedback';
 import { useLogger } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { Button } from '../../button';
 import { cn } from '../../utils';
 import {
@@ -63,12 +62,7 @@ const ANNOUNCED_TEXT_LENGTH = 120;
  */
 export function useLiveTask(id: string, conversationId: string | null) {
   const { libraryIndex } = useShellServices();
-  const resource = useResource(
-    () => trackerApi.get(id),
-    id,
-    'tracker',
-    useReadErrors(),
-  );
+  const resource = useResource(() => trackerApi.get(id), id, 'tracker');
   const agents = useChatAgents().map((agent) => agent.chip);
 
   // The agents' icons in the feed and the conversations read the library list, as a conversation does on entering.

@@ -39,7 +39,6 @@ import { CAPTION } from '../../documents/form-parts';
 import { FormError, FormNote } from '../../form-feedback';
 import { Input } from '../../input';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { useReadErrors } from '../../read-errors';
 import {
   Select,
   SelectContent,
@@ -417,12 +416,7 @@ export function AudienceForm({
 }
 
 function AdminHoldersForm(props: AudienceFormProps) {
-  const roles = useResource(
-    audienceApi.roles,
-    'roles',
-    'library',
-    useReadErrors(),
-  );
+  const roles = useResource(audienceApi.roles, 'roles', 'library');
   return <HoldersForm {...props} roles={roles} />;
 }
 
@@ -545,7 +539,6 @@ function HolderSearch({
     () => audienceApi.shareUsers({ query: searched, cursor: null }),
     searched,
     'library',
-    useReadErrors(),
   );
   const lead = roles === null;
 

@@ -111,7 +111,7 @@ export function WebAppPlatform({
         await authApi.signOut(await signOutBody(services.notifications));
         services.navigate(loginPath({ reason: 'signed_out' }));
       },
-      document: shellDocument(services, logger),
+      document: shellDocument(services),
     };
   }, [notifications, router, services]);
   return (

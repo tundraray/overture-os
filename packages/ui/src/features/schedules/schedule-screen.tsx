@@ -39,7 +39,6 @@ import { useShellServices } from '../../lib/shell/shell-services';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
-import { useReadErrors } from '../../read-errors';
 import { formatRunTime } from '../../schedule-rule-field';
 import { ShellLink } from '../../shell-link';
 import { Skeleton } from '../../skeleton';
@@ -74,13 +73,7 @@ type Action = 'pause' | 'resume' | 'run';
  * has added a page. Any 404 — a foreign, deleted or missing schedule — is "Not found", which names nothing of it.
  */
 export function ScheduleScreen({ id }: { id: string }) {
-  const readErrors = useReadErrors();
-  const schedule = useResource(
-    () => schedulesApi.get(id),
-    id,
-    'schedules',
-    readErrors,
-  );
+  const schedule = useResource(() => schedulesApi.get(id), id, 'schedules');
   const runs = usePagedResource(
     (cursor) =>
       schedulesApi
@@ -88,7 +81,6 @@ export function ScheduleScreen({ id }: { id: string }) {
         .then((page) => ({ items: page.runs, nextCursor: page.nextCursor })),
     id,
     'schedules',
-    readErrors,
   );
   const { reload: reloadSchedule } = schedule;
   const { reload: reloadRuns, loadedMore } = runs;

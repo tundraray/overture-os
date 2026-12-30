@@ -16,6 +16,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { isNotFound } from '../admin-errors';
 import { useLogger } from '../app-platform';
 import { Info, LoaderCircle, Redo2, Undo2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
@@ -115,11 +116,7 @@ export function DocumentEditor({
   const tEditor = useTranslations('agents.documents.editor');
   const format = useFormatter();
   const authorOf = useVersionAuthor();
-  const {
-    apiClient,
-    editDrafts,
-    readErrors: { isNotFound },
-  } = useDocumentPlatform();
+  const { apiClient, editDrafts } = useDocumentPlatform();
   const logger = useLogger();
   const { editor, saving, baseVersion } = draft;
   const changed = useStore(editor.state, (state) => state.changed);

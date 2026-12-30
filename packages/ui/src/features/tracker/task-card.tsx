@@ -4,7 +4,6 @@ import { trackerTaskPath } from '@overture-os/contracts';
 import { useTranslations } from 'use-intl';
 import type { TrackerTaskView } from '@overture-os/contracts';
 import { trackerApi, type TaskCardData } from '@overture-os/client';
-import { useReadErrors } from '../../read-errors';
 import { TabState } from '../../tab-state';
 import { isNotFound } from '../../admin-errors';
 import { useResource, type Resource } from '../../use-resource';
@@ -31,12 +30,7 @@ function actionWord(
 
 /** One tracker task read on mount: the feed's task card and the Overview's «Task». */
 export function useTrackerTask(taskId: string): Resource<TrackerTaskView> {
-  return useResource(
-    () => trackerApi.get(taskId),
-    taskId,
-    'tracker',
-    useReadErrors(),
-  );
+  return useResource(() => trackerApi.get(taskId), taskId, 'tracker');
 }
 
 /**

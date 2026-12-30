@@ -27,7 +27,6 @@ import {
   DocumentsListBody,
   DocumentTabBody,
 } from '../../../documents/conversation-documents';
-import { useReadErrors } from '../../../read-errors';
 import { useConversationFeed } from '../../../lib/shell/main-view-state';
 import { useIsUnstarted } from '../thread/use-is-unstarted';
 
@@ -39,7 +38,6 @@ export function useThreadDocuments(
   return useConversationDocuments(
     unstarted ? null : threadId,
     apiClient.getThreadDocuments,
-    useReadErrors(),
   );
 }
 

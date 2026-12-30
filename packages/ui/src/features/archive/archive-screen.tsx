@@ -10,7 +10,6 @@ import { ArchiveView, useArchiveRows } from '../../archive-view';
 import { ArchiveMenu } from '../../thread-history-row';
 import { PageContainer } from '../../page-container';
 import { type Page, usePagedResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
 import { focusShellTarget } from '../../focus';
 import { isFinePointer } from '../../use-media-query';
 import { ShellLink } from '../../shell-link';
@@ -57,12 +56,7 @@ export function ArchiveScreen() {
     },
     [services],
   );
-  const archive = usePagedResource(
-    loadPage,
-    'archive',
-    'archive',
-    useReadErrors(),
-  );
+  const archive = usePagedResource(loadPage, 'archive', 'archive');
   const { rootRef, leaving, removeRow } = useArchiveRows(
     archive,
     search,

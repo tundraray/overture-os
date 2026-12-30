@@ -15,7 +15,6 @@ import { Segments } from '../../segments';
 import { ComposerActionRow } from '../../composer-add-menu';
 import { useLogger } from '../../app-platform';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { useReadErrors } from '../../read-errors';
 import { describeApiError } from '@overture-os/client';
 import {
   useEffect,
@@ -152,7 +151,6 @@ function PromptsBody({
     },
     `${scopedThread ?? ''}:${q}`,
     'web-prompts',
-    useReadErrors(),
   );
   const listRef = useRef<HTMLDivElement>(null);
   const rows = (): HTMLElement[] => [

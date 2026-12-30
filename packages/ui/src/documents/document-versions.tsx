@@ -22,7 +22,6 @@ import {
   useReloadDocument,
   useRetryRead,
   useDocumentPlatform,
-  useDocumentResource as useResource,
   describeDocumentError as describeApiError,
   isDocumentRequestError as isApiRequestError,
 } from './document-platform';
@@ -30,6 +29,7 @@ import { isAccessLost, isReadOnly } from './document-access';
 import type { EditableDocument } from '@overture-os/client';
 import { TabError } from '../panel-read';
 import { TabLoading } from '../tab-state';
+import { useResource } from '../use-resource';
 
 const REVERT_EVENT = '[web-feed] document revert';
 

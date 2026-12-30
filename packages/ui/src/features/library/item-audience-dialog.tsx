@@ -21,7 +21,6 @@ import {
   FULL_SCREEN_DIALOG,
 } from '../../dialog';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { useReadErrors } from '../../read-errors';
 import type { LibraryTranslator } from '../../translators';
 import { useResource } from '../../use-resource';
 import { describeLibraryError } from './library-errors';
@@ -104,7 +103,6 @@ function ItemAudienceForm(props: AudienceFormProps) {
     item.read,
     `${item.kind}:${item.id}`,
     'audience',
-    useReadErrors(),
   );
   if (audience.data !== undefined)
     return <LoadedForm {...props} audience={audience.data} />;

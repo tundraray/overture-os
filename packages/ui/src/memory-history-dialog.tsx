@@ -24,7 +24,6 @@ import {
   startTimer,
 } from '@overture-os/client';
 import { useLogger } from './app-platform';
-import { useReadErrors } from './read-errors';
 import { failedText } from './server-text';
 import { Button } from './button';
 import {
@@ -130,7 +129,6 @@ function HistoryBody({
     () => history(memoryId),
     `memory-history:${memoryId}`,
     'library',
-    useReadErrors(),
   );
   const [reverted, setReverted] = useState<Reverted | null>(null);
   const [reverting, setReverting] = useState<number | null>(null);

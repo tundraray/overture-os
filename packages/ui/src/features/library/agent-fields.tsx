@@ -78,7 +78,6 @@ import {
 } from '@overture-os/contracts';
 import { useResource } from '../../use-resource';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useReadErrors } from '../../read-errors';
 import { SkillScripts } from './agent-script';
 
 /**
@@ -1170,7 +1169,6 @@ export function useFieldCandidates(
       pluginId === null ? Promise.resolve(null) : libraryApi.get(pluginId),
     pluginId ?? 'own',
     'library',
-    useReadErrors(),
   );
   useReloadOnReconnect(read);
   const detail = read.data;

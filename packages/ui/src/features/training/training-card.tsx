@@ -13,7 +13,6 @@ import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 import { useFeedSelector } from '../chat/feed/feed-context';
 import { useTaskSubject } from '../../lib/shell/chat-tasks';
 import { useResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
 import { roundLine, roundSummary, type RoundLine } from './round-summary';
 
 /** A round's line at its end: the recommended attempts, or why there is none. */
@@ -102,7 +101,6 @@ function LatestTrainingCompact({
     () => libraryApi.training(agentId, trainingId),
     `training:${agentId}:${trainingId}`,
     'library',
-    useReadErrors(),
   );
   // The training's conversation is its root's: its id is the training's.
   useReloadOnThreadChange(

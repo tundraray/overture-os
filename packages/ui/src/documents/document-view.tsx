@@ -20,7 +20,6 @@ import {
   DocumentCommentedText,
   type DocumentTextComments,
   DocumentText,
-  useDocumentResource as useResource,
   useDocumentPlatform,
 } from './document-platform';
 import { useFollowUp } from '../lib/shell/use-follow-up';
@@ -39,7 +38,8 @@ import {
   type VersionMode,
 } from './document-versions';
 import type { EditableDocument, ShownDocument } from '@overture-os/client';
-import type { Resource } from '../use-resource';
+import { useResource, type Resource } from '../use-resource';
+import { isNotFound } from '../admin-errors';
 import { useLogger, type AppLogger } from '../app-platform';
 import type { EditDraft } from './edit-drafts';
 import { isHeld } from './leave-guard';
@@ -113,14 +113,8 @@ export function useDocumentView({
 }): DocumentView {
   const t = useTranslations('agents.documents');
 
-  const {
-    apiClient,
-    editDrafts,
-    leaveGuard,
-    announcer,
-    useCommentsUI,
-    readErrors: { isNotFound },
-  } = useDocumentPlatform();
+  const { apiClient, editDrafts, leaveGuard, announcer, useCommentsUI } =
+    useDocumentPlatform();
   const read = useResource(
     () => apiClient.getDocument(documentId),
     String(documentId),

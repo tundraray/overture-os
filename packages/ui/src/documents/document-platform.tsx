@@ -7,14 +7,11 @@ import {
 } from 'react';
 import { type DocumentApi } from '@overture-os/client';
 import type { TranslationValues } from 'use-intl';
+import { isNotFound } from '../admin-errors';
 import { useAppPlatform } from '../app-platform';
 import { useReloadOnReconnect } from '../lib/shell/use-reload-on-reconnect';
 import { useReloadOnThreadChange } from '../session-task-list';
-import {
-  useResource as useSharedResource,
-  type ReadErrors,
-  type Resource,
-} from '../use-resource';
+import type { Resource } from '../use-resource';
 import type { BlockEditor } from './block-editor/block-editor';
 import type { BLOCK_KIND_NAMES } from './block-editor/block-kinds';
 import type { LeaveGuard } from './leave-guard';
@@ -67,7 +64,6 @@ export type DocumentPlatform = {
   editDrafts: EditDrafts;
   leaveGuard: LeaveGuard;
   announcer: { getState(): { announce: DocumentAnnounce } };
-  readErrors: ReadErrors;
   useCommentsUI: (options: CommentOptions) => DocumentComments | null;
 };
 
@@ -86,13 +82,6 @@ function useDocumentMarkup() {
 }
 export const useDocumentPlatform = (): DocumentPlatform =>
   useAppPlatform().document;
-export function useDocumentResource<T>(
-  load: () => Promise<T>,
-  key: string,
-  label: string,
-) {
-  return useSharedResource(load, key, label, useDocumentPlatform().readErrors);
-}
 /**
  * Reads again on the changes of the conversation `threadId`, and on every opening of the live stream without one,
  * unless what it read is gone.
@@ -101,9 +90,6 @@ export function useReloadDocument(
   threadId: string | null,
   { status, error, reload }: Resource<unknown>,
 ) {
-  const {
-    readErrors: { isNotFound },
-  } = useDocumentPlatform();
   const liveThreadId = status === 'error' ? null : threadId;
   useReloadOnThreadChange(liveThreadId, reload);
   useReloadOnReconnect(
@@ -113,9 +99,6 @@ export function useReloadDocument(
 }
 /** Repeats a failed read once the live stream opens, unless what it read is gone. */
 export function useRetryRead({ error, reload }: Resource<unknown>) {
-  const {
-    readErrors: { isNotFound },
-  } = useDocumentPlatform();
   useReloadOnReconnect(
     { reload },
     { enabled: error !== undefined && !isNotFound(error) },

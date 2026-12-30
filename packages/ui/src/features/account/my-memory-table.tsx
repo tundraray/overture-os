@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'use-intl';
 import { memoryApi } from '@overture-os/client';
-import { useReadErrors } from '../../read-errors';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useResource } from '../../use-resource';
 import { MemoryTable } from '../../memory-table';
@@ -21,12 +20,7 @@ export function MyMemoryTable({
   threadId: string | null;
 }) {
   const t = useTranslations('account.memory');
-  const memory = useResource(
-    memoryApi.memory,
-    'my-memory',
-    'account',
-    useReadErrors(),
-  );
+  const memory = useResource(memoryApi.memory, 'my-memory', 'account');
   useReloadOnThreadChange(threadId, memory.reload);
   useReloadOnReconnect(memory);
   return (

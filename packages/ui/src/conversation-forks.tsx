@@ -14,7 +14,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-import { useResource, type ReadErrors, type Resource } from './use-resource';
+import { useResource, type Resource } from './use-resource';
 import type { ChatApi } from '@overture-os/client';
 import { formatListTime } from './formats';
 import {
@@ -32,13 +32,11 @@ export function useConversationForks(
   threadId: string,
   count: number,
   read: ChatApi['getThreadForks'],
-  errors?: ReadErrors,
 ) {
   return useResource(
     () => read(threadId),
     threadId + ':' + count,
     'conversation forks',
-    errors,
   );
 }
 

@@ -31,7 +31,6 @@ import {
 } from '../../chat/feed/feed-context';
 import { ShellLink } from '../../../shell-link';
 import { DefinitionView } from '../../library/definition-view';
-import { useReadErrors } from '../../../read-errors';
 import { useResource } from '../../../use-resource';
 
 /** Skeleton rows of the loading state (UXRD DA-12: the header and six rows). */
@@ -113,7 +112,6 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
     () => libraryApi.get(focus.recordId),
     focus.recordId,
     'library',
-    useReadErrors(),
   );
   const { reload } = record;
   const readAt = useRef(focus.at);

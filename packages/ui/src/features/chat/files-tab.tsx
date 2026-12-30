@@ -6,7 +6,6 @@ import { FileListRow } from './conversation-file';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { ConversationFiles } from '../../conversation-files';
 import { useResource, type Resource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
 
 const NO_FILES: ThreadFilesResponse = { files: [] };
 
@@ -25,7 +24,6 @@ export function useThreadFiles(
         : apiClient.listThreadFiles(threadId),
     threadId ?? '',
     'files',
-    useReadErrors(),
   );
   useReloadOnThreadChange(threadId, files.reload);
   return files;

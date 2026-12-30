@@ -14,7 +14,6 @@ import { useSpaceFilter } from '../../lib/shell/use-space-filter';
 import { SpaceCard } from './space-card';
 import { spaceApi, spacePath } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { Button } from '../../button';
 import { Segments } from '../../segments';
@@ -34,7 +33,6 @@ function useSpaceGroup(group: SpaceGroup, filter: SpaceFilter) {
     (cursor) => spaceApi.page({ group, filter, cursor: cursor ?? undefined }),
     filter,
     'space',
-    useReadErrors(),
   );
   useReloadOnReconnect(resource);
   const { items, total, ...paged } = resource;

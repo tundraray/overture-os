@@ -7,16 +7,16 @@ import type {
   ThreadDocumentsView,
   DocumentSummary,
 } from '@overture-os/contracts';
+import { isNotFound } from '../admin-errors';
 import { useAppPlatform } from '../app-platform';
 import { Button } from '../button';
 import { useReloadOnThreadChange } from '../session-task-list';
 import { Skeleton } from '../skeleton';
 import { TabState } from '../tab-state';
 import { formatListTime } from '../formats';
-import { useResource, type ReadErrors, type Resource } from '../use-resource';
+import { useResource, type Resource } from '../use-resource';
 import { ArtifactCard, type ArtifactCardLine } from './artifact-card';
 import { ArrivingArea } from './arriving-area';
-import { useDocumentPlatform } from './document-platform';
 import {
   useDocumentView,
   useCopyText,
@@ -38,13 +38,11 @@ const noDocuments: ThreadDocumentsView = { documents: [] };
 export function useConversationDocuments(
   threadId: string | null,
   read: (id: string) => Promise<ThreadDocumentsView>,
-  errors: ReadErrors,
 ) {
   const resource = useResource(
     () => (threadId === null ? Promise.resolve(noDocuments) : read(threadId)),
     threadId ?? '',
     'documents',
-    errors,
   );
   useReloadOnThreadChange(threadId, resource.reload);
   return resource;
@@ -208,9 +206,6 @@ export function DocumentTabBody({
   onClose: () => void;
 }) {
   const t = useTranslations('agents.documents');
-  const {
-    readErrors: { isNotFound },
-  } = useDocumentPlatform();
   const tChat = useTranslations('chat');
   const copyText = useCopyText();
   const { navigate } = useAppPlatform();

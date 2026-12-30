@@ -199,7 +199,7 @@ export function DesktopAppPlatform({
         applyLanguage: (language) => changeUser({ language }),
         applyTheme: (theme) => changeUser({ theme }),
         openExternal: ({ href }) => openLink(href),
-        document: shellDocument(services, logger),
+        document: shellDocument(services),
       } satisfies Partial<AppPlatform>,
       openPath,
       openLink,

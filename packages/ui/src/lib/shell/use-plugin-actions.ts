@@ -3,7 +3,6 @@
 import type { PluginActions } from '@overture-os/contracts';
 import { pluginActionsApi } from '@overture-os/client';
 import { useReloadOnReconnect } from './use-reload-on-reconnect';
-import { useReadErrors } from '../../read-errors';
 import { useResource, type Resource } from '../../use-resource';
 
 /**
@@ -11,12 +10,7 @@ import { useResource, type Resource } from '../../use-resource';
  * buttons of its tab. Read again each time the live stream opens.
  */
 export function usePluginActions(): Resource<PluginActions[]> {
-  const plugins = useResource(
-    pluginActionsApi.list,
-    '',
-    'plugin actions',
-    useReadErrors(),
-  );
+  const plugins = useResource(pluginActionsApi.list, '', 'plugin actions');
   useReloadOnReconnect(plugins);
   return plugins;
 }

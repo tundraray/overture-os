@@ -1,24 +1,15 @@
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '@overture-os/client';
-import { createReadErrors } from './read-errors';
 import { usePagedResource, useResource, type Page } from './use-resource';
 import { act, fireEvent, render, renderHook, screen } from './test-support';
+import { silentLogger } from './testing/app-platform';
 import { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
-
-const logError = vi.fn();
-const logWarn = vi.fn();
-
-const errors = createReadErrors({
-  info: vi.fn(),
-  warn: logWarn,
-  error: logError,
-});
 
 afterEach(() => {
   vi.useRealTimers();
   // Each row counts its own log calls.
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 /** A read the test answers by hand, in any order. */
@@ -54,7 +45,6 @@ function SearchProbe({
     (cursor) => loadPage(query, cursor),
     query,
     'admin',
-    errors,
   );
   return (
     <>
@@ -75,14 +65,14 @@ function SearchProbe({
 const shownNames = () =>
   screen.queryAllByRole('listitem').map((item) => item.textContent);
 
-describe('read on open (KD-4, DC-3, Invariant 4)', () => {
+describe('read on open', () => {
   it.each<[string, () => Promise<void>]>([
     [
       'an answer for a previous key is dropped',
       async () => {
         const reads = controlledReads<string>();
         const { result, rerender } = renderHook(
-          ({ key }) => useResource(() => reads.read(key), key, 'admin', errors),
+          ({ key }) => useResource(() => reads.read(key), key, 'admin'),
           {
             initialProps: { key: 'roles' },
           },
@@ -97,6 +87,7 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
     [
       'a read error is kept as the original error and logged once',
       async () => {
+        const logError = vi.spyOn(silentLogger, 'error');
         const reads = controlledReads<string>();
         const failure = new ApiRequestError({
           kind: 'http',
@@ -106,7 +97,7 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
           code: 'INTERNAL',
         });
         const { result } = renderHook(() =>
-          useResource(() => reads.read('r1'), 'r1', 'admin', errors),
+          useResource(() => reads.read('r1'), 'r1', 'admin'),
         );
         await reads.fail('r1', failure);
         expect(result.current.status).toBe('error');
@@ -122,9 +113,11 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
       },
     ],
     [
-      // feed-widgets FW-03: a 404 is the screen's «no longer exists», a warning and not an error.
+      // A 404 is the screen's «no longer exists», a warning and not an error.
       'a 404 is kept as the error and logged once as a warning',
       async () => {
+        const logError = vi.spyOn(silentLogger, 'error');
+        const logWarn = vi.spyOn(silentLogger, 'warn');
         const reads = controlledReads<string>();
         const failure = new ApiRequestError({
           kind: 'not_found',
@@ -134,7 +127,7 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
           code: 'ROLE_NOT_FOUND',
         });
         const { result } = renderHook(() =>
-          useResource(() => reads.read('r1'), 'r1', 'admin', errors),
+          useResource(() => reads.read('r1'), 'r1', 'admin'),
         );
         await reads.fail('r1', failure);
         expect(result.current.error).toBe(failure);
@@ -151,7 +144,7 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
         let answer = Promise.withResolvers<string[]>();
         const load = vi.fn(() => answer.promise);
         const { result } = renderHook(() =>
-          useResource(load, 'roles', 'admin', errors),
+          useResource(load, 'roles', 'admin'),
         );
         await act(async () => answer.resolve(['Analysts']));
         answer = Promise.withResolvers<string[]>();
@@ -168,7 +161,7 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
       async () => {
         const reads = controlledReads<string>();
         const { result } = renderHook(() =>
-          useResource(() => reads.read('r1'), 'r1', 'admin', errors),
+          useResource(() => reads.read('r1'), 'r1', 'admin'),
         );
         await reads.answer('r1', 'Analysts');
         act(() => result.current.reload());
@@ -207,7 +200,6 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
             (cursor) => reads.read(cursor ?? 'first'),
             'users',
             'admin',
-            errors,
           ),
         );
         await reads.answer('first', { items: ['Anna'], nextCursor: 'c2' });
@@ -246,7 +238,6 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
             (cursor) => reads.read(cursor ?? 'first'),
             'users',
             'admin',
-            errors,
           ),
         );
         await reads.answer('first', {
@@ -270,7 +261,6 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
             (cursor) => reads.read(cursor ?? 'first'),
             'users',
             'admin',
-            errors,
           ),
         );
         await reads.answer('first', { items: ['Anna'], nextCursor: 'c2' });

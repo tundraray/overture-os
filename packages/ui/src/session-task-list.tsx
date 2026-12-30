@@ -16,7 +16,6 @@ import { Skeleton } from './skeleton';
 import { DelegationStatusGlyph } from './agent-status';
 import { PlanCompact } from './plan';
 import { useResource, type Resource } from './use-resource';
-import { useReadErrors } from './read-errors';
 import { usePlanTodos } from './lib/shell/chat-tasks';
 import { useShellServices } from './lib/shell/shell-services';
 import type { OpenAgent } from './subagent-row';
@@ -97,7 +96,6 @@ export function useAgentTasks(
         : apiClient.getAgentTasks(agentId),
     agentId ?? '',
     'agents',
-    useReadErrors(),
   );
   useReloadOnThreadChange(agentId === null ? null : threadId, tasks.reload);
   return tasks;

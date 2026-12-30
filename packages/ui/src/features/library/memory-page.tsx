@@ -17,7 +17,6 @@ import { useLocale, useTranslations } from 'use-intl';
 import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
 import { RecordPlaceholder } from '../../record-placeholder';
 import { useLogger } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useResource } from '../../use-resource';
 import {
@@ -39,19 +38,16 @@ export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
 export function MemoryPage({ id, variant }: MemoryPageProps) {
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
-  const readErrors = useReadErrors();
   const record = useResource(
     () =>
       variant === 'library' ? libraryApi.get(id) : systemLibraryApi.get(id),
     `${variant}:record:${id}`,
     'library',
-    readErrors,
   );
   const memory = useResource(
     () => libraryApi.memory(id),
     `memory:${id}`,
     'library',
-    readErrors,
   );
   useReloadOnReconnect(record);
   useReloadOnReconnect(memory);

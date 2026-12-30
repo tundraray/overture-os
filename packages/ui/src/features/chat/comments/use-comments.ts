@@ -15,7 +15,6 @@ import {
 import type { CommentPhrase } from '../../../documents/block-editor/comment-marks';
 import type { CommentPlace } from '../../../documents/comment-place';
 import { type Resource, useResource } from '../../../use-resource';
-import { useReadErrors } from '../../../read-errors';
 import type { AnnouncementKey } from '../../../announcer-store';
 import { useLogger } from '../../../app-platform';
 import { useReloadOnReconnect } from '../../../lib/shell/use-reload-on-reconnect';
@@ -71,7 +70,6 @@ export function useComments({
     async () => (enabled ? (await commentsApi.list(documentId)).comments : []),
     `${documentId}|${enabled}`,
     'comments',
-    useReadErrors(),
   );
   useReloadOnThreadChange(
     enabled && resource.status !== 'error' ? liveThreadId : null,

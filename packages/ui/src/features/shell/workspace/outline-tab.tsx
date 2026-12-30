@@ -7,16 +7,10 @@ import {
 import { isMobileViewport } from '../../../sidebar';
 import { useReloadOnThreadChange } from '../../../session-task-list';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { useReadErrors } from '../../../read-errors';
 
 export function OutlineTab({ threadId }: { threadId: string | null }) {
-  const readErrors = useReadErrors();
   const { apiClient, feedTargets, panel } = useShellServices();
-  const outline = useConversationOutline(
-    threadId,
-    apiClient.getThreadOutline,
-    readErrors,
-  );
+  const outline = useConversationOutline(threadId, apiClient.getThreadOutline);
   useReloadOnThreadChange(threadId, outline.reload);
   return (
     <ConversationOutline

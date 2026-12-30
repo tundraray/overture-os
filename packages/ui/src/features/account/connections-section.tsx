@@ -25,7 +25,6 @@ import { useAppPlatform, useLogger } from '../../app-platform';
 import { Button, buttonVariants } from '../../button';
 import { settingsHeading } from '../../focus';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { useReadErrors } from '../../read-errors';
 import { Skeleton } from '../../skeleton';
 import { StateBadge, type StateBadgeState } from '../../state-badge';
 import { TokenField } from '../../token-field';
@@ -59,7 +58,6 @@ export function ConnectionsSection() {
     mcpConnections.read,
     'mcp-connections',
     'account: mcp connections',
-    useReadErrors(),
   );
   // The read on open gives the loading and error states; the rows come from the store, which keeps them current.
   const rows = useStore(mcpConnections, (state) => state.rows);

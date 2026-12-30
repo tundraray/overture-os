@@ -1,6 +1,5 @@
 'use client';
 
-import type { AppLogger } from '../../app-platform';
 import type {
   CommentOptions,
   DocumentComments,
@@ -8,7 +7,6 @@ import type {
   DocumentPlatform,
 } from '../../documents/document-platform';
 import type { ShellServices } from '../../lib/shell/shell-services';
-import { createReadErrors } from '../../read-errors';
 import { CommentedText } from '../chat/comments/commented-text';
 import { CommentsList } from '../chat/comments/comments-list';
 import { useComments } from '../chat/comments/use-comments';
@@ -45,14 +43,15 @@ export const DOCUMENT_MARKUP: DocumentMarkup = {
 };
 
 /** What an open document takes from the shell. */
-export const shellDocument = (
-  { apiClient, announcer, editDrafts, leaveGuard }: ShellServices,
-  logger: AppLogger,
-): DocumentPlatform => ({
+export const shellDocument = ({
   apiClient,
   announcer,
   editDrafts,
   leaveGuard,
-  readErrors: createReadErrors(logger),
+}: ShellServices): DocumentPlatform => ({
+  apiClient,
+  announcer,
+  editDrafts,
+  leaveGuard,
   useCommentsUI,
 });

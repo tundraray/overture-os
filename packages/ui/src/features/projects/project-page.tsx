@@ -26,7 +26,6 @@ import { focusShellTarget } from '../../focus';
 import { LinkRowsSkeleton } from '../../link-row';
 import { PageHeader, useTitleOnTab } from '../../page-header';
 import { TabError } from '../../panel-read';
-import { useReadErrors } from '../../read-errors';
 import { useResource, type Resource } from '../../use-resource';
 import { useSidebar } from '../../sidebar';
 import { ThreadTitleField } from '../../thread-title-field';
@@ -85,7 +84,6 @@ export function ProjectPageProvider({
         : projectsApi.get(projectId),
     projectId ?? '',
     'projects',
-    useReadErrors(),
   );
   const { data, error, reload } = read;
   useReloadOnAnyChange(() => {
