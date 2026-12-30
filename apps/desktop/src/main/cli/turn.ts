@@ -118,10 +118,10 @@ export function openTurn({
     ...toFailure(error),
   });
 
-  async function withPaths(
+  function withPaths(
     messages: CliTurn['messages'],
-  ): Promise<CliMessage[]> {
-    const names = (await readPlace(userId, placeId))?.files ?? {};
+    names: Place['files'],
+  ): CliMessage[] {
     const folder = filesFolder(userId, placeId);
     return messages.map((message) => ({
       ...message,
@@ -140,10 +140,7 @@ export function openTurn({
   /** The place with every file of the messages: the window prepares one only for a message the user sends himself. */
   async function openPlace(): Promise<Place> {
     const source =
-      start.projectId === null
-        ? await readPlace(userId, placeId)
-        : { projectId: start.projectId };
-    if (!source) throw new CliError({ reason: 'folder_not_chosen' });
+      start.projectId === null ? null : { projectId: start.projectId };
     const files = command.messages.flatMap((message) => message.files);
     const prepared = await preparePlace(
       { placeId, source, files },
@@ -156,23 +153,20 @@ export function openTurn({
       });
     if (prepared.status !== 'ready')
       throw new CliError({ reason: prepared.status });
-    const place = await readPlace(userId, placeId);
-    if (!place) throw new CliError({ reason: 'folder_not_chosen' });
-    return place;
+    return prepared.place;
   }
 
   async function startProgram(): Promise<CliRunning> {
     await previous;
-    const place = await openPlace();
-    const { folder } = place;
+    const { folder, files } = await openPlace();
     const found = await findCli(adapter.program, folder, logger);
     if (found.status !== 'found')
       throw new CliError(notFound(found.status, adapter.program.name));
-    const messages = await withPaths(command.messages);
+    const messages = withPaths(command.messages, files);
     const session = await readSession(userId, conversationId);
     stopProgram = found.cli.stop;
     if (stopping.end) throw new CliError({ reason: 'cli_failed' });
-    await keepFolder(userId, placeId, place);
+    await keepFolder(userId, placeId);
     logger.info('cli turn starting', {
       version: found.version,
       resumed: session !== undefined,
@@ -249,7 +243,9 @@ export function openTurn({
       try {
         // A turn that did not start tells its own reason.
         const program = await running.catch(() => undefined);
-        for (const message of await withPaths(fresh)) {
+        // The window may have added files to the place since the turn started.
+        const names = (await readPlace(userId, placeId))?.files ?? {};
+        for (const message of withPaths(fresh, names)) {
           const isTaken =
             program !== undefined &&
             !finished &&

@@ -7,9 +7,6 @@ import {
 import { outputTail } from '../../project-folder/program-output';
 import type { CliRun } from '../adapter';
 
-const LAST_LINES = 10;
-const LAST_LENGTH = 2000;
-
 /** The installed program under the SDK, which only gives it its arguments; the app starts and ends the process. */
 export function openProgram(
   { file, folder, env, launch }: CliRun,
@@ -32,14 +29,6 @@ export function openProgram(
         },
       },
     }),
-    lastWords: () =>
-      errors
-        .read()
-        .toString()
-        .trim()
-        .split(/\r?\n/)
-        .slice(-LAST_LINES)
-        .join('\n')
-        .slice(-LAST_LENGTH),
+    lastWords: errors.lastWords,
   };
 }

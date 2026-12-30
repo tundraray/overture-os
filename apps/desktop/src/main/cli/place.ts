@@ -14,7 +14,7 @@ import { employeeFolder, readProject } from '../employee-projects';
 import { isFile } from '../find-program';
 import { changeJsonFile, readJsonFile, writeJsonFile } from '../json-file';
 import { failureText } from '../project-folder/action-error';
-import { folderState } from '../project-folder/folder-path';
+import { folderOpens } from '../project-folder/folder-path';
 import type { CliSession } from './adapter';
 
 /** The folder of a conversation with a CLI and the files given to it. */
@@ -26,6 +26,11 @@ const PlaceSchema = z.object({
   files: z.record(z.string(), z.string()),
 });
 export type Place = z.infer<typeof PlaceSchema>;
+
+type SavedPlace =
+  | { status: 'ready'; place: Place }
+  | { status: 'folder_not_chosen' | 'folder_unavailable' }
+  | Extract<PreparedPlace, { status: 'file_not_saved' }>;
 
 const SessionSchema: z.ZodType<CliSession> = z.object({
   id: z.string(),
@@ -78,18 +83,18 @@ export const placeOf = async (
   placeId: string,
 ): Promise<string | null> => (await readPlace(userId, placeId))?.folder ?? null;
 
-/** From now on the folder of the place stays. */
-export const keepFolder = (
+/** From now on the folder of the prepared place stays. */
+export async function keepFolder(
   userId: string,
   placeId: string,
-  place: Place,
-): Promise<void> =>
-  changeJsonFile(
+): Promise<void> {
+  await changeJsonFile(
     placeFile(userId, placeId),
     PlaceSchema,
     PLACE_FILE,
-    (saved) => ({ ...(saved ?? place), used: true }),
+    (saved) => PlaceSchema.parse({ ...saved, used: true }),
   );
+}
 
 export const readSession = (
   userId: string,
@@ -134,33 +139,42 @@ async function download(
   await writeFile(target, bytes);
 }
 
+/** A folder that already serves a session stays; otherwise the source decides, and without one the saved folder. */
+async function folderFor(
+  saved: Place | undefined,
+  source: PlaceFolder | null,
+  userId: string,
+): Promise<string | null> {
+  if (saved?.used || source === null) return saved?.folder ?? null;
+  if ('folder' in source) return source.folder;
+  return (await readProject(userId, source.projectId)).folder;
+}
+
 /**
  * Remembers the folder and downloads the files of a conversation before its message leaves the window or its turn
- * starts. A file that is
- * not saved leaves the place as it was.
+ * starts. A file that is not saved leaves the place as it was.
  */
 export async function preparePlace(
   {
     placeId,
     source,
     files,
-  }: { placeId: string; source: PlaceFolder; files: readonly FileSummary[] },
+  }: {
+    placeId: string;
+    source: PlaceFolder | null;
+    files: readonly FileSummary[];
+  },
   {
     userId,
     send,
     signal,
     logger,
   }: { userId: string; send: AskServer; signal: AbortSignal; logger: Logger },
-): Promise<PreparedPlace> {
+): Promise<SavedPlace> {
   const saved = await readPlace(userId, placeId);
-  const { folder } = saved?.used
-    ? saved
-    : 'folder' in source
-      ? source
-      : await readProject(userId, source.projectId);
+  const folder = await folderFor(saved, source, userId);
   if (folder === null) return { status: 'folder_not_chosen' };
-  if ((await folderState(folder)) !== 'ready')
-    return { status: 'folder_unavailable' };
+  if (!(await folderOpens(folder))) return { status: 'folder_unavailable' };
 
   const names: Place['files'] = {};
   for (const file of files) {
@@ -186,7 +200,7 @@ export async function preparePlace(
       };
     }
   }
-  await changeJsonFile(
+  const place = await changeJsonFile(
     placeFile(userId, placeId),
     PlaceSchema,
     PLACE_FILE,
@@ -197,5 +211,5 @@ export async function preparePlace(
     }),
   );
   logger.info('place prepared', { files: files.length });
-  return { status: 'ready' };
+  return { status: 'ready', place };
 }

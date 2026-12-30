@@ -57,14 +57,14 @@ it('keeps the folder after the first turn and the place after a failed file', as
   const [first, second, third] = ['a', 'b', 'c'].map(folderNamed);
   const note = fileNamed(1, '../nul.txt');
 
-  expect(await prepare(first, [])).toEqual({ status: 'ready' });
-  expect(await prepare(second, [note])).toEqual({ status: 'ready' });
-  const place = await readPlace('anna', PLACE);
-  expect(place).toEqual({
+  const place = {
     folder: second,
     used: false,
     files: { [note.id]: '.._nul.txt' },
-  });
+  };
+  expect(await prepare(first, [])).toMatchObject({ status: 'ready' });
+  expect(await prepare(second, [note])).toEqual({ status: 'ready', place });
+  expect(await readPlace('anna', PLACE)).toEqual(place);
   expect(
     readFileSync(
       join(filesFolder('anna', PLACE), note.id, '.._nul.txt'),
@@ -79,9 +79,10 @@ it('keeps the folder after the first turn and the place after a failed file', as
   });
   expect(await readPlace('anna', PLACE)).toEqual(place);
 
-  if (place) await keepFolder('anna', PLACE, place);
-  expect(await prepare(third, [])).toEqual({ status: 'ready' });
-  expect(await readPlace('anna', PLACE)).toEqual({ ...place, used: true });
+  await keepFolder('anna', PLACE);
+  const kept = { ...place, used: true };
+  expect(await prepare(third, [])).toEqual({ status: 'ready', place: kept });
+  expect(await readPlace('anna', PLACE)).toEqual(kept);
 });
 
 // Catches: a shell runs npm's `.cmd` instead of the program beside it.

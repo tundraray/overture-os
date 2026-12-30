@@ -45,15 +45,21 @@ export async function writeJsonFile(
 /** One change at a time: each is made over what the one before it left. */
 let changes = Promise.resolve();
 
+/** Gives what the file holds after the change. */
 export function changeJsonFile<T>(
   file: string,
   schema: z.ZodType<T>,
   what: string,
   change: (saved: T | undefined) => T,
-): Promise<void> {
-  const changed = changes.then(async () =>
-    writeJsonFile(file, change(await readJsonFile(file, schema, what)), what),
+): Promise<T> {
+  const changed = changes.then(async () => {
+    const value = change(await readJsonFile(file, schema, what));
+    await writeJsonFile(file, value, what);
+    return value;
+  });
+  changes = changed.then(
+    () => {},
+    () => {},
   );
-  changes = changed.catch(() => {});
   return changed;
 }

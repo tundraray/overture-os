@@ -15,16 +15,13 @@ export type FolderPlace = { full: string; path: string };
 
 export const toSlashes = (path: string): string => path.replaceAll(sep, '/');
 
-/** Whether the folder is chosen and opens now. */
-export async function folderState(
-  folder: string | null,
-): Promise<'ready' | 'folder_not_chosen' | 'folder_unavailable'> {
-  if (folder === null) return 'folder_not_chosen';
+/** Whether the folder opens now. */
+export async function folderOpens(folder: string): Promise<boolean> {
   try {
     await (await opendir(folder)).close();
-    return 'ready';
+    return true;
   } catch {
-    return 'folder_unavailable';
+    return false;
   }
 }
 

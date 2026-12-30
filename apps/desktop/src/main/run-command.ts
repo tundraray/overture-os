@@ -9,7 +9,7 @@ import type { Turns } from './cli/turns';
 import type { CommandRun } from './command-channel';
 import { readProject } from './employee-projects';
 import { runFolderAction } from './project-folder/actions';
-import { folderState } from './project-folder/folder-path';
+import { folderOpens } from './project-folder/folder-path';
 
 /** The signed-in employee: whose folders, whose session, whose turns of the CLIs. */
 type CommandEmployee = Employee & { turns: Turns };
@@ -36,8 +36,8 @@ async function runAction(
   const folder = await folderOf(body, userId);
   if (folder === null)
     return { outcome: 'refused', reason: 'folder_not_chosen' };
-  const state = await folderState(folder);
-  if (state !== 'ready') return { outcome: 'refused', reason: state };
+  if (!(await folderOpens(folder)))
+    return { outcome: 'refused', reason: 'folder_unavailable' };
   return runFolderAction({ action, args }, { ...run, folder }, send);
 }
 

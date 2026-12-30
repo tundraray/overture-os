@@ -586,10 +586,12 @@ export function createDesktop(
     checkCli: readiness.check,
     async preparePlace(placeId, source, files) {
       const { signal, userId } = activeSession();
-      return preparePlace(
+      const prepared = await preparePlace(
         { placeId, source, files },
         { userId, send: askServer, signal, logger },
       );
+      // The window gets only the status.
+      return prepared.status === 'ready' ? { status: 'ready' } : prepared;
     },
     placeOf: async (placeId) => placeOf(activeSession().userId, placeId),
     currentUser,
