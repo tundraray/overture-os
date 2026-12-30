@@ -47,21 +47,19 @@ export interface ActionLaunch extends ActionRun {
   readonly pressed: boolean;
 }
 
-/** Why a function gave no value, as the model reads it. */
+/** Why a function gave no value, as the model reads it and the pressed button shows it. */
 function failureOf(
   answer: Exclude<AppFunctionRunAnswer, { kind: 'value' }>,
 ): string {
   switch (answer.kind) {
     case 'aborted':
-      return 'stopped';
+      return 'The action was stopped';
     case 'refused':
       return `${answer.tool} was refused: ${answer.reason}`;
     case 'failed':
       if (answer.reason === 'timeout')
-        return `no result in ${answer.timeoutSeconds} seconds`;
-      return answer.text === null
-        ? answer.reason
-        : `${answer.reason}: ${answer.text}`;
+        return `No result in ${answer.timeoutSeconds} seconds`;
+      return answer.text ?? `The action failed: ${answer.reason}`;
   }
 }
 
@@ -214,10 +212,7 @@ export class PluginActionTools {
       return {
         kind: 'done',
         outcome: 'tool_error',
-        text: cutText(
-          this.mask(`The action failed: ${failureOf(answer)}`),
-          settings.storeFromChars,
-        ),
+        text: cutText(this.mask(failureOf(answer)), settings.storeFromChars),
       };
     const value = maskValue(answer.value, this.mask);
     const { outcome, text } = valueResult(value);

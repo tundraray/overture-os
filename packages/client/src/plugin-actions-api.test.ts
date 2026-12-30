@@ -56,7 +56,7 @@ function testLive() {
 afterEach(() => vi.useRealTimers());
 
 // Catches a press that a lost answer turns into a second run of the action, one that never learns its end after the
-// queue, and one that goes on asking once it has ended.
+// queue, one that goes on asking once it has ended, and one that starts a failing action over and over.
 describe('pressPluginAction', () => {
   it.each([
     ['a network failure', () => HttpResponse.error()],
@@ -104,4 +104,31 @@ describe('pressPluginAction', () => {
       expect(listeners.size).toBe(0);
     },
   );
+
+  it('ends a press the server failed on instead of sending it again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    let requests = 0;
+    server.use(
+      http.post('/api/threads/t1/actions', () => {
+        requests += 1;
+        return HttpResponse.json(
+          { statusCode: 500, message: 'Internal server error' },
+          { status: 500 },
+        );
+      }),
+    );
+    const { live, listeners } = testLive();
+
+    await expect(
+      pressPluginAction({
+        live,
+        threadId: 't1',
+        body: BODY,
+        onQueued: vi.fn(),
+      }),
+    ).rejects.toMatchObject({ status: 500 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(requests).toBe(1);
+    expect(listeners.size).toBe(0);
+  });
 });

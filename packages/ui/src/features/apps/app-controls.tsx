@@ -361,9 +361,9 @@ export function AppButton({
     const done = await actionRun.run(steps, (step) =>
       triggerAction(label, formName, { steps: [step] }),
     );
-    if (!toChat || !done) return;
-    await chat.send(messages);
-    // Disabled while it sent, the button lost focus; a host that moved focus on (the composer) keeps it.
+    if (toChat && done) await chat.send(messages);
+    // Disabled while the action ran, the button or the field lost focus; a host that moved focus on (the composer)
+    // keeps it.
     const button = buttonRef.current;
     if (
       button?.isConnected === true &&

@@ -52,14 +52,14 @@ const hasEnded = (view: ActionCallView): view is EndedPress =>
 const LOST_REQUEST_RETRY_MS = 3000;
 /**
  * The request got no answer of the server: the network failed, or a proxy before the server answered in its place, a
- * 5xx without an error code.
+ * 5xx without the message that every error of the server carries.
  */
 const isUnanswered = (error: unknown): boolean =>
   isApiRequestError(error) &&
   (error.kind === 'network' ||
     (error.status !== undefined &&
       error.status >= 500 &&
-      error.code === undefined));
+      error.bodyMessage === undefined));
 
 /** The least time between two reads of one press. */
 const REREAD_INTERVAL_MS = 500;

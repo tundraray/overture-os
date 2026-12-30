@@ -60,6 +60,8 @@ export class ApiRequestError extends Error {
   readonly status?: number;
   readonly code?: string;
   readonly reason?: string;
+  /** `message` of the API error body; absent — the answer was not the server's error, such as a proxy's own page. */
+  readonly bodyMessage?: string;
   readonly model?: string | null;
   readonly testRun?: { id: string; title: string };
   readonly limitMb?: number;
@@ -99,6 +101,7 @@ export class ApiRequestError extends Error {
     this.status = status;
     this.code = code;
     this.reason = reason;
+    this.bodyMessage = bodyMessage;
     this.model = model;
     this.testRun = testRun;
     this.limitMb = limitMb;
