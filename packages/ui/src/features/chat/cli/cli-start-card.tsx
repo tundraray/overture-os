@@ -144,8 +144,11 @@ function StartCard({
     unavailable === null
       ? folderReason({ t: tFailure, cli, folder, refusal })
       : `${cli}: ${unavailable.reason}`;
-  // Nothing to fix yet: the program has not answered.
-  const checking = unavailable?.fixable === false;
+  // Nothing has failed: the program has not answered, or the folder is still to be chosen here.
+  const isHint =
+    unavailable === null
+      ? !inProject && refusal === null
+      : !unavailable.fixable;
   // The project's folder cannot be chosen here: once it is back, the same button starts the CLI.
   const blocked =
     unavailable !== null ||
@@ -220,10 +223,10 @@ function StartCard({
                     role="status"
                     className={cn(
                       'flex items-start gap-1 text-caption',
-                      checking ? 'text-muted-foreground' : 'text-destructive',
+                      isHint ? 'text-muted-foreground' : 'text-destructive',
                     )}
                   >
-                    {!checking && (
+                    {!isHint && (
                       <CircleXIcon
                         aria-hidden
                         className="mt-px size-3.5 shrink-0"

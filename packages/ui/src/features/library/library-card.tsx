@@ -350,7 +350,11 @@ function RecordMenu({
             {t('row.addToPlugin')}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onClick={on.onCopy}>{t('row.copy')}</DropdownMenuItem>
+        {cliExecutorOfRecord(record) === null && (
+          <DropdownMenuItem onClick={on.onCopy}>
+            {t('row.copy')}
+          </DropdownMenuItem>
+        )}
         {record.mine && record.canDelete && (
           <DropdownMenuItem variant="destructive" onClick={on.onDelete}>
             {t('row.delete')}

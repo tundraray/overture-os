@@ -438,10 +438,10 @@ temporary: true
 #### Investigation Notes
 - Пройден только основной путь: Claude Code вживую (Haiku), Codex на подставной модели. Разрывы, вид и остальные сценарии не проверялись, у Codex не вызваны запросы за пределы папки и в сеть.
 - «Разрешить до конца ответа» у Claude Code действует на ту же самую команду: правило предлагает сама программа.
-- Один раз Desktop после закрытия окна драйвером закрыл канал команд, но процесс остался жить. Причина не найдена, проверить в разрывах.
-- Страница агента CLI показывает модель и число шагов Overture, которые к программе не относятся, и кнопку «Скопировать себе», хотя сервер копию такой записи не даёт.
+- Выход из Desktop через `app.quit()` без идущего хода зависал: повторный выход Electron не слышал. Исправлено, событие `quit` теперь приходит. Сам процесс Electron на этой машине живёт после него ещё больше минуты, как и пустое приложение Electron.
+- Проверка остановлена до разрывов и вида. Правки страницы агента CLI, карточки поручения, карточки правки и подписи сабагента в приложении не просмотрены.
 
-**Files changed:** `apps/api/test` (новые `cli-turns.int.e2e-spec.ts` и `support/desktop-suite.ts`; `local-runs.int.e2e-spec.ts`, `support/` — `desktop.ts`, `createTestApp.ts`, `api.ts`); `packages/ui/src` (`activity-summary.tsx`, `cli-commands.ts`, `tool-progress-row.tsx`, `features/chat/cli/cli-row.tsx`, `features/library/plugin-page.tsx`; перевод `chat` на двух языках)
+**Files changed:** `apps/api/test` (новые `cli-turns.int.e2e-spec.ts` и `support/desktop-suite.ts`; `local-runs.int.e2e-spec.ts`, `support/` — `desktop.ts`, `createTestApp.ts`, `api.ts`); `packages/ui/src` (`activity-summary.tsx`, `cli-commands.ts`, `tool-progress-row.tsx`, `features/chat/cli/cli-row.tsx`, `builtin-name.ts`, `features/chat/cli/` — `cli-cards.tsx`, `cli-start-card.tsx`, `features/library/` — `plugin-page.tsx`, `record-page.tsx`, `library-card.tsx`; перевод `chat` на двух языках); `apps/desktop/src/main/index.ts`
 
 ### Phase 13: Живой Codex, приёмка и документы
 **Purpose**: Codex пройден с настоящей моделью, часть принята по PRD, документы описывают построенное. Пункты 1 и 2 ждут лимита до 2027-01-05, 02:24. Документы (3–5) начинаются сразу после фазы 12, а после живого Codex правится только то, что разошлось.

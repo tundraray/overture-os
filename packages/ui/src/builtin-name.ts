@@ -4,7 +4,9 @@ import {
   PluginKeySchema,
   seededBuiltinKey,
   trainerRunOf,
+  type RecordSummary,
 } from '@overture-os/contracts';
+import { cliExecutorOfRecord } from '@overture-os/client';
 import { createTranslator } from 'use-intl';
 import { startOf } from './start-of';
 import type { uiMessages } from './translations';
@@ -74,14 +76,16 @@ export function builtinName(
 }
 
 /**
- * The description of a record in the page's language: a plugin shipped with the product is described by the
- * catalogue, as it is named; any other record by its stored text.
+ * The description of a record in the page's language: a plugin shipped with the product and the agent of a CLI's
+ * plugin are described by the catalogue; any other record by its stored text.
  */
 export function builtinDescription(
-  record: { builtinKey: string | null; description: string },
+  record: Pick<RecordSummary, 'kind' | 'builtinKey' | 'plugin' | 'description'>,
   locale: Locale,
 ): string {
-  const plugin = PluginKeySchema.safeParse(record.builtinKey);
+  const plugin = PluginKeySchema.safeParse(
+    cliExecutorOfRecord(record) ?? record.builtinKey,
+  );
   return plugin.success
     ? BUILTIN_DESCRIPTIONS[locale][plugin.data]
     : record.description;

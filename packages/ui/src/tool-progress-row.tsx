@@ -335,7 +335,7 @@ export function ToolProgressRow({
             data-slot="tool-fallback-detail"
             title={detail}
             className={cn(
-              'text-subtle-foreground min-w-0 shrink-[2] truncate text-caption',
+              'text-subtle-foreground min-w-0 shrink-[999] truncate text-caption',
               (view === undefined
                 ? detail === technicalName || detail === connectServer || trial
                 : view.subject?.code === true) && 'font-mono',

@@ -56,7 +56,8 @@ async function openWindow() {
       .catch((error: unknown) =>
         logger.error('desktop not finished', { error }),
       )
-      .finally(() => app.quit());
+      // Electron ignores a new quit until this one, prevented above, has been handled.
+      .finally(() => setImmediate(() => app.quit()));
   });
   await openWindowAccess({
     window: contents,

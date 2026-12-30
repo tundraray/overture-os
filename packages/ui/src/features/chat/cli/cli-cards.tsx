@@ -71,11 +71,16 @@ function PermissionCard({
             <RowList
               density="ui"
               rows={[
-                {
-                  key: 'target',
-                  label: t(`target.${subject}`),
-                  value: { kind: 'code', text: target },
-                },
+                // The comparisons of an edit name its files themselves.
+                ...(subject === 'edit' && files.length > 0
+                  ? []
+                  : [
+                      {
+                        key: 'target',
+                        label: t(`target.${subject}`),
+                        value: { kind: 'code' as const, text: target },
+                      },
+                    ]),
                 ...(reason === undefined
                   ? []
                   : [
